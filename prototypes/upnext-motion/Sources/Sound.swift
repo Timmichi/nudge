@@ -1,0 +1,126 @@
+import AVFoundation
+
+/// Small synthesized sounds, made once at launch (no audio files), played in time with the haptics.
+@MainActor final class Sound {
+    static let shared = Sound()
+
+    private let engine = AVAudioEngine()
+    private var players: [AVAudioPlayerNode] = []
+    private var next = 0
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
+    private var buffers: [String: AVAudioPCMBuffer] = [:]
+
+    private init() {
+        for _ in 0..<12 {
+            let p = AVAudioPlayerNode()
+            engine.attach(p)
+            engine.connect(p, to: engine.mainMixerNode, format: format)
+            players.append(p)
+        }
+        buildSounds()
+        setPlaysOnSilent(true)
+    }
+
+    /// The prototype plays even with the silent switch on, so a muted phone doesn't hide the sound.
+    func setPlaysOnSilent(_ on: Bool) {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(on ? .playback : .ambient, options: [.mixWithOthers])
+        try? session.setActive(true)
+        if !engine.isRunning { try? engine.start() }
+    }
+
+    func setVolume(_ v: Double) { engine.mainMixerNode.outputVolume = Float(v) }
+
+    // MARK: Moments
+
+    func lift() { play("pop") }
+    func overDrop() { play("tick") }
+    func didIt() { play("chime1"); play("chime2", after: 0.09) }
+    func setAside() { play("whoomp") }
+    func spinTick() { play("wood") }
+    func starLand(_ index: Int) { play("land\(min(index, 7))") }
+    func bonus() {
+        play("chime2")
+        for i in 0..<6 { play("spark\(i)", after: 0.18 + Double(i) * 0.045) }
+    }
+    func allClear(speed s: Double) {
+        for i in 0..<4 { play("bloom\(i)", after: (0.15 + Double(i) * 0.09) / s) }
+        play("hum", after: 1.2 / s)
+        play("rise", after: 1.6 / s)
+        play("blink", after: 1.95 / s)
+        for i in 0..<5 { play("spark\(i)", after: (2.0 + Double(i) * 0.05) / s) }
+        play("settle", after: 2.2 / s)
+    }
+
+    // MARK: Playing
+
+    private func play(_ name: String, after delay: Double = 0) {
+        guard let buffer = buffers[name] else { return }
+        if !engine.isRunning { try? engine.start() }
+        let player = players[next]
+        next = (next + 1) % players.count
+        let when = AVAudioTime(hostTime: mach_absolute_time() + AVAudioTime.hostTime(forSeconds: max(delay, 0.005)))
+        player.scheduleBuffer(buffer, at: when, options: [], completionHandler: nil)
+        if !player.isPlaying { player.play() }
+    }
+
+    // MARK: Synthesis
+
+    private func buildSounds() {
+        let note = { (n: Double) in 440 * pow(2, (n - 69) / 12) }  // MIDI note to Hz
+        buffers["pop"] = synth(0.09, [(1, 0.5), (2, 0.15)], base: 520, sweep: 1.6, attack: 0.002, decay: 0.03, gain: 0.35)
+        buffers["tick"] = synth(0.03, [(1, 0.6), (3, 0.2)], base: 2200, decay: 0.008, gain: 0.3)
+        buffers["wood"] = synth(0.035, [(1, 0.5), (2.7, 0.3)], base: 900, decay: 0.01, noise: 0.25, gain: 0.25)
+        buffers["whoomp"] = synth(0.16, [(1, 0.6), (2, 0.1)], base: 300, sweep: 0.6, decay: 0.06, gain: 0.35)
+        buffers["chime1"] = bell(note(88), length: 0.55, gain: 0.32)   // E6
+        buffers["chime2"] = bell(note(95), length: 0.8, gain: 0.3)     // B6
+        for (i, n) in [79.0, 83, 86, 88, 91, 93, 95, 98].enumerated() {
+            buffers["land\(i)"] = bell(note(n), length: 0.25, gain: 0.18)
+        }
+        for (i, n) in [96.0, 100, 103, 108, 112, 115].enumerated() {
+            buffers["spark\(i)"] = bell(note(n), length: 0.3, gain: 0.12)
+        }
+        for (i, n) in [72.0, 76, 79, 84].enumerated() {
+            buffers["bloom\(i)"] = bell(note(n), length: 0.5, gain: 0.22)
+        }
+        buffers["hum"] = synth(0.45, [(1, 0.5), (2, 0.2), (3, 0.1)], base: 110, sweep: 2.0, attack: 0.25, decay: 0.6, gain: 0.3)
+        buffers["rise"] = synth(0.36, [(1, 0.3), (1.5, 0.2)], base: 220, sweep: 5, attack: 0.3, decay: 1.0, noise: 0.35, gain: 0.3)
+        buffers["blink"] = chord([note(84), note(88), note(91), note(96)], length: 1.2, gain: 0.3)
+        buffers["settle"] = chord([note(72), note(79)], length: 0.9, gain: 0.12)
+    }
+
+    private func bell(_ f: Double, length: Double, gain: Double) -> AVAudioPCMBuffer {
+        synth(length, [(1, 1), (2.01, 0.35), (3.02, 0.15), (4.2, 0.08)], base: f, attack: 0.002, decay: length / 4, gain: gain)
+    }
+
+    private func chord(_ notes: [Double], length: Double, gain: Double) -> AVAudioPCMBuffer {
+        let parts = notes.flatMap { f in [(f / notes[0], 1.0), (2.01 * f / notes[0], 0.3)] }
+        return synth(length, parts, base: notes[0], attack: 0.004, decay: length / 3.5, gain: gain / Double(notes.count) * 2)
+    }
+
+    /// Sum of sine partials (ratio to `base`, amplitude) with an attack, an exponential decay,
+    /// an optional pitch sweep (end/start ratio) and some noise.
+    private func synth(_ length: Double, _ partials: [(Double, Double)], base: Double, sweep: Double = 1,
+                       attack: Double = 0.002, decay: Double, noise: Double = 0, gain: Double) -> AVAudioPCMBuffer {
+        let rate = format.sampleRate
+        let frames = AVAudioFrameCount(length * rate)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+        buffer.frameLength = frames
+        let out = buffer.floatChannelData![0]
+        var phases = [Double](repeating: 0, count: partials.count)
+        let fadeOut = min(0.01, length / 4)
+        for i in 0..<Int(frames) {
+            let t = Double(i) / rate
+            let freq = base * (1 + (sweep - 1) * t / length)
+            var s = 0.0
+            for (k, p) in partials.enumerated() {
+                phases[k] += 2 * .pi * freq * p.0 / rate
+                s += p.1 * sin(phases[k])
+            }
+            if noise > 0 { s += noise * Double.random(in: -1...1) }
+            let env = min(1, t / attack) * exp(-t / decay) * min(1, (length - t) / fadeOut)
+            out[i] = Float(s * env * gain)
+        }
+        return buffer
+    }
+}
