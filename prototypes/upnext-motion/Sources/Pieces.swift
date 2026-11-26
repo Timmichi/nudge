@@ -412,22 +412,36 @@ struct BubbleMenu: View {
 /// there are more bubbles to swipe to. It goes away after the first scroll.
 struct MoreHint: View {
     let count: Int
+    @State private var expanded = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text("\(count) more").font(.system(size: 13, weight: .bold))
+        HStack(spacing: 5) {
+            if expanded {
+                Image(systemName: "hand.draw").font(.system(size: 12, weight: .bold))
+                    .transition(.blurReplace)
+            }
+            Text(expanded ? "Swipe to see \(count) more" : "\(count) more")
+                .font(.system(size: 13, weight: .bold))
+                .contentTransition(.interpolate)
             Image(systemName: "chevron.right").font(.system(size: 11, weight: .heavy))
                 .phaseAnimator([false, true]) { arrow, out in
                     arrow.offset(x: out ? 4 : -1).opacity(out ? 0.5 : 1)
                 } animation: { _ in .easeInOut(duration: 0.7) }
         }
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 12).frame(height: 30)
+        .padding(.horizontal, expanded ? 16 : 12).frame(height: expanded ? 34 : 30)
         .glassEffect(.regular, in: Capsule())
-        .phaseAnimator([false, true]) { pill, big in
-            pill.scaleEffect(big ? 1.05 : 1)
-        } animation: { _ in .easeInOut(duration: 1.1) }
         .allowsHitTesting(false)
+        .task {
+            // Grows into words every few seconds (a liquid-glass stretch), then settles back.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1.2))
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { expanded = true }
+                try? await Task.sleep(for: .seconds(2.4))
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { expanded = false }
+                try? await Task.sleep(for: .seconds(2.4))
+            }
+        }
     }
 }
 

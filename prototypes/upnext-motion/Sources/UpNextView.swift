@@ -53,9 +53,6 @@ struct UpNextView: View {
     /// Drops only arm once the bubble has been carried clear of every drop, so letting go right after
     /// picking it up (or picking it up on top of one) never triggers anything.
     @State private var armed = false
-    /// A press that hasn't become a lift yet: if the finger lets go first it was a tap (open the actions);
-    /// if it moves or stays down a moment, the bubble lifts. So a tap never flashes the stage.
-    @State private var pending: UUID?
     /// The bubble whose tap menu is open.
     @State private var menuFor: UUID?
     /// Lifted already on an action, in "hold to activate" mode: which one, and how far along.
@@ -208,7 +205,6 @@ struct UpNextView: View {
         .onChange(of: holding) { was, now in
             if was && !now {
                 if let held { endHold(held) }
-                pending = nil
             }
         }
         .onAppear {
@@ -421,42 +417,23 @@ struct UpNextView: View {
 
     // MARK: Hold and drop (F6)
 
+    /// Hold still for 0.3 s and the bubble lifts (with a haptic), even before the finger moves.
+    /// Moving sooner is a scroll; letting go sooner is a tap (the menu).
     private func holdGesture(_ bubble: Bubble, size: CGSize) -> some Gesture {
-        LongPressGesture(minimumDuration: t.holdDelay)
+        LongPressGesture(minimumDuration: t.holdDelay, maximumDistance: 12)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("area")))
             .updating($holding) { value, state, _ in
                 if case .second(true, _) = value { state = true }
             }
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
-                if heldID != bubble.id {
-                    if pending == nil, let drag { startPress(bubble, at: drag.location) }
-                    if pending == bubble.id, let drag, let p = pickedUpAt,
-                       hypot(drag.location.x - p.x, drag.location.y - p.y) > 6 { beginHold(bubble) }
-                }
-                if heldID == bubble.id, let drag { moveHeld(to: drag.location, size: size) }
+                if heldID != bubble.id { beginHold(bubble) }
+                if let drag { moveHeld(to: drag.location, size: size) }
             }
             .onEnded { value in
                 guard case .second(true, _) = value else { return }
-                if pending == bubble.id && heldID != bubble.id {
-                    pending = nil
-                    pickedUpAt = nil
-                    openActions(bubble)
-                } else {
-                    endHold(bubble)
-                }
+                endHold(bubble)
             }
-    }
-
-    private func startPress(_ bubble: Bubble, at location: CGPoint) {
-        pending = bubble.id
-        pickedUpAt = location
-        let start = sim.nodes[bubble.id]?.p ?? location
-        grabOffset = CGSize(width: start.x - location.x, height: start.y - location.y)
-        Task {
-            try? await Task.sleep(for: .seconds(0.22))
-            if pending == bubble.id && heldID == nil && holding { beginHold(bubble) }
-        }
     }
 
     private func openActions(_ bubble: Bubble) {
@@ -467,7 +444,6 @@ struct UpNextView: View {
     }
 
     private func beginHold(_ bubble: Bubble) {
-        pending = nil
         scrolling = false
         wobbles[bubble.id, default: 0] += 1
         sim.held = bubble.id
@@ -478,7 +454,11 @@ struct UpNextView: View {
     }
 
     private func moveHeld(to location: CGPoint, size: CGSize) {
-        if pickedUpAt == nil { pickedUpAt = location }
+        if pickedUpAt == nil {
+            pickedUpAt = location
+            let start = sim.nodes[heldID ?? UUID()]?.p ?? location
+            grabOffset = CGSize(width: start.x - location.x, height: start.y - location.y)
+        }
         // Over a drop the bubble eases onto the finger, so the drop it's on is clear.
         let pull: CGFloat = hovered == nil ? 1 : 0.3
         dragPoint = CGPoint(x: location.x + grabOffset.width * pull, y: location.y + grabOffset.height * pull)

@@ -5,7 +5,7 @@ import Observation
 /// Defaults come from the spec (F3, F6, F7) where it has one; the rest are first guesses to tune on a phone.
 @Observable final class Tuning {
     // Hold and drop (F6)
-    var holdDelay: Double = 0.10
+    var holdDelay: Double = 0.3
     var liftScale: Double = 1.08
     var fadeOthers: Double = 0.16
     var dropRadius: Double = 80
