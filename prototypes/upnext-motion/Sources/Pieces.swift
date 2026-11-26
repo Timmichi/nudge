@@ -98,39 +98,113 @@ struct Header: View {
 
 // MARK: Living flame, glowing star, evening pulse
 
-/// The streak flame: warm gradient, a soft glow, and a slow small flicker so it feels alive.
+/// The streak flame, flickering like a real one: an outer flame and a hot inner core that sway and
+/// stretch on their own rhythms (layered noise), a glow that breathes with it, and the odd ember.
 struct LivingFlame: View {
     let still: Bool
     let atRisk: Bool
 
+    private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double {
+        (sin(t * a) * 0.5 + sin(t * b + 1.3) * 0.3 + sin(t * c + 2.1) * 0.2)
+    }
+
     var body: some View {
         TimelineView(.animation(paused: still)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            let flick = still ? 0 : sin(t * 5.3) * 0.5 + sin(t * 8.9) * 0.3 + sin(t * 2.1) * 0.2
-            Image(systemName: "flame.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(LinearGradient(colors: atRisk && still ? [Color(red: 0.95, green: 0.35, blue: 0.2), Color(red: 0.8, green: 0.15, blue: 0.1)]
-                                                : [Color(red: 1, green: 0.82, blue: 0.3), Color(red: 0.98, green: 0.45, blue: 0.15)],
-                                                startPoint: .top, endPoint: .bottom))
-                .scaleEffect(x: 1 - 0.04 * flick, y: 1 + 0.06 * flick, anchor: .bottom)
-                .shadow(color: Color(red: 1, green: 0.55, blue: 0.15).opacity(0.55 + 0.2 * flick), radius: 6)
+            let t = still ? 0 : tl.date.timeIntervalSinceReferenceDate
+            let sway = noise(t, 3.1, 7.7, 13.3)
+            let stretch = noise(t, 5.3, 11.9, 17.1)
+            let core = noise(t + 4, 6.7, 9.3, 15.7)
+            let ember = (t * 0.7).truncatingRemainder(dividingBy: 1)
+            ZStack {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(LinearGradient(colors: atRisk && still ? [Color(red: 0.95, green: 0.35, blue: 0.2), Color(red: 0.8, green: 0.15, blue: 0.1)]
+                                                    : [Color(red: 1, green: 0.7, blue: 0.2), Color(red: 1, green: 0.38, blue: 0.12), Color(red: 0.9, green: 0.2, blue: 0.15)],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
+                    .rotationEffect(.degrees(5 * sway), anchor: .bottom)
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.98, blue: 0.8), Color(red: 1, green: 0.85, blue: 0.35)], startPoint: .top, endPoint: .bottom))
+                    .scaleEffect(x: 1 - 0.1 * core, y: 1 + 0.18 * core, anchor: .bottom)
+                    .rotationEffect(.degrees(7 * core), anchor: .bottom)
+                    .offset(y: 3)
+                if !still {
+                    Circle().fill(Color(red: 1, green: 0.75, blue: 0.3))
+                        .frame(width: 2, height: 2)
+                        .offset(x: 3 * sin(t * 2), y: -6 - 10 * ember)
+                        .opacity(1 - ember)
+                }
+            }
+            .shadow(color: Color(red: 1, green: 0.5, blue: 0.12).opacity(0.5 + 0.25 * stretch), radius: 5 + 2 * stretch)
+            .frame(width: 18, height: 20)
         }
     }
 }
 
-/// The stars-chip star: the rainbow star with no white outline, glowing, its colours slowly turning.
+/// The stars-chip star from the design: rounded, with its own warm-gold, pink, lilac and sky colours
+/// (not a rainbow), no white outline, a soft glow that breathes, and a little glint that twinkles now and then.
 struct GlowStar: View {
     let still: Bool
 
     var body: some View {
         TimelineView(.animation(paused: still)) { tl in
-            let t = still ? 0 : tl.date.timeIntervalSinceReferenceDate
-            let colors: [Color] = [.pink, .orange, .yellow, .green, .cyan, .purple, .pink]
-            Image(systemName: "star.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(AngularGradient(colors: colors, center: .center, angle: .degrees(t * 40)))
-                .shadow(color: Color(red: 1, green: 0.6, blue: 0.75).opacity(0.5 + 0.15 * sin(t * 1.6)), radius: 7)
+            // Wrapped so the angle stays small: huge angles break the gradient on the GPU.
+            let t = still ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            let breathe = 0.5 + 0.5 * sin(t * 1.7)
+            let cycle = t.truncatingRemainder(dividingBy: 3.4)
+            let glint = cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0
+            ZStack {
+                RoundedStar()
+                    .fill(AngularGradient(stops: [
+                        .init(color: Color(red: 1, green: 0.79, blue: 0.24), location: 0),
+                        .init(color: Color(red: 1, green: 0.56, blue: 0.69), location: 0.3),
+                        .init(color: Color(red: 0.73, green: 0.58, blue: 1), location: 0.55),
+                        .init(color: Color(red: 0.44, green: 0.76, blue: 1), location: 0.78),
+                        .init(color: Color(red: 1, green: 0.79, blue: 0.24), location: 1),
+                    ], center: .center, angle: .degrees(still ? 0 : t * 12)))
+                    .frame(width: 18, height: 18)
+                    .scaleEffect(1 + 0.04 * breathe)
+                    .shadow(color: Color(red: 1, green: 0.56, blue: 0.69).opacity(0.35 + 0.3 * breathe), radius: 4 + 3 * breathe)
+                    .shadow(color: Color(red: 1, green: 0.79, blue: 0.24).opacity(0.3), radius: 2)
+                Image(systemName: "sparkle")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .white, radius: 3)
+                    .scaleEffect(0.3 + 0.9 * glint)
+                    .opacity(glint)
+                    .offset(x: 7, y: -7)
+            }
+            .frame(width: 20, height: 20)
         }
+    }
+}
+
+/// A five-point star with rounded points, like the one in the design.
+struct RoundedStar: Shape {
+    func path(in r: CGRect) -> Path {
+        let c = CGPoint(x: r.midX, y: r.midY + r.height * 0.03)
+        let outer = min(r.width, r.height) / 2, inner = outer * 0.48
+        var pts: [CGPoint] = []
+        for i in 0..<10 {
+            let rad = i.isMultiple(of: 2) ? outer : inner
+            let a = Double(i) * .pi / 5 - .pi / 2
+            pts.append(CGPoint(x: c.x + CGFloat(cos(a)) * rad, y: c.y + CGFloat(sin(a)) * rad))
+        }
+        var p = Path()
+        let round: CGFloat = outer * 0.16
+        for i in 0..<10 {
+            let prev = pts[(i + 9) % 10], cur = pts[i], next = pts[(i + 1) % 10]
+            func toward(_ a: CGPoint, _ b: CGPoint, _ d: CGFloat) -> CGPoint {
+                let len = max(hypot(b.x - a.x, b.y - a.y), 0.001)
+                return CGPoint(x: a.x + (b.x - a.x) / len * d, y: a.y + (b.y - a.y) / len * d)
+            }
+            let p1 = toward(cur, prev, round), p2 = toward(cur, next, round)
+            if i == 0 { p.move(to: p1) } else { p.addLine(to: p1) }
+            p.addQuadCurve(to: p2, control: cur)
+        }
+        p.closeSubpath()
+        return p
     }
 }
 
