@@ -264,7 +264,9 @@ struct UpNextView: View {
                     let jumps = on && (t.hoverStyle == 1 || (t.hoverStyle == 2 && drop.role != .aside))
                     DropView(drop: drop, hovered: on && !jumps, jump: 0, tucked: drop.role == .aside, ghost: jumps)
                         .opacity(hovered == nil || on ? 1 : 0.3)
-                        .position(point(drop.spot, in: hold))
+                        .frame(width: drop.role == .aside ? nil : 200, alignment: .trailing)
+                        .position(drop.role == .aside ? point(drop.spot, in: hold)
+                                  : CGPoint(x: size.width - 16 - 100, y: point(drop.spot, in: hold).y))
                         .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 }
                 letGoBanner(hold)
@@ -303,6 +305,8 @@ struct UpNextView: View {
         .contentShape(Rectangle())
         .simultaneousGesture(spinGesture)
         .onChange(of: layoutKey(size), initial: true) { _, _ in feedSim(size) }
+        .onChange(of: t.spinResponse, initial: true) { _, v in sim.settleResponse = v }
+        .onChange(of: t.spinDamping, initial: true) { _, v in sim.settleDamping = v }
         .onChange(of: Set(bubbles.map(\.id)), initial: true) { old, new in
             if stripIDs.isEmpty || old.isEmpty || new.count > old.count + 1 {
                 stripIDs = defaultStrip()

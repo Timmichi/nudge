@@ -68,12 +68,14 @@ enum Drop: CaseIterable {
     /// Calling off a promise on its day counts as broken, so the words say so.
     var letGo: String { self == .callOff ? "Let go: call it off · counts as broken" : "Let go: \(title.lowercased())" }
 
-    /// Where the label sits, as a fraction of the holding area: on the chest, on the cloud at the feet,
-    /// or tucked against the left edge at body height.
+    /// Where the label sits, as a fraction of the holding area: beside the friend on the right (chest
+    /// height, then leg height) so nothing covers their face (layout B, founder 2026-11-26), or tucked
+    /// against the left edge at body height. The right-hand pills are drawn flush to the right margin;
+    /// this point is their rough centre, used for catching the drop.
     var spot: UnitPoint {
         switch role {
-        case .commit: UnitPoint(x: 0.5, y: 0.6)
-        case .done: UnitPoint(x: 0.5, y: 0.93)
+        case .commit: UnitPoint(x: 0.8, y: 0.62)
+        case .done: UnitPoint(x: 0.8, y: 0.84)
         case .aside: UnitPoint(x: 0.08, y: 0.45)
         }
     }

@@ -5,7 +5,7 @@ import Observation
 /// Defaults come from the spec (F3, F6, F7) where it has one; the rest are first guesses to tune on a phone.
 @Observable final class Tuning {
     // Hold and drop (F6)
-    var holdDelay: Double = 0.3
+    var holdDelay: Double = 0.2
     var liftScale: Double = 1.08
     var fadeOthers: Double = 0.16
     var dropRadius: Double = 80
@@ -14,7 +14,7 @@ import Observation
     var hoverStyle: Int = 1
     /// When a bubble lifts already on an action: 0 hold there to activate, 1 live right away.
     var liftOnAction: Int = 0
-    var dwellTime: Double = 0.6
+    var dwellTime: Double = 0.3
     var returnResponse: Double = 0.38
     var returnDamping: Double = 0.72
     var liftHaptic: Double = 0.45
@@ -22,9 +22,9 @@ import Observation
     var hapticStrength: Double = 1.0
 
     // Spin (F3)
-    var spinDistance: Double = 120
-    var spinResponse: Double = 0.45
-    var spinDamping: Double = 0.92
+    var spinDistance: Double = 55
+    var spinResponse: Double = 0.2
+    var spinDamping: Double = 0.7
 
     // All clear (F3): bloom 0–1.2 s, collapse 1.6–1.95 s, blink 1.95–2.2 s, settle 2.2–2.6 s
     var allClearSpeed: Double = 1.0

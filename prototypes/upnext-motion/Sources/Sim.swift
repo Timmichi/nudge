@@ -33,6 +33,10 @@ import QuartzCore
     var floatOn = true
     var stiffness: Double = 40
     var damping: Double = 9
+    /// The landing on a bubble after a scroll, as a spring: how long it takes and how damped it is
+    /// (1 lands with no bounce; lower bounces more). Set from the tuning panel.
+    var settleResponse: Double = 0.2
+    var settleDamping: Double = 0.7
     var onEnd: (() -> Void)?                          // a soft bump when scrolling hits an end
 
     /// Four in view: one to the left of the front one and two to the right (the start shows the first four).
@@ -233,7 +237,17 @@ import QuartzCore
                 return
             } else if abs(scrollVel) < 1.2 {
                 let rest = min(max(scroll.rounded(), minScroll), maxScroll)
-                scrollVel += ((rest - scroll) * 18 - scrollVel * 6) * dt
+                let k = pow(2 * .pi / settleResponse, 2)
+                let c = 4 * .pi * settleDamping / settleResponse
+                // A stiff spring, so it steps in small slices to stay steady at any frame rate.
+                let steps = 4
+                let h = dt / Double(steps)
+                for _ in 0..<steps {
+                    scrollVel += ((rest - scroll) * k - scrollVel * c) * h
+                    scroll += scrollVel * h
+                }
+                if abs(rest - scroll) < 0.002 && abs(scrollVel) < 0.01 { scroll = rest; scrollVel = 0 }
+                return
             } else {
                 scrollVel *= pow(0.12, dt)
             }

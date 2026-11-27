@@ -597,7 +597,7 @@ struct TuningPanel: View {
                 Section("Spin") {
                     slider("Finger travel per bubble", $t.spinDistance, 40...200, "pt")
                     slider("Settle speed", $t.spinResponse, 0.2...0.9, "s")
-                    slider("Settle bounce", $t.spinDamping, 0.4...1.0, "")
+                    slider("Settle bounce (lower bounces more)", $t.spinDamping, 0.4...1.0, "")
                 }
                 Section("All clear") {
                     slider("Speed", $t.allClearSpeed, 0.5...2.0, "×")
@@ -639,7 +639,7 @@ struct TuningPanel: View {
                         Text("Live right away").tag(1)
                     }
                     .pickerStyle(.segmented)
-                    slider("Hold to activate", $t.dwellTime, 0.3...1.2, "s")
+                    slider("Hold to activate", $t.dwellTime, 0.1...1.2, "s")
                     Picker("Bubble look", selection: $t.bubbleLook) {
                         Text("Board").tag(0)
                         Text("Liquid Glass").tag(1)
