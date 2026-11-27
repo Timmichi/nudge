@@ -52,6 +52,16 @@ import Observation
     var flickerScale: Double = 1.15
     var flickerAngle: Double = 8
 
+    // Streak flame and star (F7): tiers at 7, 30, 100, 365 days; milestones 3, 7, 14, 30, 50, 100, 200, 365, then every 100
+    var streakDays: Int = 41
+    var passesLeft: Int = 1
+    var perfectMonth: Bool = false
+    var streakSwell: Double = 1.3
+    var streakHop: Double = 5
+    var wispWidth: Double = 1.4
+    var wispRise: Double = 26
+    var starGlow: Double = 1.0
+
     // Rendering
     var bubbleLook: Int = 0
     var showFPS: Bool = true

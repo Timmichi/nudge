@@ -68,6 +68,8 @@ struct UpNextView: View {
     @State private var allClear: AllClearPhase?
     @State private var doneFriends: [String] = []
     @State private var flameKick = false
+    @State private var streakBurst: StreakBurst?
+    @State private var starBoostAt: Date?
     @State private var showTuning = false
     @State private var lastHoldEnd = Date.distantPast
     @State private var shakeAmount: CGFloat = 0
@@ -171,6 +173,7 @@ struct UpNextView: View {
             VStack(spacing: 10) {
                 Header(openCount: bubbles.count, stars: stars, flameKick: false, evening: (t.evening || t.late) && hasRiskyOpen,
                        reduceMotion: reduceMotion, flickerScale: t.flickerScale, flickerAngle: t.flickerAngle,
+                       streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
                        onSettings: { showTuning = true }, onStarChip: { starChip = $0 })
                 undoTab.frame(height: 40)
                 ZStack(alignment: .bottom) {
@@ -191,7 +194,8 @@ struct UpNextView: View {
             TuningPanel(t: t,
                         onResetBubbles: resetBubbles,
                         onResetTuning: resetTuning,
-                        onAllClear: { showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playAllClear() } })
+                        onAllClear: { showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playAllClear() } },
+                        onStreak: { demo in showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playStreakDemo(demo) } })
         }
         .onAppear {
             if t.showFPS { fps.start() }
@@ -569,6 +573,13 @@ struct UpNextView: View {
         if !reduceMotion { burst(at: at, big: false) }
         sendStars(bubble.stars, from: at, pieces: min(8, max(3, bubble.stars / 5)))
         celebrate(bubble)
+        // The last thing that would cost a strike tonight is done: the streak is safe, the flame jumps.
+        if bubble.costsStrikeTonight && !hasRiskyOpen {
+            Task {
+                try? await Task.sleep(for: .seconds(0.9))
+                playStreak(.saved)
+            }
+        }
     }
 
     private func setAside(_ bubble: Bubble) {
@@ -615,6 +626,7 @@ struct UpNextView: View {
     private func land(_ star: FlyingStar) {
         if let (share, i) = pendingShares.removeValue(forKey: star.id) {
             withAnimation(.snappy(duration: 0.15)) { stars += share }
+            starBoostAt = Date()
             Haptics.shared.starLand(t, i)
             sound { Sound.shared.starLand(i) }
         }
@@ -832,6 +844,33 @@ struct UpNextView: View {
     }
 
     private var atEnd: Bool { sim.maxScroll > sim.minScroll && sim.scroll >= sim.maxScroll - 0.4
+    }
+
+    // MARK: Streak goes up (F7)
+
+    /// Plays one streak moment on the flame, from the colour it had before the streak changed.
+    private func playStreak(_ kind: StreakBurst.Kind, from: FlameTier? = nil) {
+        guard !reduceMotion else { return }
+        let b = StreakBurst(kind: kind, from: from ?? FlameTier(days: t.streakDays), start: Date())
+        streakBurst = b
+        Task {
+            try? await Task.sleep(for: .seconds(b.duration + 0.1))
+            if streakBurst == b { streakBurst = nil }
+        }
+    }
+
+    private func playStreakDemo(_ demo: StreakDemo) {
+        let from = FlameTier(days: t.streakDays)
+        switch demo {
+        case .saved:
+            playStreak(.saved)
+        case .nextDay:
+            withAnimation(.snappy) { t.streakDays += 1 }
+            playStreak(Milestone.isMilestone(t.streakDays) ? .milestone : .newDay, from: from)
+        case .nextMilestone:
+            withAnimation(.snappy) { t.streakDays = Milestone.next(after: t.streakDays) }
+            playStreak(.milestone, from: from)
+        }
     }
 
     // MARK: Streak flicker (F7)

@@ -37,6 +37,9 @@ struct Header: View {
     let reduceMotion: Bool
     let flickerScale: Double
     let flickerAngle: Double
+    let streakBurst: StreakBurst?
+    let starBoostAt: Date?
+    let t: Tuning
     let onSettings: () -> Void
     let onStarChip: (CGRect) -> Void
 
@@ -56,18 +59,21 @@ struct Header: View {
                     chip {
                         Pulse(on: evening && !reduceMotion) {
                             HStack(spacing: 5) {
-                                LivingFlame(still: reduceMotion, atRisk: evening)
-                                Text("41").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
+                                LivingFlame(days: t.streakDays, still: reduceMotion, atRisk: evening,
+                                            perfectMonth: t.perfectMonth, burst: streakBurst, t: t)
+                                Text("\(t.streakDays)").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
+                                    .contentTransition(.numericText())
                             }
                         }
+                        // Passes left this month: blue with 2 or 1, grey with 0.
                         ZStack {
-                            Image(systemName: "shield").font(.system(size: 15))
-                            Text("1").font(.system(size: 8, weight: .bold))
+                            Image(systemName: "shield").font(.system(size: 15, weight: .semibold))
+                            Text("\(t.passesLeft)").font(.system(size: 8, weight: .bold))
                         }
-                        .foregroundStyle(Palette.label)
+                        .foregroundStyle(t.passesLeft > 0 ? Color(red: 0.2, green: 0.5, blue: 0.95) : Palette.inkSoft.opacity(0.7))
                     }
                     chip {
-                        GlowStar(still: reduceMotion)
+                        GlowStar(still: reduceMotion, boostAt: starBoostAt, t: t)
                         Text(stars >= 10_000 ? String(format: "%.1fk", Double(stars) / 1000) : "\(stars)")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(Palette.ink)
@@ -96,115 +102,231 @@ struct Header: View {
     }
 }
 
-// MARK: Living flame, glowing star, evening pulse
+// MARK: Streak flame, points star, evening pulse (F7)
 
-/// The streak flame, flickering like a real one: an outer flame and a hot inner core that sway and
-/// stretch on their own rhythms (layered noise), a glow that breathes with it, and the odd ember.
+/// The flame's colour marks the streak: starter for days 0–6, orange from 7, gold from 30, blue from 100, violet from 365.
+enum FlameTier: Equatable {
+    case starter, orange, gold, blue, violet
+
+    init(days: Int) {
+        self = days >= 365 ? .violet : days >= 100 ? .blue : days >= 30 ? .gold : days >= 7 ? .orange : .starter
+    }
+
+    var image: String {
+        switch self {
+        case .starter: "flame-starter"
+        case .orange: "flame-orange"
+        case .gold: "flame-gold"
+        case .blue: "flame-blue"
+        case .violet: "flame-violet"
+        }
+    }
+
+    var glow: Color {
+        switch self {
+        case .starter, .orange: Color(red: 1, green: 0.5, blue: 0.12)
+        case .gold: Color(red: 1, green: 0.74, blue: 0.2)
+        case .blue: Color(red: 0.2, green: 0.74, blue: 1)
+        case .violet: Color(red: 0.8, green: 0.36, blue: 1)
+        }
+    }
+
+    /// How tall the flame stands in its frame: the starter is the small one.
+    var height: Double { self == .starter ? 0.74 : 1 }
+
+    /// The core art is cream: inside a blue or violet flame it is whitened so it reads white-hot.
+    var whiteCore: Bool { self == .blue || self == .violet }
+}
+
+/// Days that get the bigger moment: 3, 7, 14, 30, 50, 100, 200, 365, then every 100.
+enum Milestone {
+    static let early = [3, 7, 14, 30, 50, 100, 200, 365]
+    static func isMilestone(_ days: Int) -> Bool { early.contains(days) || (days > 365 && days % 100 == 0) }
+    static func next(after days: Int) -> Int { early.first { $0 > days } ?? (days / 100 + 1) * 100 }
+}
+
+/// One "streak goes up" moment. `saved`: the last thing that cost a strike tonight is done (3 wisps).
+/// `newDay`: the first open after the streak went up (a small hop). `milestone`: the bigger one (4 wisps),
+/// which also grows the flame into its new colour when the milestone changes it (day 7: starter to orange).
+struct StreakBurst: Equatable {
+    enum Kind { case saved, newDay, milestone }
+    let kind: Kind
+    let from: FlameTier
+    let start: Date
+
+    var wisps: Int { kind == .milestone ? 4 : kind == .saved ? 3 : 1 }
+    var duration: Double { kind == .newDay ? 0.8 : kind == .milestone ? 1.7 : 1.3 }
+    /// How much of the swell and hop this moment gets.
+    var strength: Double { kind == .newDay ? 0.45 : kind == .milestone ? 1.25 : 1 }
+}
+
+private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double {
+    sin(t * a) * 0.5 + sin(t * b + 1.3) * 0.3 + sin(t * c + 2.1) * 0.2
+}
+
+/// 0 at `a`, 1 at `b`, eased.
+private func smooth(_ x: Double, _ a: Double, _ b: Double) -> Double {
+    let k = min(max((x - a) / (b - a), 0), 1)
+    return k * k * (3 - 2 * k)
+}
+
+/// The streak flame: the drawn flame for its tier with a hot core, swaying and stretching on layered noise,
+/// a glow that breathes, a white-gold ring for a perfect month, and thin wisps that rise off it.
 struct LivingFlame: View {
+    let days: Int
     let still: Bool
     let atRisk: Bool
-
-    private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double {
-        (sin(t * a) * 0.5 + sin(t * b + 1.3) * 0.3 + sin(t * c + 2.1) * 0.2)
-    }
+    let perfectMonth: Bool
+    let burst: StreakBurst?
+    let t: Tuning
+    var size: CGFloat = 20
 
     var body: some View {
+        let tier = FlameTier(days: days)
         TimelineView(.animation(paused: still)) { tl in
-            let t = still ? 0 : tl.date.timeIntervalSinceReferenceDate
-            let sway = noise(t, 3.1, 7.7, 13.3)
-            let stretch = noise(t, 5.3, 11.9, 17.1)
-            let core = noise(t + 4, 6.7, 9.3, 15.7)
-            let ember = (t * 0.7).truncatingRemainder(dividingBy: 1)
+            // Wrapped so the noise stays precise.
+            let time = still ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            let sway = noise(time, 3.1, 7.7, 13.3)
+            let stretch = noise(time, 5.3, 11.9, 17.1)
+            let core = noise(time + 4, 6.7, 9.3, 15.7)
+            let p = burst.map { min(1, max(0, tl.date.timeIntervalSince($0.start) / $0.duration)) } ?? 1
+            // Swells up fast, settles slower; leans side to side as it jumps.
+            let swell = still ? 0 : (burst?.strength ?? 0) * smooth(p, 0, 0.22) * (1 - smooth(p, 0.35, 1))
+            let lean = still ? 0 : sin(p * .pi * 3) * (1 - p) * (burst?.strength ?? 0)
+            let changing = burst.map { $0.from != tier } ?? false
+            let grow = changing ? smooth(p, 0.12, 0.42) : 1
+
             ZStack {
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(LinearGradient(colors: atRisk && still ? [Color(red: 0.95, green: 0.35, blue: 0.2), Color(red: 0.8, green: 0.15, blue: 0.1)]
-                                                    : [Color(red: 1, green: 0.7, blue: 0.2), Color(red: 1, green: 0.38, blue: 0.12), Color(red: 0.9, green: 0.2, blue: 0.15)],
-                                                    startPoint: .top, endPoint: .bottom))
-                    .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
-                    .rotationEffect(.degrees(5 * sway), anchor: .bottom)
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(LinearGradient(colors: [Color(red: 1, green: 0.98, blue: 0.8), Color(red: 1, green: 0.85, blue: 0.35)], startPoint: .top, endPoint: .bottom))
-                    .scaleEffect(x: 1 - 0.1 * core, y: 1 + 0.18 * core, anchor: .bottom)
-                    .rotationEffect(.degrees(7 * core), anchor: .bottom)
-                    .offset(y: 3)
-                if !still {
-                    Circle().fill(Color(red: 1, green: 0.75, blue: 0.3))
-                        .frame(width: 2, height: 2)
-                        .offset(x: 3 * sin(t * 2), y: -6 - 10 * ember)
-                        .opacity(1 - ember)
+                if perfectMonth { ring }
+                ZStack {
+                    if changing, let from = burst?.from, grow < 1 {
+                        flame(from, coreNoise: core).opacity(1 - grow)
+                    }
+                    flame(tier, coreNoise: core).opacity(grow)
                 }
+                .frame(width: size, height: size)
+                .scaleEffect(x: (1 - 0.07 * stretch) * (1 + (t.streakSwell - 1) * 0.55 * swell),
+                             y: (1 + 0.12 * stretch) * (1 + (t.streakSwell - 1) * swell), anchor: .bottom)
+                .rotationEffect(.degrees(5 * sway + 9 * lean), anchor: .bottom)
+                .offset(y: -t.streakHop * swell)
+                .shadow(color: tier.glow.opacity(0.5 + 0.2 * stretch + 0.35 * swell), radius: size * (0.22 + 0.08 * stretch + 0.4 * swell))
+                if !still { wisps(tier, time: time, burst: burst, p: p) }
             }
-            .shadow(color: Color(red: 1, green: 0.5, blue: 0.12).opacity(0.5 + 0.25 * stretch), radius: 5 + 2 * stretch)
-            .frame(width: 18, height: 20)
+            .frame(width: size * (perfectMonth ? 1.3 : 1), height: size)
         }
+    }
+
+    /// The flame art with its core sitting low inside it, scaled to the tier's height.
+    private func flame(_ tier: FlameTier, coreNoise: Double) -> some View {
+        let k = tier.height
+        return ZStack {
+            Image(atRisk && still ? "flame-at-risk" : tier.image).resizable()
+            Image("flame-core").resizable()
+                .saturation(tier.whiteCore ? 0.1 : 1)
+                .brightness(tier.whiteCore ? 0.12 : 0)
+                .frame(width: size * 0.44 * k, height: size * 0.44 * k)
+                .scaleEffect(x: 1 - 0.1 * coreNoise, y: 1 + 0.18 * coreNoise, anchor: .bottom)
+                .rotationEffect(.degrees(7 * coreNoise), anchor: .bottom)
+                .offset(y: size * (0.48 - 0.333 * k))
+        }
+    }
+
+    /// Perfect month: a thin white-gold ring behind the flame, whatever its colour.
+    private var ring: some View {
+        Circle()
+            .strokeBorder(LinearGradient(colors: [Color(red: 1, green: 0.98, blue: 0.88), Color(red: 1, green: 0.8, blue: 0.38)],
+                                         startPoint: .top, endPoint: .bottom), lineWidth: max(1.5, size * 0.08))
+            .frame(width: size * 1.3, height: size * 1.3)
+            .shadow(color: Color(red: 1, green: 0.8, blue: 0.3).opacity(0.75), radius: size * 0.15)
+    }
+
+    /// Thin wisps that rise off the tip and fade: a few in a moment, two drifting up all the time in a perfect month.
+    @ViewBuilder
+    private func wisps(_ tier: FlameTier, time: Double, burst: StreakBurst?, p: Double) -> some View {
+        let sides: [Double] = [-0.22, 0.24, -0.04, 0.34]
+        if let burst {
+            ForEach(0..<burst.wisps, id: \.self) { i in
+                let q = smooth(p, 0.12 + Double(i) * 0.08, 0.85 + Double(i) * 0.04)
+                if q > 0 && q < 1 { wisp(tier, q: q, side: sides[i % 4], seed: Double(i)) }
+            }
+        } else if perfectMonth {
+            ForEach(0..<2, id: \.self) { i in
+                let q = (time / 2.6 + Double(i) * 0.5).truncatingRemainder(dividingBy: 1)
+                wisp(tier, q: q, side: sides[i], seed: Double(i)).opacity(0.75)
+            }
+        }
+    }
+
+    private func wisp(_ tier: FlameTier, q: Double, side: Double, seed: Double) -> some View {
+        Wisp()
+            .fill(LinearGradient(colors: [tier.glow.opacity(0.95), tier.glow.opacity(0.35)], startPoint: .bottom, endPoint: .top))
+            .frame(width: t.wispWidth * 2.2, height: size * 0.55)
+            .rotationEffect(.degrees(side * 40 + 10 * sin(q * 4 + seed)))
+            .offset(x: size * side + size * 0.08 * sin(q * 5 + seed * 2), y: -size * 0.35 - t.wispRise * q)
+            .opacity(sin(q * .pi))
+            .scaleEffect(1.1 - 0.4 * q)
     }
 }
 
-/// The stars-chip star from the design: rounded, with its own warm-gold, pink, lilac and sky colours
-/// (not a rainbow), no white outline, a soft glow that breathes, and a little glint that twinkles now and then.
-struct GlowStar: View {
-    let still: Bool
-
-    var body: some View {
-        TimelineView(.animation(paused: still)) { tl in
-            // Wrapped so the angle stays small: huge angles break the gradient on the GPU.
-            let t = still ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
-            let breathe = 0.5 + 0.5 * sin(t * 1.7)
-            let cycle = t.truncatingRemainder(dividingBy: 3.4)
-            let glint = cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0
-            ZStack {
-                RoundedStar()
-                    .fill(AngularGradient(stops: [
-                        .init(color: Color(red: 1, green: 0.79, blue: 0.24), location: 0),
-                        .init(color: Color(red: 1, green: 0.56, blue: 0.69), location: 0.3),
-                        .init(color: Color(red: 0.73, green: 0.58, blue: 1), location: 0.55),
-                        .init(color: Color(red: 0.44, green: 0.76, blue: 1), location: 0.78),
-                        .init(color: Color(red: 1, green: 0.79, blue: 0.24), location: 1),
-                    ], center: .center, angle: .degrees(still ? 0 : t * 12)))
-                    .frame(width: 18, height: 18)
-                    .scaleEffect(1 + 0.04 * breathe)
-                    .shadow(color: Color(red: 1, green: 0.56, blue: 0.69).opacity(0.35 + 0.3 * breathe), radius: 4 + 3 * breathe)
-                    .shadow(color: Color(red: 1, green: 0.79, blue: 0.24).opacity(0.3), radius: 2)
-                Image(systemName: "sparkle")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .white, radius: 3)
-                    .scaleEffect(0.3 + 0.9 * glint)
-                    .opacity(glint)
-                    .offset(x: 7, y: -7)
-            }
-            .frame(width: 20, height: 20)
-        }
-    }
-}
-
-/// A five-point star with rounded points, like the one in the design.
-struct RoundedStar: Shape {
+/// A thin, tapered, curling sliver, thickest a third of the way up and fading to points at both ends.
+struct Wisp: Shape {
     func path(in r: CGRect) -> Path {
-        let c = CGPoint(x: r.midX, y: r.midY + r.height * 0.03)
-        let outer = min(r.width, r.height) / 2, inner = outer * 0.48
-        var pts: [CGPoint] = []
-        for i in 0..<10 {
-            let rad = i.isMultiple(of: 2) ? outer : inner
-            let a = Double(i) * .pi / 5 - .pi / 2
-            pts.append(CGPoint(x: c.x + CGFloat(cos(a)) * rad, y: c.y + CGFloat(sin(a)) * rad))
-        }
         var p = Path()
-        let round: CGFloat = outer * 0.16
-        for i in 0..<10 {
-            let prev = pts[(i + 9) % 10], cur = pts[i], next = pts[(i + 1) % 10]
-            func toward(_ a: CGPoint, _ b: CGPoint, _ d: CGFloat) -> CGPoint {
-                let len = max(hypot(b.x - a.x, b.y - a.y), 0.001)
-                return CGPoint(x: a.x + (b.x - a.x) / len * d, y: a.y + (b.y - a.y) / len * d)
-            }
-            let p1 = toward(cur, prev, round), p2 = toward(cur, next, round)
-            if i == 0 { p.move(to: p1) } else { p.addLine(to: p1) }
-            p.addQuadCurve(to: p2, control: cur)
-        }
+        let base = CGPoint(x: r.midX, y: r.maxY), tip = CGPoint(x: r.midX + r.width * 0.3, y: r.minY)
+        p.move(to: base)
+        p.addCurve(to: tip, control1: CGPoint(x: r.minX - r.width * 0.6, y: r.maxY - r.height * 0.4),
+                   control2: CGPoint(x: r.midX + r.width * 0.2, y: r.minY + r.height * 0.35))
+        p.addCurve(to: base, control1: CGPoint(x: r.maxX + r.width * 0.5, y: r.minY + r.height * 0.4),
+                   control2: CGPoint(x: r.maxX + r.width * 0.2, y: r.maxY - r.height * 0.35))
         p.closeSubpath()
         return p
+    }
+}
+
+/// The points star (the drawn art), always glowing, with one small sparkle twinkling now and then.
+/// When stars land it glows brighter, grows a little and three sparkles twinkle at its tips, then it settles;
+/// kept your word does the same again on its second beat.
+struct GlowStar: View {
+    let still: Bool
+    let boostAt: Date?
+    let t: Tuning
+    var size: CGFloat = 20
+
+    var body: some View {
+        TimelineView(.animation(paused: still)) { tl in
+            let time = still ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            let breathe = 0.5 + 0.5 * sin(time * 1.7)
+            let cycle = time.truncatingRemainder(dividingBy: 3.4)
+            let glint = still ? 0.8 : (cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0)
+            let e = boostAt.map { tl.date.timeIntervalSince($0) } ?? 99
+            let boost = e < 0.15 ? e / 0.15 : max(0, 1 - (e - 0.15) / 1.2)
+            ZStack {
+                Image("star").resizable()
+                    .frame(width: size, height: size)
+                    .scaleEffect(1 + 0.03 * breathe + (still ? 0 : 0.16 * boost))
+                    .shadow(color: Color(red: 1, green: 0.45, blue: 0.75).opacity(min(1, (0.35 + 0.25 * breathe) * t.starGlow + 0.45 * boost)),
+                            radius: size * (0.18 + 0.1 * breathe + 0.35 * boost))
+                    .shadow(color: Color(red: 1, green: 0.78, blue: 0.24).opacity(min(1, 0.35 * t.starGlow + 0.35 * boost)),
+                            radius: size * (0.1 + 0.2 * boost))
+                sparkle(glint, x: 0.36, y: -0.36)
+                if boost > 0 {
+                    sparkle(boost * (0.7 + 0.3 * sin(time * 20)), x: -0.42, y: -0.1)
+                    sparkle(boost * (0.7 + 0.3 * sin(time * 17 + 1)), x: 0.3, y: 0.38)
+                    sparkle(boost * (0.7 + 0.3 * sin(time * 23 + 2)), x: 0.02, y: -0.5)
+                }
+            }
+            .frame(width: size, height: size)
+        }
+    }
+
+    private func sparkle(_ k: Double, x: Double, y: Double) -> some View {
+        Image(systemName: "sparkle")
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(.white)
+            .shadow(color: .white, radius: 3)
+            .scaleEffect(0.3 + 0.9 * k)
+            .opacity(k)
+            .offset(x: size * x, y: size * y)
     }
 }
 
@@ -559,11 +681,15 @@ struct FriendName: View {
 
 // MARK: Tuning panel
 
+/// The streak moments the tuning panel can play on demand.
+enum StreakDemo { case saved, nextDay, nextMilestone }
+
 struct TuningPanel: View {
     @Bindable var t: Tuning
     let onResetBubbles: () -> Void
     let onResetTuning: () -> Void
     let onAllClear: () -> Void
+    let onStreak: (StreakDemo) -> Void
     @State private var copied = false
 
     var body: some View {
@@ -616,6 +742,25 @@ struct TuningPanel: View {
                     slider("Second beat after", $t.bonusDelay, 0.6...2.0, "s")
                     slider("Jump", $t.jumpHeight, 0...60, "pt")
                     slider("Second haptic", $t.bonusHaptic, 0...1, "")
+                }
+                Section("Streak flame and star") {
+                    Stepper("Streak: \(t.streakDays) days", value: $t.streakDays, in: 0...999)
+                    Text("Passes left").font(.subheadline)
+                    Picker("Passes left", selection: $t.passesLeft) {
+                        Text("2").tag(2)
+                        Text("1").tag(1)
+                        Text("0").tag(0)
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Perfect month (ring)", isOn: $t.perfectMonth)
+                    Button("Play: saved tonight") { onStreak(.saved) }
+                    Button("Play: next day (+1)") { onStreak(.nextDay) }
+                    Button("Play: jump to the next milestone") { onStreak(.nextMilestone) }
+                    slider("Swell", $t.streakSwell, 1.0...1.6, "×")
+                    slider("Hop", $t.streakHop, 0...14, "pt")
+                    slider("Wisp thickness", $t.wispWidth, 0.5...4, "pt")
+                    slider("Wisps rise", $t.wispRise, 10...50, "pt")
+                    slider("Star glow at rest", $t.starGlow, 0.3...1.6, "×")
                 }
                 Section("Streak flicker") {
                     Toggle("Pretend it's after 6pm", isOn: $t.evening)
