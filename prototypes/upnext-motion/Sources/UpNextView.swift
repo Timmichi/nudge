@@ -23,11 +23,15 @@ struct Celebration {
     var jumping = false
 }
 
+/// One step that can be undone: bubbles to put back as they were, or a reminder.
 struct UndoInfo {
-    let bubble: Bubble
-    let index: Int
+    let id = UUID()
+    var bubbles: [Bubble] = []
+    var reminder: Reminder? = nil
+    /// Undoing a call-off on its day gives the pip back and lets the day be cleared again.
+    var brokeToday = false
     let text: String
-    let stars: Int
+    var stars: Int = 0
 }
 
 struct Burst: Identifiable {
@@ -44,7 +48,47 @@ struct UpNextView: View {
     @StateObject private var fps = FPSCounter()
     @StateObject private var sim = Sim()
 
-    @State private var bubbles = Bubble.samples
+    /// The founder's real week. Today's board shows the bubbles of the day picked in the strip.
+    @State private var week = Bubble.week
+    @State private var selectedDay = 0
+    @State private var reminders = Reminder.week
+    @State private var trayOpen = false
+    /// Completing reminders in a row climbs the chime's scale.
+    @State private var reminderStep = 0
+    @State private var lastReminderDone = Date.distantPast
+    @State private var editingReminder: Reminder?
+    @State private var editingIsNew = false
+    @State private var showWeek = false
+    @State private var showUpFor: Bubble?
+    @State private var promiseFor: Bubble?
+    /// A second skip in a row of a daily promise asks whether to end it (F12).
+    @State private var confirmSkip: Bubble?
+    @State private var skippedDays: Set<Int> = []
+    /// Today was cleared and the streak went up (so it plays once, and undo can take it back).
+    @State private var clearedToday = false
+    /// Swiping between days: how far the board has slid, and whether this drag is paging.
+    @State private var dayShift: CGFloat = 0
+    @State private var paging = false
+    /// Calling off today's promise asks first; once called off, today can't be cleared.
+    @State private var confirmCallOff: Bubble?
+    @State private var brokenToday = false
+    /// One-time hints under the strip: 0 how to answer a bubble, 1 how to change days, 2 none.
+    @State private var hintStage = 0
+    /// Today's bubbles at the start of the day, in order, for the clear row and the pill ring.
+    @State private var todayStart: [Bubble] = []
+    /// Today's bubbles that left today without being done (moved, promised for later, called off, dismissed):
+    /// they leave today's count, so 0 of 3 becomes 0 of 2 (founder, 2026-11-27).
+    @State private var leftToday: Set<UUID> = []
+    /// What's left of the undo window, 1 to 0, drawn as a ring round the toast.
+    @State private var undoLeft: CGFloat = 1
+    /// Today's people, opened from today's card.
+    @State private var peopleOpen = false
+    /// A day swipe is past the line (it clicks, and the next day's name goes solid).
+    @State private var pageArmed = false
+    @State private var lastPageClick = Date.distantPast
+    private var bubbles: [Bubble] { week.filter { $0.day == selectedDay } }
+    /// How many bubbles today still needs an answer for; the day is cleared at 0.
+    private var todayLeft: Int { week.filter { $0.day == 0 }.count }
     @State private var heldID: UUID?
     @State private var dragPoint: CGPoint?
     /// Where the finger was when the bubble lifted: drops only respond once it has moved away,
@@ -171,18 +215,74 @@ struct UpNextView: View {
         ZStack {
             Backdrop()
             VStack(spacing: 10) {
-                Header(openCount: bubbles.count, stars: stars, flameKick: false, evening: (t.evening || t.late) && hasRiskyOpen,
+                Header(dateLine: dateLine, dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.label,
+                       title: selectedDay == 0 ? "Today" : Week.short3[selectedDay],
+                       stars: stars, flameKick: false, evening: (t.evening || t.late) && hasRiskyOpen,
                        reduceMotion: reduceMotion, flickerScale: t.flickerScale, flickerAngle: t.flickerAngle,
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
-                       onSettings: { showTuning = true }, onStarChip: { starChip = $0 })
+                       onSettings: { showTuning = true }, onStarChip: { starChip = $0 },
+                       onWeek: { showWeek = true },
+                       faces: facesAbove ? faceGroups : nil)
+                DayStrip(counts: Week.dates.indices.map { d in week.filter { $0.day == d }.count },
+                         selected: selectedDay,
+                         todayGroups: faceGroups,
+                         dayFriends: Week.dates.indices.map { d in
+                             var seen = Set<String>()
+                             return week.filter { $0.day == d }.map(\.friend).filter { seen.insert($0).inserted }
+                         },
+                         todayDone: t.dayProgress == 0 ? 0 : todayFaces.filter(\.done).count,
+                         todayTotal: t.dayProgress == 0 ? 0 : todayFaces.count,
+                         todayRing: t.dayProgress == 1,
+                         todayBroken: brokenToday,
+                         evening: t.evening || t.late,
+                         peopleOpen: peopleOpen,
+                         onSelect: { d in
+                             if d == 0 && selectedDay == 0 {
+                                 Haptics.shared.offDrop(t)
+                                 withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { peopleOpen.toggle() }
+                             } else {
+                                 peopleOpen = false
+                                 goToDay(d)
+                             }
+                         })
+                    .opacity(staged ? 0.3 : 1)
+                    .allowsHitTesting(!staged)
+                    .overlay(alignment: .top) {
+                        if peopleOpen && selectedDay == 0 && heldID == nil {
+                            TodayPeoplePanel(rows: peopleRows, done: todayFaces.filter(\.done).count, total: todayFaces.count,
+                                             onPick: pickPerson,
+                                             onClose: { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { peopleOpen = false } })
+                                .offset(y: 80)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                    }
+                    .zIndex(2)
+                // Toasts (done, moved, undo) and the brief first-time hints drop in here, under the strip.
                 undoTab.frame(height: 40)
                 ZStack(alignment: .bottom) {
                     GeometryReader { geo in area(geo.size) }
                         .coordinateSpace(name: "area")
+                            .offset(x: dayShift)
+                        .overlay(alignment: dayShift < 0 ? .trailing : .leading) { pageCue }
+                        .overlay(alignment: .trailing) {
+                            // Until the first day change: the next day peeks in at the edge.
+                            if hintStage == 1 && !paging && heldID == nil && menuFor == nil && selectedDay < Week.dates.count - 1 {
+                                NextDayPeek(name: "\(Week.short3[selectedDay + 1]) \(Week.dates[selectedDay + 1])") { goToDay(selectedDay + 1) }
+                                    .offset(y: -40)
+                                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                            }
+                        }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areaFrame = $0 }
                     VStack(spacing: 10) {
                         if !staged { dots.frame(height: 28).transition(.opacity) }
-                        BottomBar(showStrip: !staged)
+                        BottomBar(showStrip: !staged) {
+                            ReminderTray(reminders: Reminder.sorted(reminders.filter { $0.day == selectedDay }),
+                                         isToday: selectedDay == 0, open: $trayOpen,
+                                         onComplete: completeReminder, onDelete: deleteReminder,
+                                         onOpen: { editingIsNew = false; editingReminder = $0 },
+                                         onAdd: { editingIsNew = true; editingReminder = Reminder(day: selectedDay, title: "") },
+                                         onThreshold: { Haptics.shared.overDrop(t); sound { Sound.shared.overDrop() } })
+                        }
                     }
                     .animation(.easeOut(duration: 0.25), value: staged)
                 }
@@ -192,12 +292,44 @@ struct UpNextView: View {
         }
         .sheet(isPresented: $showTuning) {
             TuningPanel(t: t,
-                        onResetBubbles: resetBubbles,
+                        onScenario: { sc in showTuning = false; scenario(sc) },
                         onResetTuning: resetTuning,
                         onAllClear: { showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playAllClear() } },
                         onStreak: { demo in showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playStreakDemo(demo) } })
         }
+        .sheet(isPresented: $showWeek) {
+            WeekSheet(week: week, reminders: reminders, selected: selectedDay, evening: t.evening || t.late) { d in
+                showWeek = false
+                goToDay(d)
+            }
+        }
+        .sheet(item: $editingReminder) { r in
+            ReminderDetail(reminder: r, isNew: editingIsNew, plans: plans, onSave: saveReminder,
+                           onDelete: { deleteReminder(r) })
+        }
+        .sheet(item: $showUpFor) { b in
+            ShowUpNowSheet(bubble: b) { result in showedUp(b, result) }
+        }
+        .sheet(item: $confirmCallOff) { b in
+            CallOffSheet(bubble: b, streak: t.streakDays, passesLeft: t.passesLeft,
+                         onCallOff: { setAside(b, .callOff) },
+                         onShowUpNow: { Task { try? await Task.sleep(for: .seconds(0.45)); showUpFor = b } })
+        }
+        .sheet(item: $promiseFor) { b in
+            PromiseSheet(bubble: b, onPromise: { d in promise(b, for: d) },
+                         onShowUpNow: { Task { try? await Task.sleep(for: .seconds(0.45)); showUpFor = b } })
+        }
+        .confirmationDialog("That's two skips in a row", isPresented: Binding(get: { confirmSkip != nil }, set: { if !$0 { confirmSkip = nil } }),
+                            titleVisibility: .visible, presenting: confirmSkip) { b in
+            Button("Skip anyway") { skip(b) }
+            Button("End “\(b.title) every day”", role: .destructive) { endRegular(b) }
+            Button("Keep it", role: .cancel) {}
+        } message: { b in
+            Text("One skip in a row won't count against you. Do you want to end \(b.title.lowercased()) every day instead?")
+        }
         .onAppear {
+            // Bubble.week makes new ids each time, so the clear row starts from the same copy as the board.
+            todayStart = week.filter { $0.day == 0 }
             if t.showFPS { fps.start() }
             Sound.shared.setVolume(t.soundVolume)
             Sound.shared.setPlaysOnSilent(t.soundOnSilent)
@@ -248,7 +380,7 @@ struct UpNextView: View {
                 .animation(.easeInOut(duration: 0.2), value: happy)
                 .position(x: size.width / 2, y: hold.height * 0.66)
                 .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
-                FriendName(friend: held.friend)
+                FriendName(friend: held.friend, name: held.who)
                     .position(x: size.width * 0.17, y: hold.height * 0.7)
                     .transition(.opacity)
             }
@@ -294,6 +426,17 @@ struct UpNextView: View {
                 ParticleBurst(origin: b.origin, count: b.big ? 44 : 22, power: b.big ? 230 : 140,
                               colors: b.big ? [Palette.gold, .white, Color(red: 1, green: 0.85, blue: 0.4)] : [Palette.gold, .white])
                 Shockwave(origin: b.origin, color: b.big ? Palette.gold : .white)
+            }
+
+            // First-time hint: quiet grey words in the background under the bubbles, breathing slowly, until
+            // you've done what it says (one hold-and-drop, then one change of day). Not a pill, no timer.
+            if hintStage < 2 && heldID == nil && celebration == nil && allClear == nil && menuFor == nil
+                && !(usesGlobe && sim.teaseMore) {
+                HintLine(icon: hintStage == 0 ? "hand.tap" : "hand.draw",
+                         text: hintStage == 0 ? "Hold a bubble, then drag it to an action" : "Swipe sideways to see other days")
+                    .id(hintStage)
+                    .position(x: size.width / 2, y: zone(size).height + 6)
+                    .transition(.opacity)
             }
 
             if usesGlobe && sim.teaseMore && heldID == nil && celebration == nil {
@@ -347,8 +490,9 @@ struct UpNextView: View {
                 let isHeld = bubble.id == heldID
                 let node = sim.nodes[bubble.id]
                 // One view per bubble whether held or not, so a hold in progress is never torn down.
-                BubbleView(bubble: bubble, size: baseSize, evening: t.evening || t.late, look: t.bubbleLook)
+                BubbleView(bubble: bubble, size: baseSize, evening: t.evening || t.late, look: t.bubbleLook, rings: t.dayProgress == 0)
                     .modifier(Flatten(on: t.bubbleLook == 0))
+
                     .opacity(menuFor != nil ? (bubble.id == menuFor ? 1 : 0.25) : (!staged || isHeld ? 1 : t.fadeOthers))
                     .animation(.easeInOut(duration: 0.3), value: staged)
                     .gesture(holdGesture(bubble, size: size))
@@ -387,7 +531,7 @@ struct UpNextView: View {
             if let hovered {
                 HStack(spacing: 6) {
                     Image(systemName: hovered.icon).font(.system(size: 13, weight: .bold))
-                    Text(hovered.letGo).font(.system(size: 15, weight: .bold))
+                    Text(hovered.letGoText).font(.system(size: 15, weight: .bold))
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16).frame(height: 38)
@@ -396,11 +540,14 @@ struct UpNextView: View {
                 .id(hovered)
                 .transition(.scale(scale: 0.7, anchor: .bottom).combined(with: .opacity))
             } else {
-                Text("Drag onto an action").font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Palette.inkSoft)
-                    .padding(.horizontal, 14).frame(height: 32)
-                    .background(Capsule().fill(.white.opacity(0.75)))
-                    .transition(.opacity)
+                // Plain words with a drag icon, not a pill, so it never looks like one of the actions.
+                HStack(spacing: 6) {
+                    Image(systemName: "hand.draw").font(.system(size: 14, weight: .semibold))
+                    Text("Drag onto an action").font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(Palette.inkSoft)
+                .frame(height: 32)
+                .transition(.opacity)
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.75), value: hovered)
@@ -414,8 +561,8 @@ struct UpNextView: View {
 
     // Static layout (5 or fewer, or the ten-bubble stress test), filling the space above the bar
     private static let slots: [UnitPoint] = [
-        UnitPoint(x: 0.5, y: 0.46), UnitPoint(x: 0.25, y: 0.13), UnitPoint(x: 0.76, y: 0.14),
-        UnitPoint(x: 0.5, y: 0.82), UnitPoint(x: 0.78, y: 0.8),
+        UnitPoint(x: 0.5, y: 0.5), UnitPoint(x: 0.25, y: 0.18), UnitPoint(x: 0.76, y: 0.19),
+        UnitPoint(x: 0.5, y: 0.84), UnitPoint(x: 0.78, y: 0.8),
         UnitPoint(x: 0.5, y: 0.06), UnitPoint(x: 0.1, y: 0.5), UnitPoint(x: 0.9, y: 0.5),
         UnitPoint(x: 0.5, y: 0.95), UnitPoint(x: 0.5, y: 0.75),
     ]
@@ -453,6 +600,7 @@ struct UpNextView: View {
 
     private func beginHold(_ bubble: Bubble) {
         scrolling = false
+        peopleOpen = false
         wobbles[bubble.id, default: 0] += 1
         sim.held = bubble.id
         sim.heldRadius = 75 * t.liftScale
@@ -540,9 +688,22 @@ struct UpNextView: View {
 
     /// What an action does, whether it came from a drop or from the tap menu.
     private func perform(_ drop: Drop?, _ bubble: Bubble) {
+        if drop != nil && hintStage == 0 { withAnimation(.easeInOut(duration: 0.4)) { hintStage = 1 } }
+        if drop == .callOff {
+            wobbles[bubble.id, default: 0] += 1
+            withAnimation(.spring(response: t.returnResponse, dampingFraction: t.returnDamping)) {
+                heldID = nil
+                dragPoint = nil
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(0.3))
+                confirmCallOff = bubble
+            }
+            return
+        }
         switch drop?.role {
         case .done: didIt(bubble)
-        case .aside: setAside(bubble)
+        case .aside: setAside(bubble, drop ?? .dismiss)
         case .commit, nil:
             if drop != nil {
                 Haptics.shared.setAside(t)
@@ -553,23 +714,30 @@ struct UpNextView: View {
                 heldID = nil
                 dragPoint = nil
             }
+            // The bubble floats back first, then its sheet comes up.
+            if drop == .showUpNow || drop == .promise {
+                Task {
+                    try? await Task.sleep(for: .seconds(0.3))
+                    if drop == .showUpNow { showUpFor = bubble } else { promiseFor = bubble }
+                }
+            }
         }
     }
 
     // MARK: Actions
 
     private func didIt(_ bubble: Bubble) {
-        guard let index = bubbles.firstIndex(of: bubble) else { return }
+        guard let index = week.firstIndex(where: { $0.id == bubble.id }) else { return }
         let at = dragPoint ?? CGPoint(x: areaFrame.width / 2, y: areaFrame.height / 2)
         Haptics.shared.didIt(t)
         sound { Sound.shared.didIt() }
         withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 0.28)) {
-            _ = bubbles.remove(at: index)
+            _ = week.remove(at: index)
             heldID = nil
             dragPoint = nil
         }
         doneFriends.append(bubble.friend)
-        showUndo(UndoInfo(bubble: bubble, index: index, text: "\(bubble.title) · done", stars: bubble.stars))
+        showUndo(UndoInfo(bubbles: [bubble], text: "\(bubble.title) · done", stars: bubble.stars))
         if !reduceMotion { burst(at: at, big: false) }
         sendStars(bubble.stars, from: at, pieces: min(8, max(3, bubble.stars / 5)))
         celebrate(bubble)
@@ -582,17 +750,308 @@ struct UpNextView: View {
         }
     }
 
-    private func setAside(_ bubble: Bubble) {
-        guard let index = bubbles.firstIndex(of: bubble) else { return }
+    /// Setting aside answers the bubble for that day: Not today moves it to tomorrow, Skip drops one date of a
+    /// daily promise for free, Call it off counts as broken on its day and is free before, Dismiss and Let it
+    /// go let a nudge go at no cost.
+    private func setAside(_ bubble: Bubble, _ drop: Drop) {
+        if drop == .skip && (skippedDays.contains(bubble.day - 1) || skippedDays.contains(bubble.day + 1)) {
+            withAnimation(.spring(response: t.returnResponse, dampingFraction: t.returnDamping)) {
+                heldID = nil
+                dragPoint = nil
+            }
+            confirmSkip = bubble
+            return
+        }
+        guard let index = week.firstIndex(where: { $0.id == bubble.id }) else { return }
         Haptics.shared.setAside(t)
         sound { Sound.shared.setAside() }
         withAnimation(.easeOut(duration: 0.25)) {
-            _ = bubbles.remove(at: index)
+            if drop == .notToday, bubble.day < Week.dates.count - 1 {
+                week[index].day += 1
+            } else {
+                _ = week.remove(at: index)
+            }
             heldID = nil
             dragPoint = nil
         }
-        showUndo(UndoInfo(bubble: bubble, index: index, text: bubble.kind == .promise ? "Called off · counts as broken" : (bubble.kind == .rhythm ? "Back tomorrow" : "Dismissed"), stars: 0))
-        if bubbles.isEmpty { playAllClear() }
+        if drop == .skip { skippedDays.insert(bubble.day) }
+        if bubble.day == 0 { leftToday.insert(bubble.id) }
+        if drop == .callOff {
+            brokenToday = true
+            Friend.pips[bubble.friend] = max((Friend.pips[bubble.friend] ?? 3) - 1, 1)
+        }
+        let next = Week.names[min(bubble.day + 1, Week.names.count - 1)]
+        let text = switch drop {
+        case .notToday: bubble.kind == .rhythm && bubble.rhythmDue == bubble.day + 1 ? "Moved to \(next) · it's due then" : "Moved to \(next)"
+        case .skip: "Skipped \(Week.abbr[bubble.day].capitalized) · won't count against you"
+        case .callOff: "Called off · \(bubble.who) −1 pip"
+        case .callOffFree: "Called off · won't count against you"
+        default: "Dismissed"
+        }
+        showUndo(UndoInfo(bubbles: [bubble], brokeToday: drop == .callOff, text: text))
+        checkCleared()
+    }
+
+    private func skip(_ bubble: Bubble) {
+        skippedDays.removeAll()
+        setAside(bubble, .skip)
+    }
+
+    /// Ending a daily promise removes its future dates; today's stays (F12). Never a miss.
+    private func endRegular(_ bubble: Bubble) {
+        let future = week.filter { $0.regular && $0.title == bubble.title && $0.day > 0 }
+        Haptics.shared.setAside(t)
+        withAnimation(.easeOut(duration: 0.25)) { week.removeAll { b in future.contains { $0.id == b.id } } }
+        showUndo(UndoInfo(bubbles: future, text: "Ended · \(bubble.title) every day"))
+    }
+
+    /// Back from Show up now: the kind's done words count as done; otherwise it stays as it was.
+    private func showedUp(_ bubble: Bubble, _ result: ShowUpResult) {
+        switch result {
+        case .done:
+            Task {
+                try? await Task.sleep(for: .seconds(0.35))
+                didIt(bubble)
+            }
+        case .notReached:
+            showUndo(UndoInfo(text: "Still open · try \(bubble.who) again later"))
+        case .notYet:
+            break
+        }
+    }
+
+    /// A nudge dropped on Promise becomes a promise for the day picked. Promised for a later day, it leaves
+    /// today's board, which answers it for today.
+    private func promise(_ bubble: Bubble, for day: Int) {
+        guard let index = week.firstIndex(where: { $0.id == bubble.id }) else { return }
+        Haptics.shared.didIt(t)
+        sound { Sound.shared.didIt() }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+            week[index].kind = .promise
+            week[index].day = day
+            week[index].due = true
+            week[index].rhythmDue = nil
+            week[index].madeAhead = day > bubble.day
+            week[index].label = day == 0 ? "PROMISE" : "PROMISE · \(Week.abbr[day])"
+        }
+        if bubble.day == 0 && day > 0 { leftToday.insert(bubble.id) }
+        showUndo(UndoInfo(bubbles: [bubble], text: day == 0 ? "Promised for today" : "Promised for \(Week.names[day])"))
+        checkCleared()
+    }
+
+    /// The day is cleared once nothing on today's board is left unanswered.
+    private func checkCleared() {
+        guard selectedDay == 0, todayLeft == 0, !clearedToday else { return }
+        clearedToday = true
+        // A promise was called off today: nothing is left, but the day isn't cleared, so no moment.
+        if brokenToday {
+            withAnimation(.easeInOut(duration: 0.5)) { allClear = .settled }
+        } else {
+            dayCleared()
+        }
+    }
+
+    // MARK: The week (layout B)
+
+    private var dateLine: String {
+        guard selectedDay == 0 else { return "\(Week.short[selectedDay]) · PLANNED" }
+        // The count lives on today's pill now; the line keeps the date, and the time left in the evening.
+        if t.dayProgress == 0 {
+            if todayLeft == 0 { return "\(Week.short[0]) · ALL CLEAR" }
+            return "\(Week.short[0]) · \(todayLeft) LEFT \((t.evening || t.late) ? "TONIGHT" : "TODAY")"
+        }
+        if todayLeft > 0 && (t.evening || t.late) { return "\(Week.short[0]) · \(t.late ? "3" : "6") H LEFT" }
+        return Week.short[0]
+    }
+
+    /// The faces sit in the line above the title (instead of the date) on today.
+    private var facesAbove: Bool { t.showFaces && selectedDay == 0 && !faceGroups.isEmpty }
+
+    /// Swaps the day in one frame, with no animation: the old day's bubbles, words and reminders are gone
+    /// (they've already slid off), so nothing cross-fades or grows on the way out.
+    private func selectDay(_ day: Int) {
+        guard day != selectedDay else { return }
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            sim.snapNew = true
+            menuFor = nil
+            trayOpen = false
+            allClear = day == 0 && todayLeft == 0 ? .settled : nil
+            selectedDay = day
+        }
+    }
+
+    /// Going to another day slides the board: the old day carries on out the way the finger was going, and
+    /// the new one slides in from the other side with its bubbles already in place.
+    private func goToDay(_ day: Int) {
+        guard day != selectedDay, Week.dates.indices.contains(day) else {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { dayShift = 0 }
+            return
+        }
+        if hintStage == 1 { withAnimation { hintStage = 2 } }
+        // One click per change of day: a quick swipe already clicked as it crossed the line a moment ago.
+        if Date().timeIntervalSince(lastPageClick) > 0.35 { Haptics.shared.overDrop(t) }
+        let w = max(areaFrame.width, 320)
+        let forward = day > selectedDay
+        withAnimation(.easeIn(duration: 0.14)) { dayShift = forward ? -w : w }
+        Task {
+            try? await Task.sleep(for: .seconds(0.15))
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) { dayShift = forward ? w * 0.5 : -w * 0.5 }
+            selectDay(day)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { dayShift = 0 }
+        }
+    }
+
+    /// Today's bubbles as faces for the clear row: answered once they've left today's board.
+    /// Today's people for the list: each friend's bubbles on today and which are done, open friends first.
+    private var peopleRows: [PersonRow] {
+        let open = Set(week.filter { $0.day == 0 }.map(\.id))
+        let started = Set(todayStart.map(\.id))
+        let all = (todayStart + week.filter { $0.day == 0 && !started.contains($0.id) }).filter { !leftToday.contains($0.id) }
+        var order: [String] = []
+        var byFriend: [String: [Bubble]] = [:]
+        for b in all {
+            if byFriend[b.friend] == nil { order.append(b.friend) }
+            byFriend[b.friend, default: []].append(b)
+        }
+        let rows = order.map { f in
+            PersonRow(friend: f, who: byFriend[f]?.first?.who ?? f,
+                      items: (byFriend[f] ?? []).map { (title: $0.title, done: !open.contains($0.id)) })
+        }
+        return rows.filter { $0.left > 0 } + rows.filter { $0.left == 0 }
+    }
+
+    /// From today's people: open that friend's first open bubble's menu.
+    private func pickPerson(_ friend: String) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { peopleOpen = false }
+        guard let b = ordered.first(where: { $0.friend == friend }) else {
+            showUndo(UndoInfo(text: "All done for \(peopleRows.first { $0.friend == friend }?.who ?? "them") today"))
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.25))
+            Haptics.shared.offDrop(t)
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { menuFor = b.id }
+        }
+    }
+
+    /// One face per friend, in the order their first bubble came; how many bubbles and how many answered.
+    private var faceGroups: [FaceGroup] {
+        var order: [String] = []
+        var total: [String: Int] = [:], done: [String: Int] = [:]
+        for f in todayFaces {
+            if total[f.friend] == nil { order.append(f.friend) }
+            total[f.friend, default: 0] += 1
+            if f.done { done[f.friend, default: 0] += 1 }
+        }
+        return order.map { FaceGroup(friend: $0, total: total[$0] ?? 0, done: done[$0] ?? 0) }
+    }
+
+    private var todayFaces: [(id: UUID, friend: String, done: Bool)] {
+        let open = Set(week.filter { $0.day == 0 }.map(\.id))
+        let started = Set(todayStart.map(\.id))
+        // Anything added to today since the morning (a promise made for today) joins the row.
+        let added = week.filter { $0.day == 0 && !started.contains($0.id) }
+        return (todayStart + added).filter { !leftToday.contains($0.id) }
+            .map { (id: $0.id, friend: $0.friend, done: !open.contains($0.id)) }
+    }
+
+    /// While swiping to another day, its name waits at the edge and goes solid once letting go will change day.
+    @ViewBuilder private var pageCue: some View {
+        let target = selectedDay + (dayShift < 0 ? 1 : -1)
+        if paging, dayShift != 0, Week.dates.indices.contains(target) {
+            let p = min(abs(dayShift) / (t.pageDistance * t.pageFollow), 1)
+            HStack(spacing: 4) {
+                if dayShift > 0 { Image(systemName: "chevron.left").font(.system(size: 12, weight: .heavy)) }
+                Text(target == 0 ? "Today" : "\(Week.short3[target]) \(Week.dates[target])")
+                    .font(.system(size: 14, weight: .bold))
+                if dayShift < 0 { Image(systemName: "chevron.right").font(.system(size: 12, weight: .heavy)) }
+            }
+            .foregroundStyle(pageArmed ? .white : Palette.ink)
+            .padding(.horizontal, 14).frame(height: 36)
+            .background(Capsule().fill(pageArmed ? Palette.ink : .white.opacity(0.85)))
+            .scaleEffect(pageArmed ? 1.08 : 0.9)
+            .opacity(Double(p))
+            .padding(.horizontal, 10)
+            .offset(y: -60)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: pageArmed)
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Set-ups from the tuning panel.
+    private func scenario(_ sc: Scenario) {
+        switch sc {
+        case .week:
+            resetBubbles()
+        case .busyToday:
+            resetBubbles()
+            // Friday's three plus three: six, so the bubbles scroll. Rachel has two today (the daily call and
+            // lunch), to show two bubbles for one friend.
+            week += [Bubble(friend: "priya", who: "Rachel", title: "Lunch with Rachel", label: "PROMISE · 12 PM",
+                            stars: 40, kind: .promise, day: 0, due: true, madeAhead: true),
+                     Bubble(friend: "sam", who: "Mathias", title: "Help Mathias move his couch", label: "PROMISE · 2 PM",
+                            stars: 40, kind: .promise, day: 0, due: true, madeAhead: true),
+                     Bubble(friend: "mom", who: "Mom & Dad", title: "Ask Mom & Dad what to bring tomorrow", label: "",
+                            stars: 5, kind: .justInTime, day: 0)]
+            todayStart = week.filter { $0.day == 0 }
+        case .hints:
+            withAnimation { hintStage = 0 }
+        }
+    }
+
+    // MARK: Reminders
+
+    /// What a reminder can belong to: the promises in the week.
+    private var plans: [String] {
+        var seen = Set<String>()
+        return week.filter { $0.kind == .promise }.map(\.title).filter { seen.insert($0).inserted }
+    }
+
+    /// Completing: a rising chime if you do several in a row, then it moves under Done. Never counts toward the day.
+    private func completeReminder(_ r: Reminder, _ done: Bool) {
+        if done {
+            reminderStep = Date().timeIntervalSince(lastReminderDone) < 4 ? reminderStep + 1 : 0
+            lastReminderDone = Date()
+            Haptics.shared.starLand(t, reminderStep + 3)
+            sound { Sound.shared.reminderDone(reminderStep) }
+        } else {
+            Haptics.shared.offDrop(t)
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(done ? 0.45 : 0.2))
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+                if let i = reminders.firstIndex(where: { $0.id == r.id }) { reminders[i].done = done }
+            }
+        }
+    }
+
+    private func deleteReminder(_ r: Reminder) {
+        Haptics.shared.setAside(t)
+        sound { Sound.shared.reminderDelete() }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { reminders.removeAll { $0.id == r.id } }
+        showUndo(UndoInfo(reminder: r, text: "Deleted · \(r.title)"))
+    }
+
+    private func saveReminder(_ r: Reminder) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            if let i = reminders.firstIndex(where: { $0.id == r.id }) { reminders[i] = r } else { reminders.append(r) }
+        }
+        if r.day != selectedDay { showUndo(UndoInfo(text: "Saved for \(r.day == 0 ? "today" : Week.names[r.day])")) }
+    }
+
+    /// Everything on today's board has an answer: the day is cleared and the streak goes up.
+    private func dayCleared() {
+        playAllClear()
+        Task {
+            try? await Task.sleep(for: .seconds(2.4))
+            let from = FlameTier(days: t.streakDays)
+            withAnimation(.snappy) { t.streakDays += 1 }
+            playStreak(Milestone.isMilestone(t.streakDays) ? .milestone : .newDay, from: from)
+        }
     }
 
     private func burst(at p: CGPoint, big: Bool) {
@@ -668,9 +1127,9 @@ struct UpNextView: View {
                 try? await Task.sleep(for: .seconds(1.1))
             }
             withAnimation(.easeInOut(duration: 0.4)) { celebration = nil }
-            if bubbles.isEmpty {
+            if selectedDay == 0 && todayLeft == 0 && !clearedToday {
                 try? await Task.sleep(for: .seconds(0.3))
-                playAllClear()
+                checkCleared()
             }
         }
     }
@@ -774,13 +1233,29 @@ struct UpNextView: View {
                 .scaleEffect(phase == .blink ? 1.5 : 0.01)
                 .opacity(phase == .blink ? 1 : 0)
                 .position(center)
-            if phase == .settled {
+            if phase == .settled && brokenToday {
                 VStack(spacing: 6) {
-                    Text("All clear for today")
+                    Text("Nothing left for Friday")
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.ink)
-                    Text("Nothing else is due. Later holds the rest of the week.")
+                    Text(t.passesLeft > 0
+                         ? "A promise was called off, so Friday isn't cleared.\nA pass covers it tonight: your streak stays at \(t.streakDays)."
+                         : "A promise was called off, so Friday isn't cleared.\nNo passes left: your streak starts over tonight.")
                         .font(.system(size: 15))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Palette.inkSoft)
+                }
+                .padding(.horizontal, 24)
+                .position(center)
+                .transition(.opacity)
+            } else if phase == .settled {
+                VStack(spacing: 6) {
+                    Text("Friday cleared")
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .foregroundStyle(Palette.ink)
+                    Text("Your streak is safe tonight.\nNext up: Sat · Dinner for Mom & Dad, 6 PM")
+                        .font(.system(size: 15))
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(Palette.inkSoft)
                 }
                 .position(center)
@@ -792,14 +1267,47 @@ struct UpNextView: View {
 
     // MARK: Scrolling the strip (board section 23, Design A): weightless, with ends
 
+    /// Swiping sideways moves between days: anywhere on the board when the bubbles sit still, and from the
+    /// screen's edges when they scroll. The board follows the finger and gets stiff past the first and last day.
     private var spinGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
+        // In screen points: the board moves under the finger, so its own coordinates would fight the drag.
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { v in
-                guard usesGlobe, heldID == nil, Date().timeIntervalSince(lastHoldEnd) > 0.3 else { return }
+                guard heldID == nil, menuFor == nil, celebration == nil, Date().timeIntervalSince(lastHoldEnd) > 0.3 else { return }
+                // One rule: a sideways swipe moves you along. Bubbles that scroll go first; at their end the
+                // same swipe goes on to the next day.
+                let w = v.translation.width
+                let atStart = sim.scroll <= sim.minScroll + 0.05
+                let pastEnds = !usesGlobe || (w < 0 && atEnd) || (w > 0 && atStart)
+                if paging || (!scrolling && pastEnds) {
+                    if !paging {
+                        // Clearly sideways, and a real distance, before it counts as changing day.
+                        guard abs(w) > 22, abs(w) > abs(v.translation.height) * 1.6 else { return }
+                        paging = true
+                    }
+                    let edge = (w > 0 && selectedDay == 0) || (w < 0 && selectedDay == Week.dates.count - 1)
+                    // The board follows only part of the way, so it feels heavy; past the first and last day, barely.
+                    dayShift = w * (edge ? 0.15 : t.pageFollow)
+                    let past = !edge && abs(w) >= t.pageDistance
+                    if past != pageArmed {
+                        pageArmed = past
+                        if past { Haptics.shared.overDrop(t); lastPageClick = Date() } else { Haptics.shared.offDrop(t) }
+                    }
+                    return
+                }
+                guard usesGlobe else { return }
                 if !scrolling { scrolling = true; hintVisible = true; sim.dragBegan() }
                 sim.dragChanged(-Double(v.translation.width) / t.spinDistance)
             }
             .onEnded { v in
+                if paging {
+                    paging = false
+                    // Only past the line counts (a quick flick alone doesn't), so a day never changes by accident.
+                    let step = pageArmed ? (v.translation.width < 0 ? 1 : -1) : 0
+                    pageArmed = false
+                    goToDay(selectedDay + step)
+                    return
+                }
                 guard scrolling else { return }
                 scrolling = false
                 sim.dragEnded(velocity: -Double(v.velocity.width) / t.spinDistance)
@@ -850,6 +1358,9 @@ struct UpNextView: View {
 
     /// Plays one streak moment on the flame, from the colour it had before the streak changed.
     private func playStreak(_ kind: StreakBurst.Kind, from: FlameTier? = nil) {
+        // The streak changing always rumbles, even with Reduce Motion on (the screen then just changes the number).
+        Haptics.shared.streak(t, milestone: kind == .milestone, saved: kind == .saved)
+        sound { Sound.shared.streak(milestone: kind == .milestone, saved: kind == .saved) }
         guard !reduceMotion else { return }
         let b = StreakBurst(kind: kind, from: from ?? FlameTier(days: t.streakDays), start: Date())
         streakBurst = b
@@ -893,19 +1404,28 @@ struct UpNextView: View {
     private var undoTab: some View {
         ZStack {
             if let undo {
-                HStack(spacing: 10) {
-                    Text(undo.text).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                let canUndo = !undo.bubbles.isEmpty || undo.reminder != nil
+                HStack(spacing: 8) {
+                    Text(undo.text).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     if undo.stars > 0 {
-                        Text("+\(undo.stars)").font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.gold)
+                        Text("+\(undo.stars)").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.gold)
                     }
-                    Button("Undo") { undoLast() }
-                        .font(.system(size: 14, weight: .bold))
-                        .padding(.horizontal, 12).padding(.vertical, 5)
-                        .background(Capsule().fill(.white))
-                        .foregroundStyle(Palette.ink)
+                    if canUndo {
+                        // Undo, with the time left to undo as a thin ring that runs down round it.
+                        Button("Undo") { undoLast() }
+                            .font(.system(size: 13, weight: .bold))
+                            .padding(.horizontal, 10).frame(height: 24)
+                            .background(Capsule().fill(.white))
+                            .foregroundStyle(Palette.ink)
+                            .overlay {
+                                Capsule().inset(by: -2.5)
+                                    .trim(from: 0, to: undoLeft)
+                                    .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            }
+                    }
                 }
                 .foregroundStyle(.white)
-                .padding(.leading, 16).padding(.trailing, 5).frame(height: 40)
+                .padding(.leading, 14).padding(.trailing, canUndo ? 6 : 14).frame(height: 34)
                 .background(Capsule().fill(Palette.ink))
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -914,29 +1434,61 @@ struct UpNextView: View {
 
     private func showUndo(_ info: UndoInfo) {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { undo = info }
-        let id = info.bubble.id
+        let id = info.id
+        let time = info.bubbles.isEmpty && info.reminder == nil ? 3.5 : t.undoTime
+        undoLeft = 1
+        withAnimation(.linear(duration: time)) { undoLeft = 0 }
         Task {
-            try? await Task.sleep(for: .seconds(3.5))
-            if undo?.bubble.id == id { withAnimation(.easeOut(duration: 0.3)) { undo = nil } }
+            try? await Task.sleep(for: .seconds(time))
+            if undo?.id == id { withAnimation(.easeOut(duration: 0.3)) { undo = nil } }
         }
     }
 
     private func undoLast() {
         guard let info = undo else { return }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-            bubbles.insert(info.bubble, at: min(info.index, bubbles.count))
+            for b in info.bubbles {
+                leftToday.remove(b.id)
+                week.removeAll { $0.id == b.id }
+                week.append(b)
+                if b.regular { skippedDays.remove(b.day) }
+            }
+            if let r = info.reminder {
+                reminders.removeAll { $0.id == r.id }
+                reminders.append(r)
+            }
             stars -= info.stars
             undo = nil
             celebration = nil
-            allClear = nil
+            if !info.bubbles.isEmpty { allClear = nil }
         }
-        if let i = doneFriends.lastIndex(of: info.bubble.friend), info.stars > 0 { doneFriends.remove(at: i) }
+        if info.brokeToday, let b = info.bubbles.first {
+            brokenToday = false
+            Friend.pips[b.friend] = min((Friend.pips[b.friend] ?? 3) + 1, 5)
+        }
+        // Undoing the step that settled today takes it back (and the streak day, if it was cleared).
+        if clearedToday && todayLeft > 0 {
+            clearedToday = false
+            if !brokenToday && !info.brokeToday { withAnimation(.snappy) { t.streakDays -= 1 } }
+        }
+        if let f = info.bubbles.first?.friend, info.stars > 0, let i = doneFriends.lastIndex(of: f) { doneFriends.remove(at: i) }
     }
 
     private func resetBubbles() {
         sim.teaseMore = true
         withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
-            bubbles = Bubble.samples
+            week = Bubble.week
+            todayStart = week.filter { $0.day == 0 }
+            reminders = Reminder.week
+            skippedDays = []
+            leftToday = []
+            if clearedToday && !brokenToday { t.streakDays -= 1 }
+            clearedToday = false
+            brokenToday = false
+            Friend.pips = Friend.startPips
+            selectedDay = 0
+            dayShift = 0
+            trayOpen = false
             stars = 45
             doneFriends = []
             allClear = nil

@@ -21,7 +21,19 @@ import QuartzCore
     @Published var teaseMore = true
 
     // Set by the view
-    var order: [UUID] = [] { didSet { wake() } }     // left-to-right along the strip
+    var order: [UUID] = [] {                          // left-to-right along the strip
+        didSet {
+            for id in order where peekHeights[id] == nil { peekHeights[id] = .random(in: 0.17...0.74) }
+            wake()
+        }
+    }
+    /// Each bubble's own height on the right edge for when it's the one peeking in, picked once, so the
+    /// next one doesn't always peek in at the bottom right (founder, 2026-11-27). The range runs from the
+    /// top row to the bottom row, so it only moves a little up or down as it comes in.
+    private var peekHeights: [UUID: CGFloat] = [:]
+    /// Switching days: the new day's bubbles appear already in place (the board slides in with them)
+    /// instead of growing in.
+    var snapNew = false
     var fixedSlots: [UUID: (CGPoint, CGFloat)]?       // 5 or fewer: fixed spots and sizes instead of a strip
     var zone: CGSize = .zero { didSet { wake() } }
     var base: CGFloat = 158
@@ -120,8 +132,8 @@ import QuartzCore
         let ad = abs(d)
         // Four in view, two rows: each bubble keeps its own row (odd up, even down), so scrolling slides them
         // sideways. The front one is biggest and drifts part-way to the middle height. The next one sits
-        // half off the right edge (and, once you've scrolled, the previous one half off the left), so it's
-        // clear there's more.
+        // half off the right edge at its own height (and, once you've scrolled, the previous one half off
+        // the left), so it's clear there's more.
         let row: CGFloat = (k % 2 == 1 ? -0.33 : 0.24) * h
         let toMiddle = CGFloat(max(0, 1 - ad)) * 0.5
         var x = w * CGFloat(0.39 + 0.195 * d)
@@ -132,7 +144,11 @@ import QuartzCore
             x -= CGFloat(nudge) * 26
         }
         let drift = floatOn ? CGFloat(sin(clock * 0.7 + Double(k) * 1.7)) * 4 : 0
-        var y = h * 0.44 + row * (1 - toMiddle) + drift
+        var y = h * 0.5 + row * (1 - toMiddle) + drift
+        if d > 2, k < order.count, let peekY = peekHeights[order[k]] {
+            let f = CGFloat(min(d - 2, 1))
+            y += (h * peekY - y + drift) * f
+        }
         var scale = CGFloat(1.08 - 0.16 * min(ad, 1) - 0.02 * max(0, ad - 1))
         let opacity = d >= -2.2 && d <= 3.2 ? 1 : max(0, 1 - (min(abs(d + 2.2), abs(d - 3.2))) * 2)
         // While a bubble is held, the rest shrink a little and drift up, leaving the bottom clear for the drops.
@@ -161,11 +177,13 @@ import QuartzCore
         }
 
         var next = nodes.filter { targets[$0.key] != nil }
+        var madeNew = false
         var moving = dragging || goal != nil || abs(scrollVel) > 0.01 || held != nil || floatOn
 
         // Springs toward the targets (bubbles that are new appear at their spot and grow in).
         for (id, tg) in targets {
-            var n = next[id] ?? Node(p: tg.0, scale: 0.2, opacity: 0)
+            if next[id] == nil { madeNew = true }
+            var n = next[id] ?? (snapNew ? Node(p: tg.0, scale: tg.1, opacity: tg.2) : Node(p: tg.0, scale: 0.2, opacity: 0))
             if id == held {
                 // The held bubble never drifts with the others: it stays where it was picked up
                 // until the finger moves it.
@@ -213,6 +231,7 @@ import QuartzCore
         }
 
         nodes = next
+        if madeNew { snapNew = false }
         // Busy: full speed. Only floating: 30 fps is plenty and saves battery. Nothing moving: stop.
         let busy = dragging || goal != nil || abs(scrollVel) > 0.01 || held != nil
             || next.values.contains { hypot($0.v.dx, $0.v.dy) > 6 }

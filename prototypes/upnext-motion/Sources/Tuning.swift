@@ -62,6 +62,17 @@ import Observation
     var wispRise: Double = 26
     var starGlow: Double = 1.0
 
+    /// How today shows that every bubble needs an answer: 0 time rings on some bubbles (before),
+    /// 1 today's count in the strip plus a ring round today's pill, 2 today's count in the strip ("0/4").
+    var dayProgress: Int = 2
+    /// Today's friends as small faces in the line above the title, lit as you answer them.
+    var showFaces: Bool = false
+    /// Changing day by swiping: how far the finger must go, and how much the board follows it.
+    var pageDistance: Double = 180
+    var pageFollow: Double = 0.35
+    /// How long a toast's Undo stays (a ring round the toast runs down over this time).
+    var undoTime: Double = 6
+
     // Rendering
     var bubbleLook: Int = 0
     var showFPS: Bool = true

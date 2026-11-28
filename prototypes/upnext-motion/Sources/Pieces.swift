@@ -30,7 +30,11 @@ struct Backdrop: View {
 // MARK: Header: date on its own line, title and chips on one row (header fix 1)
 
 struct Header: View {
-    let openCount: Int
+    /// "FRI, NOV 27 · 1 LEFT TODAY": the day's count is the rule, always in view.
+    let dateLine: String
+    let dateColor: Color
+    /// "Today", or the weekday name when another day is picked in the strip.
+    let title: String
     let stars: Int
     let flameKick: Bool
     let evening: Bool
@@ -42,19 +46,38 @@ struct Header: View {
     let t: Tuning
     let onSettings: () -> Void
     let onStarChip: (CGRect) -> Void
+    /// Tapping the title opens the whole week in one list.
+    let onWeek: () -> Void
+    /// Today's friends to clear, shown small before the count in place of the date (the strip has the date).
+    var faces: [FaceGroup]? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("THU, NOV 26 · \(openCount) FOR TODAY")
-                .font(.system(size: 12, weight: .bold)).kerning(1.2)
-                .foregroundStyle(Palette.label)
+            HStack(spacing: 8) {
+                if let faces { FaceStack(groups: faces, size: 20, cap: 5) }
+                Text(dateLine)
+                    .font(.system(size: 12, weight: .bold)).kerning(1.2)
+                    .foregroundStyle(dateColor)
+                    .contentTransition(.numericText())
+            }
+            .frame(height: 22)
             HStack {
-                Text("Up Next")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(Palette.ink)
-                Spacer()
+                Button(action: onWeek) {
+                    HStack(spacing: 6) {
+                        Text(title)
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(Palette.ink)
+                            .contentTransition(.opacity)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(Palette.inkSoft)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 4)
                 HStack(spacing: 8) {
                     chip {
                         Pulse(on: evening && !reduceMotion) {
@@ -350,13 +373,17 @@ struct BubbleView: View {
     let size: CGFloat
     let evening: Bool
     let look: Int
+    /// The old time ring and hourglass on what costs a strike tonight (tuning: day progress "Rings").
+    var rings = false
 
     var body: some View {
         ZStack {
-            if bubble.costsStrikeTonight { timeRing }
+            if bubble.costsStrikeTonight && rings { timeRing }
             content
                 .frame(width: size, height: size)
                 .modifier(BubbleSurface(look: look, size: size))
+            stampView
+                .offset(x: size * 0.35, y: -size * 0.35)
             Image("head-\(bubble.friend)")
                 .resizable().scaledToFill()
                 .frame(width: size * 0.26, height: size * 0.26)
@@ -369,8 +396,8 @@ struct BubbleView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: size * 0.02) {
             HStack(spacing: 3) {
-                if bubble.costsStrikeTonight { Image(systemName: "hourglass") }
-                Text(labelText)
+                if bubble.costsStrikeTonight && rings { Image(systemName: "hourglass") }
+                Text(bubble.label(evening: evening, rings: rings))
             }
             .font(.system(size: max(8, size * 0.055), weight: .bold))
             .foregroundStyle(bubble.kind == .promise ? Palette.maroon : Palette.label)
@@ -387,9 +414,22 @@ struct BubbleView: View {
         .padding(size * 0.16)
     }
 
-    private var labelText: String {
-        guard bubble.costsStrikeTonight else { return bubble.label }
-        return evening ? "\(bubble.label) · 3 H LEFT" : "\(bubble.label) · TODAY"
+    /// The stamp on the rim: what the bubble is, as an icon, in the label's colour (board "your real week v2").
+    private var stampView: some View {
+        let st = bubble.stamp
+        return ZStack {
+            Circle().fill(st.color)
+            Circle().stroke(Palette.cream, lineWidth: 1.5)
+            if st.asset {
+                Image(st.icon).renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 13, height: 13)
+            } else {
+                Image(systemName: st.icon).font(.system(size: 11.5, weight: .bold))
+            }
+        }
+        .foregroundStyle(Palette.cream)
+        .frame(width: 26, height: 26)
+        .shadow(color: st.color.opacity(0.3), radius: 4, y: 2)
     }
 
     private var timeRing: some View {
@@ -492,7 +532,7 @@ struct BubbleMenu: View {
     let edit: () -> Void
 
     var body: some View {
-        let drops = Drop.drops(for: bubble)
+        let drops = Drop.menu(for: bubble)
         let ordered = drops.filter { $0.role == .commit } + drops.filter { $0.role == .done }
         let aside = drops.filter { $0.role == .aside }
         VStack(spacing: 0) {
@@ -567,31 +607,349 @@ struct MoreHint: View {
     }
 }
 
-// MARK: Bottom: Later strip, Tell Nudge bar, tab bar (static, for the real proportions)
+// MARK: Day strip (layout B): a week of days in the app's glass pills, the next one peeking
 
-struct BottomBar: View {
+struct DayStrip: View {
+    /// How many bubbles each day holds.
+    let counts: [Int]
+    let selected: Int
+    /// Today's friends (lit once everything for them is answered), and who's on each other day.
+    var todayGroups: [FaceGroup] = []
+    var dayFriends: [[String]] = []
+    /// Today: how many done out of how many still for today ("1 / 3").
+    var todayDone = 0
+    var todayTotal = 0
+    /// Also draw a ring round today's card that fills as you answer (tuning).
+    var todayRing = false
+    /// A promise was called off today: everything left can be done, but the day won't count as cleared.
+    var todayBroken = false
+    var evening = false
+    /// The list of today's people is open (the card's chevron flips).
+    var peopleOpen = false
+    let onSelect: (Int) -> Void
+
+    private let green = Color(red: 0.24, green: 0.68, blue: 0.42)
+    /// The picked day as drawn: it follows `selected` with its own spring, so today's card visibly contracts
+    /// and grows even though the day itself swaps in one frame.
+    @State private var shown = 0
+
+    /// Board "the day strip", design 2: today is a wide card with today's faces and the count; the other
+    /// days are pills with who's on them. Tapping today's card while on today opens today's people.
+    var body: some View {
+        ScrollViewReader { proxy in
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Week.dates.indices, id: \.self) { i in
+                    let on = i == shown
+                    Button { onSelect(i) } label: {
+                        Group { if i == 0 { todayCard(on: on) } else { dayPill(i, on: on) } }
+                            .frame(height: 64)
+                            .contentShape(RoundedRectangle(cornerRadius: 22))
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(on ? .regular.tint(Palette.ink).interactive() : .regular.interactive(), in: RoundedRectangle(cornerRadius: 22))
+                    .overlay {
+                        if i == 0 && todayRing && todayTotal > 0 {
+                            let p = Double(todayDone) / Double(todayTotal)
+                            RoundedRectangle(cornerRadius: 25).inset(by: -3)
+                                .trim(from: 0, to: max(p, 0.001))
+                                .stroke(p >= 1 ? green : (evening ? Palette.maroon : Palette.label), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .animation(.spring(response: 0.5, dampingFraction: 0.8), value: p)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .id(i)
+                }
+            }
+            .padding(.vertical, 5)
+        }
+        .contentMargins(.horizontal, 22, for: .scrollContent)
+        .scrollClipDisabled()
+        .onChange(of: selected, initial: true) { _, d in
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.85)) { shown = d }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { proxy.scrollTo(d) }
+        }
+        }
+    }
+
+    /// Picked, today is the wide card with its faces; on another day it contracts to a pill like the others,
+    /// still saying "1 / 6", with its faces small and stacked.
+    @ViewBuilder private func todayCard(on: Bool) -> some View {
+        let all = todayTotal > 0 && todayDone >= todayTotal && !todayBroken
+        let count = HStack(spacing: 2) {
+            if all { Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)) }
+            Text("\(todayDone) / \(todayTotal)").contentTransition(.numericText())
+        }
+        .font(.system(size: 13, weight: .bold, design: .rounded))
+        .foregroundStyle(all ? green : on ? Palette.gold : (evening ? Palette.maroon : Palette.ink))
+        .animation(.snappy, value: todayDone)
+        if on {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 6) {
+                    Text("Today").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                    Spacer(minLength: 4)
+                    if todayTotal > 0 { count }
+                    if !todayGroups.isEmpty {
+                        Image(systemName: peopleOpen ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 10, weight: .heavy))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+                if todayGroups.isEmpty {
+                    Text("Nothing today").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                } else {
+                    FaceStack(groups: todayGroups, size: 22, cap: 5, dark: true)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(width: 184, alignment: .leading)
+            .transition(.opacity)
+        } else {
+            VStack(spacing: 6) {
+                HStack(spacing: 5) {
+                    Text("Today").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
+                    if todayTotal > 0 { count }
+                }
+                HStack(spacing: -6) {
+                    ForEach(todayGroups.prefix(3)) { g in
+                        Image("head-\(g.friend)").resizable().scaledToFill()
+                            .frame(width: 20, height: 20).clipShape(Circle())
+                            .grayscale(g.cleared ? 0 : 1).opacity(g.cleared ? 1 : 0.6)
+                            .background(Circle().fill(.white).padding(-1.5))
+                    }
+                    if todayGroups.count > 3 {
+                        Text("+\(todayGroups.count - 3)").font(.system(size: 10, weight: .heavy))
+                            .foregroundStyle(Palette.inkSoft).padding(.leading, 9)
+                    }
+                }
+                .frame(height: 20)
+            }
+            .padding(.horizontal, 12)
+            .transition(.opacity)
+        }
+    }
+
+    private func dayPill(_ i: Int, on: Bool) -> some View {
+        let friends = i < dayFriends.count ? dayFriends[i] : []
+        return VStack(spacing: 6) {
+            Text(Week.short3[i]).font(.system(size: 13, weight: .bold))
+                .foregroundStyle(on ? .white : Palette.ink)
+            if friends.isEmpty {
+                Text("–").font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? .white.opacity(0.7) : Palette.inkSoft)
+                    .frame(height: 20)
+            } else {
+                HStack(spacing: -6) {
+                    ForEach(friends.prefix(2), id: \.self) { f in
+                        Image("head-\(f)").resizable().scaledToFill()
+                            .frame(width: 20, height: 20).clipShape(Circle())
+                            .background(Circle().fill(.white).padding(-1.5))
+                    }
+                    if friends.count > 2 {
+                        Text("+\(friends.count - 2)").font(.system(size: 10, weight: .heavy))
+                            .foregroundStyle(on ? .white : Palette.inkSoft)
+                            .padding(.leading, 9)
+                    }
+                }
+                .frame(height: 20)
+            }
+        }
+        .frame(width: 62)
+    }
+}
+
+/// One friend on today: their bubbles and which are done.
+struct PersonRow: Identifiable {
+    let friend: String
+    let who: String
+    let items: [(title: String, done: Bool)]
+    var id: String { friend }
+    var left: Int { items.filter { !$0.done }.count }
+}
+
+/// Tapping today's card: today's people at a size you can recognise, with their name and what's for them,
+/// open ones first. Tapping someone opens their bubble's menu. Many friends scroll.
+struct TodayPeoplePanel: View {
+    let rows: [PersonRow]
+    let done: Int
+    let total: Int
+    let onPick: (String) -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Today's people").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
+                Text("\(done) of \(total) done").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.inkSoft)
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "chevron.up").font(.system(size: 12, weight: .heavy)).foregroundStyle(Palette.inkSoft)
+                        .frame(width: 30, height: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(rows) { r in
+                        Button { onPick(r.friend) } label: {
+                            HStack(spacing: 12) {
+                                Image("head-\(r.friend)").resizable().scaledToFill()
+                                    .frame(width: 40, height: 40).clipShape(Circle())
+                                    .background(Circle().fill(.white).padding(-2))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(r.who).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.ink)
+                                    Text(r.items.map { ($0.done ? "✓ " : "") + $0.title }.joined(separator: " · "))
+                                        .font(.system(size: 12)).foregroundStyle(Palette.inkSoft).lineLimit(2)
+                                }
+                                Spacer(minLength: 4)
+                                if r.left == 0 {
+                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 20))
+                                        .foregroundStyle(Color(red: 0.24, green: 0.68, blue: 0.42))
+                                } else {
+                                    Text("\(r.left) to go").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.maroon)
+                                }
+                            }
+                            .padding(10)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(.white.opacity(r.left == 0 ? 0.45 : 0.8)))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(CGFloat(rows.count) * 68 - 8, 340))
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 24).fill(.white.opacity(0.75)))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+        .shadow(color: Palette.ink.opacity(0.15), radius: 20, y: 10)
+        .padding(.horizontal, 12)
+    }
+}
+
+// MARK: Clear today: a face for each friend on today, lit once everything for them is answered
+
+/// One friend's bubbles on today: how many, and how many answered.
+struct FaceGroup: Identifiable {
+    let friend: String
+    let total: Int
+    let done: Int
+    var id: String { friend }
+    var cleared: Bool { done >= total }
+}
+
+/// Today's friends as small faces: faded with a dashed rim while something for them is open, in colour with
+/// a check once all of it is answered. A friend with more than one bubble shows how many are left on a small
+/// badge. Past `cap` faces the rest fold into "+N".
+struct FaceStack: View {
+    let groups: [FaceGroup]
+    let size: CGFloat
+    let cap: Int
+    /// On the dark (picked) card: brighter open faces, a gold count badge.
+    var dark = false
+
+    var body: some View {
+        let shown = groups.count > cap ? Array(groups.prefix(cap - 1)) : groups
+        // Side by side with a small gap (overlapping hid the count badge under the next face).
+        HStack(spacing: size * 0.3) {
+            ForEach(shown) { g in face(g) }
+            if groups.count > shown.count {
+                Text("+\(groups.count - shown.count)")
+                    .font(.system(size: size * 0.42, weight: .bold))
+                    .foregroundStyle(Palette.inkSoft)
+                    .frame(width: size, height: size)
+                    .background(Circle().fill(.white))
+            }
+        }
+    }
+
+    private func face(_ g: FaceGroup) -> some View {
+        Image("head-\(g.friend)")
+            .resizable().scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+            .grayscale(g.cleared ? 0 : 1)
+            .opacity(g.cleared ? 1 : (dark ? 0.7 : 0.45))
+            .background(Circle().fill(.white).padding(-1.5))
+            .overlay(Circle().stroke(Palette.inkSoft.opacity(g.cleared ? 0 : 0.6), style: StrokeStyle(lineWidth: 1, dash: [2.5, 2])).padding(-1.5))
+            .overlay(alignment: .topTrailing) {
+                if !g.cleared && g.total > 1 {
+                    Text("\(g.total - g.done)")
+                        .font(.system(size: size * 0.4, weight: .heavy))
+                        .foregroundStyle(dark ? Palette.ink : .white)
+                        .frame(width: size * 0.5, height: size * 0.5)
+                        .background(Circle().fill(dark ? Palette.gold : Palette.ink))
+                        .offset(x: size * 0.18, y: -size * 0.14)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if g.cleared {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: size * 0.42, weight: .bold))
+                        .foregroundStyle(.white, Color(red: 0.24, green: 0.68, blue: 0.42))
+                        .offset(x: size * 0.12, y: size * 0.12)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .scaleEffect(g.cleared ? 1 : 0.94)
+            .animation(.spring(response: 0.35, dampingFraction: 0.5), value: g.cleared)
+            .animation(.snappy, value: g.done)
+    }
+}
+
+/// A first-time hint as quiet words in the background: no pill, so it never reads as something to tap,
+/// breathing slowly so the eye finds it.
+struct HintLine: View {
+    let icon: String
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
+            Text(text).font(.system(size: 14, weight: .semibold))
+        }
+        .foregroundStyle(Palette.inkSoft)
+        .phaseAnimator([false, true]) { v, dim in
+            v.opacity(dim ? 0.45 : 0.9)
+        } animation: { _ in .easeInOut(duration: 1.8) }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Until someone has changed day once: the next day's name peeks in at the right edge and nudges left now
+/// and then. Tapping it goes there too.
+struct NextDayPeek: View {
+    let name: String
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 4) {
+                Text(name).font(.system(size: 13, weight: .bold))
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .heavy))
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.leading, 12).padding(.trailing, 18).frame(height: 32)
+            .background(UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16).fill(.white.opacity(0.9)))
+            .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .phaseAnimator([false, true]) { v, out in
+            v.offset(x: out ? -10 : 0)
+        } animation: { out in out ? .spring(response: 0.35, dampingFraction: 0.5).delay(2.2) : .easeOut(duration: 0.4) }
+    }
+}
+
+// MARK: Bottom: reminders tray, Tell Nudge bar, tab bar (static, for the real proportions)
+
+struct BottomBar<Tray: View>: View {
     let showStrip: Bool
+    @ViewBuilder let tray: Tray
 
     var body: some View {
         VStack(spacing: 10) {
             if showStrip {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Later").font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
-                        Text("5 promises").font(.system(size: 11)).foregroundStyle(Palette.inkSoft)
-                    }
-                    ForEach(Array(zip(["WED", "FRI", "SAT"], ["noah", "priya", "sam"])), id: \.0) { day, f in
-                        HStack(spacing: 4) {
-                            Text(day).font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.maroon)
-                            Image("head-\(f)").resizable().scaledToFill().frame(width: 24, height: 24).clipShape(Circle())
-                        }
-                        .padding(.horizontal, 8).frame(height: 36)
-                        .background(Capsule().fill(.white.opacity(0.55)))
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14).frame(height: 54)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+                tray
                 HStack(spacing: 10) {
                     Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.ink)
                         .frame(width: 50, height: 50)
@@ -607,12 +965,12 @@ struct BottomBar: View {
                 .transition(.opacity)
             }
             HStack {
-                ForEach([("sparkles", "Up Next"), ("person.2", "Friends"), ("square.and.pencil", "Notes")], id: \.1) { icon, title in
+                ForEach([("sparkles", "Today"), ("person.2", "Friends"), ("square.and.pencil", "Notes")], id: \.1) { icon, title in
                     VStack(spacing: 3) {
                         Image(systemName: icon).font(.system(size: 18))
                         Text(title).font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(title == "Up Next" ? Palette.maroon : Palette.ink)
+                    .foregroundStyle(title == "Today" ? Palette.maroon : Palette.ink)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -626,10 +984,11 @@ struct BottomBar: View {
 /// The held friend's name, pips and how it's going, at the left as on the holding screen.
 struct FriendName: View {
     let friend: String
+    let name: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(Friend.name(friend))
+            Text(name)
                 .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundStyle(Palette.ink)
             HStack(spacing: 3) {
@@ -684,9 +1043,12 @@ struct FriendName: View {
 /// The streak moments the tuning panel can play on demand.
 enum StreakDemo { case saved, nextDay, nextMilestone }
 
+/// Set-ups to try from the tuning panel.
+enum Scenario { case week, busyToday, hints }
+
 struct TuningPanel: View {
     @Bindable var t: Tuning
-    let onResetBubbles: () -> Void
+    let onScenario: (Scenario) -> Void
     let onResetTuning: () -> Void
     let onAllClear: () -> Void
     let onStreak: (StreakDemo) -> Void
@@ -696,8 +1058,38 @@ struct TuningPanel: View {
         NavigationStack {
             Form {
                 Section {
-                    Button("Bring all bubbles back", action: onResetBubbles)
+                    Button("Your week (start over)") { onScenario(.week) }
+                    Button("Busy Friday: 6 bubbles that scroll") { onScenario(.busyToday) }
+                    Button("Show the first-time hints again") { onScenario(.hints) }
+                    Picker("Clear today shows as", selection: $t.dayProgress) {
+                        Text("Count on today's pill").tag(2)
+                        Text("Count and a ring").tag(1)
+                        Text("Rings on bubbles (before)").tag(0)
+                    }
+                    Toggle("Today's faces above the title", isOn: $t.showFaces)
+                    slider("Undo stays for", $t.undoTime, 3...12, "s")
+                    slider("Swipe this far to change day", $t.pageDistance, 60...260, "pt")
+                    slider("While swiping days, bubbles move (1 = as far as your finger)", $t.pageFollow, 0.3...1.0, "×")
+                    Toggle("Pretend it's after 6pm", isOn: $t.evening)
+                    Toggle("Pretend it's after 9pm", isOn: $t.late)
+                    Stepper("Streak: \(t.streakDays) days", value: $t.streakDays, in: 0...999)
+                    Picker("Passes left this month", selection: $t.passesLeft) {
+                        Text("2").tag(2)
+                        Text("1").tag(1)
+                        Text("0").tag(0)
+                    }
+                } header: {
+                    Text("Scenarios")
+                } footer: {
+                    Text("Sunday always has 6 bubbles too. Calling off today's promise with 0 passes shows the streak at risk.")
+                }
+                Section("Moments") {
                     Button("Play the all-clear moment", action: onAllClear)
+                    Button("Play: streak saved tonight") { onStreak(.saved) }
+                    Button("Play: next day (+1)") { onStreak(.nextDay) }
+                    Button("Play: jump to the next milestone") { onStreak(.nextMilestone) }
+                }
+                Section {
                     Button(copied ? "Copied" : "Copy these numbers") {
                         UIPasteboard.general.string = t.summary
                         copied = true
@@ -744,18 +1136,7 @@ struct TuningPanel: View {
                     slider("Second haptic", $t.bonusHaptic, 0...1, "")
                 }
                 Section("Streak flame and star") {
-                    Stepper("Streak: \(t.streakDays) days", value: $t.streakDays, in: 0...999)
-                    Text("Passes left").font(.subheadline)
-                    Picker("Passes left", selection: $t.passesLeft) {
-                        Text("2").tag(2)
-                        Text("1").tag(1)
-                        Text("0").tag(0)
-                    }
-                    .pickerStyle(.segmented)
                     Toggle("Perfect month (ring)", isOn: $t.perfectMonth)
-                    Button("Play: saved tonight") { onStreak(.saved) }
-                    Button("Play: next day (+1)") { onStreak(.nextDay) }
-                    Button("Play: jump to the next milestone") { onStreak(.nextMilestone) }
                     slider("Swell", $t.streakSwell, 1.0...1.6, "×")
                     slider("Hop", $t.streakHop, 0...14, "pt")
                     slider("Wisp thickness", $t.wispWidth, 0.5...4, "pt")
@@ -763,8 +1144,6 @@ struct TuningPanel: View {
                     slider("Star glow at rest", $t.starGlow, 0.3...1.6, "×")
                 }
                 Section("Streak flicker") {
-                    Toggle("Pretend it's after 6pm", isOn: $t.evening)
-                    Toggle("Pretend it's after 9pm", isOn: $t.late)
                     slider("Every (after 6pm)", $t.flickerInterval, 2...15, "s")
                     slider("Every (after 9pm)", $t.lateFlickerInterval, 1...10, "s")
                     slider("Grows to", $t.flickerScale, 1.0...1.4, "×")

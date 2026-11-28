@@ -39,6 +39,24 @@ import AVFoundation
     func setAside() { play("whoomp") }
     func spinTick() { play("wood") }
     func starLand(_ index: Int) { play("land\(min(index, 7))") }
+    /// Completing reminders one after another climbs a scale, like Clear's chimes.
+    func reminderDone(_ step: Int) { play("rem\(min(step, 7))"); play("spark\(min(step, 5))", after: 0.06) }
+    func reminderDelete() { play("whoomp") }
+    /// The streak changing: a soft whoosh of flame with wood crackles over it; a milestone is longer and
+    /// deeper.
+    func streak(milestone: Bool, saved: Bool) {
+        play(milestone ? "fireBig" : "fire")
+        let length = milestone ? 1.1 : saved ? 0.7 : 0.45
+        var t = 0.03
+        var seed = 0.61
+        while t < length {
+            seed = (seed * 9301 + 49297).truncatingRemainder(dividingBy: 233280) / 233280
+            play("crackle\(Int(seed * 4))", after: t)
+            t += 0.035 + 0.09 * seed
+        }
+        // A milestone ends on a low whoomp of flame, not a chime (founder: the ding sounded corny).
+        if milestone { play("whoomp", after: length * 0.72) }
+    }
     func bonus() {
         play("chime2")
         for i in 0..<6 { play("spark\(i)", after: 0.18 + Double(i) * 0.045) }
@@ -77,11 +95,20 @@ import AVFoundation
         for (i, n) in [79.0, 83, 86, 88, 91, 93, 95, 98].enumerated() {
             buffers["land\(i)"] = bell(note(n), length: 0.25, gain: 0.18)
         }
+        for (i, n) in [76.0, 79, 81, 84, 86, 88, 91, 93].enumerated() {   // E5 pentatonic, rising
+            buffers["rem\(i)"] = bell(note(n), length: 0.45, gain: 0.28)
+        }
         for (i, n) in [96.0, 100, 103, 108, 112, 115].enumerated() {
             buffers["spark\(i)"] = bell(note(n), length: 0.3, gain: 0.12)
         }
         for (i, n) in [72.0, 76, 79, 84].enumerated() {
             buffers["bloom\(i)"] = bell(note(n), length: 0.5, gain: 0.22)
+        }
+        // Fire: filtered-sounding noise with a slow rise and fall, and short dry crackles at a few pitches.
+        buffers["fire"] = synth(0.6, [(1, 0.25), (1.5, 0.12)], base: 70, sweep: 1.8, attack: 0.12, decay: 0.3, noise: 0.22, gain: 0.32)
+        buffers["fireBig"] = synth(1.2, [(1, 0.3), (1.5, 0.15), (2, 0.08)], base: 60, sweep: 2.4, attack: 0.25, decay: 0.6, noise: 0.26, gain: 0.38)
+        for (i, f) in [1400.0, 1900.0, 2600.0, 3300.0].enumerated() {
+            buffers["crackle\(i)"] = synth(0.018, [(1, 0.3)], base: f, decay: 0.004, noise: 0.9, gain: 0.22)
         }
         buffers["hum"] = synth(0.45, [(1, 0.5), (2, 0.2), (3, 0.1)], base: 110, sweep: 2.0, attack: 0.25, decay: 0.6, gain: 0.3)
         buffers["rise"] = synth(0.36, [(1, 0.3), (1.5, 0.2)], base: 220, sweep: 5, attack: 0.3, decay: 1.0, noise: 0.35, gain: 0.3)

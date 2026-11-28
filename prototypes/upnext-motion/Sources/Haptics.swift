@@ -106,6 +106,31 @@ import UIKit
         play(t, events, curves: curves)
     }
 
+    /// The streak changing: a fire rumble. A low, soft swell with small random crackles over it, then one
+    /// thump when the flame hops. A new day is short; saved tonight is fuller; a milestone is longer and
+    /// deeper, with a bigger crackle and a hard hit as the flame grows.
+    func streak(_ t: Tuning, milestone: Bool, saved: Bool) {
+        let length = milestone ? 1.1 : saved ? 0.7 : 0.45
+        let peak = milestone ? 1.0 : saved ? 0.75 : 0.55
+        var events = [buzz(0, length, 1, 0.05)]
+        let curves = [CHHapticParameterCurve(parameterID: .hapticIntensityControl,
+                                             controlPoints: [point(0, 0.15), point(length * 0.7, peak), point(length, 0.1)], relativeTime: 0)]
+        // Crackles: light, sharp, uneven, thicker as the swell rises.
+        var time = 0.04
+        var seed = 0.37
+        while time < length {
+            seed = (seed * 9301 + 49297).truncatingRemainder(dividingBy: 233280) / 233280
+            events.append(tap(time, 0.2 + 0.5 * (time / length) * peak, 0.7 + 0.3 * seed))
+            time += 0.03 + 0.07 * seed
+        }
+        events.append(tap(length * 0.72, milestone ? 1.0 : 0.8, milestone ? 0.5 : 0.35))
+        if milestone {
+            events.append(buzz(length * 0.72, 0.25, 1, 0.3))
+            events.append(tap(length * 0.72 + 0.12, 0.7, 0.8))
+        }
+        play(t, events, curves: curves)
+    }
+
     // MARK: Building blocks
 
     private func tap(_ time: Double, _ intensity: Double, _ sharpness: Double) -> CHHapticEvent {
