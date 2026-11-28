@@ -73,6 +73,9 @@ import Observation
     /// How long a toast's Undo stays (a ring round the toast runs down over this time).
     var undoTime: Double = 6
 
+    /// What every sheet is made of: 0 white, 1 the system's frosted glass, 2 soft blue.
+    var sheetLook: Int = 1
+
     // Rendering
     var bubbleLook: Int = 0
     var showFPS: Bool = true

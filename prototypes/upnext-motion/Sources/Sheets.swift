@@ -45,6 +45,7 @@ struct WeekSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
             .navigationTitle("Next 7 days")
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -168,7 +169,7 @@ struct ShowUpNowSheet: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
@@ -272,7 +273,7 @@ struct PromiseSheet: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
         .onAppear { day = bubble.day }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }
@@ -355,89 +356,127 @@ struct CallOffSheet: View {
             .padding(.bottom, 8)
         }
         .padding(.horizontal, 24)
-        .presentationDetents([.height(500)])
+        .presentationDetents([.height(500), .large])
         .presentationDragIndicator(.visible)
     }
 }
 
-// MARK: The morning check-in (Q23 e): yesterday's leftovers, one question each
+// MARK: The morning check-in (Q23 e): yesterday's leftovers, all on one sheet
 
 enum CheckInAnswer { case yes, no, didIt, moveToday, letGo }
 
-/// Opens first on the morning after a day that ended with something open. One question per leftover:
-/// a promise asks "Did you…?" (Yes counts for yesterday, No breaks it); a rhythm nudge offers "Did it
-/// yesterday" or "Move to today"; a just-in-time nudge, whose moment was yesterday, offers "Did it yesterday"
-/// or "Let it go" (founder, 2026-11-27). Any answer clears it. "Later" tucks the rest back into the line at the top.
+/// Opens first on the morning after a day that ended with something open. Every leftover is one row with
+/// two answers: a promise "Yes" (counts for yesterday) or "No" (breaks it); a rhythm nudge "Yes" or "Move to
+/// today"; a just-in-time nudge, whose moment was yesterday, "Yes" or "Let it go". Answers can be changed and
+/// nothing counts until Submit, which turns on only when every row has an answer. "Later" keeps the picks and
+/// tucks the leftovers back into the line at the top; Settle reopens the sheet with the picks still there
+/// (founder, 2026-11-27).
 struct CheckInSheet: View {
     let day: String
     let items: [Bubble]
-    let onAnswer: (Bubble, CheckInAnswer) -> Void
+    @Binding var picks: [UUID: CheckInAnswer]
+    let onSubmit: () -> Void
     let onLater: () -> Void
-    @State private var index = 0
     @Environment(\.dismiss) private var dismiss
 
+    private var left: Int { items.filter { picks[$0.id] == nil }.count }
+
     var body: some View {
-        VStack(spacing: 18) {
-            if index < items.count {
-                let b = items[index]
-                VStack(spacing: 4) {
-                    Text("YESTERDAY · \(day.uppercased())").font(.system(size: 12, weight: .bold)).kerning(1.2)
-                        .foregroundStyle(Palette.label)
-                    Text(items.count > 1 ? "\(index + 1) of \(items.count) to settle" : "1 to settle")
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.inkSoft)
-                }
+        VStack(alignment: .leading, spacing: 12) {
+            Text("\(day.uppercased()) · \(items.count) LEFT")
+                .font(.system(size: 12, weight: .bold)).kerning(1.2)
+                .foregroundStyle(Palette.label)
                 .padding(.top, 26)
-                Image("head-\(b.friend)").resizable().scaledToFill()
-                    .frame(width: 72, height: 72).clipShape(Circle())
-                    .background(Circle().fill(.white).padding(-3))
-                    .id(b.id)
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
-                Text(question(b))
-                    .font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink)
-                    .multilineTextAlignment(.center)
-                    .id("q\(b.id)")
-                Spacer(minLength: 0)
-                if b.kind == .promise {
-                    button("Yes, I did", primary: true) { answer(b, .yes) }
-                    button("No · counts as broken", primary: false) { answer(b, .no) }
-                } else if b.kind == .justInTime {
-                    button("Did it yesterday", primary: true) { answer(b, .didIt) }
-                    button("Let it go", primary: false) { answer(b, .letGo) }
-                } else {
-                    button("Did it yesterday", primary: true) { answer(b, .didIt) }
-                    button("Move to today", primary: false) { answer(b, .moveToday) }
+            Text("Did these happen yesterday?")
+                .font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink)
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(items) { b in row(b) }
                 }
-                Button("Later") { dismiss(); onLater() }
-                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.inkSoft)
-                    .padding(.bottom, 6)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            Text("Nothing counts until you submit. Answer by midnight tonight, or \(day) counts as not cleared.")
+                .font(.system(size: 12.5)).foregroundStyle(Palette.inkSoft)
+            Button { dismiss(); onSubmit() } label: {
+                Text(left == 0 ? "Submit" : "Submit · \(left) left")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(maxWidth: .infinity).frame(height: 52)
+                    .foregroundStyle(left == 0 ? .white : Palette.inkSoft)
+                    .background(Capsule().fill(left == 0 ? Palette.maroon : Palette.ink.opacity(0.08)))
+            }
+            .buttonStyle(.plain)
+            .disabled(left > 0)
+            Button("Later") { dismiss(); onLater() }
+                .font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.maroon)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 6)
         }
-        .padding(.horizontal, 24)
-        .presentationDetents([.height(480)])
+        .padding(.horizontal, 20)
+        .sensoryFeedback(.selection, trigger: picks)
+        .presentationDetents([.height(CGFloat(250 + 122 * min(items.count, 3))), .large])
         .presentationDragIndicator(.visible)
     }
 
-    private func question(_ b: Bubble) -> String {
-        guard b.kind == .promise else { return b.title }
-        return "Did you \(b.title.prefix(1).lowercased() + b.title.dropFirst())?"
+    private func row(_ b: Bubble) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                Image("head-\(b.friend)").resizable().scaledToFill()
+                    .frame(width: 38, height: 38).clipShape(Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(b.title).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.ink).lineLimit(1)
+                    Text(subtitle(b)).font(.system(size: 12)).foregroundStyle(Palette.inkSoft)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                pick(b, "Yes", .yes)
+                switch b.kind {
+                case .promise: pick(b, "No", .no)
+                case .rhythm: pick(b, "Move to today", .moveToday)
+                case .justInTime: pick(b, "Let it go", .letGo)
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 20).fill(.white.opacity(0.6)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Palette.ink.opacity(0.1), lineWidth: 1))
     }
 
-    private func button(_ title: String, primary: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 16, weight: .bold))
-                .frame(maxWidth: .infinity).frame(height: 50)
-                .foregroundStyle(primary ? .white : Palette.ink)
-                .background(Capsule().fill(primary ? Palette.maroon : Palette.ink.opacity(0.07)))
+    private func subtitle(_ b: Bubble) -> String {
+        switch b.kind {
+        case .promise: "Promise\(b.regular ? " · every day" : "") · No counts as broken"
+        case .rhythm: "Rhythm · was due \(day)"
+        case .justInTime: "Just in time · was \(day)"
+        }
+    }
+
+    private func pick(_ b: Bubble, _ title: String, _ a: CheckInAnswer) -> some View {
+        let on = picks[b.id] == a
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) { picks[b.id] = a }
+        } label: {
+            HStack(spacing: 5) {
+                if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
+                Text(title).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity).frame(height: 40)
+            .foregroundStyle(on ? .white : Palette.ink)
+            .background(Capsule().fill(on ? Palette.ink : .white))
+            .overlay(Capsule().stroke(Palette.ink.opacity(on ? 1 : 0.18), lineWidth: 1.5))
         }
         .buttonStyle(.plain)
     }
+}
 
-    private func answer(_ b: Bubble, _ a: CheckInAnswer) {
-        onAnswer(b, a)
-        if index + 1 < items.count {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { index += 1 }
-        } else {
-            dismiss()
+// MARK: What every sheet is made of (white, glass or soft blue), switchable in Tuning to try on the phone
+
+extension View {
+    /// 0 white, 1 the system's frosted glass (iOS 26 default), 2 the Today backdrop's soft blue.
+    @ViewBuilder func sheetLook(_ look: Int) -> some View {
+        switch look {
+        case 0: presentationBackground(.white)
+        case 2: presentationBackground(Palette.softBlue)
+        default: self
         }
     }
 }

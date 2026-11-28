@@ -1078,6 +1078,11 @@ struct TuningPanel: View {
                         Text("Count and a ring").tag(1)
                         Text("Rings on bubbles (before)").tag(0)
                     }
+                    Picker("Sheets are made of", selection: $t.sheetLook) {
+                        Text("White").tag(0)
+                        Text("Frosted glass").tag(1)
+                        Text("Soft blue").tag(2)
+                    }
                     Toggle("Today's faces above the title", isOn: $t.showFaces)
                     slider("Undo stays for", $t.undoTime, 3...12, "s")
                     slider("Swipe this far to change day", $t.pageDistance, 60...260, "pt")

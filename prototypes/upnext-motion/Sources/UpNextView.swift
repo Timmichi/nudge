@@ -32,6 +32,8 @@ struct UndoInfo {
     var brokeToday = false
     let text: String
     var stars: Int = 0
+    /// A cleared day shows the streak the way the header does: the flame and the count.
+    var streak: Int? = nil
 }
 
 struct Burst: Identifiable {
@@ -88,6 +90,8 @@ struct UpNextView: View {
     @State private var settleDay = ""
     @State private var settleBroken = false
     @State private var showCheckIn = false
+    /// The check-in's answers so far, kept when Later closes it so Settle brings them back.
+    @State private var checkInPicks: [UUID: CheckInAnswer] = [:]
     /// A day swipe is past the line (it clicks, and the next day's name goes solid).
     @State private var pageArmed = false
     @State private var lastPageClick = Date.distantPast
@@ -308,6 +312,7 @@ struct UpNextView: View {
                 showWeek = false
                 goToDay(d)
             }
+            .sheetLook(t.sheetLook)
         }
         .sheet(item: $editingReminder) { r in
             ReminderDetail(reminder: r, isNew: editingIsNew, plans: plans, onSave: saveReminder,
@@ -315,18 +320,22 @@ struct UpNextView: View {
         }
         .sheet(item: $showUpFor) { b in
             ShowUpNowSheet(bubble: b) { result in showedUp(b, result) }
+                .sheetLook(t.sheetLook)
         }
         .sheet(isPresented: $showCheckIn) {
-            CheckInSheet(day: settleDay, items: toSettle, onAnswer: settle, onLater: {})
+            CheckInSheet(day: settleDay, items: toSettle, picks: $checkInPicks, onSubmit: submitCheckIn, onLater: {})
+                .sheetLook(t.sheetLook)
         }
         .sheet(item: $confirmCallOff) { b in
             CallOffSheet(bubble: b, streak: t.streakDays, passesLeft: t.passesLeft,
                          onCallOff: { setAside(b, .callOff) },
                          onShowUpNow: { Task { try? await Task.sleep(for: .seconds(0.45)); showUpFor = b } })
+            .sheetLook(t.sheetLook)
         }
         .sheet(item: $promiseFor) { b in
             PromiseSheet(bubble: b, onPromise: { d in promise(b, for: d) },
                          onShowUpNow: { Task { try? await Task.sleep(for: .seconds(0.45)); showUpFor = b } })
+            .sheetLook(t.sheetLook)
         }
         .confirmationDialog("That's two skips in a row", isPresented: Binding(get: { confirmSkip != nil }, set: { if !$0 { confirmSkip = nil } }),
                             titleVisibility: .visible, presenting: confirmSkip) { b in
@@ -1027,6 +1036,7 @@ struct UpNextView: View {
         }
         // A call-off yesterday already settled the day as not cleared; otherwise the leftovers decide.
         toSettle = left
+        checkInPicks = [:]
         settleBroken = wasBroken
         if left.isEmpty {
             if wasBroken { finishSettle(itself: false) }
@@ -1035,6 +1045,19 @@ struct UpNextView: View {
         Task {
             try? await Task.sleep(for: .seconds(0.6))
             showCheckIn = true
+        }
+    }
+
+    /// Submit: every row has an answer, so each counts now, one after another, then the day settles.
+    private func submitCheckIn() {
+        let answers = toSettle.compactMap { b in checkInPicks[b.id].map { (b, $0) } }
+        checkInPicks = [:]
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            for (b, a) in answers {
+                settle(b, a)
+                try? await Task.sleep(for: .seconds(0.18))
+            }
         }
     }
 
@@ -1085,7 +1108,7 @@ struct UpNextView: View {
             let from = FlameTier(days: t.streakDays)
             withAnimation(.snappy) { t.streakDays += 1 }
             playStreak(Milestone.isMilestone(t.streakDays) ? .milestone : .newDay, from: from)
-            showUndo(UndoInfo(text: "\(day) cleared · \(t.streakDays) days"))
+            showUndo(UndoInfo(text: "\(day) cleared", streak: t.streakDays))
         }
         settleBroken = false
     }
@@ -1119,6 +1142,7 @@ struct UpNextView: View {
         case .settleItself:
             guard !toSettle.isEmpty else { return }
             toSettle = []
+            checkInPicks = [:]
             settleBroken = true
             finishSettle(itself: true)
         }
@@ -1544,6 +1568,13 @@ struct UpNextView: View {
                 let canUndo = !undo.bubbles.isEmpty || undo.reminder != nil
                 HStack(spacing: 8) {
                     Text(undo.text).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    if let streak = undo.streak {
+                        Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 14)
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill").foregroundStyle(Palette.flame)
+                            Text("\(streak)").font(.system(size: 13, weight: .bold))
+                        }
+                    }
                     if undo.stars > 0 {
                         Text("+\(undo.stars)").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.gold)
                     }
@@ -1616,6 +1647,7 @@ struct UpNextView: View {
         withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
             Week.start = 0
             toSettle = []
+            checkInPicks = [:]
             settleBroken = false
             week = Bubble.week
             todayStart = week.filter { $0.day == 0 }

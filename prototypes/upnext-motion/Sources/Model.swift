@@ -299,4 +299,6 @@ enum Palette {
     /// The nudge stamp's blue (#3D6FC4 on the board) and the stamp's cream rim and icon (#FFFBF4).
     static let nudgeBlue = Color(red: 0.24, green: 0.44, blue: 0.77)
     static let cream = Color(red: 1, green: 0.98, blue: 0.96)
+    /// The Today backdrop's soft blue (#EEF3FB), one of the sheet looks to try.
+    static let softBlue = Color(red: 0.933, green: 0.953, blue: 0.984)
 }
