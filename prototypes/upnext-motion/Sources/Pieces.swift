@@ -48,6 +48,8 @@ struct Header: View {
     let onStarChip: (CGRect) -> Void
     /// Tapping the title opens the whole week in one list.
     let onWeek: () -> Void
+    /// Yesterday still has something to settle: a small dot on the streak chip means "on hold", never broken.
+    var onHold = false
     /// Today's friends to clear, shown small before the count in place of the date (the strip has the date).
     var faces: [FaceGroup]? = nil
 
@@ -86,6 +88,14 @@ struct Header: View {
                                             perfectMonth: t.perfectMonth, burst: streakBurst, t: t)
                                 Text("\(t.streakDays)").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.ink)
                                     .contentTransition(.numericText())
+                            }
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if onHold {
+                                Circle().fill(Palette.flame).frame(width: 7, height: 7)
+                                    .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                                    .offset(x: 4, y: -4)
+                                    .transition(.scale.combined(with: .opacity))
                             }
                         }
                         // Passes left this month: blue with 2 or 1, grey with 0.
@@ -1044,7 +1054,7 @@ struct FriendName: View {
 enum StreakDemo { case saved, nextDay, nextMilestone }
 
 /// Set-ups to try from the tuning panel.
-enum Scenario { case week, busyToday, hints }
+enum Scenario { case week, busyToday, hints, nextMorning, settleItself }
 
 struct TuningPanel: View {
     @Bindable var t: Tuning
@@ -1060,6 +1070,8 @@ struct TuningPanel: View {
                 Section {
                     Button("Your week (start over)") { onScenario(.week) }
                     Button("Busy Friday: 6 bubbles that scroll") { onScenario(.busyToday) }
+                    Button("Next morning: Saturday, with Friday to settle") { onScenario(.nextMorning) }
+                    Button("Let Saturday end without settling") { onScenario(.settleItself) }
                     Button("Show the first-time hints again") { onScenario(.hints) }
                     Picker("Clear today shows as", selection: $t.dayProgress) {
                         Text("Count on today's pill").tag(2)

@@ -156,13 +156,22 @@ struct Reminder: Identifiable, Equatable {
 
 /// The days in the strip: Friday Nov 27 (today) to the next Friday, which peeks in at the edge.
 enum Week {
-    static let letters = ["F", "S", "S", "M", "T", "W", "T", "F"]
-    static let abbr = ["FRI", "SAT", "SUN", "MON", "TUE", "WED", "THU", "FRI"]
+    private static let allShort3 = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    private static let allDates = [27, 28, 29, 30, 1, 2, 3, 4, 5, 6]
+    private static let allNames = ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    private static let allMonths = ["NOV", "NOV", "NOV", "NOV", "DEC", "DEC", "DEC", "DEC", "DEC", "DEC"]
+
+    /// Which real day is today: 0 is Friday, Nov 27. The "next morning" scenario moves it on a day.
+    static var start = 0
+
+    private static func eight<T>(_ all: [T]) -> [T] { Array(all[start..<start + 8]) }
     /// The same short names everywhere: the strip, the title, the toasts.
-    static let short3 = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
-    static let dates = [27, 28, 29, 30, 1, 2, 3, 4]
-    static let names = ["Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-    static let short = ["FRI, NOV 27", "SAT, NOV 28", "SUN, NOV 29", "MON, NOV 30", "TUE, DEC 1", "WED, DEC 2", "THU, DEC 3", "FRI, DEC 4"]
+    static var short3: [String] { eight(allShort3) }
+    static var abbr: [String] { short3.map { $0.uppercased() } }
+    static var letters: [String] { short3.map { String($0.prefix(1)) } }
+    static var dates: [Int] { eight(allDates) }
+    static var names: [String] { eight(allNames) }
+    static var short: [String] { (0..<8).map { "\(abbr[$0]), \(allMonths[start + $0]) \(dates[$0])" } }
 }
 
 enum Drop: CaseIterable {

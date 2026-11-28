@@ -359,3 +359,85 @@ struct CallOffSheet: View {
         .presentationDragIndicator(.visible)
     }
 }
+
+// MARK: The morning check-in (Q23 e): yesterday's leftovers, one question each
+
+enum CheckInAnswer { case yes, no, didIt, moveToday, letGo }
+
+/// Opens first on the morning after a day that ended with something open. One question per leftover:
+/// a promise asks "Did you…?" (Yes counts for yesterday, No breaks it); a rhythm nudge offers "Did it
+/// yesterday" or "Move to today"; a just-in-time nudge, whose moment was yesterday, offers "Did it yesterday"
+/// or "Let it go" (founder, 2026-11-27). Any answer clears it. "Later" tucks the rest back into the line at the top.
+struct CheckInSheet: View {
+    let day: String
+    let items: [Bubble]
+    let onAnswer: (Bubble, CheckInAnswer) -> Void
+    let onLater: () -> Void
+    @State private var index = 0
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 18) {
+            if index < items.count {
+                let b = items[index]
+                VStack(spacing: 4) {
+                    Text("YESTERDAY · \(day.uppercased())").font(.system(size: 12, weight: .bold)).kerning(1.2)
+                        .foregroundStyle(Palette.label)
+                    Text(items.count > 1 ? "\(index + 1) of \(items.count) to settle" : "1 to settle")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.inkSoft)
+                }
+                .padding(.top, 26)
+                Image("head-\(b.friend)").resizable().scaledToFill()
+                    .frame(width: 72, height: 72).clipShape(Circle())
+                    .background(Circle().fill(.white).padding(-3))
+                    .id(b.id)
+                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                Text(question(b))
+                    .font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                    .id("q\(b.id)")
+                Spacer(minLength: 0)
+                if b.kind == .promise {
+                    button("Yes, I did", primary: true) { answer(b, .yes) }
+                    button("No · counts as broken", primary: false) { answer(b, .no) }
+                } else if b.kind == .justInTime {
+                    button("Did it yesterday", primary: true) { answer(b, .didIt) }
+                    button("Let it go", primary: false) { answer(b, .letGo) }
+                } else {
+                    button("Did it yesterday", primary: true) { answer(b, .didIt) }
+                    button("Move to today", primary: false) { answer(b, .moveToday) }
+                }
+                Button("Later") { dismiss(); onLater() }
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.inkSoft)
+                    .padding(.bottom, 6)
+            }
+        }
+        .padding(.horizontal, 24)
+        .presentationDetents([.height(480)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func question(_ b: Bubble) -> String {
+        guard b.kind == .promise else { return b.title }
+        return "Did you \(b.title.prefix(1).lowercased() + b.title.dropFirst())?"
+    }
+
+    private func button(_ title: String, primary: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 16, weight: .bold))
+                .frame(maxWidth: .infinity).frame(height: 50)
+                .foregroundStyle(primary ? .white : Palette.ink)
+                .background(Capsule().fill(primary ? Palette.maroon : Palette.ink.opacity(0.07)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func answer(_ b: Bubble, _ a: CheckInAnswer) {
+        onAnswer(b, a)
+        if index + 1 < items.count {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { index += 1 }
+        } else {
+            dismiss()
+        }
+    }
+}

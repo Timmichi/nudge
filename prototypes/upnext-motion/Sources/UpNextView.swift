@@ -83,6 +83,11 @@ struct UpNextView: View {
     @State private var undoLeft: CGFloat = 1
     /// Today's people, opened from today's card.
     @State private var peopleOpen = false
+    /// The morning after: yesterday's open bubbles wait here to be settled (Q23 e).
+    @State private var toSettle: [Bubble] = []
+    @State private var settleDay = ""
+    @State private var settleBroken = false
+    @State private var showCheckIn = false
     /// A day swipe is past the line (it clicks, and the next day's name goes solid).
     @State private var pageArmed = false
     @State private var lastPageClick = Date.distantPast
@@ -222,6 +227,7 @@ struct UpNextView: View {
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
                        onSettings: { showTuning = true }, onStarChip: { starChip = $0 },
                        onWeek: { showWeek = true },
+                       onHold: !toSettle.isEmpty,
                        faces: facesAbove ? faceGroups : nil)
                 DayStrip(counts: Week.dates.indices.map { d in week.filter { $0.day == d }.count },
                          selected: selectedDay,
@@ -309,6 +315,9 @@ struct UpNextView: View {
         }
         .sheet(item: $showUpFor) { b in
             ShowUpNowSheet(bubble: b) { result in showedUp(b, result) }
+        }
+        .sheet(isPresented: $showCheckIn) {
+            CheckInSheet(day: settleDay, items: toSettle, onAnswer: settle, onLater: {})
         }
         .sheet(item: $confirmCallOff) { b in
             CallOffSheet(bubble: b, streak: t.streakDays, passesLeft: t.passesLeft,
@@ -982,6 +991,111 @@ struct UpNextView: View {
         }
     }
 
+    /// Midnight passes: whatever is still open on today leaves the board and waits to be settled, and the
+    /// strip moves on a day. The check-in opens first (Q23 e). A daily promise's next date is already there,
+    /// so a missed one doesn't come back as an extra nudge.
+    private func nextMorning() {
+        var left = week.filter { $0.day == 0 }
+        if left.isEmpty && !clearedToday && !brokenToday {
+            resetBubbles()
+            left = week.filter { $0.day == 0 }
+        }
+        let wasBroken = brokenToday
+        settleDay = Week.names[0]
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            week.removeAll { $0.day == 0 }
+            for i in week.indices {
+                week[i].day -= 1
+                if let d = week[i].rhythmDue { week[i].rhythmDue = d - 1 }
+            }
+            reminders.removeAll { $0.day == 0 }
+            for i in reminders.indices { reminders[i].day -= 1 }
+            Week.start += 1
+            week.append(Bubble(friend: "priya", who: "Rachel", title: "Call Rachel", label: "DAILY PROMISE",
+                               stars: 20, kind: .promise, day: 7, due: true, regular: true))
+            todayStart = week.filter { $0.day == 0 }
+            leftToday = []
+            skippedDays = []
+            clearedToday = false
+            brokenToday = false
+            allClear = nil
+            selectedDay = 0
+            dayShift = 0
+            undo = nil
+        }
+        // A call-off yesterday already settled the day as not cleared; otherwise the leftovers decide.
+        toSettle = left
+        settleBroken = wasBroken
+        if left.isEmpty {
+            if wasBroken { finishSettle(itself: false) }
+            return
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            showCheckIn = true
+        }
+    }
+
+    /// One answer in the check-in. Yes and Did it count for yesterday (stars, quietly); No breaks the promise;
+    /// Move to today puts it on today's board, where it counts from now.
+    private func settle(_ b: Bubble, _ a: CheckInAnswer) {
+        switch a {
+        case .yes, .didIt:
+            let bonus = b.kind == .promise && b.madeAhead ? b.stars / 2 : 0
+            Haptics.shared.didIt(t)
+            sound { Sound.shared.didIt() }
+            withAnimation(.snappy) { stars += b.stars + bonus }
+            starBoostAt = Date()
+        case .no:
+            settleBroken = true
+            Friend.pips[b.friend] = max((Friend.pips[b.friend] ?? 3) - 1, 1)
+            Haptics.shared.setAside(t)
+        case .letGo:
+            Haptics.shared.setAside(t)
+        case .moveToday:
+            Haptics.shared.setAside(t)
+            var moved = b
+            moved.day = 0
+            if moved.kind == .rhythm { moved.rhythmDue = 0 }
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { week.append(moved) }
+        }
+        toSettle.removeAll { $0.id == b.id }
+        if toSettle.isEmpty {
+            Task {
+                try? await Task.sleep(for: .seconds(0.6))
+                finishSettle(itself: false)
+            }
+        }
+    }
+
+    /// Yesterday is settled: cleared (the streak goes up) or not (a pass covers it, or the streak starts over).
+    private func finishSettle(itself: Bool) {
+        let day = settleDay
+        if settleBroken {
+            if t.passesLeft > 0 {
+                withAnimation(.snappy) { t.passesLeft -= 1 }
+                showUndo(UndoInfo(text: itself ? "\(day) settled itself · a pass covered it" : "\(day) not cleared · a pass covered it"))
+            } else {
+                withAnimation(.snappy) { t.streakDays = 0 }
+                showUndo(UndoInfo(text: "\(day) not cleared · the streak starts again"))
+            }
+        } else {
+            let from = FlameTier(days: t.streakDays)
+            withAnimation(.snappy) { t.streakDays += 1 }
+            playStreak(Milestone.isMilestone(t.streakDays) ? .milestone : .newDay, from: from)
+            showUndo(UndoInfo(text: "\(day) cleared · \(t.streakDays) days"))
+        }
+        settleBroken = false
+    }
+
+    /// The first thing tomorrow, for the all-clear: "Sat · Dinner for Mom & Dad".
+    private var nextUp: String? {
+        guard let b = week.filter({ $0.day == 1 }).max(by: { $0.stars < $1.stars }) else { return nil }
+        return "\(Week.short3[1]) · \(b.title)"
+    }
+
     /// Set-ups from the tuning panel.
     private func scenario(_ sc: Scenario) {
         switch sc {
@@ -1000,6 +1114,13 @@ struct UpNextView: View {
             todayStart = week.filter { $0.day == 0 }
         case .hints:
             withAnimation { hintStage = 0 }
+        case .nextMorning:
+            nextMorning()
+        case .settleItself:
+            guard !toSettle.isEmpty else { return }
+            toSettle = []
+            settleBroken = true
+            finishSettle(itself: true)
         }
     }
 
@@ -1235,12 +1356,12 @@ struct UpNextView: View {
                 .position(center)
             if phase == .settled && brokenToday {
                 VStack(spacing: 6) {
-                    Text("Nothing left for Friday")
+                    Text("Nothing left for \(Week.names[0])")
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.ink)
                     Text(t.passesLeft > 0
-                         ? "A promise was called off, so Friday isn't cleared.\nA pass covers it tonight: your streak stays at \(t.streakDays)."
-                         : "A promise was called off, so Friday isn't cleared.\nNo passes left: your streak starts over tonight.")
+                         ? "A promise was called off, so \(Week.names[0]) isn't cleared.\nA pass covers it tonight: your streak stays at \(t.streakDays)."
+                         : "A promise was called off, so \(Week.names[0]) isn't cleared.\nNo passes left: your streak starts over tonight.")
                         .font(.system(size: 15))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Palette.inkSoft)
@@ -1250,10 +1371,10 @@ struct UpNextView: View {
                 .transition(.opacity)
             } else if phase == .settled {
                 VStack(spacing: 6) {
-                    Text("Friday cleared")
+                    Text("\(Week.names[0]) cleared")
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundStyle(Palette.ink)
-                    Text("Your streak is safe tonight.\nNext up: Sat · Dinner for Mom & Dad, 6 PM")
+                    Text("Your streak is safe tonight.\(nextUp.map { "\nNext up: \($0)" } ?? "")")
                         .font(.system(size: 15))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Palette.inkSoft)
@@ -1403,6 +1524,22 @@ struct UpNextView: View {
 
     private var undoTab: some View {
         ZStack {
+            // Yesterday's leftovers wait in one line at the top until they're settled.
+            if undo == nil && !toSettle.isEmpty && selectedDay == 0 && heldID == nil {
+                HStack(spacing: 8) {
+                    Image(systemName: "moon.stars").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.label)
+                    Text("\(settleDay) · \(toSettle.count) to settle").font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Button("Settle") { showCheckIn = true }
+                        .font(.system(size: 13, weight: .bold))
+                        .padding(.horizontal, 12).frame(height: 26)
+                        .background(Capsule().fill(Palette.ink))
+                        .foregroundStyle(.white)
+                }
+                .padding(.leading, 14).padding(.trailing, 5).frame(height: 36)
+                .glassEffect(.regular, in: Capsule())
+                .transition(.opacity)
+            }
             if let undo {
                 let canUndo = !undo.bubbles.isEmpty || undo.reminder != nil
                 HStack(spacing: 8) {
@@ -1477,6 +1614,9 @@ struct UpNextView: View {
     private func resetBubbles() {
         sim.teaseMore = true
         withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+            Week.start = 0
+            toSettle = []
+            settleBroken = false
             week = Bubble.week
             todayStart = week.filter { $0.day == 0 }
             reminders = Reminder.week
