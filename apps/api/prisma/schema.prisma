@@ -1,0 +1,5 @@
+// The database schema. Phase 1 has no app tables (spec 001); F1 adds the first models,
+// and with them a generator for the Prisma client.
+datasource db {
+  provider = "postgresql"
+}

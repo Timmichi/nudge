@@ -1,0 +1,18 @@
+# Local Postgres for tests only. The database name ends in _test, the only kind tests will touch (spec section 9).
+# Start: pnpm --filter @nudge/api db:up    Stop: pnpm --filter @nudge/api db:down
+# The Postgres major matches staging's Supabase project (checked when that project exists).
+name: nudge-local
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nudge_test
+      POSTGRES_USER: nudge
+      POSTGRES_PASSWORD: nudge-local-only
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nudge -d nudge_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
