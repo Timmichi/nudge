@@ -490,7 +490,7 @@ If building shows the spec is wrong, the spec is fixed and committed first, then
 | The idea of a regular promise and its date rules | 30 or so of the 41 tables |
 | The "one word per thing" habit | The 65 briefs, replaced by this file and `specs/` |
 
-The old app keeps running untouched until the new one reaches the end of phase 3.
+The old app gets no new builds: the new app takes its bundle ID `so.trynudge.app` and its App Store record in phase 1 (decided 2026-12-01). Once the new Nudge is on the founder's phone from TestFlight, `Timmichi/nudge-ai` is archived and the old API and database are shut down after one last encrypted backup; the landing site stays up (decided 2026-12-01).
 
 ## 13. Open questions
 
@@ -672,3 +672,5 @@ Each needs your decision. Nothing here is decided by an agent.
 | 2026-12-01 | A Help or Meet up promise covering several days moves to v1.1 (Q17 f). Hand-built simulation pages are not used to try rules; scenarios are tried on the phone prototype. Open questions sorted: Q21 and parts of Q22 to Q25 marked as superseded by later decisions; Q14, Q17 (g, j), Q18, Q19 and Q29 details don't block phase 1. | Founder: "Let's save … a promise covering several days for … V1.1", "If you want to try a scenario, you should just do it on the prototype on my phone with the actual designs". |
 | 2026-12-01 | Phase 0 exits. The onboarding cards are drawn before the onboarding feature; the slide to tomorrow and the rhythm line's half-second delay are tuned on the prototype during phase 2. Phase 1 starts with its own spec (`specs/001-skeleton/spec.md`), reviewed before anything is set up. | Founder: "Yes to all three. Let's actually open a new terminal to start Phase 1" |
 | 2026-12-01 | Phase 4 measures product-market fit: week 1 getting started, weeks 2 to 4 coming back, the Sean Ellis question at week 4 with 40% Very disappointed as the signal. Phase 4's exit stays "each tester completes the core loop without help". Numbers come from our own database as a weekly read-only report, with no analytics service. Pausing and grace become Q37; the pricing research is noted in Q18. | Founder: "agreed on them all" (where it goes, the exit, how the numbers are read). |
+| 2026-12-01 | The new app is Nudge on `so.trynudge.app` and its existing App Store record; Nudge Staging is `so.trynudge.app.staging`; the old app gets no more builds. | Founder: "make this app the original, make the old one the old one … this should be Nudge", "Just remove the old app … We don't need it anymore." |
+| 2026-12-01 | Once the new Nudge is on the founder's phone from TestFlight: archive `Timmichi/nudge-ai`, and shut down the old API and database after one last encrypted backup. The landing site stays up. | Founder: "Archive it. Shut them down after. Just shut them down. Just do it after the new Nudge is on my phone." |

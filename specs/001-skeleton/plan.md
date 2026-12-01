@@ -1,0 +1,175 @@
+# 001 Skeleton: plan
+
+Status: DRAFT for the founder's review. This plan follows `spec.md` and S1 to S6 as answered on 2026-12-01. P1 to P3 at the bottom were answered on 2026-12-01. Every version number and command flag is checked against the tool's own docs when its task is built, never guessed.
+
+## Repo layout
+
+```
+.claude/settings.json      layer 2 and 3: denied reads, no bypass mode, the hook
+.claude/hooks/guard.sh     the pre-tool hook (spec section 9, layer 3)
+.github/workflows/         ci.yml, secrets.yml, deploy-staging.yml, promote.yml
+apps/api/                  Fastify API, Prisma, Dockerfile
+apps/ios/                  XcodeGen project.yml, the app, Config/*.xcconfig, Generated/ (the Swift client)
+scripts/                   gen-swift-client.sh, pr-size.sh, image-size.sh, ios-archive.sh, test-guard.sh
+ops/                       staging agent role SQL; the weekly dump job (Railway cron, P2)
+RUNBOOK.md                 deploy, promote, restore, roll back
+docker-compose.yml         local Postgres for tests only (database `nudge_test`)
+```
+
+A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinned, `.nvmrc` = 22). Its one package is `apps/api`.
+
+## Guardrails (task 1, before any code)
+
+- **The hook.** `.claude/hooks/guard.sh` is a PreToolUse hook on Bash. It reads the command from the hook's JSON on stdin and exits 2 with a reason to block it. It blocks:
+  - `git push` with `--force`, `-f`, `--force-with-lease` or a `+` refspec;
+  - any push whose target is `main`, including a bare `git push` while `main` is checked out;
+  - `prisma migrate reset` and `prisma db push --force-reset`;
+  - `DROP` or `TRUNCATE` unless the command names a database ending in `_test`;
+  - any command naming production: the variable name `PRODUCTION_DATABASE_URL`, or the production Supabase project ref. The ref isn't a secret, and it's added in task 23 once the project exists.
+
+  `scripts/test-guard.sh` feeds it a list of commands that must be blocked and commands that must pass, and runs in CI.
+- **Settings (layer 2).** Reads of `.env` and `.env.*` are denied, and bypass-permissions mode is turned off in `.claude/settings.json`. I'll check the exact setting names against Claude Code's docs in task 1.
+- **Secret scanning.** GitHub secret scanning with push protection is on, which is free on a public repo. Two checks run alongside it:
+  - **Before commit:** the hook runs `gitleaks` on the staged files before any `git commit` the agent makes. If `gitleaks` isn't installed, the commit is blocked.
+  - **In CI:** a `secrets` job runs `gitleaks` over the full history. The release is pinned, and its download is checked against a sha256, the same pattern the old app uses for XcodeGen.
+- **Branch protection on `main`.** The founder turns on: pull request required, no force push, no deletion. Each CI job is added to the required checks as soon as it exists (tasks.md says when).
+- **CI security, because the repo is public.**
+  - PR workflows use `pull_request`, never `pull_request_target`, with `permissions: contents: read`.
+  - Deploy and upload jobs run only on push to `main` or a manual run, inside GitHub environments: `staging`, and `production` with the founder as the required reviewer. Fork PRs never see a secret.
+  - Third-party actions are pinned to a commit SHA.
+  - No self-hosted runner. A fork PR could run code on that machine. The old app's Mac runner stays with the old app.
+
+## API (`apps/api`)
+
+- **The pieces.**
+  - Fastify with `fastify-type-provider-zod`, so each route's Zod schema both validates and types it.
+  - `@fastify/swagger` builds the OpenAPI document from those schemas. `pnpm openapi` writes `apps/api/openapi.json`, which is committed and is the contract.
+  - Code lives in `src/modules/<domain>/` and `src/rules/`. `pnpm test:rules` runs the rules tests; it passes with no tests until F1 adds some.
+- **`GET /health`** answers `{ "status": "ok" }` while the process is up.
+- **`GET /health/ready`** answers 200 when the database answers `SELECT 1`, every migration folder shipped in the image is finished in `_prisma_migrations`, and pg-boss has started. Otherwise it answers 503 with the names of what's missing, the same shape as the old app.
+- **`GET /v1/me`** takes `Authorization: Bearer <Supabase access token>`. Verification:
+  - The token is checked with `jose` against the project's public keys at `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`.
+  - The issuer must be `<SUPABASE_URL>/auth/v1`, the audience `authenticated`, and the token not expired.
+  - On success it answers `{ "id": <sub> }`. Otherwise it answers 401 and says nothing more.
+  - The API needs no Supabase secret. This depends on asymmetric signing keys, which I'll confirm are on in each project at setup.
+  - Tests sign tokens with a key made in the test, and serve the key set locally. No network is used.
+- **A staged error route** is registered only when `APP_ENV=staging` (task 25). A test proves production doesn't register it.
+- **Release name.** The deploy workflow writes the commit SHA to `apps/api/RELEASE` before it uploads. The API reads that file at boot for Sentry's release.
+
+## Database
+
+- **Hosting.** Postgres is Supabase's (Q3 A): staging on the free plan, production on Pro.
+- **Connections.** The API, migrations and pg-boss all connect through Supabase's session-mode pooler, which works over IPv4 from Railway. The transaction-mode pooler isn't used because pg-boss needs session features. I'll confirm the address form when staging exists.
+- **Prisma.**
+  - The schema has no models.
+  - One hand-written baseline migration (`0001_baseline`, a comment only) runs the migrate-then-deploy path end to end from day one.
+  - If the current Prisma major needs a driver adapter, it uses `@prisma/adapter-pg`. I'll check this in task 7.
+- **pg-boss** starts with the server against the same database and has no jobs.
+- **The test guard.**
+  - `test/db.ts` throws before connecting unless the database name in `DATABASE_URL` ends in `_test`, and a test proves it refuses `nudge`.
+  - Locally that database is `nudge_test` in `docker-compose.yml`. In CI it's a Postgres service container.
+  - The Postgres major matches staging's.
+- **The agent's database user** exists on staging only.
+  - `ops/staging/agent-role.sql` creates `nudge_agent`. It can read and write the app's tables, has no DDL and no access to the `auth` schema, and the file holds no password.
+  - The founder runs it in staging's SQL editor and sets the password there.
+  - The agent gets its address only as `STAGING_AGENT_DATABASE_URL` in the shell the founder starts it from, never from a file.
+  - The production project never has this role.
+
+## iOS (`apps/ios`)
+
+- **Project.** `project.yml` (XcodeGen, version pinned) defines one app target and a unit test target, with three build configurations:
+
+| Configuration | Used for | Bundle ID | Home-screen name | Backend |
+|---|---|---|---|---|
+| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | staging |
+| Staging | TestFlight on every merge | `so.trynudge.app.staging` | Nudge Staging | staging |
+| Production | TestFlight on promote | `so.trynudge.app` | Nudge | production |
+
+- **Configuration values.** Each configuration's `Config/<name>.xcconfig` sets the bundle ID, the display name, `API_BASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and they reach the code through Info.plist.
+  - Staging values are committed. The publishable key is public by design, and these are staging only.
+  - Production values are never committed. CI writes them from the `production` environment's variables when it builds the real app.
+- **The Swift client.**
+  - `scripts/gen-swift-client.sh` runs Apple's `swift-openapi-generator` at a pinned version on `apps/api/openapi.json`, writing `apps/ios/Generated/`. That folder is committed.
+  - The app uses `swift-openapi-runtime` and `swift-openapi-urlsession`.
+  - A middleware adds the Supabase access token to every call.
+- **Sign-in (S2 a).**
+  - Sign in with Apple uses a SHA-256 nonce, then the Supabase Swift SDK (Auth only) calls `signInWithIdToken`. The SDK keeps the session in the Keychain and refreshes it.
+  - The empty page calls `GET /v1/me` through the generated client and shows the id.
+  - There's nothing else: no sign-out and no styling beyond system defaults, because NudgeUI comes later.
+
+## Environments and deploys
+
+| | Staging | Production |
+|---|---|---|
+| Railway | its own project, service `api` | its own project, service `api` |
+| Supabase | free plan, Apple client ID = the staging bundle ID | Pro, Apple client ID = the real bundle ID |
+| App | Nudge Staging | Nudge |
+| Updates when | every merge to `main` | the founder approves the Promote run |
+
+- **The Railway service.** `apps/api/Dockerfile` (Node 22) builds the API. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
+  - pre-deploy command `prisma migrate deploy`, so a failed migration stops the deploy and the old version keeps serving;
+  - health check path `/health/ready`;
+  - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway.
+- **`deploy-staging.yml`** runs on push to `main` after CI. It deploys the API with `railway up` using staging's project token, waits for `/health/ready`, then uploads Nudge Staging.
+- **`promote.yml`** is a manual run that takes a commit SHA, which defaults to what staging runs now. It waits for the founder's approval on the `production` environment, deploys that SHA's API to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with an older SHA.
+
+## TestFlight
+
+- **Building and uploading.**
+  - `scripts/ios-archive.sh staging|production` runs `xcodebuild archive` with automatic signing, `-allowProvisioningUpdates` and the App Store Connect API key flags.
+  - Then it runs `xcodebuild -exportArchive` with an export options file whose destination is upload.
+- **The key.** It sits in each GitHub environment as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. CI writes it to a temp file and deletes it after.
+- **Build numbers** are the workflow's run number, set as `CURRENT_PROJECT_VERSION`. Each app has its own App Store record, so each counts on its own.
+- **The CI image.** The repo is public, so CI uses GitHub's hosted macOS runners, which are free here. Task 18 checks the image has Xcode 27 before anything relies on it. If it doesn't, I'll stop and ask you.
+
+## Sentry and uptime
+
+- **The API** uses `@sentry/node`, set up before Fastify and attached to its error handler, with the release from `RELEASE` and the environment from `APP_ENV`. Staging's `POST /debug/error` throws an error tagged as staged.
+- **The app** uses `sentry-cocoa` with the DSN per configuration and the release set to the commit SHA. A "Send test error" button is compiled into the Debug and Staging configurations only, never Production. CI uploads dSYMs with `sentry-cli`, using `SENTRY_AUTH_TOKEN` from the environment.
+- **Uptime:** one Sentry uptime monitor on production `/health` (P3).
+
+## Backups and rollback
+
+- **Production:** Supabase Pro's daily backups, plus the weekly encrypted dump (P2).
+  - The dump job reuses the old app's proven pattern: `pg_dump`, check that `pg_restore` can read it, encrypt with `age` to the founder's public key, upload, read back the size.
+  - It prints one `BACKUP_OK` or `BACKUP_FAILED step=… reason=…` line and never prints a secret.
+  - It dumps our schemas plus the `auth` schema's data, so accounts survive a total loss.
+- **The restore rehearsal (exit 3)** is run by the founder, who holds the `age` private key. The steps in `RUNBOOK.md` are: download the newest dump, decrypt it, `pg_restore` into staging, then check that staging's `/health/ready` answers 200.
+  - In phase 1 production has no user data, so this is safe.
+  - From phase 2 it would copy real friends' data into staging, which the agent's user can read. So I propose later rehearsals restore into a scratch Supabase project that's deleted afterwards.
+- **Rollbacks (exit 4).**
+  - **API:** the Promote run with the previous SHA, which doubles as staging's rollback. This works because migrations stay backward compatible for one release.
+  - **App:** in App Store Connect, expire the bad build, then install the previous build from TestFlight's Previous Builds.
+  - Both are rehearsed once and written as numbered steps.
+
+## CI jobs and required checks
+
+| Job | Runs | Required on `main` from |
+|---|---|---|
+| `secrets` | gitleaks over the full history | task 2 |
+| `guard` | `scripts/test-guard.sh` | task 2 |
+| `api` | typecheck, lint, unit tests, `pnpm audit --audit-level high`, `openapi.json` up to date | task 16 |
+| `api-integration` | tests against a Postgres service container named `nudge_test` | task 17 |
+| `ios` | XcodeGen, build, unit tests on the simulator, Swift client regenerated and unchanged | task 18 |
+| `images` | fails if an added image is over 200 KB | task 19 |
+| `size` | warns (never fails) when hand-written lines exceed 400. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | never required (a warning) |
+
+## New dependencies (each needs your yes, per spec section 9)
+
+- **API:** `fastify`, `zod`, `fastify-type-provider-zod`, `@fastify/swagger`, `jose`, `prisma` and `@prisma/client` (plus `@prisma/adapter-pg` and `pg` if needed), `pg-boss`, `@sentry/node`.
+- **API dev:** `typescript`, `tsx`, `vitest`, `eslint`, `typescript-eslint`, `@types/node`.
+- **iOS:** `supabase-swift` (Auth product only), `swift-openapi-runtime`, `swift-openapi-urlsession`, `sentry-cocoa`.
+- **Build tools:** `swift-openapi-generator`, XcodeGen, gitleaks, `sentry-cli` and the Railway CLI, each pinned.
+
+## Risks checked while building
+
+- Xcode 27 on GitHub's hosted macOS image (task 18).
+- Asymmetric JWT signing keys on in each Supabase project (task 6 and setup).
+- The session pooler address, and whether pg-boss works through it (task 10, then the staging deploy).
+- Supabase free projects pause after a week without use. Staging is used on every merge, so this should not bite. If it does, the deploy fails loudly at `/health/ready`.
+
+## Decided in this plan (founder, 2026-12-01)
+
+- **P1. Bundle IDs and names.** The real app is Nudge on `so.trynudge.app`, using the old app's App Store record; Nudge Staging is `so.trynudge.app.staging`. The old app gets no more builds (spec 001, S1). The `so.trynudge.app` record must never be deleted: Apple never lets a deleted app's bundle ID be used again.
+- **P2. The weekly dump.** (a) A Railway cron service in the production project writes to a new private R2 bucket in the existing Cloudflare account, adapted from the old app's job. It's an ops job, not a product surface, and a line in the spec says so. Founder: "Yeah, sure, on the weekly backup run."
+- **P3. The uptime check.** (a) Sentry's uptime monitor. Founder: "Sure, let's use Sentry."
