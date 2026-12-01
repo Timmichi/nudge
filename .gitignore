@@ -47,3 +47,7 @@ pnpm-debug.log*
 # ---- Images over 200 KB ----
 # .gitignore cannot filter by file size. The 200 KB image limit (spec section 5 and 9)
 # is enforced by the CI image check, which gets added in Phase 1.
+
+# ---- Generated iOS project and production values (CI writes them) ----
+apps/ios/*.xcodeproj/
+apps/ios/Config/Production.values.xcconfig

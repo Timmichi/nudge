@@ -1,0 +1,78 @@
+# The Nudge iOS app (spec 001, step 4). Generate the Xcode project with:  xcodegen generate
+# Two apps from one code base: "Nudge Staging" (Debug and Staging configurations) and "Nudge" (Production).
+# The signing team is passed on the command line (DEVELOPMENT_TEAM=...), never kept in the repo.
+name: Nudge
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Staging: release
+  Production: release
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Staging: Config/Staging.xcconfig
+  Production: Config/Production.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Nudge:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NudgeAPIBaseURL: $(API_BASE_URL)
+        NudgeSupabaseURL: $(SUPABASE_URL)
+        NudgeSupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  NudgeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: Nudge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Nudge Staging:
+    build:
+      targets:
+        Nudge: all
+        NudgeTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [NudgeTests]
+    archive:
+      config: Staging
+  Nudge:
+    build:
+      targets:
+        Nudge: all
+    run:
+      config: Production
+    archive:
+      config: Production

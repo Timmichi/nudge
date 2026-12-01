@@ -1,0 +1,10 @@
+// "Nudge": TestFlight when the founder promotes, talks to production.
+// Production values are never committed: CI writes Production.values.xcconfig from the "production"
+// GitHub environment's variables before it builds (task 24). The file is gitignored.
+#include "Shared.xcconfig"
+APP_BUNDLE_ID = so.trynudge.app
+APP_DISPLAY_NAME = Nudge
+API_BASE_URL =
+SUPABASE_URL =
+SUPABASE_PUBLISHABLE_KEY =
+#include? "Production.values.xcconfig"
