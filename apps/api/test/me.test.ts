@@ -1,0 +1,81 @@
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
+import { buildApp } from "../src/app.js";
+
+// Tokens are signed with keys made here and served from a local key set: no network, no real Supabase.
+const supabaseUrl = "https://test-project.supabase.co";
+const issuer = `${supabaseUrl}/auth/v1`;
+const userId = "8f3c2a1e-0000-4000-8000-000000000001";
+
+let app: FastifyInstance;
+let projectKey: CryptoKey;
+let otherKey: CryptoKey;
+
+beforeAll(async () => {
+  const project = await generateKeyPair("ES256");
+  const other = await generateKeyPair("ES256");
+  projectKey = project.privateKey;
+  otherKey = other.privateKey;
+  const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
+  app = buildApp({ auth: { supabaseUrl, keys: createLocalJWKSet({ keys: [jwk] }) } });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+function token(overrides: { payload?: JWTPayload; key?: CryptoKey; expiresAt?: number | string } = {}) {
+  return new SignJWT({ aud: "authenticated", iss: issuer, sub: userId, role: "authenticated", ...overrides.payload })
+    .setProtectedHeader({ alg: "ES256", kid: "project-key" })
+    .setIssuedAt()
+    .setExpirationTime(overrides.expiresAt ?? "1h")
+    .sign(overrides.key ?? projectKey);
+}
+
+function getMe(authorization?: string) {
+  return app.inject({
+    method: "GET",
+    url: "/v1/me",
+    headers: authorization === undefined ? {} : { authorization },
+  });
+}
+
+describe("GET /v1/me", () => {
+  it("answers the signed-in user's id for a valid token", async () => {
+    const res = await getMe(`Bearer ${await token()}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ id: userId });
+  });
+
+  it.each([
+    ["no Authorization header", () => Promise.resolve(undefined)],
+    ["a header that isn't Bearer", async () => `Basic ${await token()}`],
+    ["a token that isn't a JWT", () => Promise.resolve("Bearer not-a-token")],
+    ["an expired token", async () => `Bearer ${await token({ expiresAt: Math.floor(Date.now() / 1000) - 60 })}`],
+    ["another project's token", async () => `Bearer ${await token({ payload: { iss: "https://other.supabase.co/auth/v1" } })}`],
+    ["a token not meant for a signed-in user", async () => `Bearer ${await token({ payload: { aud: "anon" } })}`],
+    ["a token signed by another key", async () => `Bearer ${await token({ key: otherKey })}`],
+    ["a token with no user id", async () => `Bearer ${await token({ payload: { sub: "" } })}`],
+  ])("answers 401 and nothing more for %s", async (_name, header) => {
+    const res = await getMe(await header());
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ error: "unauthorized" });
+  });
+
+  it("answers 401 for a token signed with a shared secret (HS256)", async () => {
+    const secret = new TextEncoder().encode("a-shared-secret-the-api-never-accepts");
+    const hs = await new SignJWT({ aud: "authenticated", iss: issuer, sub: userId })
+      .setProtectedHeader({ alg: "HS256" })
+      .setExpirationTime("1h")
+      .sign(secret);
+    const res = await getMe(`Bearer ${hs}`);
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("still answers /health without a token", async () => {
+    const res = await app.inject({ method: "GET", url: "/health" });
+    expect(res.statusCode).toBe(200);
+  });
+});

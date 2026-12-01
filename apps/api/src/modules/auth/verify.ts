@@ -1,0 +1,30 @@
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+
+export interface AuthConfig {
+  // The Supabase project's URL, e.g. https://abcd.supabase.co. Tokens must come from this project.
+  supabaseUrl: string;
+  // The project's public signing keys. Defaults to Supabase's published key set; tests pass a local one.
+  keys?: JWTVerifyGetKey;
+}
+
+export type VerifyToken = (token: string) => Promise<string | null>;
+
+// Checks a Supabase access token: signed by the project's asymmetric key, issued by the project,
+// meant for a signed-in user, not expired. Returns the user's id, or null for any token that fails.
+// No Supabase secret is needed: only the public keys.
+export function createTokenVerifier(config: AuthConfig): VerifyToken {
+  const issuer = `${config.supabaseUrl.replace(/\/+$/, "")}/auth/v1`;
+  const keys = config.keys ?? createRemoteJWKSet(new URL(`${issuer}/.well-known/jwks.json`));
+  return async (token) => {
+    try {
+      const { payload } = await jwtVerify(token, keys, {
+        issuer,
+        audience: "authenticated",
+        algorithms: ["ES256", "RS256"],
+      });
+      return typeof payload.sub === "string" && payload.sub !== "" ? payload.sub : null;
+    } catch {
+      return null;
+    }
+  };
+}

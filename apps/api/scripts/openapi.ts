@@ -4,7 +4,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { buildApp } from "../src/app.js";
 
 const file = new URL("../openapi.json", import.meta.url);
-const app = buildApp();
+// No network is used: building the document never fetches the signing keys.
+const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co" } });
 await app.ready();
 const json = JSON.stringify(app.swagger(), null, 2) + "\n";
 await app.close();

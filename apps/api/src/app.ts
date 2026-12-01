@@ -1,20 +1,31 @@
 import fastifySwagger from "@fastify/swagger";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
+import { requireSession } from "./modules/auth/plugin.js";
+import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
 import { healthRoutes } from "./modules/health/routes.js";
+import { meRoutes } from "./modules/me/routes.js";
+
+export interface AppConfig {
+  auth: AuthConfig;
+}
 
 // Builds the app without listening, so tests can call it with inject().
 // Every route declares Zod schemas: they validate requests, shape responses, and become openapi.json.
-export function buildApp(options: FastifyServerOptions = {}): FastifyInstance {
+export function buildApp(config: AppConfig, options: FastifyServerOptions = {}): FastifyInstance {
   const app = Fastify(options);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.register(fastifySwagger, {
     openapi: {
       info: { title: "Nudge API", version: "0.1.0" },
+      components: {
+        securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
+      },
     },
     transform: jsonSchemaTransform,
   });
   app.register(healthRoutes);
+  app.register(requireSession(createTokenVerifier(config.auth), meRoutes));
   return app;
 }
