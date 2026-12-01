@@ -1,0 +1,19 @@
+// Tests only ever touch a database whose name ends in _test (spec section 9; the Nov 5 incident).
+// The local default is the docker-compose database; CI sets DATABASE_URL to its own throwaway one.
+export const LOCAL_TEST_DATABASE_URL = "postgresql://nudge:nudge-local-only@127.0.0.1:54329/nudge_test";
+
+export function assertTestDatabase(url: string | undefined): string {
+  if (url === undefined || url === "") {
+    throw new Error("DATABASE_URL is not set; tests refuse to guess which database to use.");
+  }
+  let name: string;
+  try {
+    name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
+  } catch {
+    throw new Error("DATABASE_URL is not a valid postgres URL; tests refuse to run.");
+  }
+  if (!name.endsWith("_test")) {
+    throw new Error(`Tests refuse to run against "${name}": the database name must end in _test.`);
+  }
+  return url;
+}
