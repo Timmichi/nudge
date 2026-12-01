@@ -1,6 +1,6 @@
 name: CI
 
-# Checks on every pull request and on main (spec section 9). Later phase 1 tasks add the integration, ios and size jobs here.
+# Checks on every pull request and on main (spec section 9). Later phase 1 tasks add the ios and size jobs here.
 on:
   pull_request:
   push:
@@ -57,3 +57,38 @@ jobs:
         run: pnpm openapi:check
       - name: Dependency audit (fails on high or critical)
         run: pnpm audit --audit-level high
+
+  api-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # A throwaway database for this run only. Its name ends in _test, or the tests refuse to run.
+      DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nudge_test
+          POSTGRES_USER: nudge
+          POSTGRES_PASSWORD: nudge-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nudge -d nudge_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm (the version pinned in package.json)
+        run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Integration tests (migrations applied first)
+        run: pnpm test:integration
