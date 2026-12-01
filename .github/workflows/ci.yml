@@ -1,6 +1,6 @@
 name: CI
 
-# Checks on every pull request and on main (spec section 9). Later phase 1 tasks add the api, ios and size jobs here.
+# Checks on every pull request and on main (spec section 9). Later phase 1 tasks add the integration, ios and size jobs here.
 on:
   pull_request:
   push:
@@ -28,3 +28,32 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: The guard hook blocks and allows what it should
         run: scripts/test-guard.sh
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm (the version pinned in package.json)
+        run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      - name: Rules tests
+        run: pnpm test:rules
+      - name: openapi.json is up to date
+        run: pnpm openapi:check
+      - name: Dependency audit (fails on high or critical)
+        run: pnpm audit --audit-level high
