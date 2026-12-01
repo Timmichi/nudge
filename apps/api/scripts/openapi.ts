@@ -1,0 +1,22 @@
+// Writes openapi.json from the routes' Zod schemas. With --check, fails if the committed file is stale.
+// The Swift client is generated from this file (task 13), so it is the contract between the app and the API.
+import { readFile, writeFile } from "node:fs/promises";
+import { buildApp } from "../src/app.js";
+
+const file = new URL("../openapi.json", import.meta.url);
+const app = buildApp();
+await app.ready();
+const json = JSON.stringify(app.swagger(), null, 2) + "\n";
+await app.close();
+
+if (process.argv.includes("--check")) {
+  const committed = await readFile(file, "utf8").catch(() => "");
+  if (committed !== json) {
+    console.error("apps/api/openapi.json is out of date. Run: pnpm --filter @nudge/api openapi");
+    process.exit(1);
+  }
+  console.log("openapi.json is up to date.");
+} else {
+  await writeFile(file, json);
+  console.log("Wrote apps/api/openapi.json");
+}
