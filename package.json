@@ -1,0 +1,8 @@
+{
+  "name": "nudge",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22 <23"
+  }
+}
