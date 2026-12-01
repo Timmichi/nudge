@@ -6,6 +6,13 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+packages:
+  OpenAPIRuntime:
+    url: https://github.com/apple/swift-openapi-runtime
+    exactVersion: 1.13.4
+  OpenAPIURLSession:
+    url: https://github.com/apple/swift-openapi-urlsession
+    exactVersion: 1.4.0
 configs:
   Debug: debug
   Staging: release
@@ -25,6 +32,10 @@ targets:
     platform: iOS
     sources:
       - Sources
+      - Generated
+    dependencies:
+      - package: OpenAPIRuntime
+      - package: OpenAPIURLSession
     info:
       path: Sources/Info.plist
       properties:

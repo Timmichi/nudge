@@ -51,3 +51,6 @@ pnpm-debug.log*
 # ---- Generated iOS project and production values (CI writes them) ----
 apps/ios/*.xcodeproj/
 apps/ios/Config/Production.values.xcconfig
+
+# ---- SwiftPM build output for tools/ ----
+tools/*/.build/
