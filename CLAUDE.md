@@ -27,13 +27,16 @@
 | Bubble | One thing to do for a friend. Every bubble is a nudge or a promise. |
 | Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; never rerolled) and rhythm (from a friend's rhythm; can be rerolled). Like every bubble it needs an answer by the end of its day. |
 | Pips | Five marks per friend showing how the relationship is going. |
-| Streak | Days in a row you cleared: every bubble on Today answered, everything due done. Two passes a month cover uncleared days. |
+| Streak | Days you showed up for someone, kept going as long as you never miss two days in a row. A cleared day (every bubble on Today answered, nothing broken) adds one if you did something for someone; otherwise it's quiet and changes nothing. |
 | Promise | A bubble the user committed to. It always has a day. Only you, For a friend, or With a friend. Committing is what makes it a promise. |
 | Regular promise | A rule that makes one promise for each date it names ("Basketball, Tuesdays"). You keep the promise it made, never the rule. |
-| Rhythm | The longest the user wants to go without catching up with a friend. One per friend. |
+| Rhythm | The set schedule: the longest the user wants to go between catch-ups with a friend. One per friend. |
+| Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in), stars or not. Every catch-up keeps that friend's rhythm. |
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Coming up | Everything after today as one list: this week by day, later by month, then repeating promises. |
 | Reminder | Something to remember, for a plan or just for you. No stars, no streak. Lives in the reminders tray, never a bubble. |
+| Ping | One notification a reminder sends. A reminder has one title and any number of pings. |
+| Skip | Answering a nudge with no, for good and at no cost. Also the no on a "Still want to…?" sheet. Not today is only for rhythm nudges, which come back. |
 | Action bar | The bar at the bottom of every tab ("Tell Nudge anything…"): type or speak to make a promise, reminder or note; later, act on existing ones. Was "Tell Nudge". In components, `ActionBar`. |
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
@@ -41,7 +44,7 @@
 | Ghost | A friend who is not on Nudge: a soft white shape instead of an avatar. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 
-Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge. They do not appear in new code. In code a regular promise is `regular`.
+Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, Let it go, pass. They do not appear in new code. In code a regular promise is `regular`.
 
 ## Run and test
 
