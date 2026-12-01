@@ -1,6 +1,6 @@
 name: CI
 
-# Checks on every pull request and on main (spec section 9). Task 19 adds the image and size checks.
+# Checks on every pull request and on main (spec section 9).
 on:
   pull_request:
   push:
@@ -130,3 +130,25 @@ jobs:
           echo "Simulator: $device"
           xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
             -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO
+
+  images:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: No image over 200 KB
+        run: scripts/image-size.sh "${{ github.event.pull_request.base.sha }}"
+
+  size:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Warn over 400 hand-written lines
+        run: scripts/pr-size.sh "${{ github.event.pull_request.base.sha }}"
