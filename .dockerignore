@@ -1,0 +1,10 @@
+# Only what the API image needs reaches the Docker build.
+.git
+**/node_modules
+**/dist
+apps/ios
+tools
+prototypes
+specs
+*.md
+!apps/api/**/*.md
