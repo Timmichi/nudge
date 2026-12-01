@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
+import { startJobs, type Jobs } from "./modules/jobs/boss.js";
 
 function required(name: string, example: string): string {
   const value = process.env[name];
@@ -16,18 +17,50 @@ const port = Number(process.env.PORT ?? 3000);
 const pool = createDatabasePool(databaseUrl);
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
 const migrationsDir = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
-
-const ready = databaseReadiness(pool, migrationsDir, (error) => {
+const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
   app.log.warn({ err: error }, "readiness check failed");
 });
-const app = buildApp({ auth: { supabaseUrl }, ready }, { logger: { redact: logRedaction } });
+
+// Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
+const queue: { jobs?: Jobs } = {};
+const app = buildApp(
+  {
+    auth: { supabaseUrl },
+    ready: async () => {
+      const missing = await databaseReady();
+      if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
+      return missing;
+    },
+  },
+  { logger: { redact: logRedaction } },
+);
+
 // An idle connection the database drops (restart, failover) must not crash the server: log it, and
 // /health/ready reports database_unreachable until the database answers again.
 pool.on("error", (error) => {
   app.log.warn({ err: error }, "database connection dropped");
 });
 app.addHook("onClose", async () => {
+  await queue.jobs?.stop();
   await pool.end();
 });
 
+// Start the job queue before taking traffic; if it can't start, the process exits and the deploy fails.
+queue.jobs = await startJobs(databaseUrl, (error) => {
+  app.log.error({ err: error }, "job queue error");
+});
 await app.listen({ port, host: "0.0.0.0" });
+
+// Railway sends SIGTERM when it replaces this deploy: stop taking requests, stop the queue, close the pool.
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => {
+    app.log.info({ signal }, "shutting down");
+    app.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        app.log.error({ err: error }, "shutdown failed");
+        process.exit(1);
+      },
+    );
+  });
+}
