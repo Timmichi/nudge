@@ -1,2 +1,9 @@
 packages:
   - apps/api
+
+# Install scripts, each decided (pnpm 12 refuses to install while one is undecided). None is needed:
+# esbuild ships prebuilt binaries, and Prisma 7 downloads no engines.
+allowBuilds:
+  "@prisma/engines": false
+  esbuild: false
+  prisma: false
