@@ -8,6 +8,11 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /health`.
     /// - Remark: Generated from `#/paths//health/get(getHealth)`.
     func getHealth(_ input: Operations.getHealth.Input) async throws -> Operations.getHealth.Output
+    /// The database answers and every migration is applied
+    ///
+    /// - Remark: HTTP `GET /health/ready`.
+    /// - Remark: Generated from `#/paths//health/ready/get(getReady)`.
+    func getReady(_ input: Operations.getReady.Input) async throws -> Operations.getReady.Output
     /// Who is signed in
     ///
     /// - Remark: HTTP `GET /v1/me`.
@@ -23,6 +28,13 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//health/get(getHealth)`.
     internal func getHealth(headers: Operations.getHealth.Input.Headers = .init()) async throws -> Operations.getHealth.Output {
         try await getHealth(Operations.getHealth.Input(headers: headers))
+    }
+    /// The database answers and every migration is applied
+    ///
+    /// - Remark: HTTP `GET /health/ready`.
+    /// - Remark: Generated from `#/paths//health/ready/get(getReady)`.
+    internal func getReady(headers: Operations.getReady.Input.Headers = .init()) async throws -> Operations.getReady.Output {
+        try await getReady(Operations.getReady.Input(headers: headers))
     }
     /// Who is signed in
     ///

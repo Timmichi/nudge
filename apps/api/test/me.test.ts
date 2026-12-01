@@ -20,7 +20,7 @@ beforeAll(async () => {
   projectKey = project.privateKey;
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
-  app = buildApp({ auth: { supabaseUrl, keys: createLocalJWKSet({ keys: [jwk] }) } });
+  app = buildApp({ auth: { supabaseUrl, keys: createLocalJWKSet({ keys: [jwk] }) }, ready: () => Promise.resolve([]) });
   await app.ready();
 });
 
