@@ -1,0 +1,2 @@
+# The production Supabase project ref, one per line, added in task 23 once the project exists.
+# The guard hook blocks any command that names one. A project ref is not a secret.
