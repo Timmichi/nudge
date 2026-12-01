@@ -1,6 +1,6 @@
 name: CI
 
-# Checks on every pull request and on main (spec section 9). Later phase 1 tasks add the ios and size jobs here.
+# Checks on every pull request and on main (spec section 9). Task 19 adds the image and size checks.
 on:
   pull_request:
   push:
@@ -92,3 +92,36 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Integration tests (migrations applied first)
         run: pnpm test:integration
+
+  ios:
+    # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      XCODEGEN_VERSION: 2.46.0
+      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Xcode 27
+        run: |
+          xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
+      - name: The generated Swift client matches openapi.json
+        run: |
+          scripts/gen-swift-client.sh
+          git diff --exit-code -- apps/ios/Generated || { echo "::error::apps/ios/Generated is stale. Run scripts/gen-swift-client.sh and commit."; exit 1; }
+      - name: Install XcodeGen (checksum checked)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - name: Generate the Xcode project
+        working-directory: apps/ios
+        run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
+      - name: Build and run the unit tests
+        working-directory: apps/ios
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
+          echo "Simulator: $device"
+          xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
+            -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO
