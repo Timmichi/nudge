@@ -12,6 +12,7 @@ final class MemoryStorage: AuthLocalStorage {
     func retrieve(key: String) throws -> Data? { items.withLock { $0[key] } }
     func remove(key: String) throws { _ = items.withLock { $0.removeValue(forKey: key) } }
     var isEmpty: Bool { items.withLock { $0.isEmpty } }
+    func removeAll() { items.withLock { $0.removeAll() } }
 }
 
 /// Stands in for Supabase: answers every request with a fixed session and remembers what it was sent.
@@ -106,10 +107,37 @@ struct SessionStoreTests {
         #expect(keychain.isEmpty)
     }
 
+    @Test func triesAgainNextLaunchWhenClearingTheOldSessionFails() async throws {
+        let supabase = FakeSupabase()
+        let keychain = MemoryStorage()
+        try await signIn(makeStore(supabase, keychain: keychain))
+
+        // Reinstalled, but the Keychain delete fails on the first launch.
+        let reinstall = freshDefaults()
+        let failing = SessionStore(
+            config: config, localStorage: keychain, defaults: reinstall,
+            forgetSavedSession: { throw SessionStore.KeychainDeleteError(status: errSecInteractionNotAllowed) },
+            fetch: supabase.fetch
+        )
+        let watchingFailing = Task { await failing.watch() }
+        defer { watchingFailing.cancel() }
+        try await waitFor { failing.state != .loading }
+
+        // The next launch tries again and clears it.
+        let next = makeStore(supabase, keychain: keychain, defaults: reinstall)
+        let watchingNext = Task { await next.watch() }
+        defer { watchingNext.cancel() }
+        try await waitFor { next.state == .signedOut }
+        #expect(keychain.isEmpty)
+    }
+
     private func makeStore(
         _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil
     ) -> SessionStore {
-        SessionStore(config: config, localStorage: keychain, defaults: defaults ?? freshDefaults(), fetch: supabase.fetch)
+        SessionStore(
+            config: config, localStorage: keychain, defaults: defaults ?? freshDefaults(),
+            forgetSavedSession: { keychain.removeAll() }, fetch: supabase.fetch
+        )
     }
 
     /// Settings as on a newly installed app.

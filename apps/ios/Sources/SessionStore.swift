@@ -26,15 +26,21 @@ final class SessionStore {
     /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
     private var nonce: String?
     private let defaults: UserDefaults
+    private let forgetSavedSession: () throws -> Void
     private let log = Logger(subsystem: "so.trynudge.app", category: "sign-in")
+
+    /// The Keychain service the session is kept under. Nothing else of Nudge's is stored there.
+    nonisolated static let keychainService = "so.trynudge.app.session"
 
     init(
         config: AppConfig,
-        localStorage: any AuthLocalStorage = KeychainLocalStorage(),
+        localStorage: any AuthLocalStorage = KeychainLocalStorage(service: SessionStore.keychainService),
         defaults: UserDefaults = .standard,
+        forgetSavedSession: @escaping () throws -> Void = SessionStore.deleteKeychainSession,
         fetch: @escaping AuthClient.FetchHandler = { try await URLSession.shared.data(for: $0) }
     ) {
         self.defaults = defaults
+        self.forgetSavedSession = forgetSavedSession
         auth = AuthClient(
             url: config.supabaseURL.appending(path: "auth/v1"),
             headers: ["apikey": config.supabasePublishableKey],
@@ -48,25 +54,38 @@ final class SessionStore {
 
     /// Follows sign-in, refresh and sign-out for as long as the app runs.
     func watch() async {
-        await forgetSessionFromAnEarlierInstall()
+        forgetSessionFromAnEarlierInstall()
         for await (_, session) in auth.authStateChanges {
             state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
         }
     }
 
     /// iOS keeps the Keychain after an app is deleted, so a reinstall would open signed in as before.
-    /// The first launch after installing signs out that leftover session: deleting the app signs you out.
-    private func forgetSessionFromAnEarlierInstall() async {
+    /// The first launch after installing deletes that leftover session: deleting the app signs you out.
+    /// It runs before the SDK first reads the session. The launch is marked done only once the delete
+    /// is confirmed, so a failed or interrupted delete is tried again next launch.
+    private func forgetSessionFromAnEarlierInstall() {
         let key = "so.trynudge.app.launchedBefore"
         guard !defaults.bool(forKey: key) else { return }
         do {
-            try await auth.signOut(scope: .local)
+            try forgetSavedSession()
+            defaults.set(true, forKey: key)
         } catch {
-            // The SDK removes the session from this phone before telling Supabase, so only that call failed.
-            log.error("Couldn't tell Supabase about the sign-out: \(String(describing: error), privacy: .public)")
+            log.error("Couldn't clear a session left by an earlier install: \(String(describing: error), privacy: .public)")
         }
-        // Only now, so an app stopped halfway through clears the leftover session again next launch.
-        defaults.set(true, forKey: key)
+    }
+
+    /// Deletes the saved session from the Keychain. Finding nothing to delete counts as done.
+    nonisolated static func deleteKeychainSession() throws {
+        let query = [kSecClass: kSecClassGenericPassword, kSecAttrService: keychainService] as CFDictionary
+        let status = SecItemDelete(query)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainDeleteError(status: status)
+        }
+    }
+
+    struct KeychainDeleteError: Error {
+        let status: OSStatus
     }
 
     /// Called as Apple's sheet opens. No name or email is asked for: phase 1 stores nothing about the user.
