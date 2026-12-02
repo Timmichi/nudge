@@ -13,7 +13,7 @@ while IFS= read -r path; do
     echo "::error file=$path::$path is $((size / 1024)) KB; images in git must be 200 KB or less."
     too_big=$((too_big + 1))
   fi
-done < <(git diff --diff-filter=AM --name-only "$base...HEAD" | grep -iE '\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|svg|pdf)$' || true)
+done < <(git diff --diff-filter=ACMR --name-only "$base...HEAD" | grep -iE '\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|svg|pdf)$' || true)
 
 if [ "$too_big" -gt 0 ]; then
   echo "$too_big image(s) over 200 KB. Keep masters in Drive and commit an app-size copy."
