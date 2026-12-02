@@ -68,7 +68,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **18c. API breaking-change report** (added 2026-12-02). oasdiff compares the PR's `apps/api/openapi.json` with the base branch's and writes breaking changes to the job summary. Not a required check until launch.
   - Shows: a test PR that removes a response field lists it as breaking; the job stays green.
 - [x] **19. `images` and `size` jobs.**
-  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the `size-exception` label and a "Size exception:" comment with the reason are both there. **F** adds `images` and `size` to required checks.
+  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the founder adds the `size-exception` label (since 2026-12-02 the label alone; no written reason). **F** adds `images` and `size` to required checks.
 
 ## 6. Staging and production
 
