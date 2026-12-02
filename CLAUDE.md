@@ -61,6 +61,13 @@ Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, 
 - NudgeUI stays small (about a dozen components). A new component, or a change to how one looks, goes in its own pull request with the code, a preview of every state, screenshots, and the matching component on the board's Components page. Tim approves it before anything uses it.
 - Snapshot tests lock each approved component. A failing snapshot is a design change: it needs the same approval, never a re-record to get green.
 
+## Pull requests (the founder reviews and merges, and doesn't read code)
+
+- Run `/code-review` on every PR, or on the whole stack, before asking for a merge. Say in the PR what it found and what was fixed.
+- Every PR follows `.github/pull_request_template.md`. Its top half is written for a person, not a programmer: **In one sentence**, **Why** with an everyday example ("if the database restarts at 3 AM, the server says 'not ready' instead of crashing"), **How you can check it** (a screenshot, a link, a click), **What could go wrong and what catches it** (and how to undo it), which **sensitive areas** it touches, and an honest **Not verified yet**. Technical detail goes below the line.
+- Once something runs on a phone, the PR shows it working in a screenshot (simulator, then Nudge Staging).
+- Keep each PR small enough to explain in two sentences, so any question about it has a short answer.
+
 ## Never
 
 - Commit secrets.
