@@ -77,7 +77,10 @@ describe("GET /v1/me", () => {
   });
 
   it("answers 500, not 401, when Supabase's keys can't be fetched", async () => {
-    const outage = buildApp({ auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()) } });
+    const outage = buildApp({
+      auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()) },
+      ready: () => Promise.resolve([]),
+    });
     const res = await outage.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
     expect(res.statusCode).toBe(500);
     await outage.close();

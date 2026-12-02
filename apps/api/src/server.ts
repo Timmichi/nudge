@@ -17,7 +17,10 @@ const pool = new pg.Pool({ connectionString: databaseUrl, max: 5, connectionTime
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
 const migrationsDir = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
 
-const app = buildApp({ auth: { supabaseUrl }, ready: databaseReadiness(pool, migrationsDir) }, { logger: { redact: logRedaction } });
+const ready = databaseReadiness(pool, migrationsDir, (error) => {
+  app.log.warn({ err: error }, "readiness check failed");
+});
+const app = buildApp({ auth: { supabaseUrl }, ready }, { logger: { redact: logRedaction } });
 // An idle connection the database drops (restart, failover) must not crash the server: log it, and
 // /health/ready reports database_unreachable until the database answers again.
 pool.on("error", (error) => {

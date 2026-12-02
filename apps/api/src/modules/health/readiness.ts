@@ -6,7 +6,8 @@ export type ReadinessCheck = () => Promise<string[]>;
 
 // Ready when the database answers and every migration shipped with this build has finished.
 // The deploy runs migrations first, then waits for this before sending traffic (spec section 12).
-export function databaseReadiness(pool: pg.Pool, migrationsDir: string): ReadinessCheck {
+// Every failure is passed to onError, so the log says the real cause (a password, a permission, a timeout).
+export function databaseReadiness(pool: pg.Pool, migrationsDir: string, onError: (error: unknown) => void): ReadinessCheck {
   const shipped = readdirSync(migrationsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
@@ -14,7 +15,8 @@ export function databaseReadiness(pool: pg.Pool, migrationsDir: string): Readine
   return async () => {
     try {
       await pool.query("select 1");
-    } catch {
+    } catch (error) {
+      onError(error);
       return ["database_unreachable"];
     }
     let applied: Set<string>;
@@ -26,7 +28,9 @@ export function databaseReadiness(pool: pg.Pool, migrationsDir: string): Readine
     } catch (error) {
       // 42P01: the migrations table doesn't exist yet, so nothing has been applied.
       if (error instanceof Error && "code" in error && error.code === "42P01") return ["migrations_pending"];
-      return ["database_unreachable"];
+      // The database answered but the migrations can't be read (a permission, a timeout): not an outage.
+      onError(error);
+      return ["migrations_unreadable"];
     }
     return shipped.every((name) => applied.has(name)) ? [] : ["migrations_pending"];
   };
