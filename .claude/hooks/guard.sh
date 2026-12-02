@@ -26,7 +26,7 @@ if [[ $cmd == *PRODUCTION_DATABASE_URL* ]]; then
 fi
 refs="$(dirname "$0")/production-refs.txt"
 if [ -f "$refs" ]; then
-  while IFS= read -r ref; do
+  while IFS= read -r ref || [ -n "$ref" ]; do  # also the last line if it has no newline
     case $ref in ''|'#'*) continue ;; esac
     [[ $lower == *"$(printf '%s' "$ref" | tr '[:upper:]' '[:lower:]')"* ]] && block "the command names production ($ref)."
   done < "$refs"
@@ -43,9 +43,11 @@ if [[ $lower == *size-exception* ]] && [[ $lower =~ (add-label|/labels|label[[:s
 fi
 
 # Wiping the database.
-[[ $lower =~ prisma[[:space:]]+migrate[[:space:]]+reset ]] && block "prisma migrate reset wipes the database."
-[[ $lower =~ prisma[[:space:]]+db[[:space:]]+push.*--force-reset ]] && block "prisma db push --force-reset wipes the database."
-drop_re='drop[[:space:]]+(table|schema|database|view|materialized|index|type|function|role|owned|extension|sequence|trigger)([[:space:]]|$)'
+[[ $lower =~ prisma(@[^[:space:]]+)?[[:space:]]+migrate[[:space:]]+reset ]] && block "prisma migrate reset wipes the database."
+[[ $lower =~ prisma(@[^[:space:]]+)?[[:space:]]+db[[:space:]]+push.*--force-reset ]] && block "prisma db push --force-reset wipes the database."
+[[ $lower =~ supabase[[:space:]]+db[[:space:]]+reset ]] && block "supabase db reset wipes the database."
+[[ $lower =~ (^|[[:space:]/])dropdb([[:space:]]|$) ]] && block "dropdb deletes a database."
+drop_re='drop[[:space:]]+(table|schema|database|view|materialized|index|type|function|role|owned|extension|sequence|trigger|column)([[:space:]]|$)'
 trunc_re='truncate[[:space:]]+(table[[:space:]]+)?["a-z_]'
 # Allowed only when the command's connection target is a _test database: the path of a postgres:// URL,
 # or a -d/--dbname/dbname= value. A _test table name, a comment or a $VARIABLE target doesn't count, and a
@@ -81,8 +83,11 @@ while IFS= read -r seg; do
     continue
   fi
   repo=$dir
-  if [[ $seg =~ (^|[[:space:]])git[[:space:]].*-C[[:space:]]+([^[:space:]]+) ]]; then
-    repo=$(resolve "$dir" "${BASH_REMATCH[2]}")
+  # Only a -C before the subcommand is a folder ("git -C dir push"); after it, -C means something else
+  # ("git commit -C <commit>") or is just text in a message.
+  if [[ $seg =~ (^|[[:space:]])git(([[:space:]]+(-[Cc][[:space:]]+[^[:space:]]+|--?[A-Za-z-]+(=[^[:space:]]+)?))*)[[:space:]]+[a-z] ]]; then
+    opts=${BASH_REMATCH[2]}
+    if [[ $opts =~ -C[[:space:]]+([^[:space:]]+) ]]; then repo=$(resolve "$dir" "${BASH_REMATCH[1]}"); fi
   fi
 
   if [[ $seg =~ ${git_re}push([[:space:]]|$)(.*) ]]; then
@@ -99,7 +104,7 @@ while IFS= read -r seg; do
 
   if [[ $seg =~ ${git_re}commit([[:space:]]|$) ]]; then
     command -v gitleaks >/dev/null 2>&1 || block "gitleaks is not installed, so the commit can't be checked for secrets (brew install gitleaks)."
-    root=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || continue
+    root=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || block "can't find the repository to scan before this commit."
     # Staged and unstaged changes, then new files not yet added (a "git add x && git commit" runs after this check).
     gitleaks git --pre-commit --staged --redact --no-banner "$root" >&2 || block "gitleaks found a secret in the staged changes."
     gitleaks git --pre-commit --redact --no-banner "$root" >&2 || block "gitleaks found a secret in the unstaged changes."

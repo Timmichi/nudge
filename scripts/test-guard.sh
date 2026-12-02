@@ -10,7 +10,8 @@ trap 'rm -rf "$work"' EXIT
 # A copy of the hook beside a production-refs.txt, so the refs rule is tested without touching the real file.
 mkdir -p "$work/hook"
 cp "$here/.claude/hooks/guard.sh" "$work/hook/guard.sh"
-printf '# test ref\nabcprodref123\n' > "$work/hook/production-refs.txt"
+# No newline at the end, on purpose: the guard must still read the last line.
+printf '# test ref\nabcprodref123' > "$work/hook/production-refs.txt"
 hook="$work/hook/guard.sh"
 
 # Two throwaway repos: one on main, one on a feature branch.
@@ -22,12 +23,13 @@ mkrepo "$work/on-main" main
 mkrepo "$work/on-feature" feature
 
 fails=0
-check() { # expect(block|allow) cwd command [PATH override]
-  local expect=$1 dir=$2 cmd=$3 path=${4:-$PATH} code
-  jq -n --arg c "$cmd" --arg d "$dir" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
-    | PATH=$path "$hook" 2>/dev/null
+check() { # expect(block|allow) cwd command [PATH override] [text the block reason must contain]
+  local expect=$1 dir=$2 cmd=$3 path=${4:-$PATH} reason=${5:-} code err
+  err=$(jq -n --arg c "$cmd" --arg d "$dir" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+    | PATH=$path "$hook" 2>&1 >/dev/null)
   code=$?
-  if { [ "$expect" = block ] && [ $code -eq 2 ]; } || { [ "$expect" = allow ] && [ $code -eq 0 ]; }; then
+  if [ -n "$reason" ] && [[ $err != *"$reason"* ]]; then code="$code, but the reason was: $err"; fi
+  if { [ "$expect" = block ] && [ "$code" = 2 ]; } || { [ "$expect" = allow ] && [ "$code" = 0 ]; }; then
     printf 'ok    %-5s  %s\n' "$expect" "$cmd"
   else
     printf 'FAIL  %-5s  %s  (exit %s)\n' "$expect" "$cmd" "$code"
@@ -82,6 +84,11 @@ check block "$F" 'psql "postgres://localhost/nudge_test?dbname=nudge" -c "DROP T
 check allow "$F" 'psql postgres://localhost/nudge_test -c "DROP TABLE users"'
 check allow "$F" 'psql -d nudge_test -c "DROP TABLE users"'
 check allow "$F" 'pnpm prisma migrate deploy'
+check block "$F" 'npx prisma@latest migrate reset'
+check block "$F" 'supabase db reset --linked'
+check block "$F" 'dropdb nudge'
+check block "$F" 'psql -c "ALTER TABLE friends DROP COLUMN phone"'
+check allow "$F" 'psql -d nudge_test -c "ALTER TABLE friends DROP COLUMN phone"'
 check allow "$F" 'echo "drop me a line"'
 
 # Production and .env files
@@ -98,12 +105,18 @@ check allow "$F" 'cat .gitignore'
 check allow "$F" 'ls -la'
 
 # Commits are scanned for secrets, and refused without gitleaks
-check block "$F" 'git commit -m x' '/usr/bin:/bin'
+# Without gitleaks on PATH (jq kept), a commit is refused for that reason, not another.
+nogitleaks="$(dirname "$(command -v jq)"):/usr/bin:/bin"
+check block "$F" 'git commit -m x' "$nogitleaks" 'gitleaks is not installed'
 key="ghp_$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36)"
 printf 'token = "%s"\n' "$key" > "$F/leak.txt"
 check block "$F" 'git add leak.txt && git commit -m leak'
 rm "$F/leak.txt"
 check allow "$F" 'git commit --allow-empty -m clean'
+printf 'token = "%s"\n' "$key" > "$F/leak2.txt"
+check block "$F" 'git commit -m "use git -C"' "$PATH" 'found a secret'
+check block "$F" 'git commit -C HEAD' "$PATH" 'found a secret'
+rm "$F/leak2.txt"
 
 echo
 if [ $fails -eq 0 ]; then echo "All guard checks passed."; else echo "$fails guard check(s) failed."; exit 1; fi
