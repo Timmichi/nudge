@@ -64,6 +64,13 @@ describe("the database readiness check", () => {
     }
   });
 
+  it("reports migrations_missing, without crashing, when the build has no migrations folder", async () => {
+    const seen: unknown[] = [];
+    const check = databaseReadiness(pool, join(scratch, "does-not-exist"), (error) => seen.push(error));
+    expect(await check()).toEqual(["migrations_missing"]);
+    expect(String(seen[0])).toMatch(/ENOENT/);
+  });
+
   it("reports database_unreachable when nothing answers", async () => {
     const nowhere = new pg.Pool({ connectionString: "postgresql://nudge:x@127.0.0.1:1/nudge_test", connectionTimeoutMillis: 1000 });
     try {

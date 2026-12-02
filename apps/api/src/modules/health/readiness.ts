@@ -8,11 +8,24 @@ export type ReadinessCheck = () => Promise<string[]>;
 // The deploy runs migrations first, then waits for this before sending traffic (spec section 12).
 // Every failure is passed to onError, so the log says the real cause (a password, a permission, a timeout).
 export function databaseReadiness(pool: pg.Pool, migrationsDir: string, onError: (error: unknown) => void): ReadinessCheck {
-  const shipped = readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  // Read once at startup. A missing or unreadable folder doesn't crash the server: it stays "not ready",
+  // and the cause is logged on each check.
+  let shipped: string[] = [];
+  let folderProblem: { status: string; error: unknown } | null = null;
+  try {
+    shipped = readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch (error) {
+    const missing = error instanceof Error && "code" in error && error.code === "ENOENT";
+    folderProblem = { status: missing ? "migrations_missing" : "migrations_unreadable", error };
+  }
 
   return async () => {
+    if (folderProblem !== null) {
+      onError(folderProblem.error);
+      return [folderProblem.status];
+    }
     // A build with no migrations folder contents was packaged wrong: never call that ready.
     if (shipped.length === 0) return ["migrations_missing"];
     try {
