@@ -116,7 +116,7 @@ struct SessionStoreTests {
         let reinstall = freshDefaults()
         let failing = SessionStore(
             config: config, localStorage: keychain, defaults: reinstall,
-            forgetSavedSession: { throw SessionStore.KeychainDeleteError(status: errSecInteractionNotAllowed) },
+            forgetSavedSession: { throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed)) },
             fetch: supabase.fetch
         )
         let watchingFailing = Task { await failing.watch() }

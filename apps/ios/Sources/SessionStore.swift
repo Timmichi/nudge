@@ -80,12 +80,8 @@ final class SessionStore {
         let query = [kSecClass: kSecClassGenericPassword, kSecAttrService: keychainService] as CFDictionary
         let status = SecItemDelete(query)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainDeleteError(status: status)
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }
-    }
-
-    struct KeychainDeleteError: Error {
-        let status: OSStatus
     }
 
     /// Called as Apple's sheet opens. No name or email is asked for: phase 1 stores nothing about the user.
