@@ -37,6 +37,11 @@ fi
 env_re='(^|[^A-Za-z0-9_.-])\.env(\.[A-Za-z0-9_-]+)?([^A-Za-z0-9_-]|$)'
 [[ $cmd =~ $env_re ]] && block "the command touches a .env file."
 
+# Only the founder approves a PR over 400 lines (the size-exception label), so Claude Code may not add it.
+if [[ $lower == *size-exception* ]] && [[ $lower =~ (add-label|/labels|label[[:space:]]+add) ]]; then
+  block "only the founder adds the size-exception label."
+fi
+
 # Wiping the database.
 [[ $lower =~ prisma[[:space:]]+migrate[[:space:]]+reset ]] && block "prisma migrate reset wipes the database."
 [[ $lower =~ prisma[[:space:]]+db[[:space:]]+push.*--force-reset ]] && block "prisma db push --force-reset wipes the database."

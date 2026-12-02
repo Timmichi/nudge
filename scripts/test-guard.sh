@@ -64,6 +64,11 @@ check block "$F" "cd $M && git push"
 check block "$F" "cd $M; git push -u origin HEAD"
 check allow "$M" "cd $F && git push -u origin feature"
 
+# The founder's size exception
+check block "$F" 'gh pr edit 3 --add-label size-exception'
+check block "$F" 'gh api repos/Timmichi/nudge/issues/3/labels -f "labels[]=size-exception"'
+check allow "$F" 'gh pr list --label size-exception'
+
 # Wiping the database
 check block "$F" 'npx prisma migrate reset'
 check block "$F" 'pnpm prisma db push --force-reset'
