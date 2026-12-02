@@ -50,6 +50,8 @@ so the top half is for a person. Technical detail goes at the bottom. Delete any
 
 ## Test plan
 
+<!-- For each new test: the break it catches, and where its expected answer came from (spec, worked example).
+     For a fix: the run where the test failed without it. -->
 - [ ]
 
 <!-- Stacked on #… · Spec: specs/NNN-name/tasks.md, task … -->
