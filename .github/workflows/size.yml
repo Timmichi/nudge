@@ -1,10 +1,11 @@
 name: Size
 
 # Fails a PR with over 400 hand-written lines (spec section 9), unless the founder adds the
-# "size-exception" label with the reason in a comment. Its own workflow so adding the label re-runs only this.
+# "size-exception" label and a comment starting "Size exception:" with the reason.
+# Its own workflow, so adding the label (or retargeting the PR, "edited") re-runs only this.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
 permissions:
   contents: read
@@ -26,9 +27,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          SIZE_EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'size-exception') }}
         run: |
-          # Measure against the PR's own base branch, so a stacked PR counts only its own change.
+          # Read the PR as it is now: its own base branch (so a stacked PR counts only its own change),
+          # its labels, and whether a written reason exists.
           base=$(gh pr view "$PR" --json baseRefName --jq .baseRefName)
+          labelled=$(gh pr view "$PR" --json labels --jq '[.labels[].name] | index("size-exception") != null')
+          reason=$(gh pr view "$PR" --json comments --jq '[.comments[].body | select(test("^\\s*Size exception:"; "i"))] | length > 0')
+          export SIZE_EXCEPTION=false
+          if [ "$labelled" = "true" ] && [ "$reason" = "true" ]; then export SIZE_EXCEPTION=true; fi
+          if [ "$labelled" = "true" ] && [ "$reason" != "true" ]; then
+            echo "::warning::The size-exception label needs a comment starting \"Size exception:\" with the reason."
+          fi
           git fetch --quiet origin "$base"
           scripts/pr-size.sh "origin/$base"

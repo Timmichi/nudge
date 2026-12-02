@@ -19,7 +19,7 @@ if [ "$lines" -gt "$limit" ]; then
   if [ "${SIZE_EXCEPTION:-false}" = "true" ]; then
     echo "::warning::$lines lines is over $limit; the founder approved an exception (size-exception label)."
   else
-    echo "::error::$lines hand-written lines is over $limit. Split it into stacked PRs, or the founder adds the size-exception label with the reason in a comment."
+    echo "::error::$lines hand-written lines is over $limit. Split it into stacked PRs, or the founder adds the size-exception label and a comment starting \"Size exception:\" with the reason."
     exit 1
   fi
 fi
