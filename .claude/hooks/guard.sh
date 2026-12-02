@@ -33,7 +33,8 @@ if [ -f "$refs" ]; then
 fi
 
 # .env files (layer 2: agents cannot read them).
-env_re='(^|[[:space:]/=<"'\''])\.env(\.[A-Za-z0-9_-]+)?([[:space:]"'\'';|&)<>]|$)'
+# Any ".env" or ".env.<name>" that isn't part of a longer name (.envrc is fine); globs like .env* count.
+env_re='(^|[^A-Za-z0-9_.-])\.env(\.[A-Za-z0-9_-]+)?([^A-Za-z0-9_-]|$)'
 [[ $cmd =~ $env_re ]] && block "the command touches a .env file."
 
 # Wiping the database.
@@ -41,9 +42,15 @@ env_re='(^|[[:space:]/=<"'\''])\.env(\.[A-Za-z0-9_-]+)?([[:space:]"'\'';|&)<>]|$
 [[ $lower =~ prisma[[:space:]]+db[[:space:]]+push.*--force-reset ]] && block "prisma db push --force-reset wipes the database."
 drop_re='drop[[:space:]]+(table|schema|database|view|materialized|index|type|function|role|owned|extension|sequence|trigger)([[:space:]]|$)'
 trunc_re='truncate[[:space:]]+(table[[:space:]]+)?["a-z_]'
-test_db_re='[a-z0-9_]+_test([^a-z0-9_]|$)'
-if [[ $lower =~ $drop_re || $lower =~ $trunc_re ]] && ! [[ $lower =~ $test_db_re ]]; then
-  block "DROP and TRUNCATE are only allowed on a database whose name ends in _test."
+# Allowed only when the command's connection target is a _test database: the path of a postgres:// URL,
+# or a -d/--dbname/dbname= value. A _test table name, a comment or a $VARIABLE target doesn't count, and a
+# URL whose query could switch the database (database=, dbname=, options=) is refused.
+test_target_re='postgres(ql)?://[^[:space:]"'\'']*/[a-z0-9_]+_test([?[:space:]"'\'']|$)|(^|[[:space:]])(-d|--dbname)(=|[[:space:]]+)[a-z0-9_]+_test([[:space:]"'\'']|$)|dbname=[a-z0-9_]+_test([[:space:]"'\'']|$)'
+override_re='[?&](database|dbname|options)='
+if [[ $lower =~ $drop_re || $lower =~ $trunc_re ]]; then
+  if ! [[ $lower =~ $test_target_re ]] || [[ $lower =~ $override_re ]]; then
+    block "DROP and TRUNCATE are only allowed on a connection that names a database ending in _test."
+  fi
 fi
 
 # Git: checked one simple command at a time.
@@ -52,27 +59,52 @@ segments=${cmd//&&/$'\n'}
 segments=${segments//||/$'\n'}
 segments=${segments//;/$'\n'}
 segments=${segments//|/$'\n'}
-branch=$(git -C "$cwd" branch --show-current 2>/dev/null || true)
+# Which folder a command runs in: the hook's cwd, changed by any earlier "cd", and by "git -C <dir>".
+resolve() { # base path -> absolute path (quotes stripped, ~ expanded)
+  local base=$1 path=$2
+  path=${path//\"/}
+  path=${path//\'/}
+  [[ $path == "~"* ]] && path="$HOME${path:1}"
+  [[ $path == /* ]] || path="$base/$path"
+  printf '%s' "$path"
+}
+dir=$cwd
 
 while IFS= read -r seg; do
+  if [[ $seg =~ ^[[:space:]]*cd[[:space:]]+([^[:space:]]+) ]]; then
+    dir=$(resolve "$dir" "${BASH_REMATCH[1]}")
+    continue
+  fi
+  repo=$dir
+  if [[ $seg =~ (^|[[:space:]])git[[:space:]].*-C[[:space:]]+([^[:space:]]+) ]]; then
+    repo=$(resolve "$dir" "${BASH_REMATCH[2]}")
+  fi
+
   if [[ $seg =~ ${git_re}push([[:space:]]|$)(.*) ]]; then
     args=" ${BASH_REMATCH[7]} "
     [[ $args =~ [[:space:]](--force[^[:space:]]*|-[A-Za-z]*f[A-Za-z]*)[[:space:]] ]] && block "force push is not allowed."
     [[ $args =~ [[:space:]]\+[^[:space:]]+ ]] && block "force push (a + refspec) is not allowed."
     [[ $args =~ [[:space:]](--all|--mirror)[[:space:]] ]] && block "pushing every branch would push main."
     [[ $args =~ [[:space:]:](refs/heads/)?main[[:space:]] ]] && block "pushing to main is not allowed; open a pull request."
-    [ "$branch" = "main" ] && block "you are on main; pushing from it is not allowed. Work on a branch."
+    branch=$(git -C "$repo" branch --show-current 2>/dev/null || true)
+    [ "$branch" = "main" ] && block "that checkout is on main; pushing from it is not allowed. Work on a branch."
   fi
 
   if [[ $seg =~ ${git_re}commit([[:space:]]|$) ]]; then
     command -v gitleaks >/dev/null 2>&1 || block "gitleaks is not installed, so the commit can't be checked for secrets (brew install gitleaks)."
-    root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || continue
+    root=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || continue
     # Staged and unstaged changes, then new files not yet added (a "git add x && git commit" runs after this check).
     gitleaks git --pre-commit --staged --redact --no-banner "$root" >&2 || block "gitleaks found a secret in the staged changes."
     gitleaks git --pre-commit --redact --no-banner "$root" >&2 || block "gitleaks found a secret in the unstaged changes."
+    # New files are copied to one folder and scanned in a single run, so many files can't outlast the hook's timeout.
+    untracked=$(mktemp -d)
     while IFS= read -r -d '' f; do
-      gitleaks dir --redact --no-banner "$root/$f" >&2 || block "gitleaks found a secret in $f."
+      mkdir -p "$untracked/$(dirname "$f")" && cp "$root/$f" "$untracked/$f"
     done < <(git -C "$root" ls-files --others --exclude-standard -z)
+    found=0
+    gitleaks dir --redact --no-banner "$untracked" >&2 || found=1
+    rm -rf "$untracked"
+    [ "$found" -eq 0 ] || block "gitleaks found a secret in a new file."
   fi
 done <<< "$segments"
 

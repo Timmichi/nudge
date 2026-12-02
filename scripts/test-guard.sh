@@ -57,6 +57,10 @@ check allow "$F" 'git push origin p1-task01-guardrails'
 check allow "$F" 'git push --follow-tags origin feature'
 check allow "$F" 'git commit -m "push to main later, then force"'
 check allow "$F" 'git log --grep force'
+check block "$F" "git -C $M push"
+check block "$F" "cd $M && git push"
+check block "$F" "cd $M; git push -u origin HEAD"
+check allow "$M" "cd $F && git push -u origin feature"
 
 # Wiping the database
 check block "$F" 'npx prisma migrate reset'
@@ -64,7 +68,12 @@ check block "$F" 'pnpm prisma db push --force-reset'
 check block "$F" 'psql "$DATABASE_URL" -c "DROP TABLE users"'
 check block "$F" "psql -c 'truncate friends'"
 check block "$F" 'psql -c "drop schema public cascade" postgres://localhost/nudge'
+check block "$F" 'psql "$DATABASE_URL" -c "DROP TABLE ab_test"'
+check block "$F" "psql \"\$STAGING_URL\" -c 'truncate friends' # before e2e_test"
+check block "$F" 'psql "postgres://localhost/nudge_test?options=-csearch_path%3Dx" -c "DROP TABLE users"'
+check block "$F" 'psql "postgres://localhost/nudge_test?dbname=nudge" -c "DROP TABLE users"'
 check allow "$F" 'psql postgres://localhost/nudge_test -c "DROP TABLE users"'
+check allow "$F" 'psql -d nudge_test -c "DROP TABLE users"'
 check allow "$F" 'pnpm prisma migrate deploy'
 check allow "$F" 'echo "drop me a line"'
 
@@ -73,6 +82,11 @@ check block "$F" 'echo $PRODUCTION_DATABASE_URL'
 check block "$F" 'psql postgres://postgres.abcprodref123@pooler.example.com/postgres'
 check block "$F" 'cat .env'
 check block "$F" 'source apps/api/.env.local'
+check block "$F" 'cat .env*'
+check block "$F" 'cat apps/api/.env?'
+check block "$F" 'cat {.env,README.md}'
+check block "$F" 'head .env[.]local'
+check allow "$F" 'cat .envrc'
 check allow "$F" 'cat .gitignore'
 check allow "$F" 'ls -la'
 
