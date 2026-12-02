@@ -1,4 +1,4 @@
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { createLocalJWKSet, errors, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
@@ -72,6 +72,13 @@ describe("GET /v1/me", () => {
       .sign(secret);
     const res = await getMe(`Bearer ${hs}`);
     expect(res.statusCode).toBe(401);
+  });
+
+  it("answers 500, not 401, when Supabase's keys can't be fetched", async () => {
+    const outage = buildApp({ auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()) } });
+    const res = await outage.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
+    expect(res.statusCode).toBe(500);
+    await outage.close();
   });
 
   it("still answers /health without a token", async () => {
