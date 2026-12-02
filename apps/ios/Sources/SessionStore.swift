@@ -18,33 +18,53 @@ final class SessionStore {
     private(set) var state: State = .loading
     /// Shown under the button when the last sign-in failed. Nil after a cancel.
     private(set) var errorMessage: String?
+    /// True from tapping the button until Supabase answers, so a second tap can't start a second sign-in.
+    private(set) var isSigningIn = false
 
     let auth: AuthClient
     /// The random value behind the Apple request in flight. Apple only sees its SHA-256, and Supabase
     /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
     private var nonce: String?
+    private let defaults: UserDefaults
     private let log = Logger(subsystem: "so.trynudge.app", category: "sign-in")
 
     init(
         config: AppConfig,
         localStorage: any AuthLocalStorage = KeychainLocalStorage(),
+        defaults: UserDefaults = .standard,
         fetch: @escaping AuthClient.FetchHandler = { try await URLSession.shared.data(for: $0) }
     ) {
+        self.defaults = defaults
         auth = AuthClient(
             url: config.supabaseURL.appending(path: "auth/v1"),
             headers: ["apikey": config.supabasePublishableKey],
             localStorage: localStorage,
             fetch: fetch,
-            // Show the saved session at launch even when it's expired; the SDK refreshes it right after,
-            // and a refresh that's refused signs out.
+            // Show the saved session at launch even when it's expired. The SDK refreshes it right after
+            // and keeps retrying while offline; a refresh Supabase refuses signs out.
             emitLocalSessionAsInitialSession: true
         )
     }
 
     /// Follows sign-in, refresh and sign-out for as long as the app runs.
     func watch() async {
+        await forgetSessionFromAnEarlierInstall()
         for await (_, session) in auth.authStateChanges {
             state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
+        }
+    }
+
+    /// iOS keeps the Keychain after an app is deleted, so a reinstall would open signed in as before.
+    /// The first launch after installing signs out that leftover session: deleting the app signs you out.
+    private func forgetSessionFromAnEarlierInstall() async {
+        let key = "so.trynudge.app.launchedBefore"
+        guard !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        do {
+            try await auth.signOut(scope: .local)
+        } catch {
+            // The session is already gone from this phone; only telling Supabase failed.
+            log.error("Couldn't tell Supabase about the sign-out: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -59,6 +79,8 @@ final class SessionStore {
     /// Called when Apple's sheet closes.
     func complete(_ result: Result<ASAuthorization, any Error>) async {
         errorMessage = nil
+        isSigningIn = true
+        defer { isSigningIn = false }
         do {
             let credential = try result.get().credential as? ASAuthorizationAppleIDCredential
             guard let data = credential?.identityToken, let idToken = String(data: data, encoding: .utf8) else {

@@ -19,6 +19,7 @@ struct SignInView: View {
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(height: 50)
+                .disabled(session.isSigningIn)
                 if let message = session.errorMessage {
                     Text(message)
                         .foregroundStyle(.red)

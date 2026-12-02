@@ -11,6 +11,7 @@ final class MemoryStorage: AuthLocalStorage {
     func store(key: String, value: Data) throws { items.withLock { $0[key] = value } }
     func retrieve(key: String) throws -> Data? { items.withLock { $0[key] } }
     func remove(key: String) throws { _ = items.withLock { $0.removeValue(forKey: key) } }
+    var isEmpty: Bool { items.withLock { $0.isEmpty } }
 }
 
 /// Stands in for Supabase: answers every request with a fixed session and remembers what it was sent.
@@ -53,7 +54,7 @@ struct SessionStoreTests {
 
     @Test func signsInWithApplesTokenAndShowsTheUser() async throws {
         let supabase = FakeSupabase()
-        let store = SessionStore(config: config, localStorage: MemoryStorage(), fetch: supabase.fetch)
+        let store = makeStore(supabase)
         let watching = Task { await store.watch() }
         defer { watching.cancel() }
         try await waitFor { store.state == .signedOut }
@@ -77,11 +78,52 @@ struct SessionStoreTests {
 
     @Test func refusesToSignInWithoutANonce() async {
         let supabase = FakeSupabase()
-        let store = SessionStore(config: config, localStorage: MemoryStorage(), fetch: supabase.fetch)
+        let store = makeStore(supabase)
         await #expect(throws: SessionStore.SignInError.noNonce) {
             try await store.signIn(appleIDToken: "apple-id-token")
         }
         #expect(supabase.requests.isEmpty)
+    }
+
+    @Test func staysSignedInAfterARelaunchButNotAfterAReinstall() async throws {
+        let supabase = FakeSupabase()
+        let keychain = MemoryStorage()
+        let firstInstall = freshDefaults()
+
+        let store = makeStore(supabase, keychain: keychain, defaults: firstInstall)
+        try await signIn(store)
+
+        let relaunched = makeStore(supabase, keychain: keychain, defaults: firstInstall)
+        let watchingRelaunch = Task { await relaunched.watch() }
+        defer { watchingRelaunch.cancel() }
+        try await waitFor { relaunched.state == .signedIn(userID: FakeSupabase.userID) }
+
+        // Deleting the app clears its settings but iOS keeps the Keychain.
+        let reinstalled = makeStore(supabase, keychain: keychain, defaults: freshDefaults())
+        let watchingReinstall = Task { await reinstalled.watch() }
+        defer { watchingReinstall.cancel() }
+        try await waitFor { reinstalled.state == .signedOut }
+        #expect(keychain.isEmpty)
+    }
+
+    private func makeStore(
+        _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil
+    ) -> SessionStore {
+        SessionStore(config: config, localStorage: keychain, defaults: defaults ?? freshDefaults(), fetch: supabase.fetch)
+    }
+
+    /// Settings as on a newly installed app.
+    private func freshDefaults() -> UserDefaults {
+        UserDefaults(suiteName: "SessionStoreTests-\(UUID().uuidString)")!
+    }
+
+    private func signIn(_ store: SessionStore) async throws {
+        let watching = Task { await store.watch() }
+        defer { watching.cancel() }
+        try await waitFor { store.state == .signedOut }
+        store.prepare(ASAuthorizationAppleIDProvider().createRequest())
+        try await store.signIn(appleIDToken: "apple-id-token")
+        try await waitFor { store.state == .signedIn(userID: FakeSupabase.userID) }
     }
 
     /// Waits up to 2 seconds for the SDK's event to reach the store.
