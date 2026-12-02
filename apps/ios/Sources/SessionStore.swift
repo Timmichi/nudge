@@ -73,7 +73,8 @@ final class SessionStore {
             try forgetSavedSession()
             defaults.set(true, forKey: Self.launchedBeforeKey)
         } catch {
-            log.error("Couldn't clear a session left by an earlier install: \(String(describing: error), privacy: .public)")
+            log.error(
+                "Couldn't clear a session left by an earlier install: \(String(describing: error), privacy: .public)")
         }
     }
 

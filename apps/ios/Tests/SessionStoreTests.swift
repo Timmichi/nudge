@@ -1,8 +1,9 @@
-import AuthenticationServices
 import Auth
+import AuthenticationServices
 import Foundation
 import Synchronization
 import Testing
+
 @testable import Nudge
 
 /// Keeps the session in memory instead of the Keychain.
@@ -25,11 +26,11 @@ final class FakeSupabase: Sendable {
         sent.withLock { $0.append(request) }
         let now = Date().timeIntervalSince1970
         let body = """
-        {"access_token":"access-123","token_type":"bearer","expires_in":3600,"expires_at":\(Int(now) + 3600),
-         "refresh_token":"refresh-123","user":{"id":"\(Self.userID.uuidString.lowercased())","aud":"authenticated",
-         "app_metadata":{"provider":"apple"},"user_metadata":{},
-         "created_at":"2026-12-02T10:00:00Z","updated_at":"2026-12-02T10:00:00Z"}}
-        """
+            {"access_token":"access-123","token_type":"bearer","expires_in":3600,"expires_at":\(Int(now) + 3600),
+             "refresh_token":"refresh-123","user":{"id":"\(Self.userID.uuidString.lowercased())","aud":"authenticated",
+             "app_metadata":{"provider":"apple"},"user_metadata":{},
+             "created_at":"2026-12-02T10:00:00Z","updated_at":"2026-12-02T10:00:00Z"}}
+            """
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         return (Data(body.utf8), response)
     }
@@ -116,7 +117,9 @@ struct SessionStoreTests {
         let reinstall = freshDefaults()
         let failing = SessionStore(
             config: config, localStorage: keychain, defaults: reinstall,
-            forgetSavedSession: { throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed)) },
+            forgetSavedSession: {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed))
+            },
             fetch: supabase.fetch
         )
         let watchingFailing = Task { await failing.watch() }

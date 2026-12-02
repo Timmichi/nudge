@@ -22,7 +22,7 @@ struct AppConfig: Equatable {
 
     private static func url(_ value: Any?) -> URL? {
         guard let text = value as? String, let url = URL(string: text),
-              let scheme = url.scheme, ["http", "https"].contains(scheme), url.host() != nil
+            let scheme = url.scheme, ["http", "https"].contains(scheme), url.host() != nil
         else { return nil }
         return url
     }

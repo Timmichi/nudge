@@ -2,6 +2,7 @@ import Foundation
 import HTTPTypes
 import OpenAPIRuntime
 import Testing
+
 @testable import Nudge
 
 /// Answers every request with a fixed JSON body and remembers what it was sent. No network.
@@ -15,7 +16,9 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         self.json = json
     }
 
-    func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
         requests.append(request)
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"

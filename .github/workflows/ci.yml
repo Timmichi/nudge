@@ -106,6 +106,9 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
+      - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
+        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests
+        run: swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests
       - name: The generated Swift client matches openapi.json
         run: |
           scripts/gen-swift-client.sh

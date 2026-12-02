@@ -54,6 +54,7 @@ Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, 
 - Backend tests: TODO (Phase 1)
 - iOS tests: TODO (Phase 1)
 - Regenerate the Swift client from OpenAPI: TODO (Phase 1)
+- Format the Swift code: `swift format --in-place --recursive apps/ios/Sources apps/ios/Tests` (CI fails on unformatted code; rules in `apps/ios/.swift-format`)
 
 ## Tests
 
