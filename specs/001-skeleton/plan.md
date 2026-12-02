@@ -81,7 +81,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 | Configuration | Used for | Bundle ID | Home-screen name | Backend |
 |---|---|---|---|---|
-| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | staging |
+| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | the API on the Mac, with staging's Supabase |
 | Staging | TestFlight on every merge | `so.trynudge.app.staging` | Nudge Staging | staging |
 | Production | TestFlight on promote | `so.trynudge.app` | Nudge | production |
 
@@ -95,7 +95,13 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 - **Sign-in (S2 a).**
   - Sign in with Apple uses a SHA-256 nonce, then the Supabase Swift SDK (Auth only) calls `signInWithIdToken`. The SDK keeps the session in the Keychain and refreshes it.
   - The empty page calls `GET /v1/me` through the generated client and shows the id.
-  - There's nothing else: no sign-out and no styling beyond system defaults, because NudgeUI comes later.
+  - **Test sign-in (decided 2026-12-02).** Automated UI tests can't complete Apple's sheet, and on 2026-12-02 Apple's sign-in server failed the simulator's password step while the same sign-in worked on an iPhone. So builds run from Xcode also show a "Test sign-in" button. It calls the SDK's `signInAnonymously()`, which makes a throwaway staging user with no name or email, and it works only against the API running on the Mac (Debug builds point there). Locks:
+    - Supabase: "Allow anonymous sign-ins" is on in the staging project and stays off in production. Staging's URL and key are public, so anyone can make an anonymous staging user; the next lock makes such a user useless outside the Mac.
+    - Our API: a token with `is_anonymous: true` gets 401 unless `ALLOW_TEST_SIGN_IN=true`, which is set only on the Mac and in CI's API tests, never on Railway. With `APP_ENV=production` it's refused even if the flag is set. Tests prove all three cases.
+    - The app: the button is inside `#if DEBUG`, so it's only in the Debug configuration (Xcode runs). Staging and Production are release-type configurations and never get the `DEBUG` flag; a button meant for Staging builds (such as task 26's "Send test error") uses its own flag. The `ios` CI job builds the Staging and Production configurations and fails if either app contains the button's text.
+    - Supabase's Email provider is turned off in both projects (it's on by default). Nudge signs in only with Apple, and an email account anyone could make with the public key would otherwise pass our API's token check.
+    - Anonymous users left in staging are harmless (no data, no access to the deployed API) and can be deleted in the dashboard.
+  - There's nothing else: no sign-out and no styling beyond system defaults, because NudgeUI comes later. Deleting the app signs out: task 14 clears a session left in the Keychain on the first launch after installing.
 
 ## Environments and deploys
 
@@ -109,7 +115,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 - **The Railway service.** `apps/api/Dockerfile` (Node 22) builds the API. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
   - pre-deploy command `prisma migrate deploy`, so a failed migration stops the deploy and the old version keeps serving;
   - health check path `/health/ready`;
-  - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway.
+  - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway. `ALLOW_TEST_SIGN_IN` is never set on Railway.
 - **`deploy-staging.yml`** runs on push to `main` after CI. It deploys the API with `railway up` using staging's project token, waits for `/health/ready`, then uploads Nudge Staging.
 - **`promote.yml`** is a manual run that takes a commit SHA, which defaults to what staging runs now. It waits for the founder's approval on the `production` environment, deploys that SHA's API to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with an older SHA.
 
@@ -152,7 +158,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | `guard` | `scripts/test-guard.sh` | task 2 |
 | `api` | typecheck, lint, unit tests, `pnpm audit --audit-level high`, `openapi.json` up to date | task 16 |
 | `api-integration` | tests against a Postgres service container named `nudge_test` | task 17 |
-| `ios` | XcodeGen, build, unit tests on the simulator, Swift client regenerated and unchanged | task 18 |
+| `ios` | XcodeGen, build, unit tests on the simulator, Swift client regenerated and unchanged; the Staging and Production builds contain no test sign-in | task 18; the test sign-in check in 14b |
 | `images` | fails if an added image is over 200 KB | task 19 |
 | `size` | fails when the PR's own hand-written lines exceed 400, unless the founder adds the `size-exception` label and a comment starting "Size exception:" with the reason. Claude Code's guard refuses to add that label. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | task 19 |
 
