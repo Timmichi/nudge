@@ -28,6 +28,8 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: The guard hook blocks and allows what it should
         run: scripts/test-guard.sh
+      - name: Branch cleanup deletes only merged, unchanged branches
+        run: scripts/test-clean-branches.sh
 
   api:
     runs-on: ubuntu-latest
