@@ -95,7 +95,11 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 - **Sign-in (S2 a).**
   - Sign in with Apple uses a SHA-256 nonce, then the Supabase Swift SDK (Auth only) calls `signInWithIdToken`. The SDK keeps the session in the Keychain and refreshes it.
   - The empty page calls `GET /v1/me` through the generated client and shows the id.
-  - There's nothing else: no sign-out and no styling beyond system defaults, because NudgeUI comes later.
+  - **Test sign-in (staging only, decided 2026-12-02).** Apple's servers refuse Sign in with Apple in the simulator, so builds run from Xcode also show a "Test sign-in" button. It calls the SDK's `signInAnonymously()`, which makes a throwaway staging user with no name or email. Three guards keep it off the real app:
+    - Supabase: "Allow anonymous sign-ins" is on in the staging project and stays off in production.
+    - The app: the button is inside `#if DEBUG`, so it's only in the Debug configuration (Xcode runs). The Staging and Production configurations, which go to TestFlight, don't contain it. The `ios` CI job builds the Staging configuration and fails if the app contains the button's text.
+    - The API: a token with `is_anonymous: true` gets 401 unless `ALLOW_TEST_SIGN_IN=true`. That's set on staging (Railway) and on the Mac, never on production.
+  - There's nothing else: no sign-out and no styling beyond system defaults, because NudgeUI comes later. Deleting the app signs out (the first launch after installing clears a leftover session).
 
 ## Environments and deploys
 
@@ -109,7 +113,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 - **The Railway service.** `apps/api/Dockerfile` (Node 22) builds the API. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
   - pre-deploy command `prisma migrate deploy`, so a failed migration stops the deploy and the old version keeps serving;
   - health check path `/health/ready`;
-  - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway.
+  - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway; on staging only, also `ALLOW_TEST_SIGN_IN=true`.
 - **`deploy-staging.yml`** runs on push to `main` after CI. It deploys the API with `railway up` using staging's project token, waits for `/health/ready`, then uploads Nudge Staging.
 - **`promote.yml`** is a manual run that takes a commit SHA, which defaults to what staging runs now. It waits for the founder's approval on the `production` environment, deploys that SHA's API to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with an older SHA.
 

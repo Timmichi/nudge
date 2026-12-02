@@ -48,6 +48,9 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **14. Sign in with Apple through Supabase.**
   - Shows: in the simulator, signing in lands on the empty page with the Supabase user id (screenshot).
   - Waits on: A1, S1.
+- [ ] **14b. The staging-only test sign-in.** A "Test sign-in" button in Debug builds only (`signInAnonymously()`); the API refuses anonymous tokens unless `ALLOW_TEST_SIGN_IN=true`; the `ios` job checks the Staging build has no such button.
+  - Shows: in the simulator, "Test sign-in" lands on the empty page with a new staging user id (screenshot). An API test gets 401 for an anonymous token without the setting and 200 with it.
+  - Waits on: S1b.
 - [ ] **15. The empty page asks the API who you are.**
   - Shows: the page shows the id returned by `GET /v1/me` from a local API pointed at staging Supabase (screenshot).
   - Waits on: S1.
@@ -132,7 +135,8 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | A1 | Apple: Sign in with Apple and push on the App IDs `so.trynudge.app` and `so.trynudge.app.staging`; the App Store Connect record "Nudge Staging"; an APNs key, stored for F10. (Done 2026-12-02. The old app was never uploaded, so it has no record; Nudge's record is made in task 24.) | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
-| S2 | Supabase production project (Pro): the same, with the real bundle ID | 23, 24, 28 |
+| S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. | 14b |
+| S2 | Supabase production project (Pro): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off | 23, 24, 28 |
 | R1 | Railway staging project (separate from the old app's), its variables, and a project token in GitHub `staging` | 21 |
 | R2 | Railway production project, its variables, and a project token in GitHub `production` | 23 |
 | E1 | Sentry: an iOS and a backend project; DSNs into Railway and GitHub variables; an auth token into both GitHub environments | 25, 26 |
