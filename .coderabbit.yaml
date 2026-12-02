@@ -1,0 +1,18 @@
+# CodeRabbit: a second reviewer from a different AI company, on every PR (free on public repos).
+# Reference: https://docs.coderabbit.ai/reference/configuration
+language: en-US
+tone_instructions: "Write for a founder who doesn't read code: plain words first, with a concrete example of what would go wrong, then the technical detail."
+reviews:
+  profile: chill
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+    # Review stacked PRs too, whose base is another PR's branch rather than main.
+    base_branches:
+      - ".*"
+  path_filters:
+    - "!apps/ios/Generated/**"
+    - "!apps/api/openapi.json"
+    - "!pnpm-lock.yaml"
+    - "!tools/*/Package.resolved"

@@ -152,7 +152,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | `api-integration` | tests against a Postgres service container named `nudge_test` | task 17 |
 | `ios` | XcodeGen, build, unit tests on the simulator, Swift client regenerated and unchanged | task 18 |
 | `images` | fails if an added image is over 200 KB | task 19 |
-| `size` | warns (never fails) when hand-written lines exceed 400. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | never required (a warning) |
+| `size` | fails when the PR's own hand-written lines exceed 400, unless the founder adds the `size-exception` label. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | task 19 |
 
 ## New dependencies (each needs your yes, per spec section 9)
 

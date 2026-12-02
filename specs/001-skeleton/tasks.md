@@ -61,7 +61,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
   - Shows: green, and it logs Xcode 27. If the image has no Xcode 27, I stop and ask you. **F** adds it to required checks.
 - [ ] **19. `images` and `size` jobs.**
-  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines gets a warning, not a fail. **F** adds `images` to required checks.
+  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes once the `size-exception` label is added. **F** adds `images` and `size` to required checks.
 
 ## 6. Staging and production
 
