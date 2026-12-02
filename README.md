@@ -6,7 +6,9 @@
 
 ## How to run
 
-To be filled in during Phase 1 (skeleton). Nothing runs yet.
+**Setup, once:** Node 22.13 or later (`brew install node@22`), and pnpm through Corepack. pnpm 12 needs Corepack 0.34.5 or later, which some Node 22 releases don't bundle, so check with `corepack --version` and update it if needed (`npm install -g corepack@latest`). Then `corepack enable pnpm`, and `pnpm install` in this folder.
+
+The run and test commands are filled in at the end of phase 1 (task 32).
 
 ## Source of truth
 
