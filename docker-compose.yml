@@ -1,5 +1,6 @@
 # Local Postgres for tests only. The database name ends in _test, the only kind tests will touch (spec section 9).
 # Start: pnpm --filter @nudge/api db:up    Stop: pnpm --filter @nudge/api db:down
+# Migrate it: DATABASE_URL=postgresql://nudge:nudge-local-only@127.0.0.1:54329/nudge_test pnpm --filter @nudge/api db:migrate
 # The Postgres major matches staging's Supabase project (checked when that project exists).
 name: nudge-local
 services:
@@ -12,7 +13,8 @@ services:
     ports:
       - "127.0.0.1:54329:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nudge -d nudge_test"]
+      # -h 127.0.0.1: wait for the real TCP server, not the short-lived setup one Postgres runs first.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nudge -d nudge_test"]
       interval: 2s
       timeout: 3s
       retries: 30
