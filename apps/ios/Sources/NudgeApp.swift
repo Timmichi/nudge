@@ -2,9 +2,32 @@ import SwiftUI
 
 @main
 struct NudgeApp: App {
+    /// Nil when this build's addresses are missing; the sign-in screen then says so.
+    @State private var session = AppConfig.current.map { SessionStore(config: $0) }
+
     var body: some Scene {
         WindowGroup {
-            SignInView(config: AppConfig.current)
+            RootView(session: session)
         }
+    }
+}
+
+/// Signed out: the sign-in screen. Signed in: the empty page.
+struct RootView: View {
+    let session: SessionStore?
+
+    var body: some View {
+        Group {
+            switch session?.state {
+            case nil, .signedOut:
+                SignInView(session: session)
+            case .loading:
+                ProgressView()
+            case .signedIn(let userID):
+                HomeView(userID: userID)
+            }
+        }
+        // On the Group, not a single screen, so following the session never stops when the screen changes.
+        .task { await session?.watch() }
     }
 }

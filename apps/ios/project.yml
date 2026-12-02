@@ -13,6 +13,9 @@ packages:
   OpenAPIURLSession:
     url: https://github.com/apple/swift-openapi-urlsession
     exactVersion: 1.4.0
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    exactVersion: 2.55.8
 configs:
   Debug: debug
   Staging: release
@@ -36,6 +39,12 @@ targets:
     dependencies:
       - package: OpenAPIRuntime
       - package: OpenAPIURLSession
+      - package: Supabase
+        product: Auth
+    entitlements:
+      path: Sources/Nudge.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
     info:
       path: Sources/Info.plist
       properties:

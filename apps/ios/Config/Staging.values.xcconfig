@@ -1,8 +1,8 @@
 // Staging's values. Committed: the publishable key is public by design, and these are staging only.
-// SUPABASE_URL and the key are filled in once the staging Supabase project exists (task 14);
-// API_BASE_URL once staging is deployed on Railway (task 21).
+// The secret scanner can't tell a publishable key from a secret one, so that line says it's allowed.
+// API_BASE_URL is filled in once staging is deployed on Railway (task 21).
 APP_BUNDLE_ID = so.trynudge.app.staging
 APP_DISPLAY_NAME = Nudge Staging
 API_BASE_URL =
-SUPABASE_URL =
-SUPABASE_PUBLISHABLE_KEY =
+SUPABASE_URL = https:/$()/ashfqjsvlgqandaqdvxq.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_4nNzNeyKIVGCB22T-ACG7A_BIistF5y // gitleaks:allow
