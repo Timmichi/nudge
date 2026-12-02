@@ -1,0 +1,34 @@
+name: Size
+
+# Fails a PR with over 400 hand-written lines (spec section 9), unless the founder adds the
+# "size-exception" label with the reason in a comment. Its own workflow so adding the label re-runs only this.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: At most 400 hand-written lines, unless the founder approved an exception
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SIZE_EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'size-exception') }}
+        run: |
+          # Measure against the PR's own base branch, so a stacked PR counts only its own change.
+          base=$(gh pr view "$PR" --json baseRefName --jq .baseRefName)
+          git fetch --quiet origin "$base"
+          scripts/pr-size.sh "origin/$base"

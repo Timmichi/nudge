@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Warns (never fails) when a change has more than 400 hand-written lines (spec section 9).
-# Generated code, migrations and lockfiles don't count. Usage: scripts/pr-size.sh <base commit>
+# Fails when a change has more than 400 hand-written lines (spec section 9), unless SIZE_EXCEPTION=true
+# (the founder's "size-exception" label). Generated code, migrations and lockfiles don't count.
+# Usage: scripts/pr-size.sh <base commit>
 set -euo pipefail
 
 base=${1:?usage: pr-size.sh <base commit>}
@@ -13,6 +14,12 @@ lines=$(git diff --numstat "$base...HEAD" \
 summary="Hand-written lines changed: $lines (limit $limit; generated code, migrations and lockfiles not counted)."
 echo "$summary"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
+
 if [ "$lines" -gt "$limit" ]; then
-  echo "::warning::$lines hand-written lines is over $limit. This PR needs the founder's explicit review, or splitting into stacked PRs (not split just to get under the number)."
+  if [ "${SIZE_EXCEPTION:-false}" = "true" ]; then
+    echo "::warning::$lines lines is over $limit; the founder approved an exception (size-exception label)."
+  else
+    echo "::error::$lines hand-written lines is over $limit. Split it into stacked PRs, or the founder adds the size-exception label with the reason in a comment."
+    exit 1
+  fi
 fi
