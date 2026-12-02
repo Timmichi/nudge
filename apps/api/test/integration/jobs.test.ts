@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { startJobs } from "../../src/modules/jobs/boss.js";
+import { assertTestDatabase } from "../support/database.js";
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 
@@ -11,7 +12,7 @@ afterAll(async () => {
 describe("the job queue", () => {
   it("starts against the same Postgres, keeps its own schema, and stops", async () => {
     const errors: Error[] = [];
-    const jobs = await startJobs(process.env.DATABASE_URL ?? "", (error) => errors.push(error));
+    const jobs = await startJobs(assertTestDatabase(process.env.DATABASE_URL), (error) => errors.push(error));
     expect(jobs.running()).toBe(true);
 
     await client.connect();
