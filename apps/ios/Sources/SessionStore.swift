@@ -59,13 +59,14 @@ final class SessionStore {
     private func forgetSessionFromAnEarlierInstall() async {
         let key = "so.trynudge.app.launchedBefore"
         guard !defaults.bool(forKey: key) else { return }
-        defaults.set(true, forKey: key)
         do {
             try await auth.signOut(scope: .local)
         } catch {
-            // The session is already gone from this phone; only telling Supabase failed.
+            // The SDK removes the session from this phone before telling Supabase, so only that call failed.
             log.error("Couldn't tell Supabase about the sign-out: \(String(describing: error), privacy: .public)")
         }
+        // Only now, so an app stopped halfway through clears the leftover session again next launch.
+        defaults.set(true, forKey: key)
     }
 
     /// Called as Apple's sheet opens. No name or email is asked for: phase 1 stores nothing about the user.
