@@ -6,6 +6,13 @@ import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
 
+// Sign-in tokens never reach the logs (the 6 Nov incident: a token printed into a transcript).
+// Fastify's request log leaves headers out anyway; this also covers any log line that includes them.
+export const logRedaction = {
+  paths: ["req.headers.authorization", "headers.authorization", "*.headers.authorization"],
+  censor: "[redacted]",
+};
+
 export interface AppConfig {
   auth: AuthConfig;
 }
