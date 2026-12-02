@@ -55,6 +55,18 @@ Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, 
 - iOS tests: TODO (Phase 1)
 - Regenerate the Swift client from OpenAPI: TODO (Phase 1)
 
+## Tests
+
+Before adding a test, answer these; a test that fails one is rewritten, replaced by a cheaper check, or not added.
+- **Name the break.** One sentence: what realistic change to the code turns it red.
+- **The expected answer comes from the spec** or a worked example, never from running the code and copying its output.
+- **Cheapest check first:** the compiler, a lint rule or the generated client before a test.
+- **Test what a user or API caller sees** (screen state, HTTP status and body, data read back), never private state or call counts. Fake only the outside world (network, Apple, the clock), never our own code or database.
+- **A fix comes with a test seen failing without it** (red-green), shown in the PR.
+- **A flaky test** leaves the required checks the same day and is fixed or deleted within a week. Never retry a failed test to get green.
+
+What each stage adds: spec section 9, "Testing by stage".
+
 ## UI components (Q28)
 
 - Screens are built only from NudgeUI components and its tokens (colours, type, spacing, radii, glass, motion). No one-off colours, fonts or sizes in a screen.
