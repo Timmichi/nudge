@@ -5,6 +5,8 @@ tone_instructions: "Write for a founder who doesn't read code: plain words first
 reviews:
   profile: chill
   high_level_summary: true
+  # Its summary goes in its own comment, so the PR description stays the plain-language one written for review.
+  high_level_summary_in_walkthrough: true
   auto_review:
     enabled: true
     drafts: false
