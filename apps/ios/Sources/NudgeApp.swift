@@ -4,8 +4,11 @@ import SwiftUI
 struct NudgeApp: App {
     /// Nil when this build's addresses are missing; the sign-in screen then says so.
     /// Also nil while unit tests run inside the app, so they never reach staging or the Keychain.
-    @State private var session = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        ? nil : AppConfig.current.map { SessionStore(config: $0) }
+    @State private var session = isRunningTests ? nil : AppConfig.current.map { SessionStore(config: $0) }
+
+    private static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
 
     var body: some Scene {
         WindowGroup {
