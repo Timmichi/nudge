@@ -140,7 +140,9 @@ struct SessionStoreTests {
         let reinstall = freshDefaults()
         let failingClear = SessionStore(
             config: config, localStorage: keychain, defaults: reinstall,
-            forgetSavedSession: { throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed)) },
+            forgetSavedSession: {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed))
+            },
             fetch: supabase.fetch
         )
         try await signIn(failingClear)

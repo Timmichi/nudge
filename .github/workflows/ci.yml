@@ -106,9 +106,6 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
-      - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
-        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests
-        run: swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests
       - name: The generated Swift client matches openapi.json
         run: |
           scripts/gen-swift-client.sh
@@ -133,6 +130,13 @@ jobs:
           echo "Simulator: $device"
           xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
             -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO
+      - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
+        # Last, and run even if a step above failed, so a formatting slip never hides a test result.
+        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests
+        if: ${{ !cancelled() }}
+        run: |
+          echo "swift-format $(swift format --version)"
+          swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests
 
   images:
     if: github.event_name == 'pull_request'
