@@ -4,35 +4,35 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 ## 1. Repo guardrails (before any code)
 
-- [ ] **1. The hook and settings.** Add `.claude/settings.json` and `.claude/hooks/guard.sh` (see plan, Guardrails), plus `scripts/test-guard.sh`.
+- [x] **1. The hook and settings.** Add `.claude/settings.json` and `.claude/hooks/guard.sh` (see plan, Guardrails), plus `scripts/test-guard.sh`.
   - Shows: `scripts/test-guard.sh` lists every blocked command as refused and every allowed one as passed.
   - Waits on: L1.
-- [ ] **2. CI: `secrets` and `guard`.** A pinned gitleaks scan of the full history, and the hook's tests, on every PR and on `main`.
+- [x] **2. CI: `secrets` and `guard`.** A pinned gitleaks scan of the full history, and the hook's tests, on every PR and on `main`.
   - Shows: both checks are green on the PR.
-- [ ] **3. F: branch protection and secret scanning.**
+- [x] **3. F: branch protection and secret scanning.**
   - Shows: a direct push to `main` is refused, and `secrets` and `guard` are required checks.
   - Waits on: G1.
 
 ## 2. API skeleton
 
-- [ ] **4. `GET /health`.** The pnpm workspace, `apps/api` (TypeScript strict, Fastify, ESLint, Vitest), `src/modules/`, and `src/rules/` with `pnpm test:rules`.
+- [x] **4. `GET /health`.** The pnpm workspace, `apps/api` (TypeScript strict, Fastify, ESLint, Vitest), `src/modules/`, and `src/rules/` with `pnpm test:rules`.
   - Shows: `curl localhost:<port>/health` answers `{"status":"ok"}`, and the tests pass.
   - Waits on: L2.
-- [ ] **5. The OpenAPI file.** Zod schemas on the routes, `pnpm openapi` writing `openapi.json`, and `pnpm openapi:check` failing when the file is stale.
+- [x] **5. The OpenAPI file.** Zod schemas on the routes, `pnpm openapi` writing `openapi.json`, and `pnpm openapi:check` failing when the file is stale.
   - Shows: the committed `openapi.json` describes `/health`.
-- [ ] **6. `GET /v1/me`.** Supabase token checking with `jose`, tested with keys made in the test.
+- [x] **6. `GET /v1/me`.** Supabase token checking with `jose`, tested with keys made in the test.
   - Shows: tests prove a valid token gets its id back, and a missing, expired, wrong-issuer or wrong-key token gets 401.
 
 ## 3. Database
 
-- [ ] **7. Prisma and the baseline migration**, with `docker-compose.yml` for `nudge_test`.
+- [x] **7. Prisma and the baseline migration**, with `docker-compose.yml` for `nudge_test`.
   - Shows: `prisma migrate deploy` applies `0001_baseline` to the local test database.
   - Waits on: L3.
-- [ ] **8. The `_test` guard.**
+- [x] **8. The `_test` guard.**
   - Shows: a test proves the suite refuses to connect to a database named `nudge`, and runs against `nudge_test`.
-- [ ] **9. `GET /health/ready`.**
+- [x] **9. `GET /health/ready`.**
   - Shows: it answers 200 with the database up and migrated. It answers 503 with `database_unreachable` when the database is down, and `migrations_pending` before migrating.
-- [ ] **10. pg-boss starts with the server**, with no jobs.
+- [x] **10. pg-boss starts with the server**, with no jobs.
   - Shows: `/health/ready` reports pg-boss started, and an integration test proves its schema exists.
 - [ ] **11. The agent's staging user.** Add `ops/staging/agent-role.sql`. **F** runs it on staging and sets the password.
   - Shows: as `nudge_agent`, a read on staging works and `CREATE TABLE` is refused. There's no such role on production.
@@ -40,10 +40,10 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 ## 4. iOS skeleton
 
-- [ ] **12. The Xcode project.** `project.yml` with the Debug, Staging and Production configurations and their `.xcconfig` files, and a placeholder sign-in screen.
+- [x] **12. The Xcode project.** `project.yml` with the Debug, Staging and Production configurations and their `.xcconfig` files, and a placeholder sign-in screen.
   - Shows: "Nudge Staging" runs in the simulator (screenshot in the PR).
   - Waits on: L2 (nothing else; the bundle IDs are decided).
-- [ ] **13. The generated Swift client.** Add `scripts/gen-swift-client.sh`, `apps/ios/Generated/` and the token middleware.
+- [x] **13. The generated Swift client.** Add `scripts/gen-swift-client.sh`, `apps/ios/Generated/` and the token middleware.
   - Shows: a unit test decodes `/health` through the generated client with a stub transport.
 - [ ] **14. Sign in with Apple through Supabase.**
   - Shows: on the founder's iPhone (Apple's server failed the simulator's sign-in), signing in lands on the empty page with the Supabase user id, and it stays signed in after reopening (screenshots). A reinstall starts signed out (unit test).
@@ -57,18 +57,18 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 ## 5. CI on every PR
 
-- [ ] **16. `api` job**: typecheck, lint, unit tests, audit, `openapi:check`.
+- [x] **16. `api` job**: typecheck, lint, unit tests, audit, `openapi:check`.
   - Shows: green on its PR. **F** adds it to required checks.
-- [ ] **17. `api-integration` job** with a Postgres service container.
+- [x] **17. `api-integration` job** with a Postgres service container.
   - Shows: green on its PR. **F** adds it to required checks.
-- [ ] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
+- [x] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
   - Shows: green, and it logs Xcode 27. If the image has no Xcode 27, I stop and ask you. **F** adds it to required checks.
-- [ ] **19. `images` and `size` jobs.**
+- [x] **19. `images` and `size` jobs.**
   - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the `size-exception` label and a "Size exception:" comment with the reason are both there. **F** adds `images` and `size` to required checks.
 
 ## 6. Staging and production
 
-- [ ] **20. The API's Dockerfile.**
+- [x] **20. The API's Dockerfile.**
   - Shows: `docker build` and `docker run` against `nudge_test` answer `/health/ready` with 200.
 - [ ] **21. Every merge deploys the API to staging** (`deploy-staging.yml`). The Railway service settings are written in `RUNBOOK.md`.
   - Shows: after a merge, staging's `/health/ready` answers 200 and `/v1/me` answers 401 with no token.
