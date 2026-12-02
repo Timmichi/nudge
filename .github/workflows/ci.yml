@@ -1,0 +1,143 @@
+name: CI
+
+# Checks on every pull request and on main (spec section 9).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A PR's runs share a group (a new push cancels the old run); every run on main gets its own group,
+  # so a quick series of merges never skips a commit's checks.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  # Only superseded PR runs are cancelled; every commit on main keeps its own full result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install gitleaks
+        run: |
+          scripts/install-gitleaks.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: The guard hook blocks and allows what it should
+        run: scripts/test-guard.sh
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm (the version pinned in package.json)
+        run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Unit tests
+        run: pnpm test
+      - name: Rules tests
+        run: pnpm test:rules
+      - name: openapi.json is up to date
+        run: pnpm openapi:check
+      - name: Dependency audit (fails on high or critical)
+        run: pnpm audit --audit-level high
+
+  api-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # A throwaway database for this run only. Its name ends in _test, or the tests refuse to run.
+      DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nudge_test
+          POSTGRES_USER: nudge
+          POSTGRES_PASSWORD: nudge-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nudge -d nudge_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm (the version pinned in package.json)
+        run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Integration tests (migrations applied first)
+        run: pnpm test:integration
+
+  ios:
+    # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      XCODEGEN_VERSION: 2.46.0
+      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Xcode 27
+        run: |
+          xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
+      - name: The generated Swift client matches openapi.json
+        run: |
+          scripts/gen-swift-client.sh
+          # Changed, deleted-then-regenerated or brand-new files all count: the committed client must be complete.
+          if [ -n "$(git status --porcelain --untracked-files=all -- apps/ios/Generated)" ]; then
+            git status --short --untracked-files=all -- apps/ios/Generated
+            echo "::error::apps/ios/Generated is stale or incomplete. Run scripts/gen-swift-client.sh and commit."
+            exit 1
+          fi
+      - name: Install XcodeGen (checksum checked)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - name: Generate the Xcode project
+        working-directory: apps/ios
+        run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
+      - name: Build and run the unit tests
+        working-directory: apps/ios
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
+          echo "Simulator: $device"
+          xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
+            -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO
+
+  images:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: No image over 200 KB
+        run: scripts/image-size.sh "${{ github.event.pull_request.base.sha }}"

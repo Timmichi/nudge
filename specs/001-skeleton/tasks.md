@@ -1,0 +1,141 @@
+# 001 Skeleton: tasks
+
+Status: DRAFT for the founder's review. Each task is one visible behaviour, about 15 to 30 minutes of work, and one small PR. Tasks are stacked with `gh stack` when one is built before the last is merged. **F** marks a step only the founder can do. "Waits on" names the setup from the list at the bottom.
+
+## 1. Repo guardrails (before any code)
+
+- [ ] **1. The hook and settings.** Add `.claude/settings.json` and `.claude/hooks/guard.sh` (see plan, Guardrails), plus `scripts/test-guard.sh`.
+  - Shows: `scripts/test-guard.sh` lists every blocked command as refused and every allowed one as passed.
+  - Waits on: L1.
+- [ ] **2. CI: `secrets` and `guard`.** A pinned gitleaks scan of the full history, and the hook's tests, on every PR and on `main`.
+  - Shows: both checks are green on the PR.
+- [ ] **3. F: branch protection and secret scanning.**
+  - Shows: a direct push to `main` is refused, and `secrets` and `guard` are required checks.
+  - Waits on: G1.
+
+## 2. API skeleton
+
+- [ ] **4. `GET /health`.** The pnpm workspace, `apps/api` (TypeScript strict, Fastify, ESLint, Vitest), `src/modules/`, and `src/rules/` with `pnpm test:rules`.
+  - Shows: `curl localhost:<port>/health` answers `{"status":"ok"}`, and the tests pass.
+  - Waits on: L2.
+- [ ] **5. The OpenAPI file.** Zod schemas on the routes, `pnpm openapi` writing `openapi.json`, and `pnpm openapi:check` failing when the file is stale.
+  - Shows: the committed `openapi.json` describes `/health`.
+- [ ] **6. `GET /v1/me`.** Supabase token checking with `jose`, tested with keys made in the test.
+  - Shows: tests prove a valid token gets its id back, and a missing, expired, wrong-issuer or wrong-key token gets 401.
+
+## 3. Database
+
+- [ ] **7. Prisma and the baseline migration**, with `docker-compose.yml` for `nudge_test`.
+  - Shows: `prisma migrate deploy` applies `0001_baseline` to the local test database.
+  - Waits on: L3.
+- [ ] **8. The `_test` guard.**
+  - Shows: a test proves the suite refuses to connect to a database named `nudge`, and runs against `nudge_test`.
+- [ ] **9. `GET /health/ready`.**
+  - Shows: it answers 200 with the database up and migrated. It answers 503 with `database_unreachable` when the database is down, and `migrations_pending` before migrating.
+- [ ] **10. pg-boss starts with the server**, with no jobs.
+  - Shows: `/health/ready` reports pg-boss started, and an integration test proves its schema exists.
+- [ ] **11. The agent's staging user.** Add `ops/staging/agent-role.sql`. **F** runs it on staging and sets the password.
+  - Shows: as `nudge_agent`, a read on staging works and `CREATE TABLE` is refused. There's no such role on production.
+  - Waits on: S1.
+
+## 4. iOS skeleton
+
+- [ ] **12. The Xcode project.** `project.yml` with the Debug, Staging and Production configurations and their `.xcconfig` files, and a placeholder sign-in screen.
+  - Shows: "Nudge Staging" runs in the simulator (screenshot in the PR).
+  - Waits on: L2 (nothing else; the bundle IDs are decided).
+- [ ] **13. The generated Swift client.** Add `scripts/gen-swift-client.sh`, `apps/ios/Generated/` and the token middleware.
+  - Shows: a unit test decodes `/health` through the generated client with a stub transport.
+- [ ] **14. Sign in with Apple through Supabase.**
+  - Shows: in the simulator, signing in lands on the empty page with the Supabase user id (screenshot).
+  - Waits on: A1, S1.
+- [ ] **15. The empty page asks the API who you are.**
+  - Shows: the page shows the id returned by `GET /v1/me` from a local API pointed at staging Supabase (screenshot).
+  - Waits on: S1.
+
+## 5. CI on every PR
+
+- [ ] **16. `api` job**: typecheck, lint, unit tests, audit, `openapi:check`.
+  - Shows: green on its PR. **F** adds it to required checks.
+- [ ] **17. `api-integration` job** with a Postgres service container.
+  - Shows: green on its PR. **F** adds it to required checks.
+- [ ] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
+  - Shows: green, and it logs Xcode 27. If the image has no Xcode 27, I stop and ask you. **F** adds it to required checks.
+- [ ] **19. `images` and `size` jobs.**
+  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the `size-exception` label and a "Size exception:" comment with the reason are both there. **F** adds `images` and `size` to required checks.
+
+## 6. Staging and production
+
+- [ ] **20. The API's Dockerfile.**
+  - Shows: `docker build` and `docker run` against `nudge_test` answer `/health/ready` with 200.
+- [ ] **21. Every merge deploys the API to staging** (`deploy-staging.yml`). The Railway service settings are written in `RUNBOOK.md`.
+  - Shows: after a merge, staging's `/health/ready` answers 200 and `/v1/me` answers 401 with no token.
+  - Waits on: S1, R1, G2.
+- [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
+  - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id.
+  - Waits on: A1, A2, G2.
+- [ ] **23. Promote deploys the API to production** (`promote.yml`). The production project ref goes into the hook.
+  - Shows: the run waits for your approval, then production's `/health/ready` answers 200. The hook refuses a command naming the production ref.
+  - Waits on: S2, R2, G2.
+- [ ] **24. Promote uploads the real app.**
+  - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production.
+  - Waits on: A1, A2, S2.
+
+## 7. Sentry and uptime
+
+- [ ] **25. Sentry in the API**, and staging's `POST /debug/error`.
+  - Shows: the staged error is in Sentry with the release SHA. A test proves production doesn't register the route.
+  - Waits on: E1.
+- [ ] **26. Sentry in the app**, the Staging-only "Send test error" button, and the dSYM upload.
+  - Shows: exit 2. The staged error from Nudge Staging is in Sentry with a readable stack trace, and the real app has no button.
+  - Waits on: E1.
+- [ ] **27. F: the Sentry uptime monitor** on production `/health`.
+  - Shows: the check is green, and it alerts when pointed at a bad path once.
+  - Waits on: E1.
+
+## 8. Backups and rollback
+
+- [ ] **28. The weekly encrypted dump**: a Railway cron service in production writing to a private R2 bucket.
+  - Shows: one `BACKUP_OK` line, and the object is in the bucket.
+  - Waits on: B1, S2.
+- [ ] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
+  - Shows: exit 3. Staging's `/health/ready` answers 200 on restored data, and the date is written in the runbook.
+- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml`. The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
+  - Shows: exit 4. Production runs the older SHA, then the newer one again, and your phone runs the older build.
+
+## 9. Retire the old app (after task 24)
+
+- [ ] **31. One last backup of the old database, then shut the old app down.**
+  - First I check where the landing site runs, so it stays up.
+  - **F** runs the old `db-backup` job once and checks for a `BACKUP_OK` line.
+  - **F** stops the old API and database services in the old Railway project.
+  - With your OK at that moment, I archive `Timmichi/nudge-ai` with `gh repo archive`. Otherwise you do it.
+  - The `so.trynudge.app` App Store record is never deleted.
+  - Shows: `api.trynudge.so` no longer answers, the landing site still loads, the newest old backup is in R2, and the repo shows as archived.
+  - Waits on: 24.
+
+## 10. Closing
+
+- [ ] **32. `CLAUDE.md` "Run and test"** lines filled in with the real commands.
+  - Shows: each command works from a clean checkout.
+
+## Setup only the founder can do, and what waits on it
+
+Type every secret into GitHub, Railway or the service's own page yourself. Never paste one into chat or a file.
+
+| Id | Setup | Blocks |
+|---|---|---|
+| L1 | On your Mac: `brew install gitleaks`, and `gh extension install github/gh-stack` | 1 |
+| L2 | On your Mac: Node 22 (you have 20.11 now), and pnpm through Corepack | 4 |
+| L3 | On your Mac: Docker Desktop running (local test database) | 7 |
+| G1 | GitHub: branch protection on `main`, secret scanning with push protection | 3 |
+| G2 | GitHub: environments `staging` and `production`, with you as `production`'s required reviewer | 21 to 24 |
+| A1 | Apple: Sign in with Apple on `so.trynudge.app` (keep its existing App Store record; never delete it, and note the old app's highest build number, which Nudge's builds must go above) and on a new `so.trynudge.app.staging` with its own record "Nudge Staging"; an APNs key, stored for F10 | 14, 22, 24 |
+| A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
+| S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
+| S2 | Supabase production project (Pro): the same, with the real bundle ID | 23, 24, 28 |
+| R1 | Railway staging project (separate from the old app's), its variables, and a project token in GitHub `staging` | 21 |
+| R2 | Railway production project, its variables, and a project token in GitHub `production` | 23 |
+| E1 | Sentry: an iOS and a backend project; DSNs into Railway and GitHub variables; an auth token into both GitHub environments | 25, 26 |
+| B1 | Backups: a new private R2 bucket in your Cloudflare account, with a key for that bucket only; your `age` public key, in Railway production | 28 |
+
+Tasks 1, 2, 4 to 10, 16, 17, 19 and 20 need no accounts, so they can start right after this plan is approved and L1 to L3 are done. Tasks 12, 13 and 18 can start too.

@@ -1,0 +1,3 @@
+// "Nudge Staging": TestFlight on every merge, talks to staging.
+#include "Shared.xcconfig"
+#include "Staging.values.xcconfig"

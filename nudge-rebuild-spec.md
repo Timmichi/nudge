@@ -401,7 +401,7 @@ Instructions are preferences. Everything below marked **enforced** is checked by
 - Backend: typecheck, lint, unit tests, integration tests against a throwaway Postgres, dependency audit.
 - iOS: build and unit tests. UI smoke tests only through the test backend.
 - Contract: the generated Swift client is up to date with the OpenAPI file.
-- Size: a warning, not a fail. If hand-written changes exceed 400 lines, CI warns and the PR needs the founder's explicit review before merging. Generated code, migrations, and the generated Swift client do not count toward the 400. The 400 is a heuristic for "still reviewable in one sitting", not an industry standard. A big change is split into stacked PRs (below), not split artificially to get under the number — gaming the count defeats the check.
+- Size: a fail, with an exception the founder approves in writing (decided 2026-12-01). If hand-written changes exceed 400 lines, CI fails unless the founder adds the `size-exception` label to the PR, with the reason in a comment. Generated code, migrations, and the generated Swift client do not count toward the 400. The 400 is a heuristic for "still reviewable in one sitting", not an industry standard. A big change is split into stacked PRs (below), not split artificially to get under the number — gaming the count defeats the check.
 - Images: fails if an image over 200 KB is added.
 - Tests refuse to run unless the database name ends in `_test`. This rule exists because of the Nov 5 incident.
 
@@ -490,7 +490,7 @@ If building shows the spec is wrong, the spec is fixed and committed first, then
 | The idea of a regular promise and its date rules | 30 or so of the 41 tables |
 | The "one word per thing" habit | The 65 briefs, replaced by this file and `specs/` |
 
-The old app keeps running untouched until the new one reaches the end of phase 3.
+The old app gets no new builds: the new app takes its bundle ID `so.trynudge.app` and its App Store record in phase 1 (decided 2026-12-01). Once the new Nudge is on the founder's phone from TestFlight, `Timmichi/nudge-ai` is archived and the old API and database are shut down after one last encrypted backup; the landing site stays up (decided 2026-12-01).
 
 ## 13. Open questions
 
@@ -672,3 +672,6 @@ Each needs your decision. Nothing here is decided by an agent.
 | 2026-12-01 | A Help or Meet up promise covering several days moves to v1.1 (Q17 f). Hand-built simulation pages are not used to try rules; scenarios are tried on the phone prototype. Open questions sorted: Q21 and parts of Q22 to Q25 marked as superseded by later decisions; Q14, Q17 (g, j), Q18, Q19 and Q29 details don't block phase 1. | Founder: "Let's save … a promise covering several days for … V1.1", "If you want to try a scenario, you should just do it on the prototype on my phone with the actual designs". |
 | 2026-12-01 | Phase 0 exits. The onboarding cards are drawn before the onboarding feature; the slide to tomorrow and the rhythm line's half-second delay are tuned on the prototype during phase 2. Phase 1 starts with its own spec (`specs/001-skeleton/spec.md`), reviewed before anything is set up. | Founder: "Yes to all three. Let's actually open a new terminal to start Phase 1" |
 | 2026-12-01 | Phase 4 measures product-market fit: week 1 getting started, weeks 2 to 4 coming back, the Sean Ellis question at week 4 with 40% Very disappointed as the signal. Phase 4's exit stays "each tester completes the core loop without help". Numbers come from our own database as a weekly read-only report, with no analytics service. Pausing and grace become Q37; the pricing research is noted in Q18. | Founder: "agreed on them all" (where it goes, the exit, how the numbers are read). |
+| 2026-12-01 | The new app is Nudge on `so.trynudge.app` and its existing App Store record; Nudge Staging is `so.trynudge.app.staging`; the old app gets no more builds. | Founder: "make this app the original, make the old one the old one … this should be Nudge", "Just remove the old app … We don't need it anymore." |
+| 2026-12-01 | Once the new Nudge is on the founder's phone from TestFlight: archive `Timmichi/nudge-ai`, and shut down the old API and database after one last encrypted backup. The landing site stays up. | Founder: "Archive it. Shut them down after. Just shut them down. Just do it after the new Nudge is on my phone." |
+| 2026-12-01 | The 400-line size check fails instead of warning; the founder can approve an exception in writing (the `size-exception` label, with a reason). CodeRabbit (free on public repos) reviews every PR as a second reviewer from a different AI company, alongside `/code-review`. No paid audit. | Founder: "on the 400-line rule, I can approve an exception if it makes sense in writing", "I don't have a paid senior engineer audit, so that's not an option. Sure, we can do CodeRabbit." |

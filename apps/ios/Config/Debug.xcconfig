@@ -1,0 +1,4 @@
+// Simulator and Xcode runs: Nudge Staging against an API on this Mac.
+#include "Shared.xcconfig"
+#include "Staging.values.xcconfig"
+API_BASE_URL = http:/$()/localhost:3000

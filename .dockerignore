@@ -1,0 +1,17 @@
+# Only what the API image needs reaches the Docker build.
+.git
+**/node_modules
+**/dist
+apps/ios
+tools
+prototypes
+specs
+**/*.md
+
+# Secrets never enter an image, even if one sits in the working folder (same list as .gitignore).
+**/.env
+**/.env.*
+**/*.pem
+**/*.p8
+**/*.p12
+**/*.mobileprovision
