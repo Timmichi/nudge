@@ -63,6 +63,10 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Shows: green on its PR. **F** adds it to required checks.
 - [x] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
   - Shows: green, and it logs Xcode 27. If the image has no Xcode 27, I stop and ask you. **F** adds it to required checks.
+- [ ] **18b. Swift format and warnings** (added 2026-12-02). `swift format lint --strict` in the `ios` job with the rules in `apps/ios/.swift-format`; compiler warnings fail the build.
+  - Shows: a planted force unwrap and a planted unused value each fail the `ios` job.
+- [ ] **18c. API breaking-change report** (added 2026-12-02). oasdiff compares the PR's `apps/api/openapi.json` with the base branch's and writes breaking changes to the job summary. Not a required check until launch.
+  - Shows: a test PR that removes a response field lists it as breaking; the job stays green.
 - [x] **19. `images` and `size` jobs.**
   - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the `size-exception` label and a "Size exception:" comment with the reason are both there. **F** adds `images` and `size` to required checks.
 

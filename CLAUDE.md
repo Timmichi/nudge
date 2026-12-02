@@ -61,9 +61,10 @@ Before adding a test, answer these; a test that fails one is rewritten, replaced
 - **Name the break.** One sentence: what realistic change to the code turns it red.
 - **The expected answer comes from the spec** or a worked example, never from running the code and copying its output.
 - **Cheapest check first:** the compiler, a lint rule or the generated client before a test.
-- **Test what a user or API caller sees** (screen state, HTTP status and body, data read back), never private state or call counts. Fake only the outside world (network, Apple, the clock), never our own code or database.
+- **Test what a user or API caller sees** (screen state, HTTP status and body, data read back), never private state or call counts. Infrastructure tests (the `_test` guard, migrations, the job queue) may check the infrastructure itself.
+- **Fake only the outside world** (network, Apple, Supabase, the clock). Integration tests use the real database and our real code; unit tests run without a database and may stand in for another module at its public interface.
 - **A fix comes with a test seen failing without it** (red-green), shown in the PR.
-- **A flaky test** leaves the required checks the same day and is fixed or deleted within a week. Never retry a failed test to get green.
+- **A flaky test** (passes and fails on the same code) is fixed or deleted within a week. Moving it out of the required checks while that happens is the one exception to "never weaken a failing test", and needs the founder's OK in the PR. Never retry a failed test to get green.
 
 What each stage adds: spec section 9, "Testing by stage".
 
