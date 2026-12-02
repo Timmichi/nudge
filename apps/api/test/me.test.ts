@@ -100,7 +100,10 @@ describe("GET /v1/me", () => {
     const server: Server = createServer((_req, res) => { respond(res); });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
-    const remote = buildApp({ auth: { supabaseUrl, keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)) } });
+    const remote = buildApp({
+      auth: { supabaseUrl, keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)) },
+      ready: () => Promise.resolve([]),
+    });
     try {
       const res = await remote.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
       expect(res.statusCode).toBe(500);

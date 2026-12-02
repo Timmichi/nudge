@@ -13,6 +13,8 @@ export function databaseReadiness(pool: pg.Pool, migrationsDir: string, onError:
     .map((entry) => entry.name);
 
   return async () => {
+    // A build with no migrations folder contents was packaged wrong: never call that ready.
+    if (shipped.length === 0) return ["migrations_missing"];
     try {
       await pool.query("select 1");
     } catch (error) {

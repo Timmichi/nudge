@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
-import pg from "pg";
 import { buildApp, logRedaction } from "./app.js";
+import { createDatabasePool } from "./db.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 
 function required(name: string, example: string): string {
@@ -13,7 +13,7 @@ const supabaseUrl = required("SUPABASE_URL", "It is the Supabase project's URL, 
 const databaseUrl = required("DATABASE_URL", "It is the Postgres connection string Railway provides.");
 const port = Number(process.env.PORT ?? 3000);
 
-const pool = new pg.Pool({ connectionString: databaseUrl, max: 5, connectionTimeoutMillis: 5000 });
+const pool = createDatabasePool(databaseUrl);
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
 const migrationsDir = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
 

@@ -55,6 +55,15 @@ describe("the database readiness check", () => {
     }
   });
 
+  it("reports migrations_missing when the build ships no migrations", async () => {
+    const empty = mkdtempSync(join(tmpdir(), "nudge-no-migrations-"));
+    try {
+      expect(await databaseReadiness(pool, empty, ignore)()).toEqual(["migrations_missing"]);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
   it("reports database_unreachable when nothing answers", async () => {
     const nowhere = new pg.Pool({ connectionString: "postgresql://nudge:x@127.0.0.1:1/nudge_test", connectionTimeoutMillis: 1000 });
     try {
