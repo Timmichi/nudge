@@ -109,7 +109,12 @@ jobs:
       - name: The generated Swift client matches openapi.json
         run: |
           scripts/gen-swift-client.sh
-          git diff --exit-code -- apps/ios/Generated || { echo "::error::apps/ios/Generated is stale. Run scripts/gen-swift-client.sh and commit."; exit 1; }
+          # Changed, deleted-then-regenerated or brand-new files all count: the committed client must be complete.
+          if [ -n "$(git status --porcelain --untracked-files=all -- apps/ios/Generated)" ]; then
+            git status --short --untracked-files=all -- apps/ios/Generated
+            echo "::error::apps/ios/Generated is stale or incomplete. Run scripts/gen-swift-client.sh and commit."
+            exit 1
+          fi
       - name: Install XcodeGen (checksum checked)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
