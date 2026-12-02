@@ -6,5 +6,12 @@ apps/ios
 tools
 prototypes
 specs
-*.md
-!apps/api/**/*.md
+**/*.md
+
+# Secrets never enter an image, even if one sits in the working folder (same list as .gitignore).
+**/.env
+**/.env.*
+**/*.pem
+**/*.p8
+**/*.p12
+**/*.mobileprovision
