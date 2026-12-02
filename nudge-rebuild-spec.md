@@ -491,7 +491,7 @@ If building shows the spec is wrong, the spec is fixed and committed first, then
 | The idea of a regular promise and its date rules | 30 or so of the 41 tables |
 | The "one word per thing" habit | The 65 briefs, replaced by this file and `specs/` |
 
-The old app gets no new builds: the new app takes its bundle ID `so.trynudge.app` and its App Store record in phase 1 (decided 2026-12-01). Once the new Nudge is on the founder's phone from TestFlight, `Timmichi/nudge-ai` is archived and the old API and database are shut down after one last encrypted backup; the landing site stays up (decided 2026-12-01).
+The old app gets no new builds: the new app takes its bundle ID `so.trynudge.app` in phase 1 (decided 2026-12-01), with a new App Store record, because the old app was only ever installed from Xcode and never had one (found 2026-12-02). Once the new Nudge is on the founder's phone from TestFlight, `Timmichi/nudge-ai` is archived and the old API and database are shut down after one last encrypted backup; the landing site stays up (decided 2026-12-01).
 
 ## 13. Open questions
 
@@ -677,3 +677,4 @@ Each needs your decision. Nothing here is decided by an agent.
 | 2026-12-01 | Once the new Nudge is on the founder's phone from TestFlight: archive `Timmichi/nudge-ai`, and shut down the old API and database after one last encrypted backup. The landing site stays up. | Founder: "Archive it. Shut them down after. Just shut them down. Just do it after the new Nudge is on my phone." |
 | 2026-12-01 | The 400-line size check fails instead of warning; the founder can approve an exception in writing (the `size-exception` label, with a reason). CodeRabbit (free on public repos) reviews every PR as a second reviewer from a different AI company, alongside `/code-review`. No paid audit. | Founder: "on the 400-line rule, I can approve an exception if it makes sense in writing", "I don't have a paid senior engineer audit, so that's not an option. Sure, we can do CodeRabbit." |
 | 2026-12-01 | F1 adds Squawk to CI: it reads every new migration and fails the PR on one that is risky on a database with data, starting with a required column added without a default. A test of migrations on sample data waits until there is enough data to be worth it. | Founder: "Why don't we just make it fail on the GitHub check if there's a friend which doesn't have that column", "yes add squawk to the F1 plan". |
+| 2026-12-02 | The old app never had an App Store record (it was only installed from Xcode), so Nudge gets a new record on `so.trynudge.app` in task 24, with no old build numbers to stay above. That record is the one never to delete. | Founder: "only through Xcode, never TestFlight". |
