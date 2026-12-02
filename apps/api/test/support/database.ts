@@ -6,12 +6,19 @@ export function assertTestDatabase(url: string | undefined): string {
   if (url === undefined || url === "") {
     throw new Error("DATABASE_URL is not set; tests refuse to guess which database to use.");
   }
-  let name: string;
+  let parsed: URL;
   try {
-    name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
+    parsed = new URL(url);
   } catch {
     throw new Error("DATABASE_URL is not a valid postgres URL; tests refuse to run.");
   }
+  // Postgres drivers let these query parameters connect somewhere other than the database in the path.
+  for (const key of ["database", "dbname", "options"]) {
+    if (parsed.searchParams.has(key)) {
+      throw new Error(`Tests refuse a DATABASE_URL with "${key}=" in it: it could point at another database.`);
+    }
+  }
+  const name = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   if (!name.endsWith("_test")) {
     throw new Error(`Tests refuse to run against "${name}": the database name must end in _test.`);
   }
