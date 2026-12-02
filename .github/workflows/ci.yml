@@ -10,7 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A PR's runs share a group (a new push cancels the old run); every run on main gets its own group,
+  # so a quick series of merges never skips a commit's checks.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   # Only superseded PR runs are cancelled; every commit on main keeps its own full result.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
