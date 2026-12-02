@@ -17,7 +17,8 @@ COPY apps/api apps/api
 RUN pnpm --filter @nudge/api build \
  && pnpm --filter @nudge/api deploy --prod --legacy /out
 # Fetch Prisma's schema engine now, so deploys never download a binary from the internet.
-RUN cd /out && node_modules/.bin/prisma version
+# prisma.config.ts requires DATABASE_URL; this placeholder is never connected to.
+RUN cd /out && DATABASE_URL=postgresql://build-only@localhost/none node_modules/.bin/prisma version
 
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
