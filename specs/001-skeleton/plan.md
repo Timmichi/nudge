@@ -81,7 +81,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 | Configuration | Used for | Bundle ID | Home-screen name | Backend |
 |---|---|---|---|---|
-| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | staging |
+| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | the API on the Mac, with staging's Supabase |
 | Staging | TestFlight on every merge | `so.trynudge.app.staging` | Nudge Staging | staging |
 | Production | TestFlight on promote | `so.trynudge.app` | Nudge | production |
 

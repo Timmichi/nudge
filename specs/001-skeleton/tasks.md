@@ -72,7 +72,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Shows: `docker build` and `docker run` against `nudge_test` answer `/health/ready` with 200.
 - [ ] **21. Every merge deploys the API to staging** (`deploy-staging.yml`). The Railway service settings are written in `RUNBOOK.md`.
   - Shows: after a merge, staging's `/health/ready` answers 200 and `/v1/me` answers 401 with no token.
-  - Waits on: S1, R1, G2.
+  - Waits on: S1, R1, G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must ship before any deploy).
 - [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
   - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id.
   - Waits on: A1, A2, G2.
