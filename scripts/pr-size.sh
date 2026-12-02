@@ -6,10 +6,11 @@ set -euo pipefail
 
 base=${1:?usage: pr-size.sh <base commit>}
 limit=400
-generated='^(apps/ios/Generated/|apps/api/openapi\.json$|apps/api/prisma/migrations/|pnpm-lock\.yaml$|tools/[^/]+/Package\.resolved$)'
-
-lines=$(git diff --numstat "$base...HEAD" \
-  | awk -F'\t' -v gen="$generated" '$1 != "-" && $3 !~ gen { total += $1 + $2 } END { print total + 0 }')
+# Generated files are left out by git itself (pathspecs), so unusual filenames can't slip past a text match.
+lines=$(git diff --numstat "$base...HEAD" -- . \
+    ':(exclude)apps/ios/Generated' ':(exclude)apps/api/openapi.json' ':(exclude)apps/api/prisma/migrations' \
+    ':(exclude)pnpm-lock.yaml' ':(glob,exclude)tools/*/Package.resolved' \
+  | awk -F'\t' '$1 != "-" { total += $1 + $2 } END { print total + 0 }')
 
 summary="Hand-written lines changed: $lines (limit $limit; generated code, migrations and lockfiles not counted)."
 echo "$summary"
