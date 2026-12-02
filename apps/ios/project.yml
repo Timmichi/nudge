@@ -27,6 +27,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    # A compiler warning in our own code (the app and its tests) fails the build. Packages aren't affected.
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
 targets:
