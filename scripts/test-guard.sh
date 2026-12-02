@@ -46,6 +46,8 @@ check block "$F" 'git push --force-with-lease origin feature'
 check block "$F" 'git push origin +feature'
 check block "$F" 'git push origin main'
 check block "$F" 'git push origin HEAD:main'
+check block "$F" "git push origin 'main'"
+check block "$F" 'git push origin "HEAD:main"'
 check block "$F" 'git push origin feature:refs/heads/main'
 check block "$F" 'git -C . push origin main'
 check block "$F" 'git push --all'

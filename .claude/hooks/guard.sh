@@ -82,6 +82,8 @@ while IFS= read -r seg; do
 
   if [[ $seg =~ ${git_re}push([[:space:]]|$)(.*) ]]; then
     args=" ${BASH_REMATCH[7]} "
+    args=${args//\"/}
+    args=${args//\'/}
     [[ $args =~ [[:space:]](--force[^[:space:]]*|-[A-Za-z]*f[A-Za-z]*)[[:space:]] ]] && block "force push is not allowed."
     [[ $args =~ [[:space:]]\+[^[:space:]]+ ]] && block "force push (a + refspec) is not allowed."
     [[ $args =~ [[:space:]](--all|--mirror)[[:space:]] ]] && block "pushing every branch would push main."
