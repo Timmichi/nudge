@@ -1,4 +1,6 @@
-import { createLocalJWKSet, errors, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createLocalJWKSet, createRemoteJWKSet, errors, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
@@ -79,6 +81,30 @@ describe("GET /v1/me", () => {
     const res = await outage.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
     expect(res.statusCode).toBe(500);
     await outage.close();
+  });
+
+  it("accepts the Bearer scheme in any letter case", async () => {
+    const res = await getMe(`bearer ${await token()}`);
+    expect(res.statusCode).toBe(200);
+  });
+
+  // Supabase's key service answering with an error, or with something that isn't a key set, is an outage:
+  // a logged 500, never a 401 that would sign everyone out.
+  it.each([
+    ["answers 503", (res: import("node:http").ServerResponse) => { res.statusCode = 503; res.end("unavailable"); }],
+    ["sends invalid JSON", (res: import("node:http").ServerResponse) => { res.setHeader("content-type", "application/json"); res.end("{not json"); }],
+  ])("answers 500 when Supabase's key service %s", async (_name, respond) => {
+    const server: Server = createServer((_req, res) => { respond(res); });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const remote = buildApp({ auth: { supabaseUrl, keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)) } });
+    try {
+      const res = await remote.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
+      expect(res.statusCode).toBe(500);
+    } finally {
+      await remote.close();
+      await new Promise<void>((resolve) => server.close(() => { resolve(); }));
+    }
   });
 
   it("still answers /health without a token", async () => {

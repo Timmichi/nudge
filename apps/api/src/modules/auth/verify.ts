@@ -9,6 +9,19 @@ export interface AuthConfig {
 
 export type VerifyToken = (token: string) => Promise<string | null>;
 
+// The errors that mean "this token is no good". Only these become 401; every other error is an outage.
+const TOKEN_PROBLEMS = [
+  errors.JWTExpired,
+  errors.JWTClaimValidationFailed,
+  errors.JWTInvalid,
+  errors.JWSInvalid,
+  errors.JWSSignatureVerificationFailed,
+  errors.JWKSNoMatchingKey,
+  errors.JWKSMultipleMatchingKeys,
+  errors.JOSEAlgNotAllowed,
+  errors.JOSENotSupported,
+];
+
 // Checks a Supabase access token: signed by the project's asymmetric key, issued by the project,
 // meant for a signed-in user, not expired. Returns the user's id, or null for a token that fails those checks.
 // If the keys themselves can't be fetched (Supabase slow or down), it throws instead: that request becomes a
@@ -26,8 +39,8 @@ export function createTokenVerifier(config: AuthConfig): VerifyToken {
       });
       return typeof payload.sub === "string" && payload.sub !== "" ? payload.sub : null;
     } catch (error) {
-      if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid) throw error;
-      if (error instanceof errors.JOSEError) return null;
+      if (TOKEN_PROBLEMS.some((problem) => error instanceof problem)) return null;
+      // Anything else (Supabase's key service timing out, answering 503 or sending bad JSON) is an outage.
       throw error;
     }
   };

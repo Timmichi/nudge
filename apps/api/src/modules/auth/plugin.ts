@@ -15,7 +15,7 @@ export function requireSession(verify: VerifyToken, routes: (app: FastifyInstanc
   return (app: FastifyInstance): void => {
     app.decorateRequest("userId", "");
     app.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
-      const match = /^Bearer (\S+)$/.exec(request.headers.authorization ?? "");
+      const match = /^Bearer (\S+)$/i.exec(request.headers.authorization ?? "");
       const userId = match?.[1] === undefined ? null : await verify(match[1]);
       if (userId === null) {
         return reply.code(401).send({ error: "unauthorized" });
