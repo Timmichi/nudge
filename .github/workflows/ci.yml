@@ -141,3 +141,33 @@ jobs:
           fetch-depth: 0
       - name: No image over 200 KB
         run: scripts/image-size.sh "${{ github.event.pull_request.base.sha }}"
+
+  api-contract:
+    # Reports API changes that would break an app already on someone's phone (spec section 9, "Testing by
+    # stage"). A report only until launch: it never fails. At launch, add --fail-on ERR and make it required.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install oasdiff
+        run: |
+          scripts/install-oasdiff.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Breaking API changes against the base branch (report)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          spec=apps/api/openapi.json
+          base="$RUNNER_TEMP/base-openapi.json"
+          if ! git show "$BASE_SHA:$spec" > "$base" 2>/dev/null; then
+            echo "The base branch has no $spec; nothing to compare." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A warning on the PR (pointing at openapi.json, not the temporary copy), and the full list in
+          # the job summary. "Warning" while this is a report; at launch these become failures.
+          oasdiff breaking "$base" "$spec" --format githubactions \
+            | sed -E "s|^::error |::warning |; s|file=[^,:]*|file=$spec|"
+          oasdiff breaking "$base" "$spec" --format markdown >> "$GITHUB_STEP_SUMMARY"
