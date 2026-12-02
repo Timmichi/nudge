@@ -12,8 +12,9 @@ export function assertTestDatabase(url: string | undefined): string {
   } catch {
     throw new Error("DATABASE_URL is not a valid postgres URL; tests refuse to run.");
   }
-  // Postgres drivers let these query parameters connect somewhere other than the database in the path.
-  for (const key of ["database", "dbname", "options"]) {
+  // Postgres drivers let these query parameters connect somewhere other than the database in the path,
+  // and Prisma's schema= would put the migrations where our checks don't look.
+  for (const key of ["database", "dbname", "options", "schema"]) {
     if (parsed.searchParams.has(key)) {
       throw new Error(`Tests refuse a DATABASE_URL with "${key}=" in it: it could point at another database.`);
     }

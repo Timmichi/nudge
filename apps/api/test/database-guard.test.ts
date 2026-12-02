@@ -16,7 +16,7 @@ describe("the _test database guard", () => {
     expect(() => assertTestDatabase(url)).toThrow(/must end in _test/);
   });
 
-  it.each(["database=nudge", "dbname=nudge", "options=-csearch_path%3Dpublic"])(
+  it.each(["database=nudge", "dbname=nudge", "options=-csearch_path%3Dpublic", "schema=integration"])(
     "refuses a _test URL whose query could switch databases (%s)",
     (query) => {
       expect(() => assertTestDatabase(`postgresql://u:p@localhost:5432/nudge_test?${query}`)).toThrow(/could point at another database/);
