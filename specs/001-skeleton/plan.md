@@ -119,7 +119,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
   - `scripts/ios-archive.sh staging|production` runs `xcodebuild archive` with automatic signing, `-allowProvisioningUpdates` and the App Store Connect API key flags.
   - Then it runs `xcodebuild -exportArchive` with an export options file whose destination is upload.
 - **The key.** It sits in each GitHub environment as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. CI writes it to a temp file and deletes it after.
-- **Build numbers** are the workflow's run number, set as `CURRENT_PROJECT_VERSION`. Each app has its own App Store record, so each counts on its own.
+- **Build numbers** are set by CI as `CURRENT_PROJECT_VERSION`. Nudge Staging has a new record, so its builds count from the workflow's run number. Nudge reuses the old app's `so.trynudge.app` record, whose builds Apple won't let us go below: Nudge starts at marketing version `1.0.0` (the old app's repo says `0.1.0`), and its build number is a base above the old app's highest uploaded build plus the run number. That base is read from App Store Connect in task 24 (setup A1) and written in `RUNBOOK.md`. (From CodeRabbit's review.)
 - **The CI image.** The repo is public, so CI uses GitHub's hosted macOS runners, which are free here. Task 18 checks the image has Xcode 27 before anything relies on it. If it doesn't, I'll stop and ask you.
 
 ## Sentry and uptime
@@ -138,7 +138,9 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
   - In phase 1 production has no user data, so this is safe.
   - From phase 2 it would copy real friends' data into staging, which the agent's user can read. So I propose later rehearsals restore into a scratch Supabase project that's deleted afterwards.
 - **Rollbacks (exit 4).**
-  - **API:** the Promote run with the previous SHA, which doubles as staging's rollback. This works because migrations stay backward compatible for one release.
+  - **API, production:** the Promote run with the previous SHA.
+  - **API, staging:** `deploy-staging.yml` also runs by hand with a SHA, so staging goes back without touching production. (From CodeRabbit's review.)
+  - Both work because migrations stay backward compatible for one release.
   - **App:** in App Store Connect, expire the bad build, then install the previous build from TestFlight's Previous Builds.
   - Both are rehearsed once and written as numbered steps.
 
@@ -152,7 +154,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | `api-integration` | tests against a Postgres service container named `nudge_test` | task 17 |
 | `ios` | XcodeGen, build, unit tests on the simulator, Swift client regenerated and unchanged | task 18 |
 | `images` | fails if an added image is over 200 KB | task 19 |
-| `size` | fails when the PR's own hand-written lines exceed 400, unless the founder adds the `size-exception` label. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | task 19 |
+| `size` | fails when the PR's own hand-written lines exceed 400, unless the founder adds the `size-exception` label and a comment starting "Size exception:" with the reason. Claude Code's guard refuses to add that label. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | task 19 |
 
 ## New dependencies (each needs your yes, per spec section 9)
 

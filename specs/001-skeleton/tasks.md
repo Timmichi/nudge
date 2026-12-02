@@ -61,7 +61,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
   - Shows: green, and it logs Xcode 27. If the image has no Xcode 27, I stop and ask you. **F** adds it to required checks.
 - [ ] **19. `images` and `size` jobs.**
-  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes once the `size-exception` label is added. **F** adds `images` and `size` to required checks.
+  - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the `size-exception` label and a "Size exception:" comment with the reason are both there. **F** adds `images` and `size` to required checks.
 
 ## 6. Staging and production
 
@@ -99,7 +99,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Waits on: B1, S2.
 - [ ] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
   - Shows: exit 3. Staging's `/health/ready` answers 200 on restored data, and the date is written in the runbook.
-- [ ] **30. The rollback rehearsal.** The API goes back to the previous SHA through Promote. The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
+- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml`. The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
   - Shows: exit 4. Production runs the older SHA, then the newer one again, and your phone runs the older build.
 
 ## 9. Retire the old app (after task 24)
@@ -129,7 +129,7 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | L3 | On your Mac: Docker Desktop running (local test database) | 7 |
 | G1 | GitHub: branch protection on `main`, secret scanning with push protection | 3 |
 | G2 | GitHub: environments `staging` and `production`, with you as `production`'s required reviewer | 21 to 24 |
-| A1 | Apple: Sign in with Apple on `so.trynudge.app` (keep its existing App Store record; never delete it) and on a new `so.trynudge.app.staging` with its own record "Nudge Staging"; an APNs key, stored for F10 | 14, 22, 24 |
+| A1 | Apple: Sign in with Apple on `so.trynudge.app` (keep its existing App Store record; never delete it, and note the old app's highest build number, which Nudge's builds must go above) and on a new `so.trynudge.app.staging` with its own record "Nudge Staging"; an APNs key, stored for F10 | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID | 23, 24, 28 |
