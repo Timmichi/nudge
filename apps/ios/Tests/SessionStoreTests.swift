@@ -131,6 +131,33 @@ struct SessionStoreTests {
         #expect(keychain.isEmpty)
     }
 
+    @Test func keepsASignInMadeAfterAFailedClear() async throws {
+        let supabase = FakeSupabase()
+        let keychain = MemoryStorage()
+        let reinstall = freshDefaults()
+        let failingClear = SessionStore(
+            config: config, localStorage: keychain, defaults: reinstall,
+            forgetSavedSession: { throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecInteractionNotAllowed)) },
+            fetch: supabase.fetch
+        )
+        try await signIn(failingClear)
+
+        // The sign-in replaced whatever was left, so the next launch must not clear it.
+        let next = makeStore(supabase, keychain: keychain, defaults: reinstall)
+        let watching = Task { await next.watch() }
+        defer { watching.cancel() }
+        try await waitFor { next.state == .signedIn(userID: FakeSupabase.userID) }
+    }
+
+    @Test func blocksASecondTapFromOpeningAppleUntilSupabaseAnswers() async {
+        let store = makeStore(FakeSupabase())
+        #expect(!store.isSigningIn)
+        store.prepare(ASAuthorizationAppleIDProvider().createRequest())
+        #expect(store.isSigningIn)
+        await store.complete(.failure(ASAuthorizationError(.canceled)))
+        #expect(!store.isSigningIn)
+    }
+
     private func makeStore(
         _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil
     ) -> SessionStore {

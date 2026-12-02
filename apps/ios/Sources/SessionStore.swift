@@ -18,7 +18,8 @@ final class SessionStore {
     private(set) var state: State = .loading
     /// Shown under the button when the last sign-in failed. Nil after a cancel.
     private(set) var errorMessage: String?
-    /// True from tapping the button until Supabase answers, so a second tap can't start a second sign-in.
+    /// True from opening Apple's sheet until Supabase answers, so a second tap can't start a second sign-in
+    /// (and replace the nonce the first one needs).
     private(set) var isSigningIn = false
 
     let auth: AuthClient
@@ -55,7 +56,9 @@ final class SessionStore {
     /// Follows sign-in, refresh and sign-out for as long as the app runs.
     func watch() async {
         forgetSessionFromAnEarlierInstall()
-        for await (_, session) in auth.authStateChanges {
+        for await (event, session) in auth.authStateChanges {
+            // A sign-in on this install overwrites any leftover session, so there's nothing left to clear.
+            if event == .signedIn { defaults.set(true, forKey: Self.launchedBeforeKey) }
             state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
         }
     }
@@ -65,15 +68,16 @@ final class SessionStore {
     /// It runs before the SDK first reads the session. The launch is marked done only once the delete
     /// is confirmed, so a failed or interrupted delete is tried again next launch.
     private func forgetSessionFromAnEarlierInstall() {
-        let key = "so.trynudge.app.launchedBefore"
-        guard !defaults.bool(forKey: key) else { return }
+        guard !defaults.bool(forKey: Self.launchedBeforeKey) else { return }
         do {
             try forgetSavedSession()
-            defaults.set(true, forKey: key)
+            defaults.set(true, forKey: Self.launchedBeforeKey)
         } catch {
             log.error("Couldn't clear a session left by an earlier install: \(String(describing: error), privacy: .public)")
         }
     }
+
+    private static let launchedBeforeKey = "so.trynudge.app.launchedBefore"
 
     /// Deletes the saved session from the Keychain. Finding nothing to delete counts as done.
     nonisolated static func deleteKeychainSession() throws {
@@ -88,6 +92,7 @@ final class SessionStore {
     func prepare(_ request: ASAuthorizationAppleIDRequest) {
         let nonce = Self.randomNonce()
         self.nonce = nonce
+        isSigningIn = true
         request.requestedScopes = []
         request.nonce = Self.sha256(nonce)
     }
@@ -95,7 +100,6 @@ final class SessionStore {
     /// Called when Apple's sheet closes.
     func complete(_ result: Result<ASAuthorization, any Error>) async {
         errorMessage = nil
-        isSigningIn = true
         defer { isSigningIn = false }
         do {
             let credential = try result.get().credential as? ASAuthorizationAppleIDCredential
