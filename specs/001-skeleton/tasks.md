@@ -109,7 +109,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - **F** runs the old `db-backup` job once and checks for a `BACKUP_OK` line.
   - **F** stops the old API and database services in the old Railway project.
   - With your OK at that moment, I archive `Timmichi/nudge-ai` with `gh repo archive`. Otherwise you do it.
-  - The `so.trynudge.app` App Store record is never deleted.
+  - Nudge's `so.trynudge.app` App Store record (made in task 24) is never deleted.
   - Shows: `api.trynudge.so` no longer answers, the landing site still loads, the newest old backup is in R2, and the repo shows as archived.
   - Waits on: 24.
 
@@ -129,7 +129,7 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | L3 | On your Mac: Docker Desktop running (local test database) | 7 |
 | G1 | GitHub: branch protection on `main`, secret scanning with push protection | 3 |
 | G2 | GitHub: environments `staging` and `production`, with you as `production`'s required reviewer | 21 to 24 |
-| A1 | Apple: Sign in with Apple on `so.trynudge.app` (keep its existing App Store record; never delete it, and note the old app's highest build number, which Nudge's builds must go above) and on a new `so.trynudge.app.staging` with its own record "Nudge Staging"; an APNs key, stored for F10 | 14, 22, 24 |
+| A1 | Apple: Sign in with Apple and push on the App IDs `so.trynudge.app` and `so.trynudge.app.staging`; the App Store Connect record "Nudge Staging"; an APNs key, stored for F10. (Done 2026-12-02. The old app was never uploaded, so it has no record; Nudge's record is made in task 24.) | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID | 23, 24, 28 |

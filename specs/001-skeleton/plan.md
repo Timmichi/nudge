@@ -119,7 +119,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
   - `scripts/ios-archive.sh staging|production` runs `xcodebuild archive` with automatic signing, `-allowProvisioningUpdates` and the App Store Connect API key flags.
   - Then it runs `xcodebuild -exportArchive` with an export options file whose destination is upload.
 - **The key.** It sits in each GitHub environment as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. CI writes it to a temp file and deletes it after.
-- **Build numbers** are set by CI as `CURRENT_PROJECT_VERSION`. Nudge Staging has a new record, so its builds count from the workflow's run number. Nudge reuses the old app's `so.trynudge.app` record, whose builds Apple won't let us go below: Nudge starts at marketing version `1.0.0` (the old app's repo says `0.1.0`), and its build number is a base above the old app's highest uploaded build plus the run number. That base is read from App Store Connect in task 24 (setup A1) and written in `RUNBOOK.md`. (From CodeRabbit's review.)
+- **Build numbers** are set by CI as `CURRENT_PROJECT_VERSION`. Nudge Staging has a new record, so its builds count from the workflow's run number. Nudge gets a new App Store Connect record on `so.trynudge.app` in task 24: the old app was only ever installed from Xcode, never uploaded, so it has no record and no builds to stay above. Nudge starts at marketing version `1.0.0`, and its builds also count from the run number.
 - **The CI image.** The repo is public, so CI uses GitHub's hosted macOS runners, which are free here. Task 18 checks the image has Xcode 27 before anything relies on it. If it doesn't, I'll stop and ask you.
 
 ## Sentry and uptime
@@ -172,6 +172,6 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 ## Decided in this plan (founder, 2026-12-01)
 
-- **P1. Bundle IDs and names.** The real app is Nudge on `so.trynudge.app`, using the old app's App Store record; Nudge Staging is `so.trynudge.app.staging`. The old app gets no more builds (spec 001, S1). The `so.trynudge.app` record must never be deleted: Apple never lets a deleted app's bundle ID be used again.
+- **P1. Bundle IDs and names.** The real app is Nudge on `so.trynudge.app`, with a new App Store Connect record made in task 24 (the old app never had one); Nudge Staging is `so.trynudge.app.staging`. The old app gets no more builds (spec 001, S1). Once made, the `so.trynudge.app` record must never be deleted: Apple never lets a deleted app's bundle ID be used again. The store name must be unique on the App Store; if "Nudge" is taken, the founder picks a longer store name, and the name under the icon stays Nudge.
 - **P2. The weekly dump.** (a) A Railway cron service in the production project writes to a new private R2 bucket in the existing Cloudflare account, adapted from the old app's job. It's an ops job, not a product surface, and a line in the spec says so. Founder: "Yeah, sure, on the weekly backup run."
 - **P3. The uptime check.** (a) Sentry's uptime monitor. Founder: "Sure, let's use Sentry."
