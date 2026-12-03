@@ -3,7 +3,8 @@
 #   docker build -f apps/api/Dockerfile --build-arg GIT_SHA=$(git rev-parse HEAD)$(git diff --quiet HEAD || echo -dirty) -t nudge-api .
 # (The full SHA, as CI uses; "-dirty" marks uncommitted changes, so a local release never claims a clean commit.)
 # Railway runs `node_modules/.bin/prisma migrate deploy` as the pre-deploy command, then this image's CMD,
-# and sends traffic once /health/ready answers 200 (service settings: specs/001-skeleton/plan.md, until RUNBOOK.md).
+# and sends traffic once /health/ready answers 200. Each deploy sets those service settings itself
+# (scripts/railway-deploy.sh; plan.md, "The Railway service").
 
 FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build
 # Prisma reads the OpenSSL version to pick the matching schema engine.
