@@ -1,0 +1,144 @@
+import Auth
+import AuthenticationServices
+import CryptoKit
+import Foundation
+import Observation
+import os
+
+/// Who is signed in. Supabase's Auth SDK keeps the session in the Keychain and refreshes it;
+/// this only turns its events into what the screens show.
+@MainActor @Observable
+final class SessionStore {
+    enum State: Equatable {
+        case loading
+        case signedOut
+        case signedIn(userID: UUID)
+    }
+
+    private(set) var state: State = .loading
+    /// Shown under the button when the last sign-in failed. Nil after a cancel.
+    private(set) var errorMessage: String?
+    /// True from opening Apple's sheet until Supabase answers, so a second tap can't start a second sign-in
+    /// (and replace the nonce the first one needs).
+    private(set) var isSigningIn = false
+
+    let auth: AuthClient
+    /// The random value behind the Apple request in flight. Apple only sees its SHA-256, and Supabase
+    /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
+    private var nonce: String?
+    private let defaults: UserDefaults
+    private let forgetSavedSession: () throws -> Void
+    private let log = Logger(subsystem: "so.trynudge.app", category: "sign-in")
+
+    /// The Keychain service the session is kept under. Nothing else of Nudge's is stored there.
+    nonisolated static let keychainService = "so.trynudge.app.session"
+
+    init(
+        config: AppConfig,
+        localStorage: any AuthLocalStorage = KeychainLocalStorage(service: SessionStore.keychainService),
+        defaults: UserDefaults = .standard,
+        forgetSavedSession: @escaping () throws -> Void = SessionStore.deleteKeychainSession,
+        fetch: @escaping AuthClient.FetchHandler = { try await URLSession.shared.data(for: $0) }
+    ) {
+        self.defaults = defaults
+        self.forgetSavedSession = forgetSavedSession
+        auth = AuthClient(
+            url: config.supabaseURL.appending(path: "auth/v1"),
+            headers: ["apikey": config.supabasePublishableKey],
+            localStorage: localStorage,
+            fetch: fetch,
+            // Show the saved session at launch even when it's expired. The SDK refreshes it right after
+            // and keeps retrying while offline; a refresh Supabase refuses signs out.
+            emitLocalSessionAsInitialSession: true
+        )
+    }
+
+    /// Follows sign-in, refresh and sign-out for as long as the app runs.
+    func watch() async {
+        forgetSessionFromAnEarlierInstall()
+        for await (event, session) in auth.authStateChanges {
+            // A sign-in on this install overwrites any leftover session, so there's nothing left to clear.
+            if event == .signedIn { defaults.set(true, forKey: Self.launchedBeforeKey) }
+            state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
+        }
+    }
+
+    /// iOS keeps the Keychain after an app is deleted, so a reinstall would open signed in as before.
+    /// The first launch after installing deletes that leftover session: deleting the app signs you out.
+    /// It runs before the SDK first reads the session. The launch is marked done only once the delete
+    /// is confirmed, so a failed or interrupted delete is tried again next launch.
+    private func forgetSessionFromAnEarlierInstall() {
+        guard !defaults.bool(forKey: Self.launchedBeforeKey) else { return }
+        do {
+            try forgetSavedSession()
+            defaults.set(true, forKey: Self.launchedBeforeKey)
+        } catch {
+            log.error(
+                "Couldn't clear a session left by an earlier install: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private static let launchedBeforeKey = "so.trynudge.app.launchedBefore"
+
+    /// Deletes the saved session from the Keychain. Finding nothing to delete counts as done.
+    nonisolated static func deleteKeychainSession() throws {
+        let query = [kSecClass: kSecClassGenericPassword, kSecAttrService: keychainService] as CFDictionary
+        let status = SecItemDelete(query)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
+    }
+
+    /// Called as Apple's sheet opens. No name or email is asked for: phase 1 stores nothing about the user.
+    func prepare(_ request: ASAuthorizationAppleIDRequest) {
+        let nonce = Self.randomNonce()
+        self.nonce = nonce
+        isSigningIn = true
+        request.requestedScopes = []
+        request.nonce = Self.sha256(nonce)
+    }
+
+    /// Called when Apple's sheet closes.
+    func complete(_ result: Result<ASAuthorization, any Error>) async {
+        errorMessage = nil
+        defer { isSigningIn = false }
+        do {
+            let credential = try result.get().credential as? ASAuthorizationAppleIDCredential
+            guard let data = credential?.identityToken, let idToken = String(data: data, encoding: .utf8) else {
+                throw SignInError.noIdentityToken
+            }
+            try await signIn(appleIDToken: idToken)
+        } catch let error as ASAuthorizationError where error.code == .canceled {
+            log.info("Sign in with Apple cancelled")
+        } catch {
+            log.error("Sign in failed: \(String(describing: error), privacy: .public)")
+            errorMessage = "Couldn't sign in. Try again."
+        }
+    }
+
+    /// Trades Apple's token for a Supabase session. `watch()` then sees the sign-in and shows the empty page.
+    func signIn(appleIDToken: String) async throws {
+        guard let nonce else { throw SignInError.noNonce }
+        self.nonce = nil
+        try await auth.signInWithIdToken(
+            credentials: OpenIDConnectCredentials(provider: .apple, idToken: appleIDToken, nonce: nonce)
+        )
+    }
+
+    enum SignInError: Error {
+        case noIdentityToken
+        case noNonce
+    }
+
+    /// 32 random bytes as hex.
+    static func randomNonce() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        precondition(status == errSecSuccess, "The system random generator failed")
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func sha256(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+}
