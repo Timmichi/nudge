@@ -106,9 +106,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Xcode 27
+        id: xcode
         run: |
           xcodebuild -version
           xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
+          # e.g. "Xcode-27.2-Build-version-27B52": builds made by another Xcode are never reused.
+          echo "version=$(xcodebuild -version | tr -s ' \n' '-')" >> "$GITHUB_OUTPUT"
+      - name: Reuse the last run's builds (compiled packages, mostly)
+        # Keyed on the Xcode version and the pinned packages, so a new Xcode or a package change starts clean.
+        # A partial match (same Xcode, other pins) is restored too; Xcode then rebuilds only what changed.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/dd
+            ${{ runner.temp }}/dd-control
+          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/Package.resolved', 'apps/ios/project.yml') }}
+          restore-keys: ios-build-${{ steps.xcode.outputs.version }}-
       - name: The generated Swift client matches openapi.json
         run: |
           scripts/gen-swift-client.sh
@@ -133,7 +146,7 @@ jobs:
         run: |
           defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool YES
           xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
-            -onlyUsePackageVersionsFromResolvedFile
+            -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "$RUNNER_TEMP/dd"
       - name: Build and run the unit tests
         working-directory: apps/ios
         run: |
@@ -150,7 +163,8 @@ jobs:
             local config=$1 dir=$2; shift 2
             xcodebuild build -project Nudge.xcodeproj -scheme "Nudge Staging" -configuration "$config" \
               -destination "generic/platform=iOS Simulator" -derivedDataPath "$dir" CODE_SIGNING_ALLOWED=NO -quiet \
-              -clonedSourcePackagesDirPath "$RUNNER_TEMP/dd/SourcePackages" "$@"   # reuse the unit-test step's packages
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/dd/SourcePackages" ARCHS=arm64 "$@"
+            # (Reuses the unit-test step's packages; ARCHS=arm64 builds for Apple-chip simulators only, not also Intel.)
             app="$dir/Build/Products/$config-iphonesimulator/Nudge.app"
             [ -d "$app" ] || { echo "::error::No app at $app, so nothing was checked."; exit 1; }
           }
@@ -170,7 +184,8 @@ jobs:
         working-directory: apps/ios
         run: |
           xcodebuild build-for-testing -project Nudge.xcodeproj -scheme "Nudge Journeys" \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet
+            -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet \
+            ARCHS=arm64
       - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
         # Last, and run even if a step above failed, so a formatting slip never hides a test result.
         # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests
