@@ -96,3 +96,4 @@ restore.
 
 | Date | Backup | Result | By |
 |---|---|---|---|
+| 2026-12-03 | `dumps/2026-12-03T181103Z.dump.age` (production, 18:11 UTC) | **Pass.** `RESTORE_OK` (every table matched the dump: 1 account, pg-boss set up, 1 migration); staging redeployed `91c533d` by hand, green, `/health/ready` 200 with that commit (run 47182406107); `can_write_migration_history` false | Tim |
