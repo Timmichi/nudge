@@ -141,7 +141,7 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | G2 | GitHub: environments `staging` and `production`, with you as `production`'s required reviewer | 21 to 24 |
 | A1 | Apple: Sign in with Apple and push on the App IDs `so.trynudge.app` and `so.trynudge.app.staging`; the App Store Connect record "Nudge Staging"; an APNs key, stored for F10. (Done 2026-12-02. The old app was never uploaded, so it has no record; Nudge's record is made in task 24.) | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
-| S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
+| S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21b |
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
 | R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21b |
