@@ -30,7 +30,8 @@ check() { # check <name> <command...>: passes when the command succeeds
   if "$@"; then echo "ok   $name"; else echo "FAIL $name"; failures=$((failures + 1)); fi
 }
 refused() { ! is_staging_url "$1"; }
-sql() { docker exec -i "$pg" psql -U postgres -d "$1" -X -qtA -v ON_ERROR_STOP=1; }
+# Over TCP, as test-backup.sh does: during first start the image runs a temporary socket-only server, then restarts.
+sql() { docker exec -i -e PGPASSWORD="$password" "$pg" psql -h 127.0.0.1 -U postgres -d "$1" -X -qtA -v ON_ERROR_STOP=1; }
 
 echo "# which databases count as staging's"
 ref=ashfqjsvlgqandaqdvxq
@@ -47,7 +48,8 @@ check "something that isn't an address is refused" refused "staging"
 echo "# a restore into a database shaped like staging"
 docker network create "$net" >/dev/null
 docker run -d --name "$pg" --network "$net" -e POSTGRES_PASSWORD="$password" "$PG_IMAGE" >/dev/null
-for _ in $(seq 1 60); do docker exec "$pg" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+for _ in $(seq 1 60); do docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 1; done
+docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres >/dev/null || { echo "Postgres didn't start within 60 s"; exit 1; }
 sql postgres <<<'CREATE DATABASE production; CREATE DATABASE staging; CREATE DATABASE broken;'
 auth_tables='CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text UNIQUE NOT NULL);
@@ -68,7 +70,7 @@ CREATE SCHEMA pgboss;
 CREATE TABLE pgboss.job (id text PRIMARY KEY, name text NOT NULL);
 INSERT INTO pgboss.job VALUES ('j1', 'daily-nudges');
 SQL
-docker exec "$pg" pg_dump -U postgres -d production --format=custom --no-owner --no-privileges \
+docker exec -e PGPASSWORD="$password" "$pg" pg_dump -h 127.0.0.1 -U postgres -d production --format=custom --no-owner --no-privileges \
   --schema=public --schema=pgboss --schema=auth --exclude-table-data=auth.schema_migrations >"$work/nudge.dump"
 # Staging: the same Apple account under another id (a clash on email), a test user, a table and an enum from a newer
 # migration, a waiting job, and Auth's own (newer) migration history, which must stay.
