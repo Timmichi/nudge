@@ -101,7 +101,7 @@ restore.
 ## Roll back
 
 Puts the server, and the app on your phone, back to an earlier version, then forward again. It's the rollback
-rehearsal (phase 1, exit 4). About 1 hour 15 minutes, most of it waiting for GitHub and Apple; you click for about
+rehearsal (phase 1, exit 4). Not run yet: it runs before anyone other than you installs a TestFlight build, or before the App Store launch, whichever comes first (plan.md, "Backups and rollback"). About 1 hour 15 minutes, most of it waiting for GitHub and Apple; you click for about
 15 minutes.
 
 **The rule (decided 2026-12-03).** While only TestFlight testers have the app, roll back the server and the app

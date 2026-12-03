@@ -176,6 +176,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
   - **Rollback targets are from #58 (`51c7470`) on.** Older images report no `commit` in `/health`, so the outside check fails closed on them (the run fails even though the older server starts).
   - **The rehearsal (task 30, `RUNBOOK.md` "Roll back").** Staging goes back one commit and forward again by hand. Production has had one release (`fc14cca`, #59's merge: the first Promote ran while staging's #60 deploy hadn't finished, so it took the newest finished one), so the rehearsal first promotes staging's current commit with its app (production then has a previous release), rolls back to `fc14cca` with Promote, and forward again. For those two runs the app approval is rejected and the phone installs the matching TestFlight build instead (1.1 is `fc14cca`'s): it rehearses the TestFlight path above and skips two 20-minute builds. No build is expired in the rehearsal, since an expired build can't be installed again.
   - Both are rehearsed once and written as numbered steps.
+  - **The rehearsal is deferred (decided 2026-12-03).** Phase 1 closes without it, and phase 2 starts. It runs before anyone other than the founder installs a TestFlight build, or before the App Store launch, whichever comes first. Until then only the founder has the app, so a rollback that goes wrong costs nothing but time, and one needed meanwhile follows the same steps, unrehearsed.
 
 ## CI jobs and required checks
 
