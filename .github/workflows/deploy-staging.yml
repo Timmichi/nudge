@@ -1,17 +1,18 @@
 name: Deploy staging
 
-# Spec 001, plan.md "Build once, ship the same image" and "deploy-staging.yml". After CI passes on main, the
-# `image` job builds the API image once for that commit, pushes it to ghcr.io/timmichi/nudge-api tagged with the
-# commit SHA, and signs a build attestation. Staging and production later run that exact image by digest.
+# Spec 001, plan.md "Build once, ship the same image" and "deploy-staging.yml". CI's last job calls this once
+# every check has passed on a push to main, so it runs on exactly the merged commit (github.sha). The `image`
+# job builds the API image once for that commit, pushes it to ghcr.io/timmichi/nudge-api tagged with the commit
+# SHA, and signs a build attestation. Staging and production later run that exact image by digest.
 # Task 21b adds the `api` job (deploy the digest to staging); task 22 adds the `app` job (upload Nudge Staging).
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    outputs:
+      digest:
+        description: The API image's digest for this commit.
+        value: ${{ jobs.image.outputs.digest }}
 
-# Nothing by default; the job below asks for exactly what it needs. This is the only workflow allowed to push
-# packages.
+# Nothing by default; the job below asks for exactly what it needs.
 permissions: {}
 
 env:
@@ -19,19 +20,13 @@ env:
 
 jobs:
   image:
-    # Only after CI passed on a push to this repository's main. head_branch alone isn't enough: a pull request
-    # from a fork whose branch happens to be called "main" reports head_branch "main" too.
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Every merge gets its image, so any merged commit can be deployed or rolled back to later: builds of
-    # different commits run side by side and are never cancelled. A re-run of the same commit waits its turn.
+    # Builds of different commits run side by side and are never cancelled, so every merge gets its image and
+    # any merged commit can be deployed or rolled back to later. A second run for the same commit waits; GitHub
+    # keeps at most one waiting, so a third would replace the second (harmless: same commit, same image).
     concurrency:
-      group: image-${{ github.event.workflow_run.head_sha }}
+      group: image-${{ github.sha }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -40,12 +35,9 @@ jobs:
       attestations: write # store the attestation
     outputs:
       digest: ${{ steps.result.outputs.digest }}
-    env:
-      SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.SHA }}
           persist-credentials: false
       - name: Log in to GitHub's container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -56,17 +48,29 @@ jobs:
       - name: Is this commit's image already published? (A tag is never overwritten.)
         id: existing
         run: |
-          if out=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' 2>&1); then
+          if out=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest}}' 2>&1); then
             digest=$(jq -r .digest <<<"$out")
-            echo "Already published: $IMAGE:$SHA ($digest). Not rebuilding."
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Unexpected digest for $IMAGE:$GITHUB_SHA: $digest"; exit 1; }
+            echo "Already published: $IMAGE:$GITHUB_SHA ($digest). Not rebuilding."
             echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          # "Not found" is the normal answer. Before the package's first image GHCR can answer "denied" or 403
-          # instead: that can't lead to an overwrite, because a token that can't read the package can't push
-          # to it either, so the push below would fail. Anything else (a network error) stops the job.
-          elif grep -q -i -E 'not found|manifest unknown|denied|403' <<<"$out"; then
-            echo "Not published yet: building $IMAGE:$SHA."
+          # Only the registry's own "missing" answers mean "not published yet": the tag isn't there, or, before
+          # the package's first image, GHCR refuses to look (403/denied). A refusal can't lead to an overwrite,
+          # because a token that can't read the package can't push to it either. Anything else stops the job.
+          elif grep -q -E "^ERROR: .*:$GITHUB_SHA: not found$|: 403 Forbidden$|^ERROR: .*denied" <<<"$out"; then
+            echo "Not published yet: building $IMAGE:$GITHUB_SHA."
           else
-            echo "::error::Couldn't check the registry for $IMAGE:$SHA: $out"
+            echo "::error::Couldn't check the registry for $IMAGE:$GITHUB_SHA: $out"
+            exit 1
+          fi
+      - name: An existing image is reused only if this workflow built it on main
+        if: steps.existing.outputs.digest != ''
+        env:
+          DIGEST: ${{ steps.existing.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-staging.yml" --source-ref refs/heads/main; then
+            echo "::error::$IMAGE:$GITHUB_SHA exists but has no build attestation from this workflow on main. It wasn't built here, or a run stopped before signing it: a person needs to look before it's replaced or used."
             exit 1
           fi
       - name: Set up Docker Buildx
@@ -80,41 +84,27 @@ jobs:
           context: .
           file: apps/api/Dockerfile
           platforms: linux/amd64
-          build-args: GIT_SHA=${{ env.SHA }}
-          tags: ${{ env.IMAGE }}:${{ env.SHA }}
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
           push: true
           # One plain image, so its digest is the image itself. GitHub's signed attestation below is the
           # provenance record.
           provenance: false
           sbom: false
-      - name: Which digest, and does it already have an attestation?
-        id: result
-        env:
-          EXISTING: ${{ steps.existing.outputs.digest }}
-          BUILT: ${{ steps.build.outputs.digest }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          digest="${EXISTING:-$BUILT}"
-          [ -n "$digest" ] || { echo "::error::No image digest for $SHA."; exit 1; }
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          # An earlier run can have pushed the image and then failed before attesting it: attest it then.
-          # GitHub answers 404 for a digest with no attestations; any other failure stops the job.
-          if out=$(gh api "repos/$GITHUB_REPOSITORY/attestations/$digest" --jq '.attestations | length' 2>&1); then
-            count=$out
-          elif grep -q 'HTTP 404' <<<"$out"; then
-            count=0
-          else
-            echo "::error::Couldn't check the attestations for $digest: $out"
-            exit 1
-          fi
-          echo "attested=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "$IMAGE@$digest, commit $SHA" >> "$GITHUB_STEP_SUMMARY"
-      - name: Sign a build attestation
-        if: steps.result.outputs.attested != 'true'
+      - name: Sign a build attestation for the image built here
+        if: steps.existing.outputs.digest == ''
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.result.outputs.digest }}
+          subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
           # Storage records exist only for organisation-owned repositories; this one is personal.
           create-storage-record: false
+      - name: Record the digest
+        id: result
+        env:
+          DIGEST: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
+        run: |
+          [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No valid image digest for $GITHUB_SHA: '$DIGEST'"; exit 1; }
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "$IMAGE@$DIGEST, commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

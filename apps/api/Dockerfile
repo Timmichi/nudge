@@ -1,6 +1,7 @@
 # The API image CI builds once per merge and pushes to ghcr.io/timmichi/nudge-api; staging and production run
 # the same image by digest, and Railway never builds (plan.md, "Build once"). Build from the repo root:
-#   docker build -f apps/api/Dockerfile --build-arg GIT_SHA=$(git rev-parse HEAD) -t nudge-api .
+#   docker build -f apps/api/Dockerfile --build-arg GIT_SHA=$(git describe --always --dirty) -t nudge-api .
+# (--dirty marks a build with uncommitted changes, so its release never claims to be a clean commit.)
 # Railway runs `node_modules/.bin/prisma migrate deploy` as the pre-deploy command, then this image's CMD,
 # and sends traffic once /health/ready answers 200 (service settings: specs/001-skeleton/plan.md, until RUNBOOK.md).
 
