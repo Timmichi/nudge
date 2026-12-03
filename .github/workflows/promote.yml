@@ -35,6 +35,7 @@ jobs:
     outputs:
       sha: ${{ steps.target.outputs.sha }}
       digest: ${{ steps.target.outputs.digest }}
+      checked: ${{ steps.target.outputs.checked }} # the unfinished production record "I checked Railway" went past
     steps:
       - name: Run from main
         run: |
@@ -82,6 +83,12 @@ jobs:
         run: |
           [[ $PRODUCTION_URL =~ ^https://[^/]+$ ]] ||
             { echo "::error::The production environment's PRODUCTION_URL variable must be the API's https address, with no path: '$PRODUCTION_URL'."; exit 1; }
+      # Again now that this run's turn has come: an earlier run may have left production unfinished since `target`.
+      - name: Production's last deploy has a result
+        env:
+          CHECKED: ${{ needs.target.outputs.checked }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/production-settled.sh "$CHECKED"
       - name: Start the production deployment record (names the commit and digest deployed)
         id: record
         env:

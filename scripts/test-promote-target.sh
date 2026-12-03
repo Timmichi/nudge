@@ -105,7 +105,19 @@ echo '[[{"id": 8, "sha": "x"}, {"id": 9, "sha": "y"}]]' >"$work/production.json"
 states 8 in_progress success
 states 9 in_progress
 run fail "Production's last deploy (record 9) has no result" "stops while production's newest deploy has no result"
-RAILWAY_CHECKED=true run ok "sha=$b" "...unless the run says a person checked Railway"
+RAILWAY_CHECKED=true run ok "checked=9" "...unless the run says a person checked Railway (it names the record checked)"
+# The api job's second check, once its turn comes: it goes past only the record checked when the run started.
+settled() { # settled <expect: ok|fail> <case name> [record checked]
+  if PATH="$work/bin:$PATH" WORK=$work GITHUB_REPOSITORY=Timmichi/nudge bash "$here/production-settled.sh" ${3:+"$3"} \
+    >"$work/output" 2>&1; then got=ok; else got=fail; fi
+  if [ "$got" = "$1" ]; then echo "ok:   $2"; else echo "FAIL: $2"; sed 's/^/    /' "$work/output"; failures=$((failures + 1)); fi
+}
+settled ok "the api job goes past the record checked when the run started" 9
+settled fail "the api job stops on an unfinished record nobody checked"
+echo '[[{"id": 8, "sha": "x"}, {"id": 9, "sha": "y"}, {"id": 10, "sha": "z"}]]' >"$work/production.json"
+states 10 in_progress
+settled fail "the api job stops when a later run left a newer record unfinished, though 9 was checked" 9
+echo '[[{"id": 8, "sha": "x"}, {"id": 9, "sha": "y"}]]' >"$work/production.json"
 states 9 in_progress failure
 run ok "sha=$b" "goes ahead once production's newest deploy has a result (even a failure)"
 rm "$work/production.json"
