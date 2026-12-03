@@ -92,5 +92,8 @@ restore.
 
 ### Rehearsals
 
+**When:** every 3 months, and after any change to the backups (a new schema, the move to Supabase Pro, a Postgres upgrade). The first rehearsal (phase 1) restores into staging, which holds no features yet. Later ones restore into a throwaway database, never staging, so your test accounts and demo data stay (`specs/001-skeleton/plan.md`, "Backups and rollback"); these steps are updated for that before the next one.
+
 | Date | Backup | Result | By |
 |---|---|---|---|
+| 2026-12-03 | `dumps/2026-12-03T181103Z.dump.age` (production, 18:11 UTC) | **Pass.** `RESTORE_OK` (every table matched the dump: 1 account, pg-boss set up, 1 migration); staging redeployed `91c533d` by hand, green, `/health/ready` 200 with that commit (run 47182406107); `can_write_migration_history` false | Tim |
