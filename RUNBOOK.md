@@ -92,5 +92,7 @@ restore.
 
 ### Rehearsals
 
+**When:** every 3 months, and after any change to the backups (a new schema, the move to Supabase Pro, a Postgres upgrade). The first rehearsal (phase 1) restores into staging, which holds no features yet. Later ones restore into a throwaway database, never staging, so your test accounts and demo data stay (`specs/001-skeleton/plan.md`, "Backups and rollback"); these steps are updated for that before the next one.
+
 | Date | Backup | Result | By |
 |---|---|---|---|
