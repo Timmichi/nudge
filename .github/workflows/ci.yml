@@ -230,4 +230,6 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+      deployments: write # deploy-staging.yml's api job writes the staging deployment record
+    # No secrets passed: deploy-staging.yml's api job names the staging environment, which gives it RAILWAY_TOKEN.
     uses: ./.github/workflows/deploy-staging.yml

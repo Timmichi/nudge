@@ -5,23 +5,35 @@ name: Deploy staging
 # job scans for secrets, builds the API image once for that commit, pushes it to ghcr.io/timmichi/nudge-api,
 # signs a build attestation, and only then tags it with the commit SHA. Staging and production later run that
 # exact image by digest.
-# The `app` job (task 22) builds Nudge Staging, checks it and uploads it to TestFlight. Task 21b adds the `api` job
-# (deploy the digest to staging), and then `app` runs after it, as plan.md orders them.
+# The `api` job (task 21b) deploys that digest to staging. Run by hand with a commit SHA, nothing is built: `api`
+# redeploys that commit's existing, attested image (staging's rollback). The `app` job (task 22) then builds Nudge
+# Staging, checks it and uploads it to TestFlight, after the staging API it calls, as plan.md orders them.
 on:
   workflow_call:
     outputs:
       digest:
         description: The API image's digest for this commit.
         value: ${{ jobs.image.outputs.digest }}
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit to put back on staging (full 40-character SHA of a merged commit). Its image must exist.
+        required: true
+        type: string
 
 # Nothing by default; the job below asks for exactly what it needs.
 permissions: {}
 
 env:
   IMAGE: ghcr.io/timmichi/nudge-api
+  # The staging service's Railway domain ("production" is only Railway's default environment name inside the
+  # nudge-staging project).
+  STAGING_URL: https://api-production-e2b2c688.up.railway.app
 
 jobs:
   image:
+    # A rollback (run by hand) builds nothing.
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Builds of different commits run side by side and are never cancelled, so every merge gets its image and
@@ -144,10 +156,162 @@ jobs:
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
           echo "$IMAGE@$DIGEST, commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-  app:
-    # Every merge puts a new Nudge Staging in TestFlight (plan.md "TestFlight"). Task 21b makes this wait on `api`, so
-    # the app reaches phones after the staging API it calls; until then it waits only on the image job's checks.
+  api:
     needs: image
+    # From main only: after the image job, or on its own for a rollback run by hand (the image job is skipped then).
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && (needs.image.result == 'success'
+      || (github.event_name == 'workflow_dispatch' && needs.image.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One staging deploy at a time, kept apart from image builds. Every waiting deploy is kept (queue: max): GitHub's
+    # default keeps one and cancels the one it replaces, which could drop a newer merge for an older one. The
+    # "newer commit already on staging" check below stops an older one that comes later.
+    concurrency:
+      group: deploy-staging-api
+      queue: max
+      cancel-in-progress: false
+    environment:
+      name: staging
+      url: ${{ env.STAGING_URL }}
+      # This job writes the deployment record itself, naming the commit it deploys: a run by hand runs on main's
+      # newest commit, so GitHub's automatic record would name that, not the one rolled back to (plan.md).
+      deployment: false
+    permissions:
+      contents: read # compare commits
+      attestations: read # verify a rollback image's attestation
+      deployments: write # the staging deployment record
+    defaults:
+      run:
+        shell: bash # -eo pipefail: a failure inside a pipe stops the step
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What to deploy
+        id: target
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          BUILT_DIGEST: ${{ needs.image.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # Rollback: an existing image only, and only one this workflow built on main from that exact commit.
+            sha=$INPUT_SHA
+            [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::'$sha' isn't a full 40-character commit SHA."; exit 1; }
+            manifest=$(docker buildx imagetools inspect "$IMAGE:$sha" --format '{{json .Manifest}}') ||
+              { echo "::error::No published image for $sha ($IMAGE:$sha)."; exit 1; }
+            digest=$(jq -r .digest <<<"$manifest")
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No valid image digest for $sha: '$digest'"; exit 1; }
+            gh attestation verify "oci://$IMAGE@$digest" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-staging.yml" \
+              --source-ref refs/heads/main --source-digest "$sha" >/dev/null ||
+              { echo "::error::$IMAGE@$digest has no build attestation from this workflow on main for $sha."; exit 1; }
+          else
+            sha=$GITHUB_SHA
+            digest=$BUILT_DIGEST
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No valid image digest for $sha: '$digest'"; exit 1; }
+            # Skip only if staging already runs a newer commit: its latest successful deployment record is ahead of
+            # this one. (A newer merge whose checks failed never deploys, so "main moved on" alone isn't enough.)
+            # Deploys run one at a time, so a record still unfinished now belongs to a run that died before writing
+            # its result: if it names a newer commit, staging may run that, and only a person can tell.
+            # Every page, newest first. Read into a variable first, so a failed lookup stops the step instead of
+            # looking like "no deployments yet".
+            records=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100" |
+              jq -r 'add // [] | sort_by(.created_at) | reverse | .[] | "\(.id) \(.sha)"')
+            deployed=""
+            while read -r id deployment_sha; do
+              [ -n "$id" ] || break # no deployments yet
+              state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'max_by(.created_at) | .state // ""')
+              case $state in
+                success) deployed=$deployment_sha; break ;;
+                failure | error | inactive) ;; # ended without replacing what staging ran
+                *)
+                  [ "$deployment_sha" != "$sha" ] || continue
+                  relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployment_sha" --jq .status) # fails the step if it fails
+                  if [ "$relation" = ahead ]; then
+                    echo "::error::Staging's deployment record $id for the newer commit $deployment_sha never got its result, so staging may run it. Check what Railway runs, then deploy the right commit by hand (Actions, Deploy staging, Run workflow)."
+                    exit 1
+                  fi
+                  ;;
+              esac
+            done <<<"$records"
+            if [ -n "$deployed" ] && [ "$deployed" != "$sha" ]; then
+              relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployed" --jq .status)
+              if [ "$relation" = ahead ]; then
+                echo "Not deploying $sha: staging already runs $deployed, which is newer." | tee -a "$GITHUB_STEP_SUMMARY"
+                echo "deploy=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+          fi
+          { echo "deploy=true"; echo "sha=$sha"; echo "digest=$digest"; } >> "$GITHUB_OUTPUT"
+      - name: Start the staging deployment record (names the commit deployed)
+        id: record
+        if: steps.target.outputs.deploy == 'true'
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(jq -n --arg sha "$SHA" '{ref: $sha, environment: "staging", auto_merge: false, required_contexts: [],
+                description: "API image deployed to staging"}' |
+            gh api -X POST "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT" # first, so the record always gets a final state below
+          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+      - name: Deploy the image to Railway staging (sets the image, pre-deploy command and health check)
+        id: deploy
+        if: steps.target.outputs.deploy == 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          DIGEST: ${{ steps.target.outputs.digest }}
+        # exec: the script is the step's process, so a cancelled run's signal reaches it and it can clean up.
+        run: exec scripts/railway-deploy.sh "$IMAGE@$DIGEST"
+      # The record follows Railway's result, as the deploy script reports it: once Railway says SUCCESS, staging
+      # runs this commit, whatever the outside check below finds (Promote's default reads the latest successful
+      # record). When the result is uncertain, the record stays unfinished, so older commits stop deploying
+      # automatically until someone checks Railway (the "What to deploy" step).
+      - name: Finish the staging deployment record
+        if: always() && steps.record.outputs.id != ''
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          RESULT: ${{ steps.deploy.outputs.result }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$OUTCOME/$RESULT" in
+            skipped/*) state=failure ;; # nothing was sent to Railway
+            */deployed) state=success ;;
+            */failed) state=failure ;;
+            *) # uncertain, or the script was stopped before it could say
+              echo "::warning::Staging deployment record $ID is left unfinished: Railway may still put this commit live. Older commits won't deploy automatically until someone checks Railway and deploys the right commit by hand."
+              exit 0
+              ;;
+          esac
+          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$state" \
+            -f environment_url="$STAGING_URL" \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+      - name: Staging answers from outside
+        if: steps.deploy.outcome == 'success'
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          DIGEST: ${{ steps.target.outputs.digest }}
+        run: |
+          # Railway already waited for its own /health/ready check; this is the same answer over the public address.
+          for _ in $(seq 30); do
+            ready=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$STAGING_URL/health/ready" || true)
+            [ "$ready" = 200 ] && break
+            sleep 10
+          done
+          [ "$ready" = 200 ] || { echo "::error::$STAGING_URL/health/ready answers $ready, not 200."; exit 1; }
+          me=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$STAGING_URL/v1/me" || true)
+          [ "$me" = 401 ] || { echo "::error::$STAGING_URL/v1/me without a token answers $me, not 401."; exit 1; }
+          echo "Staging runs $SHA ($IMAGE@$DIGEST)." >> "$GITHUB_STEP_SUMMARY"
+
+  app:
+    # Every merge puts a new Nudge Staging in TestFlight (plan.md "TestFlight"), after `api` has put the staging API it
+    # calls in place. A rollback run by hand skips it (the image job is skipped then), as does a failed staging deploy.
+    needs: [image, api]
     runs-on: xcode-27
     timeout-minutes: 60
     # Staging's secrets without a deployment record: GitHub's deployment history for `staging` stays the API's, which
@@ -206,4 +370,3 @@ jobs:
           # CI's run number, plus the attempt, so re-running the newest commit uploads a higher build, not a duplicate.
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: scripts/ios-archive.sh staging
-
