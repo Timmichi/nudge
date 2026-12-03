@@ -34,8 +34,8 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
   break a database that already has rows. Example: a new required column with no default (CI, seen failing once).
 - **Your time zone:** opening the app with the phone in a new time zone changes your account's time zone; a time zone
   name that doesn't exist is refused (test).
-- **Deleted stays deleted:** a deleted account's id is on the deleted-accounts list before anything is deleted, and a
-  restore deletes every listed account again before the server starts (tests of the delete and of the restore).
+- **Deleted stays deleted:** a deleted account's id is on the deleted-accounts list within 60 seconds, and a restore
+  deletes every listed account again before the server starts (tests of the delete and of the restore).
 - **Demo accounts on staging and the Mac:** one command creates named demo accounts (to start, Alex and Sam); Xcode
   and Nudge Staging builds can sign in as them from a small list, with no Apple ID. The server accepts an email
   sign-in only from an account marked demo, and only on staging and the Mac; the real Nudge app has no demo list, and
@@ -47,7 +47,8 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
   `America/Los_Angeles`) and when it was made. Look and celebration come with F10.
 - Outside the database: the **deleted-accounts list**, each deleted account's id and when, nothing else (decision 3).
   It has its own private storage, not the backups' bucket, so the server can add to the list but can never read a
-  backup.
+  backup. Inside the database, a small `deleted_accounts` table holds the same ids, so a sign-in token from before
+  the delete (valid for up to an hour) can't make the account again.
 
 ## Out of scope for F1
 
@@ -82,6 +83,6 @@ accounts (specified before App Review).
    F1 only stores the time zone. The day and strike rules are built with F3 and F7, in `src/rules` with their
    property tests. Founder: "2A as revised", after asking how apps handle travel.
 3. **Deleted accounts stay deleted after a restore.** Backups keep 30 days, so a restore could bring back an account
-   deleted since. Deleting an account first writes its id to the deleted-accounts list, outside the database (a
+   deleted since. Once an account is deleted, its id is written to the deleted-accounts list, outside the database (a
    restore replaces the whole database, so a list inside it would be rolled back too). Every restore deletes the
    listed accounts again before the server starts. Founder: "Agreed with 1A and 3A."

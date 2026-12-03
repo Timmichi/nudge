@@ -46,8 +46,9 @@ erDiagram
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
 - **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included.
-  Only the deleted account's id is written to a list kept **outside** the database, in its own private storage, because
-  a restore replaces the whole database and would lose a list kept inside it (F1, decision 3).
+  Only its id is kept: in a small `deleted_accounts` table, so an old sign-in token can't make the account again, and
+  on a list **outside** the database, in its own private storage, because a restore replaces the whole database and
+  would lose a list kept only inside it (F1, decision 3).
 
 ## Choices that are hard to change later
 
