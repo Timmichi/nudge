@@ -1,3 +1,5 @@
 // "Nudge Staging": TestFlight on every merge, talks to staging.
 #include "Shared.xcconfig"
 #include "Staging.values.xcconfig"
+// Nudge Staging has the "Send test error" button (never Production).
+NUDGE_CONFIG_CONDITIONS = NUDGE_TEST_ERROR_BUTTON

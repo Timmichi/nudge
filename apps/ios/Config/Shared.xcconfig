@@ -1,2 +1,9 @@
 // Settings both apps share. In xcconfig files "//" starts a comment, so URLs are written https:/$()/host.
 MARKETING_VERSION = 0.1.0
+// Sentry (plan.md, "Sentry and uptime"). An empty DSN keeps Sentry off. The release is the commit SHA, which CI
+// passes when it builds for TestFlight (NUDGE_RELEASE=<sha>); a local build says "unknown".
+SENTRY_DSN =
+SENTRY_ENVIRONMENT =
+NUDGE_RELEASE = unknown
+// Extra Swift compilation conditions per configuration (Debug and Staging add NUDGE_TEST_ERROR_BUTTON).
+NUDGE_CONFIG_CONDITIONS =
