@@ -26,11 +26,12 @@ fail() {
 # is_staging_url <url>: true only for staging's Supabase database "postgres" through the session pooler (port 5432;
 # the transaction pooler, 6543, can't hold the one transaction; the direct address is IPv6-only, which Docker on a
 # Mac can't reach), with one plain host name and nothing after the path (options= or dbname= could switch the
-# database). A "%" in the password must start a valid escape: otherwise libpq's error prints the raw password.
+# database). A "%" in the password must start a valid escape, and not %00: otherwise libpq's error prints the raw
+# password.
 is_staging_url() {
-  local re='^postgres(ql)?://([^:@/]+)(:([^@/%]|%[0-9A-Fa-f][0-9A-Fa-f])*)?@([A-Za-z0-9.-]+)(:[0-9]+)?/([^?#]+)$'
+  local re='^postgres(ql)?://([^:@/]+)(:([^@/%]|%(0[1-9A-Fa-f]|[1-9A-Fa-f][0-9A-Fa-f]))*)?@([A-Za-z0-9.-]+)(:[0-9]+)?/([^?#]+)$'
   [[ $1 =~ $re ]] || return 1
-  local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[5]} port=${BASH_REMATCH[6]} db=${BASH_REMATCH[7]}
+  local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[6]} port=${BASH_REMATCH[7]} db=${BASH_REMATCH[8]}
   [[ $db == postgres && $host == *.pooler.supabase.com && $user == "postgres.$STAGING_REF" ]] &&
     [[ -z $port || $port == :5432 ]]
 }

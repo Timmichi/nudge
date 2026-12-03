@@ -50,6 +50,7 @@ check "options after the address are refused" refused "postgresql://postgres.$re
 check "an encoded password is accepted" is_staging_url "postgresql://postgres.$ref:a%25b@$pooler/postgres"
 check "the transaction pooler (6543) is refused" refused "postgresql://postgres.$ref:pass@aws-1-us-west-1.pooler.supabase.com:6543/postgres"
 check "a password with a bare % is refused (libpq would print it)" refused "postgresql://postgres.$ref:50%off@$pooler/postgres"
+check "a password with %00 is refused (libpq would print it)" refused "postgresql://postgres.$ref:a%00b@$pooler/postgres"
 check "a list of hosts is refused" refused "postgresql://postgres.$ref:pass@evil.example,$pooler/postgres"
 check "an encoded host is refused" refused "postgresql://postgres.$ref:pass@evil.example%2Caws-1-us-west-1.pooler.supabase.com:5432/postgres"
 check "a local database is refused" refused "postgresql://postgres:pass@localhost:5432/postgres"
