@@ -20,6 +20,9 @@ final class MemoryStorage: AuthLocalStorage {
 final class FakeSupabase: Sendable {
     static let userID = UUID(uuidString: "f33d3ec9-a2ee-47c4-80e1-5bd919f3d8b8")!
     private let sent = Mutex<[URLRequest]>([])
+    /// True: every session it hands out is a test user's (Supabase's anonymous sign-in).
+    private let anonymous: Bool
+    init(anonymous: Bool = false) { self.anonymous = anonymous }
     var requests: [URLRequest] { sent.withLock { $0 } }
 
     func fetch(_ request: URLRequest) async throws -> (Data, URLResponse) {
@@ -28,7 +31,7 @@ final class FakeSupabase: Sendable {
         let body = """
             {"access_token":"access-123","token_type":"bearer","expires_in":3600,"expires_at":\(Int(now) + 3600),
              "refresh_token":"refresh-123","user":{"id":"\(Self.userID.uuidString.lowercased())","aud":"authenticated",
-             "app_metadata":{"provider":"apple"},"user_metadata":{},
+             "app_metadata":{"provider":"apple"},"user_metadata":{},"is_anonymous":\(anonymous),
              "created_at":"2026-12-02T10:00:00Z","updated_at":"2026-12-02T10:00:00Z"}}
             """
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
@@ -194,12 +197,43 @@ struct SessionStoreTests {
         #expect(supabase.requests.count == 1)
     }
 
+    @Test func aStagingBuildDropsATestSignInSavedByAnXcodeBuild() async throws {
+        // Xcode's build and the Staging build are the same app to iOS, so they share the Keychain and settings.
+        let supabase = FakeSupabase(anonymous: true)
+        let keychain = MemoryStorage()
+        let settings = freshDefaults()
+        let xcodeBuild = makeStore(supabase, keychain: keychain, defaults: settings)
+        let watchingXcode = Task { await xcodeBuild.watch() }
+        try await waitFor { xcodeBuild.state == .signedOut }
+        await xcodeBuild.signInAsTestUser()
+        try await waitFor { xcodeBuild.state == .signedIn(userID: FakeSupabase.userID) }
+        watchingXcode.cancel()
+
+        let staging = makeStore(supabase, keychain: keychain, defaults: settings, keepsTestSessions: false)
+        let watchingStaging = Task { await staging.watch() }
+        defer { watchingStaging.cancel() }
+        try await waitFor { staging.state == .signedOut && keychain.isEmpty }
+    }
+
+    @Test func aStagingBuildKeepsARealSignIn() async throws {
+        let supabase = FakeSupabase()
+        let keychain = MemoryStorage()
+        let settings = freshDefaults()
+        try await signIn(makeStore(supabase, keychain: keychain, defaults: settings))
+
+        let staging = makeStore(supabase, keychain: keychain, defaults: settings, keepsTestSessions: false)
+        let watching = Task { await staging.watch() }
+        defer { watching.cancel() }
+        try await waitFor { staging.state == .signedIn(userID: FakeSupabase.userID) }
+    }
+
     private func makeStore(
-        _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil
+        _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil,
+        keepsTestSessions: Bool = true
     ) -> SessionStore {
         SessionStore(
             config: config, localStorage: keychain, defaults: defaults ?? freshDefaults(),
-            forgetSavedSession: { keychain.removeAll() }, fetch: supabase.fetch
+            forgetSavedSession: { keychain.removeAll() }, keepsTestSessions: keepsTestSessions, fetch: supabase.fetch
         )
     }
 
