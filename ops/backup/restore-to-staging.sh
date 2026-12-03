@@ -79,6 +79,10 @@ BEGIN
 END $$;
 SQL
 cat > empty.sql <<'SQL'
+-- Triggers are off while loading, as Supabase's own restore does. Set here, inside the transaction, not as a
+-- connection option: Supabase's pooler drops startup options it doesn't know.
+SET LOCAL session_replication_role = replica;
+SET LOCAL client_min_messages = warning;
 -- Staging's own rows go first: the dump brings its own. pg-boss's schema is recreated by the dump.
 DROP SCHEMA IF EXISTS pgboss CASCADE;
 DO $$
@@ -115,10 +119,9 @@ BEGIN
 END $$;
 SQL
 # One transaction: anything that fails (a leftover object, a refused row, a count that differs) changes nothing.
-# Triggers are off while loading, as Supabase's own restore does.
 # Only errors are printed, tersely: no notices, query results, or the row an error was about. psql exits 3 when a
 # statement failed (rolled back) and 2 when the connection was lost (the commit may or may not have happened).
-PGOPTIONS='-c session_replication_role=replica -c client_min_messages=warning' psql "$DATABASE_URL" -X -q \
+psql "$DATABASE_URL" -X -q \
   -v ON_ERROR_STOP=1 -v VERBOSITY=terse --output=/dev/null --single-transaction -f empty.sql -f restore.sql -f verify.sql
 sed 's/^/  /' expected.txt
 SH
