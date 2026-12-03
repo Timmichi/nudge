@@ -47,7 +47,9 @@ restore.
    (as `prod-ca-2021.crt` or similar). It's public, not a secret.
 4. **Copy staging's database address.** In Railway: **nudge-staging → api → Variables → `DATABASE_URL`** → the eye icon,
    then copy it. It's the Supabase **session pooler** address (`…pooler.supabase.com:5432/postgres`).
-5. **Stop staging's server**, so nothing uses the database while it's replaced: in Railway, **nudge-staging → api →
+5. **Stop staging's server**, so nothing uses the database while it's replaced. First, on GitHub, **Actions → Deploy
+   staging**: if a run is queued or in progress, wait until it has finished, or it could start staging again in the
+   middle of the restore. Then, in Railway, **nudge-staging → api →
    Deployments**, the active deployment's **⋮** menu → **Remove**. Staging is offline until step 7 starts it again.
 6. **Run the restore** in Terminal (not inside Claude: it asks you questions). Type the first two lines, then a
    space, then drag the backup file from Downloads into the Terminal window, a space, then the certificate file
@@ -75,7 +77,8 @@ restore.
    2. Wait for it to go green (a few minutes). Its step **Staging answers from outside, with this commit** ends with
       `https://api-production-e2b2c688.up.railway.app runs <commit>.`: staging's `/health/ready` answered 200 on the
       restored data, from outside. Together with step 6's `RESTORE_OK`, that's the proof this rehearsal is after.
-      (After a `RESTORE_FAILED`, green here only means staging is back on its own data.)
+      (After a `RESTORE_FAILED` that says it was rolled back, green here only means staging is back on its own
+      data. After a dropped connection, staging may hold either; run step 6 again before this step.)
 8. **Check the agent's database user** still can't change the migration history (the restore and step 7 recreate
    that table): in Supabase, open **Nudge Staging → SQL Editor**, paste all of `ops/staging/agent-role.sql`, and
    **Run**. In the result, `can_write_migration_history` must be **false**.
