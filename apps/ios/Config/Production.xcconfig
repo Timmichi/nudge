@@ -7,4 +7,7 @@ APP_DISPLAY_NAME = Nudge
 API_BASE_URL =
 SUPABASE_URL =
 SUPABASE_PUBLISHABLE_KEY =
+// Written by CI into Production.values.xcconfig from the production environment's SENTRY_DSN_IOS (task 24).
+SENTRY_DSN =
+SENTRY_ENVIRONMENT = production
 #include? "Production.values.xcconfig"

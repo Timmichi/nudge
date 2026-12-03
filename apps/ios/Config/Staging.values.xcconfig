@@ -7,3 +7,6 @@ APP_DISPLAY_NAME = Nudge Staging
 API_BASE_URL = https:/$()/api-production-e2b2c688.up.railway.app
 SUPABASE_URL = https:/$()/ashfqjsvlgqandaqdvxq.supabase.co
 SUPABASE_PUBLISHABLE_KEY = sb_publishable_4nNzNeyKIVGCB22T-ACG7A_BIistF5y // gitleaks:allow
+// Sentry project nudge-ios. A DSN only lets an app send errors in, so it ships inside the app; it is not a secret.
+SENTRY_DSN = https:/$()/317a7c9f7330436529af12c33847a112@o4512536479793152.ingest.us.sentry.io/4512536506531840 // gitleaks:allow
+SENTRY_ENVIRONMENT = staging

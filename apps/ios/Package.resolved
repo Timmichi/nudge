@@ -1,6 +1,15 @@
 {
-  "originHash" : "142d7425243047a22546213e8b7b3fa98182b5ad0bac11586a44806b145487ad",
+  "originHash" : "d3ff5d2fe8bdc9481c244071bae9b530ec218f452ad9a5166359152baa69c43c",
   "pins" : [
+    {
+      "identity" : "sentry-cocoa",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-cocoa",
+      "state" : {
+        "revision" : "733cff2106f706dd2df19b1cc4937ed554f8fe71",
+        "version" : "9.36.0"
+      }
+    },
     {
       "identity" : "supabase-swift",
       "kind" : "remoteSourceControl",

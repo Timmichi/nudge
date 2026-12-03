@@ -10,9 +10,19 @@ struct NudgeApp: App {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
+    init() {
+        // Before anything else, so a crash at launch is reported too. Never while unit tests run.
+        if !Self.isRunningTests {
+            ErrorReporting.start(.current)
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(session: session)
+                #if NUDGE_TEST_ERROR_BUTTON
+                    .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
+                #endif
         }
     }
 }
