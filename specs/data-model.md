@@ -46,8 +46,8 @@ erDiagram
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
 - **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included.
-  If F1's open question 3 is answered A, only the deleted account's id is written to a list kept **outside** the
-  database, next to the backups, because a restore replaces the whole database and would lose a list kept inside it.
+  Only the deleted account's id is written to a list kept **outside** the database, in its own private storage, because
+  a restore replaces the whole database and would lose a list kept inside it (F1, decision 3).
 
 ## Choices that are hard to change later
 
@@ -58,7 +58,7 @@ erDiagram
    them later would touch every screen.
 3. **What "a day" means.** Every day in Nudge (a promise's day, a note's date, a check-in day, a strike) is a date in
    the user's own time zone, stored as a date, never worked out from a clock time on the server. Times of events are
-   stored in UTC. Each user has a time zone (F1's open question 2 decides when it changes).
+   stored in UTC. Each user has a time zone: where their phone is, updated when the app opens. Today never goes backwards, and travel never costs a strike (F1, decision 2).
 4. **Every row has an owner.** In v1 everything belongs to exactly one user, which makes "another user's row returns
    404" and "delete everything for this user" simple. v1.1 adds shared things on top, without changing that: a shared
    promise lists who is in it (`bubble_person`), and each person's stars, pips and streak stay their own history.
