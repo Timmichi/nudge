@@ -64,9 +64,9 @@ jobs:
             [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Unexpected digest for $IMAGE:$GITHUB_SHA: $digest"; exit 1; }
             echo "Already published: $IMAGE:$GITHUB_SHA ($digest). Not rebuilding."
             echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          # Only the registry's own "missing" answers mean "not published yet": the tag isn't there, or, before
-          # the package's first image, GHCR refuses to look (403/denied). A refusal can't lead to an overwrite,
-          # because a token that can't read the package can't push to it either. Anything else stops the job.
+          # Only the registry's own "missing" answers let the build go ahead: the tag isn't there, or, before the
+          # package's first image, GHCR refuses to look (403/denied). A refusal can also be a passing glitch, so the
+          # tag step checks again for a plain "not found" before writing anything. Anything else stops the job.
           elif grep -q -E "^ERROR: .*:$GITHUB_SHA: not found$|: 403 Forbidden$|^ERROR: .*denied" "$err"; then
             echo "Not published yet: building $IMAGE:$GITHUB_SHA."
           else
@@ -118,6 +118,18 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
+          # The tag is written only after the registry clearly says it's free. The check above may have let the
+          # build go ahead on a "denied" or 403, which is the normal answer before the package's first image but
+          # could also be a passing glitch on an image that exists. This run has pushed its image by now, so the
+          # package exists and a free tag gets a plain "not found"; anything else stops before overwriting.
+          err="$RUNNER_TEMP/tag-check.err"
+          if existing=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest}}' 2>"$err"); then
+            echo "::error::$IMAGE:$GITHUB_SHA already exists ($(jq -r .digest <<<"$existing")). Not overwriting it."
+            exit 1
+          elif ! grep -q -E "^ERROR: .*:$GITHUB_SHA: not found$" "$err"; then
+            echo "::error::Couldn't confirm $IMAGE:$GITHUB_SHA is free, so it isn't tagged: $(cat "$err")"
+            exit 1
+          fi
           # --prefer-index=false copies the image's manifest as it is, so the tag points at the same digest.
           docker buildx imagetools create --prefer-index=false -t "$IMAGE:$GITHUB_SHA" "$IMAGE@$DIGEST"
           tagged=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest}}' | jq -r .digest)
