@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
+import { testSignInAllowed } from "./modules/auth/verify.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
 
@@ -25,7 +26,7 @@ const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
 const queue: { jobs?: Jobs } = {};
 const app = buildApp(
   {
-    auth: { supabaseUrl },
+    auth: { supabaseUrl, allowTestUsers: testSignInAllowed(process.env) },
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");

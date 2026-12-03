@@ -5,6 +5,15 @@ export interface AuthConfig {
   supabaseUrl: string;
   // The project's public signing keys. Defaults to Supabase's published key set; tests pass a local one.
   keys?: JWTVerifyGetKey;
+  // Whether test users (Supabase anonymous sign-ins) count as signed in. Only on the Mac and in CI tests:
+  // see testSignInAllowed.
+  allowTestUsers: boolean;
+}
+
+// Test users are allowed only when ALLOW_TEST_SIGN_IN is exactly "true", and never on production, so a
+// setting that is missing, misspelled or copied to production all mean no (spec section 9, test sign-in).
+export function testSignInAllowed(env: Record<string, string | undefined>): boolean {
+  return env.ALLOW_TEST_SIGN_IN === "true" && env.APP_ENV !== "production";
 }
 
 export type VerifyToken = (token: string) => Promise<string | null>;
@@ -23,7 +32,8 @@ const TOKEN_PROBLEMS = [
 ];
 
 // Checks a Supabase access token: signed by the project's asymmetric key, issued by the project,
-// meant for a signed-in user, not expired. Returns the user's id, or null for a token that fails those checks.
+// meant for a signed-in user, not expired, and not a test user unless they're allowed. Returns the user's id,
+// or null for a token that fails those checks.
 // If the keys themselves can't be fetched (Supabase slow or down), it throws instead: that request becomes a
 // logged 500, not a 401, so an outage never looks like everyone being signed out.
 // No Supabase secret is needed: only the public keys.
@@ -37,6 +47,7 @@ export function createTokenVerifier(config: AuthConfig): VerifyToken {
         audience: "authenticated",
         algorithms: ["ES256", "RS256"],
       });
+      if (payload.is_anonymous === true && !config.allowTestUsers) return null;
       return typeof payload.sub === "string" && payload.sub !== "" ? payload.sub : null;
     } catch (error) {
       if (TOKEN_PROBLEMS.some((problem) => error instanceof problem)) return null;
