@@ -1,7 +1,12 @@
 // Simulator and Xcode runs: Nudge Staging against an API on this Mac.
 #include "Shared.xcconfig"
 #include "Staging.values.xcconfig"
-API_BASE_URL = http:/$()/localhost:3000
+// The API on this Mac. `pnpm dev` (scripts/dev-api.sh) writes Local.xcconfig with the Mac's Wi-Fi name, so an
+// iPhone on the same network reaches it too; without that file it's localhost, which only the simulator reaches.
+NUDGE_MAC_API = http:/$()/localhost:3000
+#include? "Local.xcconfig"
+API_BASE_URL = $(NUDGE_MAC_API)
+NUDGE_LOCAL_NETWORK_USAGE = Nudge Staging connects to the Nudge server running on your Mac.
 // Xcode runs send nothing to Sentry; the button is there, and says Sentry is off.
 SENTRY_DSN =
 SENTRY_ENVIRONMENT = debug

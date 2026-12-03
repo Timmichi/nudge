@@ -48,10 +48,10 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [x] **14. Sign in with Apple through Supabase.**
   - Shows: on the founder's iPhone (Apple's server failed the simulator's sign-in), signing in lands on the empty page with the Supabase user id, and it stays signed in after reopening (screenshots). A reinstall starts signed out (unit test).
   - Waits on: A1, S1.
-- [ ] **14b. The test sign-in.** A "Test sign-in" button in Debug builds only (`signInAnonymously()`); the API refuses anonymous tokens unless `ALLOW_TEST_SIGN_IN=true` and `APP_ENV=local` (the Mac only); the `ios` job checks the Staging and Production builds have no such button.
+- [x] **14b. The test sign-in.** A "Test sign-in" button in Debug builds only (`signInAnonymously()`); the API refuses anonymous tokens unless `ALLOW_TEST_SIGN_IN=true` and `APP_ENV=local` (the Mac only); the `ios` job checks the Staging and Production builds have no such button.
   - Shows: in the simulator, "Test sign-in" lands on the empty page with a new staging user id (screenshot). API tests: an anonymous token gets 401 without the setting, 200 with it on the Mac (`APP_ENV=local`), and 401 with it anywhere else, including with no `APP_ENV`.
   - Waits on: S1b, and tasks 6, 14 and 18 (all built).
-- [ ] **15. The empty page asks the API who you are.**
+- [x] **15. The empty page asks the API who you are.**
   - Shows: the page shows the id returned by `GET /v1/me` from a local API pointed at staging Supabase (simulator screenshot, signed in with the test sign-in).
   - Waits on: S1, 14b.
 
@@ -74,7 +74,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 - [x] **20. The API's Dockerfile.**
   - Shows: `docker build` and `docker run` against `nudge_test` answer `/health/ready` with 200.
-- [ ] **21. Every merge builds the API image once** (`deploy-staging.yml`, its `image` job). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, with a signed build attestation.
+- [x] **21. Every merge builds the API image once** (`deploy-staging.yml`, its `image` job). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, with a signed build attestation.
   - Shows: after a merge, the image for that SHA is in the registry and its attestation verifies. **F** then makes the package public (G3).
   - Waits on: G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must be in the image before anything deploys).
 - [ ] **21b. Every merge deploys that image to staging** (the `api` job). The deploy sets the Railway service's settings (image by digest, pre-deploy command, health check path) through Railway's API.
@@ -92,7 +92,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 ## 7. Sentry and uptime
 
-- [ ] **25. Sentry in the API**, and staging's `POST /debug/error`.
+- [x] **25. Sentry in the API**, and staging's `POST /debug/error`.
   - Shows: the staged error is in Sentry with the release SHA. A test proves production doesn't register the route.
   - Waits on: E1.
 - [ ] **26. Sentry in the app**, the Staging-only "Send test error" button, and the dSYM upload.
@@ -104,7 +104,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 ## 8. Backups and rollback
 
-- [ ] **28. The encrypted dump** (daily while production is on the free plan): a Railway cron service in production writing to a private R2 bucket.
+- [x] **28. The encrypted dump** (daily while production is on the free plan): a Railway cron service in production writing to a private R2 bucket.
   - Shows: one `BACKUP_OK` line, and the object is in the bucket.
   - Waits on: B1, S2.
 - [ ] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
@@ -125,7 +125,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 ## 10. Closing
 
-- [ ] **32. `CLAUDE.md` "Run and test"** lines filled in with the real commands.
+- [x] **32. `CLAUDE.md` "Run and test"** lines filled in with the real commands.
   - Shows: each command works from a clean checkout.
 
 ## Setup only the founder can do, and what waits on it

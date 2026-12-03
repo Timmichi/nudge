@@ -1,5 +1,6 @@
 # The Nudge iOS app (spec 001, step 4). Generate the Xcode project with:  xcodegen generate
 # Two apps from one code base: "Nudge Staging" (Debug and Staging configurations) and "Nudge" (Production).
+# Schemes: "Nudge Staging" runs against the API on this Mac (pnpm dev), "Nudge Staging (staging server)" against staging.
 # The signing team is passed on the command line (DEVELOPMENT_TEAM=...), never kept in the repo.
 name: Nudge
 options:
@@ -69,6 +70,9 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Shown when a Debug build on an iPhone first calls the API on the Mac (pnpm dev). Empty elsewhere: Staging and
+        # Production only call https servers, so iOS never asks them.
+        NSLocalNetworkUsageDescription: $(NUDGE_LOCAL_NETWORK_USAGE)
         NudgeAPIBaseURL: $(API_BASE_URL)
         NudgeSupabaseURL: $(SUPABASE_URL)
         NudgeSupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)
@@ -123,6 +127,15 @@ schemes:
       config: Debug
       targets: [NudgeTests]
     archive:
+      config: Staging
+  # Run from Xcode against the staging server, without waiting for TestFlight: the Staging configuration, so the same
+  # server, Supabase and Sentry as Nudge Staging in TestFlight, and real Sign in with Apple (no test sign-in).
+  # Only for app changes: staging's server runs main, so it doesn't have unmerged server changes.
+  Nudge Staging (staging server):
+    build:
+      targets:
+        Nudge: all
+    run:
       config: Staging
   Nudge:
     build:

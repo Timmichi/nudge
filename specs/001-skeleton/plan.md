@@ -13,7 +13,7 @@ apps/ios/                  XcodeGen project.yml, the app, Config/*.xcconfig, Gen
 scripts/                   gen-swift-client.sh, pr-size.sh, image-size.sh, ios-archive.sh, test-guard.sh
 ops/                       staging agent role SQL; the dump job (Railway cron, P2)
 RUNBOOK.md                 deploy, promote, restore, roll back
-docker-compose.yml         local Postgres for tests only (database `nudge_test`)
+docker-compose.yml         local Postgres: `nudge_test` for tests, `nudge_local` for `pnpm dev`
 ```
 
 A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinned, `.nvmrc` = 22). Its one package is `apps/api`.
@@ -81,13 +81,14 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 | Configuration | Used for | Bundle ID | Home-screen name | Backend |
 |---|---|---|---|---|
-| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | the API on the Mac, with staging's Supabase |
-| Staging | TestFlight on every merge | `so.trynudge.app.staging` | Nudge Staging | staging |
+| Debug | simulator and Xcode runs | `so.trynudge.app.staging` | Nudge Staging | the API on the Mac (`pnpm dev`), with staging's Supabase |
+| Staging | TestFlight on every merge, and Xcode runs with the "Nudge Staging (staging server)" scheme | `so.trynudge.app.staging` | Nudge Staging | staging |
 | Production | TestFlight on promote | `so.trynudge.app` | Nudge | production |
 
 - **Configuration values.** Each configuration's `Config/<name>.xcconfig` sets the bundle ID, the display name, `API_BASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, and they reach the code through Info.plist.
   - Staging values are committed. The publishable key is public by design, and these are staging only.
   - Production values are never committed. CI writes them from the `production` environment's variables when it builds the real app.
+  - Debug calls the Mac by its Bonjour name (`<name>.local:3000`), which `pnpm dev` writes to the gitignored `Config/Local.xcconfig`, so an iPhone on the same Wi-Fi reaches it too (task 32). Without that file it's `localhost`, which only the simulator reaches. The API already listens on every interface; `NSAllowsLocalNetworking` lets plain http reach `.local` names and local addresses only.
 - **The Swift client.**
   - `scripts/gen-swift-client.sh` runs Apple's `swift-openapi-generator` at a pinned version on `apps/api/openapi.json`, writing `apps/ios/Generated/`. That folder is committed.
   - The app uses `swift-openapi-runtime` and `swift-openapi-urlsession`.

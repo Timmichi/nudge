@@ -49,11 +49,16 @@ Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, 
 
 ## Run and test
 
-- Run the API: TODO (Phase 1)
-- Run the iOS app: TODO (Phase 1)
-- Backend tests: TODO (Phase 1)
-- iOS tests: TODO (Phase 1)
-- Regenerate the Swift client from OpenAPI: TODO (Phase 1)
+First time on a Mac: `pnpm install`, Docker Desktop running, then `(cd apps/ios && xcodegen generate)` (again after any change to `project.yml`). Commands below run from the repo root.
+
+- Run the API: `pnpm dev`. It starts the local Postgres, makes and migrates its own database `nudge_local` (tests use `nudge_test`), allows the test sign-in, reloads on save, and points Debug builds at this Mac by name. Ctrl-C stops the API; `pnpm --filter @nudge/api db:down` stops the database.
+- Run the iOS app: open `apps/ios/Nudge.xcodeproj`, pick a scheme, press Run.
+  - **Nudge Staging**: the app against `pnpm dev`, on the simulator or an iPhone on the same Wi-Fi (allow "local network" the first time). Has the "Test sign-in" button.
+  - **Nudge Staging (staging server)**: the app against staging, with real Sign in with Apple. For app-only changes; staging runs `main`, so it lacks unmerged server changes.
+  - On an iPhone, choose your team under Signing & Capabilities (it isn't kept in the repo).
+- Backend tests: `pnpm --filter @nudge/api test`; with the database: `pnpm --filter @nudge/api db:up && pnpm --filter @nudge/api test:integration`.
+- iOS tests: `xcodebuild test -project apps/ios/Nudge.xcodeproj -scheme "Nudge Staging" -destination "platform=iOS Simulator,name=iPhone 18 Pro"`. The sign-in journey (needs `pnpm dev`): the same with `-scheme "Nudge Journeys"`. Don't pass `CODE_SIGNING_ALLOWED=NO` to it: an unsigned app can't keep its session, so the API gets no token.
+- Regenerate the Swift client from OpenAPI: `pnpm --filter @nudge/api openapi && scripts/gen-swift-client.sh`, and commit both.
 - Format the Swift code: `swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests` (CI fails on unformatted code; rules in `apps/ios/.swift-format`)
 - Change an iOS package version: edit `apps/ios/project.yml`, run `scripts/update-ios-pins.sh` (`--latest` also updates the packages underneath), commit `apps/ios/Package.resolved` (CI builds only those versions)
 

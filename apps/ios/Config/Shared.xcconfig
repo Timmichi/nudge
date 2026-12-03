@@ -7,3 +7,5 @@ SENTRY_ENVIRONMENT =
 NUDGE_RELEASE = unknown
 // Extra Swift compilation conditions per configuration (Debug and Staging add NUDGE_TEST_ERROR_BUTTON).
 NUDGE_CONFIG_CONDITIONS =
+// Only Debug sets this (the prompt for reaching the API on the Mac); see project.yml.
+NUDGE_LOCAL_NETWORK_USAGE =
