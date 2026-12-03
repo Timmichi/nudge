@@ -106,9 +106,14 @@ targets:
     postBuildScripts:
       # The usage text means nothing in a build that never asks, so only Debug keeps it.
       - name: Only Debug builds keep the local network usage text
+        # Only "not there" is fine; any other failure stops the build. scripts/ios-archive.sh checks the result too.
         script: |
           [ "$CONFIGURATION" = Debug ] && exit 0
-          /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$plist" >/dev/null 2>&1 || exit 0
+          /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$plist"
+        # Not also listed as an output: Xcode refuses a script output that another step (Info.plist processing)
+        # already produces. If a sandbox ever blocked the write, Delete fails and stops the build.
         inputFiles:
           - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         basedOnDependencyAnalysis: false

@@ -51,6 +51,15 @@ expect pass "a Production app without the button passes" require_test_error_butt
 expect fail "a Production app with the button is refused" require_test_error_button_for "$work/staging.app" production
 expect fail "a missing app is refused for either target" require_test_error_button_for "$work/missing.app" production
 
+# --- The local network text (expected: project.yml removes it from every TestFlight build) ---
+mkdir -p "$work/plain.app" "$work/local-net.app"
+/usr/libexec/PlistBuddy -c "Add :CFBundleName string Nudge" "$work/plain.app/Info.plist" >/dev/null
+cp "$work/plain.app/Info.plist" "$work/local-net.app/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string text" "$work/local-net.app/Info.plist" >/dev/null
+expect pass "an app without the local network text passes" require_no_local_network_text "$work/plain.app"
+expect fail "an app that still has the local network text is refused" require_no_local_network_text "$work/local-net.app"
+expect fail "an app with no Info.plist is refused, not reported clean" require_no_local_network_text "$work/clean.app"
+
 # --- The Sign in with Apple entitlement (expected: the signed app must carry it) ---
 printf 'int main(void) { return 0; }\n' | clang -x c - -o "$work/tool" 2>/dev/null
 cp "$work/tool" "$work/with-siwa"

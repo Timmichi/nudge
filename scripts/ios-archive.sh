@@ -65,6 +65,16 @@ require_test_error_button_for() {
   fi
 }
 
+# The local network usage text is for Xcode builds only (project.yml removes it from these builds). A TestFlight build
+# that still has it would show a prompt about "the Nudge server running on your Mac".
+require_no_local_network_text() {
+  local app=$1 plist=$1/Info.plist
+  [ -f "$plist" ] || fail "No Info.plist in $app, so nothing was checked."
+  if /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$plist" >/dev/null 2>&1; then
+    fail "$app still has NSLocalNetworkUsageDescription, which only Xcode builds may have. Not uploading."
+  fi
+}
+
 # Signing must keep the app's entitlements: without this one, Sign in with Apple fails on the phone.
 require_sign_in_with_apple() {
   local app=$1 entitlements
@@ -198,6 +208,7 @@ main() {
   local archived_app="$archive/Products/Applications/Nudge.app"
   require_no_test_sign_in "$archived_app"
   require_test_error_button_for "$archived_app" "$target"
+  require_no_local_network_text "$archived_app"
   require_sign_in_with_apple "$archived_app"
 
   # 3. Export it signed for the App Store and check what comes out. The upload below exports the same archive again
@@ -207,8 +218,9 @@ main() {
   unzip -q "$work/export/Nudge.ipa" -d "$work/ipa"
   require_no_test_sign_in "$work/ipa/Payload/Nudge.app"
   require_test_error_button_for "$work/ipa/Payload/Nudge.app" "$target"
+  require_no_local_network_text "$work/ipa/Payload/Nudge.app"
   require_sign_in_with_apple "$work/ipa/Payload/Nudge.app"
-  echo "Checked: no test sign-in, \"Send test error\" button right for $target, Sign in with Apple entitlement present, build $BUILD_NUMBER."
+  echo "Checked: no test sign-in, \"Send test error\" button right for $target, no local network text, Sign in with Apple entitlement present, build $BUILD_NUMBER."
 
   if $upload; then
     local key="$work/AuthKey.p8"
