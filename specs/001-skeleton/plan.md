@@ -116,6 +116,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
   - **The image knows its commit.** CI passes the SHA as a build argument; the image carries it as the `org.opencontainers.image.revision` label and as the `RELEASE` variable the API reads (Sentry's release, task 25).
   - **Only main's deploy writes images, and Promote checks that.** Only `deploy-staging.yml`, running on `main`, has permission to push packages. It never overwrites a SHA's tag that already exists, and it records a signed build attestation (`actions/attest-build-provenance`) for each digest. Promote deploys a digest only after `gh attestation verify` confirms it was built by that workflow from `main`.
   - **One deploy at a time.** `deploy-staging.yml` runs in one concurrency group (queued, never cancelled). A run started by a merge deploys only if its SHA is still main's newest commit; otherwise it builds and records the image and leaves the deploy to the newer run. A run started by hand with a SHA (a rollback) skips that check.
+  - **Migrations stay safe for the code still running.** A deploy applies its migrations while the previous image still serves, and a skipped merge, or a Promote that jumps several merges, means that previous image can be more than one commit behind. So a migration only adds (tables, nullable or defaulted columns); removing or changing something the API uses ships only after production runs code that no longer uses it ("expand, then contract"). Squawk (F1) checks the risky cases.
   - **The package is public** (the repo is public and the image holds no secrets), so Railway pulls it without a token: setup step G3, after the first image exists. To confirm in task 21: Railway's call for pointing a service at an image digest.
 - **The Railway service.** Each service's source is that Docker image, not the repo. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
   - pre-deploy command `prisma migrate deploy`, so a failed migration stops the deploy and the old version keeps serving;
@@ -151,7 +152,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 - **Rollbacks (exit 4).**
   - **API, production:** the Promote run with the previous SHA.
   - **API, staging:** `deploy-staging.yml` run by hand with a SHA redeploys that SHA's existing image (no rebuild), so staging goes back without touching production. (From CodeRabbit's review.)
-  - Both work because migrations stay backward compatible for one release.
+  - Both work because of the expand-then-contract rule above: nothing the previous release uses is removed or changed while it can still run.
   - **App:** in App Store Connect, expire the bad build, then install the previous build from TestFlight's Previous Builds.
   - Both are rehearsed once and written as numbered steps.
 
