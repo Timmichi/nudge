@@ -23,6 +23,9 @@ packages:
   Supabase:
     url: https://github.com/supabase/supabase-swift
     exactVersion: 2.55.8
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    exactVersion: 9.36.0
 configs:
   Debug: debug
   Staging: release
@@ -50,6 +53,8 @@ targets:
       - package: OpenAPIURLSession
       - package: Supabase
         product: Auth
+      - package: Sentry
+        product: Sentry
     entitlements:
       path: Sources/Nudge.entitlements
       properties:
@@ -67,12 +72,17 @@ targets:
         NudgeAPIBaseURL: $(API_BASE_URL)
         NudgeSupabaseURL: $(SUPABASE_URL)
         NudgeSupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)
+        NudgeSentryDSN: $(SENTRY_DSN)
+        NudgeSentryEnvironment: $(SENTRY_ENVIRONMENT)
+        NudgeRelease: $(NUDGE_RELEASE)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
-        # Empty except in scripts/ios-archive.sh's control build, which passes DEBUG here to prove its search for the
-        # test sign-in works on an optimised build before every upload. Only this app reads it; packages keep theirs.
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(NUDGE_EXTRA_CONDITIONS)
+        # NUDGE_CONFIG_CONDITIONS comes from each configuration's .xcconfig (NUDGE_TEST_ERROR_BUTTON in Debug and Staging).
+        # NUDGE_EXTRA_CONDITIONS is empty except in scripts/ios-archive.sh's control build, which passes DEBUG here to
+        # prove its search for the test sign-in works on an optimised build before every upload. Only this app reads
+        # either; packages keep their own conditions.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(NUDGE_CONFIG_CONDITIONS) $(NUDGE_EXTRA_CONDITIONS)
         # Empty except when scripts/ios-archive.sh signs a TestFlight build manually: the App Store profile's name.
         # Only this app reads it, since package targets (resource bundles) can't take a provisioning profile.
         PROVISIONING_PROFILE_SPECIFIER: $(NUDGE_PROVISIONING_PROFILE)

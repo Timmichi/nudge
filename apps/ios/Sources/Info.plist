@@ -27,6 +27,12 @@
 	</dict>
 	<key>NudgeAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
+	<key>NudgeRelease</key>
+	<string>$(NUDGE_RELEASE)</string>
+	<key>NudgeSentryDSN</key>
+	<string>$(SENTRY_DSN)</string>
+	<key>NudgeSentryEnvironment</key>
+	<string>$(SENTRY_ENVIRONMENT)</string>
 	<key>NudgeSupabasePublishableKey</key>
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>NudgeSupabaseURL</key>
