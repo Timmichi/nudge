@@ -285,16 +285,19 @@ jobs:
         run: |
           scripts/check-live.sh "$STAGING_URL" "$SHA"
           echo "Staging runs $SHA ($IMAGE@$DIGEST)." >> "$GITHUB_STEP_SUMMARY"
-      # The record follows Railway's result, as the deploy script reports it, unless the outside check then fails:
-      # staging doesn't answer with this commit, so the record says failure (Promote's default reads the latest
-      # successful record, plan.md "The outside check"). When the result is uncertain, the record stays unfinished,
-      # so older commits stop deploying automatically until someone checks Railway (the "What to deploy" step).
+      # The record follows Railway's result, as the deploy script reports it, except that a deploy Railway calls
+      # done counts as done only once the outside check passes: if it fails, staging doesn't answer with this commit
+      # and the record says failure; if it was cancelled, nothing is known, so the record stays unfinished (Promote's
+      # default reads the latest successful record, plan.md "The outside check"). An unfinished record stops older
+      # commits deploying automatically until someone checks Railway (the "What to deploy" step).
       - name: Finish the staging deployment record
         if: always() && steps.record.outputs.id != ''
         env:
           ID: ${{ steps.record.outputs.id }}
           OUTCOME: ${{ steps.deploy.outcome }}
-          RESULT: ${{ steps.live.outcome == 'failure' && 'failed' || steps.deploy.outputs.result }}
+          RESULT: >-
+            ${{ steps.deploy.outputs.result != 'deployed' && steps.deploy.outputs.result
+            || (steps.live.outcome == 'success' && 'deployed' || (steps.live.outcome == 'failure' && 'failed' || 'uncertain')) }}
           GH_TOKEN: ${{ github.token }}
         run: scripts/deployment-record.sh finish staging "$ID" "$OUTCOME" "$RESULT" "$STAGING_URL"
 
