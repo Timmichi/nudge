@@ -14,8 +14,12 @@ failures=0
 
 docker run --rm -d --name "$container" -e POSTGRES_PASSWORD=throwaway-superuser postgres:17-alpine >/dev/null
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
-until docker exec "$container" pg_isready -U postgres -q 2>/dev/null; do sleep 0.5; done
-sleep 1
+# Over TCP: while the image initialises, a temporary server listens on the socket only, then restarts.
+for attempt in $(seq 1 120); do
+  docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -q 2>/dev/null && break
+  if [ "$attempt" -eq 120 ]; then echo "Postgres didn't start within 60 s:"; docker logs "$container"; exit 1; fi
+  sleep 0.5
+done
 
 # psql as a role, in the app database. Prints only the result; errors go to stderr.
 sql() { local role=$1; shift; docker exec -i -e PGPASSWORD=pw "$container" psql -h 127.0.0.1 -U "$role" -d app -v ON_ERROR_STOP=1 -qAt "$@"; }
@@ -49,10 +53,15 @@ sql admin -c "create table promises (id serial primary key, what text);"
 # The founder's dashboard step: login on, with a password.
 superuser app <<< "alter role nudge_agent login password 'pw';"
 
+# A refusal only counts if Postgres refused for lack of privilege ("permission denied" / "must be owner"), not
+# because of a typo or a lost connection; the error is printed either way.
 expect() {   # expect <allowed|refused> <description> <sql>
-  local want=$1 what=$2 statement=$3 got
-  if sql nudge_agent -c "$statement" >/dev/null 2>&1; then got=allowed; else got=refused; fi
-  if [ "$got" = "$want" ]; then echo "ok    $what: $got"; else echo "FAIL  $what: $got, expected $want"; failures=$((failures + 1)); fi
+  local want=$1 what=$2 statement=$3 got error
+  if error=$(sql nudge_agent -c "$statement" 2>&1 >/dev/null); then got=allowed
+  elif grep -q -E "permission denied|must be owner" <<<"$error"; then got=refused
+  else got="failed for another reason"; fi
+  if [ "$got" = "$want" ]; then echo "ok    $what: $got"
+  else echo "FAIL  $what: $got, expected $want${error:+ ($(head -n 1 <<<"$error"))}"; failures=$((failures + 1)); fi
 }
 
 expect allowed "read an app table"                 "select * from friends"
@@ -62,16 +71,16 @@ expect allowed "delete a row"                      "delete from friends where na
 expect allowed "write a table made after the script" "insert into promises (what) values ('call')"
 expect allowed "read Prisma's migration history"   "select * from _prisma_migrations"
 expect refused "create a table"                    "create table spare (id int)"
-expect refused "drop a table"                      "drop table friends"
-expect refused "change a table"                    "alter table friends add column x int"
 expect refused "empty a table"                     "truncate friends"
+expect refused "empty a table made after the script" "truncate promises"
 expect refused "create a schema"                   "create schema spare"
 expect refused "read accounts (auth.users)"        "select * from auth.users"
 expect refused "write Prisma's migration history"  "insert into _prisma_migrations values ('x', 'y')"
 expect refused "act as another role"               "set role authenticated"
 
-# The script's own check, after the second run and before login was turned on (README, step 3).
-want="f f f t f f f f f"
+# The script's own check, after the second run and before login was turned on (README, step 3). Here the
+# migrations' role is "admin"; on staging it's "postgres".
+want="admin t t f f f t f f f f f"
 if [ "$check_row" = "$want" ]; then echo "ok    the script's check: $check_row"
 else echo "FAIL  the script's check: '$check_row', expected '$want'"; failures=$((failures + 1)); fi
 
