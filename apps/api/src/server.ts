@@ -2,8 +2,13 @@ import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
 import { testSignInAllowed } from "./modules/auth/verify.js";
+import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
+import { flushSentry, initSentry } from "./sentry.js";
+
+// First, so Sentry's Fastify integration hooks into the app created below.
+const sentry = initSentry(process.env);
 
 function required(name: string, example: string): string {
   const value = process.env[name];
@@ -28,6 +33,7 @@ const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
+    stagedErrorRoute: stagedErrorRouteAllowed(process.env),
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
@@ -43,14 +49,24 @@ pool.on("error", (error) => {
   app.log.warn({ err: error }, "database connection dropped");
 });
 app.addHook("onClose", async () => {
-  await queue.jobs?.stop();
-  await pool.end();
+  try {
+    await queue.jobs?.stop();
+    await pool.end();
+  } finally {
+    // Even if closing failed: the errors still queued are often the ones that explain it.
+    await flushSentry();
+  }
 });
 
 // Start the job queue before taking traffic; if it can't start, the process exits and the deploy fails.
 queue.jobs = await startJobs(databaseUrl, (error) => {
   app.log.error({ err: error }, "job queue error");
 });
+if (sentry.on) {
+  app.log.info({ environment: sentry.environment, release: sentry.release }, "Sentry is on");
+} else {
+  app.log.warn(`Sentry is off: ${sentry.reason}. Errors are only logged here.`);
+}
 if (allowTestUsers) {
   app.log.warn("Test users are allowed (ALLOW_TEST_SIGN_IN=true, APP_ENV=local). This must only happen on a Mac.");
 } else if (process.env.ALLOW_TEST_SIGN_IN !== undefined) {
