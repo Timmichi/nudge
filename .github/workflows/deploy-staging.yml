@@ -10,17 +10,19 @@ name: Deploy staging
 # Staging, checks it and uploads it to TestFlight, after the staging API it calls, as plan.md orders them.
 on:
   workflow_call:
-    # CI passes each by name from the staging environment (ci.yml, publish-image). Required, because GitHub turns a
-    # secret the caller didn't pass into an empty string without an error. A run by hand reads them from the
-    # environment directly.
+    # The secrets the api and app jobs read. When CI calls this workflow, a job gets an environment secret only if
+    # the caller passes its name (ci.yml, publish-image): GitHub turns an unpassed one into an empty string without
+    # an error. The job then reads the value from the staging environment it names. A run by hand isn't a call, so
+    # it reads them from the environment directly. Not "required": that would let one missing TestFlight secret
+    # block the image build too. Each job's script stops on an empty value instead, naming it.
     secrets:
-      RAILWAY_TOKEN: { required: true }
-      DIST_CERT_P12: { required: true }
-      DIST_CERT_PASSWORD: { required: true }
-      PROFILE_STAGING: { required: true }
-      ASC_KEY_ID: { required: true }
-      ASC_ISSUER_ID: { required: true }
-      ASC_KEY_P8: { required: true }
+      RAILWAY_TOKEN: { required: false }
+      DIST_CERT_P12: { required: false }
+      DIST_CERT_PASSWORD: { required: false }
+      PROFILE_STAGING: { required: false }
+      ASC_KEY_ID: { required: false }
+      ASC_ISSUER_ID: { required: false }
+      ASC_KEY_P8: { required: false }
     outputs:
       digest:
         description: The API image's digest for this commit.
