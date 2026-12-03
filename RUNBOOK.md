@@ -112,7 +112,9 @@ instead: ship a corrected server through Promote (plan.md, "Backups and rollback
 **Pick versions from #58 on.** Versions from before #58 (commit `51c7470`) don't report their version number, so the
 check at the end of a deploy fails on them even though the server starts. Every version below is from after #58.
 
-**Don't merge anything until you've finished.** A merge redeploys staging and changes what Promote picks.
+**Don't merge anything until you've finished.** A merge redeploys staging and changes what Promote picks. Before
+step 1, open **github.com/Timmichi/nudge/actions** and wait until no **CI**, **Deploy staging** or **Promote** run is
+queued or in progress: a deploy already on its way would replace the version you're rehearsing with.
 
 ### What you need
 
@@ -123,10 +125,15 @@ check at the end of a deploy fails on them even though the server starts. Every 
 
 ### Part 1: staging (about 10 minutes)
 
-1. **Note what staging runs now and before.** Open **github.com/Timmichi/nudge/deployments/staging**. The top green
-   row is what staging runs now (call it NOW). Going down, the first green row with a different PR number is the
-   version before (call it BEFORE). Note both PR numbers (for example "#64" and "#62"). Skip red rows (they never went
-   live) and rows repeating NOW's PR number (a redeploy of the same version).
+This part rehearses the server. Nudge Staging on your phone stays on its current build; the app half is rehearsed in
+Part 2, where each Promote has its own build.
+
+1. **Note what staging runs now and before.** Open **https://api-production-e2b2c688.up.railway.app/health**: its
+   `"commit"` is what staging runs now (call it NOW). Then open **github.com/Timmichi/nudge/deployments/staging** and
+   find NOW's row (its commit box starts with the same characters). Going down from it, the first row with a check
+   mark and a different PR number is the version before (call it BEFORE). Note both PR numbers (for example "#64" and
+   "#62"). Skip rows with a red cross (that deploy failed) and rows repeating NOW's PR number (a redeploy of the same
+   version).
 2. **Copy BEFORE's commit ID.** On **github.com/Timmichi/nudge/commits/main**, find "Merge pull request #…" with
    BEFORE's PR number and click its copy icon.
 3. **Put staging back to BEFORE.** Open **github.com/Timmichi/nudge/actions/workflows/deploy-staging.yml** → **Run
@@ -161,7 +168,9 @@ back to yet. First it moves forward to what staging runs (A), then back to `fc14
 3. Job **api**'s step **Production answers from outside, with this commit** ends with `… runs fc14cca…`. You can
    also open **https://api-production-f26a8de7.up.railway.app/health**: `"commit"` starts with `fc14cca`.
 4. **The app back too.** On your iPhone, **TestFlight → Nudge → Previous Builds** (or **Builds**) → **1.1** →
-   **Install**. Open Nudge: it's the older version, signed in, showing your id from production.
+   **Install**. Open Nudge: it's the older version, signed in, showing your id from production. (TestFlight builds
+   expire 90 days after upload. If 1.1 is missing or marked expired, run B again and approve the app request this
+   time: Promote then builds `fc14cca`'s app again.)
 
 **C. Forward again (about 10 minutes).**
 1. Same as A1 (commit box empty, so it's staging's version again).
@@ -173,7 +182,8 @@ back to yet. First it moves forward to what staging runs (A), then back to `fc14
 ### In a real emergency
 
 - **The server:** Part 1 (staging) or B (production), with the last good version. On production, also approve the
-  app request unless that version's build is already in TestFlight.
+  app request unless that version's build is already in TestFlight and not expired (TestFlight builds expire 90 days
+  after upload; Promote can always build that version's app again).
 - **The app:** in **App Store Connect → Nudge → TestFlight**, open the bad build and choose **Expire Build**, so no
   tester can open it any more. Testers then install the previous build from **Previous Builds**. (The rehearsal
   doesn't expire anything: an expired build can't be installed again.)
