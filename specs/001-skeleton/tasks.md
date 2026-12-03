@@ -74,14 +74,17 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 - [x] **20. The API's Dockerfile.**
   - Shows: `docker build` and `docker run` against `nudge_test` answer `/health/ready` with 200.
-- [ ] **21. Every merge deploys the API to staging** (`deploy-staging.yml`). The Railway service settings are written in `RUNBOOK.md`.
-  - Shows: after a merge, staging's `/health/ready` answers 200 and `/v1/me` answers 401 with no token.
-  - Waits on: S1, R1, G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must ship before any deploy).
+- [ ] **21. Every merge builds the API image once** (`deploy-staging.yml`, its `image` job). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, with a signed build attestation.
+  - Shows: after a merge, the image for that SHA is in the registry and its attestation verifies. **F** then makes the package public (G3).
+  - Waits on: G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must be in the image before anything deploys).
+- [ ] **21b. Every merge deploys that image to staging** (the `api` job). The Railway service settings are written in `RUNBOOK.md`.
+  - Shows: staging runs that SHA's digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token. A manual run with an older SHA redeploys its image.
+  - Waits on: S1, R1, G3.
 - [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
   - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id.
   - Waits on: A1, A2, G2.
-- [ ] **23. Promote deploys the API to production** (`promote.yml`). The production project ref goes into the hook.
-  - Shows: the run waits for your approval, then production's `/health/ready` answers 200. The hook refuses a command naming the production ref.
+- [ ] **23. Promote deploys the API to production** (`promote.yml`): the image staging ran for that SHA, by digest, never rebuilt. The production project ref goes into the hook.
+  - Shows: the run waits for your approval, then production runs the same digest as staging (both in the run log) and `/health/ready` answers 200. The hook refuses a command naming the production ref.
   - Waits on: S2, R2, G2.
 - [ ] **24. Promote uploads the real app.**
   - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production.
@@ -106,7 +109,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Waits on: B1, S2.
 - [ ] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
   - Shows: exit 3. Staging's `/health/ready` answers 200 on restored data, and the date is written in the runbook.
-- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml`. The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
+- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml` with that SHA (it redeploys the existing image, no rebuild). The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
   - Shows: exit 4. Production runs the older SHA, then the newer one again, and your phone runs the older build.
 
 ## 9. Retire the old app (after task 24)
@@ -138,11 +141,12 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | G2 | GitHub: environments `staging` and `production`, with you as `production`'s required reviewer | 21 to 24 |
 | A1 | Apple: Sign in with Apple and push on the App IDs `so.trynudge.app` and `so.trynudge.app.staging`; the App Store Connect record "Nudge Staging"; an APNs key, stored for F10. (Done 2026-12-02. The old app was never uploaded, so it has no record; Nudge's record is made in task 24.) | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
-| S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
+| S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21b |
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
-| R1 | Railway staging project (separate from the old app's), its variables, and a project token in GitHub `staging` | 21 |
-| R2 | Railway production project, its variables, and a project token in GitHub `production` | 23 |
+| R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21b |
+| R2 | Railway production project with its service's source set to a Docker image, its variables, and a project token in GitHub `production` | 23 |
+| G3 | GitHub: make the `nudge-api` package public (Package settings → Change visibility), once task 21 has published the first image | 21b, 23 |
 | E1 | Sentry: an iOS and a backend project; DSNs into Railway and GitHub variables; an auth token into both GitHub environments | 25, 26 |
 | B1 | Backups: a new private R2 bucket in your Cloudflare account, with a key for that bucket only; your `age` public key, in Railway production | 28 |
 

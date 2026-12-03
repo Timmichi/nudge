@@ -112,12 +112,18 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | App | Nudge Staging | Nudge |
 | Updates when | every merge to `main` | the founder approves the Promote run |
 
-- **The Railway service.** `apps/api/Dockerfile` (Node 22) builds the API. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
+- **Build once, ship the same image (decided 2026-12-02).** CI builds the API image from `apps/api/Dockerfile` once per merge, pushes it to GitHub's container registry as `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, and deploys by the image's digest (its fingerprint). Staging and production run the byte-for-byte same image; Railway never builds.
+  - **The image knows its commit.** CI passes the SHA as a build argument; the image carries it as the `org.opencontainers.image.revision` label and as the `RELEASE` variable the API reads (Sentry's release, task 25).
+  - **Only main's deploy writes images, and Promote checks that.** Only `deploy-staging.yml`, running on `main`, has permission to push packages. It never overwrites a SHA's tag that already exists, and it records a signed build attestation (`actions/attest-build-provenance`) for each digest. Promote deploys a digest only after `gh attestation verify` confirms it was built by that workflow from `main`.
+  - **One deploy at a time.** `deploy-staging.yml` runs in one concurrency group (queued, never cancelled). A run started by a merge deploys only if its SHA is still main's newest commit; otherwise it builds and records the image and leaves the deploy to the newer run. A run started by hand with a SHA (a rollback) skips that check.
+  - **Migrations stay safe for the code still running.** A deploy applies its migrations while the previous image still serves, and a skipped merge, or a Promote that jumps several merges, means that previous image can be more than one commit behind. So a migration only adds (tables, nullable or defaulted columns). Removing or changing something ships only when no code that might run still uses it: not production's current release, not the release a rollback would go back to, and not the image staging runs ("expand, then contract"). In practice a removal ships at least two releases after the last code that used it, and never while staging is rolled back. This also covers a deploy whose migration succeeds but whose new code fails its readiness check: the previous release keeps serving, and rolling back past it still finds what it needs. Squawk (F1) checks the risky cases.
+  - **The package is public** (the repo is public and the image holds no secrets), so Railway pulls it without a token: setup step G3, after the first image exists. To confirm in task 21: Railway's call for pointing a service at an image digest.
+- **The Railway service.** Each service's source is that Docker image, not the repo. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
   - pre-deploy command `prisma migrate deploy`, so a failed migration stops the deploy and the old version keeps serving;
   - health check path `/health/ready`;
   - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway. `ALLOW_TEST_SIGN_IN` is never set on Railway.
-- **`deploy-staging.yml`** runs on push to `main` after CI. It deploys the API with `railway up` using staging's project token, waits for `/health/ready`, then uploads Nudge Staging.
-- **`promote.yml`** is a manual run that takes a commit SHA, which defaults to what staging runs now. It waits for the founder's approval on the `production` environment, deploys that SHA's API to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with an older SHA.
+- **`deploy-staging.yml`** runs on push to `main` after CI, in three jobs: `image` builds, pushes and attests the API image; `api` (GitHub environment `staging`) deploys that digest to staging using staging's project token and waits for `/health/ready`; `app` uploads Nudge Staging. A failed TestFlight upload therefore never hides a successful API deploy. Run by hand with a SHA, it builds nothing: it deploys the image already recorded for that SHA (staging's rollback).
+- **`promote.yml`** is a manual run that takes a commit SHA, which defaults to the SHA of staging's latest successful `api` deploy (GitHub's deployment record for the `staging` environment: what staging runs now). It refuses a SHA whose image never deployed successfully to staging. It looks up the image digest built for that SHA (it never rebuilds), verifies its attestation, waits for the founder's approval on the `production` environment, deploys that digest to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with the previous release's SHA. Rollback is supported one release back, because migrations stay backward compatible for one release; going further back first needs a check that no migration since then dropped or changed something the older code uses.
 
 ## TestFlight
 
@@ -145,8 +151,8 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
   - From phase 2 it would copy real friends' data into staging, which the agent's user can read. So I propose later rehearsals restore into a scratch Supabase project that's deleted afterwards.
 - **Rollbacks (exit 4).**
   - **API, production:** the Promote run with the previous SHA.
-  - **API, staging:** `deploy-staging.yml` also runs by hand with a SHA, so staging goes back without touching production. (From CodeRabbit's review.)
-  - Both work because migrations stay backward compatible for one release.
+  - **API, staging:** `deploy-staging.yml` run by hand with a SHA redeploys that SHA's existing image (no rebuild), so staging goes back without touching production. (From CodeRabbit's review.)
+  - Both work because of the expand-then-contract rule above: nothing the serving release, its rollback target, or staging's image uses is removed or changed, including after a deploy whose migration succeeded but whose code failed.
   - **App:** in App Store Connect, expire the bad build, then install the previous build from TestFlight's Previous Builds.
   - Both are rehearsed once and written as numbered steps.
 
