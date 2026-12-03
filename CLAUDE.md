@@ -49,7 +49,7 @@ Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, 
 
 ## Run and test
 
-First time on a Mac: `pnpm install`, Docker Desktop running, then `cd apps/ios && xcodegen generate` (again after any change to `project.yml`).
+First time on a Mac: `pnpm install`, Docker Desktop running, then `(cd apps/ios && xcodegen generate)` (again after any change to `project.yml`). Commands below run from the repo root.
 
 - Run the API: `pnpm dev`. It starts the local Postgres, makes and migrates its own database `nudge_local` (tests use `nudge_test`), allows the test sign-in, reloads on save, and points Debug builds at this Mac by name. Ctrl-C stops the API; `pnpm --filter @nudge/api db:down` stops the database.
 - Run the iOS app: open `apps/ios/Nudge.xcodeproj`, pick a scheme, press Run.
