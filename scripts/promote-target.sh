@@ -17,24 +17,17 @@ fail() {
 
 [ -z "$wanted" ] || [[ $wanted =~ ^[0-9a-f]{40}$ ]] || fail "'$wanted' isn't a full 40-character commit SHA."
 
-# Every staging record, newest first, as "id sha digest". Read into a variable first, so a failed lookup stops here
-# instead of looking like "no deployments yet".
+# Every staging record, newest first (by id: created_at has one-second resolution), as "id sha digest". Read into a
+# variable first, so a failed lookup stops here instead of looking like "no deployments yet".
 records=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100")
-records=$(jq -r 'add // [] | sort_by(.created_at) | reverse | .[]
+records=$(jq -r 'add // [] | sort_by(.id) | reverse | .[]
   | "\(.id) \(.sha) \(.payload | if type == "string" then (fromjson? // {}) else . end | .digest // "-")"' <<<"$records")
-
-states_of() { # every state a record has had, newest first, one per line
-  local statuses
-  # `|| return`: set -e doesn't reach inside the caller's $(...), and a failed lookup must not read as "no states".
-  statuses=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments/$1/statuses") || return
-  jq -r 'add // [] | sort_by(.created_at) | reverse | .[].state' <<<"$statuses"
-}
 
 sha="" digest=""
 while read -r id record_sha record_digest; do
   [ -n "$id" ] || break # no records at all
   [ -z "$wanted" ] || [ "$record_sha" = "$wanted" ] || continue # a rollback looks only at that commit's records
-  states=$(states_of "$id")
+  states=$("$(dirname "$0")/deployment-states.sh" "$id") # newest first; a failed lookup stops here (set -e)
   if [ -z "$wanted" ]; then
     case $(head -n 1 <<<"$states") in
       success) sha=$record_sha digest=$record_digest; break ;;

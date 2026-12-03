@@ -218,11 +218,12 @@ jobs:
             # Every page, newest first. Read into a variable first, so a failed lookup stops the step instead of
             # looking like "no deployments yet".
             records=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100" |
-              jq -r 'add // [] | sort_by(.created_at) | reverse | .[] | "\(.id) \(.sha)"')
+              jq -r 'add // [] | sort_by(.id) | reverse | .[] | "\(.id) \(.sha)"')
             deployed=""
             while read -r id deployment_sha; do
               [ -n "$id" ] || break # no deployments yet
-              state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'max_by(.created_at) | .state // ""')
+              states=$(scripts/deployment-states.sh "$id") # newest first, by id (a fast failure shares its second)
+              state=${states%%$'\n'*}
               case $state in
                 success) deployed=$deployment_sha; break ;;
                 failure | error | inactive) ;; # ended without replacing what staging ran

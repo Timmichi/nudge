@@ -40,12 +40,16 @@ records() {
   done
   echo "${out%,}]" >"$work/deployments.json"
 }
-# states <id> <state>...: a record's statuses, oldest first.
+# states <id> <state>...: a record's statuses, given oldest first. Like GitHub, the stand-in answers newest first, and
+# all in the same second, so only the status ids order them.
 states() {
-  local id=$1 i=0 s out="[["
+  local id=$1 i=0 s list=""
   shift
-  for s in "$@"; do out+="{\"state\":\"$s\",\"created_at\":\"2026-12-0${i}T00:00:00Z\"},"; i=$((i + 1)); done
-  echo "${out%,}]]" >"$work/statuses-$id.json"
+  for s in "$@"; do
+    list="{\"id\":$((id * 10 + i)),\"state\":\"$s\",\"created_at\":\"2026-12-03T00:00:00Z\"}${list:+,}$list"
+    i=$((i + 1))
+  done
+  echo "[[$list]]" >"$work/statuses-$id.json"
 }
 
 failures=0
