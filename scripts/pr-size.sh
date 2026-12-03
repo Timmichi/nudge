@@ -9,7 +9,7 @@ limit=400
 # Generated files are left out by git itself (pathspecs), so unusual filenames can't slip past a text match.
 lines=$(git diff --numstat "$base...HEAD" -- . \
     ':(exclude)apps/ios/Generated' ':(exclude)apps/api/openapi.json' ':(exclude)apps/api/prisma/migrations' \
-    ':(exclude)pnpm-lock.yaml' ':(glob,exclude)tools/*/Package.resolved' \
+    ':(exclude)pnpm-lock.yaml' ':(glob,exclude)tools/*/Package.resolved' ':(exclude)apps/ios/Package.resolved' \
   | awk -F'\t' '$1 != "-" { total += $1 + $2 } END { print total + 0 }')
 
 summary="Hand-written lines changed: $lines (limit $limit; generated code, migrations and lockfiles not counted)."

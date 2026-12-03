@@ -6,6 +6,13 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  # Every package version, including the ones under the packages below, is pinned in apps/ios/Package.resolved.
+  # The generated project is not committed, so each generate copies the pins into the place Xcode reads them.
+  # Don't use `xcodegen generate --use-cache`: with an unchanged project.yml it skips this copy.
+  postGenCommand: >-
+    [ ! -f Package.resolved ] || {
+    mkdir -p Nudge.xcodeproj/project.xcworkspace/xcshareddata/swiftpm &&
+    cp Package.resolved Nudge.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; }
 packages:
   OpenAPIRuntime:
     url: https://github.com/apple/swift-openapi-runtime
