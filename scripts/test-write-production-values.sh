@@ -49,7 +49,8 @@ fi
 expect fail "a missing API address stops it" PRODUCTION_URL=
 expect fail "a plain-http API address stops it" PRODUCTION_URL=http://api.example.up.railway.app
 expect fail "an API address with a path stops it" PRODUCTION_URL=https://api.example.up.railway.app/v1
-expect pass "an API address with a port is fine (the same rule as the api job)" PRODUCTION_URL=https://api.example.com:8443
+expect pass "an API address with a port is fine" PRODUCTION_URL=https://api.example.com:8443
+expect fail "an API address with a port but no host name stops it" PRODUCTION_URL=https://:8443
 expect fail "a missing Supabase address stops it" SUPABASE_URL=
 expect fail "a secret Supabase key stops it" SUPABASE_PUBLISHABLE_KEY=sb_secret_abc
 expect fail "a missing Supabase key stops it" SUPABASE_PUBLISHABLE_KEY=

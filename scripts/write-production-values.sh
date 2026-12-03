@@ -19,7 +19,7 @@ fail() {
 
 out=${1:?usage: write-production-values.sh <output file>}
 host='[A-Za-z0-9.-]+'
-[[ ${PRODUCTION_URL:-} =~ ^https://[^/]+$ ]] ||
+[[ ${PRODUCTION_URL:-} =~ ^https://$host(:[0-9]+)?$ ]] ||
   fail "PRODUCTION_URL must be the API's https address with no path, not '${PRODUCTION_URL:-}'."
 [[ ${SUPABASE_URL:-} =~ ^https://$host$ ]] ||
   fail "SUPABASE_URL must be production's Supabase https address with no path, not '${SUPABASE_URL:-}'."

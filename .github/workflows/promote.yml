@@ -57,9 +57,10 @@ jobs:
     needs: target
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # One production deploy at a time; every waiting run is kept, in order (GitHub's default would cancel one).
+    # One production deploy at a time; every waiting run is kept, in order (GitHub's default would cancel one). The
+    # app job takes the same queue, so production can't change between its check and its upload.
     concurrency:
-      group: promote-production-api
+      group: promote-production
       queue: max
       cancel-in-progress: false
     # The founder approves here. Required reviewers still apply with `deployment: false` (GitHub's docs, "Using
@@ -139,9 +140,10 @@ jobs:
     needs: [target, api]
     runs-on: xcode-27
     timeout-minutes: 60
-    # One upload at a time, in the order the runs started; an upload is never cancelled halfway.
+    # The api job's queue: no production deploy can run between "is this still what production runs?" and the
+    # upload. An upload is never cancelled halfway.
     concurrency:
-      group: testflight-production
+      group: promote-production
       queue: max
       cancel-in-progress: false
     environment:
