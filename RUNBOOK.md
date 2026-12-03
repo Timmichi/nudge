@@ -48,9 +48,9 @@ restore.
    (as `prod-ca-2021.crt` or similar). It's public, not a secret.
 4. **Copy staging's database address.** In Railway: **nudge-staging → api → Variables → `DATABASE_URL`** → the eye icon,
    then copy it. It's the Supabase **session pooler** address (`…pooler.supabase.com:5432/postgres`).
-5. **Stop staging's server**, so nothing uses the database while it's replaced. First, on GitHub, **Actions → Deploy
-   staging**: if a run is queued or in progress, wait until it has finished, or it could start staging again in the
-   middle of the restore. Then, in Railway, **nudge-staging → api →
+5. **Stop staging's server**, so nothing uses the database while it's replaced. First, on GitHub, **Actions**: if a
+   **CI** or **Deploy staging** run on `main` is queued or in progress, wait until it has finished (a CI run on `main`
+   ends by deploying staging), or it could start staging again in the middle of the restore. Then, in Railway, **nudge-staging → api →
    Deployments**, the active deployment's **⋮** menu → **Remove**. Staging is offline until step 7 starts it again.
 6. **Run the restore** in Terminal (not inside Claude: it asks you questions). Type the first two lines, then a
    space, then drag the backup file from Downloads into the Terminal window, a space, then the certificate file
