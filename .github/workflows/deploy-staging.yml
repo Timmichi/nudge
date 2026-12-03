@@ -1,9 +1,10 @@
 name: Deploy staging
 
 # Spec 001, plan.md "Build once, ship the same image" and "deploy-staging.yml". CI's last job calls this once
-# every check has passed on a push to main, so it runs on exactly the merged commit (github.sha). The `image`
-# job builds the API image once for that commit, pushes it to ghcr.io/timmichi/nudge-api tagged with the commit
-# SHA, and signs a build attestation. Staging and production later run that exact image by digest.
+# CI's checks have passed on a push to main, so it runs on exactly the merged commit (github.sha). The `image`
+# job scans for secrets, builds the API image once for that commit, pushes it to ghcr.io/timmichi/nudge-api,
+# signs a build attestation, and only then tags it with the commit SHA. Staging and production later run that
+# exact image by digest.
 # Task 21b adds the `api` job (deploy the digest to staging); task 22 adds the `app` job (upload Nudge Staging).
 on:
   workflow_call:
@@ -38,7 +39,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the secret scan reads the whole history, as secrets.yml does
           persist-credentials: false
+      # secrets.yml is its own workflow, so CI can't wait for it: the same scan runs here, before anything is
+      # built, so a leaked key is never baked into a published image.
+      - name: Install gitleaks
+        run: |
+          scripts/install-gitleaks.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: No secrets in the repository
+        run: gitleaks git --redact --no-banner --log-opts="--all --full-history --diff-merges=separate" .
       - name: Log in to GitHub's container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -48,7 +58,8 @@ jobs:
       - name: Is this commit's image already published? (A tag is never overwritten.)
         id: existing
         run: |
-          if out=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest}}' 2>&1); then
+          err="$RUNNER_TEMP/inspect.err"
+          if out=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest}}' 2>"$err"); then
             digest=$(jq -r .digest <<<"$out")
             [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Unexpected digest for $IMAGE:$GITHUB_SHA: $digest"; exit 1; }
             echo "Already published: $IMAGE:$GITHUB_SHA ($digest). Not rebuilding."
@@ -56,27 +67,30 @@ jobs:
           # Only the registry's own "missing" answers mean "not published yet": the tag isn't there, or, before
           # the package's first image, GHCR refuses to look (403/denied). A refusal can't lead to an overwrite,
           # because a token that can't read the package can't push to it either. Anything else stops the job.
-          elif grep -q -E "^ERROR: .*:$GITHUB_SHA: not found$|: 403 Forbidden$|^ERROR: .*denied" <<<"$out"; then
+          elif grep -q -E "^ERROR: .*:$GITHUB_SHA: not found$|: 403 Forbidden$|^ERROR: .*denied" "$err"; then
             echo "Not published yet: building $IMAGE:$GITHUB_SHA."
           else
-            echo "::error::Couldn't check the registry for $IMAGE:$GITHUB_SHA: $out"
+            echo "::error::Couldn't check the registry for $IMAGE:$GITHUB_SHA: $(cat "$err")"
             exit 1
           fi
-      - name: An existing image is reused only if this workflow built it on main
+      - name: An existing image is reused only if this workflow built it on main, from this commit
         if: steps.existing.outputs.digest != ''
         env:
           DIGEST: ${{ steps.existing.outputs.digest }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
-            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-staging.yml" --source-ref refs/heads/main; then
-            echo "::error::$IMAGE:$GITHUB_SHA exists but has no build attestation from this workflow on main. It wasn't built here, or a run stopped before signing it: a person needs to look before it's replaced or used."
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-staging.yml" \
+            --source-ref refs/heads/main --source-digest "$GITHUB_SHA"; then
+            echo "::error::$IMAGE:$GITHUB_SHA has no build attestation from this workflow on main for commit $GITHUB_SHA. A person needs to look before it's replaced or used."
             exit 1
           fi
       - name: Set up Docker Buildx
         if: steps.existing.outputs.digest == ''
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Build and push the image
+      # Pushed by digest only, with no tag yet: the SHA tag is added after the signature, so a failed signature
+      # never leaves a tag that later runs would refuse to reuse.
+      - name: Build and push the image (by digest)
         id: build
         if: steps.existing.outputs.digest == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -85,8 +99,7 @@ jobs:
           file: apps/api/Dockerfile
           platforms: linux/amd64
           build-args: GIT_SHA=${{ github.sha }}
-          tags: ${{ env.IMAGE }}:${{ github.sha }}
-          push: true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           # One plain image, so its digest is the image itself. GitHub's signed attestation below is the
           # provenance record.
           provenance: false
@@ -100,6 +113,15 @@ jobs:
           push-to-registry: true
           # Storage records exist only for organisation-owned repositories; this one is personal.
           create-storage-record: false
+      - name: Tag the signed image with its commit
+        if: steps.existing.outputs.digest == ''
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          # --prefer-index=false copies the image's manifest as it is, so the tag points at the same digest.
+          docker buildx imagetools create --prefer-index=false -t "$IMAGE:$GITHUB_SHA" "$IMAGE@$DIGEST"
+          tagged=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest}}' | jq -r .digest)
+          [ "$tagged" = "$DIGEST" ] || { echo "::error::$IMAGE:$GITHUB_SHA points at $tagged, not $DIGEST."; exit 1; }
       - name: Record the digest
         id: result
         env:

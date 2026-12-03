@@ -186,8 +186,8 @@ jobs:
             | sed -E "s|^::error |::warning |; s|file=[^,:]*|file=$spec|"
 
   publish-image:
-    # After every check above passed on a push to main: build the API image for this commit once, publish it
-    # and sign it (deploy-staging.yml, plan.md "Build once"). Never on pull requests.
+    # After CI's checks passed on a push to main: build the API image for this commit once, publish it and sign
+    # it (deploy-staging.yml, plan.md "Build once"; it runs its own secret scan first). Never on pull requests.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [guard, api, api-integration, ios]
     permissions:
