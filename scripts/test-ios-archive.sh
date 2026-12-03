@@ -90,14 +90,39 @@ expect pass "a .p12 is imported into a temporary keychain that Xcode can search"
 expect pass "afterwards the keychain is deleted" test ! -e "$keychain"
 expect pass "afterwards the search list is exactly as before" test "$(security list-keychains -d user)" = "$before"
 
+wrong_password() {
+  import_certificate "$work/wrong.keychain-db" "throwaway-keychain-password" "$work/test.p12" "wrong-password-must-not-print"
+}
+(trap 'restore_keychains "$work/wrong.keychain-db"' EXIT; wrong_password) >"$work/wrong.out" 2>&1
+expect pass "a wrong certificate password stops the import" test -s "$work/wrong.out"
+expect fail "and its message doesn't contain the password" grep -q wrong-password-must-not-print "$work/wrong.out"
+
+# --- Cleanup on the way out, success included (main's EXIT trap runs after main has returned) ---
+cleanup_after_success() {
+  WORK=$(mktemp -d)
+  KEYCHAIN="$WORK/signing.keychain-db"
+  trap cleanup EXIT
+  touch "$WORK/certificate-and-key-leftovers"
+  echo "$WORK" >"$here/../.cleanup-test-path"
+  exit 0
+}
+expect pass "a successful run exits 0 after cleaning up" cleanup_after_success
+leftover=$(cat "$here/../.cleanup-test-path")
+rm -f "$here/../.cleanup-test-path"
+expect pass "and its work folder (certificate, key, archive) is gone" test ! -e "$leftover"
+
 # --- The run refuses to start without what it needs, and never echoes a secret ---
-run_main() { env -i HOME="$HOME" PATH="$PATH" "$@" bash "$here/ios-archive.sh" staging; }
+run_main() { env -i HOME="$HOME" PATH="$PATH" TMPDIR="$work" "$@" bash "$here/ios-archive.sh" staging; }
 expect fail "a run without the certificate stops" run_main BUILD_NUMBER=1 PROFILE=x DIST_CERT_PASSWORD=x
 expect fail "a malformed build number stops" run_main BUILD_NUMBER=abc PROFILE=x DIST_CERT_P12=x DIST_CERT_PASSWORD=x \
   ASC_KEY_ID=x ASC_ISSUER_ID=x ASC_KEY_P8=x
 expect fail "an upload run without the API key stops" run_main BUILD_NUMBER=1 PROFILE=x DIST_CERT_P12=x DIST_CERT_PASSWORD=x
-run_main BUILD_NUMBER=1 PROFILE=x DIST_CERT_P12=x DIST_CERT_PASSWORD=secret-that-must-not-print >"$work/out" 2>&1
-expect fail "its error message doesn't contain the password" grep -q secret-that-must-not-print "$work/out"
+# Everything set, so the run gets as far as decoding the secrets and reading the profile (which isn't a real one).
+garbage=$(printf 'not a real profile' | base64)
+run_main BUILD_NUMBER=1 PROFILE="$garbage" DIST_CERT_P12="$garbage" DIST_CERT_PASSWORD=secret-that-must-not-print \
+  ASC_KEY_ID=x ASC_ISSUER_ID=x ASC_KEY_P8=key-that-must-not-print >"$work/run.out" 2>&1
+expect pass "a run with a bad profile stops with a message" grep -q "provisioning profile can't be read" "$work/run.out"
+expect fail "and nothing it prints contains the password or the key" grep -q -E 'secret-that-must-not-print|key-that-must-not-print' "$work/run.out"
 expect fail "an unknown target stops" bash "$here/ios-archive.sh" sandbox
 
 echo

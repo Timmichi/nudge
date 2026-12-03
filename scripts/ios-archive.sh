@@ -80,10 +80,10 @@ restore_keychains() {
 }
 
 # Reads a decoded profile: sets PROFILE_UUID, PROFILE_NAME, PROFILE_TEAM, and checks it's for $2 (the bundle ID).
+# $3 is where its plist goes: inside the work folder, so it's deleted even if reading it fails halfway.
 read_profile() {
-  local profile=$1 bundle_id=$2 plist app_id
-  plist=$(mktemp)
-  security cms -D -i "$profile" >"$plist" 2>/dev/null || { rm -f "$plist"; fail "The provisioning profile can't be read."; }
+  local profile=$1 bundle_id=$2 plist=$3 app_id
+  security cms -D -i "$profile" >"$plist" 2>/dev/null || fail "The provisioning profile can't be read."
   PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")
   PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$plist")
   PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$plist")
@@ -108,6 +108,16 @@ remove_profile() {
 
 # --- The run ---
 
+# Set by main. Globals, not locals, because the EXIT trap runs after main has returned.
+WORK=""
+KEYCHAIN=""
+cleanup() {
+  [ -n "$KEYCHAIN" ] && restore_keychains "$KEYCHAIN"
+  remove_profile
+  [ -n "$WORK" ] && rm -rf "$WORK"
+  return 0
+}
+
 main() {
   local target=${1:-} upload=true scheme configuration bundle_id
   [ "${2:-}" = "--no-upload" ] && upload=false
@@ -126,18 +136,22 @@ main() {
   fi
   [[ $BUILD_NUMBER =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || fail "BUILD_NUMBER must be up to three numbers with dots, not '$BUILD_NUMBER'."
 
-  local root project work keychain
+  local root project
   root=$(cd "$(dirname "$0")/.." && pwd)
   project="$root/apps/ios/Nudge.xcodeproj"
   [ -d "$project" ] || fail "No $project: run xcodegen generate in apps/ios first."
-  work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ios-archive.XXXXXX")
-  keychain="$work/signing.keychain-db"
   # Whatever happens, the certificate, key and profile leave this machine's search paths.
-  trap 'restore_keychains "$keychain"; remove_profile; rm -rf "$work"' EXIT
+  trap cleanup EXIT
+  WORK=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ios-archive.XXXXXX")
+  KEYCHAIN="$WORK/signing.keychain-db"
+  local work=$WORK keychain=$KEYCHAIN
+  # Packages cloned once by the workflow's pin check (CLONED_PACKAGES_DIR) are reused by every build below.
+  local packages=()
+  if [ -n "${CLONED_PACKAGES_DIR:-}" ]; then packages=(-clonedSourcePackagesDirPath "$CLONED_PACKAGES_DIR"); fi
 
   base64 --decode <<<"$PROFILE" >"$work/app.mobileprovision"
   base64 --decode <<<"$DIST_CERT_P12" >"$work/certificate.p12"
-  read_profile "$work/app.mobileprovision" "$bundle_id"
+  read_profile "$work/app.mobileprovision" "$bundle_id" "$work/profile.plist"
   install_profile "$work/app.mobileprovision"
   import_certificate "$keychain" "$(openssl rand -hex 24)" "$work/certificate.p12" "$DIST_CERT_PASSWORD"
   rm -f "$work/certificate.p12"
@@ -148,14 +162,14 @@ main() {
   # 1. The control: the same configuration with DEBUG forced on (only the app target reads NUDGE_EXTRA_CONDITIONS)
   #    must contain the test sign-in, so the search on the real build below is known to work on an optimised build.
   xcodebuild build -project "$project" -scheme "$scheme" -configuration "$configuration" \
-    -destination "generic/platform=iOS" -derivedDataPath "$work/control" CODE_SIGNING_ALLOWED=NO \
+    -destination "generic/platform=iOS" -derivedDataPath "$work/control" ${packages[@]+"${packages[@]}"} CODE_SIGNING_ALLOWED=NO \
     NUDGE_EXTRA_CONDITIONS=DEBUG -quiet
   require_test_sign_in_found "$work/control/Build/Products/$configuration-iphoneos/Nudge.app"
 
   # 2. The archive, signed manually with the distribution certificate and the profile.
   local archive="$work/Nudge.xcarchive"
   xcodebuild archive -project "$project" -scheme "$scheme" -configuration "$configuration" \
-    -destination "generic/platform=iOS" -archivePath "$archive" -derivedDataPath "$work/dd" \
+    -destination "generic/platform=iOS" -archivePath "$archive" -derivedDataPath "$work/dd" ${packages[@]+"${packages[@]}"} \
     CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$PROFILE_TEAM" \
     NUDGE_PROVISIONING_PROFILE="$PROFILE_NAME" OTHER_CODE_SIGN_FLAGS="--keychain $keychain" \
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -quiet
@@ -163,7 +177,8 @@ main() {
   require_no_test_sign_in "$archived_app"
   require_sign_in_with_apple "$archived_app"
 
-  # 3. Export it signed for the App Store and check the exact app that comes out, then upload.
+  # 3. Export it signed for the App Store and check what comes out. The upload below exports the same archive again
+  #    with the same profile and certificate, so it signs identically; the archive itself was checked above too.
   export_app "$archive" "$work" export "$bundle_id"
   rm -rf "$work/ipa" && mkdir "$work/ipa"
   unzip -q "$work/export/Nudge.ipa" -d "$work/ipa"
@@ -174,7 +189,8 @@ main() {
   if $upload; then
     local key="$work/AuthKey.p8"
     (umask 077 && printf '%s\n' "$ASC_KEY_P8" >"$key")
-    export_app "$archive" "$work" upload "$bundle_id" \
+    # -allowProvisioningUpdates lets xcodebuild talk to Apple with the key; with manual signing it creates nothing.
+    export_app "$archive" "$work" upload "$bundle_id" -allowProvisioningUpdates \
       -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
     rm -f "$key"
     echo "Uploaded $scheme build $BUILD_NUMBER to App Store Connect. It appears in TestFlight once Apple has processed it."

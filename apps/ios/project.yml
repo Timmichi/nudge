@@ -70,8 +70,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
-        # Empty except in CI's check that the test sign-in stays out of TestFlight builds, which passes DEBUG here to
-        # prove its search works on an optimised build. Only this app reads it; packages keep their own conditions.
+        # Empty except in scripts/ios-archive.sh's control build, which passes DEBUG here to prove its search for the
+        # test sign-in works on an optimised build before every upload. Only this app reads it; packages keep theirs.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(NUDGE_EXTRA_CONDITIONS)
         # Empty except when scripts/ios-archive.sh signs a TestFlight build manually: the App Store profile's name.
         # Only this app reads it, since package targets (resource bundles) can't take a provisioning profile.

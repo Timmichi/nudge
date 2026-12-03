@@ -179,16 +179,31 @@ jobs:
         run: |
           defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool YES
           xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
-            -onlyUsePackageVersionsFromResolvedFile
+            -onlyUsePackageVersionsFromResolvedFile -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages"
+      # TestFlight refuses a build number lower than one it already has, and merges can finish out of order. So only
+      # the newest commit on main uploads; an older run (or a re-run of one) skips, since a newer build is on its way.
+      - name: Is this still the newest commit on main?
+        id: newest
+        run: |
+          head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          [[ $head =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Couldn't read main's newest commit."; exit 1; }
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not uploading $GITHUB_SHA: main has moved on to $head, whose run uploads instead."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build, check, sign and upload Nudge Staging
+        if: steps.newest.outputs.upload == 'true'
         env:
+          CLONED_PACKAGES_DIR: ${{ runner.temp }}/packages
           DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
           DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
           PROFILE: ${{ secrets.PROFILE_STAGING }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          # CI's run number, plus the attempt, so a re-run uploads a new, higher build instead of a refused duplicate.
+          # CI's run number, plus the attempt, so re-running the newest commit uploads a higher build, not a duplicate.
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: scripts/ios-archive.sh staging
 
