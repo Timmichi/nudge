@@ -185,7 +185,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: No image over 200 KB
+      - name: The size check's rule and its app-icon exception work
+        run: scripts/test-image-size.sh
+      - name: No image over 200 KB (the app icon up to 1.5 MB)
         run: scripts/image-size.sh "${{ github.event.pull_request.base.sha }}"
 
   api-contract:
