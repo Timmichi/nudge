@@ -100,9 +100,6 @@ jobs:
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
     runs-on: xcode-27
     timeout-minutes: 45
-    env:
-      XCODEGEN_VERSION: 2.46.0
-      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Xcode 27
@@ -116,7 +113,7 @@ jobs:
         # Saved once per key: the Xcode version and the pinned packages. A run with a new key starts from the
         # closest earlier folder for the same Xcode, and Xcode rebuilds only what changed. Another Xcode never
         # reuses it. Logs, test results and the index are left out to keep it small (GitHub allows 10 GB per
-        # repo); the control build's folder isn't cached.
+        # repo).
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -135,10 +132,7 @@ jobs:
             exit 1
           fi
       - name: Install XcodeGen (checksum checked)
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
-          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+        run: scripts/install-xcodegen.sh "$RUNNER_TEMP"
       - name: Generate the Xcode project
         working-directory: apps/ios
         run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
@@ -157,39 +151,15 @@ jobs:
           echo "Simulator: $device"
           xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
             -destination "platform=iOS Simulator,name=$device" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
-      - name: The test sign-in is only in Xcode builds, never in Staging or Production (TestFlight) builds
-        # Spec section 9, "Test sign-in". The button's identifier is searched for in the whole built app.
-        working-directory: apps/ios
-        run: |
-          marker="test-sign-in-button"   # SessionStore.testSignInButtonID
-          build() {   # build <configuration> <derived data dir> [extra build settings...]
-            local config=$1 dir=$2; shift 2
-            app="$dir/Build/Products/$config-iphonesimulator/Nudge.app"
-            rm -rf "$app"   # never search an app left over from an earlier (cached) run
-            xcodebuild build -project Nudge.xcodeproj -scheme "Nudge Staging" -configuration "$config" \
-              -destination "generic/platform=iOS Simulator" -derivedDataPath "$dir" CODE_SIGNING_ALLOWED=NO -quiet \
-              -clonedSourcePackagesDirPath "$RUNNER_TEMP/dd/SourcePackages" ARCHS=arm64 "$@"
-            # (Reuses the unit-test step's packages; ARCHS=arm64 builds for Apple-chip simulators only, not also Intel.)
-            [ -d "$app" ] || { echo "::error::No app at $app, so nothing was checked."; exit 1; }
-          }
-          # Proof the search works on an optimised build: Staging with DEBUG forced on must contain the button.
-          build Staging "$RUNNER_TEMP/dd-control" NUDGE_EXTRA_CONDITIONS=DEBUG
-          grep -r -a -q -F "$marker" "$app" \
-            || { echo "::error::An optimised build with the button has no \"$marker\": this check can't see it."; exit 1; }
-          for config in Staging Production; do
-            build "$config" "$RUNNER_TEMP/dd"
-            if grep -r -a -q -F "$marker" "$app"; then
-              echo "::error::The $config build contains \"$marker\". The test sign-in must exist only in Debug builds."
-              exit 1
-            fi
-            echo "$config build: no test sign-in."
-          done
       - name: The journey UI tests compile (they run by hand against staging, scheme "Nudge Journeys")
         working-directory: apps/ios
         run: |
           xcodebuild build-for-testing -project Nudge.xcodeproj -scheme "Nudge Journeys" \
             -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO -quiet \
             ARCHS=arm64
+      - name: The TestFlight upload's checks work (no test sign-in, Sign in with Apple kept, temporary keychain)
+        # scripts/ios-archive.sh runs these on the real build before every upload; this proves them with throwaway files.
+        run: scripts/test-ios-archive.sh
       - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
         # Last, and run even if a step above failed, so a formatting slip never hides a test result.
         # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests
