@@ -22,8 +22,8 @@ final class SignInJourneyTests: XCTestCase {
         let signedIn = app.staticTexts["Signed in"]
         XCTAssertTrue(signedIn.waitForExistence(timeout: 15), "Signing in should land on the empty page")
 
-        // The id our API answers from GET /v1/me (HomeView). Needs the API running on the Mac with
-        // ALLOW_TEST_SIGN_IN=true and APP_ENV=local, since the Debug build calls localhost:3000.
+        // The id our API answers from GET /v1/me (HomeView). Needs the API running on the Mac (`pnpm dev`,
+        // which allows test users), since the Debug build calls it.
         let idFromAPI = app.staticTexts["me-id"]
         XCTAssertTrue(idFromAPI.waitForExistence(timeout: 15), "The page should show the id our API answers")
         XCTAssertEqual(idFromAPI.label.count, 36, "The id should be a user id (a UUID)")

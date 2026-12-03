@@ -2,6 +2,9 @@
   "name": "nudge",
   "private": true,
   "packageManager": "pnpm@12.25.1",
+  "scripts": {
+    "dev": "scripts/dev-api.sh"
+  },
   "engines": {
     "node": ">=22.13.0 <23"
   }
