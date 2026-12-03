@@ -2,3 +2,7 @@
 #include "Shared.xcconfig"
 #include "Staging.values.xcconfig"
 API_BASE_URL = http:/$()/localhost:3000
+// Xcode runs send nothing to Sentry; the button is there, and says Sentry is off.
+SENTRY_DSN =
+SENTRY_ENVIRONMENT = debug
+NUDGE_CONFIG_CONDITIONS = NUDGE_TEST_ERROR_BUTTON

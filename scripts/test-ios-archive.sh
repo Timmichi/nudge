@@ -36,6 +36,20 @@ expect fail "a missing app is refused, not reported clean" require_no_test_sign_
 expect pass "the control finds the marker where it was compiled in" require_test_sign_in_found "$work/leaked.app"
 expect fail "the control fails when the marker can't be found" require_test_sign_in_found "$work/clean.app"
 expect fail "the control fails on a missing app" require_test_sign_in_found "$work/missing.app"
+mkdir -p "$work/unreadable.app"
+printf 'test-sign-in-button' >"$work/unreadable.app/Nudge"
+chmod 000 "$work/unreadable.app/Nudge"
+expect fail "a search that can't read the app stops, not reported clean" require_no_test_sign_in "$work/unreadable.app"
+chmod 600 "$work/unreadable.app/Nudge"
+
+# --- The "Send test error" button (expected: plan.md "Sentry and uptime", Staging only) ---
+mkdir -p "$work/staging.app"
+printf 'xx\0send-test-error-button\0yy' >"$work/staging.app/Nudge"
+expect pass "a Staging app with the button passes" require_test_error_button_for "$work/staging.app" staging
+expect fail "a Staging app without the button is refused (the search must see it)" require_test_error_button_for "$work/clean.app" staging
+expect pass "a Production app without the button passes" require_test_error_button_for "$work/clean.app" production
+expect fail "a Production app with the button is refused" require_test_error_button_for "$work/staging.app" production
+expect fail "a missing app is refused for either target" require_test_error_button_for "$work/missing.app" production
 
 # --- The Sign in with Apple entitlement (expected: the signed app must carry it) ---
 printf 'int main(void) { return 0; }\n' | clang -x c - -o "$work/tool" 2>/dev/null
