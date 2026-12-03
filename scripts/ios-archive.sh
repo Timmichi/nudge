@@ -12,11 +12,12 @@
 #
 # Signing is manual (decided 2026-12-02): the certificate goes into a temporary keychain made and deleted here, the
 # profile is installed for this run only, and nothing is created on Apple's side. Before uploading it refuses an app
-# that contains the test sign-in (after proving that search works on an optimised build) or that lacks the Sign in
-# with Apple entitlement.
+# that contains the test sign-in (after proving that search works on an optimised build), that lacks the Sign in
+# with Apple entitlement, or whose "Send test error" button is wrong for it (Staging must have it, Production never).
 set -euo pipefail
 
 TEST_SIGN_IN_MARKER="test-sign-in-button" # SessionStore.testSignInButtonID, compiled only into Debug builds
+TEST_ERROR_MARKER="send-test-error-button" # SendTestErrorButton, compiled only into Debug and Staging builds
 SIGN_IN_WITH_APPLE="com.apple.developer.applesignin"
 PROFILE_DIRS=("$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles")
 
@@ -27,11 +28,20 @@ fail() {
 
 # --- Checks on a built app (the tests call these directly) ---
 
-# The test sign-in must not be anywhere in the app (code lives in the binary or, in Debug, Nudge.debug.dylib).
+# contains <app> <marker>: true if the marker is anywhere in the app (code lives in the binary or, in Debug,
+# Nudge.debug.dylib). A search that fails, rather than finding nothing, stops the run instead of passing as "absent".
+contains() {
+  local app=$1 marker=$2 status=0
+  [ -d "$app" ] || fail "No app at $app, so nothing was checked."
+  grep -r -a -q -F "$marker" "$app" || status=$?
+  [ "$status" -le 1 ] || fail "Couldn't search $app (grep exit $status), so nothing was checked."
+  return "$status"
+}
+
+# The test sign-in must not be anywhere in the app.
 require_no_test_sign_in() {
   local app=$1
-  [ -d "$app" ] || fail "No app at $app, so nothing was checked."
-  if grep -r -a -q -F "$TEST_SIGN_IN_MARKER" "$app"; then
+  if contains "$app" "$TEST_SIGN_IN_MARKER"; then
     fail "$app contains \"$TEST_SIGN_IN_MARKER\": the test sign-in must never reach TestFlight. Not uploading."
   fi
 }
@@ -39,9 +49,20 @@ require_no_test_sign_in() {
 # The control: a build with the button compiled in must contain the marker, or the search above proves nothing.
 require_test_sign_in_found() {
   local app=$1
-  [ -d "$app" ] || fail "No app at $app, so nothing was checked."
-  grep -r -a -q -F "$TEST_SIGN_IN_MARKER" "$app" \
+  contains "$app" "$TEST_SIGN_IN_MARKER" \
     || fail "A build with the test sign-in compiled in has no \"$TEST_SIGN_IN_MARKER\": the search can't see it."
+}
+
+# The "Send test error" button (plan.md "Sentry and uptime") must be in Staging, which also proves the search can see
+# it in an optimised build, and never in Production.
+require_test_error_button_for() {
+  local app=$1 target=$2
+  if [ "$target" = staging ]; then
+    contains "$app" "$TEST_ERROR_MARKER" \
+      || fail "The Staging app has no \"$TEST_ERROR_MARKER\": the search can't see it, or the button is missing."
+  elif contains "$app" "$TEST_ERROR_MARKER"; then
+    fail "$app contains \"$TEST_ERROR_MARKER\": the \"Send test error\" button must never reach the real app. Not uploading."
+  fi
 }
 
 # Signing must keep the app's entitlements: without this one, Sign in with Apple fails on the phone.
@@ -176,6 +197,7 @@ main() {
     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" -quiet
   local archived_app="$archive/Products/Applications/Nudge.app"
   require_no_test_sign_in "$archived_app"
+  require_test_error_button_for "$archived_app" "$target"
   require_sign_in_with_apple "$archived_app"
 
   # 3. Export it signed for the App Store and check what comes out. The upload below exports the same archive again
@@ -184,8 +206,9 @@ main() {
   rm -rf "$work/ipa" && mkdir "$work/ipa"
   unzip -q "$work/export/Nudge.ipa" -d "$work/ipa"
   require_no_test_sign_in "$work/ipa/Payload/Nudge.app"
+  require_test_error_button_for "$work/ipa/Payload/Nudge.app" "$target"
   require_sign_in_with_apple "$work/ipa/Payload/Nudge.app"
-  echo "Checked: no test sign-in, Sign in with Apple entitlement present, build $BUILD_NUMBER."
+  echo "Checked: no test sign-in, \"Send test error\" button right for $target, Sign in with Apple entitlement present, build $BUILD_NUMBER."
 
   if $upload; then
     local key="$work/AuthKey.p8"
