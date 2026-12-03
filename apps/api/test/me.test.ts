@@ -32,7 +32,7 @@ beforeAll(async () => {
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
   projectKeys = createLocalJWKSet({ keys: [jwk] });
-  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, ready: () => Promise.resolve([]), stagedErrorRoute: false });
+  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
   await app.ready();
 });
 
@@ -100,6 +100,7 @@ describe("GET /v1/me", () => {
     const outage = buildApp({
       auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()), allowTestUsers: false },
       ready: () => Promise.resolve([]),
+      commit: "unknown",
       stagedErrorRoute: false,
     });
     const res = await outage.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
@@ -128,6 +129,7 @@ describe("GET /v1/me", () => {
         allowTestUsers: false,
       },
       ready: () => Promise.resolve([]),
+      commit: "unknown",
       stagedErrorRoute: false,
     });
     try {
@@ -152,6 +154,7 @@ describe("test users", () => {
     buildApp({
       auth: { supabaseUrl, keys: projectKeys, allowTestUsers: testSignInAllowed(env) },
       ready: () => Promise.resolve([]),
+      commit: "unknown",
       stagedErrorRoute: false,
     });
 

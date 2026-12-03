@@ -5,6 +5,7 @@ import { testSignInAllowed } from "./modules/auth/verify.js";
 import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
+import { buildCommit } from "./release.js";
 import { flushSentry, initSentry } from "./sentry.js";
 
 // First, so Sentry's Fastify integration hooks into the app created below.
@@ -33,6 +34,7 @@ const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
+    commit: buildCommit(process.env),
     stagedErrorRoute: stagedErrorRouteAllowed(process.env),
     ready: async () => {
       const missing = await databaseReady();

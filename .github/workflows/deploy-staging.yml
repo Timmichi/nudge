@@ -276,26 +276,30 @@ jobs:
           DIGEST: ${{ steps.target.outputs.digest }}
         # exec: the script is the step's process, so a cancelled run's signal reaches it and it can clean up.
         run: exec scripts/railway-deploy.sh "$IMAGE@$DIGEST"
-      # The record follows Railway's result, as the deploy script reports it: once Railway says SUCCESS, staging
-      # runs this commit, whatever the outside check below finds (Promote's default reads the latest successful
-      # record). When the result is uncertain, the record stays unfinished, so older commits stop deploying
-      # automatically until someone checks Railway (the "What to deploy" step).
-      - name: Finish the staging deployment record
-        if: always() && steps.record.outputs.id != ''
-        env:
-          ID: ${{ steps.record.outputs.id }}
-          OUTCOME: ${{ steps.deploy.outcome }}
-          RESULT: ${{ steps.deploy.outputs.result }}
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/deployment-record.sh finish staging "$ID" "$OUTCOME" "$RESULT" "$STAGING_URL"
-      - name: Staging answers from outside
+      - name: Staging answers from outside, with this commit
+        id: live
         if: steps.deploy.outcome == 'success'
         env:
           SHA: ${{ steps.target.outputs.sha }}
           DIGEST: ${{ steps.target.outputs.digest }}
         run: |
-          scripts/check-live.sh "$STAGING_URL"
+          scripts/check-live.sh "$STAGING_URL" "$SHA"
           echo "Staging runs $SHA ($IMAGE@$DIGEST)." >> "$GITHUB_STEP_SUMMARY"
+      # The record follows Railway's result, as the deploy script reports it, except that a deploy Railway calls
+      # done counts as done only once the outside check passes: if it fails, staging doesn't answer with this commit
+      # and the record says failure; if it was cancelled, nothing is known, so the record stays unfinished (Promote's
+      # default reads the latest successful record, plan.md "The outside check"). An unfinished record stops older
+      # commits deploying automatically until someone checks Railway (the "What to deploy" step).
+      - name: Finish the staging deployment record
+        if: always() && steps.record.outputs.id != ''
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          RESULT: >-
+            ${{ steps.deploy.outputs.result != 'deployed' && steps.deploy.outputs.result
+            || (steps.live.outcome == 'success' && 'deployed' || (steps.live.outcome == 'failure' && 'failed' || 'uncertain')) }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/deployment-record.sh finish staging "$ID" "$OUTCOME" "$RESULT" "$STAGING_URL"
 
   app:
     # Every merge puts a new Nudge Staging in TestFlight (plan.md "TestFlight"), after `api` has put the staging API it

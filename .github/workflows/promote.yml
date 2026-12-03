@@ -104,21 +104,27 @@ jobs:
           DIGEST: ${{ needs.target.outputs.digest }}
         # exec: the script is the step's process, so a cancelled run's signal reaches it and it can clean up.
         run: exec scripts/railway-deploy.sh "$IMAGE@$DIGEST"
-      - name: Finish the production deployment record
-        if: always() && steps.record.outputs.id != ''
-        env:
-          ID: ${{ steps.record.outputs.id }}
-          OUTCOME: ${{ steps.deploy.outcome }}
-          RESULT: ${{ steps.deploy.outputs.result }}
-          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/deployment-record.sh finish production "$ID" "$OUTCOME" "$RESULT" "$PRODUCTION_URL"
-      - name: Production answers from outside
+      - name: Production answers from outside, with this commit
+        id: live
         if: steps.deploy.outcome == 'success'
         env:
           SHA: ${{ needs.target.outputs.sha }}
           DIGEST: ${{ needs.target.outputs.digest }}
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
         run: |
-          scripts/check-live.sh "$PRODUCTION_URL"
+          scripts/check-live.sh "$PRODUCTION_URL" "$SHA"
           echo "Production runs $SHA ($IMAGE@$DIGEST), the image staging ran." >> "$GITHUB_STEP_SUMMARY"
+      # Railway's result, except that a deploy Railway calls done counts as done only once the outside check passes:
+      # a failed check records failure, and a cancelled one leaves the record unfinished, which the next Promote stops
+      # on until someone checks Railway (plan.md "The outside check").
+      - name: Finish the production deployment record
+        if: always() && steps.record.outputs.id != ''
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          RESULT: >-
+            ${{ steps.deploy.outputs.result != 'deployed' && steps.deploy.outputs.result
+            || (steps.live.outcome == 'success' && 'deployed' || (steps.live.outcome == 'failure' && 'failed' || 'uncertain')) }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/deployment-record.sh finish production "$ID" "$OUTCOME" "$RESULT" "$PRODUCTION_URL"

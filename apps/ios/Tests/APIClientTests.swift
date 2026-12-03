@@ -34,10 +34,11 @@ struct APIClientTests {
     ])!
 
     @Test func decodesHealthThroughTheGeneratedClient() async throws {
-        let transport = StubTransport(json: #"{"status":"ok"}"#)
+        let transport = StubTransport(json: #"{"status":"ok","commit":"0123abc"}"#)
         let client = APIClient.make(config: config, transport: transport, accessToken: { nil })
         let body = try await client.getHealth().ok.body.json
         #expect(body.status == .ok)
+        #expect(body.commit == "0123abc")
         #expect(transport.requests.first?.path == "/health")
     }
 

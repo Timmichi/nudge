@@ -1,22 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import type { ReadinessCheck } from "../src/modules/health/readiness.js";
+import { buildCommit } from "../src/release.js";
 
 const auth = { supabaseUrl: "https://example.supabase.co", allowTestUsers: false };
+const commit = "0123456789abcdef0123456789abcdef01234567";
 
 describe("GET /health", () => {
-  it("answers ok while the process is up, whatever the database says", async () => {
-    const app = buildApp({ auth, ready: () => Promise.resolve(["database_unreachable"]), stagedErrorRoute: false });
+  // plan.md "API": it answers while the process is up, with the commit the server was built from, so a deploy can
+  // prove which commit an environment runs.
+  it("answers ok with the server's commit, whatever the database says", async () => {
+    const app = buildApp({ auth, ready: () => Promise.resolve(["database_unreachable"]), commit, stagedErrorRoute: false });
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: "ok" });
+    expect(res.json()).toEqual({ status: "ok", commit });
     await app.close();
+  });
+});
+
+describe("buildCommit", () => {
+  // plan.md "API": the commit is RELEASE, which the Dockerfile sets from GIT_SHA; a local run says "unknown".
+  // The break: `||` turned into `??` would report an empty commit when RELEASE is set but empty.
+  it.each([
+    [{ RELEASE: commit }, commit],
+    [{}, "unknown"],
+    [{ RELEASE: "" }, "unknown"],
+  ])("RELEASE %j reports %s", (env, expected) => {
+    expect(buildCommit(env)).toBe(expected);
   });
 });
 
 describe("GET /health/ready", () => {
   async function ready(check: ReadinessCheck) {
-    const app = buildApp({ auth, ready: check, stagedErrorRoute: false });
+    const app = buildApp({ auth, ready: check, commit, stagedErrorRoute: false });
     const res = await app.inject({ method: "GET", url: "/health/ready" });
     await app.close();
     return res;

@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/node";
 import type { ErrorEvent, EventHint, NodeOptions } from "@sentry/node";
+import { buildCommit } from "./release.js";
 
 // Error reporting (spec section 8, plan "Sentry and uptime"). Server errors (5xx) and crashes go to the
 // `nudge-api` Sentry project with the image's release (RELEASE, the commit SHA) and environment (APP_ENV).
@@ -20,7 +21,7 @@ export function initSentry(env: Record<string, string | undefined>, options: Sen
   if (dsn === undefined || dsn === "") return { on: false, reason: "SENTRY_DSN is not set" };
   // An empty value counts as unset, like the DSN above.
   const environment = env.APP_ENV || "unknown";
-  const release = env.RELEASE || "unknown";
+  const release = buildCommit(env);
   Sentry.init({
     dsn,
     environment,

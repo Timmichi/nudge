@@ -32,10 +32,14 @@
                       "enum": [
                         "ok"
                       ]
+                    },
+                    "commit": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "status"
+                    "status",
+                    "commit"
                   ],
                   "additionalProperties": false
                 }

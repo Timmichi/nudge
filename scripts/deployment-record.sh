@@ -25,8 +25,8 @@ case $action in
     ;;
   finish)
     id=${3:?the record id} outcome=${4?the deploy step outcome} result=${5?the deploy script result} url=${6:?the URL}
-    # The record follows Railway's result, as the deploy script reports it: once Railway says SUCCESS, the
-    # environment runs this commit, whatever a later check finds.
+    # The record follows Railway's result, as the deploy script reports it. The workflows pass "failed" instead
+    # when the outside check found the environment doesn't answer with this commit (plan.md "The outside check").
     case "$outcome/$result" in
       skipped/*) state=failure ;; # nothing was sent to Railway
       */deployed) state=success ;;

@@ -42,15 +42,23 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/health/GET/responses/200/content/json/status`.
                         internal var status: Operations.getHealth.Output.Ok.Body.jsonPayload.statusPayload
+                        /// - Remark: Generated from `#/paths/health/GET/responses/200/content/json/commit`.
+                        internal var commit: Swift.String
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - status:
-                        internal init(status: Operations.getHealth.Output.Ok.Body.jsonPayload.statusPayload) {
+                        ///   - commit:
+                        internal init(
+                            status: Operations.getHealth.Output.Ok.Body.jsonPayload.statusPayload,
+                            commit: Swift.String
+                        ) {
                             self.status = status
+                            self.commit = commit
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case status
+                            case commit
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -58,8 +66,13 @@ internal enum Operations {
                                 Operations.getHealth.Output.Ok.Body.jsonPayload.statusPayload.self,
                                 forKey: .status
                             )
+                            self.commit = try container.decode(
+                                Swift.String.self,
+                                forKey: .commit
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "status"
+                                "status",
+                                "commit"
                             ])
                         }
                     }
