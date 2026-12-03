@@ -77,6 +77,17 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
+  NudgeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Nudge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Nudge Staging:
     build:
@@ -98,3 +109,12 @@ schemes:
       config: Production
     archive:
       config: Production
+  # Journeys through the real app against staging (the test sign-in). Run by hand; CI doesn't run this scheme.
+  Nudge Journeys:
+    build:
+      targets:
+        Nudge: all
+        NudgeUITests: [test]
+    test:
+      config: Debug
+      targets: [NudgeUITests]
