@@ -74,14 +74,17 @@ restore.
       **Run workflow**.
    2. Wait for it to go green (a few minutes). Its step **Staging answers from outside, with this commit** ends with
       `https://api-production-e2b2c688.up.railway.app runs <commit>.`: staging's `/health/ready` answered 200 on the
-      restored data, from outside. That's the proof this rehearsal is after.
+      restored data, from outside. Together with step 6's `RESTORE_OK`, that's the proof this rehearsal is after.
+      (After a `RESTORE_FAILED`, green here only means staging is back on its own data.)
 8. **Check the agent's database user** still can't change the migration history (the restore and step 7 recreate
    that table): in Supabase, open **Nudge Staging → SQL Editor**, paste all of `ops/staging/agent-role.sql`, and
    **Run**. In the result, `can_write_migration_history` must be **false**.
 9. **Sign back in on your phone.** Your staging account was replaced by the backup's accounts. Delete **Nudge Staging**,
    reinstall it from TestFlight and sign in with Apple. (If the backup holds an account for your Apple ID, you get
    that one; otherwise a new one.)
-10. **Write it down**: add a line below (or tell me and I'll add it).
+10. **Write it down**: add a line below (or tell me and I'll add it). It's a pass only with `RESTORE_OK` (step 6), the
+    redeploy green (step 7) and `can_write_migration_history` false (step 8); anything else is written down as a
+    failure, with what stopped it.
 
 ### Rehearsals
 
