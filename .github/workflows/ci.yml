@@ -231,5 +231,15 @@ jobs:
       id-token: write
       attestations: write
       deployments: write # deploy-staging.yml's api job writes the staging deployment record
-    # No secrets passed: deploy-staging.yml's api job names the staging environment, which gives it RAILWAY_TOKEN.
     uses: ./.github/workflows/deploy-staging.yml
+    # A called workflow gets only the secrets its caller passes, even when its jobs name an environment: GitHub
+    # resolves an unpassed one to an empty string. Passed by name, each still comes from the staging environment.
+    # deploy-staging.yml marks every one required, so a missing name fails the call instead of running empty.
+    secrets:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
+      DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+      PROFILE_STAGING: ${{ secrets.PROFILE_STAGING }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
