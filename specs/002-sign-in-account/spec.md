@@ -29,49 +29,33 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
 - **Two accounts:** account B can't read, change or delete account A's data: each such request gets 404, and A's data
   is unchanged afterwards (test). Every later feature adds the same test for its own routes.
 - Delete account removes every row of yours and your Supabase sign-in within 60 seconds, and the phone returns to
-  sign-in. A sign-in token from before the delete is refused afterwards, even though it hasn't expired yet (test).
+  sign-in (test, then on your iPhone).
 - **Squawk** (a migration checker) runs in CI from F1's first table on, and fails a PR whose database change would
   break a database that already has rows. Example: a new required column with no default (CI, seen failing once).
 - **Your time zone:** opening the app with the phone in a new time zone changes your account's time zone; a time zone
   name that doesn't exist is refused (test).
-- **Deleted stays deleted:** a deleted account's id is on the deleted-accounts list within 60 seconds, and a restore
-  deletes every listed account again before the server starts (tests of the delete and of the restore).
-- **Demo accounts on staging and the Mac:** one command creates named demo accounts (to start, Alex and Sam); Xcode
-  and Nudge Staging builds can sign in as them from a small list, with no Apple ID. The server accepts an email
-  sign-in only from an account marked demo, and only on staging and the Mac; the real Nudge app has no demo list, and
-  the production server refuses every email sign-in (tests, and the upload check). F2 onwards fill them with scenarios.
 
 ## Data F1 adds (from the sketch)
 
 - **user**: your account, with the same id as your Supabase sign-in, your time zone (a name such as
   `America/Los_Angeles`) and when it was made. Look and celebration come with F10.
-- Outside the database: the **deleted-accounts list**, each deleted account's id and when, nothing else (decision 3).
-  It has its own private storage, not the backups' bucket, so the server can add to the list but can never read a
-  backup. Inside the database, a small `deleted_accounts` table holds the same ids, so a sign-in token from before
-  the delete (valid for up to an hour) can't make the account again.
 
 ## Out of scope for F1
 
 Onboarding (it asks for your inner circle first, so it comes with F2, once its cards are drawn); the full Today header,
-day strip and bubbles (F3); the other Settings rows; editing a name or email (Nudge stores neither); production demo
-accounts (specified before App Review).
+day strip and bubbles (F3); the other Settings rows; editing a name or email (Nudge stores neither); demo accounts and the deleted-accounts list
+(see "Later").
 
-## Your setup for F1 (about 15 minutes, in one sitting; `tasks.md` gives the clicks)
+## Your setup for F1
 
 - **Supabase's secret key** (not the publishable one), so the server can delete a sign-in: into Railway's `api`
-  service in staging and production, as `SUPABASE_SECRET_KEY`.
-- **Email sign-in on in staging's Supabase only**, for the demo accounts (decision 1). Production stays off.
-- **Two small private buckets in Cloudflare R2** for the deleted-accounts list, one for staging and one for production,
-  each with a key that reaches only its own bucket, into Railway.
-- **A demo password** from your password manager, into GitHub (the `staging` environment) and the Mac's settings file.
+  service in staging and production, as `SUPABASE_SECRET_KEY`. `tasks.md` gives the clicks.
 
 ## Decided (founder, 2026-12-03)
 
-1. **Demo accounts sign in with an email and password, on staging and the Mac only.** Email sign-in is turned on in
-   staging's Supabase. Our setup command makes each demo account and marks it demo, a mark only Supabase's secret key
-   can set. Our server accepts an email sign-in only from an account marked demo, and only when it's staging or the
-   Mac; anyone else's email account is refused. Production keeps email sign-in off, and its server refuses every email
-   sign-in anyway. Founder: "Agreed with 1A and 3A."
+1. **Demo accounts: later.** Decided as email sign-in on staging and the Mac only, accepted by our server only for
+   accounts our setup command marks demo; production refuses every email sign-in. Built with the first feature that
+   needs test scenarios, not in F1 (see "Later"). Founder: "Agreed with 1A and 3A."
 2. **Your day follows where your phone is.**
    - Today is the date on your phone where you are now. Midnight, the 6 pm reminder and the check-in follow it. The
      phone tells the server its time zone each time the app opens, and when the time zone changes while it's open.
@@ -82,7 +66,17 @@ accounts (specified before App Review).
    - Until the app opens once after a flight, reminders still follow the old time zone.
    F1 only stores the time zone. The day and strike rules are built with F3 and F7, in `src/rules` with their
    property tests. Founder: "2A as revised", after asking how apps handle travel.
-3. **Deleted accounts stay deleted after a restore.** Backups keep 30 days, so a restore could bring back an account
-   deleted since. Once an account is deleted, its id is written to the deleted-accounts list, outside the database (a
-   restore replaces the whole database, so a list inside it would be rolled back too). Every restore deletes the
-   listed accounts again before the server starts. Founder: "Agreed with 1A and 3A."
+3. **Deleted accounts stay deleted after a restore: later.** Decided as a list of deleted account ids outside the
+   database, which every restore deletes again. Until outside testers have accounts there's nobody for a restore to
+   bring back, so it's built before the first outside tester, not in F1 (see "Later"). Founder: "Agreed with 1A and 3A."
+
+## Later (not built in F1; each has the moment it's needed)
+
+- **Demo accounts** (decision 1): with the first feature that needs test scenarios.
+- **The deleted-accounts list** (decision 3): before the first outside tester gets the app.
+- **An old token making a new empty account:** a sign-in token copied before a delete still works for up to an hour,
+  and could make a new, empty account with the same id. The app signs out on delete, so only a stolen token could.
+  Before the first outside tester.
+
+The founder agreed on 2026-12-03 to build for today's users and list the rest here: "Let's fix whatever you think is
+best for yourself, what you need to operate better, and for us to operate better."
