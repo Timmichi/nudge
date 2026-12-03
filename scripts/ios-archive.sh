@@ -62,7 +62,8 @@ import_certificate() {
   security create-keychain -p "$keychain_password" "$keychain"
   security set-keychain-settings -lut 3600 "$keychain" # stays unlocked for the hour a run can take
   security unlock-keychain -p "$keychain_password" "$keychain"
-  security import "$p12" -k "$keychain" -f pkcs12 -P "$p12_password" -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+  security import "$p12" -k "$keychain" -f pkcs12 -P "$p12_password" -T /usr/bin/codesign -T /usr/bin/security >/dev/null \
+    || fail "The certificate couldn't be imported: wrong DIST_CERT_PASSWORD, or DIST_CERT_P12 isn't a .p12."
   # Lets codesign use the key without a prompt, which would hang a CI run.
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
   while IFS= read -r line; do

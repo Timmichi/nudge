@@ -90,11 +90,16 @@ expect pass "a .p12 is imported into a temporary keychain that Xcode can search"
 expect pass "afterwards the keychain is deleted" test ! -e "$keychain"
 expect pass "afterwards the search list is exactly as before" test "$(security list-keychains -d user)" = "$before"
 
+# The import must stop by itself on a wrong password: it runs here with errexit off, so only its own check can stop it.
 wrong_password() {
+  trap 'restore_keychains "$work/wrong.keychain-db"' EXIT
   import_certificate "$work/wrong.keychain-db" "throwaway-keychain-password" "$work/test.p12" "wrong-password-must-not-print"
+  echo "carried on after a failed import"
 }
-(trap 'restore_keychains "$work/wrong.keychain-db"' EXIT; wrong_password) >"$work/wrong.out" 2>&1
-expect pass "a wrong certificate password stops the import" test -s "$work/wrong.out"
+expect fail "a wrong certificate password stops the import" wrong_password
+cp "$work/out" "$work/wrong.out"
+expect fail "and it doesn't carry on afterwards" grep -q "carried on after a failed import" "$work/wrong.out"
+expect pass "and says why" grep -q "couldn't be imported" "$work/wrong.out"
 expect fail "and its message doesn't contain the password" grep -q wrong-password-must-not-print "$work/wrong.out"
 
 # --- Cleanup on the way out, success included (main's EXIT trap runs after main has returned) ---
