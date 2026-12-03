@@ -225,3 +225,15 @@ jobs:
           oasdiff breaking "$base" "$spec" --format markdown >> "$GITHUB_STEP_SUMMARY"
           oasdiff breaking "$base" "$spec" --format githubactions \
             | sed -E "s|^::error |::warning |; s|file=[^,:]*|file=$spec|"
+
+  publish-image:
+    # After CI's checks passed on a push to main: build the API image for this commit once, publish it and sign
+    # it (deploy-staging.yml, plan.md "Build once"; it runs its own secret scan first). Never on pull requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [guard, api, api-integration, ios]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/deploy-staging.yml
