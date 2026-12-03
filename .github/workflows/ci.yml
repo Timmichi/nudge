@@ -30,6 +30,8 @@ jobs:
         run: scripts/test-guard.sh
       - name: The Railway deploy script behaves (against a stand-in API)
         run: scripts/test-railway-deploy.sh
+      - name: Deployment records read newest first, by id (against a stand-in gh)
+        run: scripts/test-deployment-states.sh
 
   api:
     runs-on: ubuntu-latest
