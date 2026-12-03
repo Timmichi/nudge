@@ -1,8 +1,7 @@
 name: Size
 
 # Fails a PR with over 400 hand-written lines (spec section 9), unless the founder (the repo owner)
-# adds a comment "Size exception: <reason>" and then the "size-exception" label. Comment first: adding
-# the label is what re-runs this check. To re-check after editing the comment, remove and re-add the label.
+# adds the "size-exception" label. Adding the label re-runs this check.
 # Its own workflow, so adding the label (or retargeting the PR, "edited") re-runs only this.
 on:
   pull_request:
@@ -31,19 +30,14 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          # Read the PR as it is now: its own base branch (so a stacked PR counts only its own change),
-          # its labels, and whether a written reason exists.
+          # Read the PR as it is now: its own base branch (so a stacked PR counts only its own change)
+          # and its labels.
           base=$(gh pr view "$PR" --json baseRefName --jq .baseRefName)
-          # Only the founder can grant it: the label must be on the PR, the latest time it was added must be
-          # by the owner, and the owner must have written a reason after "Size exception:".
+          # Only the founder can grant it: the label must be on the PR, and the latest time it was added must
+          # be by the owner.
           labelled=$(gh pr view "$PR" --json labels --jq '[.labels[].name] | index("size-exception") != null')
           labeller=$(gh api "repos/$REPO/issues/$PR/events" --paginate --jq '.[] | select(.event == "labeled" and .label.name == "size-exception") | .actor.login' | tail -n 1)
-          reason=$(gh pr view "$PR" --json comments --jq '[.comments[] | select(.author.login == env.OWNER) | .body | select(test("^\\s*Size exception:\\s*\\S"; "i"))] | length > 0')
           if [ "$labeller" != "$OWNER" ]; then labelled=false; fi
-          export SIZE_EXCEPTION=false
-          if [ "$labelled" = "true" ] && [ "$reason" = "true" ]; then export SIZE_EXCEPTION=true; fi
-          if [ "$labelled" = "true" ] && [ "$reason" != "true" ]; then
-            echo "::warning::The size-exception label needs a comment starting \"Size exception:\" with the reason."
-          fi
+          export SIZE_EXCEPTION="$labelled"
           git fetch --quiet origin "$base"
           scripts/pr-size.sh "origin/$base"
