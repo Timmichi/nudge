@@ -77,7 +77,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **21. Every merge builds the API image once** (`deploy-staging.yml`, its `image` job). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, with a signed build attestation.
   - Shows: after a merge, the image for that SHA is in the registry and its attestation verifies. **F** then makes the package public (G3).
   - Waits on: G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must be in the image before anything deploys).
-- [ ] **21b. Every merge deploys that image to staging** (the `api` job). The Railway service settings are written in `RUNBOOK.md`.
+- [ ] **21b. Every merge deploys that image to staging** (the `api` job). The deploy sets the Railway service's settings (image by digest, pre-deploy command, health check path) through Railway's API.
   - Shows: staging runs that SHA's digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token. A manual run with an older SHA redeploys its image.
   - Waits on: S1, R1, G3.
 - [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
