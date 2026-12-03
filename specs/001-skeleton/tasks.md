@@ -98,7 +98,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **26. Sentry in the app**, the Staging-only "Send test error" button, and the dSYM upload.
   - Shows: exit 2. The staged error from Nudge Staging is in Sentry with a readable stack trace, and the real app has no button.
   - Waits on: E1.
-- [ ] **27. F: the Sentry uptime monitor** on production `/health`.
+- [ ] **27. F: the Sentry uptime monitor** on production `/health/ready`.
   - Shows: the check is green, and it alerts when pointed at a bad path once.
   - Waits on: E1.
 
@@ -143,7 +143,8 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21b |
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
-| S2 | Supabase production project (free plan, a second project in the same organisation as staging; moved to Pro before real users join): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
+| S2 | Supabase production project (free plan, in its own new organisation so only it is upgraded later): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
+| S2b | Before phase 4's testers use production: upgrade production's organisation to Pro ($25 a month) in Supabase billing; then the dump's schedule goes back to weekly (one setting, task 28) | phase 4 |
 | R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21b |
 | R2 | Railway production project with its service's source set to a Docker image, its variables, and a project token in GitHub `production` | 23 |
 | G3 | GitHub: make the `nudge-api` package public (Package settings → Change visibility), once task 21 has published the first image | 21b, 23 |
