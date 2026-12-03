@@ -56,7 +56,8 @@ final class SessionStore {
         self.auth = auth
         api = APIClient.make(config: config) {
             do {
-                return try await auth.session.accessToken
+                let session = try await auth.session
+                return SessionToken(value: session.accessToken, isTestUser: session.user.isAnonymous)
             } catch AuthError.sessionMissing {
                 // Signed out: the call goes without a token and the API answers 401.
                 return nil

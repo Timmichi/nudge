@@ -14,7 +14,7 @@ struct MeResultTests {
     ])!
 
     private func load(_ transport: any ClientTransport) async -> MeResult {
-        await MeResult.load(from: APIClient.make(config: config, transport: transport, accessToken: { "token-123" }))
+        await MeResult.load(from: APIClient.make(config: config, transport: transport, accessToken: { realToken }))
     }
 
     @Test func showsTheIdTheAPIAnswers() async {
