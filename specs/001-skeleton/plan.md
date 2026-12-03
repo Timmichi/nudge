@@ -175,7 +175,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | `api` | typecheck, lint, unit tests, `pnpm audit --audit-level high`, `openapi.json` up to date | task 16 |
 | `api-integration` | tests against a Postgres service container named `nudge_test` | task 17 |
 | `ios` | XcodeGen, build, unit tests on the simulator, Swift client regenerated and unchanged; the Staging and Production builds contain no test sign-in (until task 22 moves it to the upload). Builds are cached between runs (`actions/cache`), keyed on the Xcode version and the pinned packages, and extra builds target Apple-chip simulators only | task 18; the test sign-in check in 14b; the cache 2026-12-02 |
-| `images` | fails if an added image is over 200 KB | task 19 |
+| `images` | fails if an added image is over 200 KB (the app icon up to 1.5 MB) | task 19 |
 | `size` | fails when the PR's own hand-written lines exceed 400, unless the founder adds the `size-exception` label. Claude Code's guard refuses to add that label. It leaves out `apps/ios/Generated/`, `openapi.json`, `prisma/migrations/` and `pnpm-lock.yaml` | task 19 |
 
 ## New dependencies (each needs your yes, per spec section 9)
