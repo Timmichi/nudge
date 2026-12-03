@@ -17,7 +17,8 @@ in the database and stay as they are. Staging only ever holds test data, so noth
 to Nudge Staging again at the end (step 9).
 
 **If anything goes wrong partway, nothing changes.** The restore runs as one transaction and checks every table's row
-count against the backup's before it commits. The script only accepts staging's database address.
+count against the backup's before it commits. The one exception is a connection that drops at the very end: the
+commit may already have happened, so step 6 says to run it again. The script only accepts staging's database address.
 
 **Don't merge anything while you do this.** A merge redeploys staging, which would start it in the middle of the
 restore.

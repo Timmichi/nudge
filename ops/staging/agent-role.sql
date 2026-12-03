@@ -87,6 +87,7 @@ select
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where n.nspname = 'auth' and c.relname = 'users'), false) as can_read_accounts,
   case when to_regclass('public._prisma_migrations') is null then false
-       else has_table_privilege('nudge_agent', 'public._prisma_migrations', 'INSERT') end as can_write_migration_history
+       else has_table_privilege('nudge_agent', 'public._prisma_migrations', 'INSERT, UPDATE, DELETE, TRUNCATE')
+       end as can_write_migration_history
 from pg_roles r
 where r.rolname = 'nudge_agent';
