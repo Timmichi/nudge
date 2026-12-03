@@ -88,7 +88,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Waits on: S2, R2 (with `PRODUCTION_URL`), G2.
 - [ ] **24. Promote uploads the real app.**
   - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production. Like task 22's upload, it refuses a build that contains the test sign-in, after the same proof the search works, or that lacks the Sign in with Apple entitlement.
-  - Waits on: A1, A2, A3, S2.
+  - Waits on: A1, A2, A3, S2, A4.
 
 ## 7. Sentry and uptime
 
@@ -142,6 +142,7 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | A1 | Apple: Sign in with Apple and push on the App IDs `so.trynudge.app` and `so.trynudge.app.staging`; the App Store Connect record "Nudge Staging"; an APNs key, stored for F10. (Done 2026-12-02. The old app was never uploaded, so it has no record; Nudge's record is made in task 24.) | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
 | A3 | Apple: one Apple Distribution certificate (Xcode → Settings → Accounts → Manage Certificates → + → Apple Distribution, exported as a `.p12` with a password) and App Store provisioning profiles for `so.trynudge.app.staging` and `so.trynudge.app`. Into both GitHub environments: `DIST_CERT_P12` (base64) and `DIST_CERT_PASSWORD`; into `staging`: `PROFILE_STAGING`; into `production`: `PROFILE_PRODUCTION` (base64). Renewed yearly | 22, 24 |
+| A4 | Apple: the App Store Connect record "Nudge" on `so.trynudge.app`. GitHub `production`: the variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (production's Supabase project, Project Settings → API; both public by design) | 24 |
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21b |
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
 | S2 | Supabase production project (free plan, in its own new organisation so only it is upgraded later): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
