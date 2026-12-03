@@ -15,30 +15,39 @@
 # deployment's id). Every query below was checked against Railway's published schema (introspection).
 set -euo pipefail
 
-# Set once the service's settings have been changed: from then on a failure puts the previous ones back, so
-# nothing later (a variable edit in Railway, say) redeploys a failed image.
-previous=""
+# What this run has changed, for on_exit to undo when it fails or is cancelled.
+saved=""         # the service's settings before this deploy, once the new ones have been sent
+deployment_id="" # the deployment this run started
+pending=""       # set while that deployment hasn't ended
 
 fail() {
   echo "::error::$*" >&2
-  if [ -n "$previous" ]; then
-    local before=$previous
-    previous="" # restore once, even if restoring fails
-    restore "$before"
-  fi
   exit 1
 }
 
-# GitHub cancels a run with SIGINT, then SIGTERM 7.5s later and SIGKILL 2.5s after that: in those 10 seconds, cancel
-# the deployment this run started and put the settings back. A second signal doesn't start that over.
-deployment_id=""
-on_signal() {
-  trap '' INT TERM
-  poll=2
-  if [ -n "$deployment_id" ]; then stop_deployment 2 "The run was cancelled while Railway deployment $deployment_id was pending."; fi
-  fail "The run was cancelled."
+# On any failure, and on a cancelled run, a deployment this run left pending is cancelled first: Railway has no time
+# limit on the pre-deploy command, so it could otherwise finish and go live after the run reported failure. Then the
+# previous settings are put back, so nothing later (a variable edit in Railway, say) redeploys a failed image.
+# A failing API call inside $(...) only ends that subshell; the script then stops (set -e) and comes here.
+on_exit() {
+  local code=$?
+  set +e
+  trap '' INT TERM # a second signal doesn't start this over
+  [ "$code" -ne 0 ] || return
+  if [ -n "$pending" ]; then
+    stop_deployment
+    case $? in
+      0) code=0 ;;   # it went live anyway: the deploy counts as done, with its settings
+      2) saved="" ;; # it may still go live: the settings stay naming its image
+    esac
+  fi
+  if [ -n "$saved" ]; then restore "$saved"; fi
+  exit "$code"
 }
-trap on_signal INT TERM
+trap on_exit EXIT
+# GitHub cancels a run with SIGINT, then SIGTERM 7.5s later and SIGKILL 2.5s after that: clean up within that, so
+# with short API calls and fewer checks.
+trap 'echo "::warning::The run was cancelled." >&2; checks=2 poll=1 max_time=2; exit 130' INT TERM
 
 image=${1:-}
 [[ $image =~ ^[a-z0-9][a-z0-9./_-]*@sha256:[0-9a-f]{64}$ ]] || fail "Not an image pinned by digest: '$image'"
@@ -47,6 +56,8 @@ api=${RAILWAY_API:-https://backboard.railway.com/graphql/v2}
 service_name=${RAILWAY_SERVICE:-api}
 timeout=${DEPLOY_TIMEOUT:-900}
 poll=${DEPLOY_POLL:-10}
+checks=6     # times to look where a cancelled deployment ended up
+max_time=30 # seconds per API call
 # Railway's input takes the pre-deploy command as a list of commands; it may read back as a list or a string.
 pre_deploy='["node_modules/.bin/prisma migrate deploy"]'
 health_path="/health/ready"
@@ -56,7 +67,7 @@ health_path="/health/ready"
 gql() {
   local variables=${2:-'{}'} body response
   body=$(jq -n --arg query "$1" --argjson variables "$variables" '{query: $query, variables: $variables}')
-  response=$(curl -sS --max-time 30 -X POST "$api" -H 'Content-Type: application/json' \
+  response=$(curl -sS --max-time "$max_time" -X POST "$api" -H 'Content-Type: application/json' \
     -H @<(printf 'Project-Access-Token: %s\n' "$RAILWAY_TOKEN") --data "$body") ||
     fail "Railway's API couldn't be reached."
   if jq -e '(.errors // []) | length > 0' <<<"$response" >/dev/null 2>&1; then
@@ -86,95 +97,112 @@ update_mutation='mutation ($serviceId: String!, $environmentId: String!, $input:
   serviceInstanceUpdate(serviceId: $serviceId, environmentId: $environmentId, input: $input)
 }'
 
-# restore <settings as read before the update>: writes them back. On the very first deploy there's no previous
-# image, and nothing is restored.
+settings_of() { # the compared settings, as one line of JSON (the pre-deploy command always a list)
+  jq -c '.serviceInstance | {image: .source.image,
+    preDeployCommand: (.preDeployCommand | if type == "string" then [.] else . end), healthcheckPath}'
+}
+
+# restore <settings as read before the update>: writes them back, then reads them to check. On the very first deploy
+# there's no previous image, and nothing is restored. Called from on_exit, so it reports errors instead of exiting.
 restore() {
-  local image_before
+  local image_before now
   image_before=$(jq -r '.serviceInstance.source.image // empty' <<<"$1")
   if [ -z "$image_before" ]; then
     echo "The service had no image before this deploy, so there are no settings to put back." >&2
     return
   fi
-  # Written back exactly as read (a string becomes a one-item list, as Railway's input takes lists).
-  gql "$update_mutation" "$(jq --argjson before "$1" '. + {input: {
-      source: {image: $before.serviceInstance.source.image},
-      preDeployCommand: ($before.serviceInstance.preDeployCommand | if type == "string" then [.] else . end),
-      healthcheckPath: $before.serviceInstance.healthcheckPath}}' <<<"$ids")" >/dev/null
-  echo "Put the service's previous settings back (image $image_before)." >&2
+  if ! (gql "$update_mutation" "$(jq --argjson before "$(settings_of <<<"$1")" '. + {input: {source: {image: $before.image},
+      preDeployCommand: $before.preDeployCommand, healthcheckPath: $before.healthcheckPath}}' <<<"$ids")" >/dev/null); then
+    echo "::error::Couldn't put the service's previous settings back: set them in Railway to $(settings_of <<<"$1")." >&2
+    return
+  fi
+  now=$(gql "$settings_query" "$ids") || now=""
+  if [ "$(settings_of <<<"$now")" = "$(settings_of <<<"$1")" ]; then
+    echo "Put the service's previous settings back (image $image_before)." >&2
+  else
+    echo "::error::After putting them back, the service's settings are '$(settings_of <<<"$now")', not $(settings_of <<<"$1"). Set them in Railway." >&2
+  fi
+}
+
+deployment_status() {
+  gql 'query ($id: String!) { deployment(id: $id) { status } }' "$(jq -n --arg id "$deployment_id" '{id: $id}')" |
+    jq -r '.deployment.status // empty'
+}
+
+live() { # the deployment is live: its settings stay, and a late cancel changes nothing
+  trap '' INT TERM
+  pending="" saved=""
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "deployment-id=$deployment_id" >>"$GITHUB_OUTPUT"; fi
+}
+
+# stop_deployment: cancels the pending deployment, then looks up to $checks times where it ended up. Returns 0 if it
+# went live anyway, 1 if it stopped, 2 if that can't be told.
+stop_deployment() {
+  local state="" i
+  echo "::warning::Cancelling Railway deployment $deployment_id." >&2
+  (gql 'mutation ($id: String!) { deploymentCancel(id: $id) }' "$(jq -n --arg id "$deployment_id" '{id: $id}')" >/dev/null)
+  for ((i = 1; i <= checks; i++)); do
+    state=$(deployment_status) || state=""
+    case $state in SUCCESS | FAILED | CRASHED | REMOVED | REMOVING | SKIPPED) break ;; esac
+    [ "$i" -eq "$checks" ] || sleep "$poll"
+  done
+  case $state in
+    SUCCESS)
+      echo "::warning::Railway deployment $deployment_id went live before it could be cancelled: staging runs $image, and its settings stay." >&2
+      live
+      return 0 ;;
+    FAILED | CRASHED | REMOVED | REMOVING | SKIPPED)
+      echo "::error::Railway deployment $deployment_id was stopped ($state). The previous deployment keeps serving." >&2
+      return 1 ;;
+    *)
+      echo "::error::Railway deployment $deployment_id couldn't be confirmed stopped (last seen: ${state:-unknown}). It may still go live, so the service's settings are left naming $image. Look at the service in Railway." >&2
+      return 2 ;;
+  esac
 }
 
 before=$(gql "$settings_query" "$ids")
 
 # The settings come from here on every deploy, so what runs is what the repository says.
-previous=$before
+saved=$before
 gql "$update_mutation" "$(jq --arg image "$image" --argjson pre "$pre_deploy" --arg health "$health_path" \
   '. + {input: {source: {image: $image}, preDeployCommand: $pre, healthcheckPath: $health}}' <<<"$ids")" >/dev/null
 
 # Read them back: if Railway only staged the change, or changed something else, nothing is deployed.
-settings=$(gql "$settings_query" "$ids")
-actual_image=$(jq -r '.serviceInstance.source.image // empty' <<<"$settings")
-actual_pre=$(jq -c '.serviceInstance.preDeployCommand | if type == "string" then [.] else (. // []) end' <<<"$settings")
-actual_health=$(jq -r '.serviceInstance.healthcheckPath // empty' <<<"$settings")
-[ "$actual_image" = "$image" ] || fail "Railway's service image is '$actual_image', not $image, after the update."
-[ "$actual_pre" = "$(jq -c . <<<"$pre_deploy")" ] || fail "Railway's pre-deploy command is '$actual_pre', not '$pre_deploy', after the update."
-[ "$actual_health" = "$health_path" ] || fail "Railway's health check path is '$actual_health', not $health_path, after the update."
+expected=$(jq -n --arg image "$image" --argjson pre "$pre_deploy" --arg health "$health_path" \
+  '{serviceInstance: {source: {image: $image}, preDeployCommand: $pre, healthcheckPath: $health}}' | settings_of)
+actual=$(gql "$settings_query" "$ids" | settings_of)
+[ "$actual" = "$expected" ] || fail "After the update, Railway's service settings are $actual, not $expected."
 
-# stop_deployment <checks> <reason>: the deployment is still pending past the deadline, or the run was cancelled.
-# Railway has no time limit on the pre-deploy command, so a slow migration could still finish and go live after this
-# run reported failure: cancel it, then check up to <checks> times where it ended up. Returns only if it went live.
-stop_deployment() {
-  local before=$previous state="" i
-  previous="" # from here this function decides whether to restore
-  echo "::error::$2 Cancelling it." >&2
-  (gql 'mutation ($id: String!) { deploymentCancel(id: $id) }' "$(jq -n --arg id "$deployment_id" '{id: $id}')" >/dev/null) || true
-  for ((i = 0; i < $1; i++)); do
-    state=$(gql 'query ($id: String!) { deployment(id: $id) { status } }' "$(jq -n --arg id "$deployment_id" '{id: $id}')" |
-      jq -r '.deployment.status // empty') || state=""
-    case $state in SUCCESS | FAILED | CRASHED | REMOVED | REMOVING | SKIPPED) break ;; esac
-    sleep "$poll" & wait $!
-  done
-  case $state in
-    SUCCESS)
-      echo "::warning::Railway deployment $deployment_id went live before it could be cancelled: staging runs $image, and its settings stay." >&2
-      return ;;
-    FAILED | CRASHED | REMOVED | REMOVING | SKIPPED)
-      previous=$before
-      fail "Railway deployment $deployment_id was stopped ($state). The previous deployment keeps serving." ;;
-    *)
-      echo "::error::Railway deployment $deployment_id couldn't be confirmed stopped (last seen: ${state:-unknown}). It may still go live, so the service's settings are left naming $image. Look at the service in Railway." >&2
-      exit 1 ;;
-  esac
-}
-
+# If this call fails, whether a deployment started is unknown: on_exit puts the settings back, and Railway shows it.
 deployment_id=$(gql 'mutation ($serviceId: String!, $environmentId: String!) {
   serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId)
 }' "$ids" | jq -r '.serviceInstanceDeployV2 // empty')
 [ -n "$deployment_id" ] || fail "Railway started no deployment."
+pending=yes
 echo "Railway deployment $deployment_id: $image to '$service_name'."
 
 # Railway marks it SUCCESS once the pre-deploy migrations ran and the health check answered; a failure leaves the
 # previous deployment serving.
 deadline=$((SECONDS + timeout))
 while :; do
-  status=$(gql 'query ($id: String!) { deployment(id: $id) { status } }' "$(jq -n --arg id "$deployment_id" '{id: $id}')" |
-    jq -r '.deployment.status // empty')
+  status=$(deployment_status)
   case $status in
     SUCCESS)
-      previous="" # live: the new settings stay
-      trap - INT TERM # and a late cancel doesn't touch the live deployment
+      live
       echo "Railway deployment $deployment_id: SUCCESS."
-      break
+      exit 0
       ;;
-    FAILED | CRASHED | REMOVED | REMOVING | SKIPPED) fail "Railway deployment $deployment_id ended $status. The previous deployment keeps serving; its logs are on Railway." ;;
+    FAILED | CRASHED | REMOVED | REMOVING | SKIPPED)
+      pending=""
+      fail "Railway deployment $deployment_id ended $status. The previous deployment keeps serving; its logs are on Railway."
+      ;;
     SLEEPING) fail "Railway deployment $deployment_id is SLEEPING: app sleeping must be off for this service." ;;
     NEEDS_APPROVAL) fail "Railway deployment $deployment_id is waiting for someone to approve it in Railway." ;;
     "") fail "Railway returned no status for deployment $deployment_id." ;;
   esac
   if [ "$SECONDS" -ge "$deadline" ]; then
-    stop_deployment 6 "Railway deployment $deployment_id is still $status after ${timeout}s."
-    trap - INT TERM
-    break # it went live while being cancelled: the deploy succeeded, late
+    echo "::warning::Railway deployment $deployment_id is still $status after ${timeout}s." >&2
+    exit 1
   fi
   sleep "$poll" & wait $! # in the background, so a cancel signal is handled at once
 done
-if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "deployment-id=$deployment_id" >>"$GITHUB_OUTPUT"; fi

@@ -11,7 +11,7 @@ image="ghcr.io/timmichi/nudge-api@sha256:$(printf 'a%.0s' {1..64})"
 
 cat >"$work/stub.py" <<'EOF'
 # A stand-in for Railway's API: answers by which operation was sent, shaped by the SCENARIO file.
-import json, os, sys
+import json, os, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 work = sys.argv[1]
@@ -54,6 +54,8 @@ class Handler(BaseHTTPRequestHandler):
         elif "serviceInstanceUpdate" in q:
             if s == "refused":
                 data, errors = None, [{"message": "Problem processing request"}]
+            elif s == "restore-ignored" and v["input"]["source"]["image"] == OLD["source"]["image"]:
+                data, errors = {"serviceInstanceUpdate": True}, None
             else:
                 applied.update(v["input"])
                 data, errors = {"serviceInstanceUpdate": True}, None
@@ -69,18 +71,24 @@ class Handler(BaseHTTPRequestHandler):
             errors = None
         elif "deploymentCancel" in q:
             cancelled["yes"] = True
+            if s == "stuck":
+                time.sleep(0.5)  # slow, so a cancelled run's second signal arrives during its clean-up
             data, errors = {"deploymentCancel": True}, None
         elif "serviceInstanceDeployV2" in q:
             data, errors = {"serviceInstanceDeployV2": "d1"}, None
         elif "deployment(" in q:
             polls["n"] += 1
-            if cancelled["yes"]:
+            if s == "poll-error" and polls["n"] == 2:
+                data, errors = None, [{"message": "Internal server error"}]
+            elif cancelled["yes"]:
                 status = {"stuck-goes-live": "SUCCESS", "stuck-unstoppable": "DEPLOYING"}.get(s, "REMOVED")
             else:
-                status = {"failed": "FAILED", "first-failed": "FAILED", "multi-pre-deploy-failed": "FAILED",
+                status = {"failed": "FAILED", "first-failed": "FAILED", "multi-pre-deploy-failed": "FAILED", "restore-ignored": "FAILED",
                           "approval": "NEEDS_APPROVAL", "removing": "REMOVING"}.get(
-                    s, "DEPLOYING" if s.startswith("stuck") else ("SUCCESS" if polls["n"] >= 2 else "BUILDING"))
-            data, errors = {"deployment": {"status": status}}, None
+                    s, "DEPLOYING" if s.startswith("stuck") or s == "poll-error" else
+                    ("SUCCESS" if polls["n"] >= 2 else "BUILDING"))
+            if not (s == "poll-error" and polls["n"] == 2):
+                data, errors = {"deployment": {"status": status}}, None
         else:
             data, errors = None, [{"message": "unknown operation"}]
         out = json.dumps({"data": data, **({"errors": errors} if errors else {})}).encode()
@@ -136,7 +144,7 @@ grep -qx "deployment-id=d1" "$work/out" && echo "ok:   writes the deployment id 
   { echo "FAIL: no deployment id in GITHUB_OUTPUT"; failures=$((failures + 1)); }
 
 run string-pre-deploy ok "SUCCESS" "accepts the pre-deploy command read back as a plain string"
-run staged fail "after the update" "refuses to deploy when the read-back image isn't the one set (e.g. only staged)"
+run staged fail "After the update" "refuses to deploy when the read-back image isn't the one set (e.g. only staged)"
 run refused fail "Railway's API refused: Problem processing request" "stops on a GraphQL error, with Railway's message"
 run no-service fail "no single service named 'api'" "stops when the environment has no service named api"
 run failed fail "Put the service's previous settings back" "fails when the deployment fails, and puts the previous settings back"
@@ -165,21 +173,38 @@ grep -q deploymentCancel "$work/requests.log" && echo "ok:   the timeout sent de
   { echo "FAIL: no deploymentCancel after the timeout"; failures=$((failures + 1)); }
 run stuck-goes-live ok "went live before it could be cancelled" "counts a deployment that went live during the cancel as deployed (settings stay)"
 run stuck-unstoppable fail "couldn't be confirmed stopped" "says so when the deployment can't be confirmed stopped (settings stay)"
+grep -qF "Put the service's previous settings back" "$work/output" &&
+  { echo "FAIL: put the settings back although the deployment may still go live"; failures=$((failures + 1)); } ||
+  echo "ok:   leaves the settings naming the image that may still go live"
+run poll-error fail "was stopped (REMOVED)" "a failed status call while waiting cancels the deployment, then puts the settings back"
+grep -qF "Put the service's previous settings back" "$work/output" && grep -q deploymentCancel "$work/requests.log" &&
+  echo "ok:   ...both the cancel and the restore were sent" ||
+  { echo "FAIL: a failed status call didn't cancel and restore"; failures=$((failures + 1)); }
+run restore-ignored fail "After putting them back, the service's settings are" "says so when Railway doesn't take the previous settings back"
 
-# A cancelled run (GitHub sends SIGTERM): cancel the pending deployment, put the settings back, stop.
-echo stuck >"$work/scenario"
-: >"$work/requests.log"
-RAILWAY_TOKEN=$token RAILWAY_API=$api DEPLOY_POLL=1 DEPLOY_TIMEOUT=60 bash "$here/railway-deploy.sh" "$image" >"$work/output" 2>&1 &
-deploy_pid=$!
-for _ in $(seq 100); do grep -q 'deployment(id' "$work/requests.log" 2>/dev/null && break; sleep 0.1; done
-kill -TERM "$deploy_pid"
-wait "$deploy_pid"
-if [ $? -ne 0 ] && grep -qF "The run was cancelled while Railway deployment d1 was pending" "$work/output" &&
-  grep -q deploymentCancel "$work/requests.log" && grep -qF "Put the service's previous settings back" "$work/output"; then
-  echo "ok:   a cancelled run cancels the deployment and puts the settings back"
-else
-  echo "FAIL: a cancelled run"; sed 's/^/    /' "$work/output"; failures=$((failures + 1))
-fi
+# cancelled <scenario> <expect: ok|fail> <text the output must contain> <case name>: GitHub cancels the run while it
+# waits for Railway (SIGINT, then SIGTERM).
+cancelled() {
+  local scenario=$1 expect=$2 needle=$3 name=$4 pid status
+  echo "$scenario" >"$work/scenario"
+  : >"$work/requests.log"
+  RAILWAY_TOKEN=$token RAILWAY_API=$api DEPLOY_POLL=1 DEPLOY_TIMEOUT=60 bash "$here/railway-deploy.sh" "$image" >"$work/output" 2>&1 &
+  pid=$!
+  for _ in $(seq 100); do grep -q 'deployment(id' "$work/requests.log" 2>/dev/null && break; sleep 0.1; done
+  kill -INT "$pid"
+  sleep 0.2
+  kill -TERM "$pid" 2>/dev/null
+  wait "$pid"
+  status=$?
+  if { [ "$expect" = ok ] && [ $status -ne 0 ]; } || { [ "$expect" = fail ] && [ $status -eq 0 ]; } ||
+    ! grep -qF -- "$needle" "$work/output" || ! grep -q deploymentCancel "$work/requests.log"; then
+    echo "FAIL: $name (exit $status)"; sed 's/^/    /' "$work/output"; failures=$((failures + 1))
+  else
+    echo "ok:   $name"
+  fi
+}
+cancelled stuck fail "Put the service's previous settings back" "a cancelled run cancels the deployment and puts the settings back (a second signal doesn't stop that)"
+cancelled stuck-goes-live ok "went live before it could be cancelled" "a cancelled run whose deployment went live anyway counts it as deployed"
 run ok fail "Not an image pinned by digest" "refuses an image given by tag, not digest" "ghcr.io/timmichi/nudge-api:latest"
 echo wrong-token >"$work/token"
 run ok fail "Railway's API refused: Not Authorized" "stops when Railway refuses the token"
