@@ -10,18 +10,30 @@ under "Risks checked while building".
   `created_at`. No foreign key to Supabase's `auth.users`: Prisma doesn't manage the `auth` schema, and the test
   database doesn't have it. Every later table has a `user_id` that references `users.id` with `ON DELETE CASCADE`, so
   deleting the user row deletes everything of theirs in one statement.
+- **The `deleted_accounts` table:** a deleted account's id and when, nothing else. It's what stops a sign-in token
+  from before the delete (valid for up to an hour) from making the account again.
 - **`PUT /v1/me`** with `{ "timeZone": "Europe/Paris" }` makes your account the first time and updates the time zone
-  after that, and answers `{ "id", "timeZone" }`. A name that `Intl.DateTimeFormat` doesn't know is a 400. The app
-  calls it after sign-in, each time it opens, and when the phone's time zone changes while it's open.
+  after that, and answers `{ "id", "timeZone" }`. The app calls it after sign-in, each time it opens, and when the
+  phone's time zone changes while it's open.
+  - **The time zone** is stored as Node names it (`Intl.DateTimeFormat`'s `resolvedOptions().timeZone`, so
+    `europe/paris` becomes `Europe/Paris`). A name it doesn't know, and an offset such as `+05:30`, are a 400. Tests
+    include `Asia/Calcutta`, the older name some iPhones still send for India, which must be accepted.
+  - **A deleted id is refused** with 401, inside a transaction that takes the same per-account lock as the delete, so
+    a `PUT` arriving mid-delete can't bring the account back.
 - **`GET /v1/me`** answers the same shape, or 404 `no_account` before the first `PUT`.
-- **`DELETE /v1/me`** answers 204 once your account is gone. In this order, each step safe to run again:
-  1. Write your id and the time to the deleted-accounts list. If that fails, 503 and nothing else happens.
-  2. Delete your Supabase sign-in through Supabase's admin API, with `SUPABASE_SECRET_KEY`. If that fails, 503: the
-     app says "Couldn't delete your account. Try again." (Your id stays on the list; you asked for the delete, so a
-     restore removing the account is right.)
-  3. Delete your `users` row in one transaction (everything else cascades). If that fails after step 2, a pg-boss job
-     (`finish-account-delete`) retries it every 10 seconds, and the check below refuses your token meanwhile. The
-     spec's 60 seconds is the test's limit.
+- **`DELETE /v1/me`** answers 204 once your account is gone:
+  1. **One transaction**, under the per-account lock: add your id to `deleted_accounts`, delete your `users` row
+     (everything else cascades), and queue the pg-boss job `finish-account-delete` (pg-boss keeps its jobs in the same
+     database, so the job is queued only if the delete commits). If it fails, 503 and nothing changed: Try again
+     works with the same token.
+  2. **The job**, retried every 10 seconds until both are done: write your id to the deleted-accounts list in R2, then
+     delete your Supabase sign-in through Supabase's admin API with `SUPABASE_SECRET_KEY` (one already gone counts as
+     done). Your rows are gone at step 1; the list and the sign-in follow within the spec's 60 seconds. If it still
+     fails after 5 minutes, Sentry gets an error naming the job, not you.
+  - Your id reaches the list only once your account is really gone, so a restore never deletes an account whose
+    delete failed.
+  - A repeated `DELETE` (the answer was lost and the app tried again) answers 204 when the id is in
+    `deleted_accounts`. The app also treats a 401 to `DELETE` as done: it signs out and shows the sign-in screen.
 - **Which sign-ins the server accepts** (`verify.ts`, checked on every request, from the token's `app_metadata`, which
   only Supabase and our secret key can set):
   - Sign in with Apple (`provider: "apple"`): everywhere.
@@ -29,11 +41,11 @@ under "Risks checked while building".
     refuses every email sign-in, demo or not.
   - Test users (anonymous): unchanged, the Mac only.
   - Anything else: 401. A provider we haven't decided on can't slip in by being turned on in a dashboard.
-- **The sign-in must still exist.** After the token checks, one query confirms the sign-in is still in `auth.users`;
-  if not, 401. So a token issued before a delete (valid for up to an hour) stops working at once, and can't make the
-  account again with `PUT /v1/me`. The test database gets a minimal `auth.users` stand-in, as the restore tests do.
+- **Every route but `PUT /v1/me` needs your `users` row**, so after a delete an old token gets 404 everywhere, and
+  `PUT` refuses it (above). No check against Supabase's own tables is needed, which keeps the Mac's API (whose
+  database has no `auth` tables) working.
 - **The deleted-accounts list** (`src/modules/account/deleted-list.ts`): one object per account in the environment's
-  own R2 bucket, `deleted/<id>`, holding the time. One object each means two deletes never overwrite each other. Its
+  own R2 bucket, `deleted/<id>`, holding the time, written only by the job. One object each means two deletes never overwrite each other. Its
   key reaches only that bucket, never the backups. Requests are signed with `aws4fetch` (new dependency, below).
 - **Two-account tests.** `test/support/accounts.ts` makes two signed-in users, A and B, with the test key set. F1's
   test: B's `PUT` and `DELETE` change only B; A's row and time zone are unchanged afterwards. Every later route that
@@ -73,12 +85,17 @@ under "Risks checked while building".
   list's identifier, and a Staging app that doesn't.
 - **Plain http on the Mac:** a demo account's token is sent over plain http too, like a test user's: it only reaches
   demo data on staging. A real Apple session's token still never is.
+- **The demo password is inside every Nudge Staging build**, so anyone with that TestFlight build could dig it out and
+  sign in to staging as Alex or Sam. Accepted: they'd see and change only demo data, which one command rebuilds; the
+  demo mark can only be set with the secret key; and Nudge Staging goes only to you and the testers you invite.
 - **UI test:** test sign-in → the empty page → Settings → Delete account → the sign-in screen, against the Mac's API.
 
 ## Restores (decision 3)
 
-- **`ops/backup/forget-deleted.sh`** reads every `deleted/<id>` from the environment's deleted-accounts bucket and, in
-  one transaction, deletes those ids from `users` (cascading) and from `auth.users`. It prints how many it deleted, and
+- **`ops/backup/forget-deleted.sh`** reads every `deleted/<id>` from the deleted-accounts list of the environment
+  **the dump came from** (production's, for `restore-to-staging.sh`, which loads a production backup into staging)
+  and, in one transaction, deletes those ids from `users` (cascading) and from `auth.users`, and adds them to
+  `deleted_accounts`. It prints how many it deleted, and
   fails if it can't read the whole list. Its key is read-only, pasted from the clipboard when the script asks (like the
   age key), never saved.
 - Every restore runs it after the data is in and before the server starts: `restore-to-staging.sh` calls it, and
@@ -104,5 +121,5 @@ under "Risks checked while building".
   `"email"`, read from a real staging token of each kind (the test then pins those shapes).
 - **Supabase's admin delete with the new secret key** (`sb_secret_…`): the header it wants, and that deleting a sign-in
   also ends its refresh tokens, tried on staging with a demo account.
-- **The server reading `auth.users`:** staging's and production's database user is Supabase's `postgres`, which can.
-  `nudge_agent` still can't, and doesn't need to.
+- **pg-boss inside our transaction:** queuing `finish-account-delete` in the same transaction as the delete, through
+  pg-boss's option to use our own database connection; tested by failing the delete and finding no job.

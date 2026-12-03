@@ -16,11 +16,12 @@ the setup from the list at the bottom.
   - Shows: tests for first sign-in, a later time zone change, a made-up time zone (400), `GET` before any `PUT` (404),
     and B's requests leaving A unchanged.
 - [ ] **3. Which sign-ins the server accepts.** Apple everywhere; email only when marked demo and only on staging and
-  the Mac; the sign-in must still exist in `auth.users`.
-  - Shows: tests for each kind of sign-in in each `APP_ENV`, and for a token whose sign-in was deleted (401).
+  the Mac.
+  - Shows: tests for each kind of sign-in in each `APP_ENV`.
 - [ ] **4. Delete account.** The deleted-accounts list in R2, `DELETE /v1/me`, and the `finish-account-delete` job.
-  - Shows: tests that the id is on the list first, that a failed list write or sign-in delete changes nothing else,
-    and that a failed row delete finishes within 60 seconds. Then on staging, a demo account deleted for real.
+  - Shows: tests that a failed delete changes nothing and queues no job; that the job lists the id and deletes the
+    sign-in, retrying through failures; that an old token can't make the account again, even mid-delete; and that a
+    repeated delete answers 204. Then on staging, a demo account deleted for real.
   - Waits on: A, C (for the staging run only).
 - [ ] **5. Restores forget deleted accounts.** `ops/backup/forget-deleted.sh`, called by `restore-to-staging.sh`, and
   a line in `RUNBOOK.md`'s restore steps.
