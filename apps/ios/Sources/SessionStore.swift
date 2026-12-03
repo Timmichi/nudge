@@ -188,5 +188,15 @@ final class SessionStore {
                 errorMessage = "Couldn't sign in. Try again."
             }
         }
+
+        /// Builds run from Xcode only: back to the sign-in screen (watch() sees the sign-out), for a real session
+        /// that the Mac's server can't be sent over http.
+        func signOut() async {
+            do {
+                try await auth.signOut()
+            } catch {
+                log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
+            }
+        }
     }
 #endif

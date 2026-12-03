@@ -43,7 +43,11 @@ struct RootView: View {
             case .signedIn(let userID):
                 if let session {
                     // A new identity per user, so a different user never sees the last one's answer.
-                    HomeView(api: session.api).id(userID)
+                    #if DEBUG
+                        HomeView(api: session.api, signOut: session.signOut).id(userID)
+                    #else
+                        HomeView(api: session.api).id(userID)
+                    #endif
                 }
             }
         }
