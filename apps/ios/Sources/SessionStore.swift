@@ -55,6 +55,12 @@ final class SessionStore {
 
     /// Follows sign-in, refresh and sign-out for as long as the app runs.
     func watch() async {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains(Self.resetSessionArgument) {
+                // Treated like a fresh install, so the cleanup below deletes any saved session.
+                defaults.removeObject(forKey: Self.launchedBeforeKey)
+            }
+        #endif
         forgetSessionFromAnEarlierInstall()
         for await (event, session) in auth.authStateChanges {
             // A sign-in on this install overwrites any leftover session, so there's nothing left to clear.
@@ -145,6 +151,13 @@ final class SessionStore {
 
 #if DEBUG
     extension SessionStore {
+        /// The button's identifier, which UI tests tap and CI searches built apps for. Long enough that an
+        /// optimised build stores it as plain text.
+        static let testSignInButtonID = "test-sign-in-button"
+
+        /// A launch argument for UI tests: start signed out, whatever an earlier run left in the Keychain.
+        static let resetSessionArgument = "--reset-session"
+
         /// Builds run from Xcode only (spec section 9, "Test sign-in"): Supabase makes a throwaway staging user
         /// with no name or email, so the simulator and UI tests can sign in without Apple. Staging and
         /// Production builds don't contain this, and our API refuses these users unless ALLOW_TEST_SIGN_IN is set.

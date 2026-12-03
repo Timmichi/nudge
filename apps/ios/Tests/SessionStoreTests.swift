@@ -173,10 +173,14 @@ struct SessionStoreTests {
         await store.signInAsTestUser()
         try await waitFor { store.state == .signedIn(userID: FakeSupabase.userID) }
 
-        // Supabase's anonymous sign-up, with the publishable key and no Apple token.
+        // Supabase's anonymous sign-up, with the publishable key, and no email, phone or password.
         let sent = try #require(supabase.requests.first)
         #expect(sent.url?.absoluteString == "https://abcd.supabase.co/auth/v1/signup")
         #expect(sent.value(forHTTPHeaderField: "apikey") == "sb_publishable_example")
+        let body = try #require(JSONSerialization.jsonObject(with: sent.httpBody ?? Data("{}".utf8)) as? [String: Any])
+        #expect(body["email"] == nil)
+        #expect(body["phone"] == nil)
+        #expect(body["password"] == nil)
         #expect(!store.isSigningIn)
     }
 

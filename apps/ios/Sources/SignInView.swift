@@ -30,6 +30,8 @@ struct SignInView: View {
                         Task { await session.signInAsTestUser() }
                     }
                     .disabled(session.isSigningIn)
+                    // CI searches built apps for this identifier to prove TestFlight builds don't have the button.
+                    .accessibilityIdentifier(SessionStore.testSignInButtonID)
                 #endif
             } else {
                 Text("This build isn't set up yet: its server and sign-in addresses are missing.")

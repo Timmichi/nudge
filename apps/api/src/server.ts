@@ -24,9 +24,10 @@ const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
 
 // Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
 const queue: { jobs?: Jobs } = {};
+const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
-    auth: { supabaseUrl, allowTestUsers: testSignInAllowed(process.env) },
+    auth: { supabaseUrl, allowTestUsers },
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
@@ -50,6 +51,9 @@ app.addHook("onClose", async () => {
 queue.jobs = await startJobs(databaseUrl, (error) => {
   app.log.error({ err: error }, "job queue error");
 });
+if (allowTestUsers) {
+  app.log.warn("Test users are allowed (ALLOW_TEST_SIGN_IN=true, APP_ENV=local). This must only happen on a Mac.");
+}
 await app.listen({ port, host: "0.0.0.0" });
 
 // Railway sends SIGTERM when it replaces this deploy: stop taking requests, stop the queue, close the pool.

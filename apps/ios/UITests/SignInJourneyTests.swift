@@ -6,9 +6,12 @@ final class SignInJourneyTests: XCTestCase {
     @MainActor
     func testTestSignInLandsOnTheEmptyPage() {
         let app = XCUIApplication()
+        // Start signed out, whatever an earlier run left behind (SessionStore.resetSessionArgument).
+        app.launchArguments = ["--reset-session"]
         app.launch()
 
-        let testSignIn = app.buttons["Test sign-in"]
+        // SessionStore.testSignInButtonID.
+        let testSignIn = app.buttons["test-sign-in-button"]
         XCTAssertTrue(testSignIn.waitForExistence(timeout: 10), "The Debug build should show the test sign-in")
         attachScreenshot(named: "1-sign-in")
 

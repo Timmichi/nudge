@@ -10,10 +10,11 @@ export interface AuthConfig {
   allowTestUsers: boolean;
 }
 
-// Test users are allowed only when ALLOW_TEST_SIGN_IN is exactly "true", and never on production, so a
-// setting that is missing, misspelled or copied to production all mean no (spec section 9, test sign-in).
+// Test users are allowed only on the Mac: ALLOW_TEST_SIGN_IN is exactly "true" and APP_ENV is exactly "local".
+// Deploys never set APP_ENV=local, so the flag copied to staging or production, a missing APP_ENV, or a
+// misspelled value all mean no (spec section 9, test sign-in).
 export function testSignInAllowed(env: Record<string, string | undefined>): boolean {
-  return env.ALLOW_TEST_SIGN_IN === "true" && env.APP_ENV !== "production";
+  return env.ALLOW_TEST_SIGN_IN === "true" && env.APP_ENV === "local";
 }
 
 export type VerifyToken = (token: string) => Promise<string | null>;

@@ -136,7 +136,7 @@ describe("GET /v1/me", () => {
 });
 
 // Test users are Supabase anonymous sign-ins: the "Test sign-in" button in Xcode builds (spec section 9).
-// The expected answers come from that decision: allowed only with ALLOW_TEST_SIGN_IN=true, never on production.
+// The expected answers come from that decision: allowed only with ALLOW_TEST_SIGN_IN=true and APP_ENV=local.
 describe("test users", () => {
   const appWith = (env: Record<string, string | undefined>) =>
     buildApp({
@@ -146,9 +146,11 @@ describe("test users", () => {
 
   it.each([
     { setting: "no setting", env: {}, status: 401 },
-    { setting: "ALLOW_TEST_SIGN_IN=true", env: { ALLOW_TEST_SIGN_IN: "true" }, status: 200 },
-    { setting: "ALLOW_TEST_SIGN_IN=true on production", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "production" }, status: 401 },
-    { setting: "ALLOW_TEST_SIGN_IN set to something other than true", env: { ALLOW_TEST_SIGN_IN: "1" }, status: 401 },
+    { setting: "the flag on the Mac (APP_ENV=local)", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "local" }, status: 200 },
+    { setting: "the flag with no APP_ENV", env: { ALLOW_TEST_SIGN_IN: "true" }, status: 401 },
+    { setting: "the flag on staging", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "staging" }, status: 401 },
+    { setting: "the flag on production", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "production" }, status: 401 },
+    { setting: "a flag that isn't exactly true", env: { ALLOW_TEST_SIGN_IN: "1", APP_ENV: "local" }, status: 401 },
   ])("with $setting, a test user's token gets $status", async ({ env, status }) => {
     const testApp = appWith(env);
     try {
@@ -165,11 +167,14 @@ describe("test users", () => {
 
   it("never affects a real user, whatever the setting", async () => {
     const realUser = `Bearer ${await token({ payload: { is_anonymous: false } })}`;
-    for (const env of [{}, { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "production" }]) {
+    for (const env of [{}, { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "local" }, { APP_ENV: "production" }]) {
       const testApp = appWith(env);
-      const res = await testApp.inject({ method: "GET", url: "/v1/me", headers: { authorization: realUser } });
-      expect(res.statusCode).toBe(200);
-      await testApp.close();
+      try {
+        const res = await testApp.inject({ method: "GET", url: "/v1/me", headers: { authorization: realUser } });
+        expect(res.statusCode).toBe(200);
+      } finally {
+        await testApp.close();
+      }
     }
   });
 });
