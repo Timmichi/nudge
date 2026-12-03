@@ -37,10 +37,8 @@ struct ErrorReportingConfigTests {
         #expect(config.environment == "unknown")
     }
 
-    /// The Debug build (the app these tests run in) has the button and sends nothing: its DSN is empty
-    /// (Config/Debug.xcconfig).
-    @Test func theDebugBuildHasTheButtonAndSentryOff() {
-        #expect(ErrorReporting.hasTestErrorButton)
+    /// Xcode runs (the Debug build these tests run in) send nothing: its DSN is empty (Config/Debug.xcconfig).
+    @Test func theDebugBuildSendsNothing() {
         #expect(ErrorReportingConfig.current == nil)
     }
 }

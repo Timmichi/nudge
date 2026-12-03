@@ -4,17 +4,19 @@ import SwiftUI
 struct NudgeApp: App {
     /// Nil when this build's addresses are missing; the sign-in screen then says so.
     /// Also nil while unit tests run inside the app, so they never reach staging or the Keychain.
-    @State private var session = isRunningTests ? nil : AppConfig.current.map { SessionStore(config: $0) }
+    @State private var session: SessionStore?
 
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     init() {
-        // Before anything else, so a crash at launch is reported too. Never while unit tests run.
+        // Sentry starts before anything else is built, so a crash while setting up the session is reported too.
+        // Never while unit tests run.
         if !Self.isRunningTests {
             ErrorReporting.start(.current)
         }
+        _session = State(initialValue: Self.isRunningTests ? nil : AppConfig.current.map { SessionStore(config: $0) })
     }
 
     var body: some Scene {

@@ -8,6 +8,8 @@ API_BASE_URL =
 SUPABASE_URL =
 SUPABASE_PUBLISHABLE_KEY =
 // Written by CI into Production.values.xcconfig from the production environment's SENTRY_DSN_IOS (task 24).
+// It's the same nudge-ios project and DSN as Staging's (environments tell them apart), so rotating that DSN
+// means updating SENTRY_DSN_IOS too. CI injects it only to keep production's values out of the repo.
 SENTRY_DSN =
 SENTRY_ENVIRONMENT = production
 #include? "Production.values.xcconfig"

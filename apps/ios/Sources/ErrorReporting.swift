@@ -28,15 +28,6 @@ struct ErrorReportingConfig: Equatable {
 }
 
 enum ErrorReporting {
-    /// Whether this build has the "Send test error" button (Debug and Staging; never Production).
-    static var hasTestErrorButton: Bool {
-        #if NUDGE_TEST_ERROR_BUTTON
-            true
-        #else
-            false
-        #endif
-    }
-
     /// Starts Sentry if this build has a DSN. Crashes and unhandled errors are then reported automatically.
     static func start(_ config: ErrorReportingConfig?) {
         guard let config else { return }
@@ -58,12 +49,13 @@ enum ErrorReporting {
     }
 
     extension ErrorReporting {
-        /// Sends a staged test error and waits briefly so it leaves the phone. Nil when Sentry is off in this build.
-        static func sendTestError() -> String? {
+        /// Queues a staged test error and gives it up to 5 seconds to leave the phone, off the main thread so the
+        /// screen never freezes. Returns the event's id, or nil when Sentry is off in this build.
+        static func sendTestError() async -> String? {
             guard SentrySDK.isEnabled else { return nil }
-            let id = SentrySDK.capture(error: StagedTestError())
-            SentrySDK.flush(timeout: 5)
-            return id.sentryIdString
+            let id = SentrySDK.capture(error: StagedTestError()).sentryIdString
+            await Task.detached { SentrySDK.flush(timeout: 5) }.value
+            return id
         }
     }
 #endif

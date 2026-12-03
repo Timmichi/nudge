@@ -9,13 +9,17 @@
         var body: some View {
             VStack(spacing: 4) {
                 Button("Send test error") {
-                    if let id = ErrorReporting.sendTestError() {
-                        result = "Sent to Sentry: \(id)"
-                    } else {
-                        result = "Sentry is off in this build."
+                    result = "Sending…"
+                    Task {
+                        if let id = await ErrorReporting.sendTestError() {
+                            // Queued: Sentry sends it now, or later if the phone is offline.
+                            result = "Queued for Sentry: \(id)"
+                        } else {
+                            result = "Sentry is off in this build."
+                        }
                     }
                 }
-                // The TestFlight upload searches the Production build for this identifier (task 24).
+                // CI searches the Production build for this identifier and fails if it's there (ci.yml, ios job).
                 .accessibilityIdentifier("send-test-error-button")
                 if let result {
                     Text(result)
