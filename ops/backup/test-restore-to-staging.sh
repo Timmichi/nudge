@@ -47,6 +47,9 @@ check "a pooler login without staging's ref is refused" refused "postgresql://po
 check "staging's direct address is refused (Docker can't reach it)" refused "postgresql://postgres:pass@db.$ref.supabase.co:5432/postgres"
 check "another database on staging is refused" refused "postgresql://postgres.$ref:pass@$pooler/other"
 check "options after the address are refused" refused "postgresql://postgres.$ref:pass@$pooler/postgres?dbname=other"
+check "an encoded password is accepted" is_staging_url "postgresql://postgres.$ref:a%25b@$pooler/postgres"
+check "the transaction pooler (6543) is refused" refused "postgresql://postgres.$ref:pass@aws-1-us-west-1.pooler.supabase.com:6543/postgres"
+check "a password with a bare % is refused (libpq would print it)" refused "postgresql://postgres.$ref:50%off@$pooler/postgres"
 check "a list of hosts is refused" refused "postgresql://postgres.$ref:pass@evil.example,$pooler/postgres"
 check "an encoded host is refused" refused "postgresql://postgres.$ref:pass@evil.example%2Caws-1-us-west-1.pooler.supabase.com:5432/postgres"
 check "a local database is refused" refused "postgresql://postgres:pass@localhost:5432/postgres"
@@ -86,7 +89,7 @@ INSERT INTO auth.users VALUES ('11111111-1111-4111-8111-111111111111', 'tim@exam
                               ('22222222-2222-4222-8222-222222222222', 'ben@example.test');
 INSERT INTO auth.identities VALUES ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'apple');
 INSERT INTO auth.schema_migrations VALUES ('20240101000000');
-INSERT INTO auth.refresh_tokens (token) VALUES ('a'), ('b'), ('c');
+INSERT INTO auth.refresh_tokens (token) VALUES ('a');
 CREATE TYPE public."Kind" AS ENUM ('call', 'text');
 $app_objects
 INSERT INTO public._prisma_migrations VALUES ('m1', '0001_baseline');
@@ -96,7 +99,7 @@ SQL
 docker exec -e PGPASSWORD="$password" "$pg" pg_dump -h 127.0.0.1 -U postgres -d production --format=custom --no-owner \
   --no-privileges --schema=public --schema=pgboss --schema=auth --exclude-table-data=auth.schema_migrations >"$work/nudge.dump"
 
-# make_staging <database> <auth.refresh_tokens' sequence value>: the same Apple account under another id (an email
+# make_staging <database> [auth.refresh_tokens' sequence value; never used if left out]: the same Apple account under another id (an email
 # clash), a test user, newer Auth migrations (which must stay), the same objects plus a newer table and enum value, a
 # waiting job, and the agent's user set up as ops/staging/agent-role.sql does.
 make_staging() {
@@ -110,7 +113,6 @@ ALTER TABLE auth.refresh_tokens OWNER TO supabase_auth_admin;
 GRANT USAGE ON SCHEMA auth TO app_owner;
 GRANT SELECT, INSERT, DELETE ON ALL TABLES IN SCHEMA auth TO app_owner;
 GRANT SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA auth TO app_owner;
-SELECT FROM setval('auth.refresh_tokens_id_seq', $2);
 INSERT INTO auth.users VALUES ('44444444-4444-4444-8444-444444444444', 'tim@example.test'),
                               ('55555555-5555-4555-8555-555555555555', 'test-user@example.test');
 INSERT INTO auth.identities VALUES ('66666666-6666-4666-8666-666666666666', '44444444-4444-4444-8444-444444444444', 'apple');
@@ -127,8 +129,9 @@ INSERT INTO public."Newer" VALUES ('n1');
 INSERT INTO pgboss.job VALUES ('j9', 'staging-only');
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._prisma_migrations FROM nudge_agent;
 SQL
+  if [ -n "${2:-}" ]; then sql "$1" <<<"SELECT FROM setval('auth.refresh_tokens_id_seq', $2)" >/dev/null; fi
 }
-make_staging staging 1
+make_staging staging
 check "the restore succeeds" restore_dump "$work" "postgresql://app_owner:$owner_password@$pg:5432/staging" --network "$net"
 check "staging has exactly the dump's accounts" \
   is staging "SELECT string_agg(email, ',' ORDER BY email) FROM auth.users" "ben@example.test,tim@example.test"
@@ -146,8 +149,8 @@ check "the job queue is the dump's" is staging "SELECT string_agg(id, ',') FROM 
 check "the agent's user still can't write the migration history" \
   is staging "SELECT has_table_privilege('nudge_agent', 'public._prisma_migrations', 'INSERT')" f
 check "but can write app tables" is staging "SELECT has_table_privilege('nudge_agent', 'public.\"Friend\"', 'INSERT')" t
-check "auth's sequence moved up past the restored rows" \
-  is staging "INSERT INTO auth.refresh_tokens (token) VALUES ('new') RETURNING id" 4
+check "auth's never-used sequence moved past the restored row" \
+  is staging "INSERT INTO auth.refresh_tokens (token) VALUES ('new') RETURNING id" 2
 
 echo "# a restore that fails partway changes nothing"
 make_staging broken 1000
@@ -159,8 +162,11 @@ CREATE FUNCTION auth.extra_identity() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN
 CREATE TRIGGER extra_identity AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION auth.extra_identity();
 ALTER TABLE auth.users ENABLE ALWAYS TRIGGER extra_identity;
 SQL
-check "the restore reports the failure" \
-  fails restore_dump "$work" "postgresql://app_owner:$owner_password@$pg:5432/broken" --network "$net"
+fails_on_counts() { # the restore fails, and because of the row-count check
+  ! restore_dump "$work" "postgresql://app_owner:$owner_password@$pg:5432/broken" --network "$net" >"$work/out" 2>&1 &&
+    grep -q "auth.identities has 3 rows, the dump has 1" "$work/out"
+}
+check "the restore fails, at the row-count check" fails_on_counts
 check "staging's accounts are untouched" is broken "SELECT count(*) FROM auth.users" 2
 check "staging's newer table is still there" is broken "SELECT count(*) FROM public.\"Newer\"" 1
 check "staging's job queue is untouched" is broken "SELECT string_agg(id, ',') FROM pgboss.job" "j9"

@@ -23,14 +23,16 @@ fail() {
   exit 1
 }
 
-# is_staging_url <url>: true only for staging's Supabase database "postgres" through the session pooler (the only
-# address Docker on a Mac can reach: the direct one is IPv6-only), with nothing after the path (options= or dbname=
-# could switch the database).
+# is_staging_url <url>: true only for staging's Supabase database "postgres" through the session pooler (port 5432;
+# the transaction pooler, 6543, can't hold the one transaction; the direct address is IPv6-only, which Docker on a
+# Mac can't reach), with one plain host name and nothing after the path (options= or dbname= could switch the
+# database). A "%" in the password must start a valid escape: otherwise libpq's error prints the raw password.
 is_staging_url() {
-  local re='^postgres(ql)?://([^:@/]+)(:[^@/]*)?@([A-Za-z0-9.-]+)(:[0-9]+)?/([^?#]+)$' # one plain host name
+  local re='^postgres(ql)?://([^:@/]+)(:([^@/%]|%[0-9A-Fa-f][0-9A-Fa-f])*)?@([A-Za-z0-9.-]+)(:[0-9]+)?/([^?#]+)$'
   [[ $1 =~ $re ]] || return 1
-  local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[4]} db=${BASH_REMATCH[6]}
-  [[ $db == postgres && $host == *.pooler.supabase.com && $user == "postgres.$STAGING_REF" ]]
+  local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[5]} port=${BASH_REMATCH[6]} db=${BASH_REMATCH[7]}
+  [[ $db == postgres && $host == *.pooler.supabase.com && $user == "postgres.$STAGING_REF" ]] &&
+    [[ -z $port || $port == :5432 ]]
 }
 
 # Runs inside the Postgres image, with the dump at /work/nudge.dump and the target in $DATABASE_URL.
@@ -58,7 +60,7 @@ END $$;
 -- Last: each auth sequence moves up to at least its column's highest restored value, never down. Sequence changes
 -- outlive a rollback, and one that only moved forward leaves a gap at worst, never a clash.
 DO $$
-DECLARE r record; top bigint; now_at bigint;
+DECLARE r record; top bigint; next_id bigint;
 BEGIN
   FOR r IN SELECT format('%I.%I', sn.nspname, s.relname) AS seq, format('%I.%I', tn.nspname, t.relname) AS tbl,
       a.attname AS col
@@ -69,8 +71,9 @@ BEGIN
     WHERE s.relkind = 'S' AND sn.nspname = 'auth'
   LOOP
     EXECUTE format('SELECT max(%I)::bigint FROM %s', r.col, r.tbl) INTO top;
-    EXECUTE format('SELECT last_value FROM %s', r.seq) INTO now_at;
-    IF top > now_at THEN PERFORM setval(r.seq, top); END IF;
+    -- The id it would hand out next (a sequence that has never been used hands out last_value itself).
+    EXECUTE format('SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM %s', r.seq) INTO next_id;
+    IF top >= next_id THEN PERFORM setval(r.seq, top); END IF;
   END LOOP;
 END $$;
 SQL
@@ -100,17 +103,22 @@ BEGIN
     WHERE n.nspname = 'public' AND t.typtype IN ('e', 'd')
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = t.oid AND d.deptype = 'e')
   LOOP EXECUTE r.q; END LOOP;
-  -- Supabase owns auth's tables: only their rows are replaced, and Auth's migration history stays.
-  FOR r IN SELECT format('DELETE FROM %I.%I', schemaname, tablename) AS q
+  -- Supabase owns auth's tables: only their rows are replaced, and Auth's migration history stays. Each is locked
+  -- against writes until the commit, so no sign-in can add a row after the counts are checked.
+  FOR r IN SELECT format('%I.%I', schemaname, tablename) AS t
     FROM pg_tables WHERE schemaname = 'auth' AND tablename <> 'schema_migrations'
-  LOOP EXECUTE r.q; END LOOP;
+  LOOP
+    EXECUTE format('LOCK TABLE %s IN EXCLUSIVE MODE', r.t);
+    EXECUTE format('DELETE FROM %s', r.t);
+  END LOOP;
 END $$;
 SQL
 # One transaction: anything that fails (a leftover object, a refused row, a count that differs) changes nothing.
 # Triggers are off while loading, as Supabase's own restore does.
-# Only errors are printed (no notices or query results).
+# Only errors are printed, tersely: no notices, query results, or the row an error was about. psql exits 3 when a
+# statement failed (rolled back) and 2 when the connection was lost (the commit may or may not have happened).
 PGOPTIONS='-c session_replication_role=replica -c client_min_messages=warning' psql "$DATABASE_URL" -X -q \
-  -v ON_ERROR_STOP=1 --output=/dev/null --single-transaction -f empty.sql -f restore.sql -f verify.sql
+  -v ON_ERROR_STOP=1 -v VERBOSITY=terse --output=/dev/null --single-transaction -f empty.sql -f restore.sql -f verify.sql
 sed 's/^/  /' expected.txt
 SH
 
@@ -141,10 +149,11 @@ main() {
   echo
   case $url in
     *'?'*) fail "Remove everything from the \"?\" on (it adds options), then run it again. Nothing was changed." ;;
+    *':6543/'*) fail "That's the Transaction pooler: use the Session pooler address (port 5432, as in Railway). Nothing was changed." ;;
     *"db.$STAGING_REF.supabase.co"*) fail "That's the direct address, which Docker on a Mac can't reach: use the Session pooler one (from Railway). Nothing was changed." ;;
   esac
   is_staging_url "$url" ||
-    fail "That isn't staging's Session pooler address (project $STAGING_REF, database postgres; a password with / or @ must be URL-encoded). Nothing was changed."
+    fail "That isn't staging's Session pooler address (project $STAGING_REF, database postgres; a password with /, @ or % must be URL-encoded). Nothing was changed."
   echo "This replaces ALL of staging's data and accounts with the ones in $(basename "$dump")."
   read -rp "Type RESTORE STAGING to go ahead: " answer
   [ "$answer" = "RESTORE STAGING" ] || fail "Not confirmed. Nothing was changed."
@@ -158,8 +167,13 @@ main() {
   pbcopy </dev/null
   echo "Decrypted; the key is off the clipboard. Restoring into staging in one transaction..."
   # TLS with the certificate and host name checked against Supabase's CA, before the password is sent.
-  restore_dump "$WORK" "$url" -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/work/ca.crt ||
-    fail "The restore stopped (see above), so staging is unchanged."
+  local status=0
+  restore_dump "$WORK" "$url" -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/work/ca.crt || status=$?
+  case $status in
+    0) ;;
+    2) fail "The connection failed or dropped (see above). If it dropped at the very end, staging may already hold the backup: running this again is safe, it replaces everything again." ;;
+    *) fail "The restore stopped (see above) and was rolled back, so staging is unchanged." ;;
+  esac
   echo "RESTORE_OK: staging holds the backup's data; every table above matches the dump."
   echo "Next: start staging again (RUNBOOK.md, \"Restore a backup\", step 7)."
 }
