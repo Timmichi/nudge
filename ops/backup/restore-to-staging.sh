@@ -118,12 +118,14 @@ BEGIN
   END LOOP;
 END $$;
 SQL
+echo "The backup's tables and row counts (each is checked before committing):"
+sed 's/^/  /' expected.txt
 # One transaction: anything that fails (a leftover object, a refused row, a count that differs) changes nothing.
 # Only errors are printed, tersely: no notices, query results, or the row an error was about. psql exits 3 when a
-# statement failed (rolled back) and 2 when the connection was lost (the commit may or may not have happened).
+# statement failed (rolled back) and 2 when the connection was lost (the commit may or may not have happened). It's
+# the last command, so its exit code is the result.
 psql "$DATABASE_URL" -X -q \
   -v ON_ERROR_STOP=1 -v VERBOSITY=terse --output=/dev/null --single-transaction -f empty.sql -f restore.sql -f verify.sql
-sed 's/^/  /' expected.txt
 SH
 
 # restore_dump <folder with nudge.dump> <database url> [docker run options...]
