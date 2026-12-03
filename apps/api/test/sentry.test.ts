@@ -1,7 +1,10 @@
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import * as Sentry from "@sentry/node";
 import type { Event } from "@sentry/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
+import { stagedErrorRouteAllowed } from "../src/modules/debug/routes.js";
 import { initSentry, scrubEvent, StagedError } from "../src/sentry.js";
 
 // Sentry with a transport that records events instead of sending them: no network, no real project.
@@ -90,6 +93,17 @@ describe("Sentry in the API", () => {
     }
   });
 
+  // A 429 isn't reported (the 4xx test above), so a flood of calls can't use up the Sentry quota.
+  it("answers a second staged error within a minute with 429", async () => {
+    const app = appWith(true);
+    try {
+      expect((await app.inject({ method: "POST", url: "/debug/error" })).statusCode).toBe(500);
+      expect((await app.inject({ method: "POST", url: "/debug/error" })).statusCode).toBe(429);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("has no POST /debug/error on production", async () => {
     const app = appWith(false);
     try {
@@ -103,21 +117,55 @@ describe("Sentry in the API", () => {
   });
 });
 
+describe("stagedErrorRouteAllowed", () => {
+  it.each([
+    { APP_ENV: "staging", allowed: true },
+    { APP_ENV: "production", allowed: false },
+    { APP_ENV: "local", allowed: false },
+    { APP_ENV: undefined, allowed: false },
+    { APP_ENV: "Staging", allowed: false },
+  ])("APP_ENV=$APP_ENV → $allowed", ({ APP_ENV, allowed }) => {
+    expect(stagedErrorRouteAllowed({ APP_ENV })).toBe(allowed);
+  });
+});
+
 describe("initSentry", () => {
   it("stays off without SENTRY_DSN, so the server still starts", () => {
     expect(initSentry({ APP_ENV: "staging" })).toEqual({ on: false, reason: "SENTRY_DSN is not set" });
     expect(initSentry({ SENTRY_DSN: "" })).toEqual({ on: false, reason: "SENTRY_DSN is not set" });
   });
+
+  // Replaces the recording client above, so it runs after the tests that use it.
+  it("says it's off when SENTRY_DSN is malformed, instead of claiming it's on", () => {
+    expect(initSentry({ SENTRY_DSN: '"https://public@o1.ingest.sentry.io/1"' })).toEqual({
+      on: false,
+      reason: "SENTRY_DSN is not a valid Sentry DSN",
+    });
+  });
+
+  it("still ends the process on an unhandled promise rejection, so Railway restarts it", async () => {
+    const script = fileURLToPath(new URL("support/unhandled-rejection.ts", import.meta.url));
+    const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+      execFile(process.execPath, ["--import", "tsx", script], { timeout: 15_000 }, (error) => {
+        resolve({ code: error === null ? 0 : (error.code as number | null), signal: error?.signal ?? null });
+      });
+    });
+    // Ended by itself with a failure code, not killed by the timeout or left running.
+    expect(exit.signal).toBeNull();
+    expect(exit.code).not.toBe(0);
+  }, 20_000);
 });
 
 describe("scrubEvent", () => {
-  it("drops credential headers, cookies and the body from an event's request", () => {
+  it("drops credential headers, cookies, the body and the query string from an event's request", () => {
     const event = scrubEvent(
       {
         type: undefined,
         request: {
           headers: {
             Authorization: "Bearer t",
+            "x-authorization": "Bearer t",
+            "x-supabase-auth": "t",
             cookie: "c",
             apikey: "k",
             "x-api-key": "k",
@@ -126,6 +174,8 @@ describe("scrubEvent", () => {
           },
           cookies: { session: "c" },
           data: { password: "p" },
+          url: "https://api.example/v1/x?access_token=q",
+          query_string: "access_token=q",
         },
       },
       {},
@@ -133,6 +183,8 @@ describe("scrubEvent", () => {
     expect(event.request?.headers).toEqual({ "user-agent": "Nudge/1" });
     expect(event.request?.cookies).toBeUndefined();
     expect(event.request?.data).toBeUndefined();
+    expect(event.request?.url).toBe("https://api.example/v1/x");
+    expect(event.request?.query_string).toBeUndefined();
   });
 
   it("tags only the staged error", () => {

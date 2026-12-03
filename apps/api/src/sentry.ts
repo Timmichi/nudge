@@ -18,8 +18,9 @@ export interface SentryOptions {
 export function initSentry(env: Record<string, string | undefined>, options: SentryOptions = {}): SentryStatus {
   const dsn = env.SENTRY_DSN;
   if (dsn === undefined || dsn === "") return { on: false, reason: "SENTRY_DSN is not set" };
-  const environment = env.APP_ENV ?? "unknown";
-  const release = env.RELEASE ?? "unknown";
+  // An empty value counts as unset, like the DSN above.
+  const environment = env.APP_ENV || "unknown";
+  const release = env.RELEASE || "unknown";
   Sentry.init({
     dsn,
     environment,
@@ -41,16 +42,23 @@ export function initSentry(env: Record<string, string | undefined>, options: Sen
     },
     // A second guard, in case a future integration attaches request data anyway.
     beforeSend: scrubEvent,
+    // Sentry's default ("warn") catches an unhandled promise rejection and keeps the process running, which
+    // turns off Node's own crash. "strict" reports it, then exits, so Railway restarts a clean process.
+    integrations: [Sentry.onUnhandledRejectionIntegration({ mode: "strict" })],
     ...(options.transport === undefined ? {} : { transport: options.transport }),
   });
+  // A malformed DSN (stray quotes or spaces pasted into Railway) doesn't throw: Sentry prints a warning and
+  // drops every event. Say so at startup instead of claiming Sentry is on.
+  if (Sentry.getClient()?.getDsn() === undefined) return { on: false, reason: "SENTRY_DSN is not a valid Sentry DSN" };
   return { on: true, environment, release };
 }
 
-// Header names whose values are credentials. Matches the log redaction rule (app.ts logRedaction), plus
-// cookies and anything named like a token or key.
-const SECRET_HEADER = /^(authorization|cookie|set-cookie|proxy-authorization)$|token|secret|api[-_]?key/i;
+// Header names whose values are credentials: the authorization header the logs redact (app.ts logRedaction)
+// and any variant of it, cookies, and anything named like a token, secret or key.
+const SECRET_HEADER = /auth|cookie|token|secret|api[-_]?key/i;
 
-// Runs on every event before it leaves the server: drops credentials from the request it describes, and
+// Runs on every event before it leaves the server: drops credentials from the request it describes (headers,
+// cookies, body, and the query string, which can carry a token as easily as a header), and
 // tags the staged error from POST /debug/error so it's easy to find (and to ignore) in Sentry.
 export function scrubEvent(event: ErrorEvent, hint: EventHint): ErrorEvent {
   const request = event.request;
@@ -62,6 +70,8 @@ export function scrubEvent(event: ErrorEvent, hint: EventHint): ErrorEvent {
     }
     delete request.cookies;
     delete request.data;
+    delete request.query_string;
+    if (request.url !== undefined) request.url = request.url.replace(/\?.*$/s, "");
   }
   if (hint.originalException instanceof StagedError) {
     event.tags = { ...event.tags, staged: "true" };

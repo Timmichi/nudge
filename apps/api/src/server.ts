@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
 import { testSignInAllowed } from "./modules/auth/verify.js";
+import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
 import { flushSentry, initSentry } from "./sentry.js";
@@ -32,7 +33,7 @@ const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
-    stagedErrorRoute: process.env.APP_ENV === "staging",
+    stagedErrorRoute: stagedErrorRouteAllowed(process.env),
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
@@ -48,9 +49,13 @@ pool.on("error", (error) => {
   app.log.warn({ err: error }, "database connection dropped");
 });
 app.addHook("onClose", async () => {
-  await queue.jobs?.stop();
-  await pool.end();
-  await flushSentry();
+  try {
+    await queue.jobs?.stop();
+    await pool.end();
+  } finally {
+    // Even if closing failed: the errors still queued are often the ones that explain it.
+    await flushSentry();
+  }
 });
 
 // Start the job queue before taking traffic; if it can't start, the process exits and the deploy fails.
