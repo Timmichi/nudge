@@ -9,7 +9,7 @@
 | iOS | Swift 6, SwiftUI, iOS 26+, Xcode 27 | The main screen is a gesture-driven, animated glass surface. The guide's own rule sends that case to native. See Q1 and Q2 in `docs/history.md`. |
 | Backend | TypeScript strict, Node 22, Fastify, one deployable | Your strongest language, so you can review it. Modular monolith, modules by domain. |
 | Validation and contract | Zod schemas → OpenAPI → generated Swift client | One contract. A wrong shape fails to compile on both sides. |
-| Database | Postgres, Prisma, migrations in the repo | Already known. Hosted on Supabase (Q3). |
+| Database | Postgres, Prisma, migrations in the repo | Already known. Hosted on Supabase. See Q3 in `docs/history.md`. |
 | Auth | Managed (Supabase Auth), Sign in with Apple first | The guide's rule: do not build auth. The current app hand-rolled it. See Q3 in `docs/history.md`. |
 | AI | Anthropic API, server-side only, `claude-haiku-5-5` by default | Keys never reach the phone. Per-user daily cap and a monthly cap. |
 | Jobs | pg-boss in the same Postgres | Daily nudge generation and reminders. No extra service. |
