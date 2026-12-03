@@ -106,6 +106,9 @@ jobs:
       - name: The database dump job backs up, encrypts, uploads and restores (throwaway Postgres and S3, no real keys)
         working-directory: .
         run: ops/backup/test-backup.sh
+      - name: A restore into staging replaces its rows in one transaction, and refuses other databases (throwaway Postgres)
+        working-directory: .
+        run: ops/backup/test-restore-to-staging.sh
 
   ios:
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.

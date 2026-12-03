@@ -44,6 +44,8 @@ Railway no longer applies `railway.json`, so these settings live on the service,
 
 ## Restoring (written out step by step for the rehearsal, task 29)
 
+Into staging, follow `RUNBOOK.md`, "Restore a backup": `restore-to-staging.sh` does steps 2 and 3 there, and first empties staging's own rows, since staging isn't a fresh project. The steps below are for a fresh Supabase project.
+
 1. Download `dumps/<time>.dump.age` with an R2 key that can read the bucket.
 2. Decrypt it: `age --decrypt --identity <key file> --output nudge.dump <file>.dump.age`.
 3. Restore into a fresh Supabase project. That project already has the `public` and `auth` schemas and `auth`'s tables, so restore our schemas whole, and of `auth` only its data and sequence values:

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Restores an encrypted dump (dumps/<UTC time>.dump.age from R2) into STAGING: the restore rehearsal (task 29).
+# The steps around it are in RUNBOOK.md, "Restore a backup". On the founder's Mac, from the repo root:
+#
+#   ops/backup/restore-to-staging.sh ~/Downloads/2026-12-03T030000Z.dump.age
+#
+# It asks for staging's database address (not shown as it's typed) and refuses any other database, asks before
+# replacing anything, and reads the age key from the clipboard (copied from 1Password), clearing it straight after.
+# In one transaction it empties staging's public and pgboss schemas and every auth table's rows (Auth's own
+# migration history stays), loads the dump as ops/backup/README.md describes, and checks each table's row count
+# against the dump's. Any error rolls everything back. pg_restore and psql run in the pinned Postgres 17 image, so
+# nothing is installed on the Mac; the decrypted dump lives in a temporary folder deleted at the end.
+set -euo pipefail
+
+STAGING_REF=ashfqjsvlgqandaqdvxq
+# Postgres 17.12 (Alpine), the same image as test-backup.sh: its pg_restore reads the job's pg_dump 17 dumps.
+PG_IMAGE="postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+
+fail() {
+  echo "RESTORE_FAILED: $*" >&2
+  exit 1
+}
+
+# is_staging_url <url>: true only for staging's Supabase database "postgres", through the session pooler or the
+# direct address, with nothing after the path (options= or dbname= could switch the database).
+is_staging_url() {
+  local re='^postgres(ql)?://([^:@/]+)(:[^@/]*)?@([^:/?#]+)(:[0-9]+)?/([^?#]+)$'
+  [[ $1 =~ $re ]] || return 1
+  local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[4]} db=${BASH_REMATCH[6]}
+  [ "$db" = postgres ] || return 1
+  case $host in
+    *.pooler.supabase.com) [ "$user" = "postgres.$STAGING_REF" ] ;;
+    "db.$STAGING_REF.supabase.co") [ "$user" = postgres ] ;;
+    *) return 1 ;;
+  esac
+}
+
+# Runs inside the Postgres image, with the dump at /work/nudge.dump and the target in $DATABASE_URL.
+# (read -d '', not $(cat <<...): bash 3.2, the Mac's, misparses apostrophes inside $( ).)
+read -r -d '' IN_CONTAINER <<'SH' || true
+set -eu
+cd /work
+# As README.md "Restoring": our schemas whole; of auth only its rows and sequence values.
+pg_restore --list nudge.dump | awk '/ SCHEMA - (public|auth) / { next }
+  / auth / && !/ (TABLE DATA|SEQUENCE SET) auth / { next } { print }' > nudge.list
+pg_restore --use-list=nudge.list --no-owner --no-privileges --file=restore.sql nudge.dump
+# Each table's row count in the dump (a COPY block has one line per row), checked again before committing.
+awk '/^COPY .* FROM stdin;$/ { t = $2; n = 0; rows = 1; next }
+  rows && /^\\\.$/ { print t, n; rows = 0; next } rows { n++ }' restore.sql > expected.txt
+awk -v q="'" '{ printf "DO $$ BEGIN IF (SELECT count(*) FROM %s) <> %s THEN RAISE EXCEPTION %s%s has %% rows, the dump has %s%s, (SELECT count(*) FROM %s); END IF; END $$;\n", $1, $2, q, $1, $2, q, $1 }' \
+  expected.txt > verify.sql
+cat > empty.sql <<'SQL'
+-- Staging's own rows go first: the dump brings its own. pg-boss's schema is recreated by the dump.
+DROP SCHEMA IF EXISTS pgboss CASCADE;
+DO $$
+DECLARE r record;
+BEGIN
+  -- Our migrations' tables and enums in public (not an extension's).
+  FOR r IN SELECT format('DROP TABLE IF EXISTS %I.%I CASCADE', n.nspname, c.relname) AS q
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
+  LOOP EXECUTE r.q; END LOOP;
+  FOR r IN SELECT format('DROP TYPE IF EXISTS %I.%I CASCADE', n.nspname, t.typname) AS q
+    FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+    WHERE n.nspname = 'public' AND t.typtype = 'e'
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = t.oid AND d.deptype = 'e')
+  LOOP EXECUTE r.q; END LOOP;
+  -- Supabase owns auth's tables: only their rows are replaced, and Auth's migration history stays.
+  FOR r IN SELECT format('DELETE FROM %I.%I', schemaname, tablename) AS q
+    FROM pg_tables WHERE schemaname = 'auth' AND tablename <> 'schema_migrations'
+  LOOP EXECUTE r.q; END LOOP;
+END $$;
+SQL
+# One transaction: anything that fails (a leftover object, a refused row, a count that differs) changes nothing.
+# Triggers are off while loading, as Supabase's own restore does.
+# Only errors are printed (no notices or query results).
+PGOPTIONS='-c session_replication_role=replica -c client_min_messages=warning' psql "$DATABASE_URL" -X -q \
+  -v ON_ERROR_STOP=1 --output=/dev/null --single-transaction -f empty.sql -f restore.sql -f verify.sql
+sed 's/^/  /' expected.txt
+SH
+
+# restore_dump <folder with nudge.dump> <database url> [docker run options...]
+restore_dump() {
+  local work=$1 url=$2
+  shift 2
+  DATABASE_URL="$url" docker run --rm -e DATABASE_URL -e HOME=/tmp --user "$(id -u):$(id -g)" \
+    -v "$work:/work" "$@" --entrypoint sh "$PG_IMAGE" -c "$IN_CONTAINER"
+}
+
+WORK=""
+cleanup() {
+  pbcopy </dev/null 2>/dev/null || true # the private key leaves the clipboard, whatever happened
+  [ -n "$WORK" ] && rm -rf "$WORK"
+  return 0
+}
+
+main() {
+  local dump=${1:-} url answer
+  [ -f "$dump" ] || fail "usage: ops/backup/restore-to-staging.sh <the downloaded .dump.age file>"
+  local tool
+  for tool in age docker pbpaste pbcopy; do command -v "$tool" >/dev/null || fail "$tool isn't installed."; done
+  docker info >/dev/null 2>&1 || fail "Docker isn't running: open Docker Desktop, then try again."
+
+  read -rsp "Staging's database address (Session pooler URI; not shown): " url
+  echo
+  is_staging_url "$url" || fail "That isn't staging's database (project $STAGING_REF, database postgres). Nothing was changed."
+  echo "This replaces ALL of staging's data and accounts with the ones in $(basename "$dump")."
+  read -rp "Type RESTORE STAGING to go ahead: " answer
+  [ "$answer" = "RESTORE STAGING" ] || fail "Not confirmed. Nothing was changed."
+  read -rp "Copy the whole note \"Nudge backup age key\" from 1Password, then press Enter. " _
+
+  trap cleanup EXIT
+  WORK=$(mktemp -d)
+  age --decrypt --identity <(pbpaste) --output "$WORK/nudge.dump" "$dump" 2>"$WORK/err" ||
+    fail "Couldn't decrypt it (is the whole note copied?): $(cat "$WORK/err"). Nothing was changed."
+  pbcopy </dev/null
+  echo "Decrypted; the key is off the clipboard. Restoring into staging in one transaction..."
+  restore_dump "$WORK" "$url" || fail "The restore stopped (see above), so staging is unchanged."
+  echo "RESTORE_OK: staging holds the backup's data; every table above matches the dump."
+  echo "Next: redeploy staging (RUNBOOK.md, \"Restore a backup\", step 5)."
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi
