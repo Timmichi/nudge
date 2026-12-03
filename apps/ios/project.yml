@@ -73,6 +73,9 @@ targets:
         # Empty except in CI's check that the test sign-in stays out of TestFlight builds, which passes DEBUG here to
         # prove its search works on an optimised build. Only this app reads it; packages keep their own conditions.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(NUDGE_EXTRA_CONDITIONS)
+        # Empty except when scripts/ios-archive.sh signs a TestFlight build manually: the App Store profile's name.
+        # Only this app reads it, since package targets (resource bundles) can't take a provisioning profile.
+        PROVISIONING_PROFILE_SPECIFIER: $(NUDGE_PROVISIONING_PROFILE)
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
