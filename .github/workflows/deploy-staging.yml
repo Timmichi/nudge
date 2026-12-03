@@ -5,7 +5,8 @@ name: Deploy staging
 # job scans for secrets, builds the API image once for that commit, pushes it to ghcr.io/timmichi/nudge-api,
 # signs a build attestation, and only then tags it with the commit SHA. Staging and production later run that
 # exact image by digest.
-# Task 21b adds the `api` job (deploy the digest to staging); task 22 adds the `app` job (upload Nudge Staging).
+# The `app` job (task 22) builds Nudge Staging, checks it and uploads it to TestFlight. Task 21b adds the `api` job
+# (deploy the digest to staging), and then `app` runs after it, as plan.md orders them.
 on:
   workflow_call:
     outputs:
@@ -142,3 +143,67 @@ jobs:
           [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No valid image digest for $GITHUB_SHA: '$DIGEST'"; exit 1; }
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
           echo "$IMAGE@$DIGEST, commit $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  app:
+    # Every merge puts a new Nudge Staging in TestFlight (plan.md "TestFlight"). Task 21b makes this wait on `api`, so
+    # the app reaches phones after the staging API it calls; until then it waits only on the image job's checks.
+    needs: image
+    runs-on: xcode-27
+    timeout-minutes: 60
+    # Staging's secrets without a deployment record: GitHub's deployment history for `staging` stays the API's, which
+    # Promote reads to find what staging runs (plan.md, promote.yml).
+    environment:
+      name: staging
+      deployment: false
+    # One upload at a time; an upload is never cancelled halfway.
+    concurrency:
+      group: testflight-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode 27
+        run: |
+          xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
+      - name: Install XcodeGen (checksum checked)
+        run: scripts/install-xcodegen.sh "$RUNNER_TEMP"
+      - name: Generate the Xcode project
+        working-directory: apps/ios
+        run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
+      - name: Packages resolve to exactly the versions pinned in apps/ios/Package.resolved
+        working-directory: apps/ios
+        run: |
+          defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool YES
+          xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
+            -onlyUsePackageVersionsFromResolvedFile -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages"
+      # TestFlight refuses a build number lower than one it already has, and merges can finish out of order. So only
+      # the newest commit on main uploads; an older run (or a re-run of one) skips, since a newer build is on its way.
+      - name: Is this still the newest commit on main?
+        id: newest
+        run: |
+          head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          [[ $head =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Couldn't read main's newest commit."; exit 1; }
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not uploading $GITHUB_SHA: main has moved on to $head, whose run uploads instead."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build, check, sign and upload Nudge Staging
+        if: steps.newest.outputs.upload == 'true'
+        env:
+          CLONED_PACKAGES_DIR: ${{ runner.temp }}/packages
+          DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.PROFILE_STAGING }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          # CI's run number, plus the attempt, so re-running the newest commit uploads a higher build, not a duplicate.
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: scripts/ios-archive.sh staging
+

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Tests scripts/ios-archive.sh's checks and its keychain handling on this Mac, with throwaway files only: no real
+# certificate, profile or key, and nothing is built or uploaded. Usage: scripts/test-ios-archive.sh
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=ios-archive.sh
+source "$here/ios-archive.sh"
+set +e # the checks under test exit on failure; each runs in a subshell below
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+# expect pass|fail <name> <command...>: runs the command in a subshell and checks how it ended.
+expect() {
+  local want=$1 name=$2 got
+  shift 2
+  if ("$@") >"$work/out" 2>&1; then got=pass; else got=fail; fi
+  if [ "$got" = "$want" ]; then
+    echo "ok   $name"
+  else
+    echo "FAIL $name (expected $want, got $got)"
+    sed 's/^/     /' "$work/out"
+    failures=$((failures + 1))
+  fi
+}
+
+# --- The test sign-in search (expected answers: plan.md "TestFlight", the upload refuses the marker) ---
+mkdir -p "$work/clean.app" "$work/leaked.app/Frameworks"
+printf 'ordinary app contents' >"$work/clean.app/Nudge"
+printf 'xx\0test-sign-in-button\0yy' >"$work/leaked.app/Frameworks/Nudge.debug.dylib" # deep in the bundle, binary
+expect pass "a clean app passes the no-test-sign-in check" require_no_test_sign_in "$work/clean.app"
+expect fail "an app containing the marker, even deep inside, is refused" require_no_test_sign_in "$work/leaked.app"
+expect fail "a missing app is refused, not reported clean" require_no_test_sign_in "$work/missing.app"
+expect pass "the control finds the marker where it was compiled in" require_test_sign_in_found "$work/leaked.app"
+expect fail "the control fails when the marker can't be found" require_test_sign_in_found "$work/clean.app"
+expect fail "the control fails on a missing app" require_test_sign_in_found "$work/missing.app"
+
+# --- The Sign in with Apple entitlement (expected: the signed app must carry it) ---
+printf 'int main(void) { return 0; }\n' | clang -x c - -o "$work/tool" 2>/dev/null
+cp "$work/tool" "$work/with-siwa"
+cp "$work/tool" "$work/without-siwa"
+cp "$work/tool" "$work/unsigned"
+codesign --remove-signature "$work/unsigned" 2>/dev/null
+cat >"$work/siwa.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.developer.applesignin</key><array><string>Default</string></array></dict></plist>
+EOF
+cat >"$work/other.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
+EOF
+codesign -f -s - --entitlements "$work/siwa.plist" "$work/with-siwa" 2>/dev/null
+codesign -f -s - --entitlements "$work/other.plist" "$work/without-siwa" 2>/dev/null
+expect pass "a binary signed with Sign in with Apple passes" require_sign_in_with_apple "$work/with-siwa"
+expect fail "a binary signed without Sign in with Apple is refused" require_sign_in_with_apple "$work/without-siwa"
+expect fail "an unsigned binary is refused" require_sign_in_with_apple "$work/unsigned"
+
+# --- The keychain: a throwaway self-signed certificate, imported and then removed without a trace ---
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/key.pem" -out "$work/cert.pem" -days 1 \
+  -subj "/CN=Nudge throwaway test certificate" -addext "keyUsage=critical,digitalSignature" \
+  -addext "extendedKeyUsage=codeSigning" 2>/dev/null
+openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" -out "$work/test.p12" \
+  -passout pass:throwaway-p12-password -legacy 2>/dev/null \
+  || openssl pkcs12 -export -inkey "$work/key.pem" -in "$work/cert.pem" -out "$work/test.p12" \
+    -passout pass:throwaway-p12-password 2>/dev/null
+before=$(security list-keychains -d user)
+keychain="$work/test.keychain-db"
+# Even if a check below fails, this Mac's keychain search list ends exactly as it started.
+restore_search_list() {
+  local list=() line
+  while IFS= read -r line; do
+    line=${line#"${line%%[![:space:]]*}"}
+    list+=("${line//\"/}")
+  done <<<"$before"
+  security list-keychains -d user -s "${list[@]}"
+}
+trap 'restore_search_list; rm -rf "$work"' EXIT
+import_and_check() {
+  trap 'restore_keychains "$keychain"' EXIT
+  import_certificate "$keychain" "throwaway-keychain-password" "$work/test.p12" "throwaway-p12-password"
+  security list-keychains -d user | grep -q -F "$keychain" || { echo "keychain not in the search list"; exit 1; }
+  security find-identity -p codesigning "$keychain" | grep -q "Nudge throwaway test certificate" \
+    || { echo "identity not found"; exit 1; }
+}
+expect pass "a .p12 is imported into a temporary keychain that Xcode can search" import_and_check
+expect pass "afterwards the keychain is deleted" test ! -e "$keychain"
+expect pass "afterwards the search list is exactly as before" test "$(security list-keychains -d user)" = "$before"
+
+# The import must stop by itself on a wrong password: it runs here with errexit off, so only its own check can stop it.
+wrong_password() {
+  trap 'restore_keychains "$work/wrong.keychain-db"' EXIT
+  import_certificate "$work/wrong.keychain-db" "throwaway-keychain-password" "$work/test.p12" "wrong-password-must-not-print"
+  echo "carried on after a failed import"
+}
+expect fail "a wrong certificate password stops the import" wrong_password
+cp "$work/out" "$work/wrong.out"
+expect fail "and it doesn't carry on afterwards" grep -q "carried on after a failed import" "$work/wrong.out"
+expect pass "and says why" grep -q "couldn't be imported" "$work/wrong.out"
+expect fail "and its message doesn't contain the password" grep -q wrong-password-must-not-print "$work/wrong.out"
+
+# --- Cleanup on the way out, success included (main's EXIT trap runs after main has returned) ---
+cleanup_after_success() {
+  WORK=$(mktemp -d)
+  KEYCHAIN="$WORK/signing.keychain-db"
+  trap cleanup EXIT
+  touch "$WORK/certificate-and-key-leftovers"
+  echo "$WORK" >"$here/../.cleanup-test-path"
+  exit 0
+}
+expect pass "a successful run exits 0 after cleaning up" cleanup_after_success
+leftover=$(cat "$here/../.cleanup-test-path")
+rm -f "$here/../.cleanup-test-path"
+expect pass "and its work folder (certificate, key, archive) is gone" test ! -e "$leftover"
+
+# --- The run refuses to start without what it needs, and never echoes a secret ---
+run_main() { env -i HOME="$HOME" PATH="$PATH" TMPDIR="$work" "$@" bash "$here/ios-archive.sh" staging; }
+expect fail "a run without the certificate stops" run_main BUILD_NUMBER=1 PROFILE=x DIST_CERT_PASSWORD=x
+expect fail "a malformed build number stops" run_main BUILD_NUMBER=abc PROFILE=x DIST_CERT_P12=x DIST_CERT_PASSWORD=x \
+  ASC_KEY_ID=x ASC_ISSUER_ID=x ASC_KEY_P8=x
+expect fail "an upload run without the API key stops" run_main BUILD_NUMBER=1 PROFILE=x DIST_CERT_P12=x DIST_CERT_PASSWORD=x
+# Everything set, so the run gets as far as decoding the secrets and reading the profile (which isn't a real one).
+garbage=$(printf 'not a real profile' | base64)
+run_main BUILD_NUMBER=1 PROFILE="$garbage" DIST_CERT_P12="$garbage" DIST_CERT_PASSWORD=secret-that-must-not-print \
+  ASC_KEY_ID=x ASC_ISSUER_ID=x ASC_KEY_P8=key-that-must-not-print >"$work/run.out" 2>&1
+expect pass "a run with a bad profile stops with a message" grep -q "provisioning profile can't be read" "$work/run.out"
+expect fail "and nothing it prints contains the password or the key" grep -q -E 'secret-that-must-not-print|key-that-must-not-print' "$work/run.out"
+expect fail "an unknown target stops" bash "$here/ios-archive.sh" sandbox
+
+echo
+if [ "$failures" -eq 0 ]; then echo "All ios-archive checks passed."; else echo "$failures failed."; exit 1; fi
