@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 
 export interface AuthConfig {
   // The Supabase project's URL, e.g. https://abcd.supabase.co. Tokens must come from this project.
@@ -32,6 +32,17 @@ const TOKEN_PROBLEMS = [
   errors.JOSENotSupported,
 ];
 
+// Supabase marks a test user (an anonymous sign-in) with is_anonymous: true and an "anonymous" sign-in method
+// in amr. Anything but an explicit is_anonymous: false counts as a test user, so a missing or reformatted claim
+// is refused rather than let through.
+function isTestUser(payload: JWTPayload): boolean {
+  const methods: unknown[] = Array.isArray(payload.amr) ? payload.amr : [];
+  const signedInAnonymously = methods.some(
+    (entry) => typeof entry === "object" && entry !== null && "method" in entry && entry.method === "anonymous",
+  );
+  return payload.is_anonymous !== false || signedInAnonymously;
+}
+
 // Checks a Supabase access token: signed by the project's asymmetric key, issued by the project,
 // meant for a signed-in user, not expired, and not a test user unless they're allowed. Returns the user's id,
 // or null for a token that fails those checks.
@@ -48,7 +59,7 @@ export function createTokenVerifier(config: AuthConfig): VerifyToken {
         audience: "authenticated",
         algorithms: ["ES256", "RS256"],
       });
-      if (payload.is_anonymous === true && !config.allowTestUsers) return null;
+      if (isTestUser(payload) && !config.allowTestUsers) return null;
       return typeof payload.sub === "string" && payload.sub !== "" ? payload.sub : null;
     } catch (error) {
       if (TOKEN_PROBLEMS.some((problem) => error instanceof problem)) return null;

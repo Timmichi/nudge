@@ -160,8 +160,10 @@ final class SessionStore {
 
         /// Builds run from Xcode only (spec section 9, "Test sign-in"): Supabase makes a throwaway staging user
         /// with no name or email, so the simulator and UI tests can sign in without Apple. Staging and
-        /// Production builds don't contain this, and our API refuses these users unless ALLOW_TEST_SIGN_IN is set.
+        /// Production builds don't contain this, and our API refuses these users unless ALLOW_TEST_SIGN_IN=true
+        /// and APP_ENV=local.
         func signInAsTestUser() async {
+            guard !isSigningIn else { return }  // a quick second tap mustn't make a second test user
             errorMessage = nil
             isSigningIn = true
             defer { isSigningIn = false }

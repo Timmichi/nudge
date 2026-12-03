@@ -53,6 +53,8 @@ queue.jobs = await startJobs(databaseUrl, (error) => {
 });
 if (allowTestUsers) {
   app.log.warn("Test users are allowed (ALLOW_TEST_SIGN_IN=true, APP_ENV=local). This must only happen on a Mac.");
+} else if (process.env.ALLOW_TEST_SIGN_IN !== undefined) {
+  app.log.warn("ALLOW_TEST_SIGN_IN is set but test users are refused: they need ALLOW_TEST_SIGN_IN=true and APP_ENV=local.");
 }
 await app.listen({ port, host: "0.0.0.0" });
 

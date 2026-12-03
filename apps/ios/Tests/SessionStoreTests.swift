@@ -177,11 +177,21 @@ struct SessionStoreTests {
         let sent = try #require(supabase.requests.first)
         #expect(sent.url?.absoluteString == "https://abcd.supabase.co/auth/v1/signup")
         #expect(sent.value(forHTTPHeaderField: "apikey") == "sb_publishable_example")
-        let body = try #require(JSONSerialization.jsonObject(with: sent.httpBody ?? Data("{}".utf8)) as? [String: Any])
+        let bodyData = try #require(sent.httpBody)
+        let body = try #require(JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
         #expect(body["email"] == nil)
         #expect(body["phone"] == nil)
         #expect(body["password"] == nil)
         #expect(!store.isSigningIn)
+    }
+
+    @Test func aSecondTapDoesNotMakeASecondTestUser() async {
+        let supabase = FakeSupabase()
+        let store = makeStore(supabase)
+        async let first: Void = store.signInAsTestUser()
+        async let second: Void = store.signInAsTestUser()
+        _ = await (first, second)
+        #expect(supabase.requests.count == 1)
     }
 
     private func makeStore(

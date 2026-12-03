@@ -41,7 +41,15 @@ afterAll(async () => {
 });
 
 function token(overrides: { payload?: JWTPayload; key?: CryptoKey; expiresAt?: number | string } = {}) {
-  return new SignJWT({ aud: "authenticated", iss: issuer, sub: userId, role: "authenticated", ...overrides.payload })
+  // A real user's token, as Supabase issues it: is_anonymous is false.
+  return new SignJWT({
+    aud: "authenticated",
+    iss: issuer,
+    sub: userId,
+    role: "authenticated",
+    is_anonymous: false,
+    ...overrides.payload,
+  })
     .setProtectedHeader({ alg: "ES256", kid: "project-key" })
     .setIssuedAt()
     .setExpirationTime(overrides.expiresAt ?? "1h")
@@ -160,6 +168,27 @@ describe("test users", () => {
         headers: { authorization: `Bearer ${await token({ payload: { is_anonymous: true } })}` },
       });
       expect(res.statusCode).toBe(status);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  // The shape a real staging test user's token has (checked 2026-12-02): is_anonymous true, amr method anonymous.
+  // Any token that doesn't say is_anonymous: false counts as a test user, so these are all refused.
+  it.each([
+    { shape: "a real test user's claims", payload: { is_anonymous: true, amr: [{ method: "anonymous", timestamp: 1 }] } },
+    { shape: "no is_anonymous claim", payload: { is_anonymous: undefined } },
+    { shape: "is_anonymous as the text \"true\"", payload: { is_anonymous: "true" } },
+    { shape: "an anonymous sign-in method", payload: { amr: [{ method: "anonymous", timestamp: 1 }] } },
+  ])("refuses $shape when test users aren't allowed", async ({ payload }) => {
+    const testApp = appWith({});
+    try {
+      const res = await testApp.inject({
+        method: "GET",
+        url: "/v1/me",
+        headers: { authorization: `Bearer ${await token({ payload })}` },
+      });
+      expect(res.statusCode).toBe(401);
     } finally {
       await testApp.close();
     }
