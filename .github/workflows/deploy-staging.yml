@@ -227,8 +227,9 @@ jobs:
                 success) deployed=$deployment_sha; break ;;
                 failure | error | inactive) ;; # ended without replacing what staging ran
                 *)
-                  if [ "$deployment_sha" != "$sha" ] &&
-                    [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployment_sha" --jq .status)" = ahead ]; then
+                  [ "$deployment_sha" != "$sha" ] || continue
+                  relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployment_sha" --jq .status) # fails the step if it fails
+                  if [ "$relation" = ahead ]; then
                     echo "::error::Staging's deployment record $id for the newer commit $deployment_sha never got its result, so staging may run it. Check what Railway runs, then deploy the right commit by hand (Actions, Deploy staging, Run workflow)."
                     exit 1
                   fi
@@ -266,16 +267,28 @@ jobs:
           DIGEST: ${{ steps.target.outputs.digest }}
         # exec: the script is the step's process, so a cancelled run's signal reaches it and it can clean up.
         run: exec scripts/railway-deploy.sh "$IMAGE@$DIGEST"
-      # The record follows Railway's result: once Railway says SUCCESS, staging runs this commit, whatever the
-      # outside check below finds (Promote's default reads the latest successful record).
+      # The record follows Railway's result, as the deploy script reports it: once Railway says SUCCESS, staging
+      # runs this commit, whatever the outside check below finds (Promote's default reads the latest successful
+      # record). When the result is uncertain, the record stays unfinished, so older commits stop deploying
+      # automatically until someone checks Railway (the "What to deploy" step).
       - name: Finish the staging deployment record
         if: always() && steps.record.outputs.id != ''
         env:
           ID: ${{ steps.record.outputs.id }}
-          STATE: ${{ steps.deploy.outcome == 'success' && 'success' || 'failure' }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          RESULT: ${{ steps.deploy.outputs.result }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$STATE" \
+          case "$OUTCOME/$RESULT" in
+            skipped/*) state=failure ;; # nothing was sent to Railway
+            */deployed) state=success ;;
+            */failed) state=failure ;;
+            *) # uncertain, or the script was stopped before it could say
+              echo "::warning::Staging deployment record $ID is left unfinished: Railway may still put this commit live. Older commits won't deploy automatically until someone checks Railway and deploys the right commit by hand."
+              exit 0
+              ;;
+          esac
+          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$state" \
             -f environment_url="$STAGING_URL" \
             -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
       - name: Staging answers from outside
