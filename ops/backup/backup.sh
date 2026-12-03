@@ -3,12 +3,13 @@
 # app's nightly job. A Railway cron service in the production project runs it on the service's cron schedule:
 # daily while production is on Supabase's free plan (no automatic backups), weekly once it's on Pro. The schedule
 # is that one setting; nothing here depends on it. Each run:
-#   1. pg_dump our schemas (public: Prisma's tables; pgboss: the job queue) with their data, and the auth
-#      schema's data only (accounts survive a total loss; a new Supabase project already has auth's tables);
-#   2. checks pg_restore can read both dumps;
-#   3. packs them into one tar and encrypts it with age to the founder's public key (only the public key is
-#      here: nothing in this job can read a backup);
-#   4. uploads it to the private R2 bucket as dumps/<UTC date>.tar.age and reads back its size.
+#   1. pg_dump, in one snapshot, our schemas (public: Prisma's tables; pgboss: the job queue) and the auth schema,
+#      so accounts survive a total loss (auth.schema_migrations' rows are left out: a new Supabase project has its
+#      own, and README.md's restore keeps only auth's data);
+#   2. checks pg_restore can read the dump;
+#   3. encrypts it with age to the founder's public key (only the public key is here: nothing in this job can
+#      read a backup);
+#   4. uploads it to the private R2 bucket as dumps/<UTC time>.dump.age and reads back its size.
 #
 # It prints exactly one line: "BACKUP_OK key=… bytes=…" on stdout, or "BACKUP_FAILED step=… reason=…" on stderr
 # with a non-zero exit, so the Railway run shows as failed. Neither line ever holds a password, a key, or the
@@ -37,10 +38,18 @@ finish() {
 }
 trap finish EXIT
 
-# A tool's error, on one line and short. libpq and the AWS CLI never print passwords or secret keys; the URL and
-# the secret are removed anyway, in case one ever does.
+# A tool's error, on one line and at most 200 characters. libpq and the AWS CLI never print passwords or secret
+# keys; the URL and the secret are removed anyway, in case one ever does. They're matched as plain text read from
+# the environment (never as a pattern), so no character in them can break the match or get printed by it.
 detail() {
-  tr '\n' ' ' <"$1" | sed -e "s#${DATABASE_URL}#<database url>#g" -e "s#${R2_SECRET_ACCESS_KEY:-<none>}#<secret>#g" | cut -c1-200
+  awk '
+    function scrub(s, t,   i) {
+      while (t != "" && (i = index(s, t)) > 0) s = substr(s, 1, i - 1) "<redacted>" substr(s, i + length(t))
+      return s
+    }
+    { all = all " " $0 }
+    END { print substr(scrub(scrub(all, ENVIRON["DATABASE_URL"]), ENVIRON["R2_SECRET_ACCESS_KEY"]), 2, 200) }
+  ' "$1"
 }
 
 step="config"
@@ -50,11 +59,13 @@ for v in DATABASE_URL BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY
 done
 case "$BACKUP_AGE_RECIPIENT" in age1*) ;; *) fail "BACKUP_AGE_RECIPIENT is not an age public key" ;; esac
 endpoint=${R2_ENDPOINT:-"https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"}
+export DATABASE_URL R2_SECRET_ACCESS_KEY
 work=$(mktemp -d)
 
 step="connect"
-# -X: no ~/.psqlrc. stderr is dropped: a connection error can quote the host and user.
-server_num=$(psql -XAtq --dbname="$DATABASE_URL" -c "SHOW server_version_num" 2>/dev/null) || fail "can't reach the database"
+# -X: no ~/.psqlrc. The error says why (wrong password, SSL, no route), with the URL removed.
+server_num=$(psql -XAtq --dbname="$DATABASE_URL" -c "SHOW server_version_num" 2>"$work/err") \
+  || fail "can't reach the database: $(detail "$work/err")"
 
 step="version"
 # pg_dump refuses a server newer than itself. Say so plainly, before dumping anything.
@@ -67,26 +78,23 @@ if [ "$client_major" -lt "$server_major" ]; then
 fi
 
 step="dump"
-pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=pgboss \
-  --dbname="$DATABASE_URL" --file="$work/app.dump" 2>"$work/err" || fail "pg_dump of our schemas failed: $(detail "$work/err")"
-pg_dump --format=custom --no-owner --no-privileges --data-only --schema=auth \
-  --dbname="$DATABASE_URL" --file="$work/auth-data.dump" 2>"$work/err" || fail "pg_dump of auth's data failed: $(detail "$work/err")"
+# One pg_dump is one snapshot, so app rows and accounts always come from the same moment.
+pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=pgboss --schema=auth \
+  --exclude-table-data=auth.schema_migrations \
+  --dbname="$DATABASE_URL" --file="$work/nudge.dump" 2>"$work/err" || fail "pg_dump failed: $(detail "$work/err")"
 # A dump pg_restore can't read is no backup.
-for f in app.dump auth-data.dump; do
-  pg_restore --list "$work/$f" >/dev/null 2>"$work/err" || fail "$f doesn't read back: $(detail "$work/err")"
-done
+pg_restore --list "$work/nudge.dump" >/dev/null 2>"$work/err" || fail "the dump doesn't read back: $(detail "$work/err")"
 
 step="encrypt"
-tar -cf "$work/backup.tar" -C "$work" app.dump auth-data.dump || fail "tar failed"
-rm -f "$work/app.dump" "$work/auth-data.dump"
-age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/backup.tar.age" "$work/backup.tar" 2>"$work/err" \
+age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/nudge.dump.age" "$work/nudge.dump" 2>"$work/err" \
   || fail "age failed: $(detail "$work/err")"
-rm -f "$work/backup.tar"
-bytes=$(wc -c <"$work/backup.tar.age" | tr -d ' ')
-[ "$bytes" -gt 0 ] || fail "the encrypted backup is empty"
+rm -f "$work/nudge.dump"
+bytes=$(wc -c <"$work/nudge.dump.age" | tr -d ' ')
+[ "$bytes" -gt 0 ] || fail "the encrypted dump is empty"
 
 step="upload"
-key="dumps/$(date -u +%Y-%m-%d).tar.age"
+# The time is in the name, so a second run on the same day (say, "Run now") never replaces an earlier backup.
+key="dumps/$(date -u +%Y-%m-%dT%H%M%SZ).dump.age"
 export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto
 # R2 rejects the AWS CLI's newer default checksum headers. Against R2 the CLI keeps its default addressing, as
 # the old app's job ran; only an overridden endpoint (the test's stand-in, a plain host name) uses path-style.
@@ -94,7 +102,7 @@ export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALI
 export AWS_CONFIG_FILE="$work/aws-config"
 : >"$AWS_CONFIG_FILE"
 if [ -n "${R2_ENDPOINT:-}" ]; then printf '[default]\ns3 =\n    addressing_style = path\n' >"$AWS_CONFIG_FILE"; fi
-aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/backup.tar.age" "s3://${R2_BUCKET}/${key}" 2>"$work/err" \
+aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/nudge.dump.age" "s3://${R2_BUCKET}/${key}" 2>"$work/err" \
   || fail "upload of ${key} failed: $(detail "$work/err")"
 # Read it back: the object is there, at the size we sent.
 got=$(aws s3api head-object --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --key "$key" \

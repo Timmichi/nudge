@@ -21,6 +21,10 @@ old_image="nudge-backup:test-old-$$"
 postgres_image="postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 rclone_image="rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466"
 db_password="db-pass-$RANDOM$RANDOM"
+# Regex characters and a "[" (percent-encoded in the URL): the error-scrubbing must treat secrets as plain text.
+odd_suffix="$RANDOM$RANDOM"
+odd_password="p.a*s+s[x$odd_suffix"
+odd_password_url="$odd_password"   # a raw "[" in the URL, which libpq accepts in the password
 s3_key_id="test-key-id"
 s3_secret="s3-secret-$RANDOM$RANDOM"
 bucket="nudge-backups"
@@ -54,13 +58,19 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres >/dev/null || die "Postgres didn't start within 60 s"
-ok "Postgres $(psql_as postgres postgres <<<'SHOW server_version'), $(docker run --rm --entrypoint pg_dump "$image" --version)"
+s3_ready() {
+  docker run --rm --network "$net" -e AWS_ACCESS_KEY_ID="$s3_key_id" -e AWS_SECRET_ACCESS_KEY="$s3_secret" \
+    -e AWS_DEFAULT_REGION=auto --entrypoint aws "$image" s3 ls --endpoint-url "http://$s3:8080" >/dev/null 2>&1
+}
+for _ in $(seq 1 30); do s3_ready && break; sleep 1; done
+s3_ready || die "the S3 stand-in didn't start within 30 s"
+ok "Postgres $(psql_as postgres postgres <<<'SHOW server_version'), $(docker run --rm --entrypoint pg_dump "$image" --version), S3 stand-in up"
 
 echo "# a database shaped like Supabase"
 psql_as postgres postgres <<SQL
 CREATE ROLE app_owner LOGIN PASSWORD '$db_password';          -- stands in for Supabase's postgres (no superuser)
 CREATE ROLE supabase_auth_admin NOLOGIN;
-CREATE ROLE no_auth_access LOGIN PASSWORD '$db_password';     -- for the "can't read auth" failure
+CREATE ROLE no_auth_access LOGIN PASSWORD '$odd_password';    -- for the "can't read auth" failure
 CREATE DATABASE nudge OWNER app_owner;
 CREATE DATABASE restored;
 SQL
@@ -75,6 +85,11 @@ GRANT SELECT ON ALL TABLES IN SCHEMA auth TO app_owner;
 INSERT INTO auth.users VALUES ('11111111-1111-4111-8111-111111111111', 'zelda@example.test'),
                               ('22222222-2222-4222-8222-222222222222', 'ben@example.test');
 INSERT INTO auth.identities VALUES ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'apple');
+-- Supabase Auth's own migration history; a new project has the same rows, so the dump leaves them out.
+CREATE TABLE auth.schema_migrations (version text PRIMARY KEY);
+ALTER TABLE auth.schema_migrations OWNER TO supabase_auth_admin;
+INSERT INTO auth.schema_migrations VALUES ('20240101000000');
+GRANT SELECT ON auth.schema_migrations TO app_owner;
 ALTER SCHEMA public OWNER TO app_owner;
 GRANT CONNECT ON DATABASE nudge TO no_auth_access;
 SQL
@@ -88,17 +103,19 @@ INSERT INTO pgboss.job VALUES ('j1', 'daily-nudges');
 GRANT USAGE ON SCHEMA public, pgboss TO no_auth_access;
 GRANT SELECT ON ALL TABLES IN SCHEMA public, pgboss TO no_auth_access;
 SQL
-# The restore target is a fresh Supabase project: auth's tables exist and are empty.
+# The restore target is a fresh Supabase project: auth's tables exist, empty except Auth's own migration history.
 psql_as postgres restored <<'SQL'
-CREATE ROLE supabase_auth_admin_r NOLOGIN;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text NOT NULL);
 CREATE TABLE auth.identities (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES auth.users, provider text NOT NULL);
+CREATE TABLE auth.schema_migrations (version text PRIMARY KEY);
+INSERT INTO auth.schema_migrations VALUES ('20240101000000');
 SQL
 ok "our schemas (public, pgboss) and auth's rows seeded"
 
 echo "# a throwaway age key"
-docker run --rm --entrypoint age-keygen -v "$work:/out" "$image" -o /out/key.txt 2>/dev/null
+# Printed to stdout and saved here, so the file belongs to this user on Linux too (not to the container's root).
+docker run --rm --entrypoint age-keygen "$image" 2>/dev/null >"$work/key.txt"
 recipient=$(sed -n 's/^# public key: //p' "$work/key.txt")
 age_secret=$(grep '^AGE-SECRET-KEY-' "$work/key.txt")
 [[ $recipient == age1* && -n $age_secret ]] || die "age-keygen made no key pair"
@@ -137,7 +154,7 @@ expect_failure() { # expect_failure <step> <reason fragment> <what> [backup args
 
 echo "# a good run"
 backup || die "the backup failed: $out"
-[[ $out =~ ^BACKUP_OK\ key=dumps/[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.age\ bytes=[0-9]+$ ]] || die "not a BACKUP_OK line: $out"
+[[ $out =~ ^BACKUP_OK\ key=dumps/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z\.dump\.age\ bytes=[0-9]+$ ]] || die "not a BACKUP_OK line: $out"
 ok "$out"
 object="$work/s3/$bucket/${out#BACKUP_OK key=}"
 object=${object% bytes=*}
@@ -148,20 +165,21 @@ head -c 22 "$object" | grep -q "age-encryption.org" || die "the object isn't an 
 if grep -a -q -e "Zelda Backuptest" -e "zelda@example.test" "$object"; then die "a name or email is readable in the object"; fi
 ok "the object is encrypted: no name or email readable in it"
 
-echo "# decrypt and restore into a fresh database"
-cp "$object" "$work/backup.tar.age"
-docker run --rm --entrypoint age -v "$work:/out" "$image" --decrypt --identity /out/key.txt --output /out/backup.tar /out/backup.tar.age
-mkdir -p "$work/restore" && tar -xf "$work/backup.tar" -C "$work/restore"
-[[ -s $work/restore/app.dump && -s $work/restore/auth-data.dump ]] || die "the tar lacks app.dump or auth-data.dump"
+echo "# decrypt and restore into a fresh database (README.md's restore steps)"
+cp "$object" "$work/nudge.dump.age"
+mkdir -p "$work/restore"
+docker run --rm --entrypoint age -v "$work:/out" "$image" \
+  --decrypt --identity /out/key.txt --output /out/restore/nudge.dump /out/nudge.dump.age
 restore_url="postgresql://postgres:$db_password@$pg:5432/restored"
-# A fresh Supabase project already has the public schema, so the restore leaves out the dump's "SCHEMA public".
-docker run --rm --entrypoint pg_restore -v "$work/restore:/in" "$image" --list /in/app.dump \
-  | grep -v -E ' SCHEMA - public ' >"$work/restore/app.list"
-docker run --rm --network "$net" --entrypoint pg_restore -v "$work/restore:/in" "$image" \
-  --no-owner --no-privileges --exit-on-error --use-list=/in/app.list --dbname="$restore_url" /in/app.dump
-# Supabase's own restore loads auth's data with triggers off (session_replication_role = replica).
+# The new project already has the public and auth schemas and auth's tables: keep our schemas whole, and of auth
+# only its data and sequence values.
+docker run --rm --entrypoint pg_restore -v "$work/restore:/in" "$image" --list /in/nudge.dump \
+  | awk '/ SCHEMA - (public|auth) / { next } / auth / && !/ (TABLE DATA|SEQUENCE SET) auth / { next } { print }' \
+    >"$work/restore/nudge.list"
+# Supabase's own restore loads data with triggers off (session_replication_role = replica).
 docker run --rm --network "$net" -e PGOPTIONS="-c session_replication_role=replica" --entrypoint pg_restore \
-  -v "$work/restore:/in" "$image" --data-only --exit-on-error --dbname="$restore_url" /in/auth-data.dump
+  -v "$work/restore:/in" "$image" --no-owner --no-privileges --exit-on-error --use-list=/in/nudge.list \
+  --dbname="$restore_url" /in/nudge.dump
 counts() { psql_as postgres "$1" <<<"SELECT (SELECT count(*) FROM public.\"Friend\") || ' ' || (SELECT count(*) FROM pgboss.job) || ' ' || (SELECT count(*) FROM auth.users) || ' ' || (SELECT count(*) FROM auth.identities)"; }
 [[ $(counts nudge) == "2 1 2 1" ]] || die "the source has unexpected counts: $(counts nudge)"
 [[ $(counts restored) == "$(counts nudge)" ]] || die "row counts differ: source $(counts nudge), restored $(counts restored)"
@@ -172,10 +190,12 @@ ok "restored: friends, jobs, accounts and identities match (2 1 2 1), and rows r
 echo "# fails loudly, one line each"
 expect_failure config "R2_BUCKET is not set" "a missing setting" -- R2_BUCKET=
 expect_failure config "BACKUP_AGE_RECIPIENT is not an age public key" "a bad recipient" -- BACKUP_AGE_RECIPIENT=not-a-key
-expect_failure connect "can't reach the database" "the database unreachable" \
+expect_failure connect "can't reach the database: " "the database unreachable" \
   -- DATABASE_URL="postgresql://app_owner:$db_password@no-such-host:5432/nudge"
-expect_failure dump "pg_dump of auth's data failed: " "a role that can't read auth" \
-  -- DATABASE_URL="postgresql://no_auth_access:$db_password@$pg:5432/nudge"
+expect_failure connect "password authentication failed" "a wrong password" \
+  -- DATABASE_URL="postgresql://app_owner:wrong-$db_password@$pg:5432/nudge"
+expect_failure dump "pg_dump failed: " "a role that can't read auth (odd password characters)" \
+  -- DATABASE_URL="postgresql://no_auth_access:$odd_password_url@$pg:5432/nudge"
 # An unreadable dump: a stand-in pg_dump that writes garbage (the real one answers --version).
 cat >"$work/fake/pg_dump" <<'SH'
 #!/bin/sh
@@ -183,7 +203,7 @@ cat >"$work/fake/pg_dump" <<'SH'
 for a in "$@"; do case "$a" in --file=*) echo "not a dump" >"${a#--file=}" ;; esac; done
 SH
 chmod +x "$work/fake/pg_dump"
-expect_failure dump "app.dump doesn't read back" "an unreadable dump" \
+expect_failure dump "the dump doesn't read back" "an unreadable dump" \
   -v "$work/fake:/fake:ro" -- PATH=/fake:/usr/local/bin:/usr/bin:/bin
 expect_failure upload "upload of dumps/" "the bucket refusing the upload" -- R2_SECRET_ACCESS_KEY=wrong-secret
 # A size mismatch: a stand-in aws that answers the read-back with the wrong size.
@@ -196,11 +216,11 @@ SH
 chmod +x "$work/fake/aws"
 expect_failure upload "bytes in the bucket, sent " "a size mismatch after upload" \
   -v "$work/fake:/fake:ro" -- PATH=/fake:/usr/local/bin:/usr/bin:/bin
-docker build -q --build-arg PG_MAJOR=16 -t "$old_image" "$here" >/dev/null
+docker build -q --build-arg PG_MAJOR=16 --build-arg PG_CLIENT_VERSION=16.16-r0 -t "$old_image" "$here" >/dev/null
 expect_failure version "pg_dump 16 is older than the server (17)" "pg_dump 16 against Postgres 17" -- "image=$old_image"
 
 echo "# no secret in any output"
-for secret in "$db_password" "$s3_secret" "$age_secret"; do
+for secret in "$db_password" "$odd_password" "$odd_password_url" "$s3_secret" "$age_secret"; do
   if grep -q -F "$secret" "$all_output"; then die "an output holds a secret"; fi
 done
 ok "no run printed the database password, the bucket secret or the age private key"
