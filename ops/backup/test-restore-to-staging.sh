@@ -130,6 +130,11 @@ INSERT INTO public."Newer" VALUES ('n1');
 INSERT INTO pgboss.job VALUES ('j9', 'staging-only');
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._prisma_migrations FROM nudge_agent;
 SQL
+  # An ordinary trigger, like Supabase's own on auth: if triggers weren't off during the load, it would stop it.
+  sql "$1" <<'SQL'
+CREATE FUNCTION auth.no_inserts() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''trigger ran''; END';
+CREATE TRIGGER no_inserts BEFORE INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION auth.no_inserts();
+SQL
   if [ -n "${2:-}" ]; then sql "$1" <<<"SELECT FROM setval('auth.refresh_tokens_id_seq', $2)" >/dev/null; fi
 }
 make_staging staging
