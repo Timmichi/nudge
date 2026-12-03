@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
+import { testSignInAllowed } from "./modules/auth/verify.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
 
@@ -23,9 +24,10 @@ const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
 
 // Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
 const queue: { jobs?: Jobs } = {};
+const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
-    auth: { supabaseUrl },
+    auth: { supabaseUrl, allowTestUsers },
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
@@ -49,6 +51,11 @@ app.addHook("onClose", async () => {
 queue.jobs = await startJobs(databaseUrl, (error) => {
   app.log.error({ err: error }, "job queue error");
 });
+if (allowTestUsers) {
+  app.log.warn("Test users are allowed (ALLOW_TEST_SIGN_IN=true, APP_ENV=local). This must only happen on a Mac.");
+} else if (process.env.ALLOW_TEST_SIGN_IN !== undefined) {
+  app.log.warn("ALLOW_TEST_SIGN_IN is set but test users are refused: they need ALLOW_TEST_SIGN_IN=true and APP_ENV=local.");
+}
 await app.listen({ port, host: "0.0.0.0" });
 
 // Railway sends SIGTERM when it replaces this deploy: stop taking requests, stop the queue, close the pool.

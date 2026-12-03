@@ -23,6 +23,8 @@ final class SessionStore {
     private(set) var isSigningIn = false
 
     let auth: AuthClient
+    /// Our API, called with this session's access token (the SDK refreshes it before it expires).
+    let api: Client
     /// The random value behind the Apple request in flight. Apple only sees its SHA-256, and Supabase
     /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
     private var nonce: String?
@@ -42,7 +44,7 @@ final class SessionStore {
     ) {
         self.defaults = defaults
         self.forgetSavedSession = forgetSavedSession
-        auth = AuthClient(
+        let auth = AuthClient(
             url: config.supabaseURL.appending(path: "auth/v1"),
             headers: ["apikey": config.supabasePublishableKey],
             localStorage: localStorage,
@@ -51,10 +53,27 @@ final class SessionStore {
             // and keeps retrying while offline; a refresh Supabase refuses signs out.
             emitLocalSessionAsInitialSession: true
         )
+        self.auth = auth
+        api = APIClient.make(config: config) {
+            do {
+                return try await auth.session.accessToken
+            } catch AuthError.sessionMissing {
+                // Signed out: the call goes without a token and the API answers 401.
+                return nil
+            }
+            // Any other error (offline, or the refresh failed) fails the call itself, so the page says it
+            // couldn't reach the server rather than that the sign-in was refused.
+        }
     }
 
     /// Follows sign-in, refresh and sign-out for as long as the app runs.
     func watch() async {
+        #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains(Self.resetSessionArgument) {
+                // Treated like a fresh install, so the cleanup below deletes any saved session.
+                defaults.removeObject(forKey: Self.launchedBeforeKey)
+            }
+        #endif
         forgetSessionFromAnEarlierInstall()
         for await (event, session) in auth.authStateChanges {
             // A sign-in on this install overwrites any leftover session, so there's nothing left to clear.
@@ -142,3 +161,31 @@ final class SessionStore {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
+
+#if DEBUG
+    extension SessionStore {
+        /// The button's identifier, which UI tests tap and CI searches built apps for. Long enough that an
+        /// optimised build stores it as plain text.
+        static let testSignInButtonID = "test-sign-in-button"
+
+        /// A launch argument for UI tests: start signed out, whatever an earlier run left in the Keychain.
+        static let resetSessionArgument = "--reset-session"
+
+        /// Builds run from Xcode only (spec section 9, "Test sign-in"): Supabase makes a throwaway staging user
+        /// with no name or email, so the simulator and UI tests can sign in without Apple. Staging and
+        /// Production builds don't contain this, and our API refuses these users unless ALLOW_TEST_SIGN_IN=true
+        /// and APP_ENV=local.
+        func signInAsTestUser() async {
+            guard !isSigningIn else { return }  // a quick second tap mustn't make a second test user
+            errorMessage = nil
+            isSigningIn = true
+            defer { isSigningIn = false }
+            do {
+                _ = try await auth.signInAnonymously()
+            } catch {
+                log.error("Test sign-in failed: \(String(describing: error), privacy: .public)")
+                errorMessage = "Couldn't sign in. Try again."
+            }
+        }
+    }
+#endif

@@ -5,11 +5,12 @@ import OpenAPIURLSession
 
 /// The app's only way to call the API: the client generated from apps/api/openapi.json (Generated/).
 enum APIClient {
-    /// `accessToken` returns the current Supabase session token, or nil when signed out (task 14).
+    /// `accessToken` returns the current Supabase session token, or nil when signed out. If it throws (the
+    /// session couldn't be refreshed), the call fails instead of going out without a token.
     static func make(
         config: AppConfig,
         transport: any ClientTransport = URLSessionTransport(),
-        accessToken: @escaping @Sendable () async -> String?
+        accessToken: @escaping @Sendable () async throws -> String?
     ) -> Client {
         Client(
             serverURL: config.apiBaseURL,
@@ -21,7 +22,7 @@ enum APIClient {
 
 /// Adds "Authorization: Bearer <token>" to every request while signed in.
 struct BearerTokenMiddleware: ClientMiddleware {
-    let accessToken: @Sendable () async -> String?
+    let accessToken: @Sendable () async throws -> String?
 
     func intercept(
         _ request: HTTPRequest,
@@ -31,7 +32,7 @@ struct BearerTokenMiddleware: ClientMiddleware {
         next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var request = request
-        if let token = await accessToken() {
+        if let token = try await accessToken() {
             request.headerFields[.authorization] = "Bearer \(token)"
         }
         return try await next(request, body, baseURL)

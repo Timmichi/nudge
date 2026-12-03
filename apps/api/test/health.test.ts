@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import type { ReadinessCheck } from "../src/modules/health/readiness.js";
 
-const auth = { supabaseUrl: "https://example.supabase.co" };
+const auth = { supabaseUrl: "https://example.supabase.co", allowTestUsers: false };
 
 describe("GET /health", () => {
   it("answers ok while the process is up, whatever the database says", async () => {

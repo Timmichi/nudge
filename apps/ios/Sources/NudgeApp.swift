@@ -29,7 +29,10 @@ struct RootView: View {
             case .loading:
                 ProgressView()
             case .signedIn(let userID):
-                HomeView(userID: userID)
+                if let session {
+                    // A new identity per user, so a different user never sees the last one's answer.
+                    HomeView(api: session.api).id(userID)
+                }
             }
         }
         // On the Group, not a single screen, so following the session never stops when the screen changes.

@@ -45,11 +45,11 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Waits on: L2 (nothing else; the bundle IDs are decided).
 - [x] **13. The generated Swift client.** Add `scripts/gen-swift-client.sh`, `apps/ios/Generated/` and the token middleware.
   - Shows: a unit test decodes `/health` through the generated client with a stub transport.
-- [ ] **14. Sign in with Apple through Supabase.**
+- [x] **14. Sign in with Apple through Supabase.**
   - Shows: on the founder's iPhone (Apple's server failed the simulator's sign-in), signing in lands on the empty page with the Supabase user id, and it stays signed in after reopening (screenshots). A reinstall starts signed out (unit test).
   - Waits on: A1, S1.
-- [ ] **14b. The test sign-in.** A "Test sign-in" button in Debug builds only (`signInAnonymously()`); the API refuses anonymous tokens unless `ALLOW_TEST_SIGN_IN=true`, and always with `APP_ENV=production`; the `ios` job checks the Staging and Production builds have no such button.
-  - Shows: in the simulator, "Test sign-in" lands on the empty page with a new staging user id (screenshot). API tests: an anonymous token gets 401 without the setting, 200 with it, and 401 with it on production.
+- [ ] **14b. The test sign-in.** A "Test sign-in" button in Debug builds only (`signInAnonymously()`); the API refuses anonymous tokens unless `ALLOW_TEST_SIGN_IN=true` and `APP_ENV=local` (the Mac only); the `ios` job checks the Staging and Production builds have no such button.
+  - Shows: in the simulator, "Test sign-in" lands on the empty page with a new staging user id (screenshot). API tests: an anonymous token gets 401 without the setting, 200 with it on the Mac (`APP_ENV=local`), and 401 with it anywhere else, including with no `APP_ENV`.
   - Waits on: S1b, and tasks 6, 14 and 18 (all built).
 - [ ] **15. The empty page asks the API who you are.**
   - Shows: the page shows the id returned by `GET /v1/me` from a local API pointed at staging Supabase (simulator screenshot, signed in with the test sign-in).
@@ -63,9 +63,9 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Shows: green on its PR. **F** adds it to required checks.
 - [x] **18. `ios` job** on GitHub's hosted macOS runner: XcodeGen, build, unit tests, and the Swift client regenerated and unchanged.
   - Shows: green, and it logs Xcode 27. If the image has no Xcode 27, I stop and ask you. **F** adds it to required checks.
-- [ ] **18b. Swift format and warnings** (added 2026-12-02). `swift format lint --strict` in the `ios` job with the rules in `apps/ios/.swift-format`; compiler warnings fail the build.
+- [x] **18b. Swift format and warnings** (added 2026-12-02). `swift format lint --strict` in the `ios` job with the rules in `apps/ios/.swift-format`; compiler warnings fail the build.
   - Shows: a planted force unwrap and a planted unused value each fail the `ios` job.
-- [ ] **18c. API breaking-change report** (added 2026-12-02). oasdiff compares the PR's `apps/api/openapi.json` with the base branch's and writes breaking changes to the job summary. Not a required check until launch.
+- [x] **18c. API breaking-change report** (added 2026-12-02). oasdiff compares the PR's `apps/api/openapi.json` with the base branch's and writes breaking changes to the job summary. Not a required check until launch.
   - Shows: a test PR that removes a response field lists it as breaking; the job stays green.
 - [x] **19. `images` and `size` jobs.**
   - Shows: a test PR with a 300 KB image fails. A test PR with 500 hand-written lines fails, and passes only once the founder adds the `size-exception` label (since 2026-12-02 the label alone; no written reason). **F** adds `images` and `size` to required checks.

@@ -1,9 +1,19 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createLocalJWKSet, createRemoteJWKSet, errors, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import {
+  createLocalJWKSet,
+  createRemoteJWKSet,
+  errors,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+  type JWTPayload,
+  type JWTVerifyGetKey,
+} from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
+import { testSignInAllowed } from "../src/modules/auth/verify.js";
 
 // Tokens are signed with keys made here and served from a local key set: no network, no real Supabase.
 const supabaseUrl = "https://test-project.supabase.co";
@@ -13,6 +23,7 @@ const userId = "8f3c2a1e-0000-4000-8000-000000000001";
 let app: FastifyInstance;
 let projectKey: CryptoKey;
 let otherKey: CryptoKey;
+let projectKeys: JWTVerifyGetKey;
 
 beforeAll(async () => {
   const project = await generateKeyPair("ES256");
@@ -20,7 +31,8 @@ beforeAll(async () => {
   projectKey = project.privateKey;
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
-  app = buildApp({ auth: { supabaseUrl, keys: createLocalJWKSet({ keys: [jwk] }) }, ready: () => Promise.resolve([]) });
+  projectKeys = createLocalJWKSet({ keys: [jwk] });
+  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, ready: () => Promise.resolve([]) });
   await app.ready();
 });
 
@@ -29,7 +41,15 @@ afterAll(async () => {
 });
 
 function token(overrides: { payload?: JWTPayload; key?: CryptoKey; expiresAt?: number | string } = {}) {
-  return new SignJWT({ aud: "authenticated", iss: issuer, sub: userId, role: "authenticated", ...overrides.payload })
+  // A real user's token, as Supabase issues it: is_anonymous is false.
+  return new SignJWT({
+    aud: "authenticated",
+    iss: issuer,
+    sub: userId,
+    role: "authenticated",
+    is_anonymous: false,
+    ...overrides.payload,
+  })
     .setProtectedHeader({ alg: "ES256", kid: "project-key" })
     .setIssuedAt()
     .setExpirationTime(overrides.expiresAt ?? "1h")
@@ -78,7 +98,7 @@ describe("GET /v1/me", () => {
 
   it("answers 500, not 401, when Supabase's keys can't be fetched", async () => {
     const outage = buildApp({
-      auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()) },
+      auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()), allowTestUsers: false },
       ready: () => Promise.resolve([]),
     });
     const res = await outage.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
@@ -101,7 +121,11 @@ describe("GET /v1/me", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     const remote = buildApp({
-      auth: { supabaseUrl, keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)) },
+      auth: {
+        supabaseUrl,
+        keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)),
+        allowTestUsers: false,
+      },
       ready: () => Promise.resolve([]),
     });
     try {
@@ -116,5 +140,70 @@ describe("GET /v1/me", () => {
   it("still answers /health without a token", async () => {
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
+  });
+});
+
+// Test users are Supabase anonymous sign-ins: the "Test sign-in" button in Xcode builds (spec section 9).
+// The expected answers come from that decision: allowed only with ALLOW_TEST_SIGN_IN=true and APP_ENV=local.
+describe("test users", () => {
+  const appWith = (env: Record<string, string | undefined>) =>
+    buildApp({
+      auth: { supabaseUrl, keys: projectKeys, allowTestUsers: testSignInAllowed(env) },
+      ready: () => Promise.resolve([]),
+    });
+
+  it.each([
+    { setting: "no setting", env: {}, status: 401 },
+    { setting: "the flag on the Mac (APP_ENV=local)", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "local" }, status: 200 },
+    { setting: "the flag with no APP_ENV", env: { ALLOW_TEST_SIGN_IN: "true" }, status: 401 },
+    { setting: "the flag on staging", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "staging" }, status: 401 },
+    { setting: "the flag on production", env: { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "production" }, status: 401 },
+    { setting: "a flag that isn't exactly true", env: { ALLOW_TEST_SIGN_IN: "1", APP_ENV: "local" }, status: 401 },
+  ])("with $setting, a test user's token gets $status", async ({ env, status }) => {
+    const testApp = appWith(env);
+    try {
+      const res = await testApp.inject({
+        method: "GET",
+        url: "/v1/me",
+        headers: { authorization: `Bearer ${await token({ payload: { is_anonymous: true } })}` },
+      });
+      expect(res.statusCode).toBe(status);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  // The shape a real staging test user's token has (checked 2026-12-02): is_anonymous true, amr method anonymous.
+  // Any token that doesn't say is_anonymous: false counts as a test user, so these are all refused.
+  it.each([
+    { shape: "a real test user's claims", payload: { is_anonymous: true, amr: [{ method: "anonymous", timestamp: 1 }] } },
+    { shape: "no is_anonymous claim", payload: { is_anonymous: undefined } },
+    { shape: "is_anonymous as the text \"true\"", payload: { is_anonymous: "true" } },
+    { shape: "an anonymous sign-in method", payload: { amr: [{ method: "anonymous", timestamp: 1 }] } },
+  ])("refuses $shape when test users aren't allowed", async ({ payload }) => {
+    const testApp = appWith({});
+    try {
+      const res = await testApp.inject({
+        method: "GET",
+        url: "/v1/me",
+        headers: { authorization: `Bearer ${await token({ payload })}` },
+      });
+      expect(res.statusCode).toBe(401);
+    } finally {
+      await testApp.close();
+    }
+  });
+
+  it("never affects a real user, whatever the setting", async () => {
+    const realUser = `Bearer ${await token({ payload: { is_anonymous: false } })}`;
+    for (const env of [{}, { ALLOW_TEST_SIGN_IN: "true", APP_ENV: "local" }, { APP_ENV: "production" }]) {
+      const testApp = appWith(env);
+      try {
+        const res = await testApp.inject({ method: "GET", url: "/v1/me", headers: { authorization: realUser } });
+        expect(res.statusCode).toBe(200);
+      } finally {
+        await testApp.close();
+      }
+    }
   });
 });

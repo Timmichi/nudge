@@ -1,19 +1,81 @@
+import OpenAPIRuntime
 import SwiftUI
+import os
 
-/// The empty page after sign-in. For now it shows the Supabase user id; task 15 shows the id
-/// our API returns from GET /v1/me instead.
+/// The empty page after sign-in. It asks our API who you are (GET /v1/me) and shows the id it answers,
+/// which proves the whole chain works: the app's session token, our API, and its check with Supabase.
+/// System styling only: NudgeUI comes with the first feature that draws a screen.
 struct HomeView: View {
-    let userID: UUID
+    let api: Client
+    @State private var me: MeResult?
+    /// Bumped by "Try again", which runs the request again.
+    @State private var attempt = 0
 
     var body: some View {
         VStack(spacing: 8) {
             Text("Signed in")
                 .font(.title2.bold())
-            Text(userID.uuidString.lowercased())
-                .font(.footnote.monospaced())
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            switch me {
+            case nil:
+                ProgressView()
+            case .id(let id):
+                Text(id)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("me-id")
+            case .unauthorized, .failed:
+                Text(me == .unauthorized ? "The server doesn't accept this sign-in." : "Couldn't reach the server.")
+                    .foregroundStyle(.secondary)
+                Button("Try again") {
+                    me = nil
+                    attempt += 1
+                }
+            }
         }
         .padding()
+        .task(id: attempt) { me = await MeResult.load(from: api) }
+    }
+}
+
+/// What GET /v1/me answered, in the three ways the page shows it.
+enum MeResult: Equatable {
+    case id(String)
+    case unauthorized
+    case failed
+
+    private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
+
+    static func load(from api: Client) async -> MeResult {
+        do {
+            switch try await api.getMe() {
+            case .ok(let ok):
+                do {
+                    return .id(try ok.body.json.id)
+                } catch {
+                    log.error(
+                        "GET /v1/me answered 200 but its body couldn't be read: \(String(describing: error), privacy: .public)"
+                    )
+                    return .failed
+                }
+            case .unauthorized:
+                log.error("GET /v1/me answered 401")
+                return .unauthorized
+            case .undocumented(let statusCode, _):
+                log.error("GET /v1/me answered \(statusCode, privacy: .public)")
+                return .failed
+            }
+        } catch let error where isCancellation(error) {
+            // The page went away (signed out, say) while the call ran: nothing failed, nothing to log.
+            return .failed
+        } catch {
+            log.error("GET /v1/me failed: \(String(describing: error), privacy: .public)")
+            return .failed
+        }
+    }
+
+    private static func isCancellation(_ error: any Error) -> Bool {
+        let cause = (error as? ClientError)?.underlyingError ?? error
+        return cause is CancellationError || (cause as? URLError)?.code == .cancelled
     }
 }
