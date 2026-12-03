@@ -123,6 +123,13 @@ jobs:
       - name: Generate the Xcode project
         working-directory: apps/ios
         run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
+      - name: Packages resolve to exactly the versions pinned in apps/ios/Package.resolved
+        # The generate step copied the committed pins into the project. Any version change fails here, so the
+        # builds below use exactly what's committed. To change a pin, see CLAUDE.md "Run and test".
+        working-directory: apps/ios
+        run: |
+          xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
+            -onlyUsePackageVersionsFromResolvedFile
       - name: Build and run the unit tests
         working-directory: apps/ios
         run: |
