@@ -211,12 +211,16 @@ jobs:
             [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No valid image digest for $sha: '$digest'"; exit 1; }
             # Skip only if staging already runs a newer commit: its latest successful deployment record is ahead of
             # this one. (A newer merge whose checks failed never deploys, so "main moved on" alone isn't enough.)
+            # Every page, newest first. Read into a variable first, so a failed lookup stops the step instead of
+            # looking like "no deployments yet".
+            records=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100" |
+              jq -r 'add // [] | sort_by(.created_at) | reverse | .[] | "\(.id) \(.sha)"')
             deployed=""
             while read -r id deployment_sha; do
+              [ -n "$id" ] || break # no deployments yet
               state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'max_by(.created_at) | .state // ""')
               if [ "$state" = success ]; then deployed=$deployment_sha; break; fi
-            done < <(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100" |
-              jq -r 'add // [] | sort_by(.created_at) | reverse | .[] | "\(.id) \(.sha)"') # every page, newest first
+            done <<<"$records"
             if [ -n "$deployed" ] && [ "$deployed" != "$sha" ]; then
               relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployed" --jq .status)
               if [ "$relation" = ahead ]; then
