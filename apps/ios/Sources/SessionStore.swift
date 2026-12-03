@@ -102,7 +102,13 @@ final class SessionStore {
         #endif
     }
 
-    private func forgetTestSession() async {
+    /// Signs out the saved session only if it is still a test user's. An event can be stale (a second one queued
+    /// behind the first), and a real sign-in made meanwhile must stay.
+    func forgetTestSession() async {
+        guard let saved = auth.currentSession, saved.user.isAnonymous else {
+            if auth.currentSession == nil { state = .signedOut }
+            return
+        }
         state = .signedOut
         do {
             try await auth.signOut(scope: .local)

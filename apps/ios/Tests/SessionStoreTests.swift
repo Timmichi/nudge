@@ -215,6 +215,18 @@ struct SessionStoreTests {
         try await waitFor { staging.state == .signedOut && keychain.isEmpty }
     }
 
+    @Test func aLateTestSessionCleanupLeavesARealSignInAlone() async throws {
+        // A cleanup queued for an earlier test session runs after the user has signed in with Apple.
+        let keychain = MemoryStorage()
+        let settings = freshDefaults()
+        try await signIn(makeStore(FakeSupabase(), keychain: keychain, defaults: settings))
+
+        let staging = makeStore(FakeSupabase(), keychain: keychain, defaults: settings, keepsTestSessions: false)
+        await staging.forgetTestSession()
+        #expect(staging.auth.currentSession?.user.id == FakeSupabase.userID)
+        #expect(!keychain.isEmpty)
+    }
+
     @Test func aStagingBuildKeepsARealSignIn() async throws {
         let supabase = FakeSupabase()
         let keychain = MemoryStorage()
