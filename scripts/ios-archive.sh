@@ -70,6 +70,7 @@ require_test_error_button_for() {
 require_no_local_network_text() {
   local app=$1 plist=$1/Info.plist
   [ -f "$plist" ] || fail "No Info.plist in $app, so nothing was checked."
+  plutil -lint -s "$plist" >/dev/null 2>&1 || fail "$plist can't be read, so nothing was checked."
   if /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$plist" >/dev/null 2>&1; then
     fail "$app still has NSLocalNetworkUsageDescription, which only Xcode builds may have. Not uploading."
   fi

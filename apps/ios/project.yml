@@ -110,6 +110,7 @@ targets:
         script: |
           [ "$CONFIGURATION" = Debug ] && exit 0
           plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          plutil -lint -s "$plist" # an unreadable plist stops the build, so "not there" below means not there
           /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$plist" >/dev/null 2>&1 || exit 0
           /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$plist"
         # Not also listed as an output: Xcode refuses a script output that another step (Info.plist processing)

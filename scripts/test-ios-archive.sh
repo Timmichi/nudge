@@ -59,6 +59,8 @@ cp "$work/plain.app/Info.plist" "$work/local-net.app/Info.plist"
 expect pass "an app without the local network text passes" require_no_local_network_text "$work/plain.app"
 expect fail "an app that still has the local network text is refused" require_no_local_network_text "$work/local-net.app"
 expect fail "an app with no Info.plist is refused, not reported clean" require_no_local_network_text "$work/clean.app"
+mkdir -p "$work/broken-plist.app" && printf 'not a plist' >"$work/broken-plist.app/Info.plist"
+expect fail "an unreadable Info.plist is refused, not reported clean" require_no_local_network_text "$work/broken-plist.app"
 
 # --- The Sign in with Apple entitlement (expected: the signed app must carry it) ---
 printf 'int main(void) { return 0; }\n' | clang -x c - -o "$work/tool" 2>/dev/null
