@@ -124,10 +124,11 @@ jobs:
         working-directory: apps/ios
         run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
       - name: Packages resolve to exactly the versions pinned in apps/ios/Package.resolved
-        # The generate step copied the committed pins into the project. Any version change fails here, so the
-        # builds below use exactly what's committed. To change a pin, see CLAUDE.md "Run and test".
+        # The generate step copied the committed pins into the project. Xcode's setting below holds every later
+        # xcodebuild in this job to them too, so no build can re-resolve. To change a pin, see CLAUDE.md.
         working-directory: apps/ios
         run: |
+          defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool YES
           xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
             -onlyUsePackageVersionsFromResolvedFile
       - name: Build and run the unit tests
