@@ -5,6 +5,7 @@
 # Usage (GH_TOKEN and GITHUB_REPOSITORY set): scripts/promote-target.sh [commit sha]
 #   With no commit: what staging runs now (its newest record whose result is success). To roll back, give the
 #   previous release's commit. Writes sha= and digest= to GITHUB_OUTPUT, when set.
+#   RAILWAY_CHECKED=true goes past an unfinished production record (below).
 set -euo pipefail
 
 image=${IMAGE:-ghcr.io/timmichi/nudge-api}
@@ -52,6 +53,19 @@ gh attestation verify "oci://$image@$digest" --repo "$GITHUB_REPOSITORY" \
   --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-staging.yml" \
   --source-ref refs/heads/main --source-digest "$sha" >/dev/null ||
   fail "$image@$digest has no build attestation from deploy-staging.yml on main for $sha."
+
+# Production's newest record must have a result: a deploy that was interrupted, or lost Railway's answer, may still
+# go live, and a second one would change the same service underneath it. RAILWAY_CHECKED=true (the run's "I checked
+# Railway" box) is the way past it once a person has looked.
+production=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=production&per_page=100")
+newest=$(jq -r 'add // [] | max_by(.id) | .id // empty' <<<"$production")
+if [ -n "$newest" ] && [ "${RAILWAY_CHECKED:-false}" != true ]; then
+  states=$("$(dirname "$0")/deployment-states.sh" "$newest")
+  case ${states%%$'\n'*} in
+    success | failure | error | inactive) ;;
+    *) fail "Production's last deploy (record $newest) has no result: a Promote is still running, or one stopped before Railway answered, so it may still go live. Check what production's api service runs in Railway, then run Promote again with \"I checked Railway\" ticked." ;;
+  esac
+fi
 
 echo "Promoting $sha: $image@$digest, the image staging ran for it."
 if [ -n "${GITHUB_OUTPUT:-}" ]; then printf 'sha=%s\ndigest=%s\n' "$sha" "$digest" >>"$GITHUB_OUTPUT"; fi

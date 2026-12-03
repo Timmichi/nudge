@@ -10,6 +10,11 @@ on:
         description: The commit to put on production (full 40-character SHA). Leave empty for what staging runs now.
         required: false
         type: string
+      railway_checked:
+        description: I checked Railway after a Promote that didn't finish, and production's api service is settled.
+        required: false
+        type: boolean
+        default: false
 
 permissions: {} # each job asks for exactly what it needs
 
@@ -22,7 +27,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      deployments: read # staging's deployment records: what staging ran, and its digest
+      deployments: read # staging's records (what it ran, and the digest) and production's (did the last one finish)
       attestations: read # the image's build attestation
     defaults:
       run:
@@ -42,6 +47,7 @@ jobs:
         id: target
         env:
           INPUT_SHA: ${{ inputs.sha }}
+          RAILWAY_CHECKED: ${{ inputs.railway_checked }}
           GH_TOKEN: ${{ github.token }}
         run: scripts/promote-target.sh "$INPUT_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
 

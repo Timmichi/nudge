@@ -19,6 +19,7 @@ echo "$*" >>"$WORK/calls.log"
 case "$1 $*" in
   attestation*) [ "$(cat "$WORK/attest")" = ok ] ;;
   *deployments\?environment=staging*) cat "$WORK/deployments.json" ;;
+  *deployments\?environment=production*) cat "$WORK/production.json" 2>/dev/null || echo '[]' ;; # none by default
   *statuses*)
     [ -e "$WORK/statuses-down" ] && { echo "HTTP 503" >&2; exit 1; }
     for path; do :; done # the last argument: repos/<owner>/<repo>/deployments/<id>/statuses
@@ -97,6 +98,17 @@ echo ok >"$work/attest"
 states 3 in_progress
 run fail "Staging's newest deploy hasn't finished" "with no commit, stops while a newer staging deploy has no result"
 run ok "sha=$b" "...but a commit given by hand still goes ahead" "$b"
+states 3 in_progress failure
+
+# Production's own records (ids 8 and 9): the newest must have a result.
+echo '[[{"id": 8, "sha": "x"}, {"id": 9, "sha": "y"}]]' >"$work/production.json"
+states 8 in_progress success
+states 9 in_progress
+run fail "Production's last deploy (record 9) has no result" "stops while production's newest deploy has no result"
+RAILWAY_CHECKED=true run ok "sha=$b" "...unless the run says a person checked Railway"
+states 9 in_progress failure
+run ok "sha=$b" "goes ahead once production's newest deploy has a result (even a failure)"
+rm "$work/production.json"
 
 records "1|$a|-|2026-12-01T00:00:00Z"
 states 1 in_progress success
