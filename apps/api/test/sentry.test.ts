@@ -145,12 +145,17 @@ describe("initSentry", () => {
 
   it("still ends the process on an unhandled promise rejection, so Railway restarts it", async () => {
     const script = fileURLToPath(new URL("support/unhandled-rejection.ts", import.meta.url));
-    const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-      execFile(process.execPath, ["--import", "tsx", script], { timeout: 15_000 }, (error) => {
-        resolve({ code: error === null ? 0 : (error.code as number | null), signal: error?.signal ?? null });
+    type Exit = { code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string };
+    const exit = await new Promise<Exit>((resolve) => {
+      execFile(process.execPath, ["--import", "tsx", script], { timeout: 15_000 }, (error, stdout, stderr) => {
+        const code = error === null ? 0 : (error.code as number | null);
+        resolve({ code, signal: error?.signal ?? null, stdout, stderr });
       });
     });
-    // Ended by itself with a failure code, not killed by the timeout or left running.
+    // It started with Sentry on and reached the rejection (a launch failure would also exit non-zero)...
+    expect(exit.stdout).toContain("sentry on: true");
+    expect(exit.stderr).toContain("a promise nobody handles");
+    // ...then ended by itself with a failure code, not killed by the timeout or left running.
     expect(exit.signal).toBeNull();
     expect(exit.code).not.toBe(0);
   }, 20_000);
