@@ -6,7 +6,7 @@ Step-by-step for the jobs that need a person. Each one is rehearsed once and dat
 ## Restore a backup
 
 Puts a production backup into **staging**, to prove a backup can really be read back. It's the restore rehearsal
-(phase 1, exit 3). About 20 minutes, on your Mac.
+(phase 1, exit 3). About 25 minutes, on your Mac.
 
 **Only while production has no real users (phase 1).** From phase 2 a backup holds real friends' data, and staging is
 readable by the agent's database user, so later rehearsals restore somewhere else (plan.md, "Backups and rollback").
@@ -37,34 +37,41 @@ count against the backup's before it commits. The script only accepts staging's 
 1. **Download the newest backup.** In Cloudflare: **R2 Object Storage → nudge-production-dumps → dumps/**. Click the
    newest file (the names are times in UTC, e.g. `2026-12-03T030000Z.dump.age`), then **Download**. It lands in
    Downloads. It's encrypted, so it's safe there.
-2. **Copy staging's database address.** In Railway: **nudge-staging → api → Variables → `DATABASE_URL`** → the eye icon,
+2. **Note the commit staging runs.** On GitHub: **github.com/Timmichi/nudge/deployments/staging**. Open the newest
+   successful one and copy its commit's full ID (the copy icon on the commit page). Step 6 puts this same commit back.
+3. **Copy staging's database address.** In Railway: **nudge-staging → api → Variables → `DATABASE_URL`** → the eye icon,
    then copy it. It's the Supabase **session pooler** address (`…pooler.supabase.com:5432/postgres`).
-3. **Run the restore** in Terminal (not inside Claude: it asks you questions):
+4. **Stop staging's server**, so nothing uses the database while it's replaced: in Railway, **nudge-staging → api →
+   Deployments**, the active deployment's **⋮** menu → **Remove**. Staging is offline until step 6 starts it again.
+5. **Run the restore** in Terminal (not inside Claude: it asks you questions):
    ```sh
    cd ~/Documents/github/nudge-main
    ops/backup/restore-to-staging.sh ~/Downloads/<the file>.dump.age
    ```
    - **"Staging's database address"**: paste it and press Enter. It isn't shown as you paste. Anything that isn't
-     staging's database is refused before anything happens.
+     staging's Session pooler address is refused before anything happens, and it says why.
    - **"Type RESTORE STAGING"**: type exactly that.
    - **"Copy the whole note…"**: in 1Password, open **"Nudge backup age key"**, copy the whole note, then press Enter.
      The script takes the key from the clipboard and clears the clipboard straight after; the key never touches the
      disk.
-4. **Read the result.** It ends with one of:
+
+   It ends with one of:
    - `RESTORE_OK: …`, above it the restored tables with their row counts (each one matched the backup). Go on.
-   - `RESTORE_FAILED: …`, with the reason. Staging is unchanged. Send me the lines above it; they never contain a
-     password or the key.
-5. **Redeploy staging**, so it applies any database changes newer than the backup and restarts its job queue:
-   1. Open **github.com/Timmichi/nudge/commits/main** and click the copy icon next to the newest commit (its full
-      ID).
-   2. Go to **Actions → Deploy staging → Run workflow**, paste the ID into the box, and click **Run workflow**.
-   3. Wait for it to go green (a few minutes). Its step **Staging answers from outside, with this commit** ends with
+   - `RESTORE_FAILED: …`, with the reason. Staging is unchanged: do step 6 anyway to start it again, and send me the
+     lines above it (they never contain a password or the key).
+6. **Start staging again** with the commit from step 2. It also applies any database changes newer than the backup:
+   1. On GitHub, **Actions → Deploy staging → Run workflow**, paste the commit ID into the box, and click
+      **Run workflow**.
+   2. Wait for it to go green (a few minutes). Its step **Staging answers from outside, with this commit** ends with
       `https://api-production-e2b2c688.up.railway.app runs <commit>.`: staging's `/health/ready` answered 200 on the
       restored data, from outside. That's the proof this rehearsal is after.
-6. **Sign back in on your phone.** Your staging account was replaced by the backup's accounts. Delete **Nudge Staging**,
+7. **Check the agent's database user** still can't change the migration history (the restore and step 6 recreate
+   that table): in Supabase, open **Nudge Staging → SQL Editor**, paste all of `ops/staging/agent-role.sql`, and
+   **Run**. In the result, `can_write_migration_history` must be **false**.
+8. **Sign back in on your phone.** Your staging account was replaced by the backup's accounts. Delete **Nudge Staging**,
    reinstall it from TestFlight and sign in with Apple. (If the backup holds an account for your Apple ID, you get
    that one; otherwise a new one.)
-7. **Write it down**: add a line below (or tell me and I'll add it).
+9. **Write it down**: add a line below (or tell me and I'll add it).
 
 ### Rehearsals
 

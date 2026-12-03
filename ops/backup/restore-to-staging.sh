@@ -21,18 +21,14 @@ fail() {
   exit 1
 }
 
-# is_staging_url <url>: true only for staging's Supabase database "postgres", through the session pooler or the
-# direct address, with nothing after the path (options= or dbname= could switch the database).
+# is_staging_url <url>: true only for staging's Supabase database "postgres" through the session pooler (the only
+# address Docker on a Mac can reach: the direct one is IPv6-only), with nothing after the path (options= or dbname=
+# could switch the database).
 is_staging_url() {
   local re='^postgres(ql)?://([^:@/]+)(:[^@/]*)?@([^:/?#]+)(:[0-9]+)?/([^?#]+)$'
   [[ $1 =~ $re ]] || return 1
   local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[4]} db=${BASH_REMATCH[6]}
-  [ "$db" = postgres ] || return 1
-  case $host in
-    *.pooler.supabase.com) [ "$user" = "postgres.$STAGING_REF" ] ;;
-    "db.$STAGING_REF.supabase.co") [ "$user" = postgres ] ;;
-    *) return 1 ;;
-  esac
+  [[ $db == postgres && $host == *.pooler.supabase.com && $user == "postgres.$STAGING_REF" ]]
 }
 
 # Runs inside the Postgres image, with the dump at /work/nudge.dump and the target in $DATABASE_URL.
@@ -49,21 +45,38 @@ awk '/^COPY .* FROM stdin;$/ { t = $2; n = 0; rows = 1; next }
   rows && /^\\\.$/ { print t, n; rows = 0; next } rows { n++ }' restore.sql > expected.txt
 awk -v q="'" '{ printf "DO $$ BEGIN IF (SELECT count(*) FROM %s) <> %s THEN RAISE EXCEPTION %s%s has %% rows, the dump has %s%s, (SELECT count(*) FROM %s); END IF; END $$;\n", $1, $2, q, $1, $2, q, $1 }' \
   expected.txt > verify.sql
+# The restore recreates Prisma's migration history, so the agent's user loses its revoke on it (agent-role.sql).
+cat >> verify.sql <<'SQL'
+DO $$ BEGIN
+  IF to_regrole('nudge_agent') IS NOT NULL AND to_regclass('public._prisma_migrations') IS NOT NULL THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._prisma_migrations FROM nudge_agent;
+  END IF;
+END $$;
+SQL
 cat > empty.sql <<'SQL'
 -- Staging's own rows go first: the dump brings its own. pg-boss's schema is recreated by the dump.
 DROP SCHEMA IF EXISTS pgboss CASCADE;
 DO $$
 DECLARE r record;
 BEGIN
-  -- Our migrations' tables and enums in public (not an extension's).
-  FOR r IN SELECT format('DROP TABLE IF EXISTS %I.%I CASCADE', n.nspname, c.relname) AS q
+  -- Everything in public that isn't an extension's: tables, views, sequences, routines, types. By name with
+  -- IF EXISTS, because dropping a table also drops its views and sequences.
+  FOR r IN SELECT format('DROP %s IF EXISTS %I.%I CASCADE', CASE c.relkind WHEN 'v' THEN 'VIEW'
+      WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' WHEN 'f' THEN 'FOREIGN TABLE' WHEN 'c' THEN 'TYPE'
+      ELSE 'TABLE' END, n.nspname, c.relname) AS q
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f', 'c')
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
+  LOOP EXECUTE r.q; END LOOP;
+  FOR r IN SELECT format('DROP ROUTINE IF EXISTS %I.%I(%s) CASCADE', n.nspname, p.proname,
+      pg_get_function_identity_arguments(p.oid)) AS q
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p')
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
   LOOP EXECUTE r.q; END LOOP;
   FOR r IN SELECT format('DROP TYPE IF EXISTS %I.%I CASCADE', n.nspname, t.typname) AS q
     FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
-    WHERE n.nspname = 'public' AND t.typtype = 'e'
+    WHERE n.nspname = 'public' AND t.typtype IN ('e', 'd')
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = t.oid AND d.deptype = 'e')
   LOOP EXECUTE r.q; END LOOP;
   -- Supabase owns auth's tables: only their rows are replaced, and Auth's migration history stays.
@@ -104,7 +117,12 @@ main() {
 
   read -rsp "Staging's database address (Session pooler URI; not shown): " url
   echo
-  is_staging_url "$url" || fail "That isn't staging's database (project $STAGING_REF, database postgres). Nothing was changed."
+  case $url in
+    *'?'*) fail "Remove everything from the \"?\" on (it adds options), then run it again. Nothing was changed." ;;
+    *"db.$STAGING_REF.supabase.co"*) fail "That's the direct address, which Docker on a Mac can't reach: use the Session pooler one (from Railway). Nothing was changed." ;;
+  esac
+  is_staging_url "$url" ||
+    fail "That isn't staging's Session pooler address (project $STAGING_REF, database postgres; a password with / or @ must be URL-encoded). Nothing was changed."
   echo "This replaces ALL of staging's data and accounts with the ones in $(basename "$dump")."
   read -rp "Type RESTORE STAGING to go ahead: " answer
   [ "$answer" = "RESTORE STAGING" ] || fail "Not confirmed. Nothing was changed."
@@ -118,7 +136,7 @@ main() {
   echo "Decrypted; the key is off the clipboard. Restoring into staging in one transaction..."
   restore_dump "$WORK" "$url" || fail "The restore stopped (see above), so staging is unchanged."
   echo "RESTORE_OK: staging holds the backup's data; every table above matches the dump."
-  echo "Next: redeploy staging (RUNBOOK.md, \"Restore a backup\", step 5)."
+  echo "Next: start staging again (RUNBOOK.md, \"Restore a backup\", step 6)."
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi
