@@ -163,6 +163,23 @@ struct SessionStoreTests {
         #expect(!store.isSigningIn)
     }
 
+    @Test func testSignInMakesAThrowawayUserWithoutApple() async throws {
+        let supabase = FakeSupabase()
+        let store = makeStore(supabase)
+        let watching = Task { await store.watch() }
+        defer { watching.cancel() }
+        try await waitFor { store.state == .signedOut }
+
+        await store.signInAsTestUser()
+        try await waitFor { store.state == .signedIn(userID: FakeSupabase.userID) }
+
+        // Supabase's anonymous sign-up, with the publishable key and no Apple token.
+        let sent = try #require(supabase.requests.first)
+        #expect(sent.url?.absoluteString == "https://abcd.supabase.co/auth/v1/signup")
+        #expect(sent.value(forHTTPHeaderField: "apikey") == "sb_publishable_example")
+        #expect(!store.isSigningIn)
+    }
+
     private func makeStore(
         _ supabase: FakeSupabase, keychain: MemoryStorage = MemoryStorage(), defaults: UserDefaults? = nil
     ) -> SessionStore {

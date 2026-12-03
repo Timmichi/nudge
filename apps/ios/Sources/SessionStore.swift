@@ -142,3 +142,22 @@ final class SessionStore {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
+
+#if DEBUG
+    extension SessionStore {
+        /// Builds run from Xcode only (spec section 9, "Test sign-in"): Supabase makes a throwaway staging user
+        /// with no name or email, so the simulator and UI tests can sign in without Apple. Staging and
+        /// Production builds don't contain this, and our API refuses these users unless ALLOW_TEST_SIGN_IN is set.
+        func signInAsTestUser() async {
+            errorMessage = nil
+            isSigningIn = true
+            defer { isSigningIn = false }
+            do {
+                _ = try await auth.signInAnonymously()
+            } catch {
+                log.error("Test sign-in failed: \(String(describing: error), privacy: .public)")
+                errorMessage = "Couldn't sign in. Try again."
+            }
+        }
+    }
+#endif

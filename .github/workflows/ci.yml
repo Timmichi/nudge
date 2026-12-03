@@ -129,14 +129,32 @@ jobs:
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
           echo "Simulator: $device"
           xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
-            -destination "platform=iOS Simulator,name=$device" CODE_SIGNING_ALLOWED=NO
+            -destination "platform=iOS Simulator,name=$device" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+      - name: The test sign-in is only in Xcode builds, never in Staging or Production (TestFlight) builds
+        # Spec section 9, "Test sign-in". The button's text is searched for in the whole built app.
+        working-directory: apps/ios
+        run: |
+          marker="Test sign-in"
+          # The Debug build from the step above must contain it, or this check couldn't see the button at all.
+          grep -r -a -q -F "$marker" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/Nudge.app" \
+            || { echo "::error::The Debug build has no \"$marker\", so this check can't see the button."; exit 1; }
+          for config in Staging Production; do
+            xcodebuild build -project Nudge.xcodeproj -scheme "Nudge Staging" -configuration "$config" \
+              -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd" \
+              CODE_SIGNING_ALLOWED=NO -quiet
+            if grep -r -a -q -F "$marker" "$RUNNER_TEMP/dd/Build/Products/$config-iphonesimulator/Nudge.app"; then
+              echo "::error::The $config build contains \"$marker\". The test sign-in must exist only in Debug builds."
+              exit 1
+            fi
+            echo "$config build: no test sign-in."
+          done
       - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
         # Last, and run even if a step above failed, so a formatting slip never hides a test result.
-        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests
+        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests
         if: ${{ !cancelled() }}
         run: |
           echo "swift-format $(swift format --version)"
-          swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests
+          swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests
 
   images:
     if: github.event_name == 'pull_request'

@@ -24,6 +24,13 @@ struct SignInView: View {
                     Text(message)
                         .foregroundStyle(.red)
                 }
+                #if DEBUG
+                    // Xcode builds only: signs in without Apple (spec section 9, "Test sign-in").
+                    Button("Test sign-in") {
+                        Task { await session.signInAsTestUser() }
+                    }
+                    .disabled(session.isSigningIn)
+                #endif
             } else {
                 Text("This build isn't set up yet: its server and sign-in addresses are missing.")
                     .multilineTextAlignment(.center)
