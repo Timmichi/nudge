@@ -19,6 +19,8 @@ export interface AppConfig {
   auth: AuthConfig;
   // What /health/ready checks. The server passes the real database check; tests can pass their own.
   ready: ReadinessCheck;
+  // The commit this server was built from (release.ts), which GET /health reports.
+  commit: string;
   // Staging's POST /debug/error, which throws to prove errors reach Sentry. Only when APP_ENV is "staging".
   stagedErrorRoute: boolean;
 }
@@ -38,7 +40,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     },
     transform: jsonSchemaTransform,
   });
-  app.register(healthRoutes(config.ready));
+  app.register(healthRoutes(config.ready, config.commit));
   app.register(requireSession(createTokenVerifier(config.auth), meRoutes));
   if (config.stagedErrorRoute) app.register(debugRoutes);
   return app;

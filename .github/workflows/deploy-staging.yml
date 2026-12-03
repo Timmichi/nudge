@@ -294,7 +294,7 @@ jobs:
           SHA: ${{ steps.target.outputs.sha }}
           DIGEST: ${{ steps.target.outputs.digest }}
         run: |
-          scripts/check-live.sh "$STAGING_URL"
+          scripts/check-live.sh "$STAGING_URL" "$SHA"
           echo "Staging runs $SHA ($IMAGE@$DIGEST)." >> "$GITHUB_STEP_SUMMARY"
 
   app:

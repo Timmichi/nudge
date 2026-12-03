@@ -120,5 +120,5 @@ jobs:
           DIGEST: ${{ needs.target.outputs.digest }}
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
         run: |
-          scripts/check-live.sh "$PRODUCTION_URL"
+          scripts/check-live.sh "$PRODUCTION_URL" "$SHA"
           echo "Production runs $SHA ($IMAGE@$DIGEST), the image staging ran." >> "$GITHUB_STEP_SUMMARY"
