@@ -37,7 +37,8 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
 ## Data F1 adds (from the sketch)
 
 - **user**: your account, linked to your Supabase sign-in, with your time zone. Look and celebration come with F10.
-- **deleted account**: only the id of a deleted account, nothing else, so it can't come back (question 3).
+- Outside the database, if question 3 is answered A: a list of deleted account ids (nothing else), kept next to the
+  backups, so a restore can't bring a deleted account back.
 
 ## Out of scope for F1
 
@@ -64,6 +65,7 @@ The server needs Supabase's **secret key** (not the publishable one) to delete a
      started keeps the time zone it started in.
    - **B:** a home time zone, changed only in Settings. Travel doesn't move your midnight.
 3. **Deleted accounts and backups.** Backups keep 30 days, so a restore could bring back an account deleted since.
-   - **A (recommended):** keep only the deleted account's id, and have every restore delete those accounts again
-     before staging or production starts.
+   - **A (recommended):** when an account is deleted, write only its id to a list kept outside the database, in the
+     private backup storage (a restore replaces the database, so a list inside it would be rolled back too). Every
+     restore deletes those accounts again before the server starts.
    - **B:** accept that a restore may bring back recently deleted accounts, and delete them by hand.

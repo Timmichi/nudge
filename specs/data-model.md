@@ -1,6 +1,6 @@
 # Data model: the things Nudge stores and how they connect
 
-The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 13 tables, plus "deleted account" if F1 adds it). Names and connections only, no columns:
+The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 13 tables). Names and connections only, no columns:
 each feature's spec adds the columns it needs. Read the diagram as "one user keeps up with many friends", and so on.
 Drafted 2026-12-03 for the founder's review.
 
@@ -10,7 +10,7 @@ erDiagram
     USER ||--o{ BUBBLE : owns
     FRIEND ||--o{ BUBBLE : "is for"
     FRIEND ||--o{ REGULAR : "is for"
-    REGULAR ||--o{ BUBBLE : "makes one promise per date"
+    REGULAR |o--o{ BUBBLE : "makes one promise per date (only for repeating ones)"
     USER ||--o{ REMINDER : owns
     FRIEND |o--o{ REMINDER : "is for (or Just me)"
     BUBBLE |o--o| REMINDER : "a promise has at most one"
@@ -25,7 +25,6 @@ erDiagram
     USER ||--o{ STRIKE : "missed days"
     USER ||--o{ DEVICE : "gets notifications on"
     USER ||--o{ AI_CALL : "uses AI (capped)"
-    USER ||--o| DELETED_ACCOUNT : "leaves behind when deleted"
 ```
 
 ## How the things connect
@@ -35,7 +34,8 @@ erDiagram
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
 - **Bubbles.** Every bubble belongs to one user and is for one friend. A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
-  history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names.
+  history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
+  promise behind them.
 - **Reminders and pings.** A reminder belongs to a user, is for one friend or Just me, and sends one or more pings.
   A promise can have at most one reminder. Reminders are never bubbles: no stars, no streak.
 - **Notes.** One note per user per day. A line can be tagged to a friend; only tagged lines ever reach the AI.
@@ -45,8 +45,9 @@ erDiagram
 - **Check-in days.** One row per day that had something waiting, recording when it was settled or closed unanswered.
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
-- **Deleted accounts.** When an account is deleted, only its account id is kept (no name, no data), so nothing brings
-  it back (see F1's open question 3).
+- **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included.
+  If F1's open question 3 is answered A, only the deleted account's id is written to a list kept **outside** the
+  database, next to the backups, because a restore replaces the whole database and would lose a list kept inside it.
 
 ## Choices that are hard to change later
 
@@ -75,7 +76,7 @@ erDiagram
 
 | Feature | Adds |
 |---|---|
-| F1 Sign in and account | user; deleted account (if F1's open question 3 is answered A) |
+| F1 Sign in and account | user (and, outside the database, the deleted-accounts list if question 3 is A) |
 | F2 Friends and rhythm | friend (with rhythm, layer, birthday, current pips); the first pip change ("new friend") |
 | F3 Today | bubble (the shape; Today reads it) |
 | F4 Promises and Coming up | promises in bubble (day, time, place, first day, done on) |
