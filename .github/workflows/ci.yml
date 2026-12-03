@@ -111,16 +111,19 @@ jobs:
           xcodebuild -version
           xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
           # e.g. "Xcode-27.2-Build-version-27B52": builds made by another Xcode are never reused.
-          echo "version=$(xcodebuild -version | tr -s ' \n' '-')" >> "$GITHUB_OUTPUT"
-      - name: Reuse the last run's builds (compiled packages, mostly)
-        # Keyed on the Xcode version and the pinned packages, so a new Xcode or a package change starts clean.
-        # A partial match (same Xcode, other pins) is restored too; Xcode then rebuilds only what changed.
+          echo "version=$(xcodebuild -version | paste -sd ' ' - | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - name: Reuse an earlier run's build folder (mostly the compiled packages)
+        # Saved once per key: the Xcode version and the pinned packages. A run with a new key starts from the
+        # closest earlier folder for the same Xcode, and Xcode rebuilds only what changed. Another Xcode never
+        # reuses it. Logs, test results and the index are left out to keep it small (GitHub allows 10 GB per
+        # repo); the control build's folder isn't cached.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ runner.temp }}/dd
-            ${{ runner.temp }}/dd-control
-          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/Package.resolved', 'apps/ios/project.yml') }}
+            !${{ runner.temp }}/dd/Logs
+            !${{ runner.temp }}/dd/Index.noindex
+          key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/Package.resolved') }}
           restore-keys: ios-build-${{ steps.xcode.outputs.version }}-
       - name: The generated Swift client matches openapi.json
         run: |
@@ -161,11 +164,12 @@ jobs:
           marker="test-sign-in-button"   # SessionStore.testSignInButtonID
           build() {   # build <configuration> <derived data dir> [extra build settings...]
             local config=$1 dir=$2; shift 2
+            app="$dir/Build/Products/$config-iphonesimulator/Nudge.app"
+            rm -rf "$app"   # never search an app left over from an earlier (cached) run
             xcodebuild build -project Nudge.xcodeproj -scheme "Nudge Staging" -configuration "$config" \
               -destination "generic/platform=iOS Simulator" -derivedDataPath "$dir" CODE_SIGNING_ALLOWED=NO -quiet \
               -clonedSourcePackagesDirPath "$RUNNER_TEMP/dd/SourcePackages" ARCHS=arm64 "$@"
             # (Reuses the unit-test step's packages; ARCHS=arm64 builds for Apple-chip simulators only, not also Intel.)
-            app="$dir/Build/Products/$config-iphonesimulator/Nudge.app"
             [ -d "$app" ] || { echo "::error::No app at $app, so nothing was checked."; exit 1; }
           }
           # Proof the search works on an optimised build: Staging with DEBUG forced on must contain the button.
