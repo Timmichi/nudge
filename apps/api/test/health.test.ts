@@ -20,6 +20,7 @@ describe("GET /health", () => {
 
 describe("buildCommit", () => {
   // plan.md "API": the commit is RELEASE, which the Dockerfile sets from GIT_SHA; a local run says "unknown".
+  // The break: `||` turned into `??` would report an empty commit when RELEASE is set but empty.
   it.each([
     [{ RELEASE: commit }, commit],
     [{}, "unknown"],
