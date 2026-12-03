@@ -1,0 +1,89 @@
+# Data model: the things Nudge stores and how they connect
+
+The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 13 tables, plus "deleted account" if F1 adds it). Names and connections only, no columns:
+each feature's spec adds the columns it needs. Read the diagram as "one user keeps up with many friends", and so on.
+Drafted 2026-12-03 for the founder's review.
+
+```mermaid
+erDiagram
+    USER ||--o{ FRIEND : "keeps up with"
+    USER ||--o{ BUBBLE : owns
+    FRIEND ||--o{ BUBBLE : "is for"
+    FRIEND ||--o{ REGULAR : "is for"
+    REGULAR ||--o{ BUBBLE : "makes one promise per date"
+    USER ||--o{ REMINDER : owns
+    FRIEND |o--o{ REMINDER : "is for (or Just me)"
+    BUBBLE |o--o| REMINDER : "a promise has at most one"
+    REMINDER ||--|{ REMINDER_PING : sends
+    USER ||--o{ NOTE : "one per day"
+    NOTE ||--o{ NOTE_TAG : "lines tagged"
+    FRIEND ||--o{ NOTE_TAG : "is tagged in"
+    BUBBLE |o--o{ STAR_EVENT : earns
+    USER ||--o{ STAR_EVENT : "running count"
+    FRIEND ||--o{ PIP_CHANGE : "pips history"
+    USER ||--o{ CHECK_IN_DAY : "days to settle"
+    USER ||--o{ STRIKE : "missed days"
+    USER ||--o{ DEVICE : "gets notifications on"
+    USER ||--o{ AI_CALL : "uses AI (capped)"
+    USER ||--o| DELETED_ACCOUNT : "leaves behind when deleted"
+```
+
+## How the things connect
+
+- **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
+  a closeness layer, a birthday, the current pips. It belongs to that one user and exists whether or not the person
+  is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
+- **Bubbles.** Every bubble belongs to one user and is for one friend. A nudge and a promise are the same thing with a
+  different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
+  history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names.
+- **Reminders and pings.** A reminder belongs to a user, is for one friend or Just me, and sends one or more pings.
+  A promise can have at most one reminder. Reminders are never bubbles: no stars, no streak.
+- **Notes.** One note per user per day. A line can be tagged to a friend; only tagged lines ever reach the AI.
+- **Stars, pips and streak are history, not totals.** Each star earned is a row (from a done bubble); each pip going
+  up or down is a row; each missed day is a strike. The star count, a friend's pip history and the streak are worked
+  out from those rows. Nothing ever edits or deletes a history row, except deleting the whole account.
+- **Check-in days.** One row per day that had something waiting, recording when it was settled or closed unanswered.
+- **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
+- **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
+- **Deleted accounts.** When an account is deleted, only its account id is kept (no name, no data), so nothing brings
+  it back (see F1's open question 3).
+
+## Choices that are hard to change later
+
+1. **A friend entry is not an account.** Adding a friend never needs them to be on Nudge. When they join, v1.1 adds a
+   **link** between your friend entry and their account; nothing is merged or moved. Each of you keeps your own entry
+   for the other, with your own rhythm and pips.
+2. **One shape for nudges and promises.** Today, the day strip and Coming up all read one list of bubbles. Splitting
+   them later would touch every screen.
+3. **What "a day" means.** Every day in Nudge (a promise's day, a note's date, a check-in day, a strike) is a date in
+   the user's own time zone, stored as a date, never worked out from a clock time on the server. Times of events are
+   stored in UTC. Each user has a time zone (F1's open question 2 decides when it changes).
+4. **Every row has an owner.** In v1 everything belongs to exactly one user, which makes "another user's row returns
+   404" and "delete everything for this user" simple. v1.1 adds shared things on top, without changing that: a shared
+   promise lists who is in it (`bubble_person`), and each person's stars, pips and streak stay their own history.
+5. **What the product-market fit report needs** (spec "Measuring product-market fit"): when each bubble was done and
+   its kind, whether each check-in day was answered or closed unanswered, every pip change with its date, every note
+   line with its friend tag. All of these are history rows above, so the report only reads them. Demo accounts carry
+   a demo marker (added before App Review) so the report leaves them out.
+
+## Later (v1.1 and on), shown so v1 leaves room
+
+- **Link** (your friend entry ↔ their account) and **invite** (F13).
+- **Who is in a bubble** (`bubble_person`), for shared promises For and With (F15), and **groups** up to six (F16).
+
+## Which feature adds what
+
+| Feature | Adds |
+|---|---|
+| F1 Sign in and account | user; deleted account (if F1's open question 3 is answered A) |
+| F2 Friends and rhythm | friend (with rhythm, layer, birthday, current pips); the first pip change ("new friend") |
+| F3 Today | bubble (the shape; Today reads it) |
+| F4 Promises and Coming up | promises in bubble (day, time, place, first day, done on) |
+| F5 Nudges from Nudge, F5b birthdays | nudges in bubble; AI call |
+| F6 Hold and drop | nothing new (changes a bubble's day) |
+| F7 Stars and streak | star event, pip change, check-in day, strike |
+| F8 Notes | note, note tag |
+| F9 Action bar | nothing new (uses AI call, makes bubbles, reminders, notes) |
+| F10 Your avatar and celebration | the user's chosen look and celebration |
+| F11 Reminders | reminder, reminder ping, device |
+| F12 Regular promises | regular |

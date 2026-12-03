@@ -148,6 +148,8 @@ Choosing phone or FaceTime on a call, how a gift gets there, more special events
 
 v1.1 adds `link`, `invite` and `bubble_person` (bubble, user or friend, `in` or `on`). Nothing in v1 has to change shape for that.
 
+How these connect, the choices that are hard to change later, and which feature adds what: `specs/data-model.md` (draft, 2026-12-03).
+
 Example bubble as the API returns it:
 
 ```json
