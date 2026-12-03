@@ -10,7 +10,7 @@
 #   DEPLOY_TIMEOUT   seconds to wait for the deployment (default: 900); DEPLOY_POLL seconds between checks (10)
 #   RAILWAY_API      the API address (default: Railway's; tests point it at a stand-in)
 # Writes to GITHUB_OUTPUT, when set: result=deployed (with deployment-id), failed (nothing new went live), or
-# uncertain (a deployment may still go live; its settings are left in place).
+# uncertain (a deployment may still go live, or the previous settings couldn't be put back: a person must look).
 #
 # Railway's docs: https://docs.railway.com/reference/public-api (project tokens use the Project-Access-Token
 # header; projectToken returns the token's project and environment) and
@@ -53,7 +53,8 @@ on_exit() {
       2) saved="" result=uncertain ;; # it may still go live: the settings stay naming its image
     esac
   fi
-  if [ -n "$saved" ]; then restore "$saved"; fi
+  # Settings that couldn't be put back may still name the failed image, so a later redeploy in Railway would use it.
+  if [ -n "$saved" ] && ! restore "$saved"; then result=uncertain; fi
   [ "$result" = deployed ] || output "result=$result" # live() wrote the deployed case
   exit "$code"
 }
@@ -122,7 +123,7 @@ settings_of() { # the compared settings, as one line of JSON (the pre-deploy com
 }
 
 # restore <settings as read before the update>: writes them back, then reads them to check. On the very first deploy
-# there's no previous image, and nothing is restored. Called from on_exit, so it reports errors instead of exiting.
+# there's no previous image, and nothing is restored. Called from on_exit, so it reports errors and returns 1.
 restore() {
   local image_before now
   image_before=$(jq -r '.serviceInstance.source.image // empty' <<<"$1")
@@ -133,13 +134,14 @@ restore() {
   if ! (gql "$update_mutation" "$(jq --argjson before "$(settings_of <<<"$1")" '. + {input: {source: {image: $before.image},
       preDeployCommand: $before.preDeployCommand, healthcheckPath: $before.healthcheckPath}}' <<<"$ids")" >/dev/null); then
     echo "::error::Couldn't put the service's previous settings back: set them in Railway to $(settings_of <<<"$1")." >&2
-    return
+    return 1
   fi
   now=$(gql "$settings_query" "$ids") || now=""
   if [ "$(settings_of <<<"$now")" = "$(settings_of <<<"$1")" ]; then
     echo "Put the service's previous settings back (image $image_before)." >&2
   else
     echo "::error::After putting them back, the service's settings are '$(settings_of <<<"$now")', not $(settings_of <<<"$1"). Set them in Railway." >&2
+    return 1
   fi
 }
 

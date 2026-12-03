@@ -32,7 +32,7 @@ case $action in
       */deployed) state=success ;;
       */failed) state=failure ;;
       *) # uncertain, or the script was stopped before it could say
-        echo "::warning::The $environment deployment record $id is left unfinished: Railway may still put this commit live. Check what Railway runs, then deploy the right commit by hand.$([ "$environment" = staging ] && echo " Until then, older commits won't deploy to staging automatically.")"
+        echo "::warning::The $environment deployment record $id is left unfinished: Railway may still put this commit live, or the service's settings may still name it. Check what Railway runs and its settings, then deploy the right commit by hand.$([ "$environment" = staging ] && echo " Until then, older commits won't deploy to staging automatically.")"
         exit 0
         ;;
     esac
