@@ -144,6 +144,8 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 - **The API** uses `@sentry/node`, set up before Fastify and attached to its error handler, with the release from `RELEASE` and the environment from `APP_ENV`. Staging's `POST /debug/error` throws an error tagged as staged.
 - **The app** uses `sentry-cocoa` with the DSN per configuration and the release set to the commit SHA. A "Send test error" button is compiled into the Debug and Staging configurations only, never Production. CI uploads dSYMs with `sentry-cli`, using `SENTRY_AUTH_TOKEN` from the environment.
+  - **Per build** (Info.plist from `Config/*.xcconfig`): Staging sends to project `nudge-ios` with environment `staging` (its DSN is committed, public by design); Production uses the same project with environment `production`, its DSN written by CI from the `production` environment's `SENTRY_DSN_IOS` variable (task 24); Debug (Xcode runs) sends nothing (an empty DSN), so the button there says Sentry is off. Tests never start Sentry. The release is the commit SHA passed at build time (`NUDGE_RELEASE`, "unknown" locally) and the dist is the build number. No personal data (`sendDefaultPii` stays off) and no tracing.
+  - **The button** is compiled in by its own condition, `NUDGE_TEST_ERROR_BUTTON` (Debug and Staging set it in their `.xcconfig`; never `DEBUG`, which Staging must not get). The TestFlight upload checks the Production build doesn't contain it, the same way as the test sign-in (task 24).
 - **Uptime:** one Sentry uptime monitor on production `/health/ready` (P3), so a database that's down or paused alerts too.
 
 ## Backups and rollback
