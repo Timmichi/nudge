@@ -114,7 +114,10 @@ check at the end of a deploy fails on them even though the server starts. Every 
 
 **Don't merge anything until you've finished.** A merge redeploys staging and changes what Promote picks. Before
 step 1, open **github.com/Timmichi/nudge/actions** and wait until no **CI**, **Deploy staging** or **Promote** run is
-queued or in progress: a deploy already on its way would replace the version you're rehearsing with.
+queued or in progress: a deploy already on its way would replace the version you're rehearsing with. Then check
+Railway too: in **nudge-staging → api → Deployments** and **nudge-production → api → Deployments**, nothing may show
+**Building**, **Deploying** or **Initializing**. A deploy whose GitHub run ended without hearing back from Railway can
+still go live there; wait for it to finish (or tell me) before step 1.
 
 ### What you need
 
@@ -170,7 +173,9 @@ back to yet. First it moves forward to what staging runs (A), then back to `fc14
 4. **The app back too.** On your iPhone, **TestFlight → Nudge → Previous Builds** (or **Builds**) → **1.1** →
    **Install**. Open Nudge: it's the older version, signed in, showing your id from production. (TestFlight builds
    expire 90 days after upload. If 1.1 is missing or marked expired, run B again and approve the app request this
-   time: Promote then builds `fc14cca`'s app again.)
+   time: Promote then builds `fc14cca`'s app again. Wait for its job **app** to end with "Uploaded Nudge build …",
+   note that build number, and install **that** build from TestFlight when it appears, 10 to 30 minutes later, before
+   going on to C.)
 
 **C. Forward again (about 10 minutes).**
 1. Same as A1 (commit box empty, so it's staging's version again).
