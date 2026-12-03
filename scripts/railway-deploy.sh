@@ -8,6 +8,8 @@
 #   RAILWAY_SERVICE  the service's name in that environment (default: api)
 #   DEPLOY_TIMEOUT   seconds to wait for the deployment (default: 900); DEPLOY_POLL seconds between checks (10)
 #   RAILWAY_API      the API address (default: Railway's; tests point it at a stand-in)
+# Writes to GITHUB_OUTPUT, when set: result=deployed (with deployment-id), failed (nothing new went live), or
+# uncertain (a deployment may still go live; its settings are left in place).
 #
 # Railway's docs: https://docs.railway.com/reference/public-api (project tokens use the Project-Access-Token
 # header; projectToken returns the token's project and environment) and
@@ -25,6 +27,10 @@ fail() {
   exit 1
 }
 
+output() { # output <name>=<value>: for the workflow's later steps
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$1" >>"$GITHUB_OUTPUT"; fi
+}
+
 # On any failure, and on a cancelled run, a deployment this run left pending is cancelled first: Railway has no time
 # limit on the pre-deploy command, so it could otherwise finish and go live after the run reported failure. Then the
 # previous settings are put back, so nothing later (a variable edit in Railway, say) redeploys a failed image.
@@ -34,18 +40,20 @@ on_exit() {
   set +e
   trap '' INT TERM # a second signal doesn't start this over
   [ "$code" -ne 0 ] || return
+  local result=failed
   if [ "$pending" = unknown ]; then
     # The request to start it failed, but Railway may have started it anyway (only the answer was lost).
     echo "::error::Railway may have started a deployment of $image without this run hearing back, so the service's settings are left naming it. Look at the service in Railway." >&2
-    saved=""
+    saved="" result=uncertain
   elif [ -n "$pending" ]; then
     stop_deployment
     case $? in
-      0) code=0 ;;   # it went live anyway: the deploy counts as done, with its settings
-      2) saved="" ;; # it may still go live: the settings stay naming its image
+      0) code=0 result=deployed ;; # it went live anyway: the deploy counts as done, with its settings
+      2) saved="" result=uncertain ;; # it may still go live: the settings stay naming its image
     esac
   fi
   if [ -n "$saved" ]; then restore "$saved"; fi
+  [ "$result" = deployed ] || output "result=$result" # live() wrote the deployed case
   exit "$code"
 }
 trap on_exit EXIT
@@ -136,7 +144,8 @@ deployment_status() {
 live() { # the deployment is live: its settings stay, and a late cancel changes nothing
   trap '' INT TERM
   pending="" saved=""
-  if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "deployment-id=$deployment_id" >>"$GITHUB_OUTPUT"; fi
+  output "deployment-id=$deployment_id"
+  output result=deployed
 }
 
 crash_note() { # crash_note <status>: what an ended deployment means for what staging serves
@@ -209,7 +218,8 @@ while :; do
       fail "Railway deployment $deployment_id ended $status; its logs are on Railway.$(crash_note "$status")"
       ;;
     SLEEPING) fail "Railway deployment $deployment_id is SLEEPING: app sleeping must be off for this service." ;;
-    NEEDS_APPROVAL) fail "Railway deployment $deployment_id is waiting for someone to approve it in Railway." ;;
+    # Railway's docs list WAITING as "waiting for approval"; its schema also has NEEDS_APPROVAL.
+    WAITING | NEEDS_APPROVAL) fail "Railway deployment $deployment_id is waiting for someone to approve it in Railway." ;;
     "") fail "Railway returned no status for deployment $deployment_id." ;;
   esac
   if [ "$SECONDS" -ge "$deadline" ]; then

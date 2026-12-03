@@ -87,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
                 status = {"stuck-goes-live": "SUCCESS", "stuck-unstoppable": "DEPLOYING"}.get(s, "REMOVED")
             else:
                 status = {"failed": "FAILED", "first-failed": "FAILED", "multi-pre-deploy-failed": "FAILED", "restore-ignored": "FAILED", "crashed": "CRASHED",
-                          "approval": "NEEDS_APPROVAL", "removing": "REMOVING"}.get(
+                          "approval": "WAITING", "needs-approval": "NEEDS_APPROVAL", "removing": "REMOVING"}.get(
                     s, "DEPLOYING" if s.startswith("stuck") or s == "poll-error" else
                     ("SUCCESS" if polls["n"] >= 2 else "BUILDING"))
             if not (s == "poll-error" and polls["n"] == 2):
@@ -118,6 +118,7 @@ run() {
   local scenario=$1 expect=$2 needle=$3 name=$4 img=${5:-$image} status
   echo "$scenario" >"$work/scenario"
   : >"$work/requests.log"
+  : >"$work/out"
   RAILWAY_TOKEN=$token RAILWAY_API=$api DEPLOY_POLL=0 DEPLOY_TIMEOUT=2 GITHUB_OUTPUT=$work/out \
     bash "$here/railway-deploy.sh" "$img" >"$work/output" 2>&1
   status=$?
@@ -145,12 +146,19 @@ else
 fi
 grep -qx "deployment-id=d1" "$work/out" && echo "ok:   writes the deployment id to GITHUB_OUTPUT" ||
   { echo "FAIL: no deployment id in GITHUB_OUTPUT"; failures=$((failures + 1)); }
+# result_is <result> <case name>: what the last run wrote to GITHUB_OUTPUT for the workflow's record.
+result_is() {
+  if [ "$(grep '^result=' "$work/out")" = "result=$1" ]; then echo "ok:   ...result=$1 ($2)"; else
+    echo "FAIL: expected result=$1 ($2), got: $(grep '^result=' "$work/out" | tr '\n' ' ')"; failures=$((failures + 1)); fi
+}
+result_is deployed "a deploy that went live"
 
 run string-pre-deploy ok "SUCCESS" "accepts the pre-deploy command read back as a plain string"
 run staged fail "After the update" "refuses to deploy when the read-back image isn't the one set (e.g. only staged)"
 run refused fail "Railway's API refused: Problem processing request" "stops on a GraphQL error, with Railway's message"
 run no-service fail "no single service named 'api'" "stops when the environment has no service named api"
 run failed fail "Put the service's previous settings back" "fails when the deployment fails, and puts the previous settings back"
+result_is failed "a deployment that failed"
 # The last update the stand-in received must be the previous settings.
 if jq -e -s '[.[] | select(.query | contains("serviceInstanceUpdate("))] | last | .variables.input
     == {source: {image: ("ghcr.io/timmichi/nudge-api@sha256:" + ("b" * 64))},
@@ -175,18 +183,22 @@ run start-lost fail "may have started a deployment" "if starting the deployment 
 grep -qF "Put the service's previous settings back" "$work/output" &&
   { echo "FAIL: put the settings back although a deployment may have started"; failures=$((failures + 1)); } ||
   echo "ok:   ...the settings stay naming the image that may have started"
+result_is uncertain "a start request with no answer"
 run first-failed fail "no image before this deploy" "on a first deploy that fails, says there's nothing to put back"
 run staged fail "Put the service's previous settings back" "a refused read-back also puts the previous settings back"
 run removing fail "ended REMOVING" "stops at once when Railway replaces the deployment (REMOVING)"
-run approval fail "waiting for someone to approve it" "fails clearly when Railway wants an approval"
+run approval fail "waiting for someone to approve it" "fails clearly when Railway waits for an approval (WAITING)"
+run needs-approval fail "waiting for someone to approve it" "...and on the schema's NEEDS_APPROVAL too"
 run stuck fail "was stopped (REMOVED)" "past the timeout, cancels the deployment and puts the settings back"
 grep -q deploymentCancel "$work/requests.log" && echo "ok:   the timeout sent deploymentCancel" ||
   { echo "FAIL: no deploymentCancel after the timeout"; failures=$((failures + 1)); }
 run stuck-goes-live ok "went live before it could be cancelled" "counts a deployment that went live during the cancel as deployed (settings stay)"
+result_is deployed "went live during the cancel"
 run stuck-unstoppable fail "couldn't be confirmed stopped" "says so when the deployment can't be confirmed stopped (settings stay)"
 grep -qF "Put the service's previous settings back" "$work/output" &&
   { echo "FAIL: put the settings back although the deployment may still go live"; failures=$((failures + 1)); } ||
   echo "ok:   leaves the settings naming the image that may still go live"
+result_is uncertain "a deployment that can't be confirmed stopped"
 run poll-error fail "was stopped (REMOVED)" "a failed status call while waiting cancels the deployment, then puts the settings back"
 grep -qF "Put the service's previous settings back" "$work/output" && grep -q deploymentCancel "$work/requests.log" &&
   echo "ok:   ...both the cancel and the restore were sent" ||
