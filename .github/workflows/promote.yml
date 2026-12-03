@@ -1,0 +1,108 @@
+name: Promote
+
+# Spec 001, plan.md "promote.yml" (task 23). Run by hand from main: puts on production the exact image staging ran
+# for a commit, by digest, never rebuilt. `target` picks and checks it before anyone is asked; `api` waits for the
+# founder's approval, deploys it and checks /health/ready from outside. Task 24 adds the real app's upload.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit to put on production (full 40-character SHA). Leave empty for what staging runs now.
+        required: false
+        type: string
+
+permissions: {} # each job asks for exactly what it needs
+
+env:
+  IMAGE: ghcr.io/timmichi/nudge-api
+
+jobs:
+  target:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read # staging's deployment records: what staging ran, and its digest
+      attestations: read # the image's build attestation
+    defaults:
+      run:
+        shell: bash # -eo pipefail: a failure inside a pipe stops the step
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      digest: ${{ steps.target.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What to promote (the image staging ran for that commit, with main's build attestation)
+        id: target
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/promote-target.sh "$INPUT_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  api:
+    needs: target
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One production deploy at a time; every waiting run is kept, in order (GitHub's default would cancel one).
+    concurrency:
+      group: promote-production-api
+      queue: max
+      cancel-in-progress: false
+    # The founder approves here. Required reviewers still apply with `deployment: false` (GitHub's docs, "Using
+    # environments without deployments"); the record is written below, naming the commit actually deployed.
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+      deployment: false
+    permissions:
+      contents: read
+      deployments: write # the production deployment record
+    defaults:
+      run:
+        shell: bash # -eo pipefail: a failure inside a pipe stops the step
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Production's address is set
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          [[ $PRODUCTION_URL =~ ^https://[^/]+$ ]] ||
+            { echo "::error::The production environment's PRODUCTION_URL variable must be the API's https address, with no path: '$PRODUCTION_URL'."; exit 1; }
+      - name: Start the production deployment record (names the commit and digest deployed)
+        id: record
+        env:
+          SHA: ${{ needs.target.outputs.sha }}
+          DIGEST: ${{ needs.target.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/deployment-record.sh start production "$SHA" "$DIGEST"
+      - name: Deploy the image to Railway production (sets the image, pre-deploy command and health check)
+        id: deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          DEPLOY_ENVIRONMENT: production
+          DIGEST: ${{ needs.target.outputs.digest }}
+        # exec: the script is the step's process, so a cancelled run's signal reaches it and it can clean up.
+        run: exec scripts/railway-deploy.sh "$IMAGE@$DIGEST"
+      - name: Finish the production deployment record
+        if: always() && steps.record.outputs.id != ''
+        env:
+          ID: ${{ steps.record.outputs.id }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          RESULT: ${{ steps.deploy.outputs.result }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/deployment-record.sh finish production "$ID" "$OUTCOME" "$RESULT" "$PRODUCTION_URL"
+      - name: Production answers from outside
+        if: steps.deploy.outcome == 'success'
+        env:
+          SHA: ${{ needs.target.outputs.sha }}
+          DIGEST: ${{ needs.target.outputs.digest }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          scripts/check-live.sh "$PRODUCTION_URL"
+          echo "Production runs $SHA ($IMAGE@$DIGEST), the image staging ran." >> "$GITHUB_STEP_SUMMARY"

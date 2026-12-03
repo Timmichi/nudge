@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Tests scripts/promote-target.sh against a stand-in for `gh` (no network). Each case names the behaviour it checks;
+# the expected answers come from plan.md "promote.yml".
+set -uo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin"
+a=$(printf 'a%.0s' {1..40}) b=$(printf 'b%.0s' {1..40}) c=$(printf 'c%.0s' {1..40})
+da="sha256:$(printf '1%.0s' {1..64})" db="sha256:$(printf '2%.0s' {1..64})"
+
+# The stand-in answers from files: deployments.json, statuses-<id>.json, and "attest" (ok or bad). A file named
+# "down" makes every API call fail, and "statuses-down" only the statuses lookups. Every call is logged.
+cat >"$work/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >>"$WORK/calls.log"
+[ -e "$WORK/down" ] && { echo "HTTP 502" >&2; exit 1; }
+case "$1 $*" in
+  attestation*) [ "$(cat "$WORK/attest")" = ok ] ;;
+  *deployments\?environment=staging*) cat "$WORK/deployments.json" ;;
+  *statuses*)
+    [ -e "$WORK/statuses-down" ] && { echo "HTTP 503" >&2; exit 1; }
+    for path; do :; done # the last argument: repos/<owner>/<repo>/deployments/<id>/statuses
+    path=${path%/statuses}
+    cat "$WORK/statuses-${path##*/}.json"
+    ;;
+  *) echo "unexpected gh call: $*" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$work/bin/gh"
+
+# records <id|sha|digest|created>...: staging's records, given oldest first; "-" for no digest. Pages of one each.
+records() {
+  local r out="["
+  for r in "$@"; do
+    IFS="|" read -r id sha digest created <<<"$r"
+    out+=$(jq -n --argjson id "$id" --arg sha "$sha" --arg d "$digest" --arg t "$created" \
+      '[{id: $id, sha: $sha, created_at: $t, payload: (if $d == "-" then {} else {digest: $d} end)}]'),
+  done
+  echo "${out%,}]" >"$work/deployments.json"
+}
+# states <id> <state>...: a record's statuses, oldest first.
+states() {
+  local id=$1 i=0 s out="[["
+  shift
+  for s in "$@"; do out+="{\"state\":\"$s\",\"created_at\":\"2026-12-0${i}T00:00:00Z\"},"; i=$((i + 1)); done
+  echo "${out%,}]]" >"$work/statuses-$id.json"
+}
+
+failures=0
+# run <expect: ok|fail> <text the output must contain> <case name> [commit]
+run() {
+  local expect=$1 needle=$2 name=$3 status
+  : >"$work/calls.log"
+  : >"$work/out"
+  PATH="$work/bin:$PATH" WORK=$work GH_TOKEN=x GITHUB_REPOSITORY=Timmichi/nudge GITHUB_OUTPUT=$work/out \
+    bash "$here/promote-target.sh" ${4:+"$4"} >"$work/output" 2>&1
+  status=$?
+  if { [ "$expect" = ok ] && [ $status -ne 0 ]; } || { [ "$expect" = fail ] && [ $status -eq 0 ]; } ||
+    ! grep -qF -- "$needle" "$work/output" "$work/out"; then
+    echo "FAIL: $name (exit $status)"; sed 's/^/    /' "$work/output"; failures=$((failures + 1))
+  else
+    echo "ok:   $name"
+  fi
+}
+
+echo ok >"$work/attest"
+# a ran, then b ran (so a reads inactive now), then c failed.
+records "1|$a|$da|2026-12-01T00:00:00Z" "2|$b|$db|2026-12-02T00:00:00Z" "3|$c|-|2026-12-03T00:00:00Z"
+states 1 in_progress success inactive
+states 2 in_progress success
+states 3 in_progress failure
+run ok "sha=$b" "with no commit, takes what staging runs now (skips a newer failed deploy)"
+grep -qx "digest=$db" "$work/out" && echo "ok:   ...with the digest staging ran for it" ||
+  { echo "FAIL: the digest isn't the one staging's record names"; failures=$((failures + 1)); }
+grep -qF -- "attestation verify oci://ghcr.io/timmichi/nudge-api@$db --repo Timmichi/nudge --signer-workflow Timmichi/nudge/.github/workflows/deploy-staging.yml --source-ref refs/heads/main --source-digest $b" "$work/calls.log" &&
+  echo "ok:   ...after checking its attestation: this workflow, on main, from that commit" ||
+  { echo "FAIL: the attestation check isn't the expected one"; failures=$((failures + 1)); }
+
+run ok "sha=$a" "a commit staging ran before (a rollback) is accepted, with its own digest" "$a"
+grep -qx "digest=$da" "$work/out" || { echo "FAIL: the rollback's digest isn't a's"; failures=$((failures + 1)); }
+run fail "never deployed successfully to staging" "refuses a commit whose staging deploy failed" "$c"
+run fail "never deployed successfully to staging" "refuses a commit staging never ran" "$(printf 'd%.0s' {1..40})"
+run fail "isn't a full 40-character commit SHA" "refuses a short SHA" "${b:0:7}"
+
+echo bad >"$work/attest"
+run fail "has no build attestation" "refuses an image without main's attestation for that commit"
+echo ok >"$work/attest"
+
+states 3 in_progress
+run fail "Staging's newest deploy hasn't finished" "with no commit, stops while a newer staging deploy has no result"
+run ok "sha=$b" "...but a commit given by hand still goes ahead" "$b"
+
+records "1|$a|-|2026-12-01T00:00:00Z"
+states 1 in_progress success
+run fail "names no image digest" "refuses a record without a digest (deployed before Promote existed)"
+
+records
+run fail "Staging has no successful deploy yet" "with no records at all, says there's nothing to promote"
+
+records "1|$a|$da|2026-12-01T00:00:00Z"
+touch "$work/statuses-down"
+run fail "HTTP 503" "a failed statuses lookup stops, instead of reading as \"never deployed\"" "$a"
+grep -qF "never deployed" "$work/output" &&
+  { echo "FAIL: ...but it said the commit never deployed"; failures=$((failures + 1)); }
+rm "$work/statuses-down"
+touch "$work/down"
+run fail "HTTP 502" "a failed lookup stops, instead of looking like no deploys"
+grep -q . "$work/out" && { echo "FAIL: wrote outputs after a failed lookup"; failures=$((failures + 1)); }
+
+[ "$failures" -eq 0 ] && echo "All Promote target checks passed." || { echo "$failures Promote target check(s) failed."; exit 1; }
