@@ -3,9 +3,9 @@ import XCTest
 /// Journeys through the real app, run by hand with the "Nudge Journeys" scheme, not in CI: they sign in to the
 /// staging Supabase project with the test sign-in (spec section 9, "Test sign-in" and "Testing by stage").
 final class SignInJourneyTests: XCTestCase {
-    // Run the API first (apps/api): APP_ENV=local ALLOW_TEST_SIGN_IN=true SUPABASE_URL=<staging> DATABASE_URL=<local> pnpm dev
-    // Run this signed (DEVELOPMENT_TEAM=<team> -allowProvisioningUpdates): an unsigned app can't use the Keychain
-    // (errSecMissingEntitlement), so its session isn't saved and the API call goes without a token.
+    // Run the API first: `pnpm dev` from the repo root. Don't build this with CODE_SIGNING_ALLOWED=NO: an unsigned
+    // app can't use the Keychain (errSecMissingEntitlement), so its session isn't saved and the API call goes without
+    // a token. Xcode's own simulator signing is enough (no team needed); a phone needs your team.
     @MainActor
     func testTestSignInLandsOnTheEmptyPage() {
         let app = XCUIApplication()

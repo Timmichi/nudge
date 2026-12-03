@@ -6,6 +6,7 @@
 NUDGE_MAC_API = http:/$()/localhost:3000
 #include? "Local.xcconfig"
 API_BASE_URL = $(NUDGE_MAC_API)
+NUDGE_LOCAL_NETWORK_USAGE = Nudge Staging connects to the Nudge server running on your Mac.
 // Xcode runs send nothing to Sentry; the button is there, and says Sentry is off.
 SENTRY_DSN =
 SENTRY_ENVIRONMENT = debug

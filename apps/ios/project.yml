@@ -70,6 +70,9 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Shown when a Debug build on an iPhone first calls the API on the Mac (pnpm dev). Empty elsewhere: Staging and
+        # Production only call https servers, so iOS never asks them.
+        NSLocalNetworkUsageDescription: $(NUDGE_LOCAL_NETWORK_USAGE)
         NudgeAPIBaseURL: $(API_BASE_URL)
         NudgeSupabaseURL: $(SUPABASE_URL)
         NudgeSupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)

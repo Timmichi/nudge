@@ -40,7 +40,9 @@ DATABASE_URL=$database_url pnpm --dir "$root" --filter @nudge/api db:migrate >/d
 echo "dev-api: migrations applied to $database."
 
 # The Mac's Bonjour name, which the simulator and phones on the same Wi-Fi can resolve.
-host="$(scutil --get LocalHostName).local"
+name=$(scutil --get LocalHostName 2>/dev/null) ||
+  fail "this Mac has no local network name. Set one in System Settings > General > Sharing > Local hostname."
+host="$name.local"
 local_config="$root/apps/ios/Config/Local.xcconfig"
 printf '%s\n' "// Written by scripts/dev-api.sh for this Mac; not committed. Debug builds call the API here." \
   "NUDGE_MAC_API = http:/\$()/$host:$port" >"$local_config"
