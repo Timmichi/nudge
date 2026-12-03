@@ -52,15 +52,21 @@ detail() {
   ' "$1"
 }
 
+# A command that failed timed out if timeout(1) says so (143 from BusyBox, 124 from GNU) or if it ran to the limit:
+# a tool that catches timeout's SIGTERM exits with its own status (pg_dump exits 1).
+timed_out() { # timed_out <status> <start, seconds since epoch> <limit>
+  [ "$1" -eq 143 ] || [ "$1" -eq 124 ] || [ $(($(date +%s) - $2)) -ge "$3" ]
+}
+
 # bounded <seconds> <what> <command…>: runs the command, and fails the step if it errs or runs past its time
 # limit (a stalled connection or transfer must not hold the run open). Its stderr goes to $work/err.
 bounded() {
   limit=$1 what=$2
   shift 2
-  status=0
+  status=0 start=$(date +%s)
   timeout "$limit" "$@" 2>"$work/err" || status=$?
   [ "$status" -eq 0 ] && return 0
-  [ "$status" -eq 143 ] && fail "${what} timed out after ${limit} s"
+  timed_out "$status" "$start" "$limit" && fail "${what} timed out after ${limit} s"
   fail "${what} failed: $(detail "$work/err")"
 }
 
@@ -78,11 +84,13 @@ dump_limit=${BACKUP_DUMP_TIMEOUT:-3600}
 
 step="connect"
 # -X: no ~/.psqlrc. The error says why (wrong password, SSL, no route), with the URL removed.
-status=0
+status=0 start=$(date +%s)
 server_num=$(PGCONNECT_TIMEOUT=30 timeout 60 psql -XAtq --dbname="$DATABASE_URL" -c "SHOW server_version_num" \
   2>"$work/err") || status=$?
-[ "$status" -eq 143 ] && fail "can't reach the database: timed out after 60 s"
-[ "$status" -eq 0 ] || fail "can't reach the database: $(detail "$work/err")"
+if [ "$status" -ne 0 ]; then
+  timed_out "$status" "$start" 60 && fail "can't reach the database: timed out after 60 s"
+  fail "can't reach the database: $(detail "$work/err")"
+fi
 
 step="version"
 # pg_dump refuses a server newer than itself. Say so plainly, before dumping anything.
@@ -124,12 +132,14 @@ aws_limits="--cli-connect-timeout 30 --cli-read-timeout 300"
 bounded 1800 "upload of ${key}" aws s3 cp $aws_limits --only-show-errors --endpoint-url "$endpoint" \
   "$work/nudge.dump.age" "s3://${R2_BUCKET}/${key}"
 # Read it back: the object is there, at the size we sent.
-status=0
+status=0 start=$(date +%s)
 # shellcheck disable=SC2086
 got=$(timeout 120 aws s3api head-object $aws_limits --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --key "$key" \
   --query ContentLength --output text 2>"$work/err") || status=$?
-[ "$status" -eq 143 ] && fail "reading back ${key} timed out after 120 s"
-[ "$status" -eq 0 ] || fail "${key} isn't there after upload: $(detail "$work/err")"
+if [ "$status" -ne 0 ]; then
+  timed_out "$status" "$start" 120 && fail "reading back ${key} timed out after 120 s"
+  fail "${key} isn't there after upload: $(detail "$work/err")"
+fi
 [ "$got" = "$bytes" ] || fail "${key} is ${got} bytes in the bucket, sent ${bytes}"
 
 step="done"

@@ -205,11 +205,14 @@ SH
 chmod +x "$work/fake/pg_dump"
 expect_failure dump "the dump doesn't read back" "an unreadable dump" \
   -v "$work/fake:/fake:ro" -- PATH=/fake:/usr/local/bin:/usr/bin:/bin
-# A stalled dump: a stand-in pg_dump that never finishes, against a 3-second limit.
+# A stalled dump: a stand-in pg_dump that never finishes, against a 3-second limit. Like the real pg_dump, it
+# catches timeout's SIGTERM and exits 1, so the job must tell a timeout by the time, not by the status.
 cat >"$work/fake/pg_dump" <<'SH'
 #!/bin/sh
 [ "$1" = "--version" ] && exec /usr/bin/pg_dump "$@"
-exec sleep 60
+trap 'echo "pg_dump: terminated by user" >&2; exit 1' TERM
+sleep 60 &
+wait
 SH
 chmod +x "$work/fake/pg_dump"
 expect_failure dump "pg_dump timed out after 3 s" "a stalled dump" \
