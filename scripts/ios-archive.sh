@@ -76,6 +76,20 @@ require_no_local_network_text() {
   fi
 }
 
+# The app must know where its servers are: an empty value (Production's when write-production-values.sh didn't run)
+# would ship an app that can't sign in or reach the API. Addresses must be https.
+require_app_values() {
+  local app=$1 plist=$1/Info.plist key value
+  [ -f "$plist" ] || fail "No Info.plist in $app, so nothing was checked."
+  for key in NudgeAPIBaseURL NudgeSupabaseURL NudgeSupabasePublishableKey NudgeSentryDSN; do
+    value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist" 2>/dev/null) || value=""
+    [ -n "$value" ] || fail "$app has no $key. Not uploading."
+    case $key in
+      *URL | *DSN) [[ $value == https://* ]] || fail "$app's $key isn't an https address: '$value'. Not uploading." ;;
+    esac
+  done
+}
+
 # Signing must keep the app's entitlements: without this one, Sign in with Apple fails on the phone.
 require_sign_in_with_apple() {
   local app=$1 entitlements
@@ -210,6 +224,7 @@ main() {
   require_no_test_sign_in "$archived_app"
   require_test_error_button_for "$archived_app" "$target"
   require_no_local_network_text "$archived_app"
+  require_app_values "$archived_app"
   require_sign_in_with_apple "$archived_app"
 
   # 3. Export it signed for the App Store and check what comes out. The upload below exports the same archive again
@@ -220,8 +235,9 @@ main() {
   require_no_test_sign_in "$work/ipa/Payload/Nudge.app"
   require_test_error_button_for "$work/ipa/Payload/Nudge.app" "$target"
   require_no_local_network_text "$work/ipa/Payload/Nudge.app"
+  require_app_values "$work/ipa/Payload/Nudge.app"
   require_sign_in_with_apple "$work/ipa/Payload/Nudge.app"
-  echo "Checked: no test sign-in, \"Send test error\" button right for $target, no local network text, Sign in with Apple entitlement present, build $BUILD_NUMBER."
+  echo "Checked: no test sign-in, \"Send test error\" button right for $target, no local network text, server addresses set, Sign in with Apple entitlement present, build $BUILD_NUMBER."
 
   if $upload; then
     local key="$work/AuthKey.p8"

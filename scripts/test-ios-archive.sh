@@ -62,6 +62,29 @@ expect fail "an app with no Info.plist is refused, not reported clean" require_n
 mkdir -p "$work/broken-plist.app" && printf 'not a plist' >"$work/broken-plist.app/Info.plist"
 expect fail "an unreadable Info.plist is refused, not reported clean" require_no_local_network_text "$work/broken-plist.app"
 
+# --- The app's server values (expected: plan.md "Configuration values"; Production's come from Promote) ---
+values_app() { # values_app <name> [key=value...]: an app whose Info.plist has good values, with the ones given
+  local app="$work/$1.app" pair
+  shift
+  mkdir -p "$app" && plutil -create xml1 "$app/Info.plist"
+  for pair in NudgeAPIBaseURL=https://api.example.com NudgeSupabaseURL=https://abcd.supabase.co \
+    NudgeSupabasePublishableKey=sb_publishable_example NudgeSentryDSN=https://k@o1.ingest.sentry.io/1 "$@"; do
+    plutil -replace "${pair%%=*}" -string "${pair#*=}" "$app/Info.plist"
+  done
+}
+values_app good-values
+values_app no-api NudgeAPIBaseURL=
+values_app no-key NudgeSupabasePublishableKey=
+values_app http-api NudgeAPIBaseURL=http://api.example.com
+# The empty cases must really hold an empty value (the key present), as an app built with "API_BASE_URL =" would.
+[ "$(plutil -extract NudgeAPIBaseURL raw "$work/no-api.app/Info.plist")" = "" ] ||
+  { echo "FAIL the no-api app doesn't hold an empty NudgeAPIBaseURL"; failures=$((failures + 1)); }
+expect pass "an app with all its server values passes" require_app_values "$work/good-values.app"
+expect fail "an app without the API address is refused" require_app_values "$work/no-api.app"
+expect fail "an app without the Supabase key is refused" require_app_values "$work/no-key.app"
+expect fail "an app whose API address isn't https is refused" require_app_values "$work/http-api.app"
+expect fail "an app with no Info.plist is refused" require_app_values "$work/clean.app"
+
 # --- The Sign in with Apple entitlement (expected: the signed app must carry it) ---
 printf 'int main(void) { return 0; }\n' | clang -x c - -o "$work/tool" 2>/dev/null
 cp "$work/tool" "$work/with-siwa"

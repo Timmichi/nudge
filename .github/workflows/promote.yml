@@ -2,7 +2,8 @@ name: Promote
 
 # Spec 001, plan.md "promote.yml" (task 23). Run by hand from main: puts on production the exact image staging ran
 # for a commit, by digest, never rebuilt. `target` picks and checks it before anyone is asked; `api` waits for the
-# founder's approval, deploys it and checks /health/ready from outside. Task 24 adds the real app's upload.
+# founder's approval, deploys it and checks /health/ready from outside. `app` builds and uploads the real app from
+# the same commit (task 24).
 on:
   workflow_dispatch:
     inputs:
@@ -56,9 +57,10 @@ jobs:
     needs: target
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # One production deploy at a time; every waiting run is kept, in order (GitHub's default would cancel one).
+    # One production deploy at a time; every waiting run is kept, in order (GitHub's default would cancel one). The
+    # app job takes the same queue, so production can't change between its check and its upload.
     concurrency:
-      group: promote-production-api
+      group: promote-production
       queue: max
       cancel-in-progress: false
     # The founder approves here. Required reviewers still apply with `deployment: false` (GitHub's docs, "Using
@@ -77,12 +79,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Production's address is set
+      # Also the real app's values (task 24), before production is touched: a missing one would otherwise stop the
+      # app job only after the API had gone live.
+      - name: Production's address and the real app's values are set
         env:
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
-        run: |
-          [[ $PRODUCTION_URL =~ ^https://[^/]+$ ]] ||
-            { echo "::error::The production environment's PRODUCTION_URL variable must be the API's https address, with no path: '$PRODUCTION_URL'."; exit 1; }
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SENTRY_DSN_IOS: ${{ vars.SENTRY_DSN_IOS }}
+        run: scripts/write-production-values.sh "$RUNNER_TEMP/production-values.xcconfig"
       # Again now that this run's turn has come: an earlier run may have left production unfinished since `target`.
       - name: Production's last deploy has a result
         env:
@@ -128,3 +133,95 @@ jobs:
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
           GH_TOKEN: ${{ github.token }}
         run: scripts/deployment-record.sh finish production "$ID" "$OUTCOME" "$RESULT" "$PRODUCTION_URL"
+
+  app:
+    # The real Nudge, built from the commit just promoted, once production's API is live and answers with it
+    # (plan.md "promote.yml", task 24). Naming `production` for its secrets asks for the founder's approval again.
+    needs: [target, api]
+    runs-on: xcode-27
+    timeout-minutes: 60
+    # The api job's queue: no production deploy can run between "is this still what production runs?" and the
+    # upload. An upload is never cancelled halfway.
+    concurrency:
+      group: promote-production
+      queue: max
+      cancel-in-progress: false
+    environment:
+      name: production
+      deployment: false # production's deployment history stays the API's, which Promote reads
+    permissions:
+      contents: read
+      deployments: read # what production runs now
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      # The app from the promoted commit; the build tools and checks from main (this run's commit), so the newest
+      # checks apply even to an older commit, such as a rollback.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+          path: app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tools
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Use main's build scripts
+        run: |
+          cp ../tools/scripts/{ios-archive.sh,write-production-values.sh,install-xcodegen.sh} scripts/
+          cp ../tools/scripts/{production-runs.sh,deployment-states.sh} scripts/
+      # A re-run of an older Promote must not send an app for a commit production no longer runs (its build number
+      # would also be lower than a newer run's). Otherwise Promote never skips because main has moved on.
+      - name: Is this still what production runs?
+        id: current
+        env:
+          SHA: ${{ needs.target.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(scripts/production-runs.sh)
+          if [ "$now" = "$SHA" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not uploading $SHA: production now runs ${now:-nothing}, whose Promote uploads instead."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Xcode 27
+        run: |
+          xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
+      - name: Install XcodeGen (checksum checked)
+        run: scripts/install-xcodegen.sh "$RUNNER_TEMP"
+      - name: Production's values (from the production environment's variables, never committed)
+        if: steps.current.outputs.upload == 'true'
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SENTRY_DSN_IOS: ${{ vars.SENTRY_DSN_IOS }}
+        run: scripts/write-production-values.sh apps/ios/Config/Production.values.xcconfig
+      - name: Generate the Xcode project
+        if: steps.current.outputs.upload == 'true'
+        working-directory: app/apps/ios
+        run: '"$RUNNER_TEMP/xcodegen/bin/xcodegen" generate'
+      - name: Packages resolve to exactly the versions pinned in apps/ios/Package.resolved
+        if: steps.current.outputs.upload == 'true'
+        working-directory: app/apps/ios
+        run: |
+          defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool YES
+          xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme Nudge \
+            -onlyUsePackageVersionsFromResolvedFile -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages"
+      - name: Build, check, sign and upload Nudge
+        if: steps.current.outputs.upload == 'true'
+        env:
+          CLONED_PACKAGES_DIR: ${{ runner.temp }}/packages
+          DIST_CERT_P12: ${{ secrets.DIST_CERT_P12 }}
+          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.PROFILE_PRODUCTION }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          # Promote's run number, plus the attempt: higher than every earlier upload, given the check above.
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: scripts/ios-archive.sh production

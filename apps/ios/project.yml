@@ -103,6 +103,10 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         # Sources/Assets.xcassets/AppIcon.appiconset: the berry icon, for Nudge and Nudge Staging alike.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        # The real app starts at 1.0.0 (plan.md "TestFlight"); Nudge Staging stays 0.1.0.
+        Production:
+          MARKETING_VERSION: "1.0.0"
     postBuildScripts:
       # The usage text means nothing in a build that never asks, so only Debug keeps it.
       - name: Only Debug builds keep the local network usage text
