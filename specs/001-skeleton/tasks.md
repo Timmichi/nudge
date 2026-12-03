@@ -74,9 +74,12 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 
 - [x] **20. The API's Dockerfile.**
   - Shows: `docker build` and `docker run` against `nudge_test` answer `/health/ready` with 200.
-- [ ] **21. Every merge builds the API image once and deploys it to staging** (`deploy-staging.yml`). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA; staging runs it by digest. The Railway service settings are written in `RUNBOOK.md`.
-  - Shows: after a merge, the image for that SHA is in the registry, staging runs that digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token.
-  - Waits on: S1, R1, G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must ship before any deploy).
+- [ ] **21. Every merge builds the API image once** (`deploy-staging.yml`, its `image` job). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, with a signed build attestation.
+  - Shows: after a merge, the image for that SHA is in the registry and its attestation verifies. **F** then makes the package public (G3).
+  - Waits on: G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must be in the image before anything deploys).
+- [ ] **21b. Every merge deploys that image to staging** (the `api` job). The Railway service settings are written in `RUNBOOK.md`.
+  - Shows: staging runs that SHA's digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token. A manual run with an older SHA redeploys its image.
+  - Waits on: S1, R1, G3.
 - [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
   - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id.
   - Waits on: A1, A2, G2.
@@ -141,9 +144,9 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21 |
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
-| R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21 |
+| R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21b |
 | R2 | Railway production project with its service's source set to a Docker image, its variables, and a project token in GitHub `production` | 23 |
-| G3 | GitHub: make the `nudge-api` package public (Package settings → Change visibility), after the first image exists | 21, 23 |
+| G3 | GitHub: make the `nudge-api` package public (Package settings → Change visibility), once task 21 has published the first image | 21b, 23 |
 | E1 | Sentry: an iOS and a backend project; DSNs into Railway and GitHub variables; an auth token into both GitHub environments | 25, 26 |
 | B1 | Backups: a new private R2 bucket in your Cloudflare account, with a key for that bucket only; your `age` public key, in Railway production | 28 |
 
