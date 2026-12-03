@@ -81,13 +81,13 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Shows: staging runs that SHA's digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token. A manual run with an older SHA redeploys its image.
   - Waits on: S1, R1, G3.
 - [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
-  - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id.
+  - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id. The upload refuses a build that contains the test sign-in (`test-sign-in-button`), after proving the search finds it in a `DEBUG`-forced optimised build; the PR check that built three extra copies for this is removed.
   - Waits on: A1, A2, G2.
 - [ ] **23. Promote deploys the API to production** (`promote.yml`): the image staging ran for that SHA, by digest, never rebuilt. The production project ref goes into the hook.
   - Shows: the run waits for your approval, then production runs the same digest as staging (both in the run log) and `/health/ready` answers 200. The hook refuses a command naming the production ref.
   - Waits on: S2, R2, G2.
 - [ ] **24. Promote uploads the real app.**
-  - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production.
+  - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production. Like task 22's upload, it refuses a build that contains the test sign-in, after the same proof the search works.
   - Waits on: A1, A2, S2.
 
 ## 7. Sentry and uptime
