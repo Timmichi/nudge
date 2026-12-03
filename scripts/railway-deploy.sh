@@ -18,7 +18,7 @@ set -euo pipefail
 # What this run has changed, for on_exit to undo when it fails or is cancelled.
 saved=""         # the service's settings before this deploy, once the new ones have been sent
 deployment_id="" # the deployment this run started
-pending=""       # set while that deployment hasn't ended
+pending=""       # "yes" while that deployment hasn't ended; "unknown" while asking Railway to start it
 
 fail() {
   echo "::error::$*" >&2
@@ -34,7 +34,11 @@ on_exit() {
   set +e
   trap '' INT TERM # a second signal doesn't start this over
   [ "$code" -ne 0 ] || return
-  if [ -n "$pending" ]; then
+  if [ "$pending" = unknown ]; then
+    # The request to start it failed, but Railway may have started it anyway (only the answer was lost).
+    echo "::error::Railway may have started a deployment of $image without this run hearing back, so the service's settings are left naming it. Look at the service in Railway." >&2
+    saved=""
+  elif [ -n "$pending" ]; then
     stop_deployment
     case $? in
       0) code=0 ;;   # it went live anyway: the deploy counts as done, with its settings
@@ -135,6 +139,14 @@ live() { # the deployment is live: its settings stay, and a late cancel changes 
   if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "deployment-id=$deployment_id" >>"$GITHUB_OUTPUT"; fi
 }
 
+crash_note() { # crash_note <status>: what an ended deployment means for what staging serves
+  if [ "$1" = CRASHED ]; then
+    echo " If it crashed after going live, staging may be down: check $health_path, and roll back by hand (Actions, Deploy staging, Run workflow, with the last good commit) if it doesn't answer."
+  else
+    echo " The previous deployment keeps serving."
+  fi
+}
+
 # stop_deployment: cancels the pending deployment, then looks up to $checks times where it ended up. Returns 0 if it
 # went live anyway, 1 if it stopped, 2 if that can't be told.
 stop_deployment() {
@@ -152,7 +164,7 @@ stop_deployment() {
       live
       return 0 ;;
     FAILED | CRASHED | REMOVED | REMOVING | SKIPPED)
-      echo "::error::Railway deployment $deployment_id was stopped ($state). The previous deployment keeps serving." >&2
+      echo "::error::Railway deployment $deployment_id was stopped ($state).$(crash_note "$state")" >&2
       return 1 ;;
     *)
       echo "::error::Railway deployment $deployment_id couldn't be confirmed stopped (last seen: ${state:-unknown}). It may still go live, so the service's settings are left naming $image. Look at the service in Railway." >&2
@@ -173,7 +185,7 @@ expected=$(jq -n --arg image "$image" --argjson pre "$pre_deploy" --arg health "
 actual=$(gql "$settings_query" "$ids" | settings_of)
 [ "$actual" = "$expected" ] || fail "After the update, Railway's service settings are $actual, not $expected."
 
-# If this call fails, whether a deployment started is unknown: on_exit puts the settings back, and Railway shows it.
+pending=unknown # until Railway answers with the deployment's id
 deployment_id=$(gql 'mutation ($serviceId: String!, $environmentId: String!) {
   serviceInstanceDeployV2(serviceId: $serviceId, environmentId: $environmentId)
 }' "$ids" | jq -r '.serviceInstanceDeployV2 // empty')
@@ -181,8 +193,8 @@ deployment_id=$(gql 'mutation ($serviceId: String!, $environmentId: String!) {
 pending=yes
 echo "Railway deployment $deployment_id: $image to '$service_name'."
 
-# Railway marks it SUCCESS once the pre-deploy migrations ran and the health check answered; a failure leaves the
-# previous deployment serving.
+# Railway marks it SUCCESS once the pre-deploy migrations ran and the health check answered. A failure before that
+# leaves the previous deployment serving; CRASHED can also come after it went live, when the previous one is gone.
 deadline=$((SECONDS + timeout))
 while :; do
   status=$(deployment_status)
@@ -194,7 +206,7 @@ while :; do
       ;;
     FAILED | CRASHED | REMOVED | REMOVING | SKIPPED)
       pending=""
-      fail "Railway deployment $deployment_id ended $status. The previous deployment keeps serving; its logs are on Railway."
+      fail "Railway deployment $deployment_id ended $status; its logs are on Railway.$(crash_note "$status")"
       ;;
     SLEEPING) fail "Railway deployment $deployment_id is SLEEPING: app sleeping must be off for this service." ;;
     NEEDS_APPROVAL) fail "Railway deployment $deployment_id is waiting for someone to approve it in Railway." ;;

@@ -75,7 +75,10 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.5)  # slow, so a cancelled run's second signal arrives during its clean-up
             data, errors = {"deploymentCancel": True}, None
         elif "serviceInstanceDeployV2" in q:
-            data, errors = {"serviceInstanceDeployV2": "d1"}, None
+            if s == "start-lost":
+                data, errors = None, [{"message": "upstream timeout"}]
+            else:
+                data, errors = {"serviceInstanceDeployV2": "d1"}, None
         elif "deployment(" in q:
             polls["n"] += 1
             if s == "poll-error" and polls["n"] == 2:
@@ -83,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
             elif cancelled["yes"]:
                 status = {"stuck-goes-live": "SUCCESS", "stuck-unstoppable": "DEPLOYING"}.get(s, "REMOVED")
             else:
-                status = {"failed": "FAILED", "first-failed": "FAILED", "multi-pre-deploy-failed": "FAILED", "restore-ignored": "FAILED",
+                status = {"failed": "FAILED", "first-failed": "FAILED", "multi-pre-deploy-failed": "FAILED", "restore-ignored": "FAILED", "crashed": "CRASHED",
                           "approval": "NEEDS_APPROVAL", "removing": "REMOVING"}.get(
                     s, "DEPLOYING" if s.startswith("stuck") or s == "poll-error" else
                     ("SUCCESS" if polls["n"] >= 2 else "BUILDING"))
@@ -164,6 +167,14 @@ if jq -e -s '[.[] | select(.query | contains("serviceInstanceUpdate("))] | last 
 else
   echo "FAIL: the two-command pre-deploy list wasn't restored as it was"; failures=$((failures + 1))
 fi
+run crashed fail "staging may be down" "a CRASHED deployment doesn't claim the previous one still serves"
+grep -qF "keeps serving" "$work/output" &&
+  { echo "FAIL: claims the previous deployment keeps serving after CRASHED"; failures=$((failures + 1)); } ||
+  echo "ok:   ...and says nothing about the previous one serving"
+run start-lost fail "may have started a deployment" "if starting the deployment fails, says it may have started, and leaves the settings"
+grep -qF "Put the service's previous settings back" "$work/output" &&
+  { echo "FAIL: put the settings back although a deployment may have started"; failures=$((failures + 1)); } ||
+  echo "ok:   ...the settings stay naming the image that may have started"
 run first-failed fail "no image before this deploy" "on a first deploy that fails, says there's nothing to put back"
 run staged fail "Put the service's previous settings back" "a refused read-back also puts the previous settings back"
 run removing fail "ended REMOVING" "stops at once when Railway replaces the deployment (REMOVING)"
@@ -188,11 +199,15 @@ cancelled() {
   local scenario=$1 expect=$2 needle=$3 name=$4 pid status
   echo "$scenario" >"$work/scenario"
   : >"$work/requests.log"
+  # Job control on, so the script starts with SIGINT handled as usual (a plain background job ignores it).
+  set -m
   RAILWAY_TOKEN=$token RAILWAY_API=$api DEPLOY_POLL=1 DEPLOY_TIMEOUT=60 bash "$here/railway-deploy.sh" "$image" >"$work/output" 2>&1 &
   pid=$!
+  set +m
   for _ in $(seq 100); do grep -q 'deployment(id' "$work/requests.log" 2>/dev/null && break; sleep 0.1; done
   kill -INT "$pid"
-  sleep 0.2
+  # SIGTERM once the clean-up has started (the stand-in takes 0.5 s to answer the cancel).
+  for _ in $(seq 100); do grep -q deploymentCancel "$work/requests.log" && break; sleep 0.05; done
   kill -TERM "$pid" 2>/dev/null
   wait "$pid"
   status=$?
