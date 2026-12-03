@@ -106,7 +106,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Waits on: B1, S2.
 - [ ] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
   - Shows: exit 3. Staging's `/health/ready` answers 200 on restored data, and the date is written in the runbook.
-- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml`. The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
+- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml` with that SHA (it redeploys the existing image, no rebuild). The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
   - Shows: exit 4. Production runs the older SHA, then the newer one again, and your phone runs the older build.
 
 ## 9. Retire the old app (after task 24)
@@ -142,7 +142,8 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
 | R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21 |
-| R2 | Railway production project, its variables, and a project token in GitHub `production` | 23 |
+| R2 | Railway production project with its service's source set to a Docker image, its variables, and a project token in GitHub `production` | 23 |
+| G3 | GitHub: make the `nudge-api` package public (Package settings → Change visibility), after the first image exists | 21, 23 |
 | E1 | Sentry: an iOS and a backend project; DSNs into Railway and GitHub variables; an auth token into both GitHub environments | 25, 26 |
 | B1 | Backups: a new private R2 bucket in your Cloudflare account, with a key for that bucket only; your `age` public key, in Railway production | 28 |
 
