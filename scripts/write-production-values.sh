@@ -18,7 +18,9 @@ fail() {
 }
 
 out=${1:?usage: write-production-values.sh <output file>}
-host='[A-Za-z0-9.-]+'
+# A host name: labels of letters, digits and inner hyphens, separated by single dots (so not ".", "-" or "a..b").
+label='[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?'
+host="$label(\.$label)*"
 [[ ${PRODUCTION_URL:-} =~ ^https://$host(:[0-9]+)?$ ]] ||
   fail "PRODUCTION_URL must be the API's https address with no path, not '${PRODUCTION_URL:-}'."
 [[ ${SUPABASE_URL:-} =~ ^https://$host$ ]] ||
