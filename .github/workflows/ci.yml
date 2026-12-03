@@ -95,6 +95,9 @@ jobs:
       - name: The agent's staging role allows only what plan.md says (throwaway Postgres, not staging)
         working-directory: .
         run: ops/staging/test-agent-role.sh
+      - name: The database dump job backs up, encrypts, uploads and restores (throwaway Postgres and S3, no real keys)
+        working-directory: .
+        run: ops/backup/test-backup.sh
 
   ios:
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
