@@ -92,6 +92,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Integration tests (migrations applied first)
         run: pnpm test:integration
+      - name: The agent's staging role allows only what plan.md says (throwaway Postgres, not staging)
+        working-directory: .
+        run: ops/staging/test-agent-role.sh
 
   ios:
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.

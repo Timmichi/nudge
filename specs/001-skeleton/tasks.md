@@ -36,7 +36,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Shows: `/health/ready` reports pg-boss started, and an integration test proves its schema exists.
 - [ ] **11. The agent's staging user.** Add `ops/staging/agent-role.sql`. **F** runs it on staging and sets the password.
   - Shows: as `nudge_agent`, a read on staging works and `CREATE TABLE` is refused. There's no such role on production.
-  - Waits on: S1.
+  - Waits on: S1, and task 21b: **F** runs the script after the first staging deploy, which creates Prisma's migration-history table the script locks down.
 
 ## 4. iOS skeleton
 
