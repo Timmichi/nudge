@@ -11,7 +11,7 @@ Status: DRAFT for the founder's review. This plan follows `spec.md` and S1 to S6
 apps/api/                  Fastify API, Prisma, Dockerfile
 apps/ios/                  XcodeGen project.yml, the app, Config/*.xcconfig, Generated/ (the Swift client)
 scripts/                   gen-swift-client.sh, pr-size.sh, image-size.sh, ios-archive.sh, test-guard.sh
-ops/                       staging agent role SQL; the weekly dump job (Railway cron, P2)
+ops/                       staging agent role SQL; the dump job (Railway cron, P2)
 RUNBOOK.md                 deploy, promote, restore, roll back
 docker-compose.yml         local Postgres for tests only (database `nudge_test`)
 ```
@@ -109,7 +109,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | | Staging | Production |
 |---|---|---|
 | Railway | its own project, service `api` | its own project, service `api` |
-| Supabase | free plan, Apple client ID = the staging bundle ID | Pro, Apple client ID = the real bundle ID |
+| Supabase | free plan, Apple client ID = the staging bundle ID | free plan until before real users join, then Pro; Apple client ID = the real bundle ID |
 | App | Nudge Staging | Nudge |
 | Updates when | every merge to `main` | the founder approves the Promote run |
 
@@ -143,7 +143,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 ## Backups and rollback
 
-- **Production:** Supabase Pro's daily backups, plus the weekly encrypted dump (P2).
+- **Production:** until real users join, production is on Supabase's free plan, which has no automatic backups, so the encrypted dump (P2) runs **daily**. Moving production to Pro before launch adds Supabase's daily backups (kept 7 days), and the dump can then go back to weekly: its schedule is one setting.
   - The dump job reuses the old app's proven pattern: `pg_dump`, check that `pg_restore` can read it, encrypt with `age` to the founder's public key, upload, read back the size.
   - It prints one `BACKUP_OK` or `BACKUP_FAILED step=… reason=…` line and never prints a secret.
   - It dumps our schemas plus the `auth` schema's data, so accounts survive a total loss.
@@ -186,5 +186,5 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 ## Decided in this plan (founder, 2026-12-01)
 
 - **P1. Bundle IDs and names.** The real app is Nudge on `so.trynudge.app`, with a new App Store Connect record made in task 24 (the old app never had one); Nudge Staging is `so.trynudge.app.staging`. The old app gets no more builds (spec 001, S1). Once made, the `so.trynudge.app` record must never be deleted: Apple never lets a deleted app's bundle ID be used again. The store name must be unique on the App Store; if "Nudge" is taken, the founder picks a longer store name, and the name under the icon stays Nudge.
-- **P2. The weekly dump.** (a) A Railway cron service in the production project writes to a new private R2 bucket in the existing Cloudflare account, adapted from the old app's job. It's an ops job, not a product surface, and a line in the spec says so. Founder: "Yeah, sure, on the weekly backup run."
+- **P2. The dump** (weekly when decided; daily since 2026-12-02 while production is on the free plan). (a) A Railway cron service in the production project writes to a new private R2 bucket in the existing Cloudflare account, adapted from the old app's job. It's an ops job, not a product surface, and a line in the spec says so. Founder: "Yeah, sure, on the weekly backup run."
 - **P3. The uptime check.** (a) Sentry's uptime monitor. Founder: "Sure, let's use Sentry."
