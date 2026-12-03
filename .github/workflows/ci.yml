@@ -141,3 +141,39 @@ jobs:
           fetch-depth: 0
       - name: No image over 200 KB
         run: scripts/image-size.sh "${{ github.event.pull_request.base.sha }}"
+
+  api-contract:
+    # Reports API changes that would break an app already on someone's phone (spec section 9, "Testing by
+    # stage"). A report only until launch: breaking changes never fail it (a broken openapi.json or a git
+    # error still does). At launch, it fails on breaking changes and becomes a required check.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install oasdiff
+        run: |
+          scripts/install-oasdiff.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Breaking API changes against the base branch (report)
+        # bash -eo pipefail: a failing oasdiff fails the step even inside the pipe below.
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          spec=apps/api/openapi.json
+          base="$RUNNER_TEMP/base-openapi.json"
+          # A base commit git can't find is an error, not "nothing to compare".
+          git cat-file -e "$BASE_SHA^{commit}"
+          if ! git cat-file -e "$BASE_SHA:$spec" 2>/dev/null; then
+            echo "The base branch has no $spec; nothing to compare." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git show "$BASE_SHA:$spec" > "$base"
+          # The full list in the job summary, and a warning on the PR pointing at openapi.json (not the
+          # temporary copy). At launch: add --fail-on ERR to the summary command and drop the warning rewrite.
+          oasdiff breaking "$base" "$spec" --format markdown >> "$GITHUB_STEP_SUMMARY"
+          oasdiff breaking "$base" "$spec" --format githubactions \
+            | sed -E "s|^::error |::warning |; s|file=[^,:]*|file=$spec|"
