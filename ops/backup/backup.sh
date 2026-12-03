@@ -52,6 +52,18 @@ detail() {
   ' "$1"
 }
 
+# bounded <seconds> <what> <command…>: runs the command, and fails the step if it errs or runs past its time
+# limit (a stalled connection or transfer must not hold the run open). Its stderr goes to $work/err.
+bounded() {
+  limit=$1 what=$2
+  shift 2
+  status=0
+  timeout "$limit" "$@" 2>"$work/err" || status=$?
+  [ "$status" -eq 0 ] && return 0
+  [ "$status" -eq 143 ] && fail "${what} timed out after ${limit} s"
+  fail "${what} failed: $(detail "$work/err")"
+}
+
 step="config"
 for v in DATABASE_URL BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
   eval "val=\${$v:-}"
@@ -61,11 +73,16 @@ case "$BACKUP_AGE_RECIPIENT" in age1*) ;; *) fail "BACKUP_AGE_RECIPIENT is not a
 endpoint=${R2_ENDPOINT:-"https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"}
 export DATABASE_URL R2_SECRET_ACCESS_KEY
 work=$(mktemp -d)
+# Time limits in seconds. The dump's can be raised as the database grows; the test lowers it.
+dump_limit=${BACKUP_DUMP_TIMEOUT:-3600}
 
 step="connect"
 # -X: no ~/.psqlrc. The error says why (wrong password, SSL, no route), with the URL removed.
-server_num=$(psql -XAtq --dbname="$DATABASE_URL" -c "SHOW server_version_num" 2>"$work/err") \
-  || fail "can't reach the database: $(detail "$work/err")"
+status=0
+server_num=$(PGCONNECT_TIMEOUT=30 timeout 60 psql -XAtq --dbname="$DATABASE_URL" -c "SHOW server_version_num" \
+  2>"$work/err") || status=$?
+[ "$status" -eq 143 ] && fail "can't reach the database: timed out after 60 s"
+[ "$status" -eq 0 ] || fail "can't reach the database: $(detail "$work/err")"
 
 step="version"
 # pg_dump refuses a server newer than itself. Say so plainly, before dumping anything.
@@ -79,9 +96,9 @@ fi
 
 step="dump"
 # One pg_dump is one snapshot, so app rows and accounts always come from the same moment.
-pg_dump --format=custom --no-owner --no-privileges --schema=public --schema=pgboss --schema=auth \
-  --exclude-table-data=auth.schema_migrations \
-  --dbname="$DATABASE_URL" --file="$work/nudge.dump" 2>"$work/err" || fail "pg_dump failed: $(detail "$work/err")"
+bounded "$dump_limit" pg_dump pg_dump --format=custom --no-owner --no-privileges \
+  --schema=public --schema=pgboss --schema=auth --exclude-table-data=auth.schema_migrations \
+  --dbname="$DATABASE_URL" --file="$work/nudge.dump"
 # A dump pg_restore can't read is no backup.
 pg_restore --list "$work/nudge.dump" >/dev/null 2>"$work/err" || fail "the dump doesn't read back: $(detail "$work/err")"
 
@@ -102,11 +119,17 @@ export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALI
 export AWS_CONFIG_FILE="$work/aws-config"
 : >"$AWS_CONFIG_FILE"
 if [ -n "${R2_ENDPOINT:-}" ]; then printf '[default]\ns3 =\n    addressing_style = path\n' >"$AWS_CONFIG_FILE"; fi
-aws s3 cp --only-show-errors --endpoint-url "$endpoint" "$work/nudge.dump.age" "s3://${R2_BUCKET}/${key}" 2>"$work/err" \
-  || fail "upload of ${key} failed: $(detail "$work/err")"
+aws_limits="--cli-connect-timeout 30 --cli-read-timeout 300"
+# shellcheck disable=SC2086 # aws_limits is two flags with their values.
+bounded 1800 "upload of ${key}" aws s3 cp $aws_limits --only-show-errors --endpoint-url "$endpoint" \
+  "$work/nudge.dump.age" "s3://${R2_BUCKET}/${key}"
 # Read it back: the object is there, at the size we sent.
-got=$(aws s3api head-object --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --key "$key" \
-  --query ContentLength --output text 2>"$work/err") || fail "${key} isn't there after upload: $(detail "$work/err")"
+status=0
+# shellcheck disable=SC2086
+got=$(timeout 120 aws s3api head-object $aws_limits --endpoint-url "$endpoint" --bucket "$R2_BUCKET" --key "$key" \
+  --query ContentLength --output text 2>"$work/err") || status=$?
+[ "$status" -eq 143 ] && fail "reading back ${key} timed out after 120 s"
+[ "$status" -eq 0 ] || fail "${key} isn't there after upload: $(detail "$work/err")"
 [ "$got" = "$bytes" ] || fail "${key} is ${got} bytes in the bucket, sent ${bytes}"
 
 step="done"

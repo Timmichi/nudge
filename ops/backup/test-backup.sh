@@ -205,6 +205,15 @@ SH
 chmod +x "$work/fake/pg_dump"
 expect_failure dump "the dump doesn't read back" "an unreadable dump" \
   -v "$work/fake:/fake:ro" -- PATH=/fake:/usr/local/bin:/usr/bin:/bin
+# A stalled dump: a stand-in pg_dump that never finishes, against a 3-second limit.
+cat >"$work/fake/pg_dump" <<'SH'
+#!/bin/sh
+[ "$1" = "--version" ] && exec /usr/bin/pg_dump "$@"
+exec sleep 60
+SH
+chmod +x "$work/fake/pg_dump"
+expect_failure dump "pg_dump timed out after 3 s" "a stalled dump" \
+  -v "$work/fake:/fake:ro" -- PATH=/fake:/usr/local/bin:/usr/bin:/bin BACKUP_DUMP_TIMEOUT=3
 expect_failure upload "upload of dumps/" "the bucket refusing the upload" -- R2_SECRET_ACCESS_KEY=wrong-secret
 # A size mismatch: a stand-in aws that answers the read-back with the wrong size.
 rm -f "$work/fake/pg_dump"

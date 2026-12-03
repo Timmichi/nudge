@@ -38,6 +38,7 @@ Railway no longer applies `railway.json`, so these settings live on the service,
 - `DATABASE_URL`: production Supabase's **session pooler** URI, with the database password. Supabase recommends the direct connection for `pg_dump`, but that needs IPv6, which Railway doesn't have. The session pooler (port 5432, IPv4) is Supabase's stated alternative. Never use the transaction pooler (6543).
 - `BACKUP_AGE_RECIPIENT`: the founder's `age1…` public key.
 - `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+- Optional `BACKUP_DUMP_TIMEOUT`: seconds the dump may take (default 3600). A stalled step never holds the run open. The connection gets 60 s, the dump this limit, the upload 30 minutes and the read-back 2 minutes. A step past its limit fails with "… timed out after N s".
 
 **Run it now:** in the service's Deployments, choose "Run now". Then look for the `BACKUP_OK` line in that run's logs.
 
