@@ -8,6 +8,8 @@ import os
 struct HomeView: View {
     let api: Client
     @State private var me: MeResult?
+    /// Bumped by "Try again", which runs the request again.
+    @State private var attempt = 0
 
     var body: some View {
         VStack(spacing: 8) {
@@ -22,16 +24,17 @@ struct HomeView: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("me-id")
-            case .unauthorized:
-                Text("The server doesn't accept this sign-in.")
+            case .unauthorized, .failed:
+                Text(me == .unauthorized ? "The server doesn't accept this sign-in." : "Couldn't reach the server.")
                     .foregroundStyle(.secondary)
-            case .failed:
-                Text("Couldn't reach the server.")
-                    .foregroundStyle(.secondary)
+                Button("Try again") {
+                    me = nil
+                    attempt += 1
+                }
             }
         }
         .padding()
-        .task { me = await MeResult.load(from: api) }
+        .task(id: attempt) { me = await MeResult.load(from: api) }
     }
 }
 
@@ -47,7 +50,14 @@ enum MeResult: Equatable {
         do {
             switch try await api.getMe() {
             case .ok(let ok):
-                return .id(try ok.body.json.id)
+                do {
+                    return .id(try ok.body.json.id)
+                } catch {
+                    log.error(
+                        "GET /v1/me answered 200 but its body couldn't be read: \(String(describing: error), privacy: .public)"
+                    )
+                    return .failed
+                }
             case .unauthorized:
                 log.error("GET /v1/me answered 401")
                 return .unauthorized
@@ -55,9 +65,17 @@ enum MeResult: Equatable {
                 log.error("GET /v1/me answered \(statusCode, privacy: .public)")
                 return .failed
             }
+        } catch let error where isCancellation(error) {
+            // The page went away (signed out, say) while the call ran: nothing failed, nothing to log.
+            return .failed
         } catch {
             log.error("GET /v1/me failed: \(String(describing: error), privacy: .public)")
             return .failed
         }
+    }
+
+    private static func isCancellation(_ error: any Error) -> Bool {
+        let cause = (error as? ClientError)?.underlyingError ?? error
+        return cause is CancellationError || (cause as? URLError)?.code == .cancelled
     }
 }

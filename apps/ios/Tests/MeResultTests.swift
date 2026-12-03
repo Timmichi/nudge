@@ -29,6 +29,15 @@ struct MeResultTests {
         #expect(await load(StubTransport(status: .internalServerError, json: #"{"error":"x"}"#)) == .failed)
     }
 
+    @Test func saysItCouldNotReachTheServerWhenTheSessionCannotBeRefreshed() async {
+        // Offline or a failed refresh must not look like a refused sign-in: the call fails, it isn't sent bare.
+        let transport = StubTransport(status: .unauthorized, json: #"{"error":"unauthorized"}"#)
+        let api = APIClient.make(
+            config: config, transport: transport, accessToken: { throw URLError(.notConnectedToInternet) })
+        #expect(await MeResult.load(from: api) == .failed)
+        #expect(transport.requests.isEmpty)
+    }
+
     @Test func saysItCouldNotReachTheServerWhenTheCallFails() async {
         #expect(await load(FailingTransport()) == .failed)
     }

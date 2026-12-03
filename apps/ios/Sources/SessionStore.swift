@@ -54,15 +54,15 @@ final class SessionStore {
             emitLocalSessionAsInitialSession: true
         )
         self.auth = auth
-        let apiLog = Logger(subsystem: "so.trynudge.app", category: "api")
         api = APIClient.make(config: config) {
             do {
                 return try await auth.session.accessToken
-            } catch {
-                // Signed out, or the refresh failed: the call goes without a token and the API answers 401.
-                apiLog.error("No session token for an API call: \(String(describing: error), privacy: .public)")
+            } catch AuthError.sessionMissing {
+                // Signed out: the call goes without a token and the API answers 401.
                 return nil
             }
+            // Any other error (offline, or the refresh failed) fails the call itself, so the page says it
+            // couldn't reach the server rather than that the sign-in was refused.
         }
     }
 

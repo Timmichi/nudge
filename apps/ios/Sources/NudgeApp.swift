@@ -28,9 +28,10 @@ struct RootView: View {
                 SignInView(session: session)
             case .loading:
                 ProgressView()
-            case .signedIn:
+            case .signedIn(let userID):
                 if let session {
-                    HomeView(api: session.api)
+                    // A new identity per user, so a different user never sees the last one's answer.
+                    HomeView(api: session.api).id(userID)
                 }
             }
         }
