@@ -164,10 +164,12 @@ jobs:
       || (github.event_name == 'workflow_dispatch' && needs.image.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # One staging deploy at a time, kept apart from image builds. GitHub keeps at most one waiting run per group,
-    # so a newer waiting deploy replaces an older one; the "newer commit already on staging" check covers the rest.
+    # One staging deploy at a time, kept apart from image builds. Every waiting deploy is kept (queue: max): GitHub's
+    # default keeps one and cancels the one it replaces, which could drop a newer merge for an older one. The
+    # "newer commit already on staging" check below stops an older one that comes later.
     concurrency:
       group: deploy-staging-api
+      queue: max
       cancel-in-progress: false
     environment:
       name: staging
@@ -211,6 +213,8 @@ jobs:
             [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No valid image digest for $sha: '$digest'"; exit 1; }
             # Skip only if staging already runs a newer commit: its latest successful deployment record is ahead of
             # this one. (A newer merge whose checks failed never deploys, so "main moved on" alone isn't enough.)
+            # Deploys run one at a time, so a record still unfinished now belongs to a run that died before writing
+            # its result: if it names a newer commit, staging may run that, and only a person can tell.
             # Every page, newest first. Read into a variable first, so a failed lookup stops the step instead of
             # looking like "no deployments yet".
             records=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100" |
@@ -219,7 +223,17 @@ jobs:
             while read -r id deployment_sha; do
               [ -n "$id" ] || break # no deployments yet
               state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'max_by(.created_at) | .state // ""')
-              if [ "$state" = success ]; then deployed=$deployment_sha; break; fi
+              case $state in
+                success) deployed=$deployment_sha; break ;;
+                failure | error | inactive) ;; # ended without replacing what staging ran
+                *)
+                  if [ "$deployment_sha" != "$sha" ] &&
+                    [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployment_sha" --jq .status)" = ahead ]; then
+                    echo "::error::Staging's deployment record $id for the newer commit $deployment_sha never got its result, so staging may run it. Check what Railway runs, then deploy the right commit by hand (Actions, Deploy staging, Run workflow)."
+                    exit 1
+                  fi
+                  ;;
+              esac
             done <<<"$records"
             if [ -n "$deployed" ] && [ "$deployed" != "$sha" ]; then
               relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$deployed" --jq .status)
