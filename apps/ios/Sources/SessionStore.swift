@@ -193,7 +193,8 @@ final class SessionStore {
         /// that the Mac's server can't be sent over http.
         func signOut() async {
             do {
-                try await auth.signOut()
+                // This device only: the SDK's default (.global) would also sign the account out on other phones.
+                try await auth.signOut(scope: .local)
             } catch {
                 log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
             }
