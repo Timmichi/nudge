@@ -14,10 +14,13 @@ readable by the agent's database user, so later rehearsals restore somewhere els
 **What it replaces on staging.** Everything in the database: staging's app data, its job queue, and all of its
 accounts and sign-ins, which become the backup's. Supabase's own settings (Sign in with Apple, the signing keys) aren't
 in the database and stay as they are. Staging only ever holds test data, so nothing of value is lost, but you'll sign in
-to Nudge Staging again at the end (step 6).
+to Nudge Staging again at the end (step 9).
 
 **If anything goes wrong partway, nothing changes.** The restore runs as one transaction and checks every table's row
 count against the backup's before it commits. The script only accepts staging's database address.
+
+**Don't merge anything while you do this.** A merge redeploys staging, which would start it in the middle of the
+restore.
 
 ### What you need
 
@@ -38,7 +41,7 @@ count against the backup's before it commits. The script only accepts staging's 
    newest file (the names are times in UTC, e.g. `2026-12-03T030000Z.dump.age`), then **Download**. It lands in
    Downloads. It's encrypted, so it's safe there.
 2. **Note the commit staging runs.** On GitHub: **github.com/Timmichi/nudge/deployments/staging**. Open the newest
-   successful one and copy its commit's full ID (the copy icon on the commit page). Step 6 puts this same commit back.
+   successful one and copy its commit's full ID (the copy icon on the commit page). Step 7 puts this same commit back.
 3. **Download Supabase's certificate**, so the script can check it's really talking to Supabase: in Supabase,
    **Nudge Staging → Project Settings → Database → SSL Configuration → Download certificate**. It lands in Downloads
    (as `prod-ca-2021.crt` or similar). It's public, not a secret.
@@ -46,10 +49,12 @@ count against the backup's before it commits. The script only accepts staging's 
    then copy it. It's the Supabase **session pooler** address (`…pooler.supabase.com:5432/postgres`).
 5. **Stop staging's server**, so nothing uses the database while it's replaced: in Railway, **nudge-staging → api →
    Deployments**, the active deployment's **⋮** menu → **Remove**. Staging is offline until step 7 starts it again.
-6. **Run the restore** in Terminal (not inside Claude: it asks you questions):
+6. **Run the restore** in Terminal (not inside Claude: it asks you questions). Type the first two lines, then a
+   space, then drag the backup file from Downloads into the Terminal window, a space, then the certificate file
+   (dragging pastes each file's path), and press Enter. It looks like this, with your file names:
    ```sh
    cd ~/Documents/github/nudge-main
-   ops/backup/restore-to-staging.sh ~/Downloads/<the file>.dump.age ~/Downloads/<the certificate>.crt
+   ops/backup/restore-to-staging.sh ~/Downloads/2026-12-04T030000Z.dump.age ~/Downloads/prod-ca-2021.crt
    ```
    - **"Staging's database address"**: paste it and press Enter. It isn't shown as you paste. Anything that isn't
      staging's Session pooler address is refused before anything happens, and it says why.
@@ -60,9 +65,10 @@ count against the backup's before it commits. The script only accepts staging's 
 
    It ends with one of:
    - `RESTORE_OK: …`, above it the restored tables with their row counts (each one matched the backup). Go on.
-   - `RESTORE_FAILED: …`, with the reason. Staging is unchanged: do step 7 anyway to start it again, and send me the
-     lines above it (they never contain a password or the key). "certificate verify failed" means the certificate
-     from step 3 doesn't match: nothing was sent.
+   - `RESTORE_FAILED: …`, with the reason. Usually it says it was rolled back: staging is unchanged. If it says the
+     connection dropped, run step 6 again (it's safe: it replaces everything again). Either way, do step 7 to start
+     staging again, and send me the lines above it (they never contain a password or the key). "certificate verify
+     failed" means the certificate from step 3 doesn't match: nothing was sent.
 7. **Start staging again** with the commit from step 2. It also applies any database changes newer than the backup:
    1. On GitHub, **Actions → Deploy staging → Run workflow**, paste the commit ID into the box, and click
       **Run workflow**.
