@@ -7,6 +7,9 @@ import os
 /// System styling only: NudgeUI comes with the first feature that draws a screen.
 struct HomeView: View {
     let api: Client
+    /// Xcode builds only: a real session can't be sent to the Mac's server over http (plan.md, iOS), so the refused
+    /// page offers a way back to the sign-in screen and its Test sign-in.
+    var signOut: (() async -> Void)?
     @State private var me: MeResult?
     /// Bumped by "Try again", which runs the request again.
     @State private var attempt = 0
@@ -30,6 +33,9 @@ struct HomeView: View {
                 Button("Try again") {
                     me = nil
                     attempt += 1
+                }
+                if me == .unauthorized, let signOut {
+                    Button("Sign out") { Task { await signOut() } }
                 }
             }
         }

@@ -32,6 +32,8 @@ jobs:
         run: scripts/test-railway-deploy.sh
       - name: Deployment records read newest first, by id (against a stand-in gh)
         run: scripts/test-deployment-states.sh
+      - name: Promote's app upload reads what production runs (against a stand-in gh)
+        run: scripts/test-production-runs.sh
       - name: Promote picks the image staging ran (against a stand-in gh)
         run: scripts/test-promote-target.sh
       - name: The outside check requires the commit just deployed (against a stand-in server)
@@ -174,6 +176,8 @@ jobs:
       - name: The TestFlight upload's checks work (no test sign-in, Sign in with Apple kept, temporary keychain)
         # scripts/ios-archive.sh runs these on the real build before every upload; this proves them with throwaway files.
         run: scripts/test-ios-archive.sh
+      - name: Promote's production values for the real app are written and checked
+        run: scripts/test-write-production-values.sh
       - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
         # Last, and run even if a step above failed, so a formatting slip never hides a test result.
         # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests

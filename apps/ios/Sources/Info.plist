@@ -22,11 +22,15 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Nudge Staging connects to the Nudge server running on your Mac.</string>
 	<key>NudgeAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
 	<key>NudgeRelease</key>

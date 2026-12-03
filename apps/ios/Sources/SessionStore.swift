@@ -30,6 +30,8 @@ final class SessionStore {
     private var nonce: String?
     private let defaults: UserDefaults
     private let forgetSavedSession: () throws -> Void
+    /// False in builds that talk to the deployed servers, which always refuse test users (plan.md, test sign-in).
+    private let keepsTestSessions: Bool
     private let log = Logger(subsystem: "so.trynudge.app", category: "sign-in")
 
     /// The Keychain service the session is kept under. Nothing else of Nudge's is stored there.
@@ -40,10 +42,12 @@ final class SessionStore {
         localStorage: any AuthLocalStorage = KeychainLocalStorage(service: SessionStore.keychainService),
         defaults: UserDefaults = .standard,
         forgetSavedSession: @escaping () throws -> Void = SessionStore.deleteKeychainSession,
+        keepsTestSessions: Bool = SessionStore.buildKeepsTestSessions,
         fetch: @escaping AuthClient.FetchHandler = { try await URLSession.shared.data(for: $0) }
     ) {
         self.defaults = defaults
         self.forgetSavedSession = forgetSavedSession
+        self.keepsTestSessions = keepsTestSessions
         let auth = AuthClient(
             url: config.supabaseURL.appending(path: "auth/v1"),
             headers: ["apikey": config.supabasePublishableKey],
@@ -56,7 +60,8 @@ final class SessionStore {
         self.auth = auth
         api = APIClient.make(config: config) {
             do {
-                return try await auth.session.accessToken
+                let session = try await auth.session
+                return SessionToken(value: session.accessToken, isTestUser: session.user.isAnonymous)
             } catch AuthError.sessionMissing {
                 // Signed out: the call goes without a token and the API answers 401.
                 return nil
@@ -78,7 +83,37 @@ final class SessionStore {
         for await (event, session) in auth.authStateChanges {
             // A sign-in on this install overwrites any leftover session, so there's nothing left to clear.
             if event == .signedIn { defaults.set(true, forKey: Self.launchedBeforeKey) }
+            if let session, session.user.isAnonymous, !keepsTestSessions {
+                // A test sign-in saved by an Xcode build of the same app (the Keychain is shared): this build's
+                // server refuses it and this build has no Sign out, so it would be stuck. Back to sign-in.
+                await forgetTestSession()
+                continue
+            }
             state = session.map { .signedIn(userID: $0.user.id) } ?? .signedOut
+        }
+    }
+
+    /// Only builds run from Xcode (Debug) keep a test user's session.
+    nonisolated static var buildKeepsTestSessions: Bool {
+        #if DEBUG
+            true
+        #else
+            false
+        #endif
+    }
+
+    /// Signs out the saved session only if it is still a test user's. An event can be stale (a second one queued
+    /// behind the first), and a real sign-in made meanwhile must stay.
+    func forgetTestSession() async {
+        guard let saved = auth.currentSession, saved.user.isAnonymous else {
+            if auth.currentSession == nil { state = .signedOut }
+            return
+        }
+        state = .signedOut
+        do {
+            try await auth.signOut(scope: .local)
+        } catch {
+            log.error("Couldn't remove a test session: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -185,6 +220,17 @@ final class SessionStore {
             } catch {
                 log.error("Test sign-in failed: \(String(describing: error), privacy: .public)")
                 errorMessage = "Couldn't sign in. Try again."
+            }
+        }
+
+        /// Builds run from Xcode only: back to the sign-in screen (watch() sees the sign-out), for a real session
+        /// that the Mac's server can't be sent over http.
+        func signOut() async {
+            do {
+                // This device only: the SDK's default (.global) would also sign the account out on other phones.
+                try await auth.signOut(scope: .local)
+            } catch {
+                log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
             }
         }
     }
