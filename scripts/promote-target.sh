@@ -33,6 +33,7 @@ states_of() { # every state a record has had, newest first, one per line
 sha="" digest=""
 while read -r id record_sha record_digest; do
   [ -n "$id" ] || break # no records at all
+  [ -z "$wanted" ] || [ "$record_sha" = "$wanted" ] || continue # a rollback looks only at that commit's records
   states=$(states_of "$id")
   if [ -z "$wanted" ]; then
     case $(head -n 1 <<<"$states") in
@@ -40,7 +41,7 @@ while read -r id record_sha record_digest; do
       failure | error | inactive) ;; # ended without being what staging runs now
       *) fail "Staging's newest deploy hasn't finished (record $id, commit $record_sha): a deploy is running, or a run stopped before writing its result. Wait for it, or check what Railway runs and give the commit to promote." ;;
     esac
-  elif [ "$record_sha" = "$wanted" ] && grep -qx success <<<"$states"; then
+  elif grep -qx success <<<"$states"; then
     # Ran successfully on staging at some point (a record staging later moved on from reads inactive now).
     sha=$record_sha digest=$record_digest
     break

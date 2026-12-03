@@ -18,7 +18,6 @@ env:
 
 jobs:
   target:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -32,6 +31,10 @@ jobs:
       sha: ${{ steps.target.outputs.sha }}
       digest: ${{ steps.target.outputs.digest }}
     steps:
+      - name: Run from main
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] ||
+            { echo "::error::Promote runs only from main (this run is on $GITHUB_REF): pick main under \"Use workflow from\"."; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

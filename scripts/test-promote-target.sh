@@ -80,6 +80,8 @@ grep -qF -- "attestation verify oci://ghcr.io/timmichi/nudge-api@$db --repo Timm
 
 run ok "sha=$a" "a commit staging ran before (a rollback) is accepted, with its own digest" "$a"
 grep -qx "digest=$da" "$work/out" || { echo "FAIL: the rollback's digest isn't a's"; failures=$((failures + 1)); }
+grep -qE "deployments/[23]/statuses" "$work/calls.log" &&
+  { echo "FAIL: a rollback looked up other commits' records"; failures=$((failures + 1)); }
 run fail "never deployed successfully to staging" "refuses a commit whose staging deploy failed" "$c"
 run fail "never deployed successfully to staging" "refuses a commit staging never ran" "$(printf 'd%.0s' {1..40})"
 run fail "isn't a full 40-character commit SHA" "refuses a short SHA" "${b:0:7}"
