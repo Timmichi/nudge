@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastif
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
 import { requireSession } from "./modules/auth/plugin.js";
 import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
+import { debugRoutes } from "./modules/debug/routes.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
@@ -18,6 +19,8 @@ export interface AppConfig {
   auth: AuthConfig;
   // What /health/ready checks. The server passes the real database check; tests can pass their own.
   ready: ReadinessCheck;
+  // Staging's POST /debug/error, which throws to prove errors reach Sentry. Only when APP_ENV is "staging".
+  stagedErrorRoute: boolean;
 }
 
 // Builds the app without listening, so tests can call it with inject().
@@ -37,5 +40,6 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
   });
   app.register(healthRoutes(config.ready));
   app.register(requireSession(createTokenVerifier(config.auth), meRoutes));
+  if (config.stagedErrorRoute) app.register(debugRoutes);
   return app;
 }

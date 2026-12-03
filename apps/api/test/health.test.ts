@@ -6,7 +6,7 @@ const auth = { supabaseUrl: "https://example.supabase.co", allowTestUsers: false
 
 describe("GET /health", () => {
   it("answers ok while the process is up, whatever the database says", async () => {
-    const app = buildApp({ auth, ready: () => Promise.resolve(["database_unreachable"]) });
+    const app = buildApp({ auth, ready: () => Promise.resolve(["database_unreachable"]), stagedErrorRoute: false });
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "ok" });
@@ -16,7 +16,7 @@ describe("GET /health", () => {
 
 describe("GET /health/ready", () => {
   async function ready(check: ReadinessCheck) {
-    const app = buildApp({ auth, ready: check });
+    const app = buildApp({ auth, ready: check, stagedErrorRoute: false });
     const res = await app.inject({ method: "GET", url: "/health/ready" });
     await app.close();
     return res;
