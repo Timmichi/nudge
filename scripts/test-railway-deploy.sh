@@ -179,6 +179,9 @@ run crashed fail "staging may be down" "a CRASHED deployment doesn't claim the p
 grep -qF "keeps serving" "$work/output" &&
   { echo "FAIL: claims the previous deployment keeps serving after CRASHED"; failures=$((failures + 1)); } ||
   echo "ok:   ...and says nothing about the previous one serving"
+DEPLOY_ENVIRONMENT=production run crashed fail "production may be down: check /health/ready, and roll back by hand (Actions, Promote" \
+  "on production, a CRASHED deployment points at Promote for the rollback"
+DEPLOY_ENVIRONMENT=prod run ok fail "DEPLOY_ENVIRONMENT must be staging or production" "refuses an unknown environment"
 run start-lost fail "may have started a deployment" "if starting the deployment fails, says it may have started, and leaves the settings"
 grep -qF "Put the service's previous settings back" "$work/output" &&
   { echo "FAIL: put the settings back although a deployment may have started"; failures=$((failures + 1)); } ||
@@ -204,6 +207,7 @@ grep -qF "Put the service's previous settings back" "$work/output" && grep -q de
   echo "ok:   ...both the cancel and the restore were sent" ||
   { echo "FAIL: a failed status call didn't cancel and restore"; failures=$((failures + 1)); }
 run restore-ignored fail "After putting them back, the service's settings are" "says so when Railway doesn't take the previous settings back"
+result_is uncertain "the failed image may still be the service's setting, so the record stays unfinished until someone checks"
 
 # cancelled <scenario> <expect: ok|fail> <text the output must contain> <case name>: GitHub cancels the run while it
 # waits for Railway (SIGINT, then SIGTERM).

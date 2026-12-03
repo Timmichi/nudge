@@ -231,11 +231,12 @@ jobs:
             # Every page, newest first. Read into a variable first, so a failed lookup stops the step instead of
             # looking like "no deployments yet".
             records=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/deployments?environment=staging&per_page=100" |
-              jq -r 'add // [] | sort_by(.created_at) | reverse | .[] | "\(.id) \(.sha)"')
+              jq -r 'add // [] | sort_by(.id) | reverse | .[] | "\(.id) \(.sha)"')
             deployed=""
             while read -r id deployment_sha; do
               [ -n "$id" ] || break # no deployments yet
-              state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq 'max_by(.created_at) | .state // ""')
+              states=$(scripts/deployment-states.sh "$id") # newest first, by id (a fast failure shares its second)
+              state=${states%%$'\n'*}
               case $state in
                 success) deployed=$deployment_sha; break ;;
                 failure | error | inactive) ;; # ended without replacing what staging ran
@@ -259,19 +260,14 @@ jobs:
             fi
           fi
           { echo "deploy=true"; echo "sha=$sha"; echo "digest=$digest"; } >> "$GITHUB_OUTPUT"
-      - name: Start the staging deployment record (names the commit deployed)
+      - name: Start the staging deployment record (names the commit and digest deployed; Promote reads both)
         id: record
         if: steps.target.outputs.deploy == 'true'
         env:
           SHA: ${{ steps.target.outputs.sha }}
+          DIGEST: ${{ steps.target.outputs.digest }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          id=$(jq -n --arg sha "$SHA" '{ref: $sha, environment: "staging", auto_merge: false, required_contexts: [],
-                description: "API image deployed to staging"}' |
-            gh api -X POST "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
-          echo "id=$id" >> "$GITHUB_OUTPUT" # first, so the record always gets a final state below
-          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress \
-            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+        run: scripts/deployment-record.sh start staging "$SHA" "$DIGEST"
       - name: Deploy the image to Railway staging (sets the image, pre-deploy command and health check)
         id: deploy
         if: steps.target.outputs.deploy == 'true'
@@ -291,34 +287,14 @@ jobs:
           OUTCOME: ${{ steps.deploy.outcome }}
           RESULT: ${{ steps.deploy.outputs.result }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          case "$OUTCOME/$RESULT" in
-            skipped/*) state=failure ;; # nothing was sent to Railway
-            */deployed) state=success ;;
-            */failed) state=failure ;;
-            *) # uncertain, or the script was stopped before it could say
-              echo "::warning::Staging deployment record $ID is left unfinished: Railway may still put this commit live. Older commits won't deploy automatically until someone checks Railway and deploys the right commit by hand."
-              exit 0
-              ;;
-          esac
-          gh api -X POST "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$state" \
-            -f environment_url="$STAGING_URL" \
-            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+        run: scripts/deployment-record.sh finish staging "$ID" "$OUTCOME" "$RESULT" "$STAGING_URL"
       - name: Staging answers from outside
         if: steps.deploy.outcome == 'success'
         env:
           SHA: ${{ steps.target.outputs.sha }}
           DIGEST: ${{ steps.target.outputs.digest }}
         run: |
-          # Railway already waited for its own /health/ready check; this is the same answer over the public address.
-          for _ in $(seq 30); do
-            ready=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$STAGING_URL/health/ready" || true)
-            [ "$ready" = 200 ] && break
-            sleep 10
-          done
-          [ "$ready" = 200 ] || { echo "::error::$STAGING_URL/health/ready answers $ready, not 200."; exit 1; }
-          me=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$STAGING_URL/v1/me" || true)
-          [ "$me" = 401 ] || { echo "::error::$STAGING_URL/v1/me without a token answers $me, not 401."; exit 1; }
+          scripts/check-live.sh "$STAGING_URL"
           echo "Staging runs $SHA ($IMAGE@$DIGEST)." >> "$GITHUB_STEP_SUMMARY"
 
   app:

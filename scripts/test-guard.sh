@@ -100,6 +100,13 @@ check block "$F" 'cat .env*'
 check block "$F" 'cat apps/api/.env?'
 check block "$F" 'cat {.env,README.md}'
 check block "$F" 'head .env[.]local'
+# The real list: it names production, and the real hook refuses each ref in it, in any case.
+real_refs=$(grep -v -e '^#' -e '^[[:space:]]*$' "$here/.claude/hooks/production-refs.txt")
+[ -n "$real_refs" ] || { echo "FAIL  .claude/hooks/production-refs.txt names no production ref"; fails=$((fails + 1)); }
+for ref in $real_refs; do
+  hook="$here/.claude/hooks/guard.sh" check block "$F" "supabase link --project-ref $ref" "$PATH" "names production"
+  hook="$here/.claude/hooks/guard.sh" check block "$F" "curl https://$(tr '[:lower:]' '[:upper:]' <<<"$ref").supabase.co" "$PATH" "names production"
+done
 check allow "$F" 'cat .envrc'
 check allow "$F" 'cat .gitignore'
 check allow "$F" 'ls -la'

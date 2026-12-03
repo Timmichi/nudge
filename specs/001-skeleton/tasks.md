@@ -85,7 +85,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Waits on: A1, A2, A3, G2.
 - [ ] **23. Promote deploys the API to production** (`promote.yml`): the image staging ran for that SHA, by digest, never rebuilt. The production project ref goes into the hook.
   - Shows: the run waits for your approval, then production runs the same digest as staging (both in the run log) and `/health/ready` answers 200. The hook refuses a command naming the production ref.
-  - Waits on: S2, R2, G2.
+  - Waits on: S2, R2 (with `PRODUCTION_URL`), G2.
 - [ ] **24. Promote uploads the real app.**
   - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production. Like task 22's upload, it refuses a build that contains the test sign-in, after the same proof the search works, or that lacks the Sign in with Apple entitlement.
   - Waits on: A1, A2, A3, S2.
@@ -147,7 +147,7 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | S2 | Supabase production project (free plan, in its own new organisation so only it is upgraded later): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |
 | S2b | Before phase 4's testers use production: upgrade production's organisation to Pro ($25 a month) in Supabase billing; then the dump's schedule goes back to weekly (one setting, task 28) | phase 4 |
 | R1 | Railway staging project (separate from the old app's) with its service's source set to a Docker image, its variables, and a project token in GitHub `staging` | 21b |
-| R2 | Railway production project with its service's source set to a Docker image, its variables, and a project token in GitHub `production` | 23 |
+| R2 | Railway production project with its service's source set to a Docker image, its variables, and a project token in GitHub `production`; the service's public address (`https://…up.railway.app`) as the variable `PRODUCTION_URL` in GitHub `production` | 23 |
 | G3 | GitHub: make the `nudge-api` package public (Package settings → Change visibility), once task 21 has published the first image | 21b, 23 |
 | E1 | Sentry: an iOS and a backend project; DSNs into Railway and GitHub variables; an auth token into both GitHub environments | 25, 26 |
 | B1 | Backups: a new private R2 bucket in your Cloudflare account, with a key for that bucket only; your `age` public key, in Railway production | 28 |
