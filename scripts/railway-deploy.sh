@@ -6,6 +6,7 @@
 #
 # Usage: RAILWAY_TOKEN=<project token> scripts/railway-deploy.sh ghcr.io/<owner>/<name>@sha256:<digest>
 #   RAILWAY_SERVICE  the service's name in that environment (default: api)
+#   DEPLOY_ENVIRONMENT  staging (default) or production: only changes what the messages say, and how to roll back
 #   DEPLOY_TIMEOUT   seconds to wait for the deployment (default: 900); DEPLOY_POLL seconds between checks (10)
 #   RAILWAY_API      the API address (default: Railway's; tests point it at a stand-in)
 # Writes to GITHUB_OUTPUT, when set: result=deployed (with deployment-id), failed (nothing new went live), or
@@ -66,6 +67,12 @@ image=${1:-}
 [ -n "${RAILWAY_TOKEN:-}" ] || fail "RAILWAY_TOKEN (a Railway project token) is not set."
 api=${RAILWAY_API:-https://backboard.railway.com/graphql/v2}
 service_name=${RAILWAY_SERVICE:-api}
+target=${DEPLOY_ENVIRONMENT:-staging}
+case $target in
+  staging) rollback="Actions, Deploy staging, Run workflow, with the last good commit" ;;
+  production) rollback="Actions, Promote, Run workflow, with the previous release's commit" ;;
+  *) fail "DEPLOY_ENVIRONMENT must be staging or production, not '$target'." ;;
+esac
 timeout=${DEPLOY_TIMEOUT:-900}
 poll=${DEPLOY_POLL:-10}
 checks=6     # times to look where a cancelled deployment ended up
@@ -148,9 +155,9 @@ live() { # the deployment is live: its settings stay, and a late cancel changes 
   output result=deployed
 }
 
-crash_note() { # crash_note <status>: what an ended deployment means for what staging serves
+crash_note() { # crash_note <status>: what an ended deployment means for what $target serves
   if [ "$1" = CRASHED ]; then
-    echo " If it crashed after going live, staging may be down: check $health_path, and roll back by hand (Actions, Deploy staging, Run workflow, with the last good commit) if it doesn't answer."
+    echo " If it crashed after going live, $target may be down: check $health_path, and roll back by hand ($rollback) if it doesn't answer."
   else
     echo " The previous deployment keeps serving."
   fi
@@ -169,7 +176,7 @@ stop_deployment() {
   done
   case $state in
     SUCCESS)
-      echo "::warning::Railway deployment $deployment_id went live before it could be cancelled: staging runs $image, and its settings stay." >&2
+      echo "::warning::Railway deployment $deployment_id went live before it could be cancelled: $target runs $image, and its settings stay." >&2
       live
       return 0 ;;
     FAILED | CRASHED | REMOVED | REMOVING | SKIPPED)
