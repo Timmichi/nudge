@@ -28,8 +28,10 @@ struct RootView: View {
                 SignInView(session: session)
             case .loading:
                 ProgressView()
-            case .signedIn(let userID):
-                HomeView(userID: userID)
+            case .signedIn:
+                if let session {
+                    HomeView(api: session.api)
+                }
             }
         }
         // On the Group, not a single screen, so following the session never stops when the screen changes.

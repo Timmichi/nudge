@@ -23,6 +23,8 @@ final class SessionStore {
     private(set) var isSigningIn = false
 
     let auth: AuthClient
+    /// Our API, called with this session's access token (the SDK refreshes it before it expires).
+    let api: Client
     /// The random value behind the Apple request in flight. Apple only sees its SHA-256, and Supabase
     /// checks that the token Apple returns carries that hash, so a stolen token can't be replayed.
     private var nonce: String?
@@ -42,7 +44,7 @@ final class SessionStore {
     ) {
         self.defaults = defaults
         self.forgetSavedSession = forgetSavedSession
-        auth = AuthClient(
+        let auth = AuthClient(
             url: config.supabaseURL.appending(path: "auth/v1"),
             headers: ["apikey": config.supabasePublishableKey],
             localStorage: localStorage,
@@ -51,6 +53,17 @@ final class SessionStore {
             // and keeps retrying while offline; a refresh Supabase refuses signs out.
             emitLocalSessionAsInitialSession: true
         )
+        self.auth = auth
+        let apiLog = Logger(subsystem: "so.trynudge.app", category: "api")
+        api = APIClient.make(config: config) {
+            do {
+                return try await auth.session.accessToken
+            } catch {
+                // Signed out, or the refresh failed: the call goes without a token and the API answers 401.
+                apiLog.error("No session token for an API call: \(String(describing: error), privacy: .public)")
+                return nil
+            }
+        }
     }
 
     /// Follows sign-in, refresh and sign-out for as long as the app runs.
