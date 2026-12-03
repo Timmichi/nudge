@@ -11,7 +11,7 @@ Status: DRAFT for the founder's review. This plan follows `spec.md` and S1 to S6
 apps/api/                  Fastify API, Prisma, Dockerfile
 apps/ios/                  XcodeGen project.yml, the app, Config/*.xcconfig, Generated/ (the Swift client)
 scripts/                   gen-swift-client.sh, pr-size.sh, image-size.sh, ios-archive.sh, test-guard.sh
-ops/                       staging agent role SQL; the weekly dump job (Railway cron, P2)
+ops/                       staging agent role SQL; the dump job (Railway cron, P2)
 RUNBOOK.md                 deploy, promote, restore, roll back
 docker-compose.yml         local Postgres for tests only (database `nudge_test`)
 ```
@@ -58,7 +58,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 ## Database
 
-- **Hosting.** Postgres is Supabase's (Q3 A): staging on the free plan, production on Pro.
+- **Hosting.** Postgres is Supabase's (Q3 A): staging on the free plan; production on the free plan in its own organisation until before phase 4's testers, then Pro.
 - **Connections.** The API, migrations and pg-boss all connect through Supabase's session-mode pooler, which works over IPv4 from Railway. The transaction-mode pooler isn't used because pg-boss needs session features. I'll confirm the address form when staging exists.
 - **Prisma.**
   - The schema has no models.
@@ -109,7 +109,7 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | | Staging | Production |
 |---|---|---|
 | Railway | its own project, service `api` | its own project, service `api` |
-| Supabase | free plan, Apple client ID = the staging bundle ID | Pro, Apple client ID = the real bundle ID |
+| Supabase | free plan, Apple client ID = the staging bundle ID | free plan in its own organisation until before phase 4's testers, then Pro; Apple client ID = the real bundle ID |
 | App | Nudge Staging | Nudge |
 | Updates when | every merge to `main` | the founder approves the Promote run |
 
@@ -139,17 +139,18 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 - **The API** uses `@sentry/node`, set up before Fastify and attached to its error handler, with the release from `RELEASE` and the environment from `APP_ENV`. Staging's `POST /debug/error` throws an error tagged as staged.
 - **The app** uses `sentry-cocoa` with the DSN per configuration and the release set to the commit SHA. A "Send test error" button is compiled into the Debug and Staging configurations only, never Production. CI uploads dSYMs with `sentry-cli`, using `SENTRY_AUTH_TOKEN` from the environment.
-- **Uptime:** one Sentry uptime monitor on production `/health` (P3).
+- **Uptime:** one Sentry uptime monitor on production `/health/ready` (P3), so a database that's down or paused alerts too.
 
 ## Backups and rollback
 
-- **Production:** Supabase Pro's daily backups, plus the weekly encrypted dump (P2).
+- **Production:** until phase 4's testers join, production is on Supabase's free plan, which has no automatic backups, so the encrypted dump (P2) runs **daily**, and dumps are kept 30 days (an R2 lifecycle rule deletes older ones). Moving production's organisation to Pro before then adds Supabase's daily backups (kept 7 days), and the dump can go back to weekly: its schedule is one setting (setup step S2b).
   - The dump job reuses the old app's proven pattern: `pg_dump`, check that `pg_restore` can read it, encrypt with `age` to the founder's public key, upload, read back the size.
   - It prints one `BACKUP_OK` or `BACKUP_FAILED step=… reason=…` line and never prints a secret.
   - It dumps our schemas plus the `auth` schema's data, so accounts survive a total loss.
+  - One `pg_dump` covers `public`, `pgboss` and `auth`'s data, so app rows and accounts come from the same moment; `auth.schema_migrations`' rows are left out (a fresh Supabase project has its own). Each dump is stored as `dumps/<UTC time>.dump.age`, so a second run the same day never overwrites the first. The restore (task 29) loads `auth`'s data only, with `session_replication_role = replica`.
 - **The restore rehearsal (exit 3)** is run by the founder, who holds the `age` private key. The steps in `RUNBOOK.md` are: download the newest dump, decrypt it, `pg_restore` into staging, then check that staging's `/health/ready` answers 200.
   - In phase 1 production has no user data, so this is safe.
-  - From phase 2 it would copy real friends' data into staging, which the agent's user can read. So I propose later rehearsals restore into a scratch Supabase project that's deleted afterwards.
+  - From phase 2 it would copy real friends' data into staging, which the agent's user can read. So I propose later rehearsals restore into a scratch Supabase project that's deleted afterwards. While production is free that's not possible (the free plan allows 2 active projects, used by staging and production), so until production moves to Pro a rehearsal restores into a local Postgres on the Mac instead. That rehearsal checks the local database itself: `pg_restore` must exit cleanly, the restored database's migration history must match the dump's, and each table's row count must match the dump's, or the rehearsal fails. (Phase 1's check, staging's `/health/ready`, applies only to a restore into staging.) A plain local Postgres has none of the `auth` tables Supabase creates, so a data-only restore of `auth` would stop there: the local target must be a local Supabase stack (likely the Supabase CLI's `supabase start`, which creates the same `auth` tables). That's a new tool, so it's decided with the founder when the phase-2 rehearsal is planned; until then rehearsals restore into staging as in phase 1.
 - **Rollbacks (exit 4).**
   - **API, production:** the Promote run with the previous SHA.
   - **API, staging:** `deploy-staging.yml` run by hand with a SHA redeploys that SHA's existing image (no rebuild), so staging goes back without touching production. (From CodeRabbit's review.)
@@ -181,10 +182,10 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 - Xcode 27 on GitHub's hosted macOS image (task 18).
 - Asymmetric JWT signing keys on in each Supabase project (task 6 and setup).
 - The session pooler address, and whether pg-boss works through it (task 10, then the staging deploy).
-- Supabase free projects pause after a week without use. Staging is used on every merge, so this should not bite. If it does, the deploy fails loudly at `/health/ready`.
+- Supabase free projects pause after a week without database activity, and production is free until phase 4 too. Both servers' job queues (pg-boss) query their database every few seconds while running, and the daily dump reads production, so neither should pause. If one does, the deploy fails loudly at `/health/ready`, and the production uptime monitor checks `/health/ready` (which needs the database) so a paused production alerts.
 
 ## Decided in this plan (founder, 2026-12-01)
 
 - **P1. Bundle IDs and names.** The real app is Nudge on `so.trynudge.app`, with a new App Store Connect record made in task 24 (the old app never had one); Nudge Staging is `so.trynudge.app.staging`. The old app gets no more builds (spec 001, S1). Once made, the `so.trynudge.app` record must never be deleted: Apple never lets a deleted app's bundle ID be used again. The store name must be unique on the App Store; if "Nudge" is taken, the founder picks a longer store name, and the name under the icon stays Nudge.
-- **P2. The weekly dump.** (a) A Railway cron service in the production project writes to a new private R2 bucket in the existing Cloudflare account, adapted from the old app's job. It's an ops job, not a product surface, and a line in the spec says so. Founder: "Yeah, sure, on the weekly backup run."
+- **P2. The dump** (weekly when decided; daily since 2026-12-02 while production is on the free plan). (a) A Railway cron service in the production project writes to a new private R2 bucket in the existing Cloudflare account, adapted from the old app's job. It's an ops job, not a product surface, and a line in the spec says so. Founder: "Yeah, sure, on the weekly backup run."
 - **P3. The uptime check.** (a) Sentry's uptime monitor. Founder: "Sure, let's use Sentry."
