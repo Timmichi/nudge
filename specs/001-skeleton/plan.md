@@ -112,12 +112,13 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 | App | Nudge Staging | Nudge |
 | Updates when | every merge to `main` | the founder approves the Promote run |
 
-- **The Railway service.** `apps/api/Dockerfile` (Node 22) builds the API. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
+- **Build once, ship the same image (decided 2026-12-02).** CI builds the API image from `apps/api/Dockerfile` once per merge, pushes it to GitHub's container registry as `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, and deploys by the image's digest (its fingerprint). Staging and production run the byte-for-byte same image; Railway never builds. To confirm in task 21: Railway's call for pointing a service at an image digest, and whether Railway can pull the image without a token (a public package) or needs a read-only one.
+- **The Railway service.** Each service's source is that Docker image, not the repo. The service settings live on Railway, not in the repo (the old app found Railway no longer applies `railway.json`), and `RUNBOOK.md` lists them:
   - pre-deploy command `prisma migrate deploy`, so a failed migration stops the deploy and the old version keeps serving;
   - health check path `/health/ready`;
   - variables `APP_ENV`, `DATABASE_URL`, `SUPABASE_URL` and `SENTRY_DSN`, which the founder types into Railway. `ALLOW_TEST_SIGN_IN` is never set on Railway.
-- **`deploy-staging.yml`** runs on push to `main` after CI. It deploys the API with `railway up` using staging's project token, waits for `/health/ready`, then uploads Nudge Staging.
-- **`promote.yml`** is a manual run that takes a commit SHA, which defaults to what staging runs now. It waits for the founder's approval on the `production` environment, deploys that SHA's API to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with an older SHA.
+- **`deploy-staging.yml`** runs on push to `main` after CI. It builds and pushes the API image, deploys that digest to staging using staging's project token, waits for `/health/ready`, then uploads Nudge Staging.
+- **`promote.yml`** is a manual run that takes a commit SHA, which defaults to what staging runs now. It looks up the image digest built for that SHA (it never rebuilds), waits for the founder's approval on the `production` environment, deploys that digest to production, waits for `/health/ready`, then builds and uploads the real app from the same SHA. Rolling back is the same run with an older SHA, which deploys that SHA's image. Images are kept, so every merged commit can be promoted or rolled back to.
 
 ## TestFlight
 
