@@ -2,10 +2,12 @@
 # Restores an encrypted dump (dumps/<UTC time>.dump.age from R2) into STAGING: the restore rehearsal (task 29).
 # The steps around it are in RUNBOOK.md, "Restore a backup". On the founder's Mac, from the repo root:
 #
-#   ops/backup/restore-to-staging.sh ~/Downloads/2026-12-03T030000Z.dump.age
+#   ops/backup/restore-to-staging.sh ~/Downloads/2026-12-03T030000Z.dump.age ~/Downloads/prod-ca-2021.crt
 #
-# It asks for staging's database address (not shown as it's typed) and refuses any other database, asks before
-# replacing anything, and reads the age key from the clipboard (copied from 1Password), clearing it straight after.
+# The second file is Supabase's CA certificate (staging's dashboard): the connection is TLS with the server's
+# certificate and name checked, so nothing is sent to an impostor. It asks for staging's database address (not
+# shown as it's typed) and refuses any other database, asks before replacing anything, and reads the age key from
+# the clipboard (copied from 1Password), clearing it straight after.
 # In one transaction it empties staging's public and pgboss schemas and every auth table's rows (Auth's own
 # migration history stays), loads the dump as ops/backup/README.md describes, and checks each table's row count
 # against the dump's. Any error rolls everything back. pg_restore and psql run in the pinned Postgres 17 image, so
@@ -25,7 +27,7 @@ fail() {
 # address Docker on a Mac can reach: the direct one is IPv6-only), with nothing after the path (options= or dbname=
 # could switch the database).
 is_staging_url() {
-  local re='^postgres(ql)?://([^:@/]+)(:[^@/]*)?@([^:/?#]+)(:[0-9]+)?/([^?#]+)$'
+  local re='^postgres(ql)?://([^:@/]+)(:[^@/]*)?@([A-Za-z0-9.-]+)(:[0-9]+)?/([^?#]+)$' # one plain host name
   [[ $1 =~ $re ]] || return 1
   local user=${BASH_REMATCH[2]} host=${BASH_REMATCH[4]} db=${BASH_REMATCH[6]}
   [[ $db == postgres && $host == *.pooler.supabase.com && $user == "postgres.$STAGING_REF" ]]
@@ -36,9 +38,10 @@ is_staging_url() {
 read -r -d '' IN_CONTAINER <<'SH' || true
 set -eu
 cd /work
-# As README.md "Restoring": our schemas whole; of auth only its rows and sequence values.
+# As README.md "Restoring": our schemas whole; of auth only its rows. Auth's sequences are moved at the very end
+# instead (a rollback doesn't undo setval, so they only ever move forward).
 pg_restore --list nudge.dump | awk '/ SCHEMA - (public|auth) / { next }
-  / auth / && !/ (TABLE DATA|SEQUENCE SET) auth / { next } { print }' > nudge.list
+  / auth / && !/ TABLE DATA auth / { next } { print }' > nudge.list
 pg_restore --use-list=nudge.list --no-owner --no-privileges --file=restore.sql nudge.dump
 # Each table's row count in the dump (a COPY block has one line per row), checked again before committing.
 awk '/^COPY .* FROM stdin;$/ { t = $2; n = 0; rows = 1; next }
@@ -51,6 +54,24 @@ DO $$ BEGIN
   IF to_regrole('nudge_agent') IS NOT NULL AND to_regclass('public._prisma_migrations') IS NOT NULL THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._prisma_migrations FROM nudge_agent;
   END IF;
+END $$;
+-- Last: each auth sequence moves up to at least its column's highest restored value, never down. Sequence changes
+-- outlive a rollback, and one that only moved forward leaves a gap at worst, never a clash.
+DO $$
+DECLARE r record; top bigint; now_at bigint;
+BEGIN
+  FOR r IN SELECT format('%I.%I', sn.nspname, s.relname) AS seq, format('%I.%I', tn.nspname, t.relname) AS tbl,
+      a.attname AS col
+    FROM pg_class s JOIN pg_namespace sn ON sn.oid = s.relnamespace
+    JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i') AND d.refobjsubid > 0
+    JOIN pg_class t ON t.oid = d.refobjid JOIN pg_namespace tn ON tn.oid = t.relnamespace
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+    WHERE s.relkind = 'S' AND sn.nspname = 'auth'
+  LOOP
+    EXECUTE format('SELECT max(%I)::bigint FROM %s', r.col, r.tbl) INTO top;
+    EXECUTE format('SELECT last_value FROM %s', r.seq) INTO now_at;
+    IF top > now_at THEN PERFORM setval(r.seq, top); END IF;
+  END LOOP;
 END $$;
 SQL
 cat > empty.sql <<'SQL'
@@ -109,8 +130,9 @@ cleanup() {
 }
 
 main() {
-  local dump=${1:-} url answer
-  [ -f "$dump" ] || fail "usage: ops/backup/restore-to-staging.sh <the downloaded .dump.age file>"
+  local dump=${1:-} ca=${2:-} url answer
+  [ -f "$dump" ] && [ -f "$ca" ] ||
+    fail "usage: ops/backup/restore-to-staging.sh <the downloaded .dump.age file> <Supabase's CA certificate .crt>"
   local tool
   for tool in age docker pbpaste pbcopy; do command -v "$tool" >/dev/null || fail "$tool isn't installed."; done
   docker info >/dev/null 2>&1 || fail "Docker isn't running: open Docker Desktop, then try again."
@@ -130,13 +152,16 @@ main() {
 
   trap cleanup EXIT
   WORK=$(mktemp -d)
+  cp "$ca" "$WORK/ca.crt"
   age --decrypt --identity <(pbpaste) --output "$WORK/nudge.dump" "$dump" 2>"$WORK/err" ||
     fail "Couldn't decrypt it (is the whole note copied?): $(cat "$WORK/err"). Nothing was changed."
   pbcopy </dev/null
   echo "Decrypted; the key is off the clipboard. Restoring into staging in one transaction..."
-  restore_dump "$WORK" "$url" || fail "The restore stopped (see above), so staging is unchanged."
+  # TLS with the certificate and host name checked against Supabase's CA, before the password is sent.
+  restore_dump "$WORK" "$url" -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/work/ca.crt ||
+    fail "The restore stopped (see above), so staging is unchanged."
   echo "RESTORE_OK: staging holds the backup's data; every table above matches the dump."
-  echo "Next: start staging again (RUNBOOK.md, \"Restore a backup\", step 6)."
+  echo "Next: start staging again (RUNBOOK.md, \"Restore a backup\", step 7)."
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi

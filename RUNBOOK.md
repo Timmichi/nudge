@@ -39,14 +39,17 @@ count against the backup's before it commits. The script only accepts staging's 
    Downloads. It's encrypted, so it's safe there.
 2. **Note the commit staging runs.** On GitHub: **github.com/Timmichi/nudge/deployments/staging**. Open the newest
    successful one and copy its commit's full ID (the copy icon on the commit page). Step 6 puts this same commit back.
-3. **Copy staging's database address.** In Railway: **nudge-staging → api → Variables → `DATABASE_URL`** → the eye icon,
+3. **Download Supabase's certificate**, so the script can check it's really talking to Supabase: in Supabase,
+   **Nudge Staging → Project Settings → Database → SSL Configuration → Download certificate**. It lands in Downloads
+   (as `prod-ca-2021.crt` or similar). It's public, not a secret.
+4. **Copy staging's database address.** In Railway: **nudge-staging → api → Variables → `DATABASE_URL`** → the eye icon,
    then copy it. It's the Supabase **session pooler** address (`…pooler.supabase.com:5432/postgres`).
-4. **Stop staging's server**, so nothing uses the database while it's replaced: in Railway, **nudge-staging → api →
-   Deployments**, the active deployment's **⋮** menu → **Remove**. Staging is offline until step 6 starts it again.
-5. **Run the restore** in Terminal (not inside Claude: it asks you questions):
+5. **Stop staging's server**, so nothing uses the database while it's replaced: in Railway, **nudge-staging → api →
+   Deployments**, the active deployment's **⋮** menu → **Remove**. Staging is offline until step 7 starts it again.
+6. **Run the restore** in Terminal (not inside Claude: it asks you questions):
    ```sh
    cd ~/Documents/github/nudge-main
-   ops/backup/restore-to-staging.sh ~/Downloads/<the file>.dump.age
+   ops/backup/restore-to-staging.sh ~/Downloads/<the file>.dump.age ~/Downloads/<the certificate>.crt
    ```
    - **"Staging's database address"**: paste it and press Enter. It isn't shown as you paste. Anything that isn't
      staging's Session pooler address is refused before anything happens, and it says why.
@@ -57,21 +60,22 @@ count against the backup's before it commits. The script only accepts staging's 
 
    It ends with one of:
    - `RESTORE_OK: …`, above it the restored tables with their row counts (each one matched the backup). Go on.
-   - `RESTORE_FAILED: …`, with the reason. Staging is unchanged: do step 6 anyway to start it again, and send me the
-     lines above it (they never contain a password or the key).
-6. **Start staging again** with the commit from step 2. It also applies any database changes newer than the backup:
+   - `RESTORE_FAILED: …`, with the reason. Staging is unchanged: do step 7 anyway to start it again, and send me the
+     lines above it (they never contain a password or the key). "certificate verify failed" means the certificate
+     from step 3 doesn't match: nothing was sent.
+7. **Start staging again** with the commit from step 2. It also applies any database changes newer than the backup:
    1. On GitHub, **Actions → Deploy staging → Run workflow**, paste the commit ID into the box, and click
       **Run workflow**.
    2. Wait for it to go green (a few minutes). Its step **Staging answers from outside, with this commit** ends with
       `https://api-production-e2b2c688.up.railway.app runs <commit>.`: staging's `/health/ready` answered 200 on the
       restored data, from outside. That's the proof this rehearsal is after.
-7. **Check the agent's database user** still can't change the migration history (the restore and step 6 recreate
+8. **Check the agent's database user** still can't change the migration history (the restore and step 7 recreate
    that table): in Supabase, open **Nudge Staging → SQL Editor**, paste all of `ops/staging/agent-role.sql`, and
    **Run**. In the result, `can_write_migration_history` must be **false**.
-8. **Sign back in on your phone.** Your staging account was replaced by the backup's accounts. Delete **Nudge Staging**,
+9. **Sign back in on your phone.** Your staging account was replaced by the backup's accounts. Delete **Nudge Staging**,
    reinstall it from TestFlight and sign in with Apple. (If the backup holds an account for your Apple ID, you get
    that one; otherwise a new one.)
-9. **Write it down**: add a line below (or tell me and I'll add it).
+10. **Write it down**: add a line below (or tell me and I'll add it).
 
 ### Rehearsals
 

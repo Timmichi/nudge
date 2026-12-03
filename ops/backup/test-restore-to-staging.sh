@@ -20,7 +20,7 @@ owner_password="owner-$RANDOM$RANDOM"
 work=$(mktemp -d)
 failures=0
 cleanup() {
-  docker rm -f "$pg" >/dev/null 2>&1 || true
+  docker rm -fv "$pg" >/dev/null 2>&1 || true # -v: and its data volume
   docker network rm "$net" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -47,6 +47,8 @@ check "a pooler login without staging's ref is refused" refused "postgresql://po
 check "staging's direct address is refused (Docker can't reach it)" refused "postgresql://postgres:pass@db.$ref.supabase.co:5432/postgres"
 check "another database on staging is refused" refused "postgresql://postgres.$ref:pass@$pooler/other"
 check "options after the address are refused" refused "postgresql://postgres.$ref:pass@$pooler/postgres?dbname=other"
+check "a list of hosts is refused" refused "postgresql://postgres.$ref:pass@evil.example,$pooler/postgres"
+check "an encoded host is refused" refused "postgresql://postgres.$ref:pass@evil.example%2Caws-1-us-west-1.pooler.supabase.com:5432/postgres"
 check "a local database is refused" refused "postgresql://postgres:pass@localhost:5432/postgres"
 check "something that isn't an address is refused" refused "staging"
 
@@ -69,7 +71,8 @@ SQL
 auth_tables='CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text UNIQUE NOT NULL);
 CREATE TABLE auth.identities (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES auth.users, provider text NOT NULL);
-CREATE TABLE auth.schema_migrations (version text PRIMARY KEY);'
+CREATE TABLE auth.schema_migrations (version text PRIMARY KEY);
+CREATE TABLE auth.refresh_tokens (id bigserial PRIMARY KEY, token text NOT NULL);'
 app_objects='CREATE TABLE public._prisma_migrations (id text PRIMARY KEY, migration_name text NOT NULL);
 CREATE TABLE public."Friend" (id text PRIMARY KEY, name text NOT NULL, kind public."Kind");
 CREATE VIEW public.friend_names AS SELECT name FROM public."Friend";
@@ -83,6 +86,7 @@ INSERT INTO auth.users VALUES ('11111111-1111-4111-8111-111111111111', 'tim@exam
                               ('22222222-2222-4222-8222-222222222222', 'ben@example.test');
 INSERT INTO auth.identities VALUES ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111', 'apple');
 INSERT INTO auth.schema_migrations VALUES ('20240101000000');
+INSERT INTO auth.refresh_tokens (token) VALUES ('a'), ('b'), ('c');
 CREATE TYPE public."Kind" AS ENUM ('call', 'text');
 $app_objects
 INSERT INTO public._prisma_migrations VALUES ('m1', '0001_baseline');
@@ -92,9 +96,9 @@ SQL
 docker exec -e PGPASSWORD="$password" "$pg" pg_dump -h 127.0.0.1 -U postgres -d production --format=custom --no-owner \
   --no-privileges --schema=public --schema=pgboss --schema=auth --exclude-table-data=auth.schema_migrations >"$work/nudge.dump"
 
-# make_staging <database>: the same Apple account under another id (an email clash), a test user, newer Auth
-# migrations (which must stay), the same objects plus a newer table and enum value, a waiting job, and the agent's
-# user set up as ops/staging/agent-role.sql does.
+# make_staging <database> <auth.refresh_tokens' sequence value>: the same Apple account under another id (an email
+# clash), a test user, newer Auth migrations (which must stay), the same objects plus a newer table and enum value, a
+# waiting job, and the agent's user set up as ops/staging/agent-role.sql does.
 make_staging() {
   sql "$1" <<SQL
 $auth_tables
@@ -102,8 +106,11 @@ ALTER SCHEMA auth OWNER TO supabase_auth_admin;
 ALTER TABLE auth.users OWNER TO supabase_auth_admin;
 ALTER TABLE auth.identities OWNER TO supabase_auth_admin;
 ALTER TABLE auth.schema_migrations OWNER TO supabase_auth_admin;
+ALTER TABLE auth.refresh_tokens OWNER TO supabase_auth_admin;
 GRANT USAGE ON SCHEMA auth TO app_owner;
 GRANT SELECT, INSERT, DELETE ON ALL TABLES IN SCHEMA auth TO app_owner;
+GRANT SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA auth TO app_owner;
+SELECT FROM setval('auth.refresh_tokens_id_seq', $2);
 INSERT INTO auth.users VALUES ('44444444-4444-4444-8444-444444444444', 'tim@example.test'),
                               ('55555555-5555-4555-8555-555555555555', 'test-user@example.test');
 INSERT INTO auth.identities VALUES ('66666666-6666-4666-8666-666666666666', '44444444-4444-4444-8444-444444444444', 'apple');
@@ -121,7 +128,7 @@ INSERT INTO pgboss.job VALUES ('j9', 'staging-only');
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public._prisma_migrations FROM nudge_agent;
 SQL
 }
-make_staging staging
+make_staging staging 1
 check "the restore succeeds" restore_dump "$work" "postgresql://app_owner:$owner_password@$pg:5432/staging" --network "$net"
 check "staging has exactly the dump's accounts" \
   is staging "SELECT string_agg(email, ',' ORDER BY email) FROM auth.users" "ben@example.test,tim@example.test"
@@ -139,15 +146,24 @@ check "the job queue is the dump's" is staging "SELECT string_agg(id, ',') FROM 
 check "the agent's user still can't write the migration history" \
   is staging "SELECT has_table_privilege('nudge_agent', 'public._prisma_migrations', 'INSERT')" f
 check "but can write app tables" is staging "SELECT has_table_privilege('nudge_agent', 'public.\"Friend\"', 'INSERT')" t
+check "auth's sequence moved up past the restored rows" \
+  is staging "INSERT INTO auth.refresh_tokens (token) VALUES ('new') RETURNING id" 4
 
 echo "# a restore that fails partway changes nothing"
-make_staging broken
-# A column the dump doesn't fill and that can't be null, so loading auth.users' rows fails partway through.
-sql broken <<<"ALTER TABLE auth.users ADD COLUMN extra text NOT NULL DEFAULT 'x'; ALTER TABLE auth.users ALTER COLUMN extra DROP DEFAULT;"
+make_staging broken 1000
+# A trigger that still runs during the load (ENABLE ALWAYS) adds a row for each account, so the load completes and
+# only the last check, the row counts, fails: after the point where the dump would have set auth's sequences.
+sql broken <<'SQL'
+CREATE FUNCTION auth.extra_identity() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN
+  INSERT INTO auth.identities VALUES (gen_random_uuid(), NEW.id, ''extra''); RETURN NEW; END';
+CREATE TRIGGER extra_identity AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION auth.extra_identity();
+ALTER TABLE auth.users ENABLE ALWAYS TRIGGER extra_identity;
+SQL
 check "the restore reports the failure" \
   fails restore_dump "$work" "postgresql://app_owner:$owner_password@$pg:5432/broken" --network "$net"
 check "staging's accounts are untouched" is broken "SELECT count(*) FROM auth.users" 2
 check "staging's newer table is still there" is broken "SELECT count(*) FROM public.\"Newer\"" 1
 check "staging's job queue is untouched" is broken "SELECT string_agg(id, ',') FROM pgboss.job" "j9"
+check "auth's sequence didn't move back" is broken "SELECT last_value FROM auth.refresh_tokens_id_seq" 1000
 
 [ "$failures" -eq 0 ] && echo "All restore checks passed." || { echo "$failures check(s) failed."; exit 1; }
