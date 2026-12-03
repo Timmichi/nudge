@@ -80,15 +80,15 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **21b. Every merge deploys that image to staging** (the `api` job). The Railway service settings are written in `RUNBOOK.md`.
   - Shows: staging runs that SHA's digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token. A manual run with an older SHA redeploys its image.
   - Waits on: S1, R1, G3.
-- [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step.
-  - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id. The upload refuses a build that contains the test sign-in (`test-sign-in-button`), after proving the search finds it in a `DEBUG`-forced optimised build; the PR check that built three extra copies for this is removed.
-  - Waits on: A1, A2, G2.
+- [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step (manual signing, plan.md "TestFlight").
+  - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id. The upload refuses a build that contains the test sign-in (`test-sign-in-button`), after proving the search finds it in a `DEBUG`-forced optimised build, or that lacks the Sign in with Apple entitlement; the PR check that built three extra copies for the test sign-in is removed.
+  - Waits on: A1, A2, A3, G2.
 - [ ] **23. Promote deploys the API to production** (`promote.yml`): the image staging ran for that SHA, by digest, never rebuilt. The production project ref goes into the hook.
   - Shows: the run waits for your approval, then production runs the same digest as staging (both in the run log) and `/health/ready` answers 200. The hook refuses a command naming the production ref.
   - Waits on: S2, R2, G2.
 - [ ] **24. Promote uploads the real app.**
-  - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production. Like task 22's upload, it refuses a build that contains the test sign-in, after the same proof the search works.
-  - Waits on: A1, A2, S2.
+  - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production. Like task 22's upload, it refuses a build that contains the test sign-in, after the same proof the search works, or that lacks the Sign in with Apple entitlement.
+  - Waits on: A1, A2, A3, S2.
 
 ## 7. Sentry and uptime
 
@@ -141,6 +141,7 @@ Type every secret into GitHub, Railway or the service's own page yourself. Never
 | G2 | GitHub: environments `staging` and `production`, with you as `production`'s required reviewer | 21 to 24 |
 | A1 | Apple: Sign in with Apple and push on the App IDs `so.trynudge.app` and `so.trynudge.app.staging`; the App Store Connect record "Nudge Staging"; an APNs key, stored for F10. (Done 2026-12-02. The old app was never uploaded, so it has no record; Nudge's record is made in task 24.) | 14, 22, 24 |
 | A2 | Apple: an App Store Connect API key (App Manager), into both GitHub environments | 22, 24 |
+| A3 | Apple: one Apple Distribution certificate (Xcode → Settings → Accounts → Manage Certificates → + → Apple Distribution, exported as a `.p12` with a password) and App Store provisioning profiles for `so.trynudge.app.staging` and `so.trynudge.app`. Into both GitHub environments: `DIST_CERT_P12` (base64) and `DIST_CERT_PASSWORD`; into `staging`: `PROFILE_STAGING`; into `production`: `PROFILE_PRODUCTION` (base64). Renewed yearly | 22, 24 |
 | S1 | Supabase staging project (free): Apple provider on, client ID = the staging bundle ID; asymmetric JWT keys on | 11, 14, 15, 21b |
 | S1b | Supabase staging only: Authentication → Sign In / Providers → "Allow anonymous sign-ins" on. Never in production. Also turn the Email provider off (on by default; Nudge signs in only with Apple, and an email account made with the public key would pass our API's token check). | 14b |
 | S2 | Supabase production project (Pro): the same, with the real bundle ID; "Allow anonymous sign-ins" stays off, and the Email provider is turned off | 23, 24, 28 |

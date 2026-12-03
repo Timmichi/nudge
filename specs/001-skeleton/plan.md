@@ -128,10 +128,14 @@ A pnpm workspace sits at the root (`pnpm-workspace.yaml`, `packageManager` pinne
 
 ## TestFlight
 
-- **Building and uploading.**
-  - `scripts/ios-archive.sh staging|production` runs `xcodebuild archive` with automatic signing, `-allowProvisioningUpdates` and the App Store Connect API key flags.
-  - Then it runs `xcodebuild -exportArchive` with an export options file whose destination is upload.
-- **The key.** It sits in each GitHub environment as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. CI writes it to a temp file and deletes it after.
+- **Signing (decided 2026-12-02: manual signing).** A CI runner starts empty, so automatic signing would create a new development certificate on every run, and cloud signing needs an Admin-role API key; an unsigned archive also loses the app's entitlements (Sign in with Apple) when exported. So CI signs manually with one Apple Distribution certificate and an App Store provisioning profile per app, kept as GitHub environment secrets. Nothing is created on Apple's side per run, and the API key stays App Manager.
+- **Building and uploading.** `scripts/ios-archive.sh staging|production`:
+  - imports the certificate into a temporary keychain created and deleted in the job, and installs the environment's profile;
+  - first builds the same configuration with `DEBUG` forced on (`NUDGE_EXTRA_CONDITIONS=DEBUG`) and checks that the test sign-in's identifier (`test-sign-in-button`) is found in it, so the search below is proven on an optimised device build;
+  - runs `xcodebuild archive` with `CODE_SIGN_STYLE=Manual`, the "Apple Distribution" identity and the profile, and the build number;
+  - refuses to upload if the archived app contains `test-sign-in-button`, or if the signed app lacks the Sign in with Apple entitlement (`com.apple.developer.applesignin`);
+  - runs `xcodebuild -exportArchive` with method `app-store-connect`, destination `upload`, manual signing and `manageAppVersionAndBuildNumber` off, authenticated with the App Store Connect API key.
+- **The secrets.** In each GitHub environment: the API key as `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`; the certificate as `DIST_CERT_P12` (the `.p12`, base64) and `DIST_CERT_PASSWORD`; and that environment's profile, `PROFILE_STAGING` (`so.trynudge.app.staging`) or `PROFILE_PRODUCTION` (`so.trynudge.app`), base64. CI writes each to a temp file and deletes it after. The certificate and profiles expire after a year and are renewed then (setup step A3).
 - **Build numbers** are set by CI as `CURRENT_PROJECT_VERSION`. Nudge Staging has a new record, so its builds count from the workflow's run number. Nudge gets a new App Store Connect record on `so.trynudge.app` in task 24: the old app was only ever installed from Xcode, never uploaded, so it has no record and no builds to stay above. Nudge starts at marketing version `1.0.0`, and its builds also count from the run number.
 - **The CI image.** The repo is public, so CI uses GitHub's hosted macOS runners, which are free here. Task 18 checks the image has Xcode 27 before anything relies on it. If it doesn't, I'll stop and ask you.
 
