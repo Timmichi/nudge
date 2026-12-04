@@ -71,7 +71,7 @@ erDiagram
 ## Later (v1.1 and on), shown so v1 leaves room
 
 - **Link** (your friend entry ↔ their account) and **invite** (F13).
-- **Who is in a bubble** (`bubble_person`), for shared promises For and With (F15), and **groups** up to six (F16).
+- **Who is in a bubble** (`bubble_person`), for shared promises For and With (F15), and **groups** up to six (F16); its columns, `bubble_message` and `reschedule_request` are listed in the spec's section 6 (v1.1 line).
 
 ## Which feature adds what
 
