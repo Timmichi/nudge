@@ -24,7 +24,7 @@ public struct SettingsRow: View {
     }
 
     public var body: some View {
-        Button(action: action) {
+        Button(role: style == .danger ? .destructive : nil, action: action) {
             HStack {
                 Text(title).font(NudgeFont.body(16, .medium, relativeTo: .body)).foregroundStyle(tint)
                 Spacer()
@@ -36,9 +36,10 @@ public struct SettingsRow: View {
             }
             .frame(minHeight: 54)
             .contentShape(Rectangle())
-            .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
         }
         .buttonStyle(.plain)
+        // On the button, not its label, so the line doesn't dim with the words when pressed.
+        .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
     }
 
     private var tint: Color {

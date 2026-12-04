@@ -11,7 +11,7 @@ public struct TokensGallery: View {
         ("inkSoft", NudgeColor.inkSoft), ("quiet", NudgeColor.quiet), ("line", NudgeColor.line),
         ("maroon", NudgeColor.maroon), ("blue", NudgeColor.blue), ("blueText", NudgeColor.blueText),
         ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral), ("night", NudgeColor.night),
-        ("danger", NudgeColor.danger),
+        ("danger", NudgeColor.danger), ("dangerFill", NudgeColor.dangerFill),
     ]
 
     public var body: some View {
