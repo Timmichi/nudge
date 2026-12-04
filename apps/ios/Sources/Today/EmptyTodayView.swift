@@ -1,10 +1,12 @@
+import Combine
 import NudgeUI
 import SwiftUI
 
 /// Today with nothing on it yet (the empty Today in the final designs): no friends, so nothing to do. Adding a friend
 /// comes with F2.
 struct EmptyTodayView: View {
-    var now = Date()
+    /// Today's date; moves on at midnight while the app stays open.
+    @State private var now = Date()
     @State private var tab = TabBar.Tab.today
 
     var body: some View {
@@ -34,6 +36,9 @@ struct EmptyTodayView: View {
             .padding(.horizontal, NudgeSpace.m)
         }
         .background(NudgeColor.sky.ignoresSafeArea())
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
+            _ in now = Date()
+        }
     }
 
     /// The next three days, with no one on them yet.

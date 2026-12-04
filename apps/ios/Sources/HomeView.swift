@@ -92,10 +92,12 @@ enum AccountSync {
             case .unauthorized:
                 log.error("PUT /v1/me answered 401")
                 return .unauthorized
-            case .badRequest:
-                // The phone sent a time zone name the server doesn't know: a bug to fix, so it goes to Sentry.
-                log.error("PUT /v1/me refused the time zone \(timeZone, privacy: .public)")
-                SentrySDK.capture(message: "PUT /v1/me refused the time zone \(timeZone)")
+            case .badRequest(let response):
+                // The zone itself stays on the phone (a private log field): it hints at where you are.
+                log.error("PUT /v1/me answered 400 for the time zone \(timeZone, privacy: .private)")
+                guard (try? response.body.json.error) == .bad_time_zone else { return .failed }
+                // A name the server doesn't know: our bug, so it goes to Sentry, without the name.
+                SentrySDK.capture(message: "PUT /v1/me refused the phone's time zone")
                 return .timeZoneRefused
             case .undocumented(let statusCode, _):
                 log.error("PUT /v1/me answered \(statusCode, privacy: .public)")

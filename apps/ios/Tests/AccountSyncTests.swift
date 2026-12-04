@@ -37,6 +37,11 @@ struct AccountSyncTests {
             await send(StubTransport(status: .badRequest, json: #"{"error":"bad_time_zone"}"#)) == .timeZoneRefused)
     }
 
+    // Break: calling any 400 a refused time zone blames the zone for a malformed request.
+    @Test func failsOnAnyOther400() async {
+        #expect(await send(StubTransport(status: .badRequest, json: #"{"error":"bad_request"}"#)) == .failed)
+    }
+
     // Break: treating a server error as success shows Today before the account exists.
     @Test func failsOnAnyOtherAnswer() async {
         #expect(await send(StubTransport(status: .internalServerError, json: #"{"error":"x"}"#)) == .failed)
