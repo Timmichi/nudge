@@ -222,16 +222,18 @@ final class SessionStore {
                 errorMessage = "Couldn't sign in. Try again."
             }
         }
-
-        /// Builds run from Xcode only: back to the sign-in screen (watch() sees the sign-out), for a real session
-        /// that the Mac's server can't be sent over http.
-        func signOut() async {
-            do {
-                // This device only: the SDK's default (.global) would also sign the account out on other phones.
-                try await auth.signOut(scope: .local)
-            } catch {
-                log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
-            }
-        }
     }
 #endif
+
+extension SessionStore {
+    /// Back to the sign-in screen, on this phone only (Settings, and after deleting the account). watch() sees the
+    /// sign-out. The SDK forgets the saved session before it tells Supabase, so this works offline too.
+    func signOut() async {
+        do {
+            // This device only: the SDK's default (.global) would also sign the account out on other phones.
+            try await auth.signOut(scope: .local)
+        } catch {
+            log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+}

@@ -26,6 +26,34 @@ final class SignInJourneyTests: XCTestCase {
         attachScreenshot(named: "2-empty-today")
     }
 
+    // plan.md, "UI test": test sign-in → empty Today → Settings → Delete account → the sign-in screen.
+    @MainActor
+    func testDeletingTheAccountGoesBackToSignIn() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+
+        let testSignIn = app.buttons["test-sign-in-button"]
+        XCTAssertTrue(testSignIn.waitForExistence(timeout: 10), "The Debug build should show the test sign-in")
+        testSignIn.tap()
+        XCTAssertTrue(
+            app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
+            "Signing in should land on the empty Today")
+
+        app.buttons["Settings"].tap()
+        let deleteRow = app.buttons["Delete account"].firstMatch
+        XCTAssertTrue(deleteRow.waitForExistence(timeout: 5), "Settings should show Delete account")
+        deleteRow.tap()
+        // DeleteAccountSheet.confirmButtonID.
+        let confirm = app.buttons["delete-account-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "The delete sheet should open")
+        attachScreenshot(named: "3-delete-sheet")
+        confirm.tap()
+
+        XCTAssertTrue(testSignIn.waitForExistence(timeout: 20), "Deleting the account should go back to sign-in")
+        attachScreenshot(named: "4-signed-out")
+    }
+
     @MainActor
     private func attachScreenshot(named name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
