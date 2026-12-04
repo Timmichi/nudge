@@ -11,6 +11,8 @@ public struct ComponentsGallery: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 Text("Components").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                Text("Bubble").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                bubbles
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
@@ -38,6 +40,40 @@ public struct ComponentsGallery: View {
                     NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}
                 }
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
+            }
+        }
+    }
+}
+
+extension ComponentsGallery {
+    /// Each kind of bubble at the sizes Today uses, and one with no face.
+    fileprivate var bubbles: some View {
+        let sample: [(Bubble, CGFloat)] = [
+            (
+                Bubble(
+                    id: "p", kind: .promise, eyebrow: "Promise", title: "Basketball with Sam", stars: 40,
+                    face: SampleFace.named("sam")), 168
+            ),
+            (
+                Bubble(
+                    id: "j", kind: .justInTime, eyebrow: "Nudge · offer day", title: "Ask Priya how the offer went",
+                    stars: 5, face: SampleFace.named("priya")), 124
+            ),
+            (
+                Bubble(
+                    id: "r", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
+                    subline: "This, or any catch-up by Fri", stars: 5, face: SampleFace.named("leo")), 136
+            ),
+            (
+                Bubble(
+                    id: "b", kind: .birthday, eyebrow: "Birthday · today", title: "Wish Mom a happy birthday",
+                    stars: 5, face: SampleFace.named("mom")), 136
+            ),
+            (Bubble(id: "g", kind: .justInTime, eyebrow: "Nudge", title: "Text Ben", stars: 5, face: nil), 124),
+        ]
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: NudgeSpace.l)], spacing: 40) {
+            ForEach(sample, id: \.0.id) { bubble, diameter in
+                BubbleView(bubble, diameter: diameter).frame(width: 180, height: 190)
             }
         }
     }
