@@ -12,6 +12,13 @@ struct NudgeApp: App {
     }
 
     init() {
+        #if DEBUG
+            // The galleries only look at NudgeUI: no session, no Sentry (spec Q28).
+            if CommandLine.arguments.contains("-gallery") {
+                _session = State(initialValue: nil)
+                return
+            }
+        #endif
         // Sentry starts before anything else is built, so a crash while setting up the session is reported too.
         // Never while unit tests run.
         if !Self.isRunningTests {

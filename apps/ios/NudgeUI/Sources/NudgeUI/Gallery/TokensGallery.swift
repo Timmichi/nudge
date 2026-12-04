@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Every token on one page, for review and for the debug-build gallery (spec Q28).
+/// The colours, type and glass on one page, for review and for the debug-build gallery (spec Q28). Spacing, radii and
+/// motion are numbers in code (Tokens/Layout.swift); the components show them in use.
 public struct TokensGallery: View {
     public init() {}
 
     private let colors: [(String, Color)] = [
-        ("background", NudgeColor.background), ("paper", NudgeColor.paper), ("ink", NudgeColor.ink),
+        ("background", NudgeColor.background), ("backgroundDeep", NudgeColor.backgroundDeep),
+        ("paper", NudgeColor.paper), ("ink", NudgeColor.ink),
         ("inkSoft", NudgeColor.inkSoft), ("quiet", NudgeColor.quiet), ("line", NudgeColor.line),
         ("maroon", NudgeColor.maroon), ("blue", NudgeColor.blue), ("blueText", NudgeColor.blueText),
         ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral),
@@ -23,11 +25,11 @@ public struct TokensGallery: View {
                             .nudgeGlass(.bubble, in: Circle())
                         VStack(spacing: NudgeSpace.m) {
                             Text("41").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
-                                .padding(.horizontal, NudgeSpace.m).frame(height: 42)
+                                .padding(.horizontal, NudgeSpace.m).frame(minHeight: 42)
                                 .nudgeGlass(.chip, in: Capsule())
                             Text("Sheet").font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
-                                .frame(width: 140, height: 70)
-                                .nudgeGlass(.sheet, in: RoundedRectangle(cornerRadius: 28))
+                                .frame(minWidth: 140, minHeight: 70)
+                                .nudgeGlass(.sheet, in: RoundedRectangle(cornerRadius: NudgeRadius.sheet))
                         }
                     }
                 }
@@ -56,6 +58,7 @@ public struct TokensGallery: View {
                         Text("Pick up Sam's jersey · Gym at 6 PM").font(NudgeFont.caption).foregroundStyle(
                             NudgeColor.inkSoft)
                         Text("Already showed up").font(NudgeFont.button)
+                        Text("Friends").font(NudgeFont.tab)
                     }
                     .foregroundStyle(NudgeColor.ink)
                 }
