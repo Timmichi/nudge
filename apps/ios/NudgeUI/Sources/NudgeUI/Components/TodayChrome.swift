@@ -5,24 +5,39 @@ public struct TodayHeader: View {
     let date: String
     let streak: Int
     let stars: Int
+    let onTitle: () -> Void
+    let onSettings: () -> Void
 
-    public init(date: String, streak: Int, stars: Int) {
+    /// - Parameters:
+    ///   - onTitle: tapping "Today" (opens Coming up).
+    ///   - onSettings: tapping the gear.
+    public init(
+        date: String, streak: Int, stars: Int, onTitle: @escaping () -> Void = {},
+        onSettings: @escaping () -> Void = {}
+    ) {
         self.date = date
         self.streak = streak
         self.stars = stars
+        self.onTitle = onTitle
+        self.onSettings = onSettings
     }
 
     public var body: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(date).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
-                Text("Today").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                Button(action: onTitle) {
+                    Text("Today").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: NudgeSpace.s)
             HStack(spacing: NudgeSpace.s) {
-                Chip(systemImage: "flame.fill", tint: NudgeColor.coral, text: "\(streak)")
-                Chip(systemImage: "star.fill", tint: NudgeColor.gold, text: "\(stars)")
-                Chip(systemImage: "gearshape")
+                Chip(
+                    systemImage: "flame.fill", tint: NudgeColor.coral, text: "\(streak)", label: "\(streak) day streak")
+                Chip(systemImage: "star.fill", tint: NudgeColor.gold, text: "\(stars)", label: "\(stars) stars")
+                Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
             }
         }
         .padding(.horizontal, NudgeSpace.page)
@@ -41,7 +56,8 @@ public struct StripDay: Identifiable, Sendable {
     }
 }
 
-/// The day strip (approved 2026-11-28): today as a wide dark card with its faces and done / total, then the next days.
+/// The day strip (approved 2026-11-28): today as a wide dark card with its faces and done / total ("Nothing today"
+/// when empty), then the next days.
 public struct DayStrip: View {
     let todayFaces: [StripFace]
     let done: Int
@@ -65,11 +81,19 @@ public struct DayStrip: View {
                         Text("\(done) / \(total)").font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
                             .foregroundStyle(NudgeColor.gold)
                     }
-                    FaceStack(todayFaces, size: 26)
+                    if todayFaces.isEmpty {
+                        Text("Nothing today").font(NudgeFont.caption).foregroundStyle(.white.opacity(0.75))
+                    } else {
+                        FaceStack(todayFaces, size: 26)
+                    }
                 }
                 .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
-                .frame(width: 184)
-                .background(Color(light: 0x1C2742, dark: 0x26324F), in: RoundedRectangle(cornerRadius: 22))
+                .frame(minWidth: 184)
+                .background(NudgeColor.night, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(
+                    todayFaces.isEmpty
+                        ? "Today, nothing today" : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))")
                 ForEach(days) { day in
                     VStack(spacing: 6) {
                         Text(day.name).font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
@@ -78,58 +102,90 @@ public struct DayStrip: View {
                     }
                     .frame(minWidth: 62, minHeight: 64)
                     .padding(.horizontal, 4)
-                    .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: 22))
+                    .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(day.name), \(Self.friends(day.faces.count))")
                 }
             }
             .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
         }
+        // The glass shadows reach past the strip; don't cut them off.
+        .scrollClipDisabled()
+    }
+
+    private static func friends(_ count: Int) -> String {
+        count == 1 ? "1 friend" : "\(count) friends"
     }
 }
 
-/// The reminders tray, folded: the count and what's in it.
+/// The reminders tray, folded: the count and what's in it. Tapping it opens the tray.
 public struct ReminderTray: View {
     let title: String
     let detail: String
+    let onOpen: () -> Void
 
-    public init(title: String, detail: String) {
+    public init(title: String, detail: String, onOpen: @escaping () -> Void = {}) {
         self.title = title
         self.detail = detail
+        self.onOpen = onOpen
     }
 
     public var body: some View {
-        HStack(spacing: NudgeSpace.m) {
-            Image(systemName: "bell").font(NudgeFont.label).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(NudgeFont.label)
-                Text(detail).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+        Button(action: onOpen) {
+            HStack(spacing: NudgeSpace.m) {
+                Image(systemName: "bell").font(NudgeFont.label).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(NudgeFont.label)
+                    Text(detail).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.up").font(NudgeFont.caption).accessibilityHidden(true)
             }
-            Spacer()
-            Image(systemName: "chevron.up").font(NudgeFont.caption).accessibilityHidden(true)
+            .foregroundStyle(NudgeColor.ink)
+            .padding(.horizontal, NudgeSpace.l).frame(minHeight: 54)
+            .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeSpace.xxl))
         }
-        .foregroundStyle(NudgeColor.ink)
-        .padding(.horizontal, NudgeSpace.l).frame(minHeight: 54)
-        .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: 24))
+        .buttonStyle(.plain)
     }
 }
 
 /// The action bar: + and "Tell Nudge anything…" with the mic.
 public struct ActionBar: View {
-    public init() {}
+    let onAdd: () -> Void
+    let onTell: () -> Void
+    let onSpeak: () -> Void
+
+    public init(
+        onAdd: @escaping () -> Void = {}, onTell: @escaping () -> Void = {}, onSpeak: @escaping () -> Void = {}
+    ) {
+        self.onAdd = onAdd
+        self.onTell = onTell
+        self.onSpeak = onSpeak
+    }
 
     public var body: some View {
         HStack(spacing: NudgeSpace.s) {
-            Image(systemName: "plus").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
-                .frame(width: 52, height: 52).nudgeGlass(.chip, in: Circle())
-                .accessibilityLabel("Add")
-            HStack {
-                Text("Tell Nudge anything…").font(NudgeFont.body(16, .regular, relativeTo: .body))
-                    .foregroundStyle(NudgeColor.inkSoft)
-                Spacer()
-                Image(systemName: "mic.fill").foregroundStyle(NudgeColor.maroon)
-                    .frame(width: 38, height: 38).background(NudgeColor.maroon.opacity(0.12), in: Circle())
-                    .accessibilityLabel("Speak")
+            Button(action: onAdd) {
+                Image(systemName: "plus").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
+                    .frame(width: 52, height: 52).nudgeGlass(.chip, in: Circle())
             }
-            .padding(.leading, NudgeSpace.l).padding(.trailing, 7).frame(minHeight: 52)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add")
+            HStack {
+                Button(action: onTell) {
+                    Text("Tell Nudge anything…").font(NudgeFont.body(16, .regular, relativeTo: .body))
+                        .foregroundStyle(NudgeColor.inkSoft)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                Button(action: onSpeak) {
+                    Image(systemName: "mic.fill").foregroundStyle(NudgeColor.maroon)
+                        .frame(width: 44, height: 44).background(NudgeColor.maroon.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Speak")
+            }
+            .padding(.leading, NudgeSpace.l).padding(.trailing, 4).frame(minHeight: 52)
             .nudgeGlass(.chip, in: Capsule())
         }
     }
@@ -164,16 +220,47 @@ public struct TabBar: View {
                     selection = tab
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: tab.systemImage).font(.system(size: 20, weight: .medium))
+                        Image(systemName: tab.systemImage).font(.system(.title3, weight: .medium))
                         Text(tab.rawValue).font(NudgeFont.tab).fontWeight(selection == tab ? .heavy : .semibold)
                     }
                     .foregroundStyle(selection == tab ? NudgeColor.maroon : NudgeColor.ink)
                     .frame(maxWidth: .infinity, minHeight: 58)
                 }
+                .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == tab ? .isSelected : [])
             }
         }
         .padding(.horizontal, NudgeSpace.s)
         .nudgeGlass(.chip, in: Capsule())
     }
+}
+
+#Preview("Header") {
+    TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.vertical).background(NudgeColor.sky)
+}
+
+#Preview("Day strip, with faces and empty") {
+    let face = { (name: String) in StripFace(SampleFace.named(name)) }
+    VStack {
+        DayStrip(
+            todayFaces: [StripFace(SampleFace.named("sam"), count: 2), face("noah"), face("priya")], done: 1, total: 4,
+            days: [StripDay(id: "wed", name: "Wed", faces: [face("leo")])])
+        DayStrip(todayFaces: [], done: 0, total: 0, days: [StripDay(id: "wed", name: "Wed", faces: [])])
+    }
+    .background(NudgeColor.sky)
+}
+
+#Preview("Tray and action bar") {
+    VStack {
+        ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
+        ActionBar()
+    }
+    .padding().background(NudgeColor.sky)
+}
+
+#Preview("Tab bar, each tab") {
+    VStack {
+        ForEach(TabBar.Tab.allCases, id: \.self) { tab in TabBar(selection: .constant(tab)) }
+    }
+    .padding().background(NudgeColor.sky)
 }
