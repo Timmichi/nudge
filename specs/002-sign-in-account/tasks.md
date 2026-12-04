@@ -3,7 +3,7 @@
 Status: DRAFT for the founder's review (2026-12-03). One visible behaviour per task, one small PR each. **F** marks a
 step only the founder can do.
 
-- [ ] **1. Squawk in CI.** Shows: a throwaway migration adding a required column without a default fails the check.
+- [x] **1. Squawk in CI.** Shows: a throwaway migration adding a required column without a default fails the check.
 - [ ] **2. Your account and its time zone:** the `users` table, `PUT` and `GET /v1/me`, the two-account test support.
   Shows: tests for first sign-in, a time zone change, a bad name (400), `GET` before `PUT` (404), B leaving A alone.
 - [ ] **3. Only Apple sign-ins** (and test users on the Mac). Shows: tests for each kind of sign-in.
