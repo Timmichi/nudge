@@ -1,3 +1,4 @@
+import NudgeUI
 import SwiftUI
 
 @main
@@ -21,11 +22,24 @@ struct NudgeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session)
-                #if NUDGE_TEST_ERROR_BUTTON
-                    .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
-                #endif
+            #if DEBUG
+                // Xcode builds launched with -gallery show NudgeUI's gallery instead of the app (spec Q28).
+                if CommandLine.arguments.contains("-gallery") {
+                    TokensGallery()
+                } else {
+                    app
+                }
+            #else
+                app
+            #endif
         }
+    }
+
+    private var app: some View {
+        RootView(session: session)
+            #if NUDGE_TEST_ERROR_BUTTON
+                .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
+            #endif
     }
 }
 
