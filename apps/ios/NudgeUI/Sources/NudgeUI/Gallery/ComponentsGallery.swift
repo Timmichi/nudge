@@ -46,7 +46,7 @@ public struct ComponentsGallery: View {
 }
 
 extension ComponentsGallery {
-    /// Each kind of bubble at the sizes Today uses, and the ghost face.
+    /// Each kind of bubble at the sizes Today uses, and one with no face.
     fileprivate var bubbles: some View {
         let sample: [(Bubble, CGFloat)] = [
             (
