@@ -4,7 +4,6 @@ import SwiftUI
 /// Today with nothing on it yet (frame `UpNext/empty`): no friends, so nothing to do. Adding a friend comes with F2.
 struct EmptyTodayView: View {
     var now = Date()
-    var openSettings: () -> Void = {}
     @State private var tab = TabBar.Tab.today
 
     var body: some View {
