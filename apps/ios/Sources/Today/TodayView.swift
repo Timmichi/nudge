@@ -1,0 +1,118 @@
+import NudgeUI
+import SwiftUI
+
+/// Today (spec F3): the header, the day strip, the bubbles scattered across the board, the reminders tray, the action
+/// bar and the tabs. Bubbles are placed in order of what it costs to leave them (`TodayOrder`): the first gets the
+/// biggest spot top left, the last peeks in off the right edge, and more than five shows "N more".
+struct TodayView: View {
+    struct Entry: Identifiable {
+        let item: TodayItem
+        let bubble: Bubble
+        var id: String { item.id }
+    }
+
+    let date: String
+    let entries: [Entry]
+    let streak: Int
+    let stars: Int
+    let days: [StripDay]
+    @State private var tab = TabBar.Tab.today
+
+    /// The board's spots, most prominent first: x, y and diameter on a 402 pt wide board (the final screens'
+    /// scattered layout; the last one peeks off the right edge).
+    private static let spots: [(x: CGFloat, y: CGFloat, d: CGFloat)] = [
+        (24, 20, 168), (192, 186, 152), (12, 240, 136), (232, 8, 124), (312, 352, 126),
+    ]
+
+    var body: some View {
+        let ordered = TodayOrder.sorted(entries.map(\.item)).compactMap { item in entries.first { $0.id == item.id } }
+        let shown = Array(ordered.prefix(Self.spots.count))
+        VStack(spacing: 0) {
+            TodayHeader(date: date, streak: streak, stars: stars).padding(.top, NudgeSpace.s)
+            DayStrip(todayFaces: ordered.map(\.bubble.face), done: 0, total: ordered.count, days: days)
+            GeometryReader { geo in
+                let scale = geo.size.width / 402
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
+                        let spot = Self.spots[index]
+                        BubbleView(entry.bubble, diameter: spot.d * scale)
+                            .offset(x: spot.x * scale, y: spot.y * scale)
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .overlay(alignment: .bottom) {
+                    if ordered.count > shown.count {
+                        Text("\(ordered.count - shown.count) more ›").font(NudgeFont.label)
+                            .foregroundStyle(NudgeColor.ink)
+                            .padding(.horizontal, NudgeSpace.m).padding(.vertical, 6)
+                            .nudgeGlass(.chip, in: Capsule())
+                    }
+                }
+            }
+            .clipped()
+            VStack(spacing: NudgeSpace.s) {
+                ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
+                ActionBar()
+                TabBar(selection: $tab)
+            }
+            .padding(.horizontal, NudgeSpace.m)
+        }
+        .background(NudgeColor.sky.ignoresSafeArea())
+    }
+}
+
+#if DEBUG
+    /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
+    extension TodayView {
+        static var sample: TodayView {
+            let face = SampleFace.named
+            let now = Date()
+            func entry(_ id: String, _ kind: TodayItem.Kind, _ bubble: Bubble, hour: Int? = nil) -> Entry {
+                let time = hour.flatMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: now) }
+                return Entry(item: TodayItem(id: id, kind: kind, time: time, waitingSince: now), bubble: bubble)
+            }
+            return TodayView(
+                date: "Tue, Nov 24",
+                entries: [
+                    entry(
+                        "offer", .nudgeIdea,
+                        Bubble(
+                            id: "offer", kind: .justInTime, eyebrow: "Nudge · offer day",
+                            title: "Ask Priya how the offer went", stars: 5, face: face("priya"))),
+                    entry(
+                        "job", .rhythmDue,
+                        Bubble(
+                            id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask Leo about his new job",
+                            subline: "This, or any catch-up by Fri", stars: 5, face: face("leo"))),
+                    entry(
+                        "basketball", .promise,
+                        Bubble(
+                            id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball with Sam",
+                            stars: 40, face: face("sam")), hour: 18),
+                    entry(
+                        "birthday", .fromSomeone,
+                        Bubble(
+                            id: "birthday", kind: .birthday, eyebrow: "Birthday · today",
+                            title: "Wish Mom a happy birthday", stars: 5, face: face("mom"))),
+                    entry(
+                        "soup", .promise,
+                        Bubble(
+                            id: "soup", kind: .promise, eyebrow: "Promise", title: "Bring Noah some soup", stars: 40,
+                            face: face("noah"))),
+                    entry(
+                        "photos", .nudgeIdea,
+                        Bubble(
+                            id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send Sam the game photos",
+                            stars: 5, face: face("sam"))),
+                ],
+                streak: 41, stars: 45,
+                days: [
+                    StripDay(id: "wed", name: "Wed", faces: [face("sam")]),
+                    StripDay(id: "thu", name: "Thu", faces: [face("priya"), face("mom")]),
+                    StripDay(id: "fri", name: "Fri", faces: [face("noah"), face("leo"), face("sam")]),
+                ])
+        }
+    }
+
+    #Preview("Today, sample") { TodayView.sample }
+#endif
