@@ -153,11 +153,14 @@ Part 2, where each Promote has its own build.
 
 ### Part 2: production (about 1 hour, mostly waiting)
 
-Check **github.com/Timmichi/nudge/deployments/production** first. If it shows an earlier successful release than the
-current one (from #58 on), skip A: in B use that earlier release's commit and its TestFlight build, and in C go forward
-to the current one. If production has only had `fc14cca` (the merge of #59, app build **1.1**), there's nothing to go
-back to yet: move forward to what staging runs (A), back to `fc14cca` (B), and forward again (C). The expand-then-contract
-rule (plan.md) keeps the earlier release safe on today's database.
+Check **github.com/Timmichi/nudge/deployments/production** first, and note what production runs now (CURRENT): its
+commit, and the app build its Promote run uploaded (job **app**).
+- **If there's an earlier successful release** (from #58 on), use the one **just before** CURRENT (PREVIOUS); the
+  expand-then-contract rule (plan.md) only promises one release back. Skip A. In B, use PREVIOUS's commit and its
+  TestFlight build. In C, paste CURRENT's commit (not an empty box) and install CURRENT's build.
+- **If production has only had `fc14cca`** (the merge of #59, app build **1.1**), first check staging's `/health`
+  isn't `fc14cca` too (if it is, put staging on a newer merge with Part 1 step 3), so the versions really change. Then
+  move forward to what staging runs (A), back to `fc14cca` (B), and forward again (C) as written.
 
 **A. Forward to staging's version, with its app (about 40 minutes, mostly waiting).**
 1. Open **github.com/Timmichi/nudge/actions/workflows/promote.yml** → **Run workflow**. Leave the commit box empty
