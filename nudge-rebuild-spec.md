@@ -61,7 +61,7 @@ Everything outside that loop is scope that has to earn its place.
 | Streak | Days you showed up for someone, kept going as long as you never miss two days in a row. A day with every bubble on Today answered and nothing broken is cleared: it adds one if you did something for someone, and leaves the streak as it is if you didn't. An uncleared day is a missed day (a strike). |
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Day strip | The row of days under the title on Today: today as a wide card with its faces and "done / total", the next days as pills with who is on them (Q24). |
-| Coming up | The page for everything after today, opened by tapping the title on Today: two tabs (Promises, Reminders), each with repeating on top, the next 2 weeks by day, then one line per month. |
+| Coming up | A tab of its own (Today · Coming up · Friends · Notes) for everything after today: plans on top (later), then one list by day mixing promises and reminders, then one line per month. |
 | Reminder | Something to remember, for a plan or just for you. No stars, no streak. Lives in the reminders tray, never a bubble. |
 | Ping | One notification a reminder sends. A reminder has one title and any number of pings (Q33). |
 | Skip | Answering a nudge with no, for good and at no cost; also the no on a "Still want to…?" sheet. Not today is only for rhythm nudges, which come back. |
@@ -129,26 +129,35 @@ Choosing phone or FaceTime on a call, how a gift gets there, more special events
 - **Monthly cap:** a ceiling on calls for the whole app (20,000 today). At the cap, AI features switch off for everyone and the rest of the app keeps working. This is the worst-case bill, chosen in advance.
 - **Every call is logged** with its purpose and cost, so the caps are set from real numbers.
 
-## 6. Data model for v1 (13 tables, down from 41)
+## 6. Data model for v1 (15 tables, down from 41)
 
 | Table | Holds |
 |---|---|
 | `user` | Account, time zone, chosen look, celebration choice. |
-| `friend` | Owner, name, closeness layer (`inner`, `close`, `good`, `in_touch`; F2), rhythm in days (empty means None), last caught up date, contact photo (optional) and which to show (photo or initials), pips (1 to 5, current), optional contact handle, birthday (month and day, optional year), birthday nudges on or off (on by default), nudges a day (1, 2, 3 or any; 1 by default; F5), nudges paused. |
-| `bubble` | Owner, friend, kind (`nudge` or `promise`), nudge type (`rhythm`, `just_in_time` or `birthday`; `yours` retired with Q26), text, details, counts as (`text`, `call`, `think_of_them`, `play`, `give`, `help`, `meet_up`), day (required for a promise, optional for a nudge), time (optional), place (optional, Help and Meet up only, F4), first day (a promise's day as first set; moving it never changes this, F4), state (`open`, `done`, `skipped`, `missed`, `friend_cancelled`, `expired`: a nudge nobody answered, gone when the check-in closed), done on (the local date it happened, which can differ from its day: done early, or Did it another day, F4), source, regular it came from. |
+| `friend` | Owner, name, closeness layer (`inner`, `close`, `good`, `in_touch`; F2), rhythm in days (empty means None), last caught up date (a cached copy, like pips below), contact photo (optional) and which to show (photo or initials), pips (1 to 5, current), optional contact handle, birthday (month and day, optional year), birthday nudges on or off (on by default), nudges a day (1, 2, 3 or any; 1 by default; F5), nudges paused. |
+| `bubble` | Owner, friend, kind (`nudge` or `promise`), nudge type (`rhythm`, `just_in_time` or `birthday`; `yours` retired with Q26), text, details, counts as (`text`, `call`, `think_of_them`, `play`, `give`, `help`, `meet_up`), day (required for a promise, optional for a nudge), time (optional), place (optional, Help and Meet up only, F4), first day (a promise's day as first set; moving it never changes this, F4), plan state (`on`, `kept`, `called_off`, `expired`), made by (only a record of who made it; empty once they delete their account), source, regular it came from. Each person's own answer lives on their `bubble_person` row, not here. |
+| `bubble_person` | Bubble, person (a user), state (`open`, `done`, `skipped`, `missed`, `friend_cancelled`, `expired`: a nudge nobody answered, gone when the check-in closed), done on (the local date it happened, which can differ from its day: done early, or Did it another day, F4), last read item number. One row per person per bubble (unique); in v1 every bubble has exactly one, its owner's. Who can see or change a bubble = whoever has a row on it. |
 | `regular` | Owner, friend, text, counts as, pattern (weekly on a weekday, every N weeks, monthly on a date), starts on, ended on. |
 | `note` | Owner, date (unique per user per day), title, body. |
-| `note_tag` | Note, line range, friend, confirmed or suggested. |
+| `note_tag` | Note, line id (each line of a note has a stable id, so editing above it never moves a tag), friend, confirmed or suggested. |
 | `reminder` | Owner, friend (empty means Just me), what, details, happens on (optional day), repeats (optional rule, as a regular promise), promise it belongs to (optional; at most one reminder per promise, set when made from the promise card and never changed, Q33), done at, deleted at. |
 | `reminder_ping` | Reminder, day, time. One or more per reminder (F11a). |
-| `star_event` | Owner, friend (optional), bubble (optional; always set in v1), amount, source (`bubble` in v1; later `quest`, `cheering`), date. One row per time stars are earned. A ledger; totals are computed. |
-| `pip_change` | Owner, friend, from pips, to pips, reason (`broken_promise`, `rhythm_ran_out`, `overdue`, `earned`, `made_up`, `new_friend`), bubble (optional), at. Append-only history; the friend row keeps the current pips. Written in the same transaction as the change, only by the rules module. |
+| `star_event` | Owner, friend (optional), bubble (optional; emptied if the bubble is ever deleted), amount, kind (copied, so the row never needs the bubble), source (`bubble` in v1; later `quest`, `cheering`), date. One row per time stars are earned, and at most one per person per bubble. A ledger; totals are computed. |
+| `pip_change` | Owner, friend, from pips, to pips, reason (`broken_promise`, `rhythm_ran_out`, `overdue`, `earned`, `made_up`, `new_friend`), bubble (optional), at. Append-only history; the friend row keeps the current pips (and last caught up date), written only in the same transaction as the history row, by the rules module; a check rebuilds both from history and compares. The bubble is a pointer only, emptied if the bubble is deleted. |
 | `check_in_day` | Owner, date, first shown at, closes at (first shown + 12 h, but never later than 7 days after the day ended), settled at. One row per day that had something waiting (F7 Settling a day). |
-| `strike` | Owner, night, the bubbles left open or broken that night. One row per uncleared (missed) day (F7). Append-only. The streak is computed from it. |
+| `strike` | Owner, night, the bubbles left open or broken that night (their titles copied, so the row never needs them). One row per uncleared (missed) day (F7). Append-only. The streak is computed from it. |
 | `device` | Owner, APNs token. |
 | `ai_call` | Owner, purpose, tokens, cost, result. For caps and debugging. |
 
-v1.1 adds `link`, `invite` and `bubble_person` (bubble, user or friend, role `with` or `for`, answer `pending`/`joined`/`another_day`/`cant`/`called_off`/`done`/`released`/`expired`, done by, wasn't there), plus `bubble_message` (the talk inside a shared bubble: text or voice) and `reschedule_request` (who asked, new day and time, answer, ends at). One shared bubble, one `bubble_person` row per person; each person's stars, pips and strikes stay their own history. Later: `plan` and `plan_step`. Nothing in v1 has to change shape for that.
+v1.1 adds `link`, `invite`, `reschedule_request` (who asked, new day and time, answer, ends at) and `bubble_item`, and new columns on three tables:
+- `bubble_person` gains role (`with` or `for`), answer (`pending`, `joined`, `another_day`, `cant`, `called_off`, `released`, `expired`), done by and wasn't there. A shared bubble is one bubble with one row per person; each person's stars, pips and strikes stay their own history.
+- `bubble` gains sent by, ask or hello, opened at (sealed until then) and ends at (a nudge with a time) for nudges from a person, and a time zone for a shared promise: it stores one moment (its time in the maker's time zone) and shows it in each person's local time. A promise for you alone stays clock time (3 PM stays 3 PM wherever you are).
+- `user` gains a display name, shown to linked friends and on invites. Nudge still stores no email.
+- `bubble_item` holds everything that lives on a bubble: bubble, number (1, 2, 3… per bubble, given by the server when saved, so the order never depends on a phone's clock), added by, type (`message`, `voice`, `photo`, `link`, `detail`), content (checked per type by the API's schemas), file in storage for a photo or voice note, the phone's own id (a resend after a dropped connection saves once), edited at, deleted at (a deleted item keeps its number and shows "deleted"), added at. Unread = items numbered above that person's last read number. The talk loads 50 at a time, older by number. A new kind of thing on a bubble later (a checklist, a poll, a place) is a new item type, not a new table.
+
+Who owns a shared bubble: everyone on its list. Made by is only a record. When someone deletes their account, only their rows go (their row on each bubble, their items, their own history), made by becomes empty, and the bubble stays for everyone else; others' friend entries for them become unlinked (the ghost). A bubble is deleted when its last person row goes. Nothing is ever handed to someone else. History rows keep their own copy of what they need, so deleting a bubble never breaks anyone's history.
+
+Later: `plan`, `plan_step` and `quest`. Nothing in v1 has to change shape for any of this.
 
 How these connect, the choices that are hard to change later, and which feature adds what: `specs/data-model.md` (draft, 2026-12-03).
 
@@ -177,7 +186,7 @@ REST and JSON under `/v1`. Every route requires a signed-in user and checks owne
 - `GET /me`, `PATCH /me`, `DELETE /me`
 - `GET /friends`, `POST /friends`, `GET /friends/:id`, `PATCH /friends/:id`, `DELETE /friends/:id`
 - `GET /today?date=`
-- `GET /coming-up?tab=promises|reminders` (repeating rules, the next 14 days in full, and a count per later month), `GET /coming-up/month?tab=&month=` (one month, loaded when it is opened), `GET /coming-up/search?q=` (promises and reminders ahead, by friend or words)
+- `GET /coming-up?filter=all|promises|reminders` (repeating rules, the next 14 days in full, and a count per later month), `GET /coming-up/month?filter=&month=` (one month, loaded when it is opened), `GET /coming-up/search?q=` (promises and reminders ahead, by friend or words)
 - `POST /bubbles`, `PATCH /bubbles/:id`, `POST /bubbles/:id/done`, `POST /bubbles/:id/skip`, `POST /bubbles/:id/promise`, `POST /bubbles/:id/draft` (Text only: returns an AI draft, saves nothing)
 - `GET /notes?from=&to=`, `PUT /notes/:date`
 - `POST /tell` (what was said in the chat in, filled-in promise, reminder or note cards out; nothing saved until confirmed on the card)
@@ -246,12 +255,11 @@ Product rules below come from the board. The numbers that do not (time limits, f
 - A promise that covers several days in a row (Help or Meet up) moves to v1.1 (Q17 f). In v1 a promise is one day; several days are several promises, or a regular promise (F12).
 - The place field shows only for Help and Meet up.
 - A promise for a later day shows in the day strip and in Coming up, not in today's bubbles; on its day it becomes a bubble with the promise stamp on its rim, like every bubble (Q24).
-- Coming up lists everything ahead, built to stay short however much there is (frames `ComingUp/promises` and `ComingUp/reminders · month open`):
-  - Two tabs, Promises and Reminders, each with a count. It opens on Promises.
-  - Each tab, top to bottom: Repeating as one line however many rules there are ("Repeating · 2 · Call Leo Sun · Dinner with Mom 1st Fri"), tapping it opens the list of rules; then the next 14 days by day, days with nothing skipped, a repeating one's next date shown with ↻; then one line per later month with a count ("January · 2"), opened in place on tap. Months with nothing in them are not shown.
+- Coming up is its own tab in the tab bar: Today · Coming up · Friends · Notes (board "Exploring · getting to Coming up" in `nudge-explore-social.pen`). It lists everything ahead, built to stay short however much there is:
+  - Top to bottom: the plans row (later: this week's quest first, then your plans with their trails; hidden while there are none); filter chips All · Promises · Reminders (Plans later), opening on All; Repeating as one line however many rules there are ("Repeating · 2 · Call Leo Sun · Dinner with Mom 1st Fri"), tapping it opens the list of rules; then the next 14 days by day in one list that mixes promises and reminders (later also plan and quest steps), each row with its stamp, days with nothing skipped, a repeating one's next date shown with ↻; then one line per later month with a count ("January · 2"), opened in place on tap. Months with nothing in them are not shown.
   - A repeating promise or reminder never shows once per date, only as its rule and its next date.
   - Only the 14 days and the month counts load when the page opens; a month's items load when it is opened.
-  - Search (top right) finds promises and reminders ahead by friend name or words, in either tab, however far ahead.
+  - Search (top right) finds promises and reminders ahead by friend name or words, whatever the filter, however far ahead.
   - Tapping a row opens its card. Nudges are never listed (F5).
 - Before its day a promise can be moved, edited or called off as often as the user likes, with no pip or streak cost. Moving it to another day drops its Kept your word bonus (below). On its day its what, day and counts-as are locked; details and contact stay editable. "I can't make it" on its day counts as broken, so it asks first: a sheet names the promise and shows what happens, that friend's pip going down and today not counting as cleared (one missed day is fine; after a missed yesterday the streak starts over), with "Keep the promise" as the main button, plus "Show up now instead" and "Call it off", and a quiet "Noah cancelled". "Noah cancelled" is the one reason that doesn't count against you, because it isn't on you: no pip, and the bubble counts as answered. Every other reason (sick, couldn't find a time) counts as broken and is made up instead (below). Both are followed by the "Still want to…?" sheet.
 - Before its day a promise's details sheet also offers "Make it a reminder instead": it becomes a reminder for that friend on the same day, for free (Q26 follow-on). On its day this is gone.
@@ -406,12 +414,16 @@ Product rules below come from the board. The numbers that do not (time limits, f
 - Everyone keeps their own score, from their own side: a shared promise kept gives each person the kind's stars plus their own Kept your word bonus, and pip progress with each other person in it; someone else calling off costs you nothing.
 - Groups (3 or more people): a kept promise earns one star award, not one per friend. Calling off your part of a group promise costs your streak but no pips; a one-to-one shared promise called off still costs the pip.
 - A promise for a friend is private by default; "Let Priya know" shows her a small "Coming to you" card, not a bubble. There is no "let them know" on promises to yourself.
-- Unlinking keeps each person's history, and both keep the talk inside shared bubbles. Deleting an account removes that person's messages.
+- Unlinking keeps each person's history, and both keep the talk inside shared bubbles. Deleting an account removes that person's rows only (their place in each shared bubble, what they added to it, their history); the bubble stays for everyone else (section 6).
 
 **Plans (later; journeys you make, quests Nudge offers).** Designs: `nudge-explore-social.pen`, board "journeys and quests".
 - A plan is ordered steps; each step is a bubble, and only the current step is on Today. Plan steps look like any bubble plus the violet trail to the next steps.
 - Private by default; inviting a friend shows them only the steps they're in.
 - Steps stay in order: a step's day can't be before the one above it; moving a step past the next asks "Move the later steps too?". "Already done" works out of order. A plan can be changed any time, except a step that's a promise on its own day, or a step shared with a friend (they're asked first).
+- Quests are weekly. On the first open each Monday a full-screen moment offers three quests, each saying how many steps it has; "None of these? Make your own plan" opens the chat to make a plan instead (no reroll), and "Not this week" skips. A quest's steps can't be edited.
+- After picking, each step gets a day up front (Nudge suggests; days before the step above can't be picked, the same day is fine). A step is a bubble on Today only on its day, with a gold compass stamp and "QUEST · STEP 2 OF 3". Quest steps use the plans' dotted trail, in gold: steps on Today together are joined by it in order, and a finished step shrinks to a small gold tick on the trail. Moving a step later is allowed, never before the step above; moving past the next asks to shift the rest.
+- A step whose day passes waits in the check-in like any bubble; "Move it" offers the days left this week. If the week runs out, the quest ends at however far you got, with no penalty; the reward comes only when every step is done.
+- The quest's progress is the first card in Coming up's plans row: gold, a Mon–Sun row of dots, days left, and its hidden reward. Sunday a full-screen moment wraps the week. Designs: board "Exploring · getting to Coming up".
 
 ## 9. Guardrails
 
@@ -557,6 +569,6 @@ Each needs your decision. Nothing here is decided by an agent. Answered question
 
 **Q39. Promises to yourself.** Decision: OPEN. Proposal, not confirmed: a promise "for Me" with no kind, flat stars once a day, and a day with only those leaves the streak unchanged.
 
-**Q40. Quests.** Decision: OPEN; later. How often (proposal: weekly, Monday morning, from a list the founder approves) and what a finished quest gives.
+**Q40. Quests.** Decision: mostly DECIDED 2026-12-04 (the rules are under Plans in section 8); OPEN: what a finished quest gives.
 
 **Q41. New avatar poses.** Decision: OPEN; blocked. Poses beyond the one standing pose need new art; Higgsfield has 0 credits on the Free plan (checked 2026-12-04).

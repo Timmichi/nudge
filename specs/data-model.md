@@ -1,13 +1,14 @@
 # Data model: the things Nudge stores and how they connect
 
-The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 13 tables). Names and connections only, no columns:
+The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 15 tables). Names and connections only, no columns:
 each feature's spec adds the columns it needs. Read the diagram as "one user keeps up with many friends", and so on.
 Drafted 2026-12-03 for the founder's review.
 
 ```mermaid
 erDiagram
     USER ||--o{ FRIEND : "keeps up with"
-    USER ||--o{ BUBBLE : owns
+    BUBBLE ||--|{ BUBBLE_PERSON : "people in it"
+    USER ||--o{ BUBBLE_PERSON : "is in"
     FRIEND ||--o{ BUBBLE : "is for"
     FRIEND ||--o{ REGULAR : "is for"
     REGULAR |o--o{ BUBBLE : "makes one promise per date (only for repeating ones)"
@@ -32,7 +33,7 @@ erDiagram
 - **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
   a closeness layer, a birthday, the current pips. It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
-- **Bubbles.** Every bubble belongs to one user and is for one friend. A promise marked "Only you" still has its
+- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_person`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble is for one friend. A promise marked "Only you" still has its
   friend: it means nobody else is in it. Promises to yourself, with no friend, are open (Q39). A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
   history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
@@ -60,9 +61,10 @@ erDiagram
 3. **What "a day" means.** Every day in Nudge (a promise's day, a note's date, a check-in day, a strike) is a date in
    the user's own time zone, stored as a date, never worked out from a clock time on the server. Times of events are
    stored in UTC. Each user has a time zone: where their phone is, updated when the app opens. Today never goes backwards, and travel never costs a strike (F1, decision 2).
-4. **Every row has an owner.** In v1 everything belongs to exactly one user, which makes "another user's row returns
-   404" and "delete everything for this user" simple. v1.1 adds shared things on top, without changing that: a shared
-   promise lists who is in it (`bubble_person`), and each person's stars, pips and streak stay their own history.
+4. **Every row has an owner, and a bubble's owners are the people on its list.** That keeps "another user's row
+   returns 404" and "delete everything for this user" simple. A shared bubble belongs to everyone on its list: deleting
+   an account removes only that person's rows, the bubble stays for the rest, and it goes when its last person does.
+   History rows keep their own copy of what they need, so they never depend on a bubble existing.
 5. **What the product-market fit report needs** (spec "Measuring product-market fit"): when each bubble was done and
    its kind, whether each check-in day was answered or closed unanswered, every pip change with its date, every note
    line with its friend tag. All of these are history rows above, so the report only reads them. Demo accounts carry
@@ -71,7 +73,7 @@ erDiagram
 ## Later (v1.1 and on), shown so v1 leaves room
 
 - **Link** (your friend entry ↔ their account) and **invite** (F13).
-- **Who is in a bubble** (`bubble_person`), for shared promises For and With (F15), and **groups** up to six (F16); its columns, `bubble_message` and `reschedule_request` are listed in the spec's section 6 (v1.1 line).
+- **More people in a bubble** (more `bubble_person` rows), for shared promises (F15) and **groups** up to six (F16); **items on a bubble** (`bubble_item`: messages, voice notes, photos, links, details, numbered in order) and `reschedule_request`. Columns are in the spec's section 6.
 
 ## Which feature adds what
 
@@ -79,7 +81,7 @@ erDiagram
 |---|---|
 | F1 Sign in and account | user (and, outside the database, the deleted-accounts list if question 3 is A) |
 | F2 Friends and rhythm | friend (with rhythm, layer, birthday, current pips); the first pip change ("new friend") |
-| F3 Today | bubble (the shape; Today reads it) |
+| F3 Today | bubble (the shape; Today reads it) and bubble person (one row, its owner) |
 | F4 Promises and Coming up | promises in bubble (day, time, place, first day, done on) |
 | F5 Nudges from Nudge, F5b birthdays | nudges in bubble; AI call |
 | F6 Hold and drop | nothing new (changes a bubble's day) |
