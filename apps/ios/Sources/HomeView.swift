@@ -1,81 +1,88 @@
+import NudgeUI
 import OpenAPIRuntime
 import SwiftUI
 import os
 
-/// The empty page after sign-in. It asks our API who you are (GET /v1/me) and shows the id it answers,
-/// which proves the whole chain works: the app's session token, our API, and its check with Supabase.
-/// System styling only: NudgeUI comes with the first feature that draws a screen.
+/// After sign-in: tells our API your phone's time zone (PUT /v1/me, which also makes your account the first time),
+/// then shows Today. Sent again each time the app comes to the front and when the time zone changes (spec F1,
+/// flows 1 and 2; plan.md "Time zone").
 struct HomeView: View {
     let api: Client
-    /// Xcode builds only: a real session can't be sent to the Mac's server over http (plan.md, iOS), so the refused
-    /// page offers a way back to the sign-in screen and its Test sign-in.
+    /// Xcode builds only: a way back to the sign-in screen when the server refuses this sign-in (plan.md, iOS).
     var signOut: (() async -> Void)?
-    @State private var me: MeResult?
-    /// Bumped by "Try again", which runs the request again.
+    @State private var account: AccountSync.Result?
+    /// Bumped to send the time zone again.
     @State private var attempt = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text("Signed in")
-                .font(.title2.bold())
-            switch me {
+        Group {
+            switch account {
             case nil:
-                ProgressView()
-            case .id(let id):
-                Text(id)
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("me-id")
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(NudgeColor.sky.ignoresSafeArea())
+            case .ready:
+                EmptyTodayView()
             case .unauthorized, .failed:
-                Text(me == .unauthorized ? "The server doesn't accept this sign-in." : "Couldn't reach the server.")
-                    .foregroundStyle(.secondary)
-                Button("Try again") {
-                    me = nil
-                    attempt += 1
+                VStack(spacing: NudgeSpace.m) {
+                    Text(account == .unauthorized ? "Nudge doesn't accept this sign-in." : "Couldn't reach Nudge.")
+                        .font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                    NudgeButton("Try again", kind: .outlined) {
+                        account = nil
+                        attempt += 1
+                    }
+                    if account == .unauthorized, let signOut {
+                        NudgeButton("Sign out", kind: .quiet) { Task { await signOut() } }
+                    }
                 }
-                if me == .unauthorized, let signOut {
-                    Button("Sign out") { Task { await signOut() } }
-                }
+                .padding(NudgeSpace.page)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(NudgeColor.sky.ignoresSafeArea())
             }
         }
-        .padding()
-        .task(id: attempt) { me = await MeResult.load(from: api) }
+        .task(id: attempt) {
+            let result = await AccountSync.send(timeZone: TimeZone.current.identifier, to: api)
+            // Once Today shows, a failed resend (offline, say) leaves it showing; the next one tries again.
+            if account != .ready || result == .ready { account = result }
+        }
+        .onChange(of: scenePhase) { old, new in
+            if old != .active && new == .active { attempt += 1 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in attempt += 1 }
     }
 }
 
-/// What GET /v1/me answered, in the three ways the page shows it.
-enum MeResult: Equatable {
-    case id(String)
-    case unauthorized
-    case failed
+/// Sends the time zone with PUT /v1/me and says how it went.
+enum AccountSync {
+    enum Result: Equatable {
+        case ready
+        case unauthorized
+        case failed
+    }
 
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    static func load(from api: Client) async -> MeResult {
+    static func send(timeZone: String, to api: Client) async -> Result {
         do {
-            switch try await api.getMe() {
-            case .ok(let ok):
-                do {
-                    return .id(try ok.body.json.id)
-                } catch {
-                    log.error(
-                        "GET /v1/me answered 200 but its body couldn't be read: \(String(describing: error), privacy: .public)"
-                    )
-                    return .failed
-                }
+            switch try await api.putMe(body: .json(.init(timeZone: timeZone))) {
+            case .ok:
+                return .ready
             case .unauthorized:
-                log.error("GET /v1/me answered 401")
+                log.error("PUT /v1/me answered 401")
                 return .unauthorized
+            case .badRequest:
+                // The phone sent a time zone name the server doesn't know: a bug to fix, not something to retry.
+                log.error("PUT /v1/me refused the time zone \(timeZone, privacy: .public)")
+                return .failed
             case .undocumented(let statusCode, _):
-                log.error("GET /v1/me answered \(statusCode, privacy: .public)")
+                log.error("PUT /v1/me answered \(statusCode, privacy: .public)")
                 return .failed
             }
         } catch let error where isCancellation(error) {
             // The page went away (signed out, say) while the call ran: nothing failed, nothing to log.
             return .failed
         } catch {
-            log.error("GET /v1/me failed: \(String(describing: error), privacy: .public)")
+            log.error("PUT /v1/me failed: \(String(describing: error), privacy: .public)")
             return .failed
         }
     }
