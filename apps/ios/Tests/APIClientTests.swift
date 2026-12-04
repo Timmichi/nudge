@@ -10,6 +10,8 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
     let status: HTTPResponse.Status
     let json: String
     private(set) var requests: [HTTPRequest] = []
+    /// The body of each request, as text.
+    private(set) var bodies: [String] = []
 
     init(status: HTTPResponse.Status = .ok, json: String) {
         self.status = status
@@ -20,6 +22,7 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         requests.append(request)
+        if let body { bodies.append(try await String(collecting: body, upTo: 10_000)) }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
@@ -50,7 +53,7 @@ struct APIClientTests {
     }
 
     @Test func sendsTheSessionTokenWhenSignedIn() async throws {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e"}"#)
+        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)
         let client = APIClient.make(config: config, transport: transport, accessToken: { realToken })
         let me = try await client.getMe().ok.body.json
         #expect(me.id == "8f3c2a1e")
@@ -72,7 +75,7 @@ struct APIClientTests {
 
     /// The Authorization header the API receives for /v1/me from a client at `apiBaseURL` holding `token`.
     func authorizationSent(apiBaseURL: String, token: SessionToken) async throws -> String? {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e"}"#)
+        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)
         let client = APIClient.make(
             config: appConfig(apiBaseURL: apiBaseURL), transport: transport, accessToken: { token })
         _ = try await client.getMe()
