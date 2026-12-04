@@ -50,6 +50,7 @@ public struct TokensGallery: View {
                 section("Type") {
                     VStack(alignment: .leading, spacing: NudgeSpace.s) {
                         Text("Today").font(NudgeFont.pageTitle)
+                        Text("Who do you want to keep up with?").font(NudgeFont.heading)
                         Text("Basketball with Sam").font(NudgeFont.bubbleTitleStandard)
                         Text("Promise · Noah · Sat 28").eyebrow(.bubble).foregroundStyle(NudgeColor.maroon)
                         Text("by Sat 28").font(NudgeFont.textStrong)
