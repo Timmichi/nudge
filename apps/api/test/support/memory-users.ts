@@ -11,5 +11,9 @@ export function memoryUsers(seed: Account[] = []): UserStore {
       rows.set(id, account);
       return Promise.resolve(account);
     },
+    remove: (id) => {
+      rows.delete(id);
+      return Promise.resolve();
+    },
   };
 }
