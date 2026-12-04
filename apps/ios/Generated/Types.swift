@@ -25,6 +25,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
     func putMe(_ input: Operations.putMe.Input) async throws -> Operations.putMe.Output
+    /// Delete your account and everything in it
+    ///
+    /// 204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
+    func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -64,6 +71,15 @@ extension APIProtocol {
             headers: headers,
             body: body
         ))
+    }
+    /// Delete your account and everything in it
+    ///
+    /// 204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
+    internal func deleteMe(headers: Operations.deleteMe.Input.Headers = .init()) async throws -> Operations.deleteMe.Output {
+        try await deleteMe(Operations.deleteMe.Input(headers: headers))
     }
 }
 

@@ -33,7 +33,7 @@ beforeAll(async () => {
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
   projectKeys = createLocalJWKSet({ keys: [jwk] });
-  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
+  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deleteSignIn: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
   await app.ready();
 });
 
@@ -102,7 +102,7 @@ describe("GET /v1/me", () => {
   it("answers 500, not 401, when Supabase's keys can't be fetched", async () => {
     const outage = buildApp({
       auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()), allowTestUsers: false },
-      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]),
+      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deleteSignIn: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -132,7 +132,7 @@ describe("GET /v1/me", () => {
         keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)),
         allowTestUsers: false,
       },
-      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]),
+      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deleteSignIn: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -159,10 +159,11 @@ const appWith = (env: Record<string, string | undefined>) =>
   buildApp({
     auth: { supabaseUrl, keys: projectKeys, allowTestUsers: testSignInAllowed(env) },
     users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]),
+    deleteSignIn: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagedErrorRoute: false,
-});
+  });
 
 describe("test users", () => {
 
@@ -262,6 +263,28 @@ describe("on the Mac, where test users are allowed", () => {
       expect(res.statusCode).toBe(401);
     } finally {
       await mac.close();
+    }
+  });
+});
+
+describe("DELETE /v1/me without the secret key", () => {
+  it("answers 503 and deletes nothing, so no account is left half-deleted", async () => {
+    const users = memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]);
+    const noKey = buildApp({
+      auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false },
+      users,
+      deleteSignIn: null,
+      ready: () => Promise.resolve([]),
+      commit: "unknown",
+      stagedErrorRoute: false,
+    });
+    try {
+      const authorization = `Bearer ${await token()}`;
+      const res = await noKey.inject({ method: "DELETE", url: "/v1/me", headers: { authorization } });
+      expect(res.statusCode).toBe(503);
+      expect((await noKey.inject({ method: "GET", url: "/v1/me", headers: { authorization } })).statusCode).toBe(200);
+    } finally {
+      await noKey.close();
     }
   });
 });
