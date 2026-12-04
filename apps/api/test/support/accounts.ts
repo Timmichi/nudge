@@ -14,6 +14,8 @@ const supabaseUrl = "https://test-project.supabase.co";
 export interface FakeSupabase {
   deleted: string[];
   failing: boolean;
+  // Runs while Supabase is "deleting", to stand in for the phone calling the API at that moment.
+  meanwhile: (() => Promise<unknown>) | null;
   deleteSignIn: DeleteSignIn;
 }
 
@@ -21,10 +23,12 @@ export function fakeSupabase(): FakeSupabase {
   const fake: FakeSupabase = {
     deleted: [],
     failing: false,
-    deleteSignIn: (id) => {
-      if (fake.failing) return Promise.resolve({ deleted: false, reason: "Supabase answered 500" });
+    meanwhile: null,
+    deleteSignIn: async (id) => {
+      if (fake.meanwhile !== null) await fake.meanwhile();
+      if (fake.failing) return { deleted: false, reason: "Supabase answered 500" };
       fake.deleted.push(id);
-      return Promise.resolve({ deleted: true });
+      return { deleted: true };
     },
   };
   return fake;
