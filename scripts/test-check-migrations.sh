@@ -48,11 +48,15 @@ expect "dropping a column fails" fail \
 
 # A renamed migration folder with an unsafe change is still checked.
 rename_case() {
-  setup 'SELECT 1;'
+  # A migration long enough that git pairs it with its renamed copy (a rename, R), and the rename adds one unsafe line.
+  local body
+  body=$(printf 'CREATE TABLE "notes_%s" ("id" UUID NOT NULL);\n' 1 2 3 4 5 6 7 8)
+  setup "$body"
   git mv apps/api/prisma/migrations/0002_change apps/api/prisma/migrations/0002_renamed
-  printf 'SELECT 1;\nALTER TABLE "users" ADD COLUMN "name" TEXT NOT NULL;\n' > apps/api/prisma/migrations/0002_renamed/migration.sql
+  printf '%s\nALTER TABLE "users" ADD COLUMN "name" TEXT NOT NULL;\n' "$body" > apps/api/prisma/migrations/0002_renamed/migration.sql
   git add -A && git commit -qm rename
-  if scripts/check-migrations.sh HEAD~2 >"$work/out" 2>&1 || ! grep -q adding-required-field "$work/out"; then
+  git diff --name-status HEAD~1 HEAD | grep -q '^R' || { echo "FAIL: the rename case isn't a rename"; failures=$((failures + 1)); }
+  if scripts/check-migrations.sh HEAD~1 >"$work/out" 2>&1 || ! grep -q adding-required-field "$work/out"; then
     echo "FAIL: a renamed migration is checked"; cat "$work/out"; failures=$((failures + 1))
   else
     echo "ok: a renamed migration is checked"
