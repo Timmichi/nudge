@@ -23,12 +23,13 @@ setup() {
   git add -A && git commit -qm change
 }
 
+# A "fail" case also needs Squawk's rule in the output, so a setup or git error can't pass as the expected failure.
 expect() {
-  local name=$1 want=$2 sql=$3
+  local name=$1 want=$2 sql=$3 rule=${4:-}
   setup "$sql"
   scripts/check-migrations.sh HEAD~1 >"$work/out" 2>&1
   local got=$?
-  if { [ "$want" = fail ] && [ "$got" -ne 0 ]; } || { [ "$want" = pass ] && [ "$got" -eq 0 ]; }; then
+  if { [ "$want" = fail ] && [ "$got" -ne 0 ] && grep -q "$rule" "$work/out"; } || { [ "$want" = pass ] && [ "$got" -eq 0 ]; }; then
     echo "ok: $name"
   else
     echo "FAIL: $name (expected $want, exit $got)"; cat "$work/out"; failures=$((failures + 1))
@@ -37,12 +38,36 @@ expect() {
 }
 
 expect "a new required column with no default fails" fail \
-  'ALTER TABLE "users" ADD COLUMN "time_zone" TEXT NOT NULL;'
+  'ALTER TABLE "users" ADD COLUMN "time_zone" TEXT NOT NULL;' adding-required-field
 expect "a new required column with a default passes" pass \
   "ALTER TABLE \"users\" ADD COLUMN \"time_zone\" TEXT NOT NULL DEFAULT 'UTC';"
 expect "a new table passes" pass \
   'CREATE TABLE "notes" ("id" UUID NOT NULL, CONSTRAINT "notes_pkey" PRIMARY KEY ("id"));'
 expect "dropping a column fails" fail \
-  'ALTER TABLE "users" DROP COLUMN "id";'
+  'ALTER TABLE "users" DROP COLUMN "id";' ban-drop-column
+
+# A renamed migration folder with an unsafe change is still checked.
+rename_case() {
+  setup 'SELECT 1;'
+  git mv apps/api/prisma/migrations/0002_change apps/api/prisma/migrations/0002_renamed
+  printf 'SELECT 1;\nALTER TABLE "users" ADD COLUMN "name" TEXT NOT NULL;\n' > apps/api/prisma/migrations/0002_renamed/migration.sql
+  git add -A && git commit -qm rename
+  if scripts/check-migrations.sh HEAD~2 >"$work/out" 2>&1 || ! grep -q adding-required-field "$work/out"; then
+    echo "FAIL: a renamed migration is checked"; cat "$work/out"; failures=$((failures + 1))
+  else
+    echo "ok: a renamed migration is checked"
+  fi
+  cd "$root" || exit 1
+}
+rename_case
+
+# A base commit that doesn't exist stops the check; it never passes as "no migrations".
+setup 'SELECT 1;'
+if scripts/check-migrations.sh 0000000000000000000000000000000000000000 >"$work/out" 2>&1; then
+  echo "FAIL: a missing base commit fails the check"; cat "$work/out"; failures=$((failures + 1))
+else
+  echo "ok: a missing base commit fails the check"
+fi
+cd "$root" || exit 1
 
 [ "$failures" -eq 0 ] && echo "All migration-check cases passed." || exit 1
