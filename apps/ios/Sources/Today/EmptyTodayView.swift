@@ -7,6 +7,7 @@ import SwiftUI
 struct EmptyTodayView: View {
     /// Today's date; moves on at midnight while the app stays open.
     @State private var now = Date()
+    var onSettings: () -> Void = {}
     @State private var tab = TabBar.Tab.today
 
     var body: some View {
