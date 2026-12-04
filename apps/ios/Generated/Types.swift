@@ -13,11 +13,25 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /health/ready`.
     /// - Remark: Generated from `#/paths//health/ready/get(getReady)`.
     func getReady(_ input: Operations.getReady.Input) async throws -> Operations.getReady.Output
-    /// Who is signed in
+    /// Your account
+    ///
+    /// 404 until the first PUT /v1/me makes it.
     ///
     /// - Remark: HTTP `GET /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/get(getMe)`.
     func getMe(_ input: Operations.getMe.Input) async throws -> Operations.getMe.Output
+    /// Make your account, or update its time zone
+    ///
+    /// - Remark: HTTP `PUT /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
+    func putMe(_ input: Operations.putMe.Input) async throws -> Operations.putMe.Output
+    /// Delete your account and everything in it
+    ///
+    /// 204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
+    func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -36,12 +50,36 @@ extension APIProtocol {
     internal func getReady(headers: Operations.getReady.Input.Headers = .init()) async throws -> Operations.getReady.Output {
         try await getReady(Operations.getReady.Input(headers: headers))
     }
-    /// Who is signed in
+    /// Your account
+    ///
+    /// 404 until the first PUT /v1/me makes it.
     ///
     /// - Remark: HTTP `GET /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/get(getMe)`.
     internal func getMe(headers: Operations.getMe.Input.Headers = .init()) async throws -> Operations.getMe.Output {
         try await getMe(Operations.getMe.Input(headers: headers))
+    }
+    /// Make your account, or update its time zone
+    ///
+    /// - Remark: HTTP `PUT /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
+    internal func putMe(
+        headers: Operations.putMe.Input.Headers = .init(),
+        body: Operations.putMe.Input.Body
+    ) async throws -> Operations.putMe.Output {
+        try await putMe(Operations.putMe.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete your account and everything in it
+    ///
+    /// 204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.
+    ///
+    /// - Remark: HTTP `DELETE /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
+    internal func deleteMe(headers: Operations.deleteMe.Input.Headers = .init()) async throws -> Operations.deleteMe.Output {
+        try await deleteMe(Operations.deleteMe.Input(headers: headers))
     }
 }
 
