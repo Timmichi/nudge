@@ -191,7 +191,6 @@
       "put": {
         "operationId": "putMe",
         "summary": "Make your account, or update its time zone",
-        "description": "The phone sends its time zone on sign-in, each time the app opens, and when it changes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -251,7 +250,8 @@
                     "error": {
                       "type": "string",
                       "enum": [
-                        "bad_time_zone"
+                        "bad_time_zone",
+                        "bad_request"
                       ]
                     }
                   },

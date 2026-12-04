@@ -699,8 +699,6 @@ internal enum Operations {
     }
     /// Make your account, or update its time zone
     ///
-    /// The phone sends its time zone on sign-in, each time the app opens, and when it changes.
-    ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
     internal enum putMe {
@@ -850,6 +848,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/400/content/json/error`.
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case bad_time_zone = "bad_time_zone"
+                            case bad_request = "bad_request"
                         }
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/400/content/json/error`.
                         internal var error: Operations.putMe.Output.BadRequest.Body.jsonPayload.errorPayload

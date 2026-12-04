@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { hasZodFastifySchemaValidationErrors, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import { canonicalTimeZone } from "./time-zone.js";
@@ -7,13 +7,20 @@ import type { UserStore } from "./users.js";
 
 export const Me = z.object({ id: z.string(), timeZone: z.string() });
 const NotFound = z.object({ error: z.literal("not_found") });
-const BadTimeZone = z.object({ error: z.literal("bad_time_zone") });
+// bad_time_zone: a name that isn't a real time zone; bad_request: a body that isn't { timeZone: "…" } at all.
+const BadRequest = z.object({ error: z.enum(["bad_time_zone", "bad_request"]) });
 const SaveMe = z.object({ timeZone: z.string().min(1).max(64) });
 
 // Your account (spec F1). PUT makes it the first time and updates your time zone after that; GET reads it.
 export function meRoutes(users: UserStore) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
+    // A body that fails its schema (missing, too long, not text) is a 400 in the shape the routes declare, not the
+    // validation error Fastify would send, which the declared 400 schema can't serialize (it became a 500).
+    app.setErrorHandler((error, _request, reply) => {
+      if (hasZodFastifySchemaValidationErrors(error)) return reply.code(400).send({ error: "bad_request" });
+      throw error;
+    });
 
     routes.get(
       "/v1/me",
@@ -39,10 +46,9 @@ export function meRoutes(users: UserStore) {
         schema: {
           operationId: "putMe",
           summary: "Make your account, or update its time zone",
-          description: "The phone sends its time zone on sign-in, each time the app opens, and when it changes.",
           security: [{ bearerAuth: [] }],
           body: SaveMe,
-          response: { 200: Me, 400: BadTimeZone, 401: Unauthorized },
+          response: { 200: Me, 400: BadRequest, 401: Unauthorized },
         },
       },
       async (request, reply) => {
