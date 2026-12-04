@@ -7,7 +7,7 @@ final class SignInJourneyTests: XCTestCase {
     // app can't use the Keychain (errSecMissingEntitlement), so its session isn't saved and the API call goes without
     // a token. Xcode's own simulator signing is enough (no team needed); a phone needs your team.
     @MainActor
-    func testTestSignInLandsOnTheEmptyPage() {
+    func testTestSignInLandsOnTheEmptyToday() {
         let app = XCUIApplication()
         // Start signed out, whatever an earlier run left behind (SessionStore.resetSessionArgument).
         app.launchArguments = ["--reset-session"]
@@ -19,15 +19,11 @@ final class SignInJourneyTests: XCTestCase {
         attachScreenshot(named: "1-sign-in")
 
         testSignIn.tap()
-        let signedIn = app.staticTexts["Signed in"]
-        XCTAssertTrue(signedIn.waitForExistence(timeout: 15), "Signing in should land on the empty page")
-
-        // The id our API answers from GET /v1/me (HomeView). Needs the API running on the Mac (`pnpm dev`,
-        // which allows test users), since the Debug build calls it.
-        let idFromAPI = app.staticTexts["me-id"]
-        XCTAssertTrue(idFromAPI.waitForExistence(timeout: 15), "The page should show the id our API answers")
-        XCTAssertEqual(idFromAPI.label.count, 36, "The id should be a user id (a UUID)")
-        attachScreenshot(named: "2-signed-in")
+        // The empty Today shows only after our API saved the account (PUT /v1/me, HomeView). Needs the API running
+        // on the Mac (`pnpm dev`, which allows test users), since the Debug build calls it.
+        let emptyToday = app.staticTexts["Who do you want to keep up with?"]
+        XCTAssertTrue(emptyToday.waitForExistence(timeout: 20), "Signing in should land on the empty Today")
+        attachScreenshot(named: "2-empty-today")
     }
 
     @MainActor
