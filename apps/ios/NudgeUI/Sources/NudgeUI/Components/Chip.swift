@@ -5,16 +5,33 @@ public struct Chip: View {
     let systemImage: String
     let tint: Color
     let text: String?
+    let label: String
+    let action: (() -> Void)?
 
     /// - Parameters:
     ///   - text: the number next to the icon; `nil` makes a round icon button.
-    public init(systemImage: String, tint: Color = NudgeColor.ink, text: String? = nil) {
+    ///   - label: what VoiceOver says, like "41 day streak" or "Settings".
+    ///   - action: what a tap does; `nil` for a chip that only shows something.
+    public init(
+        systemImage: String, tint: Color = NudgeColor.ink, text: String? = nil, label: String,
+        action: (() -> Void)? = nil
+    ) {
         self.systemImage = systemImage
         self.tint = tint
         self.text = text
+        self.label = label
+        self.action = action
     }
 
     public var body: some View {
+        if let action {
+            Button(action: action) { chip }.buttonStyle(.plain).accessibilityLabel(label)
+        } else {
+            chip.accessibilityElement(children: .ignore).accessibilityLabel(label)
+        }
+    }
+
+    private var chip: some View {
         HStack(spacing: 4) {
             Image(systemName: systemImage).foregroundStyle(tint).accessibilityHidden(true)
             if let text { Text(text).foregroundStyle(NudgeColor.ink).lineLimit(1) }
@@ -47,7 +64,7 @@ public struct FaceStack: View {
     public init(_ faces: [StripFace], size: CGFloat = 26, limit: Int = 5) {
         self.faces = faces
         self.size = size
-        self.limit = limit
+        self.limit = max(0, limit)
     }
 
     public var body: some View {

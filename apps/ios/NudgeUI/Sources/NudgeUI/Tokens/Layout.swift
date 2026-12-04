@@ -18,6 +18,8 @@ public enum NudgeRadius {
     public static let sheet: CGFloat = 44
     /// Rows in lists (Coming up).
     public static let row: CGFloat = 20
+    /// Day strip cards and pills.
+    public static let card: CGFloat = 22
     /// Fields and cards inside sheets.
     public static let field: CGFloat = 16
     /// Small tags and chips' inner parts.
