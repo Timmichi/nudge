@@ -43,26 +43,17 @@ function isTestUser(payload: JWTPayload): boolean {
   return payload.is_anonymous !== false || signedInAnonymously;
 }
 
-// The ways of proving who you are that Supabase records in a token's amr and that aren't Sign in with Apple: email
-// passwords and codes, phone codes, magic links and links from invite or recovery emails.
-const NOT_APPLE_METHODS = new Set(["password", "otp", "magiclink", "email/signup", "email_change", "recovery", "invite"]);
-
-// Whether this is a Sign in with Apple account signed in with Apple. Supabase writes app_metadata (users can't change
-// it): provider is the way the account was first made, providers every way linked to it. The amr claim says how this
-// session signed in, so an Apple account that also has an email linked is refused when it signs in by email. Email,
-// phone or any other way is refused (spec F1: Sign in with Apple only), so a sign-in method turned on by mistake in
-// Supabase still can't get in.
+// Whether this is an Apple-only account. Supabase writes app_metadata (users can't change it): provider is the way the
+// account was made, providers every way linked to it. Nudge only offers Sign in with Apple (spec F1), so an account
+// made another way, or with anything besides Apple linked, is refused. The token can't say which provider a session
+// used (Apple and Google both show as "oauth"), so the account itself must be Apple and nothing else: then a sign-in
+// method turned on by mistake in Supabase still can't get anyone in.
 function signedInWithApple(payload: JWTPayload): boolean {
   const meta = payload.app_metadata;
   if (typeof meta !== "object" || meta === null) return false;
   const { provider, providers } = meta as { provider?: unknown; providers?: unknown };
-  const appleAccount = provider === "apple" || (Array.isArray(providers) && providers.includes("apple"));
-  const methods: unknown[] = Array.isArray(payload.amr) ? payload.amr : [];
-  const notApple = methods.some(
-    (entry) =>
-      typeof entry === "object" && entry !== null && "method" in entry && NOT_APPLE_METHODS.has(String(entry.method)),
-  );
-  return appleAccount && !notApple;
+  const onlyApple = providers === undefined || (Array.isArray(providers) && providers.every((p) => p === "apple"));
+  return provider === "apple" && onlyApple;
 }
 
 // Checks a Supabase access token: signed by the project's asymmetric key, issued by the project,
