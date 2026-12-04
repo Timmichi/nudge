@@ -34,16 +34,18 @@ public struct NudgeButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if isLoading {
-                    ProgressView().tint(kind == .main ? .white : NudgeColor.maroon)
+                    ProgressView().tint(kind.foreground)
                 } else if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: 14, weight: .bold))
+                    Image(systemName: systemImage).font(NudgeFont.button).accessibilityHidden(true)
                 }
                 Text(title).font(NudgeFont.button)
             }
             .frame(maxWidth: kind == .quiet ? nil : .infinity)
         }
         .buttonStyle(NudgeButtonStyle(kind: kind))
-        .disabled(isLoading)
+        // Busy, not unavailable: it ignores taps without fading.
+        .allowsHitTesting(!isLoading)
+        .accessibilityAddTraits(isLoading ? .updatesFrequently : [])
     }
 }
 
@@ -54,8 +56,8 @@ private struct NudgeButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         configuration.label
-            .foregroundStyle(foreground)
-            .frame(minHeight: kind == .quiet ? 32 : 44)
+            .foregroundStyle(kind.foreground)
+            .frame(minHeight: 44)
             .padding(.horizontal, kind == .quiet ? 0 : NudgeSpace.l)
             .background {
                 switch kind {
@@ -71,9 +73,11 @@ private struct NudgeButtonStyle: ButtonStyle {
             .scaleEffect(pressed && kind != .quiet ? 0.97 : 1)
             .animation(NudgeMotion.settle, value: pressed)
     }
+}
 
-    private var foreground: Color {
-        switch kind {
+extension NudgeButton.Kind {
+    fileprivate var foreground: Color {
+        switch self {
         case .main: .white
         case .outlined: NudgeColor.maroon
         case .soft: NudgeColor.ink

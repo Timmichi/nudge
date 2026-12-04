@@ -18,21 +18,30 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: NudgeSpace.m) {
-            if let eyebrow {
-                Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+        ScrollView {
+            VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                if let eyebrow {
+                    Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+                }
+                content
             }
-            content
-            VStack(spacing: NudgeSpace.s) { footer }
-                .padding(.top, NudgeSpace.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, NudgeSpace.xl)
+            .padding(.top, NudgeSpace.xxl)
         }
-        .padding(.horizontal, NudgeSpace.xl)
-        .padding(.top, NudgeSpace.xxl)
-        .padding(.bottom, NudgeSpace.xl)
+        .scrollBounceBehavior(.basedOnSize)
+        // The buttons stay at the bottom while the fields scroll above them.
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: NudgeSpace.s) { footer }
+                .padding(.horizontal, NudgeSpace.xl)
+                .padding(.top, NudgeSpace.s)
+                .padding(.bottom, NudgeSpace.xl)
+        }
     }
 }
 
-/// A field inside a sheet: a small label over its value, on white ("WHAT · Help Noah move").
+/// A field inside a sheet: a small label over its value, on white ("WHAT · Help Noah move"). Part of the Sheet card on
+/// the board (the fields drawn in every sheet).
 public struct NudgeField<Value: View>: View {
     let label: String
     let value: Value
@@ -64,8 +73,10 @@ extension View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
+                .presentationContentInteraction(.scrolls)
                 .presentationBackground {
-                    Rectangle().foregroundStyle(.clear).nudgeGlass(.sheet, in: Rectangle())
+                    let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
+                    shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
                 }
         }
     }
@@ -87,4 +98,15 @@ extension View {
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
             }
         }
+}
+
+#Preview("Field") {
+    VStack(spacing: NudgeSpace.m) {
+        NudgeField("What") { Text("Help Noah move") }
+        NudgeField("Details") {
+            Text("Saturday morning. Bring the car and the big boxes, and the tape from the garage.")
+        }
+    }
+    .padding()
+    .background(NudgeColor.background)
 }

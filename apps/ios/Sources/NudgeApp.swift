@@ -7,6 +7,13 @@ struct NudgeApp: App {
     /// Also nil while unit tests run inside the app, so they never reach staging or the Keychain.
     @State private var session: SessionStore?
 
+    #if DEBUG
+        /// Launched with -gallery or -components: show a NudgeUI gallery only.
+        private static var isGalleryLaunch: Bool {
+            CommandLine.arguments.contains("-gallery") || CommandLine.arguments.contains("-components")
+        }
+    #endif
+
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
@@ -14,7 +21,7 @@ struct NudgeApp: App {
     init() {
         #if DEBUG
             // The galleries only look at NudgeUI: no session, no Sentry (spec Q28).
-            if CommandLine.arguments.contains("-gallery") {
+            if Self.isGalleryLaunch {
                 _session = State(initialValue: nil)
                 return
             }
