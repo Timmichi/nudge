@@ -52,7 +52,7 @@ public struct FaceStack: View {
 
     public var body: some View {
         HStack(spacing: -size * 0.3) {
-            ForEach(Array(faces.prefix(limit).enumerated()), id: \.offset) { _, face in
+            ForEach(Array(faces.prefix(limit).enumerated()), id: \.offset) { index, face in
                 Face(image: face.image, size: size)
                     .overlay(alignment: .topTrailing) {
                         if face.count > 1 {
@@ -62,6 +62,8 @@ public struct FaceStack: View {
                                 .offset(x: 4, y: -4)
                         }
                     }
+                    // Earlier faces sit on top, so a count badge isn't covered by the next face.
+                    .zIndex(Double(limit - index))
             }
             if faces.count > limit {
                 Text("+\(faces.count - limit)").font(NudgeFont.body(10, .heavy, relativeTo: .caption2))
