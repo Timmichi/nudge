@@ -1,5 +1,16 @@
-// The database schema. Phase 1 has no app tables (spec 001); F1 adds the first models,
-// and with them a generator for the Prisma client.
+// The database schema. Migrations are written from it; the API reads and writes with plain SQL (src/modules/*).
 datasource db {
   provider = "postgresql"
+}
+
+// Your account (F1). `user` is reserved in Postgres, so the table is `users`. The id is your Supabase sign-in's id,
+// set by us. Every later table's user_id references it with ON DELETE CASCADE, so deleting this row deletes
+// everything of yours.
+model User {
+  id        String   @id @db.Uuid
+  // A time zone name as Node writes it (e.g. America/Los_Angeles), never an offset like +05:30.
+  timeZone  String   @map("time_zone")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("users")
 }

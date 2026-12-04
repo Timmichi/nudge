@@ -7,6 +7,7 @@ import { debugRoutes } from "./modules/debug/routes.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes } from "./modules/me/routes.js";
+import type { UserStore } from "./modules/me/users.js";
 
 // Sign-in tokens never reach the logs (the 6 Nov incident: a token printed into a transcript).
 // Fastify's request log leaves headers out anyway; this also covers any log line that includes them.
@@ -17,6 +18,8 @@ export const logRedaction = {
 
 export interface AppConfig {
   auth: AuthConfig;
+  // Account rows (users table). The server passes the real store; unit tests pass one in memory.
+  users: UserStore;
   // What /health/ready checks. The server passes the real database check; tests can pass their own.
   ready: ReadinessCheck;
   // The commit this server was built from (release.ts), which GET /health reports.
@@ -41,7 +44,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     transform: jsonSchemaTransform,
   });
   app.register(healthRoutes(config.ready, config.commit));
-  app.register(requireSession(createTokenVerifier(config.auth), meRoutes));
+  app.register(requireSession(createTokenVerifier(config.auth), meRoutes(config.users)));
   if (config.stagedErrorRoute) app.register(debugRoutes);
   return app;
 }
