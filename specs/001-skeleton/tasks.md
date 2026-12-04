@@ -34,7 +34,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
   - Shows: it answers 200 with the database up and migrated. It answers 503 with `database_unreachable` when the database is down, and `migrations_pending` before migrating.
 - [x] **10. pg-boss starts with the server**, with no jobs.
   - Shows: `/health/ready` reports pg-boss started, and an integration test proves its schema exists.
-- [ ] **11. The agent's staging user.** Add `ops/staging/agent-role.sql`. **F** runs it on staging and sets the password.
+- [x] **11. The agent's staging user.** Add `ops/staging/agent-role.sql`. **F** runs it on staging and sets the password.
   - Shows: as `nudge_agent`, a read on staging works and `CREATE TABLE` is refused. There's no such role on production.
   - Waits on: S1, and task 21b: **F** runs the script after the first staging deploy, which creates Prisma's migration-history table the script locks down.
 
@@ -77,16 +77,16 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [x] **21. Every merge builds the API image once** (`deploy-staging.yml`, its `image` job). The image goes to `ghcr.io/timmichi/nudge-api`, tagged with the commit SHA, with a signed build attestation.
   - Shows: after a merge, the image for that SHA is in the registry and its attestation verifies. **F** then makes the package public (G3).
   - Waits on: G2, and task 14b (anonymous sign-ins are already on in staging's Supabase, so the API that refuses them must be in the image before anything deploys).
-- [ ] **21b. Every merge deploys that image to staging** (the `api` job). The deploy sets the Railway service's settings (image by digest, pre-deploy command, health check path) through Railway's API.
+- [x] **21b. Every merge deploys that image to staging** (the `api` job). The deploy sets the Railway service's settings (image by digest, pre-deploy command, health check path) through Railway's API.
   - Shows: staging runs that SHA's digest, `/health/ready` answers 200 and `/v1/me` answers 401 with no token. A manual run with an older SHA redeploys its image.
   - Waits on: S1, R1, G3.
-- [ ] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step (manual signing, plan.md "TestFlight").
+- [x] **22. Every merge uploads Nudge Staging.** Add `scripts/ios-archive.sh` and the upload step (manual signing, plan.md "TestFlight").
   - Shows: a new build appears in TestFlight under Nudge Staging, numbered by CI, and it signs in on your iPhone and shows your id. The upload refuses a build that contains the test sign-in (`test-sign-in-button`), after proving the search finds it in a `DEBUG`-forced optimised build, or that lacks the Sign in with Apple entitlement; the PR check that built three extra copies for the test sign-in is removed.
   - Waits on: A1, A2, A3, G2.
-- [ ] **23. Promote deploys the API to production** (`promote.yml`): the image staging ran for that SHA, by digest, never rebuilt. The production project ref goes into the hook.
+- [x] **23. Promote deploys the API to production** (`promote.yml`): the image staging ran for that SHA, by digest, never rebuilt. The production project ref goes into the hook.
   - Shows: the run waits for your approval, then production runs the same digest as staging (both in the run log) and `/health/ready` answers 200. The hook refuses a command naming the production ref.
   - Waits on: S2, R2 (with `PRODUCTION_URL`), G2, A5 (since task 24, Promote checks the app's values first).
-- [ ] **24. Promote uploads the real app.**
+- [x] **24. Promote uploads the real app.**
   - Shows: exit 1. The real app installs from TestFlight on your iPhone, signs in, and shows your id from production. Like task 22's upload, it refuses a build that contains the test sign-in, after the same proof the search works, or that lacks the Sign in with Apple entitlement.
   - Waits on: A1, A2, A3, S2, A4, A5.
 
@@ -98,7 +98,7 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [ ] **26. Sentry in the app**, the Staging-only "Send test error" button, and the dSYM upload.
   - Shows: exit 2. The staged error from Nudge Staging is in Sentry with a readable stack trace, and the real app has no button.
   - Waits on: E1.
-- [ ] **27. F: the Sentry uptime monitor** on production `/health/ready`.
+- [x] **27. F: the Sentry uptime monitor** on production `/health/ready`.
   - Shows: the check is green, and it alerts when pointed at a bad path once.
   - Waits on: E1.
 
@@ -107,14 +107,14 @@ Status: DRAFT for the founder's review. Each task is one visible behaviour, abou
 - [x] **28. The encrypted dump** (daily while production is on the free plan): a Railway cron service in production writing to a private R2 bucket.
   - Shows: one `BACKUP_OK` line, and the object is in the bucket.
   - Waits on: B1, S2.
-- [ ] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
+- [x] **29. F: the restore rehearsal.** I write the steps in `RUNBOOK.md`, and you run them, because the private key is yours.
   - Shows: exit 3. Staging's `/health/ready` answers 200 on restored data, and the date is written in the runbook.
-- [ ] **30. The rollback rehearsal.** Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml` with that SHA (it redeploys the existing image, no rebuild). The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
+- [ ] **30. The rollback rehearsal.** Steps written; the rehearsal itself is deferred and runs before anyone other than the founder installs a TestFlight build, or before the App Store launch, whichever comes first (plan.md, "Backups and rollback"). Production's API goes back to the previous SHA through Promote, and staging's through a manual run of `deploy-staging.yml` with that SHA (it redeploys the existing image, no rebuild). The app goes back to the previous TestFlight build. Both are written as numbered steps in `RUNBOOK.md`.
   - Shows: exit 4. Production runs the older SHA, then the newer one again, and your phone runs the older build.
 
 ## 9. Retire the old app (after task 24)
 
-- [ ] **31. One last backup of the old database, then shut the old app down.**
+- [x] **31. One last backup of the old database, then shut the old app down.**
   - First I check where the landing site runs, so it stays up.
   - **F** runs the old `db-backup` job once and checks for a `BACKUP_OK` line.
   - **F** stops the old API and database services in the old Railway project.
