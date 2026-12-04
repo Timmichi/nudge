@@ -33,8 +33,8 @@ public struct TodayHeader: View {
 public struct StripDay: Identifiable, Sendable {
     public let id: String
     public let name: String
-    public let faces: [Image?]
-    public init(id: String, name: String, faces: [Image?]) {
+    public let faces: [StripFace]
+    public init(id: String, name: String, faces: [StripFace]) {
         self.id = id
         self.name = name
         self.faces = faces
@@ -43,12 +43,12 @@ public struct StripDay: Identifiable, Sendable {
 
 /// The day strip (approved 2026-11-28): today as a wide dark card with its faces and done / total, then the next days.
 public struct DayStrip: View {
-    let todayFaces: [Image?]
+    let todayFaces: [StripFace]
     let done: Int
     let total: Int
     let days: [StripDay]
 
-    public init(todayFaces: [Image?], done: Int, total: Int, days: [StripDay]) {
+    public init(todayFaces: [StripFace], done: Int, total: Int, days: [StripDay]) {
         self.todayFaces = todayFaces
         self.done = done
         self.total = total
