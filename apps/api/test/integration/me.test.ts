@@ -67,6 +67,18 @@ describe("your account", () => {
     expect((await pool.query("select count(*)::int as n from users")).rows).toEqual(before.rows);
   });
 
+  it("answers 400 bad_request to a body that isn't JSON", async () => {
+    const a = await accounts.account();
+    const res = await accounts.app.inject({
+      method: "PUT",
+      url: "/v1/me",
+      headers: { authorization: a.authorization, "content-type": "application/json" },
+      payload: '{"timeZone":',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "bad_request" });
+  });
+
   it.each([
     ["no body", undefined],
     ["no timeZone", {}],
