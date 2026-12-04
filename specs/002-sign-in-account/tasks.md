@@ -4,7 +4,7 @@ Status: DRAFT for the founder's review (2026-12-03). One visible behaviour per t
 step only the founder can do.
 
 - [x] **1. Squawk in CI.** Shows: a throwaway migration adding a required column without a default fails the check.
-- [ ] **2. Your account and its time zone:** the `users` table, `PUT` and `GET /v1/me`, the two-account test support.
+- [x] **2. Your account and its time zone:** the `users` table, `PUT` and `GET /v1/me`, the two-account test support.
   Shows: tests for first sign-in, a time zone change, a bad name (400), `GET` before `PUT` (404), B leaving A alone.
 - [ ] **3. Only Apple sign-ins** (and test users on the Mac). Shows: tests for each kind of sign-in.
 - [ ] **4. F: Supabase's secret key into Railway** (staging, then production before task 10). I'll give the clicks.

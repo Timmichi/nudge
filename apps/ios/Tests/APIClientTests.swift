@@ -50,7 +50,7 @@ struct APIClientTests {
     }
 
     @Test func sendsTheSessionTokenWhenSignedIn() async throws {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e"}"#)
+        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)
         let client = APIClient.make(config: config, transport: transport, accessToken: { realToken })
         let me = try await client.getMe().ok.body.json
         #expect(me.id == "8f3c2a1e")
@@ -72,7 +72,7 @@ struct APIClientTests {
 
     /// The Authorization header the API receives for /v1/me from a client at `apiBaseURL` holding `token`.
     func authorizationSent(apiBaseURL: String, token: SessionToken) async throws -> String? {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e"}"#)
+        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)
         let client = APIClient.make(
             config: appConfig(apiBaseURL: apiBaseURL), transport: transport, accessToken: { token })
         _ = try await client.getMe()
