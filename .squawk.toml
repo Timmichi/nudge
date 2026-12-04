@@ -1,0 +1,13 @@
+# Squawk checks every database migration a pull request adds (spec F1: a change that would break a database
+# that already has rows fails the PR). Example it catches: a new required column with no default.
+pg_version = "17"
+# Prisma applies each migration inside one transaction, so a half-applied migration rolls back on its own.
+assume_in_transaction = true
+excluded_rules = [
+  # "if not exists" on every statement: not needed, since each migration is all-or-nothing (above).
+  "prefer-robust-stmts",
+  # Lock and statement timeouts on every migration: they matter on big busy tables, not on a database this size.
+  # Revisit before the App Store launch.
+  "require-lock-timeout",
+  "require-statement-timeout",
+]
