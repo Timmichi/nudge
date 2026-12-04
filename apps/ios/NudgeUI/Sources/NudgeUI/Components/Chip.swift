@@ -17,8 +17,9 @@ public struct Chip: View {
     public var body: some View {
         HStack(spacing: 4) {
             Image(systemName: systemImage).foregroundStyle(tint).accessibilityHidden(true)
-            if let text { Text(text).foregroundStyle(NudgeColor.ink) }
+            if let text { Text(text).foregroundStyle(NudgeColor.ink).lineLimit(1) }
         }
+        .fixedSize()
         .font(NudgeFont.chip)
         .padding(.horizontal, text == nil ? 0 : NudgeSpace.m)
         .frame(minWidth: 42, minHeight: 42)
