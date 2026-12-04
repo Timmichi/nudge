@@ -5,7 +5,7 @@ import Testing
 
 @testable import Nudge
 
-/// What the empty page shows for each answer GET /v1/me can give (apps/api/openapi.json: 200 {id}, 401).
+/// What the empty page shows for each answer PUT /v1/me can give (apps/api/openapi.json: 200 {id, timeZone}, 400, 401).
 struct MeResultTests {
     let config = AppConfig(info: [
         "NudgeAPIBaseURL": "https://api.example.com",
@@ -18,7 +18,19 @@ struct MeResultTests {
     }
 
     @Test func showsTheIdTheAPIAnswers() async {
-        #expect(await load(StubTransport(json: #"{"id":"8f3c2a1e"}"#)) == .id("8f3c2a1e"))
+        #expect(await load(StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)) == .id("8f3c2a1e"))
+    }
+
+    @Test func sendsThisPhonesTimeZone() async throws {
+        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)
+        _ = await load(transport)
+        let request = try #require(transport.requests.first)
+        #expect(request.method == .put)
+        #expect(request.path == "/v1/me")
+    }
+
+    @Test func saysItCouldNotReachTheServerWhenTheTimeZoneIsRefused() async {
+        #expect(await load(StubTransport(status: .badRequest, json: #"{"error":"bad_time_zone"}"#)) == .failed)
     }
 
     @Test func saysTheServerDoesNotAcceptTheSignInOn401() async {
