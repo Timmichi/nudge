@@ -33,8 +33,9 @@ public struct NudgeButton: View {
     }
 
     public var body: some View {
-        // A VoiceOver double-tap still reaches a loading button, so the action itself waits too.
-        Button {
+        // VoiceOver says a danger button can't be undone, not only its colour. A VoiceOver double-tap still reaches a
+        // loading button, so the action itself waits too.
+        Button(role: kind == .danger ? .destructive : nil) {
             if !isLoading { action() }
         } label: {
             HStack(spacing: 6) {
@@ -67,7 +68,7 @@ private struct NudgeButtonStyle: ButtonStyle {
             .background {
                 switch kind {
                 case .main: Capsule().fill(NudgeColor.maroon)
-                case .danger: Capsule().fill(NudgeColor.danger)
+                case .danger: Capsule().fill(NudgeColor.dangerFill)
                 case .outlined:
                     Capsule().fill(NudgeColor.paper).overlay(Capsule().strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
                 case .soft: Capsule().fill(NudgeColor.ink.opacity(0.07))
@@ -95,6 +96,7 @@ extension NudgeButton.Kind {
 #Preview("Buttons") {
     VStack(spacing: NudgeSpace.m) {
         NudgeButton("Already showed up", systemImage: "checkmark") {}
+        NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
         HStack(spacing: NudgeSpace.s) {
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
             NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}
