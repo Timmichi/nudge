@@ -227,19 +227,17 @@ describe("test users", () => {
 describe("which sign-ins are accepted", () => {
   it.each([
     { way: "Apple", meta: { provider: "apple", providers: ["apple"] }, status: 200 },
-    { way: "email, later linked to Apple", meta: { provider: "email", providers: ["email", "apple"] }, status: 200 },
-    { way: "Apple, then a password", meta: { provider: "apple", providers: ["apple", "email"] }, amr: "password", status: 401 },
-    { way: "Apple, then an email code", meta: { provider: "apple", providers: ["apple", "email"] }, amr: "otp", status: 401 },
-    { way: "Apple, then a magic link", meta: { provider: "apple", providers: ["apple", "email"] }, amr: "magiclink", status: 401 },
-    { way: "Apple, by Apple", meta: { provider: "apple", providers: ["apple", "email"] }, amr: "oauth", status: 200 },
+    { way: "Apple, with no providers list", meta: { provider: "apple" }, status: 200 },
+    { way: "email, later linked to Apple", meta: { provider: "email", providers: ["email", "apple"] }, status: 401 },
+    { way: "Apple, with email also linked", meta: { provider: "apple", providers: ["apple", "email"] }, status: 401 },
+    { way: "Apple, with Google also linked", meta: { provider: "apple", providers: ["apple", "google"] }, status: 401 },
     { way: "email", meta: { provider: "email", providers: ["email"] }, status: 401 },
     { way: "a phone number", meta: { provider: "phone", providers: ["phone"] }, status: 401 },
     { way: "Google", meta: { provider: "google", providers: ["google"] }, status: 401 },
     { way: "no app_metadata", meta: undefined, status: 401 },
     { way: "app_metadata that isn't an object", meta: "apple", status: 401 },
-  ])("a real user who signed in with $way gets $status", async ({ meta, amr, status }) => {
-    const payload = { app_metadata: meta, ...(amr === undefined ? {} : { amr: [{ method: amr, timestamp: 1 }] }) };
-    const res = await getMe(`Bearer ${await token({ payload })}`);
+  ])("a real user who signed in with $way gets $status", async ({ meta, status }) => {
+    const res = await getMe(`Bearer ${await token({ payload: { app_metadata: meta } })}`);
     expect(res.statusCode).toBe(status);
   });
 
