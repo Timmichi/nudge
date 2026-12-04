@@ -18,7 +18,7 @@ struct SettingsView: View {
                 Text("Settings").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: NudgeSpace.m) {
-                    Face(image: nil, size: 56)
+                    Face(image: nil)
                     Text("You").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
                 }
                 .padding(.bottom, NudgeSpace.s)
@@ -61,9 +61,11 @@ struct DeleteAccountSheet: View {
             }
         } footer: {
             NudgeButton("Delete account", systemImage: "trash", kind: .danger, isLoading: isDeleting) {
+                // Set before the task starts, so a quick second tap can't send a second delete.
+                guard !isDeleting else { return }
+                isDeleting = true
+                failed = false
                 Task {
-                    isDeleting = true
-                    failed = false
                     if await delete() {
                         await signOut()
                     } else {
@@ -75,6 +77,8 @@ struct DeleteAccountSheet: View {
             .accessibilityIdentifier(Self.confirmButtonID)
             NudgeButton("Cancel", kind: .quiet, action: cancel).disabled(isDeleting)
         }
+        // A delete under way can't be swiped away: it would look cancelled while it carries on.
+        .interactiveDismissDisabled(isDeleting)
     }
 }
 
