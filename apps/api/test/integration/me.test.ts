@@ -61,7 +61,28 @@ describe("your account", () => {
   });
 
   it("answers 401 to PUT without a sign-in, and makes nothing", async () => {
+    const before = await pool.query("select count(*)::int as n from users");
     const res = await accounts.app.inject({ method: "PUT", url: "/v1/me", payload: { timeZone: "Europe/Paris" } });
     expect(res.statusCode).toBe(401);
+    expect((await pool.query("select count(*)::int as n from users")).rows).toEqual(before.rows);
+  });
+
+  it.each([
+    ["no body", undefined],
+    ["no timeZone", {}],
+    ["a timeZone that isn't text", { timeZone: 5 }],
+    ["a timeZone over 64 characters", { timeZone: "A".repeat(65) }],
+  ])("answers 400 bad_request to %s, and keeps the account as it was", async (_name, payload) => {
+    const a = await accounts.account();
+    await put(a.authorization, "Asia/Tokyo");
+    const res = await accounts.app.inject({
+      method: "PUT",
+      url: "/v1/me",
+      headers: { authorization: a.authorization },
+      ...(payload === undefined ? {} : { payload }),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "bad_request" });
+    expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo" });
   });
 });

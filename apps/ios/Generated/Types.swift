@@ -22,8 +22,6 @@ internal protocol APIProtocol: Sendable {
     func getMe(_ input: Operations.getMe.Input) async throws -> Operations.getMe.Output
     /// Make your account, or update its time zone
     ///
-    /// The phone sends its time zone on sign-in, each time the app opens, and when it changes.
-    ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
     func putMe(_ input: Operations.putMe.Input) async throws -> Operations.putMe.Output
@@ -55,8 +53,6 @@ extension APIProtocol {
         try await getMe(Operations.getMe.Input(headers: headers))
     }
     /// Make your account, or update its time zone
-    ///
-    /// The phone sends its time zone on sign-in, each time the app opens, and when it changes.
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
