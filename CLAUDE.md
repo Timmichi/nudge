@@ -84,8 +84,13 @@ What each stage adds: spec section 9, "Testing by stage".
 ## Pull requests (the founder reviews and merges)
 
 - Fill in `.github/pull_request_template.md`: plain language on top, with an everyday example and how to check it; technical detail below. Keep the code itself plain enough to read when fixing something.
-- Run `/code-review` before asking for a merge, and say what it found.
+- Run `/code-review` before asking for a merge, and say what it found. Fix what can happen to today's users, and any build, test or deploy breakage; list the rest in the PR under "Later", unfixed.
 - Once something runs on a phone, show it in a screenshot.
+
+## Build for now
+
+- Build what today's users (the founder, then a few testers) and the feature in hand need. A case that can't happen yet becomes one line under "Later" in the feature's spec, not code.
+- Before adding a script, check, table or setup step, name the user-visible problem it solves today.
 
 ## Never
 
