@@ -6,11 +6,11 @@
 
 | Layer | Choice | Why |
 |---|---|---|
-| iOS | Swift 6, SwiftUI, iOS 26+, Xcode 27 | The main screen is a gesture-driven, animated glass surface. The guide's own rule sends that case to native. See Q1 and Q2. |
+| iOS | Swift 6, SwiftUI, iOS 26+, Xcode 27 | The main screen is a gesture-driven, animated glass surface. The guide's own rule sends that case to native. See Q1 and Q2 in `docs/history.md`. |
 | Backend | TypeScript strict, Node 22, Fastify, one deployable | Your strongest language, so you can review it. Modular monolith, modules by domain. |
 | Validation and contract | Zod schemas → OpenAPI → generated Swift client | One contract. A wrong shape fails to compile on both sides. |
-| Database | Postgres, Prisma, migrations in the repo | Already known. See Q3 for where it is hosted. |
-| Auth | Managed (Supabase Auth), Sign in with Apple first | The guide's rule: do not build auth. The current app hand-rolled it. See Q3. |
+| Database | Postgres, Prisma, migrations in the repo | Already known. Hosted on Supabase. See Q3 in `docs/history.md`. |
+| Auth | Managed (Supabase Auth), Sign in with Apple first | The guide's rule: do not build auth. The current app hand-rolled it. See Q3 in `docs/history.md`. |
 | AI | Anthropic API, server-side only, `claude-haiku-5-5` by default | Keys never reach the phone. Per-user daily cap and a monthly cap. |
 | Jobs | pg-boss in the same Postgres | Daily nudge generation and reminders. No extra service. |
 | Push | APNs directly from the backend | No third-party push service needed at this size. |
@@ -42,7 +42,7 @@
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
 | Star | Points earned only by completing a bubble. A running count. Nothing to spend them on yet. |
-| Ghost | A friend who is not on Nudge: a soft white shape instead of an avatar. |
+| Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 
 Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, Let it go, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
