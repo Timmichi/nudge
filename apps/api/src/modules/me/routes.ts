@@ -92,6 +92,8 @@ export function meRoutes(users: UserStore, deleteSignIn: DeleteSignIn | null) {
           );
           return reply.code(503).send({ error: "try_again" });
         }
+        // Again, in case the phone made the account again (PUT /v1/me on opening) while Supabase was deleting the sign-in.
+        await users.remove(request.userId);
         return reply.code(204).send(null);
       },
     );

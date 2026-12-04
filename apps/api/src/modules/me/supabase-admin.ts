@@ -24,8 +24,8 @@ export function supabaseSignInDeleter(supabaseUrl: string, secretKey: string, fe
     } catch (error) {
       return { deleted: false, reason: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
     }
-    // Supabase's answer isn't needed; reading it frees the connection.
-    await res.body?.cancel();
+    // Supabase's answer isn't needed; dropping it frees the connection. A failure while dropping it doesn't matter.
+    await res.body?.cancel().catch(() => undefined);
     // 404: the sign-in is already gone (an earlier try got this far), which is what we wanted.
     if (res.ok || res.status === 404) return { deleted: true };
     return { deleted: false, reason: `Supabase answered ${String(res.status)}` };

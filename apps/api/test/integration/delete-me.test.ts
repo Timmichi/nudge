@@ -13,6 +13,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   accounts.supabase.failing = false;
+  accounts.supabase.meanwhile = null;
 });
 
 afterAll(async () => {
@@ -68,5 +69,14 @@ describe("deleting your account", () => {
     expect((await request("DELETE", b.authorization)).statusCode).toBe(204);
     expect((await request("GET", a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris" });
     expect(accounts.supabase.deleted).not.toContain(a.id);
+  });
+
+  it("leaves no account even if the phone makes it again while the sign-in is being deleted", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+    accounts.supabase.meanwhile = () => request("PUT", a.authorization);
+
+    expect((await request("DELETE", a.authorization)).statusCode).toBe(204);
+    expect((await request("GET", a.authorization)).statusCode).toBe(404);
   });
 });
