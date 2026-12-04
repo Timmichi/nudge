@@ -29,6 +29,8 @@ public enum NudgeColor {
     public static let gold = Color(light: 0xE8B04A, dark: 0xF2C46A)
     /// Warnings that aren't errors.
     public static let coral = Color(light: 0xFF7A59, dark: 0xFF9479)
+    /// The dark card for today in the day strip.
+    public static let night = Color(light: 0x1C2742, dark: 0x26324F)
 
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(
