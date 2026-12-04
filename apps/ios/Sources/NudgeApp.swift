@@ -1,3 +1,4 @@
+import NudgeUI
 import SwiftUI
 
 @main
@@ -11,6 +12,13 @@ struct NudgeApp: App {
     }
 
     init() {
+        #if DEBUG
+            // The galleries only look at NudgeUI: no session, no Sentry (spec Q28).
+            if CommandLine.arguments.contains("-gallery") {
+                _session = State(initialValue: nil)
+                return
+            }
+        #endif
         // Sentry starts before anything else is built, so a crash while setting up the session is reported too.
         // Never while unit tests run.
         if !Self.isRunningTests {
@@ -21,11 +29,24 @@ struct NudgeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session)
-                #if NUDGE_TEST_ERROR_BUTTON
-                    .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
-                #endif
+            #if DEBUG
+                // Xcode builds launched with -gallery show NudgeUI's gallery instead of the app (spec Q28).
+                if CommandLine.arguments.contains("-gallery") {
+                    TokensGallery()
+                } else {
+                    app
+                }
+            #else
+                app
+            #endif
         }
+    }
+
+    private var app: some View {
+        RootView(session: session)
+            #if NUDGE_TEST_ERROR_BUTTON
+                .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
+            #endif
     }
 }
 
