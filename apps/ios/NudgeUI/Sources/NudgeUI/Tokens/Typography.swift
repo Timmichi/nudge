@@ -6,6 +6,8 @@ import SwiftUI
 public enum NudgeFont {
     /// "Today", "Coming up": page titles.
     public static let pageTitle = display(32, relativeTo: .largeTitle)
+    /// A heading in the middle of a page, like the empty Today's question.
+    public static let heading = display(24, relativeTo: .title2)
     /// A bubble's title at the standard size; bubbles scale it with `bubbleTitle(_:)`.
     public static let bubbleTitleStandard = display(18, relativeTo: .headline)
     /// Words on buttons.
