@@ -5,7 +5,7 @@ import { testSignInAllowed } from "./modules/auth/verify.js";
 import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
-import { supabaseSignInDeleter } from "./modules/me/supabase-admin.js";
+import { supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
 import { createUserStore } from "./modules/me/users.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry } from "./sentry.js";
@@ -23,7 +23,7 @@ const supabaseUrl = required("SUPABASE_URL", "It is the Supabase project's URL, 
 const databaseUrl = required("DATABASE_URL", "It is the Postgres connection string Railway provides.");
 const port = Number(process.env.PORT ?? 3000);
 // Optional, so a server without it still starts; deleting an account then answers 503 (logged) until it's set.
-const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY ?? "";
+const supabaseSecretKey = usableSecretKey(process.env.SUPABASE_SECRET_KEY);
 
 const pool = createDatabasePool(databaseUrl);
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
@@ -39,7 +39,7 @@ const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool),
-    deleteSignIn: supabaseSecretKey === "" ? null : supabaseSignInDeleter(supabaseUrl, supabaseSecretKey),
+    deleteSignIn: supabaseSecretKey === null ? null : supabaseSignInDeleter(supabaseUrl, supabaseSecretKey),
     commit: buildCommit(process.env),
     stagedErrorRoute: stagedErrorRouteAllowed(process.env),
     ready: async () => {
@@ -75,8 +75,8 @@ if (sentry.on) {
 } else {
   app.log.warn(`Sentry is off: ${sentry.reason}. Errors are only logged here.`);
 }
-if (supabaseSecretKey === "") {
-  app.log.warn("SUPABASE_SECRET_KEY is not set: deleting an account answers 503 until it is.");
+if (supabaseSecretKey === null) {
+  app.log.warn("SUPABASE_SECRET_KEY is missing or not an sb_secret_ key: deleting an account answers 503 until it's set.");
 }
 if (allowTestUsers) {
   app.log.warn("Test users are allowed (ALLOW_TEST_SIGN_IN=true, APP_ENV=local). This must only happen on a Mac.");

@@ -31,6 +31,18 @@ export interface AppConfig {
   stagedErrorRoute: boolean;
 }
 
+// A 204 never has a body, but a Zod schema can't say "no body", so openapi.json would promise JSON and the generated
+// Swift client would wait for it. This marks every 204 response as type "null", which @fastify/swagger writes with no
+// content.
+function noBodyOn204(transform: typeof jsonSchemaTransform): typeof jsonSchemaTransform {
+  return (input) => {
+    const output = transform(input);
+    const response = (output.schema as { response?: Record<string, unknown> }).response;
+    if (response?.["204"] !== undefined) response["204"] = { type: "null", description: "No content" };
+    return output;
+  };
+}
+
 // Builds the app without listening, so tests can call it with inject().
 // Every route declares Zod schemas: they validate requests, shape responses, and become openapi.json.
 export function buildApp(config: AppConfig, options: FastifyServerOptions = {}): FastifyInstance {
@@ -44,7 +56,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
         securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
       },
     },
-    transform: jsonSchemaTransform,
+    transform: noBodyOn204(jsonSchemaTransform),
   });
   app.register(healthRoutes(config.ready, config.commit));
   app.register(requireSession(createTokenVerifier(config.auth), meRoutes(config.users, config.deleteSignIn)));

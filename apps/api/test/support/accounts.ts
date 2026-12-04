@@ -22,9 +22,9 @@ export function fakeSupabase(): FakeSupabase {
     deleted: [],
     failing: false,
     deleteSignIn: (id) => {
-      if (fake.failing) return Promise.resolve("failed");
+      if (fake.failing) return Promise.resolve({ deleted: false, reason: "Supabase answered 500" });
       fake.deleted.push(id);
-      return Promise.resolve("deleted");
+      return Promise.resolve({ deleted: true });
     },
   };
   return fake;

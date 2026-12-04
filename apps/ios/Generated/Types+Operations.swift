@@ -1063,43 +1063,23 @@ internal enum Operations {
         }
         internal enum Output: Sendable, Hashable {
             internal struct NoContent: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/204/content`.
-                internal enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/204/content/json`.
-                    internal enum jsonPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case _empty = ""
-                    }
-                    /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/204/content/application\/json`.
-                    case json(Operations.deleteMe.Output.NoContent.Body.jsonPayload?)
-                    /// The associated value of the enum case if `self` is `.json`.
-                    ///
-                    /// - Throws: An error if `self` is not `.json`.
-                    /// - SeeAlso: `.json`.
-                    internal var json: Operations.deleteMe.Output.NoContent.Body.jsonPayload? {
-                        get throws {
-                            switch self {
-                            case let .json(body):
-                                return body
-                            }
-                        }
-                    }
-                }
-                /// Received HTTP response body
-                internal var body: Operations.deleteMe.Output.NoContent.Body
                 /// Creates a new `NoContent`.
-                ///
-                /// - Parameters:
-                ///   - body: Received HTTP response body
-                internal init(body: Operations.deleteMe.Output.NoContent.Body) {
-                    self.body = body
-                }
+                internal init() {}
             }
-            /// Default Response
+            /// No content
             ///
             /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)/responses/204`.
             ///
             /// HTTP response code: `204 noContent`.
             case noContent(Operations.deleteMe.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
             /// The associated value of the enum case if `self` is `.noContent`.
             ///
             /// - Throws: An error if `self` is not `.noContent`.
