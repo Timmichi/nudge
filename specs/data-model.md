@@ -9,7 +9,7 @@ erDiagram
     USER ||--o{ FRIEND : "keeps up with"
     BUBBLE ||--|{ BUBBLE_PERSON : "people in it"
     USER ||--o{ BUBBLE_PERSON : "is in"
-    FRIEND ||--o{ BUBBLE : "is for"
+    FRIEND ||--o{ BUBBLE_PERSON : "is for"
     FRIEND ||--o{ REGULAR : "is for"
     REGULAR |o--o{ BUBBLE : "makes one promise per date (only for repeating ones)"
     USER ||--o{ REMINDER : owns
@@ -33,7 +33,7 @@ erDiagram
 - **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
   a closeness layer, a birthday, the current pips. It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
-- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_person`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble is for one friend. A promise marked "Only you" still has its
+- **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_person`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. Each person's row also says which of their own friends it's for. A promise marked "Only you" still has its
   friend: it means nobody else is in it. Promises to yourself, with no friend, are open (Q39). A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
   history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
