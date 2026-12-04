@@ -11,6 +11,8 @@ public struct NudgeButton: View {
         case soft
         /// A link under the buttons ("Make it a reminder instead"): words only.
         case quiet
+        /// Something that can't be undone ("Delete account"): red, filled.
+        case danger
     }
 
     let title: String
@@ -31,7 +33,8 @@ public struct NudgeButton: View {
     }
 
     public var body: some View {
-        Button(action: action) {
+        // VoiceOver says a danger button can't be undone, not only its colour.
+        Button(role: kind == .danger ? .destructive : nil, action: action) {
             HStack(spacing: 6) {
                 if isLoading {
                     ProgressView().tint(kind.foreground)
@@ -62,6 +65,7 @@ private struct NudgeButtonStyle: ButtonStyle {
             .background {
                 switch kind {
                 case .main: Capsule().fill(NudgeColor.maroon)
+                case .danger: Capsule().fill(NudgeColor.dangerFill)
                 case .outlined:
                     Capsule().fill(NudgeColor.paper).overlay(Capsule().strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
                 case .soft: Capsule().fill(NudgeColor.ink.opacity(0.07))
@@ -78,7 +82,7 @@ private struct NudgeButtonStyle: ButtonStyle {
 extension NudgeButton.Kind {
     fileprivate var foreground: Color {
         switch self {
-        case .main: .white
+        case .main, .danger: .white
         case .outlined: NudgeColor.maroon
         case .soft: NudgeColor.ink
         case .quiet: NudgeColor.inkSoft
@@ -89,6 +93,7 @@ extension NudgeButton.Kind {
 #Preview("Buttons") {
     VStack(spacing: NudgeSpace.m) {
         NudgeButton("Already showed up", systemImage: "checkmark") {}
+        NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
         HStack(spacing: NudgeSpace.s) {
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
             NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}

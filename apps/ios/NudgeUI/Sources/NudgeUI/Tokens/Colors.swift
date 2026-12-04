@@ -29,6 +29,11 @@ public enum NudgeColor {
     public static let gold = Color(light: 0xE8B04A, dark: 0xF2C46A)
     /// Warnings that aren't errors.
     public static let coral = Color(light: 0xFF7A59, dark: 0xFF9479)
+    /// Words for things that can't be undone ("Delete account" in Settings).
+    public static let danger = Color(light: 0xC0392B, dark: 0xE5675A)
+    /// The fill behind white words on a button that can't be undone: darker in dark mode so the words stay readable
+    /// (4.6:1).
+    public static let dangerFill = Color(light: 0xC0392B, dark: 0xC94A3D)
     /// The dark card for today in the day strip.
     public static let night = Color(light: 0x1C2742, dark: 0x26324F)
 
