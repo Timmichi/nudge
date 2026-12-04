@@ -49,8 +49,11 @@ struct TodayView: View {
                 .overlay(alignment: .bottomLeading) {
                     if ordered.count > shown.count {
                         // In the gap under the third spot, clear of the bubbles.
-                        Chip(systemImage: "ellipsis", text: "\(ordered.count - shown.count) more")
-                            .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
+                        Chip(
+                            systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
+                            label: "\(ordered.count - shown.count) more bubbles"
+                        )
+                        .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
                     }
                 }
             }
