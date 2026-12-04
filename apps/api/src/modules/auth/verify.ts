@@ -43,9 +43,19 @@ function isTestUser(payload: JWTPayload): boolean {
   return payload.is_anonymous !== false || signedInAnonymously;
 }
 
+// Whether the account signed in with Apple. Supabase writes app_metadata (users can't change it): provider is the
+// way they first signed in, providers every way linked to the account. Email, phone or any other way is refused
+// (spec F1: Sign in with Apple only), so an email sign-in turned on by mistake in Supabase still can't get in.
+function signedInWithApple(payload: JWTPayload): boolean {
+  const meta = payload.app_metadata;
+  if (typeof meta !== "object" || meta === null) return false;
+  const { provider, providers } = meta as { provider?: unknown; providers?: unknown };
+  return provider === "apple" || (Array.isArray(providers) && providers.includes("apple"));
+}
+
 // Checks a Supabase access token: signed by the project's asymmetric key, issued by the project,
-// meant for a signed-in user, not expired, and not a test user unless they're allowed. Returns the user's id,
-// or null for a token that fails those checks.
+// meant for a signed-in user, not expired, and either a Sign in with Apple account or a test user where test
+// users are allowed. Returns the user's id, or null for a token that fails those checks.
 // If the keys themselves can't be fetched (Supabase slow or down), it throws instead: that request becomes a
 // logged 500, not a 401, so an outage never looks like everyone being signed out.
 // No Supabase secret is needed: only the public keys.
@@ -59,7 +69,7 @@ export function createTokenVerifier(config: AuthConfig): VerifyToken {
         audience: "authenticated",
         algorithms: ["ES256", "RS256"],
       });
-      if (isTestUser(payload) && !config.allowTestUsers) return null;
+      if (isTestUser(payload) ? !config.allowTestUsers : !signedInWithApple(payload)) return null;
       return typeof payload.sub === "string" && payload.sub !== "" ? payload.sub : null;
     } catch (error) {
       if (TOKEN_PROBLEMS.some((problem) => error instanceof problem)) return null;
