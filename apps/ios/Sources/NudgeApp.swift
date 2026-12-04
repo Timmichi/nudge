@@ -38,12 +38,12 @@ struct NudgeApp: App {
         WindowGroup {
             #if DEBUG
                 // Xcode builds launched with -gallery (tokens) or -components (add -sheet to open the sample sheet) show NudgeUI's
-                // galleries instead of the app (spec Q28); -today shows Today with sample bubbles. None of them start the
+                // galleries instead of the app (spec Q28); -today shows Today with sample bubbles (add -empty for the empty Today). None of them start the
                 // session or Sentry.
                 if CommandLine.arguments.contains("-gallery") {
                     TokensGallery()
                 } else if CommandLine.arguments.contains("-today") {
-                    TodayView.sample
+                    if CommandLine.arguments.contains("-empty") { EmptyTodayView() } else { TodayView.sample }
                 } else if CommandLine.arguments.contains("-components") {
                     ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
                 } else {
