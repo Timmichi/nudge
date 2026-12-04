@@ -1,7 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// Today with nothing on it yet (frame `UpNext/empty`): no friends, so nothing to do. Adding a friend comes with F2.
+/// Today with nothing on it yet (the empty Today in the final designs): no friends, so nothing to do. Adding a friend
+/// comes with F2.
 struct EmptyTodayView: View {
     var now = Date()
     @State private var tab = TabBar.Tab.today
@@ -15,7 +16,7 @@ struct EmptyTodayView: View {
             DayStrip(todayFaces: [], done: 0, total: 0, days: nextDays)
             Spacer()
             VStack(spacing: NudgeSpace.m) {
-                Text("Who do you want to keep up with?").font(NudgeFont.display(24, relativeTo: .title2))
+                Text("Who do you want to keep up with?").font(NudgeFont.heading)
                     .foregroundStyle(NudgeColor.ink).multilineTextAlignment(.center)
                 Text("Add a friend and Nudge will put a few things to do for them here each day.")
                     .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
