@@ -25,6 +25,16 @@ public struct ComponentsGallery: View {
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
                 NudgeButton("Saving", isLoading: true) {}
                 NudgeButton("Not available", kind: .main) {}.disabled(true)
+                NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
+                Text("Settings row").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                VStack(spacing: 0) {
+                    SettingsRow("Your look") {}
+                    SettingsRow("Celebration", value: "Jump") {}
+                    SettingsRow("Sign out", style: .signOut) {}
+                    SettingsRow("Delete account", style: .danger) {}
+                }
+                .padding(.horizontal, NudgeSpace.l)
+                .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
             }
