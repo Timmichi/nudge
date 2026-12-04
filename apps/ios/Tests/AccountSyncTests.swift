@@ -31,9 +31,25 @@ struct AccountSyncTests {
         #expect(await send(StubTransport(status: .unauthorized, json: #"{"error":"unauthorized"}"#)) == .unauthorized)
     }
 
-    // Break: showing Today after the server refused the time zone would leave the account unmade.
-    @Test func failsOnABadTimeZone() async {
-        #expect(await send(StubTransport(status: .badRequest, json: #"{"error":"bad_time_zone"}"#)) == .failed)
+    // Break: showing Today, or "Couldn't reach", when the server refused the time zone hides our bug.
+    @Test func saysTheTimeZoneWasRefusedOn400() async {
+        #expect(
+            await send(StubTransport(status: .badRequest, json: #"{"error":"bad_time_zone"}"#)) == .timeZoneRefused)
+    }
+
+    // Break: treating a server error as success shows Today before the account exists.
+    @Test func failsOnAnyOtherAnswer() async {
+        #expect(await send(StubTransport(status: .internalServerError, json: #"{"error":"x"}"#)) == .failed)
+    }
+
+    // Break: sending the call without a token when the session can't refresh (offline) would get a 401 and tell
+    // the user Nudge refused their sign-in.
+    @Test func failsWithoutSendingWhenTheSessionCannotBeRefreshed() async {
+        let transport = StubTransport(status: .unauthorized, json: #"{"error":"unauthorized"}"#)
+        let api = APIClient.make(
+            config: config, transport: transport, accessToken: { throw URLError(.notConnectedToInternet) })
+        #expect(await AccountSync.send(timeZone: "Europe/Paris", to: api) == .failed)
+        #expect(transport.requests.isEmpty)
     }
 
     // Break: showing Today while offline, before the account exists.

@@ -1,5 +1,7 @@
+import Combine
 import NudgeUI
 import OpenAPIRuntime
+import Sentry
 import SwiftUI
 import os
 
@@ -23,10 +25,10 @@ struct HomeView: View {
                     .background(NudgeColor.sky.ignoresSafeArea())
             case .ready:
                 EmptyTodayView()
-            case .unauthorized, .failed:
+            case .unauthorized, .failed, .timeZoneRefused:
                 VStack(spacing: NudgeSpace.m) {
-                    Text(account == .unauthorized ? "Nudge doesn't accept this sign-in." : "Couldn't reach Nudge.")
-                        .font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                    Text(message).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                        .multilineTextAlignment(.center)
                     NudgeButton("Try again", kind: .outlined) {
                         account = nil
                         attempt += 1
@@ -42,13 +44,31 @@ struct HomeView: View {
         }
         .task(id: attempt) {
             let result = await AccountSync.send(timeZone: TimeZone.current.identifier, to: api)
-            // Once Today shows, a failed resend (offline, say) leaves it showing; the next one tries again.
-            if account != .ready || result == .ready { account = result }
+            // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
+            guard !Task.isCancelled else { return }
+            // Once Today shows, a resend that couldn't get through (offline, say) leaves it showing; the next one
+            // tries again. Any other answer, a refused sign-in included, replaces it.
+            if account == .ready && result == .failed { return }
+            account = result
         }
         .onChange(of: scenePhase) { old, new in
             if old != .active && new == .active { attempt += 1 }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in attempt += 1 }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
+        ) { _ in
+            // TimeZone.current is cached; drop the cache so the send reads the new zone.
+            NSTimeZone.resetSystemTimeZone()
+            attempt += 1
+        }
+    }
+
+    private var message: String {
+        switch account {
+        case .unauthorized: "Nudge doesn't accept this sign-in."
+        case .timeZoneRefused: "Nudge doesn't know your phone's time zone yet. We've been told; try again later."
+        default: "Couldn't reach Nudge."
+        }
     }
 }
 
@@ -57,6 +77,8 @@ enum AccountSync {
     enum Result: Equatable {
         case ready
         case unauthorized
+        /// The server doesn't know the phone's time zone name: our bug, reported to Sentry.
+        case timeZoneRefused
         case failed
     }
 
@@ -71,9 +93,10 @@ enum AccountSync {
                 log.error("PUT /v1/me answered 401")
                 return .unauthorized
             case .badRequest:
-                // The phone sent a time zone name the server doesn't know: a bug to fix, not something to retry.
+                // The phone sent a time zone name the server doesn't know: a bug to fix, so it goes to Sentry.
                 log.error("PUT /v1/me refused the time zone \(timeZone, privacy: .public)")
-                return .failed
+                SentrySDK.capture(message: "PUT /v1/me refused the time zone \(timeZone)")
+                return .timeZoneRefused
             case .undocumented(let statusCode, _):
                 log.error("PUT /v1/me answered \(statusCode, privacy: .public)")
                 return .failed
