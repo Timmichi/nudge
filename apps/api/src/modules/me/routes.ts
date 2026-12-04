@@ -79,13 +79,17 @@ export function meRoutes(users: UserStore, deleteSignIn: DeleteSignIn | null) {
       },
       async (request, reply) => {
         if (deleteSignIn === null) {
-          request.log.error("DELETE /v1/me refused: SUPABASE_SECRET_KEY is not set on this server");
+          request.log.error("DELETE /v1/me refused: SUPABASE_SECRET_KEY is missing or not an sb_secret_ key");
           return reply.code(503).send({ error: "try_again" });
         }
         // Your rows first: if the sign-in delete then fails, a retry with the same token finishes it.
         await users.remove(request.userId);
-        if ((await deleteSignIn(request.userId)) === "failed") {
-          request.log.error("DELETE /v1/me: the account rows are gone but Supabase didn't delete the sign-in");
+        const result = await deleteSignIn(request.userId);
+        if (!result.deleted) {
+          request.log.error(
+            { reason: result.reason },
+            "DELETE /v1/me: the account rows are gone but Supabase didn't delete the sign-in",
+          );
           return reply.code(503).send({ error: "try_again" });
         }
         return reply.code(204).send(null);
