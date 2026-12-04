@@ -20,6 +20,9 @@ Status: DRAFT for the founder's review (2026-12-03). How `spec.md` gets built, f
 - **Two-account tests:** `test/support/accounts.ts` makes users A and B. F1's test: B's `PUT` and `DELETE` leave A's
   row unchanged. Each later route that takes an id adds "B asks for A's row, gets 404".
 
+Later (`spec.md` "Later", not in F1): a second signed-in phone recreating a deleted account, and revoking Sign in with
+Apple on delete.
+
 ## iOS (`apps/ios`)
 
 - **NudgeUI starts here** (Q28): the design tokens, **Button** and **Sheet**, each in its own small PR with screenshots
@@ -29,8 +32,9 @@ Status: DRAFT for the founder's review (2026-12-03). How `spec.md` gets built, f
 - **Time zone:** `TimeZone.current.identifier`, sent on sign-in, each time the app comes to the front, and on
   `NSSystemTimeZoneDidChange`.
 - **`Settings/default`:** the header, **Sign out** (moved out of `#if DEBUG`, this phone only) and **Delete account**.
-- **`Settings/delete-account`:** the Sheet. On 204 the app signs out and shows `SignIn/default`; on failure it stays
-  and says "Couldn't delete your account. Try again."
+- **`Settings/delete-account`:** the Sheet. Only a 204 counts as deleted: the app then signs out and shows
+  `SignIn/default`. Anything else, a 401 included, stays and says "Couldn't delete your account. Try again."; the
+  Supabase SDK refreshes an expired session before the retry.
 - **UI test:** test sign-in → empty page → Settings → Delete account → sign-in screen, against the Mac's API.
 
 ## CI
