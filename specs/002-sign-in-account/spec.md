@@ -73,10 +73,17 @@ day strip and bubbles (F3); the other Settings rows; editing a name or email (Nu
 ## Later (not built in F1; each has the moment it's needed)
 
 - **Demo accounts** (decision 1): with the first feature that needs test scenarios.
-- **The deleted-accounts list** (decision 3): before the first outside tester gets the app.
+- **The deleted-accounts list** (decision 3): before the first outside tester gets the app. The id goes on the outside
+  list before the database delete, and a delete that fails after that is retried until it's done before Delete account
+  says so; a restore deletes every listed id again, and the API refuses any token whose user id is on the list. So an
+  interrupted delete can't come back after a restore, and an old token can't recreate the account.
 - **An old token making a new empty account:** a sign-in token copied before a delete still works for up to an hour,
-  and could make a new, empty account with the same id. The app signs out on delete, so only a stolen token could.
-  Before the first outside tester.
+  and could make a new, empty account with the same id, for example from a second phone still signed in. The app
+  signs out on delete, so only another signed-in device or a stolen token could. Fixed by the deleted-accounts list
+  above. Before the first outside tester.
+- **Revoking Sign in with Apple on delete:** Apple requires apps that use Sign in with Apple to revoke the user's
+  Apple tokens when they delete their account (its REST `/auth/revoke`); Supabase's delete doesn't. Needs the
+  server to keep the user's Apple refresh token and a Sign in with Apple key. Before the App Store submission.
 
 The founder agreed on 2026-12-03 to build for today's users and list the rest here: "Let's fix whatever you think is
 best for yourself, what you need to operate better, and for us to operate better."

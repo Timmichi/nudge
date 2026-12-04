@@ -32,7 +32,8 @@ erDiagram
 - **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
   a closeness layer, a birthday, the current pips. It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
-- **Bubbles.** Every bubble belongs to one user and is for one friend. A nudge and a promise are the same thing with a
+- **Bubbles.** Every bubble belongs to one user and is for one friend. A promise marked "Only you" still has its
+  friend: it means nobody else is in it. Promises to yourself, with no friend, are open (Q39). A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
   history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
   promise behind them.
