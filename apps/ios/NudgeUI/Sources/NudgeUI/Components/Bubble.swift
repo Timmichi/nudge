@@ -9,6 +9,7 @@ public struct Bubble: Identifiable, Sendable {
         case rhythm
         /// A nudge from something Nudge noticed.
         case justInTime
+        /// A birthday nudge (spec section 6: nudge type `birthday`).
         case birthday
     }
 
@@ -20,7 +21,7 @@ public struct Bubble: Identifiable, Sendable {
     /// The line under the title, at most 2 lines ("This, or any catch-up by Fri").
     public let subline: String?
     public let stars: Int
-    /// The friend's face; `nil` shows the ghost.
+    /// The friend's face; `nil` shows a plain placeholder until friends' faces and ghosts arrive (F2).
     public let face: Image?
 
     public init(
@@ -36,8 +37,9 @@ public struct Bubble: Identifiable, Sendable {
     }
 }
 
-/// Draws a `Bubble` at a diameter. Its text scales with the diameter; Today picks diameters big enough for the words
-/// (spec F3: title at most 3 lines, the line under it at most 2).
+/// Draws a `Bubble` at a diameter. The title scales with the diameter; Today picks diameters big enough for the words
+/// (spec F3: title at most 3 lines, the line under it at most 2). The reported size includes the face and stamp that
+/// stick out past the circle, so layouts can space bubbles without overlap.
 public struct BubbleView: View {
     let bubble: Bubble
     let diameter: CGFloat
@@ -56,7 +58,7 @@ public struct BubbleView: View {
     }
 
     public var body: some View {
-        let inset = max(18, diameter * 0.13)
+        let inset = max(18, diameter * 0.15)  // keeps the text square inside the circle
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(bubble.eyebrow).eyebrow(.bubble).lineLimit(1).minimumScaleFactor(0.7)
@@ -82,7 +84,13 @@ public struct BubbleView: View {
             Face(image: bubble.face).offset(x: diameter * 0.7, y: diameter * 0.72)
         }
         .frame(width: diameter, height: diameter, alignment: .topLeading)
-        .accessibilityElement(children: .combine)
+        // Text grows with Dynamic Type up to a point; beyond it the bubble's size, not its words, would have to grow.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.top, 6)
+        .padding(.trailing, max(0, 44 - diameter * 0.3))
+        .padding(.bottom, max(0, 44 - diameter * 0.28))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(bubble.eyebrow), \(bubble.title), \(bubble.stars) stars")
     }
 }
 
@@ -110,7 +118,7 @@ struct Stamp: View {
     }
 }
 
-/// A friend's face on a white disc, or the ghost when there's no face.
+/// A friend's face on a white disc, or a plain placeholder when there's no face.
 public struct Face: View {
     let image: Image?
     let size: CGFloat
@@ -126,8 +134,10 @@ public struct Face: View {
             .overlay {
                 if let image {
                     image.resizable().scaledToFill().frame(width: size * 0.76, height: size * 0.76).clipShape(Circle())
+                        .accessibilityHidden(true)
                 } else {
                     Image(systemName: "person.fill").foregroundStyle(NudgeColor.quiet).font(.system(size: size * 0.4))
+                        .accessibilityHidden(true)
                 }
             }
             .shadow(color: NudgeColor.ink.opacity(0.12), radius: 3, y: 2)
@@ -157,6 +167,11 @@ public enum SampleFace {
                 id: "3", kind: .justInTime, eyebrow: "Nudge · offer day", title: "Ask Priya how the offer went",
                 stars: 5, face: nil),
             diameter: 124)
+        BubbleView(
+            Bubble(
+                id: "4", kind: .birthday, eyebrow: "Birthday · today", title: "Wish Mom a happy birthday", stars: 5,
+                face: SampleFace.named("mom")),
+            diameter: 136)
     }
     .padding(40)
     .background(NudgeColor.sky)
