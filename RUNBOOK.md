@@ -117,7 +117,10 @@ step 1, open **github.com/Timmichi/nudge/actions** and wait until no **CI**, **D
 queued or in progress: a deploy already on its way would replace the version you're rehearsing with. Then check
 Railway too: in **nudge-staging → api → Deployments** and **nudge-production → api → Deployments**, nothing may show
 **Building**, **Deploying** or **Initializing**. A deploy whose GitHub run ended without hearing back from Railway can
-still go live there; wait for it to finish (or tell me) before step 1.
+still go live there; wait for it to finish (or tell me) before step 1. One case waiting doesn't fix: if the newest row
+on **github.com/Timmichi/nudge/deployments/production** has no check mark and no cross (an interrupted Promote), check
+**nudge-production → api** in Railway; once nothing there is building or deploying, tick **I checked Railway** in every
+Promote you start below. Otherwise leave it unticked.
 
 ### What you need
 
@@ -134,8 +137,9 @@ Part 2, where each Promote has its own build.
 1. **Note what staging runs now and before.** Open **https://api-production-e2b2c688.up.railway.app/health**: its
    `"commit"` is what staging runs now (call it NOW). Then open **github.com/Timmichi/nudge/deployments/staging** and
    find NOW's row (its commit box starts with the same characters). Going down from it, the first row with a check
-   mark and a different PR number is the version before (call it BEFORE). Note both PR numbers (for example "#64" and
-   "#62"). Skip rows with a red cross (that deploy failed) and rows repeating NOW's PR number (a redeploy of the same
+   mark and a different PR number is the version before (call it BEFORE). BEFORE must also be an older merge than NOW (further down
+   **github.com/Timmichi/nudge/commits/main**): after a restore by hand, a newer version can sit below NOW, so skip it.
+   Note both PR numbers (for example "#64" and "#62"). Skip rows with a red cross (that deploy failed) and rows repeating NOW's PR number (a redeploy of the same
    version).
 2. **Copy BEFORE's commit ID.** On **github.com/Timmichi/nudge/commits/main**, find "Merge pull request #…" with
    BEFORE's PR number and click its copy icon.
@@ -149,8 +153,11 @@ Part 2, where each Promote has its own build.
 
 ### Part 2: production (about 1 hour, mostly waiting)
 
-Production has had one release so far (`fc14cca`, the merge of #59, with app build **1.1**), so there's nothing to go
-back to yet. First it moves forward to what staging runs (A), then back to `fc14cca` (B), then forward again (C).
+Check **github.com/Timmichi/nudge/deployments/production** first. If it shows an earlier successful release than the
+current one (from #58 on), skip A: in B use that earlier release's commit and its TestFlight build, and in C go forward
+to the current one. If production has only had `fc14cca` (the merge of #59, app build **1.1**), there's nothing to go
+back to yet: move forward to what staging runs (A), back to `fc14cca` (B), and forward again (C). The expand-then-contract
+rule (plan.md) keeps the earlier release safe on today's database.
 
 **A. Forward to staging's version, with its app (about 40 minutes, mostly waiting).**
 1. Open **github.com/Timmichi/nudge/actions/workflows/promote.yml** → **Run workflow**. Leave the commit box empty
@@ -190,7 +197,9 @@ back to yet. First it moves forward to what staging runs (A), then back to `fc14
   app request unless that version's build is already in TestFlight and not expired (TestFlight builds expire 90 days
   after upload; Promote can always build that version's app again).
 - **The app:** in **App Store Connect → Nudge → TestFlight**, open the bad build and choose **Expire Build**, so no
-  tester can open it any more. Testers then install the previous build from **Previous Builds**. (The rehearsal
+  tester can open it any more. Testers then install the previous build from **Previous Builds**. If that build has expired, the server step above
+built that version's app again: note the new build number from job **app** and tell testers to install that one once it
+appears in TestFlight. (The rehearsal
   doesn't expire anything: an expired build can't be installed again.)
 - **After the App Store launch:** follow the rule at the top. If no earlier server version supports the installed
   apps, fix forward.

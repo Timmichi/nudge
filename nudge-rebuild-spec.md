@@ -546,6 +546,8 @@ Each needs your decision. Nothing here is decided by an agent. Answered question
 
 **Q37. Pausing, and how much grace.** Decision: OPEN; doesn't block phase 1; from the product-market fit plan (2026-12-01). How much grace a user gets, how long a pause lasts, and what happens to rhythms, promises and reminders while paused. A "today stays today" freeze was already turned down. Pause nudges for one friend (F5) already exists and is separate from this.
 
+**Q23 c, what is left. Does today's card turn maroon after 6 pm?** Decision: OPEN; decided in the F3 spec. Q23 (c) taught the daily rule in three places; the third, a "2 left today" count by the date that turned maroon from 6 pm with the flame's pulse, was replaced by today's card ("done / total", Q24). The onboarding screen and the 6 pm notification stay (F3). Still to decide: whether today's card itself turns maroon after 6 pm.
+
 **Q38. The talk inside a shared bubble.** Decision: OPEN; v1.1. Three layouts drawn (board "a nudge between friends"): talk under the plan, a chat with the plan pinned on top, or folded into one row.
 
 **Q39. Promises to yourself.** Decision: OPEN. Proposal, not confirmed: a promise "for Me" with no kind, flat stars once a day, and a day with only those leaves the streak unchanged.
@@ -553,4 +555,3 @@ Each needs your decision. Nothing here is decided by an agent. Answered question
 **Q40. Quests.** Decision: OPEN; later. How often (proposal: weekly, Monday morning, from a list the founder approves) and what a finished quest gives.
 
 **Q41. New avatar poses.** Decision: OPEN; blocked. Poses beyond the one standing pose need new art; Higgsfield has 0 credits on the Free plan (checked 2026-12-04).
-
