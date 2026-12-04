@@ -8,9 +8,9 @@ struct NudgeApp: App {
     @State private var session: SessionStore?
 
     #if DEBUG
-        /// Launched with -gallery or -components: show a NudgeUI gallery only.
+        /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
         private static var isGalleryLaunch: Bool {
-            CommandLine.arguments.contains("-gallery") || CommandLine.arguments.contains("-components")
+            ["-gallery", "-components", "-today"].contains { CommandLine.arguments.contains($0) }
         }
     #endif
 
@@ -38,9 +38,12 @@ struct NudgeApp: App {
         WindowGroup {
             #if DEBUG
                 // Xcode builds launched with -gallery (tokens) or -components (add -sheet to open the sample sheet) show NudgeUI's
-                // galleries instead of the app (spec Q28).
+                // galleries instead of the app (spec Q28); -today shows Today with sample bubbles. None of them start the
+                // session or Sentry.
                 if CommandLine.arguments.contains("-gallery") {
                     TokensGallery()
+                } else if CommandLine.arguments.contains("-today") {
+                    TodayView.sample
                 } else if CommandLine.arguments.contains("-components") {
                     ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
                 } else {
