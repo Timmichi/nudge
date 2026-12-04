@@ -10,9 +10,12 @@ import os
 /// flows 1 and 2; plan.md "Time zone").
 struct HomeView: View {
     let api: Client
-    /// Xcode builds only: a way back to the sign-in screen when the server refuses this sign-in (plan.md, iOS).
-    var signOut: (() async -> Void)?
+    /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
+    let signOut: () async -> Void
     @State private var account: AccountSync.Result?
+    @State private var settingsShown = false
+    /// Set once a delete starts: from then on the time zone isn't sent, since PUT /v1/me would make the account again.
+    @State private var deleteStarted = false
     /// Bumped to send the time zone again.
     @State private var attempt = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -24,7 +27,15 @@ struct HomeView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(NudgeColor.sky.ignoresSafeArea())
             case .ready:
-                EmptyTodayView()
+                NavigationStack {
+                    EmptyTodayView(onSettings: { settingsShown = true })
+                        .navigationDestination(isPresented: $settingsShown) {
+                            SettingsView(signOut: signOut) {
+                                deleteStarted = true
+                                return await AccountDeletion.delete(using: api)
+                            }
+                        }
+                }
             case .unauthorized, .failed, .timeZoneRefused:
                 VStack(spacing: NudgeSpace.m) {
                     Text(message).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
@@ -33,7 +44,7 @@ struct HomeView: View {
                         account = nil
                         attempt += 1
                     }
-                    if account == .unauthorized, let signOut {
+                    if account == .unauthorized {
                         NudgeButton("Sign out", kind: .quiet) { Task { await signOut() } }
                     }
                 }
@@ -43,6 +54,7 @@ struct HomeView: View {
             }
         }
         .task(id: attempt) {
+            guard !deleteStarted else { return }
             let result = await AccountSync.send(timeZone: TimeZone.current.identifier, to: api)
             // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
             guard !Task.isCancelled else { return }

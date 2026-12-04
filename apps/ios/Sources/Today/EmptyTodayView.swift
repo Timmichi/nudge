@@ -7,12 +7,14 @@ import SwiftUI
 struct EmptyTodayView: View {
     /// Today's date; moves on at midnight while the app stays open.
     @State private var now = Date()
+    var onSettings: () -> Void = {}
     @State private var tab = TabBar.Tab.today
 
     var body: some View {
         VStack(spacing: 0) {
             TodayHeader(
-                date: now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), streak: 0, stars: 0
+                date: now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), streak: 0, stars: 0,
+                onSettings: onSettings
             )
             .padding(.top, NudgeSpace.s)
             DayStrip(todayFaces: [], done: 0, total: 0, days: nextDays)

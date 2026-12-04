@@ -10,7 +10,7 @@ struct NudgeApp: App {
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
         private static var isGalleryLaunch: Bool {
-            ["-gallery", "-components", "-today"].contains { CommandLine.arguments.contains($0) }
+            ["-gallery", "-components", "-today", "-settings"].contains { CommandLine.arguments.contains($0) }
         }
     #endif
 
@@ -37,13 +37,18 @@ struct NudgeApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                // Xcode builds launched with -gallery (tokens) or -components (add -sheet to open the sample sheet) show NudgeUI's
-                // galleries instead of the app (spec Q28); -today shows Today with sample bubbles (add -empty for the empty Today). None of them start the
-                // session or Sentry.
+                // Xcode builds only, never the session or Sentry (spec Q28):
+                // -gallery: the tokens; -components: NudgeUI's parts (add -sheet to open the sample sheet);
+                // -today: Today with sample bubbles (add -empty for the empty Today);
+                // -settings: Settings (add -sheet for the delete sheet).
                 if CommandLine.arguments.contains("-gallery") {
                     TokensGallery()
                 } else if CommandLine.arguments.contains("-today") {
                     if CommandLine.arguments.contains("-empty") { EmptyTodayView() } else { TodayView.sample }
+                } else if CommandLine.arguments.contains("-settings") {
+                    SettingsView(
+                        signOut: {}, deleteAccount: { false }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
+                    )
                 } else if CommandLine.arguments.contains("-components") {
                     ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
                 } else {
@@ -63,7 +68,7 @@ struct NudgeApp: App {
     }
 }
 
-/// Signed out: the sign-in screen. Signed in: the empty page.
+/// Signed out: the sign-in screen. Signed in: Today.
 struct RootView: View {
     let session: SessionStore?
 
@@ -77,11 +82,7 @@ struct RootView: View {
             case .signedIn(let userID):
                 if let session {
                     // A new identity per user, so a different user never sees the last one's answer.
-                    #if DEBUG
-                        HomeView(api: session.api, signOut: session.signOut).id(userID)
-                    #else
-                        HomeView(api: session.api).id(userID)
-                    #endif
+                    HomeView(api: session.api, signOut: session.signOut).id(userID)
                 }
             }
         }
