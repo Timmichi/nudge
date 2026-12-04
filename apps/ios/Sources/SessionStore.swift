@@ -85,7 +85,7 @@ final class SessionStore {
             if event == .signedIn { defaults.set(true, forKey: Self.launchedBeforeKey) }
             if let session, session.user.isAnonymous, !keepsTestSessions {
                 // A test sign-in saved by an Xcode build of the same app (the Keychain is shared): this build's
-                // server refuses it and this build has no Sign out, so it would be stuck. Back to sign-in.
+                // server refuses it, so every call would fail. Back to sign-in.
                 await forgetTestSession()
                 continue
             }

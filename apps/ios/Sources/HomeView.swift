@@ -14,6 +14,8 @@ struct HomeView: View {
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
     @State private var settingsShown = false
+    /// Set once a delete starts: from then on the time zone isn't sent, since PUT /v1/me would make the account again.
+    @State private var deleteStarted = false
     /// Bumped to send the time zone again.
     @State private var attempt = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -28,7 +30,10 @@ struct HomeView: View {
                 NavigationStack {
                     EmptyTodayView(onSettings: { settingsShown = true })
                         .navigationDestination(isPresented: $settingsShown) {
-                            SettingsView(signOut: signOut, deleteAccount: { await AccountDeletion.delete(using: api) })
+                            SettingsView(signOut: signOut) {
+                                deleteStarted = true
+                                return await AccountDeletion.delete(using: api)
+                            }
                         }
                 }
             case .unauthorized, .failed, .timeZoneRefused:
@@ -49,6 +54,7 @@ struct HomeView: View {
             }
         }
         .task(id: attempt) {
+            guard !deleteStarted else { return }
             let result = await AccountSync.send(timeZone: TimeZone.current.identifier, to: api)
             // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
             guard !Task.isCancelled else { return }
