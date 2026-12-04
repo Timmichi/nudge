@@ -15,10 +15,13 @@ const SaveMe = z.object({ timeZone: z.string().min(1).max(64) });
 export function meRoutes(users: UserStore) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
-    // A body that fails its schema (missing, too long, not text) is a 400 in the shape the routes declare, not the
-    // validation error Fastify would send, which the declared 400 schema can't serialize (it became a 500).
+    // A body that fails its schema (missing, too long, not text) or isn't JSON at all is a 400 in the shape the routes
+    // declare, not Fastify's own error, which the declared 400 schema can't serialize (it became a 500). Anything
+    // else, a server error included, goes on to Fastify's usual handling.
     app.setErrorHandler((error, _request, reply) => {
-      if (hasZodFastifySchemaValidationErrors(error)) return reply.code(400).send({ error: "bad_request" });
+      const status = (error as { statusCode?: unknown }).statusCode;
+      const clientError = typeof status === "number" && status >= 400 && status < 500;
+      if (hasZodFastifySchemaValidationErrors(error) || clientError) return reply.code(400).send({ error: "bad_request" });
       throw error;
     });
 
