@@ -31,7 +31,13 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
     async account() {
       const id = randomUUID();
       // As Supabase issues it for a Sign in with Apple user.
-      const token = await new SignJWT({ aud: "authenticated", sub: id, role: "authenticated", is_anonymous: false })
+      const token = await new SignJWT({
+        aud: "authenticated",
+        sub: id,
+        role: "authenticated",
+        is_anonymous: false,
+        app_metadata: { provider: "apple", providers: ["apple"] },
+      })
         .setProtectedHeader({ alg: "ES256", kid: "test-key" })
         .setIssuer(`${supabaseUrl}/auth/v1`)
         .setIssuedAt()
