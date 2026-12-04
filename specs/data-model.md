@@ -43,11 +43,13 @@ erDiagram
 - **Notes.** One note per user per day. A line can be tagged to a friend; only tagged lines ever reach the AI.
 - **Stars, pips and streak are history, not totals.** Each star earned is a row (from a done bubble); each pip going
   up or down is a row; each missed day is a strike. The star count, a friend's pip history and the streak are worked
-  out from those rows. Nothing ever edits or deletes a history row, except deleting the whole account.
+  out from those rows. Nothing edits or deletes a history row, except deleting the whole account, and emptying a
+  row's pointer to a bubble that was deleted (the row keeps its own copy of what it needs).
 - **Check-in days.** One row per day that had something waiting, recording when it was settled or closed unanswered.
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
-- **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included.
+- **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included,
+  except shared bubbles, which stay for the others on their list with made by emptied.
   Before the first outside tester, deleted ids also go on a list **outside** the database, because a restore replaces
   the whole database and could bring a deleted account back (F1, decision 3, "Later").
 
@@ -82,7 +84,7 @@ erDiagram
 | F1 Sign in and account | user (and, outside the database, the deleted-accounts list if question 3 is A) |
 | F2 Friends and rhythm | friend (with rhythm, layer, birthday, current pips); the first pip change ("new friend") |
 | F3 Today | bubble (the shape; Today reads it) and bubble person (one row, its owner) |
-| F4 Promises and Coming up | promises in bubble (day, time, place, first day, done on) |
+| F4 Promises and Coming up | promises in bubble (day, time, place, first day) and done on, on bubble person |
 | F5 Nudges from Nudge, F5b birthdays | nudges in bubble; AI call |
 | F6 Hold and drop | nothing new (changes a bubble's day) |
 | F7 Stars and streak | star event, pip change, check-in day, strike |
