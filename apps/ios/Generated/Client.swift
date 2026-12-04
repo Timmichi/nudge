@@ -279,8 +279,6 @@ internal struct Client: APIProtocol {
     }
     /// Make your account, or update its time zone
     ///
-    /// The phone sends its time zone on sign-in, each time the app opens, and when it changes.
-    ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
     internal func putMe(_ input: Operations.putMe.Input) async throws -> Operations.putMe.Output {

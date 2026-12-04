@@ -16,7 +16,7 @@ describe("canonicalTimeZone", () => {
     expect(canonicalTimeZone(name)).toBe(stored);
   });
 
-  it.each([["Mars/Olympus_Mons"], ["+05:30"], ["-08:00"], [""], ["Europe/"]])("refuses %j", (name) => {
+  it.each([["Mars/Olympus_Mons"], ["+05:30"], ["-08:00"], ["Etc/GMT+5"], ["Etc/GMT-14"], [""], ["Europe/"]])("refuses %j", (name) => {
     expect(canonicalTimeZone(name)).toBeNull();
   });
 });

@@ -21,7 +21,8 @@ struct MeResultTests {
         #expect(await load(StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)) == .id("8f3c2a1e"))
     }
 
-    @Test func sendsThisPhonesTimeZone() async throws {
+    /// Checks the call only: the stub doesn't record bodies. The integration tests check what the server stores.
+    @Test func callsPutMe() async throws {
         let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#)
         _ = await load(transport)
         let request = try #require(transport.requests.first)
