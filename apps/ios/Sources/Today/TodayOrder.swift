@@ -9,8 +9,8 @@ struct TodayItem: Identifiable, Equatable, Sendable {
         case fromSomeone
         /// A rhythm nudge due today or overdue: leaving it costs a pip or the streak.
         case rhythmDue
-        /// Nudge's other ideas.
-        case nudgeIdea
+        /// Nudge's other nudges.
+        case otherNudge
         /// Costs nothing to leave (a hello, a plan step with no day).
         case noCost
     }
@@ -28,24 +28,27 @@ struct TodayItem: Identifiable, Equatable, Sendable {
         case .promise: 1
         case .fromSomeone: 2
         case .rhythmDue: 3
-        case .nudgeIdea: 4
+        case .otherNudge: 4
         case .noCost: 5
         }
     }
 }
 
+/// Spec F3 says the server sets this order; until F3 brings real bubbles, the phone orders the sample with the same
+/// rule.
 enum TodayOrder {
     /// Ranks by what it costs to leave each bubble, soonest first; within a rank, the earliest time, then whatever
-    /// has waited longest. Things with a time come before things without one.
-    static func sorted(_ items: [TodayItem]) -> [TodayItem] {
-        items.sorted { a, b in
-            if a.rank != b.rank { return a.rank < b.rank }
-            switch (a.time, b.time) {
-            case (let x?, let y?) where x != y: return x < y
-            case (.some, nil): return true
-            case (nil, .some): return false
-            default: return a.waitingSince < b.waitingSince
-            }
+    /// has waited longest. Things with a time come before things without one (spec F3 doesn't say; proposed). Last,
+    /// the id, so the same data gives the same order on every load.
+    static func areInOrder(_ a: TodayItem, _ b: TodayItem) -> Bool {
+        if a.rank != b.rank { return a.rank < b.rank }
+        switch (a.time, b.time) {
+        case (let x?, let y?) where x != y: return x < y
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: return a.waitingSince != b.waitingSince ? a.waitingSince < b.waitingSince : a.id < b.id
         }
     }
+
+    static func sorted(_ items: [TodayItem]) -> [TodayItem] { items.sorted(by: areInOrder) }
 }
