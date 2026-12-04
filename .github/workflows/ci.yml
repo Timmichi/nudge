@@ -180,11 +180,11 @@ jobs:
         run: scripts/test-write-production-values.sh
       - name: Swift code is formatted and lint-clean (rules in apps/ios/.swift-format)
         # Last, and run even if a step above failed, so a formatting slip never hides a test result.
-        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests
+        # swift-format ships with Xcode. To fix: swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests apps/ios/NudgeUI
         if: ${{ !cancelled() }}
         run: |
           echo "swift-format $(swift format --version)"
-          swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests
+          swift format lint --strict --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests apps/ios/NudgeUI
 
   images:
     if: github.event_name == 'pull_request'
