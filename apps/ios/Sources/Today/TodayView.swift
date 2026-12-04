@@ -28,8 +28,6 @@ struct TodayView: View {
         (24, 20, 168), (192, 186, 152), (12, 240, 136), (232, 8, 124), (312, 352, 126),
     ]
     private static let board = CGSize(width: 402, height: 478)
-    /// Room kept under the bubbles for "N more".
-    private static let moreRoom: CGFloat = 44
 
     var body: some View {
         let ordered = entries.sorted { TodayOrder.areInOrder($0.item, $1.item) }
@@ -39,8 +37,7 @@ struct TodayView: View {
             DayStrip(todayFaces: Self.faces(ordered), done: done, total: ordered.count, days: days)
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
-                let scale = min(
-                    geo.size.width / Self.board.width, (geo.size.height - Self.moreRoom) / Self.board.height)
+                let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
                         let spot = Self.spots[index]
@@ -49,9 +46,11 @@ struct TodayView: View {
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                .overlay(alignment: .bottom) {
+                .overlay(alignment: .bottomLeading) {
                     if ordered.count > shown.count {
+                        // In the gap under the third spot, clear of the bubbles.
                         Chip(systemImage: "ellipsis", text: "\(ordered.count - shown.count) more")
+                            .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
                     }
                 }
             }
