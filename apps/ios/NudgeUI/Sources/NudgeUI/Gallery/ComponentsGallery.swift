@@ -11,6 +11,8 @@ public struct ComponentsGallery: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 Text("Components").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                Text("Today's parts").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                todayParts
                 Text("Bubble").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 bubbles
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
@@ -46,6 +48,25 @@ public struct ComponentsGallery: View {
 }
 
 extension ComponentsGallery {
+    /// Header, day strip, reminders tray, action bar and tab bar.
+    fileprivate var todayParts: some View {
+        let face = SampleFace.named
+        return VStack(spacing: NudgeSpace.l) {
+            TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
+            DayStrip(
+                todayFaces: [face("sam"), face("noah"), face("priya"), face("leo"), face("mom")], done: 0, total: 5,
+                days: [
+                    StripDay(id: "wed", name: "Wed", faces: [face("sam")]),
+                    StripDay(id: "thu", name: "Thu", faces: [face("priya"), face("mom")]),
+                    StripDay(id: "fri", name: "Fri", faces: [face("noah"), face("leo"), face("sam"), nil]),
+                ]
+            ).padding(.horizontal, -NudgeSpace.page)
+            ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
+            ActionBar()
+            TabBar(selection: .constant(.today))
+        }
+    }
+
     /// Each kind of bubble at the sizes Today uses, and one with no face.
     fileprivate var bubbles: some View {
         let sample: [(Bubble, CGFloat)] = [
