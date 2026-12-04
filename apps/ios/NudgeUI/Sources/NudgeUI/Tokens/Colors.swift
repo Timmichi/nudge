@@ -18,7 +18,7 @@ public enum NudgeColor {
     /// Hairlines between rows.
     public static let line = Color(light: 0xE3E7EE, dark: 0x2A3650)
     /// Promises, the main button, the selected tab.
-    public static let maroon = Color(light: 0xB3264F, dark: 0xE8638A)
+    public static let maroon = Color(light: 0xB3264F, dark: 0xC23D66)
     /// Nudges: their stamps and labels.
     public static let blue = Color(light: 0x3D6FC4, dark: 0x86AEF5)
     /// Words in nudge blue on glass (a little darker, to stay readable).
