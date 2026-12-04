@@ -11,6 +11,9 @@ export interface UserStore {
   find(id: string): Promise<Account | null>;
   // Makes the account the first time, updates its time zone after that.
   saveTimeZone(id: string, timeZone: string): Promise<Account>;
+  // Deletes your account row and, through ON DELETE CASCADE, every row of yours. Deleting an account that's
+  // already gone is fine.
+  remove(id: string): Promise<void>;
 }
 
 export function createUserStore(pool: pg.Pool): UserStore {
@@ -29,6 +32,9 @@ export function createUserStore(pool: pg.Pool): UserStore {
       const row = result.rows[0];
       if (row === undefined) throw new Error("saving the account returned no row");
       return row;
+    },
+    async remove(id) {
+      await pool.query("delete from users where id = $1", [id]);
     },
   };
 }
