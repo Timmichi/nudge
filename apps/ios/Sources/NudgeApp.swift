@@ -30,9 +30,12 @@ struct NudgeApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG
-                // Xcode builds launched with -gallery show NudgeUI's gallery instead of the app (spec Q28).
+                // Xcode builds launched with -gallery (tokens) or -components (add -sheet to open the sample sheet) show NudgeUI's
+                // galleries instead of the app (spec Q28).
                 if CommandLine.arguments.contains("-gallery") {
                     TokensGallery()
+                } else if CommandLine.arguments.contains("-components") {
+                    ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
                 } else {
                     app
                 }
