@@ -49,7 +49,8 @@ erDiagram
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
 - **Deleted accounts** are not in the diagram on purpose: deleting an account removes every row of it, user included,
-  except shared bubbles, which stay for the others on their list (made by is emptied only if they made it).
+  except shared bubbles, which stay for the others on their list (made by is emptied only if they made it, and rows for people not on Nudge that came from
+  their friend entries go with them).
   Before the first outside tester, deleted ids also go on a list **outside** the database, because a restore replaces
   the whole database and could bring a deleted account back (F1, decision 3, "Later").
 
