@@ -8,6 +8,8 @@ struct TodayView: View {
     struct Entry: Identifiable {
         let item: TodayItem
         let bubble: Bubble
+        /// Whose bubble it is, so the day strip shows each friend once.
+        let friend: String?
         var id: String { item.id }
     }
 
@@ -15,23 +17,30 @@ struct TodayView: View {
     let entries: [Entry]
     let streak: Int
     let stars: Int
+    let done: Int
     let days: [StripDay]
+    let reminders: (title: String, detail: String)
     @State private var tab = TabBar.Tab.today
 
-    /// The board's spots, most prominent first: x, y and diameter on a 402 pt wide board (the final screens'
+    /// The board's spots, most prominent first: x, y and diameter on a 402 × 478 pt board (the final screens'
     /// scattered layout; the last one peeks off the right edge).
     private static let spots: [(x: CGFloat, y: CGFloat, d: CGFloat)] = [
         (24, 20, 168), (192, 186, 152), (12, 240, 136), (232, 8, 124), (312, 352, 126),
     ]
+    private static let board = CGSize(width: 402, height: 478)
+    /// Room kept under the bubbles for "N more".
+    private static let moreRoom: CGFloat = 44
 
     var body: some View {
-        let ordered = TodayOrder.sorted(entries.map(\.item)).compactMap { item in entries.first { $0.id == item.id } }
+        let ordered = entries.sorted { TodayOrder.areInOrder($0.item, $1.item) }
         let shown = Array(ordered.prefix(Self.spots.count))
         VStack(spacing: 0) {
             TodayHeader(date: date, streak: streak, stars: stars).padding(.top, NudgeSpace.s)
-            DayStrip(todayFaces: ordered.map(\.bubble.face), done: 0, total: ordered.count, days: days)
+            DayStrip(todayFaces: Self.faces(ordered), done: done, total: ordered.count, days: days)
             GeometryReader { geo in
-                let scale = geo.size.width / 402
+                // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
+                let scale = min(
+                    geo.size.width / Self.board.width, (geo.size.height - Self.moreRoom) / Self.board.height)
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
                         let spot = Self.spots[index]
@@ -42,22 +51,34 @@ struct TodayView: View {
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 .overlay(alignment: .bottom) {
                     if ordered.count > shown.count {
-                        Text("\(ordered.count - shown.count) more ›").font(NudgeFont.label)
-                            .foregroundStyle(NudgeColor.ink)
-                            .padding(.horizontal, NudgeSpace.m).padding(.vertical, 6)
-                            .nudgeGlass(.chip, in: Capsule())
+                        Chip(systemImage: "ellipsis", text: "\(ordered.count - shown.count) more")
                     }
                 }
             }
             .clipped()
             VStack(spacing: NudgeSpace.s) {
-                ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
+                ReminderTray(title: reminders.title, detail: reminders.detail)
                 ActionBar()
                 TabBar(selection: $tab)
             }
             .padding(.horizontal, NudgeSpace.m)
         }
         .background(NudgeColor.sky.ignoresSafeArea())
+    }
+
+    /// One face per friend, in bubble order, with how many bubbles they have today.
+    private static func faces(_ ordered: [Entry]) -> [StripFace] {
+        var seen: [String: Int] = [:]
+        var faces: [StripFace] = []
+        for entry in ordered {
+            if let friend = entry.friend, let index = seen[friend] {
+                faces[index] = StripFace(faces[index].image, count: faces[index].count + 1)
+            } else {
+                if let friend = entry.friend { seen[friend] = faces.count }
+                faces.append(StripFace(entry.bubble.face))
+            }
+        }
+        return faces
     }
 }
 
@@ -69,13 +90,17 @@ struct TodayView: View {
             let now = Date()
             func entry(_ id: String, _ kind: TodayItem.Kind, _ bubble: Bubble, hour: Int? = nil) -> Entry {
                 let time = hour.flatMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: now) }
-                return Entry(item: TodayItem(id: id, kind: kind, time: time, waitingSince: now), bubble: bubble)
+                let friend = ["offer": "priya", "job": "leo", "basketball": "sam", "birthday": "mom", "soup": "noah"][
+                    id]
+                return Entry(
+                    item: TodayItem(id: id, kind: kind, time: time, waitingSince: now), bubble: bubble,
+                    friend: friend ?? "sam")
             }
             return TodayView(
                 date: "Tue, Nov 24",
                 entries: [
                     entry(
-                        "offer", .nudgeIdea,
+                        "offer", .otherNudge,
                         Bubble(
                             id: "offer", kind: .justInTime, eyebrow: "Nudge · offer day",
                             title: "Ask Priya how the offer went", stars: 5, face: face("priya"))),
@@ -100,17 +125,20 @@ struct TodayView: View {
                             id: "soup", kind: .promise, eyebrow: "Promise", title: "Bring Noah some soup", stars: 40,
                             face: face("noah"))),
                     entry(
-                        "photos", .nudgeIdea,
+                        "photos", .otherNudge,
                         Bubble(
                             id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send Sam the game photos",
                             stars: 5, face: face("sam"))),
                 ],
-                streak: 41, stars: 45,
+                streak: 41, stars: 45, done: 0,
                 days: [
-                    StripDay(id: "wed", name: "Wed", faces: [face("sam")]),
-                    StripDay(id: "thu", name: "Thu", faces: [face("priya"), face("mom")]),
-                    StripDay(id: "fri", name: "Fri", faces: [face("noah"), face("leo"), face("sam")]),
-                ])
+                    StripDay(id: "wed", name: "Wed", faces: [StripFace(face("sam"))]),
+                    StripDay(id: "thu", name: "Thu", faces: [StripFace(face("priya")), StripFace(face("mom"))]),
+                    StripDay(
+                        id: "fri", name: "Fri",
+                        faces: [StripFace(face("noah")), StripFace(face("leo")), StripFace(face("sam"))]),
+                ],
+                reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"))
         }
     }
 
