@@ -19,6 +19,7 @@ model User {
   friends       Friend[]
   pipChanges    PipChange[]
   friendChanges FriendChange[]
+  bubbleMembers BubbleMember[]
 
   @@map("users")
 }
@@ -48,7 +49,9 @@ model Friend {
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   pipChanges     PipChange[]
   changes        FriendChange[]
+  bubbleMembers  BubbleMember[]
 
+  @@unique([id, userId])
   @@index([userId])
   @@map("friends")
 }
@@ -97,4 +100,52 @@ model FriendChange {
   @@index([userId])
   @@index([friendId, at])
   @@map("friend_changes")
+}
+
+// One thing on Today (F3, specs/004-today): a nudge or a promise. No owner here: who is in a bubble, and each person's
+// answer, is bubble_members (the shared-bubble model, PR #72). Checks in the migration hold the kinds and limits.
+model Bubble {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // nudge or promise; answering a nudge with Promise changes this.
+  kind      String
+  // rhythm, just_in_time or birthday; required for a nudge, kept when it becomes a promise.
+  nudgeType String?        @map("nudge_type")
+  text      String
+  details   String         @default("")
+  // text, call, think_of_them, play, give, help or meet_up: sets its stars.
+  countsAs  String         @map("counts_as")
+  // Your local date. Required for a promise; for a nudge, the day it's about.
+  day       DateTime?      @db.Date
+  // Clock time: 6 PM stays 6 PM wherever you are.
+  time      DateTime?      @db.Time(0)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  people    BubbleMember[]
+
+  @@map("bubbles")
+}
+
+// Who is in a bubble and their answer. In v1 every bubble has one row, yours. A trigger deletes the bubble when its
+// last row goes, so deleting a friend or an account leaves no bubble with nobody in it.
+model BubbleMember {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bubbleId  String    @map("bubble_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  // Which of your friends it's for; (friend, you) must be one of your own friends. Required: promises to yourself
+  // (Q39) are still open.
+  friendId  String    @map("friend_id") @db.Uuid
+  // open, done, skipped, missed, friend_cancelled or expired.
+  state     String    @default("open")
+  // Your local date it was done; set exactly when the state is done.
+  doneOn    DateTime? @map("done_on") @db.Date
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  bubble    Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend    Friend    @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@unique([bubbleId, userId])
+  @@index([userId, state])
+  @@index([friendId])
+  @@map("bubble_members")
 }
