@@ -92,6 +92,11 @@ describe("finding the Apple account behind a sign-in", () => {
     await new Promise<void>((resolve) => server?.close(() => { resolve(); }));
     const noList = await supabaseAnswering(200, [], JSON.stringify({ id: "u1" }));
     expect(await supabaseAppleIdOf(noList, "sb_secret_test")("u1")).toHaveProperty("error");
+    for (const identities of [[{}], [null]]) {
+      await new Promise<void>((resolve) => server?.close(() => { resolve(); }));
+      const odd = await supabaseAnswering(200, [], JSON.stringify({ id: "u1", identities }));
+      expect(await supabaseAppleIdOf(odd, "sb_secret_test")("u1")).toHaveProperty("error");
+    }
   });
 
   it("answers not found once the sign-in is gone", async () => {

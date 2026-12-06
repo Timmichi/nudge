@@ -64,6 +64,11 @@ export function supabaseAppleIdOf(supabaseUrl: string, secretKey: string, fetchI
     const user: unknown = await res.json().catch(() => null);
     const identities = (user as { identities?: unknown } | null)?.identities;
     if (!Array.isArray(identities)) return { error: "Supabase's answer had no identities list" };
+    const readable = identities.every(
+      (identity: unknown) =>
+        typeof identity === "object" && identity !== null && typeof (identity as { provider?: unknown }).provider === "string",
+    );
+    if (!readable) return { error: "Supabase's answer had an identity without a provider" };
     const apple = (identities as Record<string, unknown>[]).find((identity) => identity.provider === "apple");
     if (apple === undefined) return { found: true, appleUserId: null };
     // Supabase keeps Apple's own id for the person in identity_data.sub, and as the identity's id (identity_id is
