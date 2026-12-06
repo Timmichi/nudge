@@ -57,6 +57,14 @@ public enum NudgeColor {
     public static let choiceThumb = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.14)
     public static let choiceThumbShadow = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0)
 
+    /// Friends: an empty pip (and a ghost's edge), a ghost's disc and the initials on it, and the search field.
+    public static let pipEmpty = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0xFFFFFF, darkAlpha: 0.14)
+    /// Pips at 1 or 2: coral, and berry in dark, where coral turns gold and would look like 3.
+    public static let pipLow = Color(light: 0xFF7A59, dark: 0xFF5C8A)
+    public static let ghost = Color(light: 0xDCE7F5, dark: 0x1B1D25)
+    public static let ghostInitials = Color(light: 0x4A5570, dark: 0xAEB6C8)
+    public static let field = Color(light: 0xF1F3F7, dark: 0xFFFFFF, darkAlpha: 0.06)
+
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(
         stops: [
