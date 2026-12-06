@@ -19,6 +19,8 @@ CREATE TRIGGER "users_set_updated_at" BEFORE UPDATE ON "users"
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
 
 -- CreateTable
+-- Small numbers with CHECK limits (pips 1 to 5, days 1 to 365, month and day), never ids, so 32-bit is plenty.
+-- squawk-ignore prefer-bigint-over-int
 CREATE TABLE "friends" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "user_id" UUID NOT NULL,
@@ -48,6 +50,8 @@ CREATE TABLE "friends" (
 );
 
 -- CreateTable
+-- Small numbers with CHECK limits (pips 1 to 5, days 1 to 365, month and day), never ids, so 32-bit is plenty.
+-- squawk-ignore prefer-bigint-over-int
 CREATE TABLE "pip_changes" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "user_id" UUID NOT NULL,
@@ -89,18 +93,28 @@ CREATE TABLE "friend_changes" (
 -- Every query starts from "my friends" or "this friend's history" (specs/003-friends, "Indexes"), and every foreign
 -- key column leads an index, so deleting an account or a friend never scans a whole table.
 -- CreateIndex
+-- The table is created above in this migration, so it is empty: nothing waits on the index.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX "friends_user_id_idx" ON "friends"("user_id");
 
 -- CreateIndex
+-- The table is created above in this migration, so it is empty: nothing waits on the index.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX "pip_changes_user_id_idx" ON "pip_changes"("user_id");
 
 -- CreateIndex
+-- The table is created above in this migration, so it is empty: nothing waits on the index.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX "pip_changes_friend_id_at_idx" ON "pip_changes"("friend_id", "at");
 
 -- CreateIndex
+-- The table is created above in this migration, so it is empty: nothing waits on the index.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX "friend_changes_user_id_idx" ON "friend_changes"("user_id");
 
 -- CreateIndex
+-- The table is created above in this migration, so it is empty: nothing waits on the index.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX "friend_changes_friend_id_at_idx" ON "friend_changes"("friend_id", "at");
 
 CREATE TRIGGER "friends_set_updated_at" BEFORE UPDATE ON "friends"
