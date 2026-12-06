@@ -35,7 +35,15 @@ describe("adding a friend", () => {
     const res = await add(a.authorization, { name: "Sam" });
     expect(res.statusCode).toBe(201);
     const sam = res.json<{ id: string }>();
-    expect(sam).toEqual({ id: sam.id, name: "Sam", rhythmDays: null, birthday: null, pips: 3, lastCaughtUpOn: null });
+    expect(sam).toEqual({
+      id: sam.id,
+      name: "Sam",
+      rhythmDays: null,
+      birthday: null,
+      pips: 3,
+      lastCaughtUpOn: null,
+      status: "No rhythm",
+    });
     expect((await get(a.authorization, sam.id)).json()).toEqual(sam);
   });
 

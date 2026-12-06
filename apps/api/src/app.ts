@@ -31,6 +31,8 @@ export interface AppConfig {
   // Your friends (friends and their history tables). The server passes the real store; tests that don't use friends
   // pass one that's never called.
   friends: FriendStore;
+  // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
+  now: () => Date;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.
   deletion: AccountDeletion | null;
   // What /health/ready checks. The server passes the real database check; tests can pass their own.
@@ -76,7 +78,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     requireSession(createTokenVerifier(config.auth), (signedIn) => {
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion)(signedIn);
-      friendsRoutes(config.friends)(signedIn);
+      friendsRoutes(config.friends, config.users, config.now)(signedIn);
     }),
   );
   if (config.stagedErrorRoute) app.register(debugRoutes);

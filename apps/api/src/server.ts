@@ -47,6 +47,7 @@ const app = buildApp(
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool),
     friends: createFriendStore(pool),
+    now: () => new Date(),
     deletion:
       supabaseSecretKey === null
         ? null

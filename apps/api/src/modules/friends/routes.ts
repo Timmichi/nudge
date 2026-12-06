@@ -2,7 +2,9 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
-import type { Birthday, FriendStore } from "./friends.js";
+import type { UserStore } from "../me/users.js";
+import type { Birthday, FriendStore, StoredFriend } from "./friends.js";
+import { groups, standingOf, todayIn, type Today } from "./standing.js";
 
 const BirthdayShape = z.object({
   month: z.int().min(1).max(12),
@@ -17,7 +19,13 @@ export const FriendShape = z.object({
   birthday: BirthdayShape.nullable(),
   pips: z.int(),
   lastCaughtUpOn: z.string().nullable(),
+  // The row's one line, in your time zone: "Rhythm 3 days overdue", "Rhythm due Fri", "Caught up Dec 3".
+  status: z.string(),
 }).meta({ id: "Friend" });
+const FriendList = z.object({
+  // Always the three groups, in this order, each in its own order (nudge-rebuild-spec F2 "Who needs you").
+  groups: z.array(z.object({ group: z.enum(groups), friends: z.array(FriendShape) })),
+});
 // A birthday as the app sends it: no year is left out, never null (the generated Swift client can't send null).
 export const BirthdayIn = z.object({
   month: z.int().min(1).max(12),
@@ -44,10 +52,50 @@ export function realBirthday(birthday: Birthday, now: Date): boolean {
   return exists && (birthday.year === null || birthday.year <= now.getUTCFullYear());
 }
 
-// Your friends (spec F2, specs/003-friends "The API"). Someone else's friend id is 404, never 403.
-export function friendsRoutes(friends: FriendStore) {
+// What the app sees of a friend: everything but the date added, plus the status line for today.
+function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
+  const { id, name, rhythmDays, birthday, pips, lastCaughtUpOn } = friend;
+  return { id, name, rhythmDays, birthday, pips, lastCaughtUpOn, status: standingOf(friend, today).status };
+}
+
+// Your friends (spec F2, specs/003-friends "The API"). Someone else's friend id is 404, never 403. Every route needs
+// your account (PUT /v1/me), for your time zone: without it, 404.
+export function friendsRoutes(friends: FriendStore, users: UserStore, now: () => Date) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.get(
+      "/v1/friends",
+      {
+        schema: {
+          operationId: "listFriends",
+          summary: "Your friends, in \"Who needs you\" order",
+          description:
+            "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest " +
+            "first. everyone_else: the rest, longest since caught up first. Ties go by name.",
+          security: [{ bearerAuth: [] }],
+          response: { 200: FriendList, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const today = todayIn(account.timeZone, now());
+        const standings = (await friends.list(request.userId, account.timeZone)).map((friend) => ({
+          friend,
+          standing: standingOf(friend, today),
+        }));
+        return {
+          groups: groups.map((group) => ({
+            group,
+            friends: standings
+              .filter(({ standing }) => standing.group === group)
+              .sort((a, b) => a.standing.rank - b.standing.rank || a.friend.name.localeCompare(b.friend.name))
+              .map(({ friend }) => present(friend, today)),
+          })),
+        };
+      },
+    );
 
     routes.post(
       "/v1/friends",
@@ -67,10 +115,12 @@ export function friendsRoutes(friends: FriendStore) {
         const rhythmDays = request.body.rhythmDays ?? null;
         const sent = request.body.birthday;
         const birthday = sent === undefined ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
-        if (birthday !== null && !realBirthday(birthday, new Date())) return reply.code(400).send({ error: "bad_birthday" });
-        const friend = await friends.add(request.userId, { name, rhythmDays, birthday });
+        if (birthday !== null && !realBirthday(birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const friend = await friends.add(request.userId, account.timeZone, { name, rhythmDays, birthday });
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return reply.code(201).send(friend);
+        return reply.code(201).send(present(friend, todayIn(account.timeZone, now())));
       },
     );
 
@@ -87,9 +137,11 @@ export function friendsRoutes(friends: FriendStore) {
         },
       },
       async (request, reply) => {
-        const friend = await friends.find(request.userId, request.params.id);
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const friend = await friends.find(request.userId, account.timeZone, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return friend;
+        return present(friend, todayIn(account.timeZone, now()));
       },
     );
   };

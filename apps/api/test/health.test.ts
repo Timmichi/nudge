@@ -12,7 +12,7 @@ describe("GET /health", () => {
   // plan.md "API": it answers while the process is up, with the commit the server was built from, so a deploy can
   // prove which commit an environment runs.
   it("answers ok with the server's commit, whatever the database says", async () => {
-    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, deletion: null, ready: () => Promise.resolve(["database_unreachable"]), commit, stagedErrorRoute: false });
+    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, now: () => new Date(), deletion: null, ready: () => Promise.resolve(["database_unreachable"]), commit, stagedErrorRoute: false });
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "ok", commit });
@@ -34,7 +34,7 @@ describe("buildCommit", () => {
 
 describe("GET /health/ready", () => {
   async function ready(check: ReadinessCheck) {
-    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, deletion: null, ready: check, commit, stagedErrorRoute: false });
+    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, now: () => new Date(), deletion: null, ready: check, commit, stagedErrorRoute: false });
     const res = await app.inject({ method: "GET", url: "/health/ready" });
     await app.close();
     return res;

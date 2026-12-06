@@ -63,6 +63,9 @@
           "lastCaughtUpOn": {
             "nullable": true,
             "type": "string"
+          },
+          "status": {
+            "type": "string"
           }
         },
         "required": [
@@ -71,7 +74,8 @@
           "rhythmDays",
           "birthday",
           "pips",
-          "lastCaughtUpOn"
+          "lastCaughtUpOn",
+          "status"
         ]
       },
       "Friend": {
@@ -125,6 +129,9 @@
           "lastCaughtUpOn": {
             "nullable": true,
             "type": "string"
+          },
+          "status": {
+            "type": "string"
           }
         },
         "required": [
@@ -133,7 +140,8 @@
           "rhythmDays",
           "birthday",
           "pips",
-          "lastCaughtUpOn"
+          "lastCaughtUpOn",
+          "status"
         ],
         "additionalProperties": false
       }
@@ -537,6 +545,105 @@
       }
     },
     "/v1/friends": {
+      "get": {
+        "operationId": "listFriends",
+        "summary": "Your friends, in \"Who needs you\" order",
+        "description": "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. Ties go by name.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": {
+                            "type": "string",
+                            "enum": [
+                              "needs_you",
+                              "this_week",
+                              "everyone_else"
+                            ]
+                          },
+                          "friends": {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/Friend"
+                            }
+                          }
+                        },
+                        "required": [
+                          "group",
+                          "friends"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "groups"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "addFriend",
         "summary": "Add a friend",

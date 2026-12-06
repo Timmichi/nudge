@@ -4,4 +4,5 @@ import type { FriendStore } from "../../src/modules/friends/friends.js";
 export const unusedFriends: FriendStore = {
   add: () => Promise.reject(new Error("friends are not used here")),
   find: () => Promise.reject(new Error("friends are not used here")),
+  list: () => Promise.reject(new Error("friends are not used here")),
 };

@@ -1,0 +1,107 @@
+import pg from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+
+// The Friends list, "Who needs you" (nudge-rebuild-spec F2): Needs you (rhythm overdue, longest first, then due
+// today), This week (due in the next 7 days, soonest first), Everyone else (longest since caught up first). Catch-ups
+// come with F4, so the tests set last_caught_up_on and created_at in the database directly.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+afterEach(() => {
+  accounts.clock.now = null;
+});
+
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+async function signedUp(timeZone: string): Promise<{ authorization: string }> {
+  const account = await accounts.account();
+  const headers = { authorization: account.authorization };
+  await accounts.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone } });
+  return account;
+}
+
+async function friendOf(
+  authorization: string,
+  name: string,
+  rhythmDays: number | null,
+  lastCaughtUpOn: string | null,
+): Promise<void> {
+  const res = await accounts.app.inject({
+    method: "POST",
+    url: "/v1/friends",
+    headers: { authorization },
+    // Rhythm None is left out, as the app sends it.
+    payload: rhythmDays === null ? { name } : { name, rhythmDays },
+  });
+  await pool.query("update friends set last_caught_up_on = $2, created_at = '2026-08-01T12:00:00Z' where id = $1", [
+    res.json<{ id: string }>().id,
+    lastCaughtUpOn,
+  ]);
+}
+
+const list = (authorization: string) =>
+  accounts.app.inject({ method: "GET", url: "/v1/friends", headers: { authorization } });
+type Listed = { groups: { group: string; friends: { name: string; status: string }[] }[] };
+const names = (body: Listed) => body.groups.map(({ group, friends }) => [group, friends.map((f) => f.name)]);
+
+describe("the Friends list", () => {
+  it("groups and orders friends by who needs you", async () => {
+    // Sunday 6 December 2026, 10 am in Paris.
+    accounts.clock.now = new Date("2026-12-06T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    await friendOf(a.authorization, "Fay", 90, "2026-11-01");
+    await friendOf(a.authorization, "Dee", 7, "2026-12-02");
+    await friendOf(a.authorization, "Cy", 7, "2026-11-29");
+    await friendOf(a.authorization, "Ben", 7, "2026-11-27");
+    await friendOf(a.authorization, "Eve", null, "2026-09-01");
+    await friendOf(a.authorization, "Ana", 7, "2026-11-20");
+
+    const res = await list(a.authorization);
+    expect(res.statusCode).toBe(200);
+    const body = res.json<Listed>();
+    expect(names(body)).toEqual([
+      ["needs_you", ["Ana", "Ben", "Cy"]],
+      ["this_week", ["Dee"]],
+      ["everyone_else", ["Eve", "Fay"]],
+    ]);
+    expect(body.groups[0]?.friends.map((f) => f.status)).toEqual([
+      "Rhythm 9 days overdue",
+      "Rhythm 2 days overdue",
+      "Rhythm due today",
+    ]);
+  });
+
+  // Break: working "today" out in UTC. At 23:30 UTC it is already Monday in Tokyo, so Kai is due today, not tomorrow.
+  it("works today out in your time zone", async () => {
+    accounts.clock.now = new Date("2026-12-06T23:30:00Z");
+    const a = await signedUp("Asia/Tokyo");
+    await friendOf(a.authorization, "Kai", 7, "2026-11-30");
+    const body = (await list(a.authorization)).json<Listed>();
+    expect(body.groups[0]).toEqual({ group: "needs_you", friends: [expect.objectContaining({ status: "Rhythm due today" })] });
+  });
+
+  // Break: a list query by anything but your own user id would show account A's friends to account B.
+  it("shows account B none of account A's friends", async () => {
+    const a = await signedUp("Europe/Paris");
+    const b = await signedUp("Europe/Paris");
+    await friendOf(a.authorization, "Sam", 7, null);
+    expect(names((await list(b.authorization)).json<Listed>())).toEqual([
+      ["needs_you", []],
+      ["this_week", []],
+      ["everyone_else", []],
+    ]);
+  });
+
+  it("is 404 before the account exists", async () => {
+    const a = await accounts.account();
+    expect((await list(a.authorization)).statusCode).toBe(404);
+  });
+});

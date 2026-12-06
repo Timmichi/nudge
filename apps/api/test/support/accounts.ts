@@ -85,6 +85,8 @@ export interface TestAccounts {
   app: FastifyInstance;
   supabase: FakeSupabase;
   apple: FakeApple;
+  // The app's clock: real time unless a test sets it.
+  clock: { now: Date | null };
   // What would have gone to Sentry: [message, reason].
   reported: [string, string][];
   // A fresh signed-in account each call, with its Authorization header and the Apple account it signed in with.
@@ -98,10 +100,12 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
   const supabase = fakeSupabase();
   const apple = fakeApple();
   const reported: [string, string][] = [];
+  const clock: { now: Date | null } = { now: null };
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool),
     friends: createFriendStore(pool),
+    now: () => clock.now ?? new Date(),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,
       appleIdOf: supabase.appleIdOf,
@@ -117,6 +121,7 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
     app,
     supabase,
     apple,
+    clock,
     reported,
     async account() {
       const id = randomUUID();

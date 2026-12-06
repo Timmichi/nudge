@@ -18,6 +18,12 @@ export interface Friend {
   lastCaughtUpOn: string | null;
 }
 
+// A friend as stored, with the local date you added them (in your time zone now), which a rhythm counts from until
+// the first catch-up.
+export interface StoredFriend extends Friend {
+  addedOn: string;
+}
+
 export interface NewFriend {
   name: string;
   rhythmDays: number | null;
@@ -25,12 +31,13 @@ export interface NewFriend {
 }
 
 // Your friends (specs/003-friends). Every query is by your own user id as well as the friend's, so one account can
-// never reach another's friend: someone else's id simply isn't found.
+// never reach another's friend: someone else's id simply isn't found. timeZone is your account's, for addedOn.
 export interface FriendStore {
   // Adds a friend at 3 pips, with the "new friend" row of their pips history. null when you have no account yet
   // (the app makes it with PUT /v1/me on opening).
-  add(userId: string, friend: NewFriend): Promise<Friend | null>;
-  find(userId: string, id: string): Promise<Friend | null>;
+  add(userId: string, timeZone: string, friend: NewFriend): Promise<StoredFriend | null>;
+  find(userId: string, timeZone: string, id: string): Promise<StoredFriend | null>;
+  list(userId: string, timeZone: string): Promise<StoredFriend[]>;
 }
 
 interface Row {
@@ -42,13 +49,15 @@ interface Row {
   birthday_year: number | null;
   pips: number;
   last_caught_up_on: string | null;
+  added_on: string;
 }
 
-// A date column as text (YYYY-MM-DD): pg would otherwise turn it into a Date at midnight in the server's time zone.
+// Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
+// your time zone.
 const columns = `id, name, rhythm_days, birthday_month, birthday_day, birthday_year, pips,
-  last_caught_up_on::text as last_caught_up_on`;
+  last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on`;
 
-export function friendFrom(row: Row): Friend {
+export function friendFrom(row: Row): StoredFriend {
   return {
     id: row.id,
     name: row.name,
@@ -60,6 +69,7 @@ export function friendFrom(row: Row): Friend {
         : { month: row.birthday_month, day: row.birthday_day, year: row.birthday_year },
     pips: row.pips,
     lastCaughtUpOn: row.last_caught_up_on,
+    addedOn: row.added_on,
   };
 }
 
@@ -69,13 +79,13 @@ export const isFriendId = (id: string): boolean => uuid.test(id);
 
 export function createFriendStore(pool: pg.Pool): FriendStore {
   return {
-    async add(userId, friend) {
+    async add(userId, timeZone, friend) {
       // One statement, so the friend and their first pips row are made together or not at all. Selecting from
       // users makes nothing when the account doesn't exist.
       const result = await pool.query<Row>(
         `with friend as (
            insert into friends (user_id, name, rhythm_days, birthday_month, birthday_day, birthday_year)
-           select id, $2, $3, $4, $5, $6 from users where id = $1
+           select id, $3, $4, $5, $6, $7 from users where id = $1
            returning *
          ), first_pips as (
            insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
@@ -84,6 +94,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
          select ${columns} from friend`,
         [
           userId,
+          timeZone,
           friend.name,
           friend.rhythmDays,
           friend.birthday?.month ?? null,
@@ -94,11 +105,19 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       const row = result.rows[0];
       return row === undefined ? null : friendFrom(row);
     },
-    async find(userId, id) {
+    async find(userId, timeZone, id) {
       if (!isFriendId(id)) return null;
-      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1 and id = $2`, [userId, id]);
+      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [
+        userId,
+        timeZone,
+        id,
+      ]);
       const row = result.rows[0];
       return row === undefined ? null : friendFrom(row);
+    },
+    async list(userId, timeZone) {
+      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1`, [userId, timeZone]);
+      return result.rows.map(friendFrom);
     },
   };
 }

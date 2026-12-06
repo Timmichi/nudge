@@ -47,6 +47,8 @@ extension Components {
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
             internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/status`.
+            internal var status: Swift.String
             /// Creates a new `FriendInput`.
             ///
             /// - Parameters:
@@ -56,13 +58,15 @@ extension Components {
             ///   - birthday:
             ///   - pips:
             ///   - lastCaughtUpOn:
+            ///   - status:
             internal init(
                 id: Swift.String,
                 name: Swift.String,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
                 pips: Swift.Int,
-                lastCaughtUpOn: Swift.String? = nil
+                lastCaughtUpOn: Swift.String? = nil,
+                status: Swift.String
             ) {
                 self.id = id
                 self.name = name
@@ -70,6 +74,7 @@ extension Components {
                 self.birthday = birthday
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
+                self.status = status
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -78,6 +83,7 @@ extension Components {
                 case birthday
                 case pips
                 case lastCaughtUpOn
+                case status
             }
         }
         /// - Remark: Generated from `#/components/schemas/Friend`.
@@ -143,6 +149,8 @@ extension Components {
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
             internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/status`.
+            internal var status: Swift.String
             /// Creates a new `Friend`.
             ///
             /// - Parameters:
@@ -152,13 +160,15 @@ extension Components {
             ///   - birthday:
             ///   - pips:
             ///   - lastCaughtUpOn:
+            ///   - status:
             internal init(
                 id: Swift.String,
                 name: Swift.String,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.Friend.birthdayPayload? = nil,
                 pips: Swift.Int,
-                lastCaughtUpOn: Swift.String? = nil
+                lastCaughtUpOn: Swift.String? = nil,
+                status: Swift.String
             ) {
                 self.id = id
                 self.name = name
@@ -166,6 +176,7 @@ extension Components {
                 self.birthday = birthday
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
+                self.status = status
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -174,6 +185,7 @@ extension Components {
                 case birthday
                 case pips
                 case lastCaughtUpOn
+                case status
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -201,13 +213,18 @@ extension Components {
                     Swift.String.self,
                     forKey: .lastCaughtUpOn
                 )
+                self.status = try container.decode(
+                    Swift.String.self,
+                    forKey: .status
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "id",
                     "name",
                     "rhythmDays",
                     "birthday",
                     "pips",
-                    "lastCaughtUpOn"
+                    "lastCaughtUpOn",
+                    "status"
                 ])
             }
         }
