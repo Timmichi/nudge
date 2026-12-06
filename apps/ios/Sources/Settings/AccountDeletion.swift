@@ -9,9 +9,14 @@ enum AccountDeletion {
     /// True only when the server answered 204: the account and everything in it is gone.
     static func delete(using api: Client) async -> Bool {
         do {
-            switch try await api.deleteMe() {
+            // No Apple code yet: confirming with Apple comes with the delete sheet's next step (tasks 5b and 9b).
+            switch try await api.deleteMe(body: .json(.init())) {
             case .noContent:
                 return true
+            case .badRequest:
+                log.error("DELETE /v1/me answered 400")
+            case .forbidden:
+                log.error("DELETE /v1/me answered 403")
             case .unauthorized:
                 log.error("DELETE /v1/me answered 401")
             case .serviceUnavailable:
