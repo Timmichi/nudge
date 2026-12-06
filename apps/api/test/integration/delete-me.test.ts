@@ -16,6 +16,7 @@ beforeEach(() => {
   accounts.supabase.failing = false;
   accounts.supabase.meanwhile = null;
   accounts.apple.unreachable = false;
+  accounts.apple.revokeFails = false;
 });
 
 afterAll(async () => {
@@ -111,6 +112,17 @@ describe("deleting your account", () => {
 
     expect((await remove(a)).statusCode).toBe(204);
     expect(accounts.apple.revoked.filter((token) => token === `refresh-${a.appleUserId}`)).toHaveLength(2);
+  });
+
+  // Break: only logging a failed revoke means nobody hears that Nudge is still in someone's Apple ID.
+  it("still deletes when Apple fails the revoke, and reports it to Sentry", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+    accounts.apple.revokeFails = true;
+
+    expect((await remove(a)).statusCode).toBe(204);
+    expect((await request("GET", a.authorization)).statusCode).toBe(404);
+    expect(accounts.reported).toContainEqual(["Apple didn't revoke a deleted account's Sign in with Apple", "Apple answered 500"]);
   });
 
   it("removes Nudge from your Apple ID once your account is gone", async () => {

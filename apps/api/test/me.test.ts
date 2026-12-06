@@ -304,6 +304,7 @@ describe("DELETE /v1/me without the Sign in with Apple key", () => {
         },
         appleIdOf: () => Promise.resolve({ found: true, appleUserId: "001234.abcd" }),
         apple: null,
+        report: () => undefined,
       },
       ready: () => Promise.resolve([]),
       commit: "unknown",

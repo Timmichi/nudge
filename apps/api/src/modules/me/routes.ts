@@ -26,6 +26,8 @@ export interface AccountDeletion {
   deleteSignIn: DeleteSignIn;
   appleIdOf: AppleIdOf;
   apple: AppleSignIn | null;
+  // Alerts us (Sentry) about a problem that doesn't fail the request: a revoke Apple refused.
+  report: (message: string, reason: string) => void;
 }
 
 // Your account (spec F1). PUT makes it the first time and updates your time zone after that; GET reads it;
@@ -116,7 +118,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
         // again still gave Apple a new grant: take it back out, then finish.
         if (!owner.found && code !== undefined && deletion.apple !== null) {
           const redeemed = await deletion.apple.redeem(code);
-          if (redeemed.ok) await revokeAtApple(deletion.apple, redeemed.refreshToken, request.log);
+          if (redeemed.ok) await revokeAtApple(deletion, redeemed.refreshToken, request.log);
         }
         if (appleUserId !== null) {
           if (deletion.apple === null) {
@@ -136,7 +138,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
           if (redeemed.appleUserId !== appleUserId) {
             request.log.warn("DELETE /v1/me: the Apple code is from a different Apple account");
             // Redeeming it put Nudge in that other Apple ID; take it back out.
-            await revokeAtApple(deletion.apple, redeemed.refreshToken, request.log);
+            await revokeAtApple(deletion, redeemed.refreshToken, request.log);
             return reply.code(403).send({ error: "not_you" });
           }
           appleRefreshToken = redeemed.refreshToken;
@@ -148,7 +150,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
         // lost), a retry can no longer tell which Apple ID it was. Your data is gone either way, so a failure here is
         // logged, not answered.
         if (appleRefreshToken !== null && deletion.apple !== null) {
-          await revokeAtApple(deletion.apple, appleRefreshToken, request.log);
+          await revokeAtApple(deletion, appleRefreshToken, request.log);
         }
         const result = await deletion.deleteSignIn(request.userId);
         if (!result.deleted) {
@@ -167,7 +169,11 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
   };
 }
 
-async function revokeAtApple(apple: AppleSignIn, refreshToken: string, log: FastifyBaseLogger): Promise<void> {
-  const revoked = await apple.revoke(refreshToken);
-  if (!revoked.revoked) log.error({ reason: revoked.detail }, "DELETE /v1/me: Apple didn't revoke the sign-in");
+async function revokeAtApple(deletion: AccountDeletion, refreshToken: string, log: FastifyBaseLogger): Promise<void> {
+  if (deletion.apple === null) return;
+  const revoked = await deletion.apple.revoke(refreshToken);
+  if (revoked.revoked) return;
+  log.error({ reason: revoked.detail }, "DELETE /v1/me: Apple didn't revoke the sign-in");
+  // The person may still see Nudge in their Apple ID: worth an alert (spec F1 flow 4).
+  deletion.report("Apple didn't revoke a deleted account's Sign in with Apple", revoked.detail);
 }

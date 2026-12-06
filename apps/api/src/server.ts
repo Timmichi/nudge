@@ -10,7 +10,7 @@ import { appleKeyFrom, appleSignIn } from "./modules/me/apple.js";
 import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
 import { createUserStore } from "./modules/me/users.js";
 import { buildCommit } from "./release.js";
-import { flushSentry, initSentry } from "./sentry.js";
+import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
 // First, so Sentry's Fastify integration hooks into the app created below.
 const sentry = initSentry(process.env);
@@ -52,6 +52,7 @@ const app = buildApp(
             deleteSignIn: supabaseSignInDeleter(supabaseUrl, supabaseSecretKey),
             appleIdOf: supabaseAppleIdOf(supabaseUrl, supabaseSecretKey),
             apple: appleKey === null ? null : appleSignIn(appleKey),
+            report: reportProblem,
           },
     commit: buildCommit(process.env),
     stagedErrorRoute: stagedErrorRouteAllowed(process.env),

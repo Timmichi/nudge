@@ -45,6 +45,7 @@ export function fakeSupabase(): FakeSupabase {
 export interface FakeApple {
   signIn: AppleSignIn;
   unreachable: boolean;
+  revokeFails: boolean;
   revoked: string[];
   // A fresh code, as the phone gets when that Apple account confirms with Face ID.
   code(appleUserId: string): string;
@@ -54,6 +55,7 @@ export function fakeApple(): FakeApple {
   const codes = new Map<string, string>();
   const fake: FakeApple = {
     unreachable: false,
+    revokeFails: false,
     revoked: [],
     code(appleUserId) {
       const code = `code-${randomUUID()}`;
@@ -69,6 +71,7 @@ export function fakeApple(): FakeApple {
         return Promise.resolve({ ok: true, appleUserId, refreshToken: `refresh-${appleUserId}` });
       },
       revoke(refreshToken) {
+        if (fake.revokeFails) return Promise.resolve({ revoked: false, detail: "Apple answered 500" });
         fake.revoked.push(refreshToken);
         return Promise.resolve({ revoked: true });
       },
@@ -81,6 +84,8 @@ export interface TestAccounts {
   app: FastifyInstance;
   supabase: FakeSupabase;
   apple: FakeApple;
+  // What would have gone to Sentry: [message, reason].
+  reported: [string, string][];
   // A fresh signed-in account each call, with its Authorization header and the Apple account it signed in with.
   // Nothing is in the database until it PUTs.
   account(): Promise<{ id: string; authorization: string; appleUserId: string }>;
@@ -91,10 +96,16 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256" }] });
   const supabase = fakeSupabase();
   const apple = fakeApple();
+  const reported: [string, string][] = [];
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool),
-    deletion: { deleteSignIn: supabase.deleteSignIn, appleIdOf: supabase.appleIdOf, apple: apple.signIn },
+    deletion: {
+      deleteSignIn: supabase.deleteSignIn,
+      appleIdOf: supabase.appleIdOf,
+      apple: apple.signIn,
+      report: (message, reason) => reported.push([message, reason]),
+    },
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagedErrorRoute: false,
@@ -104,6 +115,7 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
     app,
     supabase,
     apple,
+    reported,
     async account() {
       const id = randomUUID();
       const appleUserId = `001234.${id.replaceAll("-", "")}`;
