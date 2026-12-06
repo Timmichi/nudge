@@ -15,8 +15,9 @@ Status: DRAFT for the founder's review (2026-12-03). How `spec.md` gets built, f
 - **`DELETE /v1/me`** with `{ "appleAuthorizationCode" }`, the one-time code from confirming with Apple on the phone:
   1. Looks up which Apple account your Supabase sign-in belongs to (admin API, `SUPABASE_SECRET_KEY`). An answer it
      can't read is 503, never "no Apple account". If the sign-in is already gone (an earlier try's 204 was lost),
-     the code is still handed to Apple and revoked, so confirming again can't leave Nudge in your Apple ID, and the
-     rest finishes with 204.
+     your data is already gone too, so there's nothing left to protect: a code, if sent, is handed to Apple and
+     revoked (whichever Apple ID it's from), so confirming again can't leave Nudge in an Apple ID, and the rest
+     finishes with 204. With no code (a test user) it just finishes.
   2. Hands the code to Apple (`/auth/token`, signed with our Sign in with Apple key) and gets back which Apple account
      confirmed and a refresh token. A refused or expired code is 400 `apple_code_refused`, a code from a different
      Apple account is 403 `not_you` (that Apple ID's new grant is revoked again), a missing one is 400
