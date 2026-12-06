@@ -67,6 +67,20 @@ jobs:
         run: pnpm openapi:check
       - name: Dependency audit (fails on high or critical)
         run: pnpm audit --audit-level high
+      - name: Install Squawk (checksum checked)
+        working-directory: .
+        run: |
+          scripts/install-squawk.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: The migration check fails a required column with no default (throwaway repo)
+        working-directory: .
+        run: scripts/test-check-migrations.sh
+      - name: This PR's migrations are safe on a database with rows (Squawk)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          scripts/check-migrations.sh "${{ github.event.pull_request.base.sha }}"
 
   api-integration:
     runs-on: ubuntu-latest
