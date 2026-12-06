@@ -18,6 +18,9 @@ struct HomeView: View {
     @State private var settingsShown = false
     @State private var tab = TabBar.Tab.today
     @State private var friends: FriendsStore
+    @State private var addFriendShown = false
+    /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
+    @State private var addFriendName = ""
     /// Time-zone sends, which stop for good once a delete starts.
     @State private var sends = TimeZoneSends()
     /// Bumped to send the time zone again.
@@ -41,16 +44,28 @@ struct HomeView: View {
                 NavigationStack {
                     Group {
                         if tab == .friends {
-                            FriendsView(store: friends, tab: shownTab, onSettings: { settingsShown = true })
+                            FriendsView(
+                                store: friends, tab: shownTab, onSettings: { settingsShown = true },
+                                onAdd: addFriend)
                         } else {
                             EmptyTodayView(
                                 tab: shownTab, onSettings: { settingsShown = true },
-                                onAddFriend: { tab = .friends })
+                                onAddFriend: {
+                                    tab = .friends
+                                    addFriend("")
+                                })
                         }
                     }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(signOut: signOut, deleteAccount: deleteAccount)
                     }
+                }
+                .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
+                    AddFriendSheet(name: addFriendName, add: friends.add) { addFriendShown = false }
+                }
+                // However the sheet closed, read the list again: the server decides where the new friend goes.
+                .onChange(of: addFriendShown) { _, shown in
+                    if !shown { Task { await friends.load() } }
                 }
             case .unauthorized, .failed, .timeZoneRefused:
                 VStack(spacing: NudgeSpace.m) {
@@ -119,6 +134,11 @@ struct HomeView: View {
             sends.seal()
         }
         return outcome
+    }
+
+    private func addFriend(_ name: String) {
+        addFriendName = name
+        addFriendShown = true
     }
 
     /// Today and Friends are built; Coming up and Notes come with their features, so their tabs don't move yet.
