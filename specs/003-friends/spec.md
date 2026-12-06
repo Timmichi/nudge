@@ -76,6 +76,10 @@ A friend's page shows how the relationship moved, built from rows that already k
 done, promises kept, broken or called off (F4), note lines tagged to the friend (F8), `pip_changes` (F7) and
 `friend_changes`. F2 builds only the tables; the history screen comes once there's something to show.
 
+Broken promises show; nudges you skipped or let pass don't, because they were only suggestions (decision 2026-12-06,
+as in `nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer
+(`bubble_person`), not a skipped suggestion, so it shows.
+
 ## Questions for the founder
 
 - **A. Friend ids.** (1, recommended) Plain UUIDs, the same as `users.id`. (2) Readable ids like `fr_01JC…`.
@@ -88,9 +92,6 @@ done, promises kept, broken or called off (F4), note lines tagged to the friend 
   (2) The app sorts.
 - **H. Deleting a friend.** (1, recommended) Hard delete with their history, after a confirmation that says so.
   (2) Archive: hidden but kept, and every query skips archived friends.
-- **I. Skipped nudges in the history.** `nudge-rebuild-spec.md` F13 says nudges that passed or were skipped are not
-  shown, and keeps them 30 days only. (1, recommended) Show them folded ("3 nudges skipped"), kept for good: what you
-  didn't take up is part of the story too. (2) Leave them out, as now.
 
 ## Later: tags
 
