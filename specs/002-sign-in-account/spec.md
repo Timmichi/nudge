@@ -19,7 +19,11 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
    account**. Its other rows (look, celebration, rhythms, nudges on Today, notifications) appear with F10, F2, F5 and
    F11; **Account** and **Help** have no drawn screens yet, so they wait until those are drawn.
 4. **Delete account** → `Settings/delete-account` ("Delete your account? Everything goes: your friends, promises, notes
-   and stars. It can't be undone.") → **Delete account** → back to `SignIn/default`.
+   and stars. It can't be undone."), with "Just need a break? Sign out instead." under it. The red **Delete account**
+   stays off until you type `delete` (any letter case) → Apple's sheet asks you to confirm it's you (Face ID) →
+   your data, your Supabase sign-in and Nudge's place in your Apple ID (Settings › Sign in with Apple) are removed →
+   back to `SignIn/default`. Cancelling Apple's sheet deletes nothing. A hard delete, made deliberate, but within
+   Apple's rule that deleting must not be "unnecessarily difficult" (decided 2026-12-06).
 
 ## Acceptance criteria (each checked on your iPhone or by a named test)
 
@@ -50,6 +54,9 @@ day strip and bubbles (F3); the other Settings rows; editing a name or email (Nu
 
 - **Supabase's secret key** (not the publishable one), so the server can delete a sign-in: into Railway's `api`
   service in staging and production, as `SUPABASE_SECRET_KEY`. `tasks.md` gives the clicks.
+- **A Sign in with Apple key** (a `.p8` file from the Apple Developer site), so the server can remove Nudge from a
+  deleted user's Apple ID: into Railway's `api` service as `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`,
+  plus `APPLE_CLIENT_ID` (the app's bundle id for that environment). `tasks.md` gives the clicks.
 
 ## Decided (founder, 2026-12-03)
 
@@ -81,9 +88,6 @@ day strip and bubbles (F3); the other Settings rows; editing a name or email (Nu
   and could make a new, empty account with the same id, for example from a second phone still signed in. The app
   signs out on delete, so only another signed-in device or a stolen token could. Fixed by the deleted-accounts list
   above. Before the first outside tester.
-- **Revoking Sign in with Apple on delete:** Apple requires apps that use Sign in with Apple to revoke the user's
-  Apple tokens when they delete their account (its REST `/auth/revoke`); Supabase's delete doesn't. Needs the
-  server to keep the user's Apple refresh token and a Sign in with Apple key. Before the App Store submission.
 
 The founder agreed on 2026-12-03 to build for today's users and list the rest here: "Let's fix whatever you think is
 best for yourself, what you need to operate better, and for us to operate better."
