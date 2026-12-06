@@ -27,7 +27,7 @@ internal protocol APIProtocol: Sendable {
     func putMe(_ input: Operations.putMe.Input) async throws -> Operations.putMe.Output
     /// Delete your account and everything in it
     ///
-    /// Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone (Nudge is then also removed from your Apple ID). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.
+    /// Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone; Nudge is also removed from your Apple ID if Apple's revoke call succeeds (a failure is logged, and Nudge can then stay listed there). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.
     ///
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
@@ -74,7 +74,7 @@ extension APIProtocol {
     }
     /// Delete your account and everything in it
     ///
-    /// Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone (Nudge is then also removed from your Apple ID). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.
+    /// Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone; Nudge is also removed from your Apple ID if Apple's revoke call succeeds (a failure is logged, and Nudge can then stay listed there). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.
     ///
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.

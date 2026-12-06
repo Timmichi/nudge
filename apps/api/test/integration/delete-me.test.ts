@@ -103,6 +103,16 @@ describe("deleting your account", () => {
     expect(accounts.apple.revoked).toContain(`refresh-${a.appleUserId}`);
   });
 
+  // Break: skipping Apple when the sign-in is already gone leaves the grant from confirming again in the Apple ID.
+  it("finishes with 204 when an earlier 204 was lost, and takes the new Apple grant back out", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+    expect((await remove(a)).statusCode).toBe(204);
+
+    expect((await remove(a)).statusCode).toBe(204);
+    expect(accounts.apple.revoked.filter((token) => token === `refresh-${a.appleUserId}`)).toHaveLength(2);
+  });
+
   it("removes Nudge from your Apple ID once your account is gone", async () => {
     const a = await accounts.account();
     await request("PUT", a.authorization);

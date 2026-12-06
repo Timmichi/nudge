@@ -87,8 +87,9 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
           summary: "Delete your account and everything in it",
           description:
             "Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try " +
-            "again included, confirms with Apple first. 204 once your account and your sign-in are both gone (Nudge " +
-            "is then also removed from your Apple ID). 400 apple_code_refused: confirm with Apple again. 403 not_you: " +
+            "again included, confirms with Apple first. 204 once your account and your sign-in are both gone; Nudge " +
+            "is also removed from your Apple ID if Apple's revoke call succeeds (a failure is logged, and Nudge can " +
+            "then stay listed there). 400 apple_code_refused: confirm with Apple again. 403 not_you: " +
             "the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.",
           security: [{ bearerAuth: [] }],
           body: DeleteMe,
@@ -110,12 +111,18 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
         // behind it (a test user, Mac only). The code must be from the same Apple account as the sign-in.
         let appleRefreshToken: string | null = null;
         const appleUserId = owner.found ? owner.appleUserId : null;
+        const code = request.body?.appleAuthorizationCode;
+        // The sign-in is already gone (an earlier try's 204 was lost), so there's no Apple ID to compare with. Confirming
+        // again still gave Apple a new grant: take it back out, then finish.
+        if (!owner.found && code !== undefined && deletion.apple !== null) {
+          const redeemed = await deletion.apple.redeem(code);
+          if (redeemed.ok) await revokeAtApple(deletion.apple, redeemed.refreshToken, request.log);
+        }
         if (appleUserId !== null) {
           if (deletion.apple === null) {
             request.log.error("DELETE /v1/me refused: the Sign in with Apple key (APPLE_*) is missing");
             return reply.code(503).send({ error: "try_again" });
           }
-          const code = request.body?.appleAuthorizationCode;
           if (code === undefined) return reply.code(400).send({ error: "apple_code_needed" });
           const redeemed = await deletion.apple.redeem(code);
           if (!redeemed.ok && redeemed.reason === "refused") {
