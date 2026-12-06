@@ -14,8 +14,8 @@ struct HomeView: View {
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
     @State private var settingsShown = false
-    /// Set once a delete starts: from then on the time zone isn't sent, since PUT /v1/me would make the account again.
-    @State private var deleteStarted = false
+    /// Time-zone sends, which stop for good once a delete starts.
+    @State private var sends = TimeZoneSends()
     /// Bumped to send the time zone again.
     @State private var attempt = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -31,7 +31,7 @@ struct HomeView: View {
                     EmptyTodayView(onSettings: { settingsShown = true })
                         .navigationDestination(isPresented: $settingsShown) {
                             SettingsView(signOut: signOut) {
-                                deleteStarted = true
+                                await sends.stopAndWait()
                                 return await AccountDeletion.delete(using: api)
                             }
                         }
@@ -54,8 +54,10 @@ struct HomeView: View {
             }
         }
         .task(id: attempt) {
-            guard !deleteStarted else { return }
-            let result = await AccountSync.send(timeZone: TimeZone.current.identifier, to: api)
+            let zone = TimeZone.current.identifier
+            guard let result = await sends.send({ [api] in await AccountSync.send(timeZone: zone, to: api) }) else {
+                return
+            }
             // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
             guard !Task.isCancelled else { return }
             // Once Today shows, a resend that couldn't get through (offline, say) leaves it showing; the next one
@@ -81,6 +83,51 @@ struct HomeView: View {
         case .timeZoneRefused: "Nudge doesn't know your phone's time zone yet. We've been told; try again later."
         default: "Couldn't reach Nudge."
         }
+    }
+}
+
+/// Keeps the time-zone sends and a delete apart. PUT /v1/me makes the account if it's missing, so once a delete starts
+/// no new send goes out, and one already under way finishes before DELETE /v1/me does (from CodeRabbit on #87).
+@MainActor final class TimeZoneSends {
+    /// Every send that hasn't finished: they go out one at a time, in order, so the zone the server keeps is the one
+    /// sent last; and a delete waits for all of them (from CodeRabbit on #85 and #87).
+    private var inFlight: [Task<AccountSync.Result, Never>] = []
+    private var stopped = false
+
+    /// Queues one send behind any still under way, or nothing (`nil`) once stopped.
+    func start(_ work: @escaping @Sendable () async -> AccountSync.Result) -> Task<AccountSync.Result, Never>? {
+        guard !stopped else { return nil }
+        let earlier = inFlight
+        let task = Task {
+            for send in earlier { _ = await send.value }
+            return await work()
+        }
+        inFlight.append(task)
+        return task
+    }
+
+    /// A send's answer. Cancelling the caller cancels the send. A send that finishes after a delete started answers
+    /// `nil`: its answer no longer counts, and mustn't replace the screen the delete is on.
+    func answer(of task: Task<AccountSync.Result, Never>) async -> AccountSync.Result? {
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        inFlight.removeAll { $0 == task }
+        return stopped ? nil : result
+    }
+
+    /// Starts one send and waits for its answer.
+    func send(_ work: @escaping @Sendable () async -> AccountSync.Result) async -> AccountSync.Result? {
+        guard let task = start(work) else { return nil }
+        return await answer(of: task)
+    }
+
+    /// Stops new sends, then waits for every one under way.
+    func stopAndWait() async {
+        stopped = true
+        for task in inFlight { _ = await task.value }
     }
 }
 
