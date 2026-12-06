@@ -10,6 +10,11 @@ step only the founder can do.
 - [ ] **4. F: Supabase's secret key into Railway** (staging, then production before task 10). I'll give the clicks.
 - [ ] **5. Delete account** (`DELETE /v1/me`). Shows: tests that everything of yours is gone, that a failed sign-in
   delete finishes on Try again, and that A is untouched; then a throwaway staging account deleted for real.
+- [ ] **5b. Delete is deliberate and leaves your Apple ID** (spec flow 4, 2026-12-06): `DELETE /v1/me` takes the code
+  from confirming with Apple, checks it's your own Apple ID, deletes, then revokes at Apple. Shows: tests for no code,
+  a refused code, someone else's Apple ID and Apple being down (each deletes nothing), and the revoke.
+- [ ] **5c. F: a Sign in with Apple key into Railway** (staging, then production before task 10). I'll give the clicks.
+- [ ] **9b. The delete sheet asks you to type `delete` and confirm with Apple.** Shows: screenshots; the UI test.
 - [ ] **6. NudgeUI: design tokens.** Shows: screenshots in light and dark; **F** approves.
 - [ ] **7. NudgeUI: Button and Sheet.** Shows: screenshots of every state; **F** approves.
 - [ ] **8. The empty Today**, time zone sent on open and on change. Shows: a screenshot next to the frame.
