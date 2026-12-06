@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import type { BoardBubble } from "./today.js";
+import { clockWord, dayWord, wordsOf } from "./words.js";
+
+// The words on a bubble (spec F5's rhythm words; specs/004-today, question D). Break: a wrong day word, a time written
+// wrong, or a label for the wrong kind.
+const today = "2026-12-08"; // a Tuesday
+const createdAt = new Date("2026-12-01T00:00:00Z");
+const promise = (time: string | null = null): BoardBubble => ({
+  id: "p",
+  kind: "promise",
+  nudgeType: null,
+  day: today,
+  time,
+  createdAt,
+});
+const nudge = (nudgeType: BoardBubble["nudgeType"], day: string | null = null): BoardBubble => ({
+  id: "n",
+  kind: "nudge",
+  nudgeType,
+  day,
+  time: null,
+  createdAt,
+});
+
+describe("the words on a bubble", () => {
+  const now = { date: today, hour: 10 };
+  it.each([
+    ["a promise with a time", promise("18:00"), "Promise · 6 PM", null],
+    ["a promise at half past", promise("18:30"), "Promise · 6:30 PM", null],
+    ["a promise with no time", promise(), "Promise", null],
+    ["a birthday today", nudge("birthday", today), "Birthday · today", null],
+    ["a birthday on Saturday", nudge("birthday", "2026-12-12"), "Birthday · Sat", null],
+    ["a rhythm due Friday", nudge("rhythm", "2026-12-11"), "Rhythm · due Fri", "This, or any catch-up by Fri"],
+    ["a rhythm due today", nudge("rhythm", today), "Rhythm · due today", "This, or any catch-up today"],
+    ["a rhythm 2 days overdue", nudge("rhythm", "2026-12-06"), "Rhythm · 2 days overdue", "This, or any catch-up"],
+    ["a rhythm 1 day overdue", nudge("rhythm", "2026-12-07"), "Rhythm · 1 day overdue", "This, or any catch-up"],
+    ["a rhythm due in 8 days", nudge("rhythm", "2026-12-16"), "Rhythm · due Dec 16", "This, or any catch-up by Dec 16"],
+    ["a just-in-time nudge for today only", nudge("just_in_time"), "Nudge · today only", null],
+    ["a just-in-time nudge about Thursday", nudge("just_in_time", "2026-12-10"), "Nudge · Thu", null],
+  ] as [string, BoardBubble, string, string | null][])("%s", (_case, bubble, label, line) => {
+    expect(wordsOf(bubble, now)).toEqual({ label, line });
+  });
+
+  // Spec F2's words: "due tonight" from 6 pm.
+  it("says tonight for a rhythm due today from 6 pm", () => {
+    expect(wordsOf(nudge("rhythm", today), { date: today, hour: 18 }).label).toBe(
+      "Rhythm · due tonight",
+    );
+  });
+
+  it("names a weekday only within the next 6 days", () => {
+    expect(dayWord("2026-12-14", today)).toBe("Mon");
+    expect(dayWord("2026-12-15", today)).toBe("Dec 15");
+  });
+
+  it("writes midnight and noon as 12", () => {
+    expect(clockWord("00:00")).toBe("12 AM");
+    expect(clockWord("12:05")).toBe("12:05 PM");
+  });
+});
