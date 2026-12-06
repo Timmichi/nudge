@@ -21,7 +21,8 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
 4. **Delete account** → `Settings/delete-account` ("Delete your account? Everything goes: your friends, promises, notes
    and stars. It can't be undone."), with "Just need a break? Sign out instead." under it. The red **Delete account**
    stays off until you type `delete` (any letter case) → Apple's sheet asks you to confirm it's you (Face ID) →
-   your data, your Supabase sign-in and Nudge's place in your Apple ID (Settings › Sign in with Apple) are removed →
+   your data and your Supabase sign-in are removed, and Nudge is taken out of your Apple ID (Settings › Sign in with
+   Apple; if Apple fails that one call, Nudge can stay listed there, and Sentry hears of it) →
    back to `SignIn/default`. Cancelling Apple's sheet deletes nothing. A hard delete, made deliberate, but within
    Apple's rule that deleting must not be "unnecessarily difficult" (decided 2026-12-06).
 
@@ -88,6 +89,10 @@ day strip and bubbles (F3); the other Settings rows; editing a name or email (Nu
   and could make a new, empty account with the same id, for example from a second phone still signed in. The app
   signs out on delete, so only another signed-in device or a stolen token could. Fixed by the deleted-accounts list
   above. Before the first outside tester.
+
+- **Retrying a failed Apple revoke:** if Apple fails the revoke during a delete, the data is still deleted and the
+  error goes to Sentry, but Nudge stays in that Apple ID until the person removes it in Settings. Keeping the refresh
+  token and retrying in a job (pg-boss) fixes it. Before the App Store submission.
 
 The founder agreed on 2026-12-03 to build for today's users and list the rest here: "Let's fix whatever you think is
 best for yourself, what you need to operate better, and for us to operate better."

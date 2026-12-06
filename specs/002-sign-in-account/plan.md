@@ -13,7 +13,10 @@ Status: DRAFT for the founder's review (2026-12-03). How `spec.md` gets built, f
   unknown name or an offset like `+05:30` is a 400. A test includes `Asia/Calcutta`, which some iPhones still send.
 - **`GET /v1/me`** answers the same, or 404 before the first `PUT`. Every other route will need the `users` row.
 - **`DELETE /v1/me`** with `{ "appleAuthorizationCode" }`, the one-time code from confirming with Apple on the phone:
-  1. Looks up which Apple account your Supabase sign-in belongs to (admin API, `SUPABASE_SECRET_KEY`).
+  1. Looks up which Apple account your Supabase sign-in belongs to (admin API, `SUPABASE_SECRET_KEY`). An answer it
+     can't read is 503, never "no Apple account". If the sign-in is already gone (an earlier try's 204 was lost),
+     the code is still handed to Apple and revoked, so confirming again can't leave Nudge in your Apple ID, and the
+     rest finishes with 204.
   2. Hands the code to Apple (`/auth/token`, signed with our Sign in with Apple key) and gets back which Apple account
      confirmed and a refresh token. A refused or expired code is 400 `apple_code_refused`, a code from a different
      Apple account is 403 `not_you` (that Apple ID's new grant is revoked again), a missing one is 400
@@ -25,8 +28,8 @@ Status: DRAFT for the founder's review (2026-12-03). How `spec.md` gets built, f
   5. Deletes your Supabase sign-in and answers 204. Safe to repeat: a sign-in that's already gone counts as deleted, so
      if this step fails (503), Try again finishes it. Each Apple code works once, so every try confirms with Apple
      again first.
-  A sign-in with no Apple account behind it (a test user on the Mac) skips steps 2 and 4. Without the Apple key the
-  server answers 503 and deletes nothing.
+  A sign-in with no Apple account behind it (a test user on the Mac) skips steps 2 and 4 and needs no Apple key. For a
+  sign-in with an Apple account, a missing Apple key makes the server answer 503 and delete nothing.
 - **Which sign-ins the server accepts** (`verify.ts`, from the token's `app_metadata`, which only Supabase can set):
   Sign in with Apple everywhere, test users on the Mac only (unchanged), anything else 401.
 - **Two-account tests:** `test/support/accounts.ts` makes users A and B. F1's test: B's `PUT` and `DELETE` leave A's
