@@ -31,7 +31,10 @@ public struct NudgeButton: View {
     }
 
     public var body: some View {
-        Button(action: action) {
+        // A VoiceOver double-tap still reaches a loading button, so the action itself waits too.
+        Button {
+            if !isLoading { action() }
+        } label: {
             HStack(spacing: 6) {
                 if isLoading {
                     ProgressView().tint(kind.foreground)
