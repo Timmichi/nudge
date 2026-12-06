@@ -174,7 +174,7 @@ Example bubble as the API returns it:
 
 REST and JSON under `/v1`. Every route requires a signed-in user and checks ownership on the server. About 20 routes:
 
-- `GET /me`, `PATCH /me`, `DELETE /me`
+- `GET /me`, `PUT /me` (makes your account on first sign-in, then updates its time zone; sent on every open, so it has to be safe to repeat), `DELETE /me`. `PATCH /me` comes with the first setting you change yourself, and changes only the fields sent (decided 2026-12-06).
 - `GET /friends`, `POST /friends`, `GET /friends/:id`, `PATCH /friends/:id`, `DELETE /friends/:id`
 - `GET /today?date=`
 - `GET /coming-up?tab=promises|reminders` (repeating rules, the next 14 days in full, and a count per later month), `GET /coming-up/month?tab=&month=` (one month, loaded when it is opened), `GET /coming-up/search?q=` (promises and reminders ahead, by friend or words)
