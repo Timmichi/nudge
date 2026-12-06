@@ -28,6 +28,10 @@ public enum NudgeFont {
     public static let settingsSubtitle = body(13, .regular, relativeTo: .footnote)
     /// A settings row's value ("Jump", "8 PM · 6 PM").
     public static let settingsValue = body(16, .regular, relativeTo: .body)
+    /// A friend's name in the Friends list.
+    public static let rowTitle = body(17, .bold, relativeTo: .body)
+    /// The status line under it ("Rhythm due Fri").
+    public static let rowStatus = body(13.5, .regular, relativeTo: .subheadline)
     /// Tab names.
     public static let tab = body(10.5, .semibold, relativeTo: .caption2)
 
@@ -53,9 +57,23 @@ public enum EyebrowStyle {
     case page
     /// The line on top of a bubble: 8.5 pt, spaced 1.
     case bubble
+    /// The line over a group of rows ("NEEDS YOU · 3"): 12 pt bold, spaced 1.2.
+    case section
 
-    var font: Font { NudgeFont.body(self == .page ? 11 : 8.5, .heavy, relativeTo: .caption2) }
-    var tracking: CGFloat { self == .page ? 1.3 : 1 }
+    var font: Font {
+        switch self {
+        case .page: NudgeFont.body(11, .heavy, relativeTo: .caption2)
+        case .bubble: NudgeFont.body(8.5, .heavy, relativeTo: .caption2)
+        case .section: NudgeFont.body(12, .bold, relativeTo: .caption)
+        }
+    }
+    var tracking: CGFloat {
+        switch self {
+        case .page: 1.3
+        case .bubble: 1
+        case .section: 1.2
+        }
+    }
 }
 
 extension Text {

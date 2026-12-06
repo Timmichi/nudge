@@ -4,6 +4,8 @@ import SwiftUI
 public struct ComponentsGallery: View {
     @State private var sheetShown: Bool
     @State private var sampleChoice = 0
+    @State private var sampleSearch = ""
+    @State private var sampleRhythm = 14
 
     /// - Parameter showSheet: open the sample sheet straight away (for screenshots).
     public init(showSheet: Bool = false) { _sheetShown = State(initialValue: showSheet) }
@@ -41,6 +43,8 @@ public struct ComponentsGallery: View {
                     SettingsRow("Sign out", style: .signOut) {}
                     SettingsRow("Delete account", subtitle: "Everything goes. Asks you first.", style: .danger) {}
                 }
+                Text("Friends").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                friendParts
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
             }
@@ -82,6 +86,32 @@ extension ComponentsGallery {
             ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
             ActionBar()
             TabBar(selection: .constant(.today))
+        }
+    }
+
+    /// The Friends list's parts and the answers in its sheets.
+    fileprivate var friendParts: some View {
+        VStack(spacing: NudgeSpace.s) {
+            SearchField("Search friends", text: $sampleSearch)
+            HStack {
+                FilterChip("Who needs you", selected: true) {}
+                FilterChip("A to Z", selected: false) {}
+                Spacer()
+            }
+            VStack(spacing: 0) {
+                ListHeader("Needs you", count: 1, dot: true)
+                FriendRow(name: "Noah", status: "Rhythm 9 days overdue", urgent: true, pips: 2)
+                ListHeader("This week", count: 1)
+                FriendRow(name: "Priya Shah", status: "Rhythm due Fri", pips: 3)
+                ListHeader("Everyone else")
+                FriendRow(name: "Ben Kim", status: "No rhythm", pips: 5)
+            }
+            ChoiceCard("Close friends", subtitle: "About 15", selected: sampleRhythm == 14) { sampleRhythm = 14 }
+            ChoiceCard("Good friends", subtitle: "About 50", selected: sampleRhythm == 30) { sampleRhythm = 30 }
+            HStack {
+                ChoicePill("Every 2 weeks", selected: sampleRhythm == 14) { sampleRhythm = 14 }
+                ChoicePill("Every month", selected: sampleRhythm == 30) { sampleRhythm = 30 }
+            }
         }
     }
 

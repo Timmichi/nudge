@@ -64,13 +64,15 @@ public struct NudgeField<Value: View>: View {
 }
 
 extension View {
-    /// Presents `sheet` as Nudge's frosted, floating sheet.
-    public func nudgeSheet<Sheet: View>(isPresented: Binding<Bool>, @ViewBuilder sheet: @escaping () -> Sheet)
-        -> some View
-    {
+    /// Presents `sheet` as Nudge's frosted, floating sheet. A sheet with a long list of answers opens at full height
+    /// (`detents: [.large]`), so its buttons never sit over the answers.
+    public func nudgeSheet<Sheet: View>(
+        isPresented: Binding<Bool>, detents: Set<PresentationDetent> = [.medium, .large],
+        @ViewBuilder sheet: @escaping () -> Sheet
+    ) -> some View {
         self.sheet(isPresented: isPresented) {
             sheet()
-                .presentationDetents([.medium, .large])
+                .presentationDetents(detents)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
                 .presentationContentInteraction(.scrolls)
