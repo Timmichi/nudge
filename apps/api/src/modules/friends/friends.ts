@@ -30,6 +30,9 @@ export interface NewFriend {
   birthday: Birthday | null;
 }
 
+// A change to a friend: only the fields given change. birthday null removes it; rhythmDays null is rhythm None.
+export type FriendChanges = Partial<NewFriend>;
+
 // Your friends (specs/003-friends). Every query is by your own user id as well as the friend's, so one account can
 // never reach another's friend: someone else's id simply isn't found. timeZone is your account's, for addedOn.
 export interface FriendStore {
@@ -38,6 +41,11 @@ export interface FriendStore {
   add(userId: string, timeZone: string, friend: NewFriend): Promise<StoredFriend | null>;
   find(userId: string, timeZone: string, id: string): Promise<StoredFriend | null>;
   list(userId: string, timeZone: string): Promise<StoredFriend[]>;
+  // Changes a friend; a rhythm that really changes also writes a friend_changes row, in the same transaction, so the
+  // friend's history keeps it. null when they aren't your friend.
+  change(userId: string, timeZone: string, id: string, changes: FriendChanges): Promise<StoredFriend | null>;
+  // Deletes a friend and their whole history (hard delete, question H). false when they aren't your friend.
+  remove(userId: string, id: string): Promise<boolean>;
 }
 
 interface Row {
@@ -118,6 +126,63 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     async list(userId, timeZone) {
       const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1`, [userId, timeZone]);
       return result.rows.map(friendFrom);
+    },
+    async change(userId, timeZone, id, changes) {
+      if (!isFriendId(id)) return null;
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        // Locked, so two changes at once each log the rhythm it really changed from.
+        const before = await client.query<{ rhythm_days: number | null }>(
+          "select rhythm_days from friends where user_id = $1 and id = $2 for update",
+          [userId, id],
+        );
+        const old = before.rows[0];
+        if (old === undefined) {
+          await client.query("rollback");
+          return null;
+        }
+        // Column names come only from this code; values are always parameters.
+        const values: unknown[] = [userId, id];
+        const sets = ["updated_at = now()"];
+        const set = (column: string, value: unknown): void => {
+          values.push(value);
+          sets.push(`${column} = $${String(values.length)}`);
+        };
+        if (changes.name !== undefined) set("name", changes.name);
+        if (changes.rhythmDays !== undefined) set("rhythm_days", changes.rhythmDays);
+        if (changes.birthday !== undefined) {
+          set("birthday_month", changes.birthday?.month ?? null);
+          set("birthday_day", changes.birthday?.day ?? null);
+          set("birthday_year", changes.birthday?.year ?? null);
+        }
+        await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
+        if (changes.rhythmDays !== undefined && changes.rhythmDays !== old.rhythm_days) {
+          await client.query(
+            `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
+             values ($1, $2, 'rhythm', $3, $4)`,
+            [userId, id, old.rhythm_days?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
+          );
+        }
+        const after = await client.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [
+          userId,
+          timeZone,
+          id,
+        ]);
+        await client.query("commit");
+        const row = after.rows[0];
+        return row === undefined ? null : friendFrom(row);
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+    async remove(userId, id) {
+      if (!isFriendId(id)) return false;
+      const result = await pool.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
+      return result.rowCount === 1;
     },
   };
 }

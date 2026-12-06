@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
-import type { Birthday, FriendStore, StoredFriend } from "./friends.js";
+import type { Birthday, FriendChanges, FriendStore, StoredFriend } from "./friends.js";
 import { groups, standingOf, todayIn, type Today } from "./standing.js";
 
 const BirthdayShape = z.object({
@@ -38,6 +38,12 @@ const AddFriend = z.object({
   // Left out is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
   rhythmDays: z.int().min(1).max(365).optional(),
   birthday: BirthdayIn.optional(),
+});
+// Only the fields sent change. birthday null removes it; rhythmDays null is rhythm None.
+const ChangeFriend = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  rhythmDays: z.int().min(1).max(365).nullable().optional(),
+  birthday: BirthdayShape.extend({ year: z.int().min(1900).nullable().optional() }).nullable().optional(),
 });
 const FriendId = z.object({ id: z.string() });
 const NotFound = z.object({ error: z.literal("not_found") });
@@ -142,6 +148,60 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const friend = await friends.find(request.userId, account.timeZone, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return present(friend, todayIn(account.timeZone, now()));
+      },
+    );
+
+    routes.patch(
+      "/v1/friends/:id",
+      {
+        schema: {
+          operationId: "changeFriend",
+          summary: "Change a friend's name, rhythm or birthday",
+          description:
+            "Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; " +
+            "rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          body: ChangeFriend,
+          response: { 200: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const { name, rhythmDays, birthday: sent } = request.body;
+        const changes: FriendChanges = {};
+        if (name !== undefined) changes.name = name;
+        if (rhythmDays !== undefined) changes.rhythmDays = rhythmDays;
+        if (sent !== undefined) {
+          changes.birthday = sent === null ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
+          if (changes.birthday !== null && !realBirthday(changes.birthday, now())) {
+            return reply.code(400).send({ error: "bad_birthday" });
+          }
+        }
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const friend = await friends.change(request.userId, account.timeZone, request.params.id, changes);
+        if (friend === null) return reply.code(404).send({ error: "not_found" });
+        return present(friend, todayIn(account.timeZone, now()));
+      },
+    );
+
+    routes.delete(
+      "/v1/friends/:id",
+      {
+        schema: {
+          operationId: "deleteFriend",
+          summary: "Delete a friend and your whole history with them",
+          description:
+            "For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const removed = await friends.remove(request.userId, request.params.id);
+        if (!removed) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
       },
     );
   };

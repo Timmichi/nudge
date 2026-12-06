@@ -53,6 +53,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)`.
     func getFriend(_ input: Operations.getFriend.Input) async throws -> Operations.getFriend.Output
+    /// Change a friend's name, rhythm or birthday
+    ///
+    /// Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PATCH /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
+    func changeFriend(_ input: Operations.changeFriend.Input) async throws -> Operations.changeFriend.Output
+    /// Delete a friend and your whole history with them
+    ///
+    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
+    func deleteFriend(_ input: Operations.deleteFriend.Input) async throws -> Operations.deleteFriend.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -143,6 +157,38 @@ extension APIProtocol {
         headers: Operations.getFriend.Input.Headers = .init()
     ) async throws -> Operations.getFriend.Output {
         try await getFriend(Operations.getFriend.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change a friend's name, rhythm or birthday
+    ///
+    /// Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PATCH /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
+    internal func changeFriend(
+        path: Operations.changeFriend.Input.Path,
+        headers: Operations.changeFriend.Input.Headers = .init(),
+        body: Operations.changeFriend.Input.Body
+    ) async throws -> Operations.changeFriend.Output {
+        try await changeFriend(Operations.changeFriend.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a friend and your whole history with them
+    ///
+    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
+    internal func deleteFriend(
+        path: Operations.deleteFriend.Input.Path,
+        headers: Operations.deleteFriend.Input.Headers = .init()
+    ) async throws -> Operations.deleteFriend.Output {
+        try await deleteFriend(Operations.deleteFriend.Input(
             path: path,
             headers: headers
         ))

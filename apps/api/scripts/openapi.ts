@@ -16,6 +16,8 @@ const noFriends: FriendStore = {
   add: () => Promise.reject(new Error("not used")),
   find: () => Promise.reject(new Error("not used")),
   list: () => Promise.reject(new Error("not used")),
+  change: () => Promise.reject(new Error("not used")),
+  remove: () => Promise.reject(new Error("not used")),
 };
 
 const file = new URL("../openapi.json", import.meta.url);
