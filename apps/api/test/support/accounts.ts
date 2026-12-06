@@ -6,6 +6,7 @@ import { buildApp } from "../../src/app.js";
 import type { AppleSignIn } from "../../src/modules/me/apple.js";
 import type { AppleIdOf, DeleteSignIn } from "../../src/modules/me/supabase-admin.js";
 import { createUserStore } from "../../src/modules/me/users.js";
+import { createFriendStore } from "../../src/modules/friends/friends.js";
 
 // Two-account test support (spec F1): the real app and the real database, with sign-in tokens made here instead of
 // by Supabase. Every route that reads or changes someone's data gets an "account B can't touch A's" test.
@@ -100,6 +101,7 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool),
+    friends: createFriendStore(pool),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,
       appleIdOf: supabase.appleIdOf,

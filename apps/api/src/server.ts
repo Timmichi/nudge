@@ -9,6 +9,7 @@ import { startJobs, type Jobs } from "./modules/jobs/boss.js";
 import { appleKeyFrom, appleSignIn } from "./modules/me/apple.js";
 import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
 import { createUserStore } from "./modules/me/users.js";
+import { createFriendStore } from "./modules/friends/friends.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -45,6 +46,7 @@ const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool),
+    friends: createFriendStore(pool),
     deletion:
       supabaseSecretKey === null
         ? null

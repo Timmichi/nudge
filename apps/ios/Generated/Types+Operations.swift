@@ -1476,4 +1476,978 @@ internal enum Operations {
             }
         }
     }
+    /// Add a friend
+    ///
+    /// Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    ///
+    /// - Remark: HTTP `POST /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
+    internal enum addFriend {
+        internal static let id: Swift.String = "addFriend"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/friends/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.addFriend.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.addFriend.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.addFriend.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/name`.
+                    internal var name: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/rhythmDays`.
+                    internal var rhythmDays: Swift.Int?
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday`.
+                    internal struct birthdayPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday/month`.
+                        internal var month: Swift.Int
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday/day`.
+                        internal var day: Swift.Int
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday/year`.
+                        internal var year: Swift.Int?
+                        /// Creates a new `birthdayPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - month:
+                        ///   - day:
+                        ///   - year:
+                        internal init(
+                            month: Swift.Int,
+                            day: Swift.Int,
+                            year: Swift.Int? = nil
+                        ) {
+                            self.month = month
+                            self.day = day
+                            self.year = year
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case month
+                            case day
+                            case year
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday`.
+                    internal var birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload?
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - name:
+                    ///   - rhythmDays:
+                    ///   - birthday:
+                    internal init(
+                        name: Swift.String,
+                        rhythmDays: Swift.Int? = nil,
+                        birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload? = nil
+                    ) {
+                        self.name = name
+                        self.rhythmDays = rhythmDays
+                        self.birthday = birthday
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case name
+                        case rhythmDays
+                        case birthday
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/content/application\/json`.
+                case json(Operations.addFriend.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.addFriend.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.addFriend.Input.Headers = .init(),
+                body: Operations.addFriend.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/id`.
+                        internal var id: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/name`.
+                        internal var name: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/rhythmDays`.
+                        internal var rhythmDays: Swift.Int?
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/birthday`.
+                        internal struct birthdayPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/birthday/month`.
+                            internal var month: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/birthday/day`.
+                            internal var day: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/birthday/year`.
+                            internal var year: Swift.Int?
+                            /// Creates a new `birthdayPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - month:
+                            ///   - day:
+                            ///   - year:
+                            internal init(
+                                month: Swift.Int,
+                                day: Swift.Int,
+                                year: Swift.Int? = nil
+                            ) {
+                                self.month = month
+                                self.day = day
+                                self.year = year
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case month
+                                case day
+                                case year
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.month = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .month
+                                )
+                                self.day = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .day
+                                )
+                                self.year = try container.decodeIfPresent(
+                                    Swift.Int.self,
+                                    forKey: .year
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "month",
+                                    "day",
+                                    "year"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/birthday`.
+                        internal var birthday: Operations.addFriend.Output.Created.Body.jsonPayload.birthdayPayload?
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/pips`.
+                        internal var pips: Swift.Int
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/json/lastCaughtUpOn`.
+                        internal var lastCaughtUpOn: Swift.String?
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - id:
+                        ///   - name:
+                        ///   - rhythmDays:
+                        ///   - birthday:
+                        ///   - pips:
+                        ///   - lastCaughtUpOn:
+                        internal init(
+                            id: Swift.String,
+                            name: Swift.String,
+                            rhythmDays: Swift.Int? = nil,
+                            birthday: Operations.addFriend.Output.Created.Body.jsonPayload.birthdayPayload? = nil,
+                            pips: Swift.Int,
+                            lastCaughtUpOn: Swift.String? = nil
+                        ) {
+                            self.id = id
+                            self.name = name
+                            self.rhythmDays = rhythmDays
+                            self.birthday = birthday
+                            self.pips = pips
+                            self.lastCaughtUpOn = lastCaughtUpOn
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case id
+                            case name
+                            case rhythmDays
+                            case birthday
+                            case pips
+                            case lastCaughtUpOn
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.id = try container.decode(
+                                Swift.String.self,
+                                forKey: .id
+                            )
+                            self.name = try container.decode(
+                                Swift.String.self,
+                                forKey: .name
+                            )
+                            self.rhythmDays = try container.decodeIfPresent(
+                                Swift.Int.self,
+                                forKey: .rhythmDays
+                            )
+                            self.birthday = try container.decodeIfPresent(
+                                Operations.addFriend.Output.Created.Body.jsonPayload.birthdayPayload.self,
+                                forKey: .birthday
+                            )
+                            self.pips = try container.decode(
+                                Swift.Int.self,
+                                forKey: .pips
+                            )
+                            self.lastCaughtUpOn = try container.decodeIfPresent(
+                                Swift.String.self,
+                                forKey: .lastCaughtUpOn
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "id",
+                                "name",
+                                "rhythmDays",
+                                "birthday",
+                                "pips",
+                                "lastCaughtUpOn"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/201/content/application\/json`.
+                    case json(Operations.addFriend.Output.Created.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addFriend.Output.Created.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addFriend.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addFriend.Output.Created.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.addFriend.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            internal var created: Operations.addFriend.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case bad_birthday = "bad_birthday"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/400/content/json/error`.
+                        internal var error: Operations.addFriend.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addFriend.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addFriend.Output.BadRequest.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/400/content/application\/json`.
+                    case json(Operations.addFriend.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addFriend.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addFriend.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addFriend.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.addFriend.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.addFriend.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/401/content/json/error`.
+                        internal var error: Operations.addFriend.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addFriend.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/401/content/application\/json`.
+                    case json(Operations.addFriend.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addFriend.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addFriend.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addFriend.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.addFriend.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.addFriend.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/404/content/json/error`.
+                        internal var error: Operations.addFriend.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addFriend.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/404/content/application\/json`.
+                    case json(Operations.addFriend.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addFriend.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addFriend.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addFriend.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.addFriend.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.addFriend.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// One of your friends
+    ///
+    /// 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)`.
+    internal enum getFriend {
+        internal static let id: Swift.String = "getFriend"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.getFriend.Input.Path
+            /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getFriend.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getFriend.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getFriend.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.getFriend.Input.Path,
+                headers: Operations.getFriend.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/id`.
+                        internal var id: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/name`.
+                        internal var name: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/rhythmDays`.
+                        internal var rhythmDays: Swift.Int?
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/birthday`.
+                        internal struct birthdayPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/birthday/month`.
+                            internal var month: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/birthday/day`.
+                            internal var day: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/birthday/year`.
+                            internal var year: Swift.Int?
+                            /// Creates a new `birthdayPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - month:
+                            ///   - day:
+                            ///   - year:
+                            internal init(
+                                month: Swift.Int,
+                                day: Swift.Int,
+                                year: Swift.Int? = nil
+                            ) {
+                                self.month = month
+                                self.day = day
+                                self.year = year
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case month
+                                case day
+                                case year
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.month = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .month
+                                )
+                                self.day = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .day
+                                )
+                                self.year = try container.decodeIfPresent(
+                                    Swift.Int.self,
+                                    forKey: .year
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "month",
+                                    "day",
+                                    "year"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/birthday`.
+                        internal var birthday: Operations.getFriend.Output.Ok.Body.jsonPayload.birthdayPayload?
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/pips`.
+                        internal var pips: Swift.Int
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/json/lastCaughtUpOn`.
+                        internal var lastCaughtUpOn: Swift.String?
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - id:
+                        ///   - name:
+                        ///   - rhythmDays:
+                        ///   - birthday:
+                        ///   - pips:
+                        ///   - lastCaughtUpOn:
+                        internal init(
+                            id: Swift.String,
+                            name: Swift.String,
+                            rhythmDays: Swift.Int? = nil,
+                            birthday: Operations.getFriend.Output.Ok.Body.jsonPayload.birthdayPayload? = nil,
+                            pips: Swift.Int,
+                            lastCaughtUpOn: Swift.String? = nil
+                        ) {
+                            self.id = id
+                            self.name = name
+                            self.rhythmDays = rhythmDays
+                            self.birthday = birthday
+                            self.pips = pips
+                            self.lastCaughtUpOn = lastCaughtUpOn
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case id
+                            case name
+                            case rhythmDays
+                            case birthday
+                            case pips
+                            case lastCaughtUpOn
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.id = try container.decode(
+                                Swift.String.self,
+                                forKey: .id
+                            )
+                            self.name = try container.decode(
+                                Swift.String.self,
+                                forKey: .name
+                            )
+                            self.rhythmDays = try container.decodeIfPresent(
+                                Swift.Int.self,
+                                forKey: .rhythmDays
+                            )
+                            self.birthday = try container.decodeIfPresent(
+                                Operations.getFriend.Output.Ok.Body.jsonPayload.birthdayPayload.self,
+                                forKey: .birthday
+                            )
+                            self.pips = try container.decode(
+                                Swift.Int.self,
+                                forKey: .pips
+                            )
+                            self.lastCaughtUpOn = try container.decodeIfPresent(
+                                Swift.String.self,
+                                forKey: .lastCaughtUpOn
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "id",
+                                "name",
+                                "rhythmDays",
+                                "birthday",
+                                "pips",
+                                "lastCaughtUpOn"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/200/content/application\/json`.
+                    case json(Operations.getFriend.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getFriend.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getFriend.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getFriend.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getFriend.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getFriend.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getFriend.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getFriend.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/401/content/application\/json`.
+                    case json(Operations.getFriend.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getFriend.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getFriend.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getFriend.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getFriend.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getFriend.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getFriend.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getFriend.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/404/content/application\/json`.
+                    case json(Operations.getFriend.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getFriend.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getFriend.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getFriend.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getFriend.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getFriend.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
 }

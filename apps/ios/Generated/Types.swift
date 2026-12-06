@@ -32,6 +32,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
     func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
+    /// Add a friend
+    ///
+    /// Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    ///
+    /// - Remark: HTTP `POST /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
+    func addFriend(_ input: Operations.addFriend.Input) async throws -> Operations.addFriend.Output
+    /// One of your friends
+    ///
+    /// 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)`.
+    func getFriend(_ input: Operations.getFriend.Input) async throws -> Operations.getFriend.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -85,6 +99,36 @@ extension APIProtocol {
         try await deleteMe(Operations.deleteMe.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Add a friend
+    ///
+    /// Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    ///
+    /// - Remark: HTTP `POST /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
+    internal func addFriend(
+        headers: Operations.addFriend.Input.Headers = .init(),
+        body: Operations.addFriend.Input.Body
+    ) async throws -> Operations.addFriend.Output {
+        try await addFriend(Operations.addFriend.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// One of your friends
+    ///
+    /// 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)`.
+    internal func getFriend(
+        path: Operations.getFriend.Input.Path,
+        headers: Operations.getFriend.Input.Headers = .init()
+    ) async throws -> Operations.getFriend.Output {
+        try await getFriend(Operations.getFriend.Input(
+            path: path,
+            headers: headers
         ))
     }
 }

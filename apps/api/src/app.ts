@@ -2,8 +2,11 @@ import fastifySwagger from "@fastify/swagger";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
 import { requireSession } from "./modules/auth/plugin.js";
+import { answerBadRequests } from "./modules/bad-request.js";
 import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
 import { debugRoutes } from "./modules/debug/routes.js";
+import type { FriendStore } from "./modules/friends/friends.js";
+import { friendsRoutes } from "./modules/friends/routes.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes, type AccountDeletion } from "./modules/me/routes.js";
@@ -20,6 +23,9 @@ export interface AppConfig {
   auth: AuthConfig;
   // Account rows (users table). The server passes the real store; unit tests pass one in memory.
   users: UserStore;
+  // Your friends (friends and their history tables). The server passes the real store; tests that don't use friends
+  // pass one that's never called.
+  friends: FriendStore;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.
   deletion: AccountDeletion | null;
   // What /health/ready checks. The server passes the real database check; tests can pass their own.
@@ -58,7 +64,14 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
     transform: noBodyOn204(jsonSchemaTransform),
   });
   app.register(healthRoutes(config.ready, config.commit));
-  app.register(requireSession(createTokenVerifier(config.auth), meRoutes(config.users, config.deletion)));
+  // Every route below needs a valid session.
+  app.register(
+    requireSession(createTokenVerifier(config.auth), (signedIn) => {
+      answerBadRequests(signedIn);
+      meRoutes(config.users, config.deletion)(signedIn);
+      friendsRoutes(config.friends)(signedIn);
+    }),
+  );
   if (config.stagedErrorRoute) app.register(debugRoutes);
   return app;
 }

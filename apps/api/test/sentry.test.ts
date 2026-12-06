@@ -5,6 +5,7 @@ import type { Event } from "@sentry/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { memoryUsers } from "./support/memory-users.js";
+import { unusedFriends } from "./support/unused-friends.js";
 import { stagedErrorRouteAllowed } from "../src/modules/debug/routes.js";
 import { initSentry, scrubEvent, StagedError } from "../src/sentry.js";
 
@@ -49,7 +50,7 @@ beforeEach(() => {
 function appWith(stagedErrorRoute: boolean) {
   return buildApp({
     auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false },
-    users: memoryUsers(), deletion: null,
+    users: memoryUsers(), friends: unusedFriends, deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagedErrorRoute,
