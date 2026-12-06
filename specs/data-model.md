@@ -44,6 +44,8 @@ erDiagram
 - **Stars, pips and streak are history, not totals.** Each star earned is a row (from a done bubble); each pip going
   up or down is a row; each rhythm change made by hand is a row; each missed day is a strike. The star count, a friend's pip history and the streak are worked
   out from those rows. Nothing ever edits or deletes a history row, except deleting its friend or the whole account.
+- **Every table has `created_at`**, set by the database; tables whose rows are edited also have `updated_at`. A history
+  row's own date (when it counted) is separate from when it was written. A test checks every model in `schema.prisma`.
 - **Check-in days.** One row per day that had something waiting, recording when it was settled or closed unanswered.
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.

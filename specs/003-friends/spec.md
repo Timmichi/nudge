@@ -1,8 +1,8 @@
 # 003 Friends and rhythm (F2): spec
 
-Status: DRAFT for the founder's input (2026-12-06). The tables and API below follow the founder's answers so far
-(closeness is a question, not a column; tags later, with history); questions still open are at the end. The behaviour
-comes from `nudge-rebuild-spec.md` F2; this file only adds what building needs.
+Status: APPROVED by the founder (2026-12-06: "API looks good. Go ahead. I approve all the changes too."), with every
+recommended answer below and taking a break. The behaviour comes from `nudge-rebuild-spec.md` F2; this file only adds
+what building needs.
 
 ## What you can do when F2 is done
 
@@ -10,7 +10,8 @@ comes from `nudge-rebuild-spec.md` F2; this file only adds what building needs.
    Good friends, Keeping in touch) → the rhythm shows under it, already set (every week, 2 weeks, month, 3 months),
    changeable to any rhythm or None → optional birthday → the friend is in the list at once.
 2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with pips and one status line.
-3. Holding a row opens its menu: change rhythm, edit, delete. ("We caught up" needs bubbles, so it comes with F4.)
+3. Holding a row opens its menu: change rhythm, take a break, edit, delete. ("We caught up" needs bubbles, so it comes
+   with F4.)
 
 **Closeness is a question, not a column** (decision 2026-12-06): "How close are you?" is easier to answer than "how
 many days?", so the app asks it and fills in the rhythm (7, 14, 30 or 90 days). The server stores only the rhythm,
@@ -37,14 +38,18 @@ or off (F5b), nudges a day and paused (F5).
 
 **`pip_changes`**: append-only pips history, owned by the rules engine; F2 writes only the first row, "new friend".
 Columns: `id`, `user_id`, `friend_id` (cascade), `from_pips` (empty for a new friend), `to_pips`, `reason`
-(`new_friend` now; F7 adds the rest), `at`.
+(`new_friend` now; F7 adds the rest), `at` (when it counted) and `created_at` (when the row was written). They can
+differ: a pip change settled in a later check-in counts on the day things happened.
 
 **`friend_changes`**: append-only history of what you changed by hand, so an edit never erases the story. Columns:
-`id`, `user_id`, `friend_id` (cascade), `kind` (`rhythm` now; `tag_added` and `tag_removed` come with tags),
-`from_value` and `to_value` (text, empty for None), `at`. Written in the same transaction as the change. A name or
+`id`, `user_id`, `friend_id` (cascade), `kind` (`rhythm`, `break_started`, `break_ended`; `tag_added` and `tag_removed` come with tags),
+`from_value` and `to_value` (text, empty for None), `at` (when it counted) and `created_at`. Written in the same
+transaction as the change. A name or
 birthday fix is a correction, not a change in the relationship, so it isn't logged.
 
-Neither history table is ever edited; rows go only with the friend or the account.
+Neither history table is ever edited; rows go only with the friend or the account. Every table has `created_at`, set
+by the database (founder: "there should always be a created-at whenever something is created"); tables whose rows are
+edited also have `updated_at`. A test fails if a model in `schema.prisma` lacks `createdAt`.
 
 **Indexes:** `friends (user_id)`, and `(friend_id, at)` on both history tables. Every query starts from "my friends"
 or "this friend's history"; inside one person's few hundred rows, any other filter is instant without one.
@@ -59,10 +64,11 @@ for every route).
 | `GET /friends` | | 200 `{ groups: [{ group, friends: [...] }] }` in "Who needs you" order. See question G. |
 | `POST /friends` | `{ name, rhythmDays (or null), birthday? }` | 201 the friend. 400 for a bad name, rhythm or date. |
 | `GET /friends/:id` | | 200 the friend, or 404. |
-| `PATCH /friends/:id` | any of `name`, `rhythmDays`, `birthday` | 200 the friend. Only the fields sent change. |
+| `PATCH /friends/:id` | any of `name`, `rhythmDays`, `birthday`, `onBreak` | 200 the friend. Only the fields sent change. |
 | `DELETE /friends/:id` | | 204, and everything of theirs goes with them. See question H. |
 
-A friend reads: `{ id, name, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, status }`.
+A friend reads: `{ id, name, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
+until } | null, status }`.
 `status` is the row's one line in the spec's on-screen words ("Rhythm 3 days overdue", "Rhythm due today", "Rhythm due
 tonight" from 6 pm, "Rhythm due Fri", "Rhythm due Dec 16", "Caught up Dec 3", "No rhythm"), worked out on the server in
 your time zone. A rhythm counts from the last catch-up, or from the day you added them until the first one. Groups, as
@@ -80,40 +86,41 @@ Broken promises show; nudges you skipped or let pass don't, because they were on
 as in `nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer
 (`bubble_person`), not a skipped suggestion, so it shows.
 
-## PROPOSAL: taking a break from a friend (not built; its own PR once the founder confirms)
+## Taking a break from a friend
 
 The founder (2026-12-06): "It shouldn't be a delete... more like an archive or a hide feature... not give nudges for
 that person and not penalize you... keep all the settings... that person just goes to the bottom... like an expand
-button." Picks below are the recommendation; the two open questions are at the end.
+button." Approved the same day with the name "Take a break" and birthday nudges off during a break.
 
 - **One action**, "Take a break", in the friend's ⋯ menu. It replaces F5's "Pause nudges for that friend", so there is
   one pause, not two. Everything about the friend (rhythm, birthday, history) is kept.
-- **While on a break:** no nudges and no rhythm nudges; the rhythm clock stops, so the friend is never overdue; pips
-  are frozen; birthday nudges are off. Promises already made with them stay, because you made them: the break sheet
-  lists them, and each can be called off from there.
+- **While on a break:** no nudges and no rhythm nudges (F5); the rhythm clock stops, so the friend is never overdue;
+  pips are frozen (F7); birthday nudges are off (F5b). Promises already made with them stay, because you made them:
+  the break sheet lists them, and each can be called off from there (F4).
 - **Length:** 2 weeks, a month, 3 months, or "Until I'm ready". When it ends, the friend comes back quietly and the
   rhythm counts again from that day, so they're not overdue the moment it ends.
-- **Friends list:** a folded "Taking a break (2)" section at the bottom, closed by default.
+- **Friends list:** a fourth group, `taking_a_break`, last; the app shows it folded ("Taking a break (2)"), closed by
+  default. Its status line is "Taking a break until Jan 5" or "Taking a break".
 - **Private:** in v1.1 a linked friend never sees it.
-- **Schema:** two columns on `friends`, `break_started_on` and `break_until` (dates, or empty; `break_until` empty with
-  `break_started_on` set is "Until I'm ready"). Starting and ending a break write `friend_changes` rows
-  (`break_started`, `break_ended`), so the history shows it.
+- **Schema:** `friends.break_started_on` and `friends.break_until` (local dates, or empty). `break_until` is the day
+  they're back; empty with `break_started_on` set is "Until I'm ready". A friend is on a break from `break_started_on`
+  until the day before `break_until`; after that the dates stay, so the rhythm counts from `break_until`.
+- **API:** `PATCH` with `onBreak: { until }` starts a break (`until` a day after today, or null for "Until I'm ready";
+  the app works out 2 weeks, a month or 3 months); `onBreak: null` ends it today. Starting writes a `friend_changes`
+  row `break_started` (to the end day, or empty); ending by hand writes `break_ended`. A break that runs to its day
+  ends by itself, and the history reads its end from the `break_started` row. Changing the end of a break that's
+  already on keeps its start and writes nothing.
 - Separate from Q37 (pausing the whole app), which stays open.
-- **Open for the founder:** (1) the name: "Take a break", "Give space" or "Pause"; (2) whether birthday nudges should
-  still come during a break.
 
-## Questions for the founder
+## Answered (2026-12-06, all as recommended)
 
-- **A. Friend ids.** (1, recommended) Plain UUIDs, the same as `users.id`. (2) Readable ids like `fr_01JC…`.
-- **C. Rhythm.** (1, recommended) Any number of days, 1 to 365, with 7, 14, 30 and 90 as the quick picks. (2) Only a
-  fixed list, which can't do "every 10 days".
-- **E. Birthday.** (1, recommended) Month, day and optional year as three columns. (2) One date with a made-up year.
-- **F. Contact photo.** (1, recommended) Not in F2: friends show as ghosts with initials, as drawn. (2) In F2, with
-  Supabase Storage.
-- **G. List order.** (1, recommended) The server groups and orders the list, so the rules live in one tested place.
-  (2) The app sorts.
-- **H. Deleting a friend.** (1, recommended) Hard delete with their history, after a confirmation that says so.
-  (2) Archive: hidden but kept, and every query skips archived friends.
+- **A. Friend ids:** plain UUIDs, the same as `users.id`.
+- **C. Rhythm:** any number of days, 1 to 365, with 7, 14, 30 and 90 as the quick picks.
+- **E. Birthday:** month, day and optional year as three columns.
+- **F. Contact photo:** not in F2: friends show as ghosts with initials, as drawn.
+- **G. List order:** the server groups and orders the list.
+- **H. Deleting a friend:** hard delete with their history, after a confirmation that says so. Taking a break is the
+  gentle option.
 
 ## Later: tags
 
