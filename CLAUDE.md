@@ -59,7 +59,7 @@ First time on a Mac: `pnpm install`, Docker Desktop running, then `(cd apps/ios 
 - Backend tests: `pnpm --filter @nudge/api test`; with the database: `pnpm --filter @nudge/api db:up && pnpm --filter @nudge/api test:integration`.
 - iOS tests: `xcodebuild test -project apps/ios/Nudge.xcodeproj -scheme "Nudge Staging" -destination "platform=iOS Simulator,name=iPhone 18 Pro"`. The sign-in journey (needs `pnpm dev`): the same with `-scheme "Nudge Journeys"`. Don't pass `CODE_SIGNING_ALLOWED=NO` to it: an unsigned app can't keep its session, so the API gets no token.
 - Regenerate the Swift client from OpenAPI: `pnpm --filter @nudge/api openapi && scripts/gen-swift-client.sh`, and commit both.
-- Format the Swift code: `swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests` (CI fails on unformatted code; rules in `apps/ios/.swift-format`)
+- Format the Swift code: `swift format --in-place --recursive apps/ios/Sources apps/ios/Tests apps/ios/UITests apps/ios/NudgeUI` (CI fails on unformatted code; rules in `apps/ios/.swift-format`)
 - Change an iOS package version: edit `apps/ios/project.yml`, run `scripts/update-ios-pins.sh` (`--latest` also updates the packages underneath), commit `apps/ios/Package.resolved` (CI builds only those versions)
 
 ## Tests

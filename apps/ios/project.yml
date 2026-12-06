@@ -27,6 +27,9 @@ packages:
   Sentry:
     url: https://github.com/getsentry/sentry-cocoa
     exactVersion: 9.36.0
+  # The design tokens and components every screen is built from (spec Q28), a package inside this folder.
+  NudgeUI:
+    path: NudgeUI
 configs:
   Debug: debug
   Staging: release
@@ -55,6 +58,7 @@ targets:
         product: Auth
       - package: Sentry
         product: Sentry
+      - package: NudgeUI
     entitlements:
       path: Sources/Nudge.entitlements
       properties:

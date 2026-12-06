@@ -1,0 +1,75 @@
+import CoreText
+import SwiftUI
+
+/// The two typefaces from the designs: Bricolage Grotesque for titles, DM Sans for everything else.
+/// Sizes and weights are the ones the final screens use; each scales with Dynamic Type from its text style.
+public enum NudgeFont {
+    /// "Today", "Coming up": page titles.
+    public static let pageTitle = display(32, relativeTo: .largeTitle)
+    /// A heading in the middle of a page, like the empty Today's question.
+    public static let heading = display(24, relativeTo: .title2)
+    /// A bubble's title at the standard size; bubbles scale it with `bubbleTitle(_:)`.
+    public static let bubbleTitleStandard = display(18, relativeTo: .headline)
+    /// Words on buttons.
+    public static let button = body(14, .heavy, relativeTo: .body)
+    /// Regular text in sheets and rows.
+    public static let text = body(15, .regular, relativeTo: .body)
+    /// Strong text in sheets and rows ("by Sat 28").
+    public static let textStrong = body(15, .heavy, relativeTo: .body)
+    /// A row's title ("2 reminders today", "1 more").
+    public static let label = body(13.5, .heavy, relativeTo: .subheadline)
+    /// The line under a title.
+    public static let caption = body(11.5, .semibold, relativeTo: .caption)
+    /// Chip numbers (streak, stars).
+    public static let chip = body(16, .bold, relativeTo: .callout)
+    /// Tab names.
+    public static let tab = body(10.5, .semibold, relativeTo: .caption2)
+
+    /// A bubble's title: 18 pt on a standard bubble, scaled with the bubble.
+    public static func bubbleTitle(_ size: CGFloat) -> Font { display(size, relativeTo: .headline) }
+
+    /// Bricolage Grotesque, bold.
+    public static func display(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        NudgeFonts.register()
+        return .custom("Bricolage Grotesque", size: size, relativeTo: style).weight(.bold)
+    }
+
+    /// DM Sans at a weight.
+    public static func body(_ size: CGFloat, _ weight: Font.Weight, relativeTo style: Font.TextStyle) -> Font {
+        NudgeFonts.register()
+        return .custom("DM Sans", size: size, relativeTo: style).weight(weight)
+    }
+}
+
+/// Small capitals lines with letter spacing ("TUE, NOV 24", "PROMISE · NOAH"). Use with `.eyebrow(_:)`.
+public enum EyebrowStyle {
+    /// The date above "Today" and section labels: 11 pt, spaced 1.3.
+    case page
+    /// The line on top of a bubble: 8.5 pt, spaced 1.
+    case bubble
+
+    var font: Font { NudgeFont.body(self == .page ? 11 : 8.5, .heavy, relativeTo: .caption2) }
+    var tracking: CGFloat { self == .page ? 1.3 : 1 }
+}
+
+extension Text {
+    /// An eyebrow line: capitals, heavy, letter-spaced.
+    public func eyebrow(_ style: EyebrowStyle) -> some View {
+        self.textCase(.uppercase).font(style.font).tracking(style.tracking)
+    }
+}
+
+/// Registers the bundled fonts once, before the first text uses them.
+enum NudgeFonts {
+    private static let registered: Void = {
+        for name in ["DMSans", "BricolageGrotesque"] {
+            guard let url = Bundle.module.url(forResource: name, withExtension: "ttf") else {
+                assertionFailure("NudgeUI: \(name).ttf is missing from the package")
+                continue
+            }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }()
+
+    static func register() { _ = registered }
+}

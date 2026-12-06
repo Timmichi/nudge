@@ -1,3 +1,4 @@
+import NudgeUI
 import SwiftUI
 
 @main
@@ -6,11 +7,25 @@ struct NudgeApp: App {
     /// Also nil while unit tests run inside the app, so they never reach staging or the Keychain.
     @State private var session: SessionStore?
 
+    #if DEBUG
+        /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
+        private static var isGalleryLaunch: Bool {
+            ["-gallery", "-components", "-today"].contains { CommandLine.arguments.contains($0) }
+        }
+    #endif
+
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
     init() {
+        #if DEBUG
+            // The galleries only look at NudgeUI: no session, no Sentry (spec Q28).
+            if Self.isGalleryLaunch {
+                _session = State(initialValue: nil)
+                return
+            }
+        #endif
         // Sentry starts before anything else is built, so a crash while setting up the session is reported too.
         // Never while unit tests run.
         if !Self.isRunningTests {
@@ -21,11 +36,30 @@ struct NudgeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session)
-                #if NUDGE_TEST_ERROR_BUTTON
-                    .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
-                #endif
+            #if DEBUG
+                // Xcode builds launched with -gallery (tokens) or -components (add -sheet to open the sample sheet) show NudgeUI's
+                // galleries instead of the app (spec Q28); -today shows Today with sample bubbles. None of them start the
+                // session or Sentry.
+                if CommandLine.arguments.contains("-gallery") {
+                    TokensGallery()
+                } else if CommandLine.arguments.contains("-today") {
+                    TodayView.sample
+                } else if CommandLine.arguments.contains("-components") {
+                    ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
+                } else {
+                    app
+                }
+            #else
+                app
+            #endif
         }
+    }
+
+    private var app: some View {
+        RootView(session: session)
+            #if NUDGE_TEST_ERROR_BUTTON
+                .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
+            #endif
     }
 }
 
