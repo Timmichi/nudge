@@ -10,6 +10,8 @@ import os
 /// flows 1 and 2; plan.md "Time zone").
 struct HomeView: View {
     let api: Client
+    /// A test user (Mac only) has no Apple ID, so deleting skips confirming with Apple.
+    let isTestUser: Bool
     /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
@@ -30,10 +32,7 @@ struct HomeView: View {
                 NavigationStack {
                     EmptyTodayView(onSettings: { settingsShown = true })
                         .navigationDestination(isPresented: $settingsShown) {
-                            SettingsView(signOut: signOut) {
-                                await sends.stopAndWait()
-                                return await AccountDeletion.delete(using: api)
-                            }
+                            SettingsView(signOut: signOut, deleteAccount: deleteAccount)
                         }
                 }
             case .unauthorized, .failed, .timeZoneRefused:
@@ -75,6 +74,21 @@ struct HomeView: View {
             NSTimeZone.resetSystemTimeZone()
             attempt += 1
         }
+    }
+
+    /// Confirm with Apple first: closing Apple's sheet leaves everything as it was, time-zone sends included. Then no
+    /// more sends, and the delete.
+    private func deleteAccount() async -> AccountDeletion.Outcome? {
+        var code: String?
+        if !isTestUser {
+            switch await AppleConfirmation.ask() {
+            case .code(let confirmed): code = confirmed
+            case .cancelled: return nil
+            case .failed: return .appleRefused
+            }
+        }
+        await sends.stopAndWait()
+        return await AccountDeletion.delete(using: api, appleCode: code)
     }
 
     private var message: String {

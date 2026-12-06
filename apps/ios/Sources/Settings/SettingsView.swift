@@ -5,8 +5,8 @@ import SwiftUI
 /// account, and the app version. The other rows in the frame come with their features (spec F1).
 struct SettingsView: View {
     let signOut: () async -> Void
-    /// Deletes the account; true only when it's gone.
-    let deleteAccount: () async -> Bool
+    /// Confirms with Apple, then deletes the account; `nil` when you closed Apple's sheet, so nothing happened.
+    let deleteAccount: () async -> AccountDeletion.Outcome?
     var showDeleteSheet = false
     @State private var deleteSheetShown = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
@@ -60,49 +60,71 @@ struct SettingsView: View {
     }
 }
 
-/// The delete sheet (frame `Settings/delete-account`). Deleted: signs out, which shows the sign-in screen. Anything
-/// else: stays, and says so.
+/// The delete sheet (frame `Settings/delete-account`, spec F1 flow 4): type `delete`, then confirm with Apple. Deleted:
+/// signs out, which shows the sign-in screen. Anything else: stays, and says what to do.
 struct DeleteAccountSheet: View {
-    let delete: () async -> Bool
+    let delete: () async -> AccountDeletion.Outcome?
     let signOut: () async -> Void
     let cancel: () -> Void
+    @State private var typed = ""
     @State private var isDeleting = false
-    @State private var failed = false
+    @State private var problem: AccountDeletion.Outcome?
 
-    /// The confirm button, for the UI test (the row behind the sheet has the same words).
+    /// For the UI test (the row behind the sheet has the same words).
     static let confirmButtonID = "delete-account-confirm"
+    static let confirmFieldID = "delete-account-type-delete"
+
+    /// The word you type to turn the button on, in any letter case.
+    private var confirmed: Bool { typed.trimmingCharacters(in: .whitespaces).lowercased() == "delete" }
 
     var body: some View {
         NudgeSheet(eyebrow: "Delete account") {
             Text("Delete your account?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
             Text("Everything goes: your friends, promises, notes and stars. It can't be undone.")
                 .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
-            if failed {
-                Text("Couldn't delete your account. Try again.").font(NudgeFont.textStrong)
-                    .foregroundStyle(NudgeColor.danger)
+            NudgeButton("Just need a break? Sign out instead.", kind: .quiet) { Task { await signOut() } }
+                .disabled(isDeleting)
+            NudgeField("Type delete to confirm") {
+                TextField("delete", text: $typed)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
+                    .accessibilityIdentifier(Self.confirmFieldID)
+            }
+            if let message {
+                Text(message).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } footer: {
             NudgeButton("Delete account", systemImage: "trash", kind: .danger, isLoading: isDeleting) {
                 // Set before the task starts, so a quick second tap can't send a second delete.
                 guard !isDeleting else { return }
                 isDeleting = true
-                failed = false
+                problem = nil
                 Task {
-                    if await delete() {
+                    let outcome = await delete()
+                    if outcome == .deleted {
                         await signOut()
                     } else {
-                        failed = true
+                        problem = outcome
                     }
                     isDeleting = false
                 }
             }
+            .disabled(!confirmed)
             .accessibilityIdentifier(Self.confirmButtonID)
             NudgeButton("Cancel", kind: .quiet, action: cancel).disabled(isDeleting)
         }
         // A delete under way can't be swiped away: it would look cancelled while it carries on.
         .interactiveDismissDisabled(isDeleting)
     }
+
+    private var message: String? {
+        switch problem {
+        case nil, .deleted: nil
+        case .appleRefused: "Apple didn't confirm it's you. Try again."
+        case .notYou: "That's a different Apple ID. Use the one you signed in to Nudge with."
+        case .failed: "Couldn't delete your account. Try again."
+        }
+    }
 }
 
-#Preview("Settings") { SettingsView(signOut: {}, deleteAccount: { false }) }
-#Preview("Delete sheet") { SettingsView(signOut: {}, deleteAccount: { false }, showDeleteSheet: true) }
+#Preview("Settings") { SettingsView(signOut: {}, deleteAccount: { .failed }) }
+#Preview("Delete sheet") { SettingsView(signOut: {}, deleteAccount: { .failed }, showDeleteSheet: true) }

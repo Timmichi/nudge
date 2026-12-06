@@ -226,6 +226,9 @@ final class SessionStore {
 #endif
 
 extension SessionStore {
+    /// A test user (Mac only) signs in anonymously and has no Apple ID, so deleting skips confirming with Apple.
+    var isTestUser: Bool { auth.currentSession?.user.isAnonymous ?? false }
+
     /// Back to the sign-in screen, on this phone only (Settings, and after deleting the account). watch() sees the
     /// sign-out. The SDK forgets the saved session before it tells Supabase, so this works offline too.
     func signOut() async {

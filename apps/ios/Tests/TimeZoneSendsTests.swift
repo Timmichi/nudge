@@ -21,14 +21,14 @@ import Testing
         sends.stop()
         let deleting = Task { @MainActor in
             await sends.waitForSends()
-            return await AccountDeletion.delete(using: api)
+            return await AccountDeletion.delete(using: api, appleCode: nil)
         }
         // The PUT is held, so a correct delete can't start however long this is; one that didn't wait shows up here.
         try? await Task.sleep(for: .milliseconds(300))
         #expect(await !server.events.contains("DELETE started"))
         await server.release()
 
-        #expect(await deleting.value == true)
+        #expect(await deleting.value == .deleted)
         #expect(await server.events == ["PUT started", "PUT answered", "DELETE started"])
         if let send { #expect(await sends.answer(of: send) == nil) }
     }
@@ -55,7 +55,7 @@ import Testing
         _ = sends.start { await AccountSync.send(timeZone: "Europe/Paris", to: api) }
 
         await sends.stopAndWait()
-        #expect(await AccountDeletion.delete(using: api) == true)
+        #expect(await AccountDeletion.delete(using: api, appleCode: nil) == .deleted)
 
         #expect(
             await server.events == ["PUT started", "PUT answered", "PUT started", "PUT answered", "DELETE started"])

@@ -44,10 +44,16 @@ final class SignInJourneyTests: XCTestCase {
         let deleteRow = app.buttons["Delete account"].firstMatch
         XCTAssertTrue(deleteRow.waitForExistence(timeout: 5), "Settings should show Delete account")
         deleteRow.tap()
-        // DeleteAccountSheet.confirmButtonID.
+        // DeleteAccountSheet.confirmButtonID and confirmFieldID. The button stays off until "delete" is typed (spec F1,
+        // flow 4); a test user has no Apple ID, so no Apple sheet follows.
         let confirm = app.buttons["delete-account-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "The delete sheet should open")
+        XCTAssertFalse(confirm.isEnabled, "Delete account should stay off until you type delete")
+        let field = app.textFields["delete-account-type-delete"]
+        field.tap()
+        field.typeText("Delete")
         attachScreenshot(named: "3-delete-sheet")
+        XCTAssertTrue(confirm.isEnabled, "Typing delete, in any letter case, should turn Delete account on")
         confirm.tap()
 
         XCTAssertTrue(testSignIn.waitForExistence(timeout: 20), "Deleting the account should go back to sign-in")

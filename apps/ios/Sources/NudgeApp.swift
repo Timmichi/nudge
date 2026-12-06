@@ -53,7 +53,7 @@ struct NudgeApp: App {
                 if CommandLine.arguments.contains("-empty") { EmptyTodayView() } else { TodayView.sample }
             } else if CommandLine.arguments.contains("-settings") {
                 SettingsView(
-                    signOut: {}, deleteAccount: { false }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
+                    signOut: {}, deleteAccount: { .failed }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
                 )
             } else if CommandLine.arguments.contains("-components") {
                 ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
@@ -87,7 +87,7 @@ struct RootView: View {
             case .signedIn(let userID):
                 if let session {
                     // A new identity per user, so a different user never sees the last one's answer.
-                    HomeView(api: session.api, signOut: session.signOut).id(userID)
+                    HomeView(api: session.api, isTestUser: session.isTestUser, signOut: session.signOut).id(userID)
                 }
             }
         }
