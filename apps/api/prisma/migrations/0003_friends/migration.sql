@@ -1,0 +1,77 @@
+-- F2: friends, their pips history and the history of changes made by hand (specs/003-friends). Everything is
+-- yours: user_id cascades from users, and each history row also cascades from its friend. Checks hold the limits
+-- even if a bug in the API skips its own validation. Foreign keys are inline because the tables are new.
+
+-- CreateTable
+CREATE TABLE "friends" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "user_id" UUID NOT NULL,
+    "name" TEXT NOT NULL,
+    "rhythm_days" INTEGER,
+    "last_caught_up_on" DATE,
+    "pips" INTEGER NOT NULL DEFAULT 3,
+    "birthday_month" INTEGER,
+    "birthday_day" INTEGER,
+    "birthday_year" INTEGER,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "friends_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "friends_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "friends_name_length" CHECK (char_length("name") BETWEEN 1 AND 60),
+    CONSTRAINT "friends_rhythm_days_range" CHECK ("rhythm_days" BETWEEN 1 AND 365),
+    CONSTRAINT "friends_pips_range" CHECK ("pips" BETWEEN 1 AND 5),
+    -- A birthday is a month and a day together, or nothing; the year is optional but never alone. The IS NOT NULLs
+    -- matter: a check that comes out NULL passes, so "month BETWEEN 1 AND 12" alone would let a month in with no day.
+    CONSTRAINT "friends_birthday" CHECK (
+        ("birthday_month" IS NULL AND "birthday_day" IS NULL AND "birthday_year" IS NULL)
+        OR ("birthday_month" IS NOT NULL AND "birthday_day" IS NOT NULL
+            AND "birthday_month" BETWEEN 1 AND 12 AND "birthday_day" BETWEEN 1 AND 31
+            AND ("birthday_year" IS NULL OR "birthday_year" BETWEEN 1900 AND 9999))
+    )
+);
+
+-- CreateTable
+CREATE TABLE "pip_changes" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "user_id" UUID NOT NULL,
+    "friend_id" UUID NOT NULL,
+    "from_pips" INTEGER,
+    "to_pips" INTEGER NOT NULL,
+    "reason" TEXT NOT NULL,
+    "at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "pip_changes_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "pip_changes_friend_id_fkey" FOREIGN KEY ("friend_id") REFERENCES "friends"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "pip_changes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "pip_changes_pips_range" CHECK ("to_pips" BETWEEN 1 AND 5 AND ("from_pips" IS NULL OR "from_pips" BETWEEN 1 AND 5)),
+    -- F7 adds the other reasons.
+    CONSTRAINT "pip_changes_reason" CHECK ("reason" IN ('new_friend'))
+);
+
+-- CreateTable
+CREATE TABLE "friend_changes" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "user_id" UUID NOT NULL,
+    "friend_id" UUID NOT NULL,
+    "kind" TEXT NOT NULL,
+    "from_value" TEXT,
+    "to_value" TEXT,
+    "at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "friend_changes_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "friend_changes_friend_id_fkey" FOREIGN KEY ("friend_id") REFERENCES "friends"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "friend_changes_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    -- Tags add tag_added and tag_removed.
+    CONSTRAINT "friend_changes_kind" CHECK ("kind" IN ('rhythm'))
+);
+
+-- Every query starts from "my friends" or "this friend's history" (specs/003-friends, "Indexes").
+-- CreateIndex
+CREATE INDEX "friends_user_id_idx" ON "friends"("user_id");
+
+-- CreateIndex
+CREATE INDEX "pip_changes_friend_id_at_idx" ON "pip_changes"("friend_id", "at");
+
+-- CreateIndex
+CREATE INDEX "friend_changes_friend_id_at_idx" ON "friend_changes"("friend_id", "at");

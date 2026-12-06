@@ -7,10 +7,75 @@ datasource db {
 // set by us. Every later table's user_id references it with ON DELETE CASCADE, so deleting this row deletes
 // everything of yours.
 model User {
-  id        String   @id @db.Uuid
+  id            String         @id @db.Uuid
   // A time zone name as Node writes it (e.g. America/Los_Angeles), never an offset like +05:30.
-  timeZone  String   @map("time_zone")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  timeZone      String         @map("time_zone")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  friends       Friend[]
+  pipChanges    PipChange[]
+  friendChanges FriendChange[]
 
   @@map("users")
+}
+
+// A friend you keep up with (F2, specs/003-friends). Yours alone: every query is by your user_id. Checks in the
+// migration hold the limits (name 1 to 60, rhythm 1 to 365 days, pips 1 to 5, a birthday's month and day together).
+model Friend {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  name           String
+  // Empty means rhythm None: never overdue.
+  rhythmDays     Int?           @map("rhythm_days")
+  // Your local date. Empty until the first catch-up (F4).
+  lastCaughtUpOn DateTime?      @map("last_caught_up_on") @db.Date
+  // Current pips; the history is pip_changes.
+  pips           Int            @default(3)
+  birthdayMonth  Int?           @map("birthday_month")
+  birthdayDay    Int?           @map("birthday_day")
+  // Optional, only to say how old they turn.
+  birthdayYear   Int?           @map("birthday_year")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pipChanges     PipChange[]
+  changes        FriendChange[]
+
+  @@index([userId])
+  @@map("friends")
+}
+
+// Append-only pips history, owned by the rules engine (F7); F2 writes only "new_friend". Never edited; rows go only
+// with their friend or account.
+model PipChange {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  friendId String   @map("friend_id") @db.Uuid
+  // Empty for a new friend.
+  fromPips Int?     @map("from_pips")
+  toPips   Int      @map("to_pips")
+  reason   String
+  at       DateTime @default(now()) @db.Timestamptz(3)
+  friend   Friend   @relation(fields: [friendId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([friendId, at])
+  @@map("pip_changes")
+}
+
+// Append-only history of what you changed by hand (rhythm now; tags later), so an edit never erases the story.
+// Never edited; rows go only with their friend or account.
+model FriendChange {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  friendId  String   @map("friend_id") @db.Uuid
+  kind      String
+  // Text, so one column holds any kind; empty means None (a rhythm of None).
+  fromValue String?  @map("from_value")
+  toValue   String?  @map("to_value")
+  at        DateTime @default(now()) @db.Timestamptz(3)
+  friend    Friend   @relation(fields: [friendId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([friendId, at])
+  @@map("friend_changes")
 }
