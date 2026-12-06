@@ -76,19 +76,28 @@ struct HomeView: View {
         }
     }
 
-    /// Confirm with Apple first: closing Apple's sheet leaves everything as it was, time-zone sends included. Then no
-    /// more sends, and the delete.
+    /// Pauses time-zone sends (their answers can't change the screen while Apple's sheet is open), confirms with Apple,
+    /// then waits for any send under way and deletes. If you close Apple's sheet, or Apple or the server says no
+    /// before anything is deleted, sends carry on as before.
     private func deleteAccount() async -> AccountDeletion.Outcome? {
+        sends.stop()
         var code: String?
         if !isTestUser {
             switch await AppleConfirmation.ask() {
             case .code(let confirmed): code = confirmed
-            case .cancelled: return nil
-            case .failed: return .appleRefused
+            case .cancelled:
+                sends.resume()
+                return nil
+            case .failed:
+                sends.resume()
+                return .appleRefused
             }
         }
-        await sends.stopAndWait()
-        return await AccountDeletion.delete(using: api, appleCode: code)
+        await sends.waitForSends()
+        let outcome = await AccountDeletion.delete(using: api, appleCode: code)
+        // Nothing was deleted on these, so the account still needs its time zone kept up to date.
+        if outcome == .appleRefused || outcome == .notYou { sends.resume() }
+        return outcome
     }
 
     private var message: String {
@@ -146,6 +155,9 @@ struct HomeView: View {
 
     /// No new sends from now on, and answers still to come count for nothing.
     func stop() { stopped = true }
+
+    /// Sends again, after a delete that didn't happen (Apple's sheet closed, or nothing was deleted).
+    func resume() { stopped = false }
 
     /// Waits for every send under way.
     func waitForSends() async {

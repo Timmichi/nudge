@@ -74,6 +74,17 @@ import Testing
         if let send { #expect(await sends.answer(of: send) == nil) }
     }
 
+    // Break: never resuming would stop time-zone updates for good after you close Apple's sheet.
+    @Test func sendsCarryOnAfterResuming() async {
+        let server = SlowPutServer()
+        let api = APIClient.make(config: config, transport: server, accessToken: { realToken })
+        let sends = TimeZoneSends()
+        sends.stop()
+        sends.resume()
+
+        #expect(await sends.send { await AccountSync.send(timeZone: "Europe/Paris", to: api) } == .ready)
+    }
+
     // Break: a send after the delete started (the app coming to the front, say) would make the account again.
     @Test func noSendOnceStopped() async {
         let server = SlowPutServer()
