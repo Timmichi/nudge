@@ -65,13 +65,18 @@ for every route).
 | Call | Body | Answers |
 |---|---|---|
 | `GET /friends` | | 200 `{ groups: [{ group, friends: [...] }] }` in "Who needs you" order. See question G. |
-| `POST /friends` | `{ name, rhythmDays (or null), birthday? }` | 201 the friend. 400 for a bad name, rhythm or date. |
+| `POST /friends` | `{ name, rhythmDays?, birthday? }` | 201 the friend. 400 for a bad name, rhythm or date. |
 | `GET /friends/:id` | | 200 the friend, or 404. |
-| `PATCH /friends/:id` | any of `name`, `rhythmDays`, `birthday`, `onBreak` | 200 the friend. Only the fields sent change. |
+| `PATCH /friends/:id` | any of `name`, `rhythm: { days? }`, `birthday`, `removeBirthday: true` | 200 the friend. Only the fields sent change. |
+| `PUT /friends/:id/break` | `{ until? }` | 200 the friend, on a break. See "Taking a break". |
+| `DELETE /friends/:id/break` | | 200 the friend, back from a break today. |
 | `DELETE /friends/:id` | | 204, and everything of theirs goes with them. See question H. |
 
 A friend reads: `{ id, name, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
-until } | null, status }`.
+until } | null, status }`, one shared `Friend` schema in `openapi.json`. Requests never use null, because the generated
+Swift client can't send it (a nil field is left out): a field left out means "no change" (PATCH) or "none" (POST:
+no rhythm, no birthday, no year); clearing is said with a value, `rhythm: {}` for rhythm None and `removeBirthday:
+true`.
 `status` is the row's one line in the spec's on-screen words ("Rhythm 3 days overdue", "Rhythm due today", "Rhythm due
 tonight" from 6 pm, "Rhythm due Fri", "Rhythm due Dec 16", "Caught up Dec 3", "No rhythm"), worked out on the server in
 your time zone. A rhythm counts from the last catch-up, or from the day you added them until the first one. Groups, as
@@ -108,8 +113,9 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - **Schema:** `friends.break_started_on` and `friends.break_until` (local dates, or empty). `break_until` is the day
   they're back; empty with `break_started_on` set is "Until I'm ready". A friend is on a break from `break_started_on`
   until the day before `break_until`; after that the dates stay, so the rhythm counts from `break_until`.
-- **API:** `PATCH` with `onBreak: { until }` starts a break (`until` a day after today, or null for "Until I'm ready";
-  the app works out 2 weeks, a month or 3 months); `onBreak: null` ends it today. Starting writes a `friend_changes`
+- **API:** `PUT /friends/:id/break` with `{ until }` starts a break (`until` a day after today, left out for "Until I'm
+  ready"; the app works out 2 weeks, a month or 3 months); `DELETE /friends/:id/break` ends it today. Its own
+  resource, so `PATCH` stays the friend's own fields. Starting writes a `friend_changes`
   row `break_started` (to the end day, or empty); ending by hand writes `break_ended`. A break that runs to its day
   ends by itself, and the history reads its end from the `break_started` row. Changing the end of a break that's
   already on keeps its start and writes nothing.
