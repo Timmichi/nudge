@@ -43,6 +43,10 @@ public struct SettingsRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // VoiceOver: the title is the name, then the value, then the line under it as a hint.
+        .accessibilityLabel(title)
+        .accessibilityValue(value ?? "")
+        .accessibilityHint(subtitle ?? "")
     }
 
     private var tint: Color {
