@@ -33,7 +33,7 @@ beforeAll(async () => {
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
   projectKeys = createLocalJWKSet({ keys: [jwk] });
-  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deleteSignIn: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
+  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
   await app.ready();
 });
 
@@ -102,7 +102,7 @@ describe("GET /v1/me", () => {
   it("answers 500, not 401, when Supabase's keys can't be fetched", async () => {
     const outage = buildApp({
       auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()), allowTestUsers: false },
-      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deleteSignIn: null,
+      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -132,7 +132,7 @@ describe("GET /v1/me", () => {
         keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)),
         allowTestUsers: false,
       },
-      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deleteSignIn: null,
+      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -159,7 +159,7 @@ const appWith = (env: Record<string, string | undefined>) =>
   buildApp({
     auth: { supabaseUrl, keys: projectKeys, allowTestUsers: testSignInAllowed(env) },
     users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]),
-    deleteSignIn: null,
+    deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagedErrorRoute: false,
@@ -273,7 +273,7 @@ describe("DELETE /v1/me without the secret key", () => {
     const noKey = buildApp({
       auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false },
       users,
-      deleteSignIn: null,
+      deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -285,6 +285,39 @@ describe("DELETE /v1/me without the secret key", () => {
       expect((await noKey.inject({ method: "GET", url: "/v1/me", headers: { authorization } })).statusCode).toBe(200);
     } finally {
       await noKey.close();
+    }
+  });
+});
+
+// Break: a server missing the Sign in with Apple key deleting anyway would leave Nudge in the person's Apple ID.
+describe("DELETE /v1/me without the Sign in with Apple key", () => {
+  it("answers 503 for an Apple account and deletes nothing", async () => {
+    const users = memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]);
+    const deleted: string[] = [];
+    const noAppleKey = buildApp({
+      auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false },
+      users,
+      deletion: {
+        deleteSignIn: (id) => {
+          deleted.push(id);
+          return Promise.resolve({ deleted: true });
+        },
+        appleIdOf: () => Promise.resolve({ found: true, appleUserId: "001234.abcd" }),
+        apple: null,
+      },
+      ready: () => Promise.resolve([]),
+      commit: "unknown",
+      stagedErrorRoute: false,
+    });
+    try {
+      const authorization = `Bearer ${await token()}`;
+      const payload = { appleAuthorizationCode: "c" };
+      const res = await noAppleKey.inject({ method: "DELETE", url: "/v1/me", headers: { authorization }, payload });
+      expect(res.statusCode).toBe(503);
+      expect(deleted).toEqual([]);
+      expect((await noAppleKey.inject({ method: "GET", url: "/v1/me", headers: { authorization } })).statusCode).toBe(200);
+    } finally {
+      await noAppleKey.close();
     }
   });
 });

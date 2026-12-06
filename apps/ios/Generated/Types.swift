@@ -27,7 +27,7 @@ internal protocol APIProtocol: Sendable {
     func putMe(_ input: Operations.putMe.Input) async throws -> Operations.putMe.Output
     /// Delete your account and everything in it
     ///
-    /// 204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.
+    /// Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone (Nudge is then also removed from your Apple ID). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.
     ///
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
@@ -74,12 +74,18 @@ extension APIProtocol {
     }
     /// Delete your account and everything in it
     ///
-    /// 204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.
+    /// Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone (Nudge is then also removed from your Apple ID). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.
     ///
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
-    internal func deleteMe(headers: Operations.deleteMe.Input.Headers = .init()) async throws -> Operations.deleteMe.Output {
-        try await deleteMe(Operations.deleteMe.Input(headers: headers))
+    internal func deleteMe(
+        headers: Operations.deleteMe.Input.Headers = .init(),
+        body: Operations.deleteMe.Input.Body
+    ) async throws -> Operations.deleteMe.Output {
+        try await deleteMe(Operations.deleteMe.Input(
+            headers: headers,
+            body: body
+        ))
     }
 }
 

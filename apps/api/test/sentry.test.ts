@@ -49,7 +49,7 @@ beforeEach(() => {
 function appWith(stagedErrorRoute: boolean) {
   return buildApp({
     auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false },
-    users: memoryUsers(), deleteSignIn: null,
+    users: memoryUsers(), deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagedErrorRoute,

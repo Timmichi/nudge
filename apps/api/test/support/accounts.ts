@@ -3,20 +3,24 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { buildApp } from "../../src/app.js";
-import type { DeleteSignIn } from "../../src/modules/me/supabase-admin.js";
+import type { AppleSignIn } from "../../src/modules/me/apple.js";
+import type { AppleIdOf, DeleteSignIn } from "../../src/modules/me/supabase-admin.js";
 import { createUserStore } from "../../src/modules/me/users.js";
 
 // Two-account test support (spec F1): the real app and the real database, with sign-in tokens made here instead of
 // by Supabase. Every route that reads or changes someone's data gets an "account B can't touch A's" test.
 const supabaseUrl = "https://test-project.supabase.co";
 
-// Supabase's admin API, faked: it records which sign-ins were deleted, and can be told to fail.
+// Supabase's admin API, faked: it records which sign-ins were deleted, and can be told to fail. Each sign-in made by
+// account() belongs to an Apple account; a deleted one is gone (404), as in Supabase.
 export interface FakeSupabase {
   deleted: string[];
   failing: boolean;
   // Runs while Supabase is "deleting", to stand in for the phone calling the API at that moment.
   meanwhile: (() => Promise<unknown>) | null;
+  appleIds: Map<string, string | null>;
   deleteSignIn: DeleteSignIn;
+  appleIdOf: AppleIdOf;
 }
 
 export function fakeSupabase(): FakeSupabase {
@@ -24,11 +28,50 @@ export function fakeSupabase(): FakeSupabase {
     deleted: [],
     failing: false,
     meanwhile: null,
+    appleIds: new Map(),
     deleteSignIn: async (id) => {
       if (fake.meanwhile !== null) await fake.meanwhile();
       if (fake.failing) return { deleted: false, reason: "Supabase answered 500" };
       fake.deleted.push(id);
       return { deleted: true };
+    },
+    appleIdOf: (id) =>
+      Promise.resolve(fake.deleted.includes(id) ? { found: false } : { found: true, appleUserId: fake.appleIds.get(id) ?? null }),
+  };
+  return fake;
+}
+
+// Apple's REST API, faked: one-time codes for an Apple account, each usable once, and the refresh tokens revoked.
+export interface FakeApple {
+  signIn: AppleSignIn;
+  unreachable: boolean;
+  revoked: string[];
+  // A fresh code, as the phone gets when that Apple account confirms with Face ID.
+  code(appleUserId: string): string;
+}
+
+export function fakeApple(): FakeApple {
+  const codes = new Map<string, string>();
+  const fake: FakeApple = {
+    unreachable: false,
+    revoked: [],
+    code(appleUserId) {
+      const code = `code-${randomUUID()}`;
+      codes.set(code, appleUserId);
+      return code;
+    },
+    signIn: {
+      redeem(code) {
+        if (fake.unreachable) return Promise.resolve({ ok: false, reason: "unreachable", detail: "timeout" });
+        const appleUserId = codes.get(code);
+        if (appleUserId === undefined) return Promise.resolve({ ok: false, reason: "refused", detail: "invalid_grant" });
+        codes.delete(code);
+        return Promise.resolve({ ok: true, appleUserId, refreshToken: `refresh-${appleUserId}` });
+      },
+      revoke(refreshToken) {
+        fake.revoked.push(refreshToken);
+        return Promise.resolve({ revoked: true });
+      },
     },
   };
   return fake;
@@ -37,18 +80,21 @@ export function fakeSupabase(): FakeSupabase {
 export interface TestAccounts {
   app: FastifyInstance;
   supabase: FakeSupabase;
-  // A fresh signed-in account each call, with its Authorization header. Nothing is in the database until it PUTs.
-  account(): Promise<{ id: string; authorization: string }>;
+  apple: FakeApple;
+  // A fresh signed-in account each call, with its Authorization header and the Apple account it signed in with.
+  // Nothing is in the database until it PUTs.
+  account(): Promise<{ id: string; authorization: string; appleUserId: string }>;
 }
 
 export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256" }] });
   const supabase = fakeSupabase();
+  const apple = fakeApple();
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool),
-    deleteSignIn: supabase.deleteSignIn,
+    deletion: { deleteSignIn: supabase.deleteSignIn, appleIdOf: supabase.appleIdOf, apple: apple.signIn },
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagedErrorRoute: false,
@@ -57,8 +103,11 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
   return {
     app,
     supabase,
+    apple,
     async account() {
       const id = randomUUID();
+      const appleUserId = `001234.${id.replaceAll("-", "")}`;
+      supabase.appleIds.set(id, appleUserId);
       // As Supabase issues it for a Sign in with Apple user.
       const token = await new SignJWT({
         aud: "authenticated",
@@ -72,7 +121,7 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
         .setIssuedAt()
         .setExpirationTime("1h")
         .sign(privateKey);
-      return { id, authorization: `Bearer ${token}` };
+      return { id, authorization: `Bearer ${token}`, appleUserId };
     },
   };
 }
