@@ -4,7 +4,7 @@ import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // GET /v1/today (specs/004-today, "Proposal 2"). Bubbles are made in F4 and F5, so the tests write them in the
 // database directly; the order itself is the rule test's job (src/rules/today.test.ts), so these check what the route
-// adds: your own bubbles only, your time zone, the 7 days and done bubbles.
+// adds: your own bubbles only, your time zone, the 7 days, done bubbles and the strip's counts.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 
@@ -79,8 +79,12 @@ interface Day {
   date: string;
   name: string;
   bubbles: Shown[];
+  friends: { id: string; name: string; count: number }[];
+  done: number;
+  total: number;
 }
 interface Answer {
+  hasFriends: boolean;
   days: Day[];
 }
 
@@ -103,9 +107,17 @@ describe("GET /v1/today", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  // Break: Today asking a new user and a friend with a quiet day the same question.
+  it("says whether you have friends", async () => {
+    const a = await signedUp("Europe/Paris");
+    expect((await today(a.authorization)).hasFriends).toBe(false);
+    await friend(a.authorization, "Sam");
+    expect((await today(a.authorization)).hasFriends).toBe(true);
+  });
+
   // Break: a wrong filter (a later promise or yesterday's done bubble on today's board), done bubbles left out of the
   // count, a day missing, or the server's order not reaching the answer.
-  it("shows each of the 7 days in order, and what you did today", async () => {
+  it("shows each of the 7 days in order, what you did today, and the strip's counts", async () => {
     // Tuesday 8 December 2026, 10 am in Paris.
     accounts.clock.now = new Date("2026-12-08T09:00:00Z");
     const a = await signedUp("Europe/Paris");
@@ -137,10 +149,21 @@ describe("GET /v1/today", () => {
     ]);
     expect(tue?.bubbles[2]?.line).toBe("This, or any catch-up today");
     expect(done(tue)).toEqual(["Text Leo"]);
-    expect(tue?.name).toBe("Tue");
-    // A later day: only its promises, and nothing done.
+    expect(tue && { ...tue, bubbles: [] }).toEqual({
+      date: "2026-12-08",
+      name: "Tue",
+      bubbles: [],
+      friends: [
+        { id: sam, name: "Sam", count: 2 },
+        { id: leo, name: "Leo", count: 2 },
+      ],
+      done: 1,
+      total: 4,
+    });
+    // A later day: only its promises, nothing done, and its own faces.
     expect(open(thu)).toEqual(["Call Sam"]);
     expect(done(thu)).toEqual([]);
+    expect(thu?.friends).toEqual([{ id: sam, name: "Sam", count: 1 }]);
     expect(open(days[1])).toEqual([]);
   });
 
@@ -185,7 +208,7 @@ describe("GET /v1/today", () => {
     await bubble(a.id, sam, { kind: "promise", text: "A's done", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
 
     const { days } = await today(b.authorization);
-    expect(days.every((d) => d.bubbles.length === 0)).toBe(true);
+    expect(days.every((d) => d.bubbles.length === 0 && d.total === 0 && d.friends.length === 0)).toBe(true);
     expect(open((await today(a.authorization)).days[0])).toHaveLength(2);
   });
 });

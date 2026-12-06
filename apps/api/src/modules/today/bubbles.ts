@@ -19,6 +19,8 @@ export interface BubbleStore {
   // What a board from `today` to `last` can hold: your open nudges, your open promises for those days, and what you
   // did on `today`. Dates are your local dates.
   forBoards(userId: string, today: string, last: string): Promise<PersonBubble[]>;
+  // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
+  hasFriends(userId: string): Promise<boolean>;
 }
 
 interface Row {
@@ -41,6 +43,10 @@ interface Row {
 
 export function createBubbleStore(pool: pg.Pool): BubbleStore {
   return {
+    async hasFriends(userId) {
+      const result = await pool.query("select 1 from friends where user_id = $1 limit 1", [userId]);
+      return result.rowCount === 1;
+    },
     async forBoards(userId, today, last) {
       // Dates and times as text, so pg never turns them into a moment in the server's time zone.
       const result = await pool.query<Row>(

@@ -1339,6 +1339,9 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "hasFriends": {
+                      "type": "boolean"
+                    },
                     "days": {
                       "type": "array",
                       "items": {
@@ -1457,18 +1460,57 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "friends": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "count"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "done": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
                           "date",
                           "name",
-                          "bubbles"
+                          "bubbles",
+                          "friends",
+                          "done",
+                          "total"
                         ],
                         "additionalProperties": false
                       }
                     }
                   },
                   "required": [
+                    "hasFriends",
                     "days"
                   ],
                   "additionalProperties": false

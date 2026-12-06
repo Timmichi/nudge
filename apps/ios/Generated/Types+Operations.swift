@@ -3988,6 +3988,8 @@ internal enum Operations {
                 internal enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json`.
                     internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/hasFriends`.
+                        internal var hasFriends: Swift.Bool
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload`.
                         internal struct daysPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/date`.
@@ -4225,25 +4227,94 @@ internal enum Operations {
                             internal typealias bubblesPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload]
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
                             internal var bubbles: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload`.
+                            internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/id`.
+                                internal var id: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/name`.
+                                internal var name: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/count`.
+                                internal var count: Swift.Int
+                                /// Creates a new `friendsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - name:
+                                ///   - count:
+                                internal init(
+                                    id: Swift.String,
+                                    name: Swift.String,
+                                    count: Swift.Int
+                                ) {
+                                    self.id = id
+                                    self.name = name
+                                    self.count = count
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case name
+                                    case count
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.id = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .id
+                                    )
+                                    self.name = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .name
+                                    )
+                                    self.count = try container.decode(
+                                        Swift.Int.self,
+                                        forKey: .count
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "id",
+                                        "name",
+                                        "count"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friends`.
+                            internal typealias friendsPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friends`.
+                            internal var friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/done`.
+                            internal var done: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/total`.
+                            internal var total: Swift.Int
                             /// Creates a new `daysPayloadPayload`.
                             ///
                             /// - Parameters:
                             ///   - date:
                             ///   - name:
                             ///   - bubbles:
+                            ///   - friends:
+                            ///   - done:
+                            ///   - total:
                             internal init(
                                 date: Swift.String,
                                 name: Swift.String,
-                                bubbles: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload
+                                bubbles: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload,
+                                friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload,
+                                done: Swift.Int,
+                                total: Swift.Int
                             ) {
                                 self.date = date
                                 self.name = name
                                 self.bubbles = bubbles
+                                self.friends = friends
+                                self.done = done
+                                self.total = total
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case date
                                 case name
                                 case bubbles
+                                case friends
+                                case done
+                                case total
                             }
                             internal init(from decoder: any Swift.Decoder) throws {
                                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4259,10 +4330,25 @@ internal enum Operations {
                                     Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload.self,
                                     forKey: .bubbles
                                 )
+                                self.friends = try container.decode(
+                                    Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload.self,
+                                    forKey: .friends
+                                )
+                                self.done = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .done
+                                )
+                                self.total = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .total
+                                )
                                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                                     "date",
                                     "name",
-                                    "bubbles"
+                                    "bubbles",
+                                    "friends",
+                                    "done",
+                                    "total"
                                 ])
                             }
                         }
@@ -4273,20 +4359,31 @@ internal enum Operations {
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
+                        ///   - hasFriends:
                         ///   - days:
-                        internal init(days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload) {
+                        internal init(
+                            hasFriends: Swift.Bool,
+                            days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload
+                        ) {
+                            self.hasFriends = hasFriends
                             self.days = days
                         }
                         internal enum CodingKeys: String, CodingKey {
+                            case hasFriends
                             case days
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.hasFriends = try container.decode(
+                                Swift.Bool.self,
+                                forKey: .hasFriends
+                            )
                             self.days = try container.decode(
                                 Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload.self,
                                 forKey: .days
                             )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "hasFriends",
                                 "days"
                             ])
                         }

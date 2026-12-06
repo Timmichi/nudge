@@ -42,8 +42,16 @@ const Day = z.object({
   // The day's open bubbles in order, then what was done that day (today only): the open ones are placed as given and
   // never sorted (spec F3, "Order comes from the server"). One list, so the app has one bubble type.
   bubbles: z.array(BubbleShape),
+  // Who's on that day, first on the board first, with how many bubbles each: the strip's faces.
+  friends: z.array(z.object({ id: z.string(), name: z.string(), count: z.int() })),
+  // The strip's "done / total".
+  done: z.int(),
+  total: z.int(),
 });
 const Today = z.object({
+  // Whether you have any friends: with none, Today asks who you want to keep up with; with some and nothing on the
+  // board, it's a quiet day.
+  hasFriends: z.boolean(),
   // Today first, then the next 6 days.
   days: z.array(Day),
 });
@@ -69,6 +77,17 @@ function present(bubble: PersonBubble, now: Now): z.infer<typeof BubbleShape> {
   };
 }
 
+// Each friend once, in the order given, with how many of the bubbles are theirs.
+function faces(bubbles: PersonBubble[]): { id: string; name: string; count: number }[] {
+  const byFriend = new Map<string, { id: string; name: string; count: number }>();
+  for (const { friend } of bubbles) {
+    const face = byFriend.get(friend.id);
+    if (face === undefined) byFriend.set(friend.id, { id: friend.id, name: friend.name, count: 1 });
+    else face.count += 1;
+  }
+  return [...byFriend.values()];
+}
+
 // Today (spec F3, specs/004-today "The API"). Your time zone decides today; every route needs your account
 // (PUT /v1/me), so without it, 404.
 export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
@@ -92,7 +111,10 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayIn(account.timeZone, clock());
         const last = addDays(now.date, DAYS - 1);
-        const mine = await bubbles.forBoards(request.userId, now.date, last);
+        const [mine, hasFriends] = await Promise.all([
+          bubbles.forBoards(request.userId, now.date, last),
+          bubbles.hasFriends(request.userId),
+        ]);
         const doneToday = boardOrder(
           mine.filter((b) => b.state === "done"),
           now.date,
@@ -104,9 +126,16 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
             date,
           );
           const done = i === 0 ? doneToday : [];
-          return { date, name: dayName(date), bubbles: [...open, ...done].map((b) => present(b, now)) };
+          return {
+            date,
+            name: dayName(date),
+            bubbles: [...open, ...done].map((b) => present(b, now)),
+            friends: faces([...open, ...done]),
+            done: done.length,
+            total: open.length + done.length,
+          };
         });
-        return { days };
+        return { hasFriends, days };
       },
     );
   };
