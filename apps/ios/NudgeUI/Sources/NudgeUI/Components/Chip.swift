@@ -75,7 +75,7 @@ public struct FaceStack: View {
                         if face.count > 1 {
                             Text("\(face.count)").font(NudgeFont.body(9, .heavy, relativeTo: .caption2))
                                 .foregroundStyle(.white).padding(.horizontal, 4)
-                                .background(NudgeColor.maroon, in: Capsule())
+                                .background(NudgeColor.maroonFill, in: Capsule())
                                 .offset(x: 4, y: -4)
                         }
                     }

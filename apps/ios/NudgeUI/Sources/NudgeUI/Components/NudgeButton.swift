@@ -67,7 +67,7 @@ private struct NudgeButtonStyle: ButtonStyle {
             .padding(.horizontal, kind == .quiet ? 0 : NudgeSpace.l)
             .background {
                 switch kind {
-                case .main: Capsule().fill(NudgeColor.maroon)
+                case .main: Capsule().fill(NudgeColor.maroonFill)
                 case .danger: Capsule().fill(NudgeColor.dangerFill)
                 case .outlined:
                     Capsule().fill(NudgeColor.paper).overlay(Capsule().strokeBorder(NudgeColor.maroon, lineWidth: 1.5))

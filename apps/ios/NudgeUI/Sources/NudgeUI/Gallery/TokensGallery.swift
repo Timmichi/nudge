@@ -9,8 +9,10 @@ public struct TokensGallery: View {
         ("background", NudgeColor.background), ("backgroundDeep", NudgeColor.backgroundDeep),
         ("paper", NudgeColor.paper), ("ink", NudgeColor.ink),
         ("inkSoft", NudgeColor.inkSoft), ("quiet", NudgeColor.quiet), ("line", NudgeColor.line),
-        ("maroon", NudgeColor.maroon), ("blue", NudgeColor.blue), ("blueText", NudgeColor.blueText),
+        ("maroon", NudgeColor.maroon), ("maroonFill", NudgeColor.maroonFill), ("blue", NudgeColor.blue),
+        ("blueText", NudgeColor.blueText),
         ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral), ("night", NudgeColor.night),
+        ("nightDeep", NudgeColor.nightDeep),
         ("danger", NudgeColor.danger), ("dangerFill", NudgeColor.dangerFill),
     ]
 

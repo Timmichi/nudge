@@ -43,6 +43,7 @@ public struct Bubble: Identifiable, Sendable {
 public struct BubbleView: View {
     let bubble: Bubble
     let diameter: CGFloat
+    @Environment(\.colorScheme) private var scheme
 
     public init(_ bubble: Bubble, diameter: CGFloat) {
         self.bubble = bubble
@@ -85,6 +86,16 @@ public struct BubbleView: View {
             .padding(inset)
             .frame(width: diameter, height: diameter, alignment: .leading)
             .nudgeGlass(.bubble, in: Circle())
+            .overlay {
+                // Obsidian: a promise glows berry from the bottom; berry is the only colour on Today in dark.
+                if bubble.kind == .promise && scheme == .dark {
+                    Circle().fill(
+                        LinearGradient(
+                            colors: [.clear, NudgeColor.maroon.opacity(0.22)], startPoint: .center, endPoint: .bottom)
+                    )
+                    .allowsHitTesting(false)
+                }
+            }
 
             Stamp(kind: bubble.kind, tint: tint).offset(x: diameter * 0.76, y: -6)
             Face(image: bubble.face).offset(x: diameter * 0.7, y: diameter * 0.72)
@@ -100,10 +111,12 @@ public struct BubbleView: View {
     }
 }
 
-/// The small round mark on a bubble's rim.
+/// The small round mark on a bubble's rim: white on the kind's colour in light; in dark (Obsidian) the kind's colour on a
+/// dark disc.
 struct Stamp: View {
     let kind: Bubble.Kind
     let tint: Color
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
@@ -114,17 +127,22 @@ struct Stamp: View {
             case .birthday: Image(systemName: "gift.fill").resizable().scaledToFit()
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(scheme == .dark ? tint : .white)
         .frame(width: 13, height: 13)
         .frame(width: 26, height: 26)
-        .background(tint, in: Circle())
-        .overlay(Circle().strokeBorder(Color(light: 0xFFFBF4, dark: 0xFFFBF4), lineWidth: 1.5))
+        .background(scheme == .dark ? Color(hex: 0x101116) : tint, in: Circle())
+        .overlay(
+            Circle().strokeBorder(
+                scheme == .dark ? Color.white.opacity(0.15) : Color(hex: 0xFFFBF4), lineWidth: scheme == .dark ? 1 : 1.5
+            )
+        )
         .rotationEffect(.degrees(8))
         .accessibilityHidden(true)
     }
 }
 
-/// A friend's face on a white disc, or a plain placeholder when there's no face.
+/// A friend's face on a white disc (a dark one in dark mode, with a black edge), or a plain placeholder when there's no
+/// face.
 public struct Face: View {
     let image: Image?
     let size: CGFloat
@@ -136,6 +154,7 @@ public struct Face: View {
 
     public var body: some View {
         Circle().fill(NudgeColor.paper)
+            .overlay(Circle().strokeBorder(Color(light: 0xFFFFFF, dark: 0x08090C), lineWidth: 1))
             .frame(width: size, height: size)
             .overlay {
                 if let image {
