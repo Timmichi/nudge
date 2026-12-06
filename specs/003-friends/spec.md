@@ -47,9 +47,9 @@ differ: a pip change settled in a later check-in counts on the day things happen
 transaction as the change. A name or
 birthday fix is a correction, not a change in the relationship, so it isn't logged.
 
-Neither history table is ever edited; rows go only with the friend or the account. Every table has `created_at`, set
-by the database (founder: "there should always be a created-at whenever something is created"); tables whose rows are
-edited also have `updated_at`. A test fails if a model in `schema.prisma` lacks `createdAt`.
+Neither history table is ever edited; rows go only with the friend or the account. Every table has `created_at` and
+`updated_at`, set by the database, history tables included: one rule, no exceptions (founder: "there should always be
+a created-at whenever something is created"). A test fails if a model in `schema.prisma` lacks either.
 
 **Indexes:** `friends (user_id)`, and `(friend_id, at)` on both history tables. Every query starts from "my friends"
 or "this friend's history"; inside one person's few hundred rows, any other filter is instant without one.
