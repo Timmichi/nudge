@@ -75,7 +75,8 @@ public struct FriendRow: View {
         self.name = name
         self.status = status
         self.urgent = urgent
-        self.pips = pips
+        // Kept to 0 to 5 like the pips drawn, so VoiceOver never says "6 of 5" (from CodeRabbit).
+        self.pips = min(max(pips, 0), 5)
         self.action = action
     }
 
