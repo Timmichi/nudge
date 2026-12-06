@@ -47,6 +47,16 @@ public enum NudgeColor {
     /// "done / total" on the today card.
     public static let nightCount = Color(light: 0xE8B04A, dark: 0xFF8FB0)
 
+    /// Settings: the page in light (dark uses the sky), a group's card, its edge and the lines between its rows.
+    public static let settingsPage = Color(light: 0xF2F4F8, dark: 0x0A0B0F)
+    public static let settingsCard = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.05)
+    public static let settingsCardEdge = Color(light: 0x1C2742, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.12)
+    public static let settingsDivider = Color(light: 0x1C2742, lightAlpha: 0.07, dark: 0xFFFFFF, darkAlpha: 0.07)
+    /// A choice row's track, and the chosen option on it.
+    public static let choiceTrack = Color(light: 0xEEF1F6, dark: 0xFFFFFF, darkAlpha: 0.05)
+    public static let choiceThumb = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.14)
+    public static let choiceThumbShadow = Color(light: 0x1C2742, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0)
+
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(
         stops: [
@@ -61,11 +71,12 @@ extension Color {
     /// One colour for both modes.
     init(hex: UInt32) { self.init(uiColor: UIColor(hex: hex)) }
 
-    /// A colour that follows light and dark mode.
-    init(light: UInt32, dark: UInt32) {
+    /// A colour that follows light and dark mode, each with its own opacity.
+    init(light: UInt32, lightAlpha: CGFloat = 1, dark: UInt32, darkAlpha: CGFloat = 1) {
         self.init(
             uiColor: UIColor { traits in
-                UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+                traits.userInterfaceStyle == .dark
+                    ? UIColor(hex: dark, alpha: darkAlpha) : UIColor(hex: light, alpha: lightAlpha)
             })
     }
 }

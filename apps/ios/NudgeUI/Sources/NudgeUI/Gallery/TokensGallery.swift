@@ -13,6 +13,9 @@ public struct TokensGallery: View {
         ("blueText", NudgeColor.blueText),
         ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral), ("night", NudgeColor.night),
         ("nightDeep", NudgeColor.nightDeep), ("nightRim", NudgeColor.nightRim), ("nightCount", NudgeColor.nightCount),
+        ("settingsPage", NudgeColor.settingsPage), ("settingsCard", NudgeColor.settingsCard),
+        ("settingsCardEdge", NudgeColor.settingsCardEdge), ("settingsDivider", NudgeColor.settingsDivider),
+        ("choiceTrack", NudgeColor.choiceTrack), ("choiceThumb", NudgeColor.choiceThumb),
         ("danger", NudgeColor.danger), ("dangerFill", NudgeColor.dangerFill),
     ]
 

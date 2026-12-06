@@ -76,25 +76,38 @@ public struct SettingsChoiceRow<Value: Hashable>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
-            HStack(spacing: NudgeSpace.m) {
-                Text(title).font(NudgeFont.settingsTitle).foregroundStyle(NudgeColor.ink)
-                Spacer(minLength: 0)
-                SegmentedChoice(options: options, selection: $selection)
+            // Side by side when it fits; at large text sizes the options go under the title.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NudgeSpace.m) {
+                    titleText
+                    Spacer(minLength: 0)
+                    choice
+                }
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    titleText
+                    choice
+                }
             }
             if let subtitle {
                 Text(subtitle).font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)
             }
         }
-        .settingsRowPadding(hasSubtitle: true)
+        .settingsRowPadding(hasSubtitle: subtitle != nil)
     }
+
+    private var titleText: some View {
+        Text(title).font(NudgeFont.settingsTitle).foregroundStyle(NudgeColor.ink).fixedSize()
+    }
+
+    private var choice: some View { SegmentedChoice(title: title, options: options, selection: $selection) }
 }
 
 /// The small track of options in a `SettingsChoiceRow`. VoiceOver reads each option as a button, the chosen one as
 /// selected.
 private struct SegmentedChoice<Value: Hashable>: View {
+    let title: String
     let options: [(value: Value, label: String)]
     @Binding var selection: Value
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 2) {
@@ -108,10 +121,8 @@ private struct SegmentedChoice<Value: Hashable>: View {
                         .padding(.vertical, 6).padding(.horizontal, NudgeSpace.m)
                         .background {
                             if chosen {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(scheme == .dark ? Color.white.opacity(0.14) : Color.white)
-                                    .shadow(
-                                        color: NudgeColor.ink.opacity(scheme == .dark ? 0 : 0.12), radius: 1.5, y: 1)
+                                RoundedRectangle(cornerRadius: 8).fill(NudgeColor.choiceThumb)
+                                    .shadow(color: NudgeColor.choiceThumbShadow, radius: 1.5, y: 1)
                             }
                         }
                         .contentShape(Rectangle())
@@ -121,9 +132,10 @@ private struct SegmentedChoice<Value: Hashable>: View {
             }
         }
         .padding(2)
-        .background(
-            scheme == .dark ? Color.white.opacity(0.05) : Color(hex: 0xEEF1F6),
-            in: RoundedRectangle(cornerRadius: NudgeRadius.small))
+        .background(NudgeColor.choiceTrack, in: RoundedRectangle(cornerRadius: NudgeRadius.small))
+        // VoiceOver: "Appearance" first, then each option, so "Dark, selected" has its context.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
     }
 }
 
@@ -131,7 +143,6 @@ private struct SegmentedChoice<Value: Hashable>: View {
 public struct SettingsGroup<Content: View>: View {
     let label: String?
     let content: Content
-    @Environment(\.colorScheme) private var scheme
 
     public init(_ label: String? = nil, @ViewBuilder content: () -> Content) {
         self.label = label
@@ -149,14 +160,14 @@ public struct SettingsGroup<Content: View>: View {
                 Group(subviews: content) { rows in
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         row.overlay(alignment: .top) {
-                            if index > 0 { Rectangle().fill(NudgeColor.ink.opacity(0.07)).frame(height: 1) }
+                            if index > 0 { Rectangle().fill(NudgeColor.settingsDivider).frame(height: 1) }
                         }
                     }
                 }
             }
             .padding(.horizontal, NudgeSpace.l)
-            .background(scheme == .dark ? Color.white.opacity(0.05) : Color.white, in: card)
-            .overlay(card.strokeBorder(scheme == .dark ? Color.white.opacity(0.12) : NudgeColor.ink.opacity(0.08)))
+            .background(NudgeColor.settingsCard, in: card)
+            .overlay(card.strokeBorder(NudgeColor.settingsCardEdge))
         }
     }
 
@@ -180,7 +191,7 @@ private struct SettingsBackground: ViewModifier {
             if scheme == .dark {
                 NudgeColor.sky.ignoresSafeArea()
             } else {
-                Color(hex: 0xF2F4F8).ignoresSafeArea()
+                NudgeColor.settingsPage.ignoresSafeArea()
             }
         }
     }

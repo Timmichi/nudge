@@ -148,6 +148,9 @@ public struct Face: View {
     let image: Image?
     let size: CGFloat
 
+    /// The size of your own face at the top of Settings.
+    public static let settingsSize: CGFloat = 60
+
     public init(image: Image?, size: CGFloat = 44) {
         self.image = image
         self.size = size
