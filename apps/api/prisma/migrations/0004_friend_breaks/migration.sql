@@ -12,9 +12,11 @@ ALTER TABLE "friends" ADD CONSTRAINT "friends_break" CHECK (
 ) NOT VALID;
 ALTER TABLE "friends" VALIDATE CONSTRAINT "friends_break";
 
--- The history gains break_started and break_ended.
+-- The history gains break_started, break_moved and break_ended. The old check is replaced by a wider one in the same
+-- migration: everything it allowed is still allowed, so no guarantee is lost.
+-- squawk-ignore ban-drop-constraint
 ALTER TABLE "friend_changes" DROP CONSTRAINT "friend_changes_kind";
 ALTER TABLE "friend_changes" ADD CONSTRAINT "friend_changes_kind" CHECK (
-    "kind" IN ('rhythm', 'break_started', 'break_ended')
+    "kind" IN ('rhythm', 'break_started', 'break_moved', 'break_ended')
 ) NOT VALID;
 ALTER TABLE "friend_changes" VALIDATE CONSTRAINT "friend_changes_kind";

@@ -63,6 +63,21 @@ describe("a friend on a break", () => {
     });
   });
 
+  // Break: the break's end standing in for a catch-up, so "Caught up" and the order move although nobody caught up.
+  it("keeps the last catch-up for the status and the order", () => {
+    const noRhythm = friend(null, "2026-10-01", "2026-09-01", "2026-11-01", "2026-12-04");
+    expect(standingOf(noRhythm, sunday)).toMatchObject({ status: "Caught up Oct 1" });
+    const seenInNovember = friend(null, "2026-11-15");
+    expect(standingOf(noRhythm, sunday).rank).toBeLessThan(standingOf(seenInNovember, sunday).rank);
+  });
+
+  // A catch-up after the break ends counts from the catch-up.
+  it("counts from a catch-up after the break", () => {
+    expect(standingOf(friend(7, "2026-12-05", "2026-10-01", "2026-11-01", "2026-12-01"), sunday).status).toBe(
+      "Rhythm due Sat",
+    );
+  });
+
   it("is back on the day the break was until", () => {
     expect(standingOf(friend(null, null, "2026-10-01", "2026-11-01", "2026-12-06"), sunday).group).toBe("everyone_else");
   });

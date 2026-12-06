@@ -57,16 +57,18 @@ export function standingOf(friend: Rhythm, today: Today): Standing {
     return { group: "taking_a_break", status: `Taking a break${back}`, rank: 0 };
   }
   const now = dayNumber(today.date);
-  // A rhythm counts from the last catch-up (or the day you added them), or from the day a break ended if later.
+  // The last catch-up (or the day you added them): "Caught up" and the Everyone else order use it as it is.
   const counted = friend.lastCaughtUpOn ?? friend.addedOn;
-  const since = dayNumber(friend.breakUntil !== null && friend.breakUntil > counted ? friend.breakUntil : counted);
+  const since = dayNumber(counted);
+  // The rhythm counts from there, or from the day a break ended if that's later, so nobody is back overdue.
+  const rhythmFrom = dayNumber(friend.breakUntil !== null && friend.breakUntil > counted ? friend.breakUntil : counted);
   if (friend.rhythmDays === null) {
     // Rhythm None: never overdue. Everyone else, longest since caught up first.
     const status =
       friend.lastCaughtUpOn === null ? "No rhythm" : `Caught up ${onDay(since, { month: "short", day: "numeric" })}`;
     return { group: "everyone_else", status, rank: since };
   }
-  const due = since + friend.rhythmDays;
+  const due = rhythmFrom + friend.rhythmDays;
   const dueIn = due - now;
   // Needs you and This week: longest overdue, then soonest due, first.
   if (dueIn < 0) return { group: "needs_you", status: `Rhythm ${plural(-dueIn, "day")} overdue`, rank: dueIn };

@@ -178,18 +178,20 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           set("birthday_year", changes.birthday?.year ?? null);
         }
         const wasOnBreak = onBreakOn({ breakStartedOn: old.break_started_on, breakUntil: old.break_until }, today);
-        // A break starting or ending, for the history. Changing the end of a break that's already on writes nothing.
-        let breakChange: { kind: string; to: string | null } | null = null;
+        // A break starting, moving its end, or ending, for the history, so it can always tell when a break ended.
+        let breakChange: { kind: string; from: string | null; to: string | null } | null = null;
         if (changes.onBreak !== undefined && changes.onBreak !== null) {
           if (!wasOnBreak) {
             set("break_started_on", today);
-            breakChange = { kind: "break_started", to: changes.onBreak.until };
+            breakChange = { kind: "break_started", from: null, to: changes.onBreak.until };
+          } else if (changes.onBreak.until !== old.break_until) {
+            breakChange = { kind: "break_moved", from: old.break_until, to: changes.onBreak.until };
           }
           set("break_until", changes.onBreak.until);
         } else if (changes.onBreak === null && wasOnBreak) {
           // Ends today: the rhythm counts again from today.
           set("break_until", today);
-          breakChange = { kind: "break_ended", to: today };
+          breakChange = { kind: "break_ended", from: null, to: today };
         }
         if (sets.length > 0) {
           await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
@@ -204,8 +206,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         if (breakChange !== null) {
           await client.query(
             `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
-             values ($1, $2, $3, null, $4)`,
-            [userId, id, breakChange.kind, breakChange.to],
+             values ($1, $2, $3, $4, $5)`,
+            [userId, id, breakChange.kind, breakChange.from, breakChange.to],
           );
         }
         const after = await client.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [

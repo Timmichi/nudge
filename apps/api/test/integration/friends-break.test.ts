@@ -102,13 +102,16 @@ describe("taking a break", () => {
     expect(await get(a.authorization, a.sam.id)).toMatchObject({ onBreak: null, status: "Rhythm due Thu" });
   });
 
-  it("keeps its start when the end changes, and logs nothing for it", async () => {
+  it("keeps its start when the end changes, and logs the move", async () => {
     const a = await signedUpWithSam();
     await takeBreak(a.authorization, a.sam.id, { until: "2026-12-20" });
     accounts.clock.now = new Date("2026-12-08T09:00:00Z");
     const longer = await takeBreak(a.authorization, a.sam.id, { until: "2027-01-10" });
     expect(longer.json()).toMatchObject({ onBreak: { since: "2026-12-06", until: "2027-01-10" } });
-    expect((await history(a.sam.id)).map((row) => row.kind)).toEqual(["break_started"]);
+    expect(await history(a.sam.id)).toEqual([
+      { kind: "break_started", to_value: "2026-12-20" },
+      { kind: "break_moved", to_value: "2027-01-10" },
+    ]);
   });
 
   it.each([
