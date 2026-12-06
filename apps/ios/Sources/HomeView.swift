@@ -25,6 +25,10 @@ struct HomeView: View {
     @State private var sends = TimeZoneSends()
     /// Bumped to send the time zone again.
     @State private var attempt = 0
+    /// Bumped after a time-zone send (see the task below), so Today loads in the zone the server has.
+    @State private var refresh = 0
+    /// The zone the server last accepted: the one its "today" is in.
+    @State private var savedZone: String?
     @Environment(\.scenePhase) private var scenePhase
 
     init(api: Client, isTestUser: Bool, signOut: @escaping () async -> Void) {
@@ -48,8 +52,8 @@ struct HomeView: View {
                                 store: friends, tab: shownTab, onSettings: { settingsShown = true },
                                 onAdd: addFriend)
                         } else {
-                            EmptyTodayView(
-                                tab: shownTab, onSettings: { settingsShown = true },
+                            TodayScreen(
+                                api: api, refresh: refresh, tab: shownTab, onSettings: { settingsShown = true },
                                 onAddFriend: {
                                     tab = .friends
                                     addFriend("")
@@ -89,6 +93,11 @@ struct HomeView: View {
             guard !Task.isCancelled else { return }
             // Once Today shows, a resend that couldn't get through (offline, say) leaves it showing; the next one
             // tries again. Any other answer, a refused sign-in included, replaces it.
+            // Today loads again once the server has this zone, or when it already had it and only this send failed (the
+            // board may load when the send couldn't). A failed send of a new zone doesn't: the board would be the old
+            // zone's day.
+            if result == .ready { savedZone = zone }
+            if result == .ready || (result == .failed && zone == savedZone) { refresh += 1 }
             if account == .ready && result == .failed { return }
             account = result
         }
