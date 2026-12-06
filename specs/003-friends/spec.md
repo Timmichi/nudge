@@ -49,9 +49,12 @@ birthday fix is a correction, not a change in the relationship, so it isn't logg
 
 Neither history table is ever edited; rows go only with the friend or the account. Every table has `created_at` and
 `updated_at`, set by the database, history tables included: one rule, no exceptions (founder: "there should always be
-a created-at whenever something is created"). A test fails if a model in `schema.prisma` lacks either.
+a created-at whenever something is created"). A `set_updated_at` trigger moves `updated_at` (the API writes plain SQL, so
+Prisma can't). Ids default to `gen_random_uuid()`: `uuidv7()` needs Postgres 18 and staging runs 17.12. A test on the
+migrated database fails if a table lacks either column or the trigger, or a foreign key column leads no index.
 
-**Indexes:** `friends (user_id)`, and `(friend_id, at)` on both history tables. Every query starts from "my friends"
+**Indexes:** `friends (user_id)`; on both history tables `(user_id)` and `(friend_id, at)`. Every foreign key column
+leads an index, so deleting an account or a friend never scans a table. Every query starts from "my friends"
 or "this friend's history"; inside one person's few hundred rows, any other filter is instant without one.
 
 ## The API
