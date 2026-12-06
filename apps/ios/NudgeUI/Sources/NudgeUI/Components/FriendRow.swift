@@ -99,8 +99,7 @@ public struct FriendRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // VoiceOver: "Noah, Rhythm 9 days overdue, 2 of 5 pips".
-        .accessibilityElement(children: .ignore)
+        // VoiceOver: "Noah" as the name, then "Rhythm 9 days overdue, 2 of 5 pips" as the value.
         .accessibilityLabel(name)
         .accessibilityValue("\(status), \(pips) of 5 pips")
     }
