@@ -3,8 +3,20 @@
 -- yours: user_id cascades from users, and each history row also cascades from its friend. Checks hold the limits
 -- even if a bug in the API skips its own validation. Foreign keys are inline because the tables are new.
 
+-- updated_at moves on every real change to a row. The API writes with plain SQL, so the database does it, not Prisma:
+-- one function, and a trigger on every table. "WHEN (OLD IS DISTINCT FROM NEW)" skips updates that change nothing,
+-- such as the app saving the same time zone each time it opens.
+CREATE FUNCTION "set_updated_at"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW."updated_at" = now();
+    RETURN NEW;
+END;
+$$;
+
 -- AlterTable: a constant-per-statement default, so existing rows are filled without rewriting the table.
 ALTER TABLE "users" ADD COLUMN "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+CREATE TRIGGER "users_set_updated_at" BEFORE UPDATE ON "users"
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
 
 -- CreateTable
 CREATE TABLE "friends" (
@@ -74,12 +86,26 @@ CREATE TABLE "friend_changes" (
     CONSTRAINT "friend_changes_kind" CHECK ("kind" IN ('rhythm'))
 );
 
--- Every query starts from "my friends" or "this friend's history" (specs/003-friends, "Indexes").
+-- Every query starts from "my friends" or "this friend's history" (specs/003-friends, "Indexes"), and every foreign
+-- key column leads an index, so deleting an account or a friend never scans a whole table.
 -- CreateIndex
 CREATE INDEX "friends_user_id_idx" ON "friends"("user_id");
+
+-- CreateIndex
+CREATE INDEX "pip_changes_user_id_idx" ON "pip_changes"("user_id");
 
 -- CreateIndex
 CREATE INDEX "pip_changes_friend_id_at_idx" ON "pip_changes"("friend_id", "at");
 
 -- CreateIndex
+CREATE INDEX "friend_changes_user_id_idx" ON "friend_changes"("user_id");
+
+-- CreateIndex
 CREATE INDEX "friend_changes_friend_id_at_idx" ON "friend_changes"("friend_id", "at");
+
+CREATE TRIGGER "friends_set_updated_at" BEFORE UPDATE ON "friends"
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
+CREATE TRIGGER "pip_changes_set_updated_at" BEFORE UPDATE ON "pip_changes"
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
+CREATE TRIGGER "friend_changes_set_updated_at" BEFORE UPDATE ON "friend_changes"
+    FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
