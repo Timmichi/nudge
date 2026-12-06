@@ -126,7 +126,15 @@ struct HomeView: View {
 
     /// Stops new sends, then waits for every one under way.
     func stopAndWait() async {
-        stopped = true
+        stop()
+        await waitForSends()
+    }
+
+    /// No new sends from now on, and answers still to come count for nothing.
+    func stop() { stopped = true }
+
+    /// Waits for every send under way.
+    func waitForSends() async {
         for task in inFlight { _ = await task.value }
     }
 }

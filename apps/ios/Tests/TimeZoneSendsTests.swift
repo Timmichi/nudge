@@ -12,17 +12,25 @@ import Testing
 
     // Break: starting DELETE without waiting for the PUT under way lets the PUT remake the account.
     @Test func aDeleteWaitsForTheSendUnderWay() async {
-        let server = SlowPutServer()
+        let server = SlowPutServer(gated: true)
         let api = APIClient.make(config: config, transport: server, accessToken: { realToken })
         let sends = TimeZoneSends()
-        async let sent = sends.send { await AccountSync.send(timeZone: "Europe/Paris", to: api) }
+        let send = sends.start { await AccountSync.send(timeZone: "Europe/Paris", to: api) }
         while await server.events.isEmpty { await Task.yield() }
 
-        await sends.stopAndWait()
-        #expect(await AccountDeletion.delete(using: api))
+        sends.stop()
+        let deleting = Task { @MainActor in
+            await sends.waitForSends()
+            return await AccountDeletion.delete(using: api)
+        }
+        // The PUT is held, so a correct delete can't start however long this is; one that didn't wait shows up here.
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(await !server.events.contains("DELETE started"))
+        await server.release()
 
+        #expect(await deleting.value == true)
         #expect(await server.events == ["PUT started", "PUT answered", "DELETE started"])
-        #expect(await sent == nil)
+        if let send { #expect(await sends.answer(of: send) == nil) }
     }
 
     // Break: sends overlapping lets a slow older zone reach the server after a newer one, which then keeps the old zone.
@@ -55,14 +63,15 @@ import Testing
 
     // Break: an old send's answer arriving during a delete would swap Settings (and its delete sheet) for another screen.
     @Test func aSendThatFinishesAfterADeleteStartedAnswersNothing() async {
-        let server = SlowPutServer()
+        let server = SlowPutServer(gated: true)
         let api = APIClient.make(config: config, transport: server, accessToken: { realToken })
         let sends = TimeZoneSends()
-        async let sent = sends.send { await AccountSync.send(timeZone: "Europe/Paris", to: api) }
+        let send = sends.start { await AccountSync.send(timeZone: "Europe/Paris", to: api) }
         while await server.events.isEmpty { await Task.yield() }
 
-        await sends.stopAndWait()
-        #expect(await sent == nil)
+        sends.stop()
+        await server.release()
+        if let send { #expect(await sends.answer(of: send) == nil) }
     }
 
     // Break: a send after the delete started (the app coming to the front, say) would make the account again.
@@ -86,7 +95,22 @@ private actor SlowPutServer: ClientTransport {
     private let putDelays: [Duration]
     private var puts = 0
 
-    init(putDelays: [Duration] = [.milliseconds(200)]) { self.putDelays = putDelays }
+    /// Gated: each PUT waits for `release()` instead of a delay, so a test decides when it's answered.
+    private let gated: Bool
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private var released = false
+
+    init(putDelays: [Duration] = [.milliseconds(200)], gated: Bool = false) {
+        self.putDelays = putDelays
+        self.gated = gated
+    }
+
+    /// Answers the held PUTs, and every later one.
+    func release() {
+        released = true
+        for continuation in held { continuation.resume() }
+        held = []
+    }
 
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
@@ -100,9 +124,13 @@ private actor SlowPutServer: ClientTransport {
             {
                 zones.append(sent)
             }
-            let delay = putDelays[min(puts, putDelays.count - 1)]
-            puts += 1
-            try await Task.sleep(for: delay)
+            if gated {
+                if !released { await withCheckedContinuation { held.append($0) } }
+            } else {
+                let delay = putDelays[min(puts, putDelays.count - 1)]
+                puts += 1
+                try await Task.sleep(for: delay)
+            }
             events.append("PUT answered")
             response = HTTPResponse(status: .ok)
             response.headerFields[.contentType] = "application/json"
