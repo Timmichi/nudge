@@ -42,7 +42,7 @@ Columns: `id`, `user_id`, `friend_id` (cascade), `from_pips` (empty for a new fr
 differ: a pip change settled in a later check-in counts on the day things happened.
 
 **`friend_changes`**: append-only history of what you changed by hand, so an edit never erases the story. Columns:
-`id`, `user_id`, `friend_id` (cascade), `kind` (`rhythm`, `break_started`, `break_ended`; `tag_added` and `tag_removed` come with tags),
+`id`, `user_id`, `friend_id` (cascade), `kind` (`rhythm`, `break_started`, `break_moved`, `break_ended`; `tag_added` and `tag_removed` come with tags),
 `from_value` and `to_value` (text, empty for None), `at` (when it counted) and `created_at`. Written in the same
 transaction as the change. A name or
 birthday fix is a correction, not a change in the relationship, so it isn't logged.
@@ -69,17 +69,18 @@ for every route).
 | `GET /friends/:id` | | 200 the friend, or 404. |
 | `PATCH /friends/:id` | any of `name`, `rhythm: { days? }`, `birthday`, `removeBirthday: true` | 200 the friend. Only the fields sent change. |
 | `PUT /friends/:id/break` | `{ until? }` | 200 the friend, on a break. See "Taking a break". |
-| `DELETE /friends/:id/break` | | 200 the friend, back from a break today. |
+| `DELETE /friends/:id/break` | | 200 the friend, back from a break today; not on a break, nothing changes. |
 | `DELETE /friends/:id` | | 204, and everything of theirs goes with them. See question H. |
 
 A friend reads: `{ id, name, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
 until } | null, status }`, one shared `Friend` schema in `openapi.json`. Requests never use null, because the generated
 Swift client can't send it (a nil field is left out): a field left out means "no change" (PATCH) or "none" (POST:
 no rhythm, no birthday, no year); clearing is said with a value, `rhythm: {}` for rhythm None and `removeBirthday:
-true`.
+true`. A `birthday` sent in PATCH replaces the whole birthday, so `{ month, day }` with no year clears the year.
 `status` is the row's one line in the spec's on-screen words ("Rhythm 3 days overdue", "Rhythm due today", "Rhythm due
 tonight" from 6 pm, "Rhythm due Fri", "Rhythm due Dec 16", "Caught up Dec 3", "No rhythm"), worked out on the server in
-your time zone. A rhythm counts from the last catch-up, or from the day you added them until the first one. Groups, as
+your time zone. A rhythm counts from the last catch-up (or the day you added them, before the first one), or from the
+end of a break if that's later. "Caught up" and the Everyone else order always use the last catch-up itself. Groups, as
 in nudge-rebuild-spec F2: Needs you (overdue, longest first, then due today), This week (due in the next 7 days,
 soonest first), Everyone else (longest since caught up first); ties go by name. Every route needs your account (PUT
 /v1/me), for your time zone: without it, 404.
@@ -103,8 +104,10 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - **One action**, "Take a break", in the friend's ⋯ menu. It replaces F5's "Pause nudges for that friend", so there is
   one pause, not two. Everything about the friend (rhythm, birthday, history) is kept.
 - **While on a break:** no nudges and no rhythm nudges (F5); the rhythm clock stops, so the friend is never overdue;
-  pips are frozen (F7); birthday nudges are off (F5b). Promises already made with them stay, because you made them:
-  the break sheet lists them, and each can be called off from there (F4).
+  pips are frozen, so the break itself never costs a pip (no rhythm or overdue losses, F7); birthday nudges are off
+  (F5b). Promises already made with them stay, because you made them: the break sheet lists them, and each can be
+  called off from there (F4). One you keep counts as usual, and one you break still costs its pip, as F7 says for any
+  broken promise (to confirm when F7 is built).
 - **Length:** 2 weeks, a month, 3 months, or "Until I'm ready". When it ends, the friend comes back quietly and the
   rhythm counts again from that day, so they're not overdue the moment it ends.
 - **Friends list:** a fourth group, `taking_a_break`, last; the app shows it folded ("Taking a break (2)"), closed by
@@ -112,13 +115,15 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - **Private:** in v1.1 a linked friend never sees it.
 - **Schema:** `friends.break_started_on` and `friends.break_until` (local dates, or empty). `break_until` is the day
   they're back; empty with `break_started_on` set is "Until I'm ready". A friend is on a break from `break_started_on`
-  until the day before `break_until`; after that the dates stay, so the rhythm counts from `break_until`.
+  until the day before `break_until`; after that the dates stay, so the rhythm counts from the later of
+  `break_until` and the last catch-up.
 - **API:** `PUT /friends/:id/break` with `{ until }` starts a break (`until` a day after today, left out for "Until I'm
-  ready"; the app works out 2 weeks, a month or 3 months); `DELETE /friends/:id/break` ends it today. Its own
+  ready"; the app works out 2 weeks, a month or 3 months); `DELETE /friends/:id/break` ends it today (not on a
+  break, including a retry after it ended: nothing changes). Its own
   resource, so `PATCH` stays the friend's own fields. Starting writes a `friend_changes`
   row `break_started` (to the end day, or empty); ending by hand writes `break_ended`. A break that runs to its day
-  ends by itself, and the history reads its end from the `break_started` row. Changing the end of a break that's
-  already on keeps its start and writes nothing.
+  ends by itself, and the history reads its end from the latest `break_started` or `break_moved` row. Changing the
+  end of a break that's already on keeps its start and writes `break_moved` (from the old end to the new).
 - Separate from Q37 (pausing the whole app), which stays open.
 
 ## Answered (2026-12-06, all as recommended)
