@@ -38,7 +38,9 @@ enum AccountDeletion {
                 log.error("DELETE /v1/me answered \(statusCode, privacy: .public)")
             }
         } catch {
-            log.error("DELETE /v1/me failed: \(String(describing: error), privacy: .public)")
+            // Only the error's type: its full description includes the request, and so Apple's one-time code
+            // (from CodeRabbit).
+            log.error("DELETE /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
         }
         return .failed
     }

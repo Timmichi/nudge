@@ -188,7 +188,8 @@ enum AccountSync {
             // The page went away (signed out, say) while the call ran: nothing failed, nothing to log.
             return .failed
         } catch {
-            log.error("PUT /v1/me failed: \(String(describing: error), privacy: .public)")
+            // Only the error's type: its full description includes the request, and so the time zone.
+            log.error("PUT /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
             return .failed
         }
     }
