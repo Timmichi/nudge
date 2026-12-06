@@ -80,9 +80,21 @@ import Testing
         let api = APIClient.make(config: config, transport: server, accessToken: { realToken })
         let sends = TimeZoneSends()
         sends.stop()
-        sends.resume()
+        #expect(sends.resume())
 
         #expect(await sends.send { await AccountSync.send(timeZone: "Europe/Paris", to: api) } == .ready)
+    }
+
+    // Break: resuming after a DELETE that may have removed rows would let the next PUT make the account again.
+    @Test func noResumingOnceADeleteMayHaveRemovedRows() async {
+        let server = SlowPutServer()
+        let api = APIClient.make(config: config, transport: server, accessToken: { realToken })
+        let sends = TimeZoneSends()
+        sends.seal()
+
+        #expect(sends.resume() == false)
+        #expect(await sends.send { await AccountSync.send(timeZone: "Europe/Paris", to: api) } == nil)
+        #expect(await server.events.isEmpty)
     }
 
     // Break: a send after the delete started (the app coming to the front, say) would make the account again.

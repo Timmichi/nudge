@@ -77,8 +77,9 @@ struct HomeView: View {
     }
 
     /// Pauses time-zone sends (their answers can't change the screen while Apple's sheet is open), confirms with Apple,
-    /// then waits for any send under way and deletes. If you close Apple's sheet, or Apple or the server says no
-    /// before anything is deleted, sends carry on as before.
+    /// then waits for any send under way and deletes. If nothing was deleted (Apple's sheet closed, Apple failed, or
+    /// the server said no to the code), sends resume and the current zone goes again at once, in case it changed
+    /// meanwhile. After any other answer they stay stopped for good: rows may be gone, and a send would remake them.
     private func deleteAccount() async -> AccountDeletion.Outcome? {
         sends.stop()
         var code: String?
@@ -86,18 +87,25 @@ struct HomeView: View {
             switch await AppleConfirmation.ask() {
             case .code(let confirmed): code = confirmed
             case .cancelled:
-                sends.resume()
+                resumeSends()
                 return nil
             case .failed:
-                sends.resume()
+                resumeSends()
                 return .appleRefused
             }
         }
         await sends.waitForSends()
         let outcome = await AccountDeletion.delete(using: api, appleCode: code)
-        // Nothing was deleted on these, so the account still needs its time zone kept up to date.
-        if outcome == .appleRefused || outcome == .notYou { sends.resume() }
+        if outcome == .appleRefused || outcome == .notYou {
+            resumeSends()
+        } else {
+            sends.seal()
+        }
         return outcome
+    }
+
+    private func resumeSends() {
+        if sends.resume() { attempt += 1 }
     }
 
     private var message: String {
@@ -116,6 +124,7 @@ struct HomeView: View {
     /// sent last; and a delete waits for all of them (from CodeRabbit on #85 and #87).
     private var inFlight: [Task<AccountSync.Result, Never>] = []
     private var stopped = false
+    private var sealed = false
 
     /// Queues one send behind any still under way, or nothing (`nil`) once stopped.
     func start(_ work: @escaping @Sendable () async -> AccountSync.Result) -> Task<AccountSync.Result, Never>? {
@@ -156,8 +165,19 @@ struct HomeView: View {
     /// No new sends from now on, and answers still to come count for nothing.
     func stop() { stopped = true }
 
-    /// Sends again, after a delete that didn't happen (Apple's sheet closed, or nothing was deleted).
-    func resume() { stopped = false }
+    /// Sends again after a pause where nothing was deleted (Apple's sheet closed, or the server said no first). False,
+    /// and still stopped, once a delete may have removed your data: a send then would make the account again.
+    func resume() -> Bool {
+        guard !sealed else { return false }
+        stopped = false
+        return true
+    }
+
+    /// Stops sends for good: a DELETE went out and may have removed your data, even if it then failed.
+    func seal() {
+        stopped = true
+        sealed = true
+    }
 
     /// Waits for every send under way.
     func waitForSends() async {
