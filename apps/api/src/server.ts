@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
+import { secureSupabaseUrl } from "./modules/auth/supabase-url.js";
 import { testSignInAllowed } from "./modules/auth/verify.js";
 import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
@@ -19,7 +20,10 @@ function required(name: string, example: string): string {
   return value;
 }
 
-const supabaseUrl = required("SUPABASE_URL", "It is the Supabase project's URL, e.g. https://abcd.supabase.co.");
+// HTTPS only: the secret key and the sign-in keys travel there.
+const supabaseUrl = secureSupabaseUrl(
+  required("SUPABASE_URL", "It is the Supabase project's URL, e.g. https://abcd.supabase.co."),
+);
 const databaseUrl = required("DATABASE_URL", "It is the Postgres connection string Railway provides.");
 const port = Number(process.env.PORT ?? 3000);
 // Optional, so a server without it still starts; deleting an account then answers 503 (logged) until it's set.
