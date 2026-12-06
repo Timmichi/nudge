@@ -85,9 +85,9 @@ public struct BubbleView: View {
             .minimumScaleFactor(0.8)
             .padding(inset)
             .frame(width: diameter, height: diameter, alignment: .leading)
-            .nudgeGlass(.bubble, in: Circle())
-            .overlay {
-                // Obsidian: a promise glows berry from the bottom; berry is the only colour on Today in dark.
+            .background {
+                // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today
+                // in dark.
                 if bubble.kind == .promise && scheme == .dark {
                     Circle().fill(
                         LinearGradient(
@@ -96,6 +96,7 @@ public struct BubbleView: View {
                     .allowsHitTesting(false)
                 }
             }
+            .nudgeGlass(.bubble, in: Circle())
 
             Stamp(kind: bubble.kind, tint: tint).offset(x: diameter * 0.76, y: -6)
             Face(image: bubble.face).offset(x: diameter * 0.7, y: diameter * 0.72)

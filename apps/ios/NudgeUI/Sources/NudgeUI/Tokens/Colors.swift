@@ -25,7 +25,7 @@ public enum NudgeColor {
     public static let maroonFill = Color(light: 0xB3264F, dark: 0xD63A68)
     /// Nudges: their stamps and labels. Obsidian has no blue: nudges are a soft grey there and only promises get colour.
     public static let blue = Color(light: 0x3D6FC4, dark: 0xAEB6C8)
-    /// Words in nudge blue on glass (a little darker, to stay readable).
+    /// Words in nudge blue on glass (a little darker, to stay readable). In dark, the same soft grey as `blue`.
     public static let blueText = Color(light: 0x2F5FB3, dark: 0xAEB6C8)
     /// Done and kept.
     public static let sage = Color(light: 0x5E9A72, dark: 0x5CC98A)
