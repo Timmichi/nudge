@@ -1,22 +1,179 @@
-import type { FastifyInstance } from "fastify";
-import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
+import { hasZodFastifySchemaValidationErrors, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
+import { canonicalTimeZone } from "./time-zone.js";
+import type { AppleSignIn } from "./apple.js";
+import type { AppleIdOf, DeleteSignIn } from "./supabase-admin.js";
+import type { UserStore } from "./users.js";
 
-export const Me = z.object({ id: z.string() });
+export const Me = z.object({ id: z.string(), timeZone: z.string() });
+const NotFound = z.object({ error: z.literal("not_found") });
+// bad_time_zone: a name that isn't a real time zone; bad_request: a body that isn't { timeZone: "…" } at all.
+const BadRequest = z.object({ error: z.enum(["bad_time_zone", "bad_request"]) });
+const SaveMe = z.object({ timeZone: z.string().min(1).max(64) });
+const TryAgain = z.object({ error: z.literal("try_again") });
+// apple_code_needed: no code sent; apple_code_refused: Apple said no to it (expired or already used): confirm again.
+const DeleteRefused = z.object({ error: z.enum(["bad_request", "apple_code_needed", "apple_code_refused"]) });
+const NotYou = z.object({ error: z.literal("not_you") });
+// The one-time code from confirming with Apple on the phone. Optional in the schema so a missing one is our own 400.
+const DeleteMe = z.object({ appleAuthorizationCode: z.string().min(1).max(4096).optional() }).nullish();
 
-// GET /v1/me answers the signed-in user's id and nothing else (spec 001). User tables come in F1.
-export function meRoutes(app: FastifyInstance): void {
-  app.withTypeProvider<ZodTypeProvider>().get(
-    "/v1/me",
-    {
-      schema: {
-        operationId: "getMe",
-        summary: "Who is signed in",
-        security: [{ bearerAuth: [] }],
-        response: { 200: Me, 401: Unauthorized },
+// What deleting an account needs beyond our own rows. null when the server lacks SUPABASE_SECRET_KEY: then DELETE
+// refuses before touching anything, so no account is left half-deleted. apple is null without the Sign in with Apple
+// key: then deleting an Apple account refuses the same way.
+export interface AccountDeletion {
+  deleteSignIn: DeleteSignIn;
+  appleIdOf: AppleIdOf;
+  apple: AppleSignIn | null;
+  // Alerts us (Sentry) about a problem that doesn't fail the request: a revoke Apple refused.
+  report: (message: string, reason: string) => void;
+}
+
+// Your account (spec F1). PUT makes it the first time and updates your time zone after that; GET reads it;
+// DELETE removes it with everything of yours, your Supabase sign-in and Nudge's place in your Apple ID.
+export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+    // A body that fails its schema (missing, too long, not text) or isn't JSON at all is a 400 in the shape the routes
+    // declare, not Fastify's own error, which the declared 400 schema can't serialize (it became a 500). Anything
+    // else, a server error included, goes on to Fastify's usual handling.
+    app.setErrorHandler((error, _request, reply) => {
+      const status = (error as { statusCode?: unknown }).statusCode;
+      const clientError = typeof status === "number" && status >= 400 && status < 500;
+      if (hasZodFastifySchemaValidationErrors(error) || clientError) return reply.code(400).send({ error: "bad_request" });
+      throw error;
+    });
+
+    routes.get(
+      "/v1/me",
+      {
+        schema: {
+          operationId: "getMe",
+          summary: "Your account",
+          description: "404 until the first PUT /v1/me makes it.",
+          security: [{ bearerAuth: [] }],
+          response: { 200: Me, 401: Unauthorized, 404: NotFound },
+        },
       },
-    },
-    (request) => ({ id: request.userId }),
-  );
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        return account;
+      },
+    );
+
+    routes.put(
+      "/v1/me",
+      {
+        schema: {
+          operationId: "putMe",
+          summary: "Make your account, or update its time zone",
+          security: [{ bearerAuth: [] }],
+          body: SaveMe,
+          response: { 200: Me, 400: BadRequest, 401: Unauthorized },
+        },
+      },
+      async (request, reply) => {
+        const timeZone = canonicalTimeZone(request.body.timeZone);
+        if (timeZone === null) return reply.code(400).send({ error: "bad_time_zone" });
+        return users.saveTimeZone(request.userId, timeZone);
+      },
+    );
+
+    routes.delete(
+      "/v1/me",
+      {
+        schema: {
+          operationId: "deleteMe",
+          summary: "Delete your account and everything in it",
+          description:
+            "Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try " +
+            "again included, confirms with Apple first. 204 once your account and your sign-in are both gone; Nudge " +
+            "is also removed from your Apple ID if Apple's revoke call succeeds (a failure is logged, and Nudge can " +
+            "then stay listed there). 400 apple_code_refused: confirm with Apple again. 403 not_you: " +
+            "the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.",
+          security: [{ bearerAuth: [] }],
+          body: DeleteMe,
+          response: { 204: z.null(), 400: DeleteRefused, 401: Unauthorized, 403: NotYou, 503: TryAgain },
+        },
+      },
+      async (request, reply) => {
+        if (deletion === null) {
+          request.log.error("DELETE /v1/me refused: SUPABASE_SECRET_KEY is missing or not an sb_secret_ key");
+          return reply.code(503).send({ error: "try_again" });
+        }
+        const owner = await deletion.appleIdOf(request.userId);
+        if ("error" in owner) {
+          request.log.error({ reason: owner.error }, "DELETE /v1/me: couldn't read the sign-in from Supabase");
+          return reply.code(503).send({ error: "try_again" });
+        }
+
+        // Confirm with Apple, unless the sign-in is already gone (an earlier try got that far) or has no Apple account
+        // behind it (a test user, Mac only). The code must be from the same Apple account as the sign-in.
+        let appleRefreshToken: string | null = null;
+        const appleUserId = owner.found ? owner.appleUserId : null;
+        const code = request.body?.appleAuthorizationCode;
+        // The sign-in is already gone (an earlier try's 204 was lost), so there's no Apple ID to compare with. Confirming
+        // again still gave Apple a new grant: take it back out, then finish.
+        if (!owner.found && code !== undefined && deletion.apple !== null) {
+          const redeemed = await deletion.apple.redeem(code);
+          if (redeemed.ok) await revokeAtApple(deletion, redeemed.refreshToken, request.log);
+        }
+        if (appleUserId !== null) {
+          if (deletion.apple === null) {
+            request.log.error("DELETE /v1/me refused: the Sign in with Apple key (APPLE_*) is missing");
+            return reply.code(503).send({ error: "try_again" });
+          }
+          if (code === undefined) return reply.code(400).send({ error: "apple_code_needed" });
+          const redeemed = await deletion.apple.redeem(code);
+          if (!redeemed.ok && redeemed.reason === "refused") {
+            request.log.warn({ reason: redeemed.detail }, "DELETE /v1/me: Apple refused the code");
+            return reply.code(400).send({ error: "apple_code_refused" });
+          }
+          if (!redeemed.ok) {
+            request.log.error({ reason: redeemed.detail }, "DELETE /v1/me: couldn't reach Apple");
+            return reply.code(503).send({ error: "try_again" });
+          }
+          if (redeemed.appleUserId !== appleUserId) {
+            request.log.warn("DELETE /v1/me: the Apple code is from a different Apple account");
+            // Redeeming it put Nudge in that other Apple ID; take it back out.
+            await revokeAtApple(deletion, redeemed.refreshToken, request.log);
+            return reply.code(403).send({ error: "not_you" });
+          }
+          appleRefreshToken = redeemed.refreshToken;
+        }
+
+        // Your rows first: if the sign-in delete then fails, a retry with the same token finishes it.
+        await users.remove(request.userId);
+        // Then out of your Apple ID, before the sign-in goes: once Supabase has deleted it (even if its answer is
+        // lost), a retry can no longer tell which Apple ID it was. Your data is gone either way, so a failure here is
+        // logged, not answered.
+        if (appleRefreshToken !== null && deletion.apple !== null) {
+          await revokeAtApple(deletion, appleRefreshToken, request.log);
+        }
+        const result = await deletion.deleteSignIn(request.userId);
+        if (!result.deleted) {
+          request.log.error(
+            { reason: result.reason },
+            "DELETE /v1/me: the account rows are gone but Supabase didn't delete the sign-in",
+          );
+          return reply.code(503).send({ error: "try_again" });
+        }
+        // Again, in case the phone made the account again (PUT /v1/me on opening) while Supabase was deleting the sign-in.
+        await users.remove(request.userId);
+
+        return reply.code(204).send(null);
+      },
+    );
+  };
+}
+
+async function revokeAtApple(deletion: AccountDeletion, refreshToken: string, log: FastifyBaseLogger): Promise<void> {
+  if (deletion.apple === null) return;
+  const revoked = await deletion.apple.revoke(refreshToken);
+  if (revoked.revoked) return;
+  log.error({ reason: revoked.detail }, "DELETE /v1/me: Apple didn't revoke the sign-in");
+  // The person may still see Nudge in their Apple ID: worth an alert (spec F1 flow 4).
+  deletion.report("Apple didn't revoke a deleted account's Sign in with Apple", revoked.detail);
 }

@@ -1,12 +1,16 @@
 import { fileURLToPath } from "node:url";
 import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
+import { secureSupabaseUrl } from "./modules/auth/supabase-url.js";
 import { testSignInAllowed } from "./modules/auth/verify.js";
 import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
+import { appleKeyFrom, appleSignIn } from "./modules/me/apple.js";
+import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
+import { createUserStore } from "./modules/me/users.js";
 import { buildCommit } from "./release.js";
-import { flushSentry, initSentry } from "./sentry.js";
+import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
 // First, so Sentry's Fastify integration hooks into the app created below.
 const sentry = initSentry(process.env);
@@ -17,9 +21,15 @@ function required(name: string, example: string): string {
   return value;
 }
 
-const supabaseUrl = required("SUPABASE_URL", "It is the Supabase project's URL, e.g. https://abcd.supabase.co.");
+// HTTPS only: the secret key and the sign-in keys travel there.
+const supabaseUrl = secureSupabaseUrl(
+  required("SUPABASE_URL", "It is the Supabase project's URL, e.g. https://abcd.supabase.co."),
+);
 const databaseUrl = required("DATABASE_URL", "It is the Postgres connection string Railway provides.");
 const port = Number(process.env.PORT ?? 3000);
+// Optional, so a server without them still starts; deleting an account then answers 503 (logged) until they're set.
+const supabaseSecretKey = usableSecretKey(process.env.SUPABASE_SECRET_KEY);
+const appleKey = appleKeyFrom(process.env);
 
 const pool = createDatabasePool(databaseUrl);
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
@@ -34,6 +44,16 @@ const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
+    users: createUserStore(pool),
+    deletion:
+      supabaseSecretKey === null
+        ? null
+        : {
+            deleteSignIn: supabaseSignInDeleter(supabaseUrl, supabaseSecretKey),
+            appleIdOf: supabaseAppleIdOf(supabaseUrl, supabaseSecretKey),
+            apple: appleKey === null ? null : appleSignIn(appleKey),
+            report: reportProblem,
+          },
     commit: buildCommit(process.env),
     stagedErrorRoute: stagedErrorRouteAllowed(process.env),
     ready: async () => {
@@ -68,6 +88,9 @@ if (sentry.on) {
   app.log.info({ environment: sentry.environment, release: sentry.release }, "Sentry is on");
 } else {
   app.log.warn(`Sentry is off: ${sentry.reason}. Errors are only logged here.`);
+}
+if (supabaseSecretKey === null) {
+  app.log.warn("SUPABASE_SECRET_KEY is missing or not an sb_secret_ key: deleting an account answers 503 until it's set.");
 }
 if (allowTestUsers) {
   app.log.warn("Test users are allowed (ALLOW_TEST_SIGN_IN=true, APP_ENV=local). This must only happen on a Mac.");

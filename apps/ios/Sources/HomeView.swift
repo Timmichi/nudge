@@ -2,8 +2,9 @@ import OpenAPIRuntime
 import SwiftUI
 import os
 
-/// The empty page after sign-in. It asks our API who you are (GET /v1/me) and shows the id it answers,
-/// which proves the whole chain works: the app's session token, our API, and its check with Supabase.
+/// The empty page after sign-in. It makes or updates your account with this phone's time zone (PUT /v1/me) and
+/// shows the id it answers, which proves the whole chain works: the app's session token, our API, its check with
+/// Supabase, and the database. F1 task 8 replaces this page with the empty Today.
 /// System styling only: NudgeUI comes with the first feature that draws a screen.
 struct HomeView: View {
     let api: Client
@@ -44,7 +45,7 @@ struct HomeView: View {
     }
 }
 
-/// What GET /v1/me answered, in the three ways the page shows it.
+/// What PUT /v1/me answered, in the three ways the page shows it.
 enum MeResult: Equatable {
     case id(String)
     case unauthorized
@@ -54,28 +55,31 @@ enum MeResult: Equatable {
 
     static func load(from api: Client) async -> MeResult {
         do {
-            switch try await api.getMe() {
+            switch try await api.putMe(body: .json(.init(timeZone: TimeZone.current.identifier))) {
             case .ok(let ok):
                 do {
                     return .id(try ok.body.json.id)
                 } catch {
                     log.error(
-                        "GET /v1/me answered 200 but its body couldn't be read: \(String(describing: error), privacy: .public)"
+                        "PUT /v1/me answered 200 but its body couldn't be read: \(String(describing: error), privacy: .public)"
                     )
                     return .failed
                 }
             case .unauthorized:
-                log.error("GET /v1/me answered 401")
+                log.error("PUT /v1/me answered 401")
                 return .unauthorized
+            case .badRequest:
+                log.error("PUT /v1/me refused this phone's time zone: \(TimeZone.current.identifier, privacy: .public)")
+                return .failed
             case .undocumented(let statusCode, _):
-                log.error("GET /v1/me answered \(statusCode, privacy: .public)")
+                log.error("PUT /v1/me answered \(statusCode, privacy: .public)")
                 return .failed
             }
         } catch let error where isCancellation(error) {
             // The page went away (signed out, say) while the call ran: nothing failed, nothing to log.
             return .failed
         } catch {
-            log.error("GET /v1/me failed: \(String(describing: error), privacy: .public)")
+            log.error("PUT /v1/me failed: \(String(describing: error), privacy: .public)")
             return .failed
         }
     }
