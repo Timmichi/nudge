@@ -63,9 +63,12 @@ for every route).
 | `DELETE /friends/:id` | | 204, and everything of theirs goes with them. See question H. |
 
 A friend reads: `{ id, name, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, status }`.
-`status` is the row's one line ("Overdue 3 days", "Due Thu", "Caught up Mon"), worked out on the server in your time
-zone. Groups: Needs you (overdue), This week (due within 7 days), Everyone else (later, or no rhythm); inside each,
-soonest due first, then by name.
+`status` is the row's one line in the spec's on-screen words ("Rhythm 3 days overdue", "Rhythm due today", "Rhythm due
+tonight" from 6 pm, "Rhythm due Fri", "Rhythm due Dec 16", "Caught up Dec 3", "No rhythm"), worked out on the server in
+your time zone. A rhythm counts from the last catch-up, or from the day you added them until the first one. Groups, as
+in nudge-rebuild-spec F2: Needs you (overdue, longest first, then due today), This week (due in the next 7 days,
+soonest first), Everyone else (longest since caught up first); ties go by name. Every route needs your account (PUT
+/v1/me), for your time zone: without it, 404.
 
 ## Friend history
 
@@ -103,3 +106,5 @@ done, promises kept, broken or called off (F4), note lines tagged to the friend 
 ## Later
 - Contact photo and handle; birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4); the
   friend history screen.
+- Pips in the list order (F7, when pips can first change): anyone at 1 or 2 pips joins Needs you, and Everyone else
+  puts fewest pips first.
