@@ -8,6 +8,11 @@ struct SettingsView: View {
     /// Confirms with Apple, then deletes the account; `nil` when you closed Apple's sheet, so nothing happened.
     let deleteAccount: () async -> AccountDeletion.Outcome?
     var showDeleteSheet = false
+    /// Staging and Debug builds only: fills Today with sample bubbles and says how it went.
+    var addSamples: (@MainActor () async -> String)?
+    @State private var samplesResult: String?
+    /// One fill at a time: further taps wait for the answer.
+    @State private var filling = false
     @State private var deleteSheetShown = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.dismiss) private var dismiss
@@ -31,6 +36,25 @@ struct SettingsView: View {
                         "Appearance", subtitle: "Dark is Obsidian. Changes right away.",
                         options: Appearance.allCases.map { ($0, $0.label) }, selection: $appearance)
                 }
+                #if NUDGE_TEST_ERROR_BUTTON
+                    if let addSamples {
+                        SettingsGroup("Staging") {
+                            SettingsRow(
+                                "Fill Today with samples",
+                                subtitle: samplesResult
+                                    ?? "Seven bubbles for your first friends. Never in the real app."
+                            ) {
+                                guard !filling else { return }
+                                filling = true
+                                samplesResult = "Filling…"
+                                Task {
+                                    samplesResult = await addSamples()
+                                    filling = false
+                                }
+                            }
+                        }
+                    }
+                #endif
                 SettingsGroup {
                     SettingsRow("Sign out", style: .signOut) { Task { await signOut() } }
                     SettingsRow("Delete account", subtitle: "Everything goes. Asks you first.", style: .danger) {

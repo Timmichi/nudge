@@ -60,8 +60,10 @@ struct HomeView: View {
                                 })
                         }
                     }
+                    // Back from Settings (samples may have been added there): load Today again.
+                    .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     .navigationDestination(isPresented: $settingsShown) {
-                        SettingsView(signOut: signOut, deleteAccount: deleteAccount)
+                        SettingsView(signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples)
                     }
                 }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
@@ -153,6 +155,20 @@ struct HomeView: View {
         } set: {
             if $0 == .today || $0 == .friends { tab = $0 }
         }
+    }
+
+    /// Staging and Debug builds only (specs/004-today, decision G); nil in Production, so Settings has no such row.
+    /// Today loads again when a fill finishes, even if you've already gone back to it.
+    private var addSamples: (@MainActor () async -> String)? {
+        #if NUDGE_TEST_ERROR_BUTTON
+            { [api, refresh = $refresh] in
+                let message = await TodaySamples.add(using: api)
+                refresh.wrappedValue += 1
+                return message
+            }
+        #else
+            nil
+        #endif
     }
 
     private func resumeSends() {
