@@ -47,6 +47,31 @@ extension Components {
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
             internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
+            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/since`.
+                internal var since: Swift.String
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/until`.
+                internal var until: Swift.String?
+                /// Creates a new `onBreakPayload`.
+                ///
+                /// - Parameters:
+                ///   - since:
+                ///   - until:
+                internal init(
+                    since: Swift.String,
+                    until: Swift.String? = nil
+                ) {
+                    self.since = since
+                    self.until = until
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case since
+                    case until
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
+            internal var onBreak: Components.Schemas.FriendInput.onBreakPayload?
             /// - Remark: Generated from `#/components/schemas/FriendInput/status`.
             internal var status: Swift.String
             /// Creates a new `FriendInput`.
@@ -58,6 +83,7 @@ extension Components {
             ///   - birthday:
             ///   - pips:
             ///   - lastCaughtUpOn:
+            ///   - onBreak:
             ///   - status:
             internal init(
                 id: Swift.String,
@@ -66,6 +92,7 @@ extension Components {
                 birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
+                onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
                 status: Swift.String
             ) {
                 self.id = id
@@ -74,6 +101,7 @@ extension Components {
                 self.birthday = birthday
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
+                self.onBreak = onBreak
                 self.status = status
             }
             internal enum CodingKeys: String, CodingKey {
@@ -83,6 +111,7 @@ extension Components {
                 case birthday
                 case pips
                 case lastCaughtUpOn
+                case onBreak
                 case status
             }
         }
@@ -149,6 +178,46 @@ extension Components {
             internal var pips: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
             internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
+            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/since`.
+                internal var since: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/until`.
+                internal var until: Swift.String?
+                /// Creates a new `onBreakPayload`.
+                ///
+                /// - Parameters:
+                ///   - since:
+                ///   - until:
+                internal init(
+                    since: Swift.String,
+                    until: Swift.String? = nil
+                ) {
+                    self.since = since
+                    self.until = until
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case since
+                    case until
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.since = try container.decode(
+                        Swift.String.self,
+                        forKey: .since
+                    )
+                    self.until = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .until
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "since",
+                        "until"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
+            internal var onBreak: Components.Schemas.Friend.onBreakPayload?
             /// - Remark: Generated from `#/components/schemas/Friend/status`.
             internal var status: Swift.String
             /// Creates a new `Friend`.
@@ -160,6 +229,7 @@ extension Components {
             ///   - birthday:
             ///   - pips:
             ///   - lastCaughtUpOn:
+            ///   - onBreak:
             ///   - status:
             internal init(
                 id: Swift.String,
@@ -168,6 +238,7 @@ extension Components {
                 birthday: Components.Schemas.Friend.birthdayPayload? = nil,
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
+                onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
                 status: Swift.String
             ) {
                 self.id = id
@@ -176,6 +247,7 @@ extension Components {
                 self.birthday = birthday
                 self.pips = pips
                 self.lastCaughtUpOn = lastCaughtUpOn
+                self.onBreak = onBreak
                 self.status = status
             }
             internal enum CodingKeys: String, CodingKey {
@@ -185,6 +257,7 @@ extension Components {
                 case birthday
                 case pips
                 case lastCaughtUpOn
+                case onBreak
                 case status
             }
             internal init(from decoder: any Swift.Decoder) throws {
@@ -213,6 +286,10 @@ extension Components {
                     Swift.String.self,
                     forKey: .lastCaughtUpOn
                 )
+                self.onBreak = try container.decodeIfPresent(
+                    Components.Schemas.Friend.onBreakPayload.self,
+                    forKey: .onBreak
+                )
                 self.status = try container.decode(
                     Swift.String.self,
                     forKey: .status
@@ -224,6 +301,7 @@ extension Components {
                     "birthday",
                     "pips",
                     "lastCaughtUpOn",
+                    "onBreak",
                     "status"
                 ])
             }

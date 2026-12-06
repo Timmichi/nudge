@@ -42,6 +42,7 @@ describe("adding a friend", () => {
       birthday: null,
       pips: 3,
       lastCaughtUpOn: null,
+      onBreak: null,
       status: "No rhythm",
     });
     expect((await get(a.authorization, sam.id)).json()).toEqual(sam);

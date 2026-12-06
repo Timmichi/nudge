@@ -39,6 +39,10 @@ model Friend {
   birthdayDay    Int?           @map("birthday_day")
   // Optional, only to say how old they turn.
   birthdayYear   Int?           @map("birthday_year")
+  // The latest break (specs/003-friends, "Taking a break"), as local dates. breakUntil is the day they're back; empty
+  // with breakStartedOn set is "Until I'm ready". Kept after the break: the rhythm counts again from breakUntil.
+  breakStartedOn DateTime?      @map("break_started_on") @db.Date
+  breakUntil     DateTime?      @map("break_until") @db.Date
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)

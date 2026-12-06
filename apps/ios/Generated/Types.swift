@@ -34,7 +34,7 @@ internal protocol APIProtocol: Sendable {
     func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
     /// Your friends, in "Who needs you" order
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. Ties go by name.
+    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -67,6 +67,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
     func deleteFriend(_ input: Operations.deleteFriend.Input) async throws -> Operations.deleteFriend.Output
+    /// Take a break from a friend
+    ///
+    /// No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for "Until I'm ready". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PUT /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/put(takeBreak)`.
+    func takeBreak(_ input: Operations.takeBreak.Input) async throws -> Operations.takeBreak.Output
+    /// End a break today
+    ///
+    /// The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
+    func endBreak(_ input: Operations.endBreak.Input) async throws -> Operations.endBreak.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -124,7 +138,7 @@ extension APIProtocol {
     }
     /// Your friends, in "Who needs you" order
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. Ties go by name.
+    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -189,6 +203,38 @@ extension APIProtocol {
         headers: Operations.deleteFriend.Input.Headers = .init()
     ) async throws -> Operations.deleteFriend.Output {
         try await deleteFriend(Operations.deleteFriend.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Take a break from a friend
+    ///
+    /// No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for "Until I'm ready". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PUT /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/put(takeBreak)`.
+    internal func takeBreak(
+        path: Operations.takeBreak.Input.Path,
+        headers: Operations.takeBreak.Input.Headers = .init(),
+        body: Operations.takeBreak.Input.Body
+    ) async throws -> Operations.takeBreak.Output {
+        try await takeBreak(Operations.takeBreak.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// End a break today
+    ///
+    /// The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
+    internal func endBreak(
+        path: Operations.endBreak.Input.Path,
+        headers: Operations.endBreak.Input.Headers = .init()
+    ) async throws -> Operations.endBreak.Output {
+        try await endBreak(Operations.endBreak.Input(
             path: path,
             headers: headers
         ))

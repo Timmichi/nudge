@@ -22,6 +22,10 @@ export interface Friend {
 // the first catch-up.
 export interface StoredFriend extends Friend {
   addedOn: string;
+  // The latest break (specs/003-friends, "Taking a break"): local dates, or null. breakUntil is the day they're back;
+  // null with breakStartedOn set is "Until I'm ready". Kept after the break, so the rhythm counts from breakUntil.
+  breakStartedOn: string | null;
+  breakUntil: string | null;
 }
 
 export interface NewFriend {
@@ -31,7 +35,12 @@ export interface NewFriend {
 }
 
 // A change to a friend: only the fields given change. birthday null removes it; rhythmDays null is rhythm None.
-export type FriendChanges = Partial<NewFriend>;
+// onBreak starts a break until that day (null: until you're ready), or ends one today when null.
+export type FriendChanges = Partial<NewFriend> & { onBreak?: { until: string | null } | null };
+
+// On a break today: started, and not yet at the day they're back.
+export const onBreakOn = (friend: { breakStartedOn: string | null; breakUntil: string | null }, today: string): boolean =>
+  friend.breakStartedOn !== null && (friend.breakUntil === null || today < friend.breakUntil);
 
 // Your friends (specs/003-friends). Every query is by your own user id as well as the friend's, so one account can
 // never reach another's friend: someone else's id simply isn't found. timeZone is your account's, for addedOn.
@@ -41,9 +50,10 @@ export interface FriendStore {
   add(userId: string, timeZone: string, friend: NewFriend): Promise<StoredFriend | null>;
   find(userId: string, timeZone: string, id: string): Promise<StoredFriend | null>;
   list(userId: string, timeZone: string): Promise<StoredFriend[]>;
-  // Changes a friend; a rhythm that really changes also writes a friend_changes row, in the same transaction, so the
-  // friend's history keeps it. null when they aren't your friend.
-  change(userId: string, timeZone: string, id: string, changes: FriendChanges): Promise<StoredFriend | null>;
+  // Changes a friend; a rhythm that really changes, and a break starting or ending, also write a friend_changes row, in
+  // the same transaction, so the friend's history keeps it. today is your local date. null when they aren't your
+  // friend.
+  change(userId: string, timeZone: string, today: string, id: string, changes: FriendChanges): Promise<StoredFriend | null>;
   // Deletes a friend and their whole history (hard delete, question H). false when they aren't your friend.
   remove(userId: string, id: string): Promise<boolean>;
 }
@@ -58,12 +68,15 @@ interface Row {
   pips: number;
   last_caught_up_on: string | null;
   added_on: string;
+  break_started_on: string | null;
+  break_until: string | null;
 }
 
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
 // your time zone.
 const columns = `id, name, rhythm_days, birthday_month, birthday_day, birthday_year, pips,
-  last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on`;
+  last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
+  break_started_on::text as break_started_on, break_until::text as break_until`;
 
 export function friendFrom(row: Row): StoredFriend {
   return {
@@ -78,6 +91,8 @@ export function friendFrom(row: Row): StoredFriend {
     pips: row.pips,
     lastCaughtUpOn: row.last_caught_up_on,
     addedOn: row.added_on,
+    breakStartedOn: row.break_started_on,
+    breakUntil: row.break_until,
   };
 }
 
@@ -127,14 +142,19 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1`, [userId, timeZone]);
       return result.rows.map(friendFrom);
     },
-    async change(userId, timeZone, id, changes) {
+    async change(userId, timeZone, today, id, changes) {
       if (!isFriendId(id)) return null;
       const client = await pool.connect();
       try {
         await client.query("begin");
         // Locked, so two changes at once each log the rhythm it really changed from.
-        const before = await client.query<{ rhythm_days: number | null }>(
-          "select rhythm_days from friends where user_id = $1 and id = $2 for update",
+        const before = await client.query<{
+          rhythm_days: number | null;
+          break_started_on: string | null;
+          break_until: string | null;
+        }>(
+          `select rhythm_days, break_started_on::text as break_started_on, break_until::text as break_until
+           from friends where user_id = $1 and id = $2 for update`,
           [userId, id],
         );
         const old = before.rows[0];
@@ -157,6 +177,20 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           set("birthday_day", changes.birthday?.day ?? null);
           set("birthday_year", changes.birthday?.year ?? null);
         }
+        const wasOnBreak = onBreakOn({ breakStartedOn: old.break_started_on, breakUntil: old.break_until }, today);
+        // A break starting or ending, for the history. Changing the end of a break that's already on writes nothing.
+        let breakChange: { kind: string; to: string | null } | null = null;
+        if (changes.onBreak !== undefined && changes.onBreak !== null) {
+          if (!wasOnBreak) {
+            set("break_started_on", today);
+            breakChange = { kind: "break_started", to: changes.onBreak.until };
+          }
+          set("break_until", changes.onBreak.until);
+        } else if (changes.onBreak === null && wasOnBreak) {
+          // Ends today: the rhythm counts again from today.
+          set("break_until", today);
+          breakChange = { kind: "break_ended", to: today };
+        }
         if (sets.length > 0) {
           await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
         }
@@ -165,6 +199,13 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
             `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
              values ($1, $2, 'rhythm', $3, $4)`,
             [userId, id, old.rhythm_days?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
+          );
+        }
+        if (breakChange !== null) {
+          await client.query(
+            `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
+             values ($1, $2, $3, null, $4)`,
+            [userId, id, breakChange.kind, breakChange.to],
           );
         }
         const after = await client.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [

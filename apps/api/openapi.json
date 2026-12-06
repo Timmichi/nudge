@@ -64,6 +64,23 @@
             "nullable": true,
             "type": "string"
           },
+          "onBreak": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "since": {
+                "type": "string"
+              },
+              "until": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "since",
+              "until"
+            ]
+          },
           "status": {
             "type": "string"
           }
@@ -75,6 +92,7 @@
           "birthday",
           "pips",
           "lastCaughtUpOn",
+          "onBreak",
           "status"
         ]
       },
@@ -130,6 +148,24 @@
             "nullable": true,
             "type": "string"
           },
+          "onBreak": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "since": {
+                "type": "string"
+              },
+              "until": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "since",
+              "until"
+            ],
+            "additionalProperties": false
+          },
           "status": {
             "type": "string"
           }
@@ -141,6 +177,7 @@
           "birthday",
           "pips",
           "lastCaughtUpOn",
+          "onBreak",
           "status"
         ],
         "additionalProperties": false
@@ -548,7 +585,7 @@
       "get": {
         "operationId": "listFriends",
         "summary": "Your friends, in \"Who needs you\" order",
-        "description": "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. Ties go by name.",
+        "description": "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.",
         "security": [
           {
             "bearerAuth": []
@@ -572,7 +609,8 @@
                             "enum": [
                               "needs_you",
                               "this_week",
-                              "everyone_else"
+                              "everyone_else",
+                              "taking_a_break"
                             ]
                           },
                           "friends": {
@@ -724,7 +762,8 @@
                       "type": "string",
                       "enum": [
                         "bad_request",
-                        "bad_birthday"
+                        "bad_birthday",
+                        "bad_break"
                       ]
                     }
                   },
@@ -958,7 +997,8 @@
                       "type": "string",
                       "enum": [
                         "bad_request",
-                        "bad_birthday"
+                        "bad_birthday",
+                        "bad_break"
                       ]
                     }
                   },
@@ -1038,6 +1078,201 @@
         "responses": {
           "204": {
             "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/break": {
+      "put": {
+        "operationId": "takeBreak",
+        "summary": "Take a break from a friend",
+        "description": "No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for \"Until I'm ready\". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "until": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Friend"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request",
+                        "bad_birthday",
+                        "bad_break"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "endBreak",
+        "summary": "End a break today",
+        "description": "The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 for an id that isn't one of your friends.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Friend"
+                }
+              }
+            }
           },
           "401": {
             "description": "Default Response",

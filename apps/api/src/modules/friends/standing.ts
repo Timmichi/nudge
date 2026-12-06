@@ -1,9 +1,12 @@
+import { onBreakOn } from "./friends.js";
+
 // Where a friend stands today: which "Who needs you" group they're in, and their row's one status line
 // (nudge-rebuild-spec F2 "Who needs you" order; on-screen words from section 3: "Rhythm due Fri", "Rhythm due
 // today", "Rhythm due tonight" from 6 pm, "Rhythm 9 days overdue"). Dates are local dates (YYYY-MM-DD) in your time zone.
 
-export type Group = "needs_you" | "this_week" | "everyone_else";
-export const groups: Group[] = ["needs_you", "this_week", "everyone_else"];
+export type Group = "needs_you" | "this_week" | "everyone_else" | "taking_a_break";
+// Taking a break is last; the app shows it folded.
+export const groups: Group[] = ["needs_you", "this_week", "everyone_else", "taking_a_break"];
 
 export interface Rhythm {
   name: string;
@@ -11,6 +14,9 @@ export interface Rhythm {
   lastCaughtUpOn: string | null;
   // The day you added them: a rhythm counts from there until the first catch-up.
   addedOn: string;
+  // The latest break, if any (see StoredFriend).
+  breakStartedOn: string | null;
+  breakUntil: string | null;
 }
 
 export interface Today {
@@ -45,8 +51,15 @@ export function todayIn(timeZone: string, now: Date): Today {
 }
 
 export function standingOf(friend: Rhythm, today: Today): Standing {
+  // On a break: never overdue, nothing due; ordered by name.
+  if (onBreakOn(friend, today.date)) {
+    const back = friend.breakUntil === null ? "" : ` until ${onDay(dayNumber(friend.breakUntil), { month: "short", day: "numeric" })}`;
+    return { group: "taking_a_break", status: `Taking a break${back}`, rank: 0 };
+  }
   const now = dayNumber(today.date);
-  const since = dayNumber(friend.lastCaughtUpOn ?? friend.addedOn);
+  // A rhythm counts from the last catch-up (or the day you added them), or from the day a break ended if later.
+  const counted = friend.lastCaughtUpOn ?? friend.addedOn;
+  const since = dayNumber(friend.breakUntil !== null && friend.breakUntil > counted ? friend.breakUntil : counted);
   if (friend.rhythmDays === null) {
     // Rhythm None: never overdue. Everyone else, longest since caught up first.
     const status =

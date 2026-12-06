@@ -71,6 +71,7 @@ describe("the Friends list", () => {
       ["needs_you", ["Ana", "Ben", "Cy"]],
       ["this_week", ["Dee"]],
       ["everyone_else", ["Eve", "Fay"]],
+      ["taking_a_break", []],
     ]);
     expect(body.groups[0]?.friends.map((f) => f.status)).toEqual([
       "Rhythm 9 days overdue",
@@ -97,6 +98,7 @@ describe("the Friends list", () => {
       ["needs_you", []],
       ["this_week", []],
       ["everyone_else", []],
+      ["taking_a_break", []],
     ]);
   });
 

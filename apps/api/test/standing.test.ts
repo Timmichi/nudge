@@ -4,12 +4,13 @@ import { standingOf, todayIn } from "../src/modules/friends/standing.js";
 // Where a friend stands, from nudge-rebuild-spec F2 ("Who needs you": Needs you is overdue or due today, This week is
 // due in the next 7 days) and the on-screen words in section 3. Sunday 6 December 2026 is "today" throughout.
 const sunday = { date: "2026-12-06", hour: 10 };
-const friend = (rhythmDays: number | null, lastCaughtUpOn: string | null, addedOn = "2026-10-01") => ({
-  name: "Sam",
-  rhythmDays,
-  lastCaughtUpOn,
-  addedOn,
-});
+const friend = (
+  rhythmDays: number | null,
+  lastCaughtUpOn: string | null,
+  addedOn = "2026-10-01",
+  breakStartedOn: string | null = null,
+  breakUntil: string | null = null,
+) => ({ name: "Sam", rhythmDays, lastCaughtUpOn, addedOn, breakStartedOn, breakUntil });
 
 describe("a friend's standing", () => {
   it.each([
@@ -40,6 +41,30 @@ describe("a friend's standing", () => {
     const rank = (sam: ReturnType<typeof friend>) => standingOf(sam, sunday).rank;
     expect(rank(friend(7, "2026-11-20"))).toBeLessThan(rank(friend(7, "2026-11-27")));
     expect(rank(friend(null, "2026-09-01"))).toBeLessThan(rank(friend(null, "2026-11-01")));
+  });
+});
+
+// Taking a break (specs/003-friends): never overdue while it lasts; afterwards the rhythm counts from the day it ended.
+describe("a friend on a break", () => {
+  it("is in the folded group, never overdue, with the day they're back", () => {
+    expect(standingOf(friend(7, "2026-10-01", "2026-10-01", "2026-12-01", "2027-01-05"), sunday)).toMatchObject({
+      group: "taking_a_break",
+      status: "Taking a break until Jan 5",
+    });
+    expect(standingOf(friend(7, null, "2026-10-01", "2026-12-01", null), sunday).status).toBe("Taking a break");
+  });
+
+  // Break: counting from the last catch-up, so a friend comes back from a break already overdue.
+  it("counts the rhythm again from the day the break ended", () => {
+    // Weekly, last caught up in October; the break ended Friday the 4th, so due Friday the 11th.
+    expect(standingOf(friend(7, "2026-10-01", "2026-10-01", "2026-11-01", "2026-12-04"), sunday)).toMatchObject({
+      group: "this_week",
+      status: "Rhythm due Fri",
+    });
+  });
+
+  it("is back on the day the break was until", () => {
+    expect(standingOf(friend(null, null, "2026-10-01", "2026-11-01", "2026-12-06"), sunday).group).toBe("everyone_else");
   });
 });
 
