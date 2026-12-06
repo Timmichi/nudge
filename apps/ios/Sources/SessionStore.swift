@@ -85,7 +85,7 @@ final class SessionStore {
             if event == .signedIn { defaults.set(true, forKey: Self.launchedBeforeKey) }
             if let session, session.user.isAnonymous, !keepsTestSessions {
                 // A test sign-in saved by an Xcode build of the same app (the Keychain is shared): this build's
-                // server refuses it and this build has no Sign out, so it would be stuck. Back to sign-in.
+                // server refuses it, so every call would fail. Back to sign-in.
                 await forgetTestSession()
                 continue
             }
@@ -222,16 +222,21 @@ final class SessionStore {
                 errorMessage = "Couldn't sign in. Try again."
             }
         }
-
-        /// Builds run from Xcode only: back to the sign-in screen (watch() sees the sign-out), for a real session
-        /// that the Mac's server can't be sent over http.
-        func signOut() async {
-            do {
-                // This device only: the SDK's default (.global) would also sign the account out on other phones.
-                try await auth.signOut(scope: .local)
-            } catch {
-                log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
-            }
-        }
     }
 #endif
+
+extension SessionStore {
+    /// A test user (Mac only) signs in anonymously and has no Apple ID, so deleting skips confirming with Apple.
+    var isTestUser: Bool { auth.currentSession?.user.isAnonymous ?? false }
+
+    /// Back to the sign-in screen, on this phone only (Settings, and after deleting the account). watch() sees the
+    /// sign-out. The SDK forgets the saved session before it tells Supabase, so this works offline too.
+    func signOut() async {
+        do {
+            // This device only: the SDK's default (.global) would also sign the account out on other phones.
+            try await auth.signOut(scope: .local)
+        } catch {
+            log.error("Sign-out failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+}

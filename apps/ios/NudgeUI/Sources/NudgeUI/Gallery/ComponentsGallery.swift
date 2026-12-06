@@ -3,6 +3,7 @@ import SwiftUI
 /// Every component in its states, for review and for the debug-build gallery (spec Q28).
 public struct ComponentsGallery: View {
     @State private var sheetShown: Bool
+    @State private var sampleChoice = 0
 
     /// - Parameter showSheet: open the sample sheet straight away (for screenshots).
     public init(showSheet: Bool = false) { _sheetShown = State(initialValue: showSheet) }
@@ -25,6 +26,21 @@ public struct ComponentsGallery: View {
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
                 NudgeButton("Saving", isLoading: true) {}
                 NudgeButton("Not available", kind: .main) {}.disabled(true)
+                NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
+                Text("Settings groups").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                SettingsGroup {
+                    SettingsRow("Your look", value: "3") {}
+                    SettingsRow("Celebration", value: "Jump") {}
+                }
+                SettingsGroup("Look") {
+                    SettingsChoiceRow(
+                        "Appearance", subtitle: "Dark is Obsidian. Changes right away.",
+                        options: [(0, "System"), (1, "Light"), (2, "Dark")], selection: $sampleChoice)
+                }
+                SettingsGroup {
+                    SettingsRow("Sign out", style: .signOut) {}
+                    SettingsRow("Delete account", subtitle: "Everything goes. Asks you first.", style: .danger) {}
+                }
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
             }

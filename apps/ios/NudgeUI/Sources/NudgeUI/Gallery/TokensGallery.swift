@@ -9,8 +9,14 @@ public struct TokensGallery: View {
         ("background", NudgeColor.background), ("backgroundDeep", NudgeColor.backgroundDeep),
         ("paper", NudgeColor.paper), ("ink", NudgeColor.ink),
         ("inkSoft", NudgeColor.inkSoft), ("quiet", NudgeColor.quiet), ("line", NudgeColor.line),
-        ("maroon", NudgeColor.maroon), ("blue", NudgeColor.blue), ("blueText", NudgeColor.blueText),
-        ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral),
+        ("maroon", NudgeColor.maroon), ("maroonFill", NudgeColor.maroonFill), ("blue", NudgeColor.blue),
+        ("blueText", NudgeColor.blueText),
+        ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral), ("night", NudgeColor.night),
+        ("nightDeep", NudgeColor.nightDeep), ("nightRim", NudgeColor.nightRim), ("nightCount", NudgeColor.nightCount),
+        ("settingsPage", NudgeColor.settingsPage), ("settingsCard", NudgeColor.settingsCard),
+        ("settingsCardEdge", NudgeColor.settingsCardEdge), ("settingsDivider", NudgeColor.settingsDivider),
+        ("choiceTrack", NudgeColor.choiceTrack), ("choiceThumb", NudgeColor.choiceThumb),
+        ("danger", NudgeColor.danger), ("dangerFill", NudgeColor.dangerFill),
     ]
 
     public var body: some View {
@@ -56,6 +62,9 @@ public struct TokensGallery: View {
                         Text("by Sat 28").font(NudgeFont.textStrong)
                         Text("Saturday morning. Bring the car.").font(NudgeFont.text)
                         Text("2 reminders today").font(NudgeFont.label)
+                        Text("Delete account").font(NudgeFont.settingsTitle)
+                        Text("Everything goes. Asks you first.").font(NudgeFont.settingsSubtitle)
+                        Text("8 PM · 6 PM").font(NudgeFont.settingsValue)
                         Text("Pick up Sam's jersey · Gym at 6 PM").font(NudgeFont.caption).foregroundStyle(
                             NudgeColor.inkSoft)
                         Text("Already showed up").font(NudgeFont.button)

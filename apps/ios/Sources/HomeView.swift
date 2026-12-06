@@ -1,76 +1,217 @@
+import Combine
+import NudgeUI
 import OpenAPIRuntime
+import Sentry
 import SwiftUI
 import os
 
-/// The empty page after sign-in. It makes or updates your account with this phone's time zone (PUT /v1/me) and
-/// shows the id it answers, which proves the whole chain works: the app's session token, our API, its check with
-/// Supabase, and the database. F1 task 8 replaces this page with the empty Today.
-/// System styling only: NudgeUI comes with the first feature that draws a screen.
+/// After sign-in: tells our API your phone's time zone (PUT /v1/me, which also makes your account the first time),
+/// then shows Today. Sent again each time the app comes to the front and when the time zone changes (spec F1,
+/// flows 1 and 2; plan.md "Time zone").
 struct HomeView: View {
     let api: Client
-    /// Xcode builds only: a real session can't be sent to the Mac's server over http (plan.md, iOS), so the refused
-    /// page offers a way back to the sign-in screen and its Test sign-in.
-    var signOut: (() async -> Void)?
-    @State private var me: MeResult?
-    /// Bumped by "Try again", which runs the request again.
+    /// A test user (Mac only) has no Apple ID, so deleting skips confirming with Apple.
+    let isTestUser: Bool
+    /// Back to the sign-in screen (Settings, a refused sign-in, and after deleting the account).
+    let signOut: () async -> Void
+    @State private var account: AccountSync.Result?
+    @State private var settingsShown = false
+    /// Time-zone sends, which stop for good once a delete starts.
+    @State private var sends = TimeZoneSends()
+    /// Bumped to send the time zone again.
     @State private var attempt = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text("Signed in")
-                .font(.title2.bold())
-            switch me {
+        Group {
+            switch account {
             case nil:
-                ProgressView()
-            case .id(let id):
-                Text(id)
-                    .font(.footnote.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("me-id")
-            case .unauthorized, .failed:
-                Text(me == .unauthorized ? "The server doesn't accept this sign-in." : "Couldn't reach the server.")
-                    .foregroundStyle(.secondary)
-                Button("Try again") {
-                    me = nil
-                    attempt += 1
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(NudgeColor.sky.ignoresSafeArea())
+            case .ready:
+                NavigationStack {
+                    EmptyTodayView(onSettings: { settingsShown = true })
+                        .navigationDestination(isPresented: $settingsShown) {
+                            SettingsView(signOut: signOut, deleteAccount: deleteAccount)
+                        }
                 }
-                if me == .unauthorized, let signOut {
-                    Button("Sign out") { Task { await signOut() } }
+            case .unauthorized, .failed, .timeZoneRefused:
+                VStack(spacing: NudgeSpace.m) {
+                    Text(message).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                        .multilineTextAlignment(.center)
+                    NudgeButton("Try again", kind: .outlined) {
+                        account = nil
+                        attempt += 1
+                    }
+                    if account == .unauthorized {
+                        NudgeButton("Sign out", kind: .quiet) { Task { await signOut() } }
+                    }
                 }
+                .padding(NudgeSpace.page)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(NudgeColor.sky.ignoresSafeArea())
             }
         }
-        .padding()
-        .task(id: attempt) { me = await MeResult.load(from: api) }
+        .task(id: attempt) {
+            let zone = TimeZone.current.identifier
+            guard let result = await sends.send({ [api] in await AccountSync.send(timeZone: zone, to: api) }) else {
+                return
+            }
+            // A newer send replaced this one (the app came to the front again): its answer is the one that counts.
+            guard !Task.isCancelled else { return }
+            // Once Today shows, a resend that couldn't get through (offline, say) leaves it showing; the next one
+            // tries again. Any other answer, a refused sign-in included, replaces it.
+            if account == .ready && result == .failed { return }
+            account = result
+        }
+        .onChange(of: scenePhase) { old, new in
+            if old != .active && new == .active { attempt += 1 }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
+        ) { _ in
+            // TimeZone.current is cached; drop the cache so the send reads the new zone.
+            NSTimeZone.resetSystemTimeZone()
+            attempt += 1
+        }
+    }
+
+    /// Pauses time-zone sends (their answers can't change the screen while Apple's sheet is open), confirms with Apple,
+    /// then waits for any send under way and deletes. If nothing was deleted (Apple's sheet closed, Apple failed, or
+    /// the server said no to the code), sends resume and the current zone goes again at once, in case it changed
+    /// meanwhile. After any other answer they stay stopped for good: rows may be gone, and a send would remake them.
+    private func deleteAccount() async -> AccountDeletion.Outcome? {
+        sends.stop()
+        var code: String?
+        if !isTestUser {
+            switch await AppleConfirmation.ask() {
+            case .code(let confirmed): code = confirmed
+            case .cancelled:
+                resumeSends()
+                return nil
+            case .failed:
+                resumeSends()
+                return .appleRefused
+            }
+        }
+        await sends.waitForSends()
+        let outcome = await AccountDeletion.delete(using: api, appleCode: code)
+        if outcome == .appleRefused || outcome == .notYou {
+            resumeSends()
+        } else {
+            sends.seal()
+        }
+        return outcome
+    }
+
+    private func resumeSends() {
+        if sends.resume() { attempt += 1 }
+    }
+
+    private var message: String {
+        switch account {
+        case .unauthorized: "Nudge doesn't accept this sign-in."
+        case .timeZoneRefused: "Nudge doesn't know your phone's time zone yet. We've been told; try again later."
+        default: "Couldn't reach Nudge."
+        }
     }
 }
 
-/// What PUT /v1/me answered, in the three ways the page shows it.
-enum MeResult: Equatable {
-    case id(String)
-    case unauthorized
-    case failed
+/// Keeps the time-zone sends and a delete apart. PUT /v1/me makes the account if it's missing, so once a delete starts
+/// no new send goes out, and one already under way finishes before DELETE /v1/me does (from CodeRabbit on #87).
+@MainActor final class TimeZoneSends {
+    /// Every send that hasn't finished: they go out one at a time, in order, so the zone the server keeps is the one
+    /// sent last; and a delete waits for all of them (from CodeRabbit on #85 and #87).
+    private var inFlight: [Task<AccountSync.Result, Never>] = []
+    private var stopped = false
+    private var sealed = false
+
+    /// Queues one send behind any still under way, or nothing (`nil`) once stopped.
+    func start(_ work: @escaping @Sendable () async -> AccountSync.Result) -> Task<AccountSync.Result, Never>? {
+        guard !stopped else { return nil }
+        let earlier = inFlight
+        let task = Task {
+            for send in earlier { _ = await send.value }
+            return await work()
+        }
+        inFlight.append(task)
+        return task
+    }
+
+    /// A send's answer. Cancelling the caller cancels the send. A send that finishes after a delete started answers
+    /// `nil`: its answer no longer counts, and mustn't replace the screen the delete is on.
+    func answer(of task: Task<AccountSync.Result, Never>) async -> AccountSync.Result? {
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        inFlight.removeAll { $0 == task }
+        return stopped ? nil : result
+    }
+
+    /// Starts one send and waits for its answer.
+    func send(_ work: @escaping @Sendable () async -> AccountSync.Result) async -> AccountSync.Result? {
+        guard let task = start(work) else { return nil }
+        return await answer(of: task)
+    }
+
+    /// Stops new sends, then waits for every one under way.
+    func stopAndWait() async {
+        stop()
+        await waitForSends()
+    }
+
+    /// No new sends from now on, and answers still to come count for nothing.
+    func stop() { stopped = true }
+
+    /// Sends again after a pause where nothing was deleted (Apple's sheet closed, or the server said no first). False,
+    /// and still stopped, once a delete may have removed your data: a send then would make the account again.
+    func resume() -> Bool {
+        guard !sealed else { return false }
+        stopped = false
+        return true
+    }
+
+    /// Stops sends for good: a DELETE went out and may have removed your data, even if it then failed.
+    func seal() {
+        stopped = true
+        sealed = true
+    }
+
+    /// Waits for every send under way.
+    func waitForSends() async {
+        for task in inFlight { _ = await task.value }
+    }
+}
+
+/// Sends the time zone with PUT /v1/me and says how it went.
+enum AccountSync {
+    enum Result: Equatable {
+        case ready
+        case unauthorized
+        /// The server doesn't know the phone's time zone name: our bug, reported to Sentry.
+        case timeZoneRefused
+        case failed
+    }
 
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
-    static func load(from api: Client) async -> MeResult {
+    static func send(timeZone: String, to api: Client) async -> Result {
         do {
-            switch try await api.putMe(body: .json(.init(timeZone: TimeZone.current.identifier))) {
-            case .ok(let ok):
-                do {
-                    return .id(try ok.body.json.id)
-                } catch {
-                    log.error(
-                        "PUT /v1/me answered 200 but its body couldn't be read: \(String(describing: error), privacy: .public)"
-                    )
-                    return .failed
-                }
+            switch try await api.putMe(body: .json(.init(timeZone: timeZone))) {
+            case .ok:
+                return .ready
             case .unauthorized:
                 log.error("PUT /v1/me answered 401")
                 return .unauthorized
-            case .badRequest:
-                log.error("PUT /v1/me refused this phone's time zone: \(TimeZone.current.identifier, privacy: .public)")
-                return .failed
+            case .badRequest(let response):
+                // The zone itself stays on the phone (a private log field): it hints at where you are.
+                log.error("PUT /v1/me answered 400 for the time zone \(timeZone, privacy: .private)")
+                guard (try? response.body.json.error) == .bad_time_zone else { return .failed }
+                // A name the server doesn't know: our bug, so it goes to Sentry, without the name.
+                SentrySDK.capture(message: "PUT /v1/me refused the phone's time zone")
+                return .timeZoneRefused
             case .undocumented(let statusCode, _):
                 log.error("PUT /v1/me answered \(statusCode, privacy: .public)")
                 return .failed
@@ -79,7 +220,8 @@ enum MeResult: Equatable {
             // The page went away (signed out, say) while the call ran: nothing failed, nothing to log.
             return .failed
         } catch {
-            log.error("PUT /v1/me failed: \(String(describing: error), privacy: .public)")
+            // Only the error's type: its full description includes the request, and so the time zone.
+            log.error("PUT /v1/me failed: \(String(describing: type(of: error)), privacy: .public)")
             return .failed
         }
     }

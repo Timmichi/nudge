@@ -79,7 +79,7 @@ public struct DayStrip: View {
                         Text("Today").font(NudgeFont.body(16, .bold, relativeTo: .callout)).foregroundStyle(.white)
                         Spacer(minLength: NudgeSpace.m)
                         Text("\(done) / \(total)").font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
-                            .foregroundStyle(NudgeColor.gold)
+                            .foregroundStyle(NudgeColor.nightCount)
                     }
                     if todayFaces.isEmpty {
                         Text("Nothing today").font(NudgeFont.caption).foregroundStyle(.white.opacity(0.75))
@@ -89,7 +89,12 @@ public struct DayStrip: View {
                 }
                 .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
                 .frame(minWidth: 184)
-                .background(NudgeColor.night, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+                .background(
+                    LinearGradient(
+                        colors: [NudgeColor.night, NudgeColor.nightDeep], startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: NudgeRadius.card)
+                )
+                .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.nightRim))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     todayFaces.isEmpty
@@ -210,6 +215,7 @@ public struct TabBar: View {
     }
 
     @Binding var selection: Tab
+    @Environment(\.colorScheme) private var scheme
 
     public init(selection: Binding<Tab>) { _selection = selection }
 
@@ -223,8 +229,14 @@ public struct TabBar: View {
                         Image(systemName: tab.systemImage).font(.system(.title3, weight: .medium))
                         Text(tab.rawValue).font(NudgeFont.tab).fontWeight(selection == tab ? .heavy : .semibold)
                     }
-                    .foregroundStyle(selection == tab ? NudgeColor.maroon : NudgeColor.ink)
+                    .foregroundStyle(color(selected: selection == tab))
                     .frame(maxWidth: .infinity, minHeight: 58)
+                    // Obsidian: the selected tab is white on a faint pill instead of berry.
+                    .background {
+                        if selection == tab && scheme == .dark {
+                            Capsule().fill(.white.opacity(0.09)).padding(.vertical, 4)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == tab ? .isSelected : [])
@@ -232,6 +244,15 @@ public struct TabBar: View {
         }
         .padding(.horizontal, NudgeSpace.s)
         .nudgeGlass(.chip, in: Capsule())
+    }
+
+    private func color(selected: Bool) -> Color {
+        switch (selected, scheme == .dark) {
+        case (true, false): NudgeColor.maroon
+        case (true, true): NudgeColor.ink
+        case (false, false): NudgeColor.ink
+        case (false, true): NudgeColor.quiet
+        }
     }
 }
 

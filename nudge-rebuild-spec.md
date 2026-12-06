@@ -196,6 +196,7 @@ Product rules below come from the board. The numbers that do not (time limits, f
 - A new user signs in with Apple and lands on an empty Today page in under 10 seconds on a physical iPhone.
 - A request without a valid session returns 401. A request for another user's row returns 404. Both are tested with two accounts.
 - Delete account removes every row for that user within 60 seconds and signs the device out.
+- Settings shows its rows in rounded groups, danger last (decided 2026-12-05, board "Settings, with your research", option B). **Appearance** (System, Light, Dark; System by default) is a row of three choices right on Settings, applies at once and is kept on the phone, not the server. Dark is the Obsidian look. When a second dark look exists, Appearance becomes its own page. The app version shows at the bottom of Settings, for bug reports.
 - F1's first migration with tables also turns on a migration check in CI: Squawk reads each new migration and fails the pull request on a change that breaks on a database that already has data. Example: adding a required column with no default (`adding-required-field`) works on the empty test database but fails on staging's real rows. Staging stays the last check for surprises only real data has.
 
 **F2 Friends and rhythm**

@@ -10,6 +10,8 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
     let status: HTTPResponse.Status
     let json: String
     private(set) var requests: [HTTPRequest] = []
+    /// The body of each request, as text.
+    private(set) var bodies: [String] = []
 
     init(status: HTTPResponse.Status = .ok, json: String) {
         self.status = status
@@ -20,6 +22,7 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         requests.append(request)
+        if let body { bodies.append(try await String(collecting: body, upTo: 10_000)) }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
