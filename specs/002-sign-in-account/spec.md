@@ -15,8 +15,9 @@ and delete the account. Phase 1 already proved sign-in works; F1 turns it into a
    ("Who do you want to keep up with?"). Your account is made on that first sign-in, with your phone's time zone.
 2. Later opens → straight to Today, still signed in. Each open tells the server your phone's time zone, so travel
    updates it (decision 2). Deleting the app signs you out (already true since phase 1).
-3. Today → settings → `Settings/default`, which in F1 shows only its header ("You") and **Sign out** and **Delete
-   account**. Its other rows (look, celebration, rhythms, nudges on Today, notifications) appear with F10, F2, F5 and
+3. Today → settings → `Settings/default`, in rounded groups (option B, decided 2026-12-05), which in F1 shows its
+   header ("You"), **Appearance** (System, Light, Dark; kept on the phone), then **Sign out** and **Delete account**
+   ("Everything goes. Asks you first.") in the last group, and the app version at the bottom. Its other rows (look, celebration, rhythms, nudges on Today, notifications) appear with F10, F2, F5 and
    F11; **Account** and **Help** have no drawn screens yet, so they wait until those are drawn.
 4. **Delete account** → `Settings/delete-account` ("Delete your account? Everything goes: your friends, promises, notes
    and stars. It can't be undone."), with "Just need a break? Sign out instead." under it. The red **Delete account**
