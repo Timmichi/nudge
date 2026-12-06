@@ -1,0 +1,59 @@
+// What's on a day's board and in which order (spec F3 "Order on Today", Q22 d; specs/004-today). Pure: plain values
+// in, plain values out, no database and no clock. Days are local dates (YYYY-MM-DD) in your time zone; times are clock
+// times (HH:MM).
+
+export type Kind = "nudge" | "promise";
+export type NudgeType = "rhythm" | "just_in_time" | "birthday";
+
+export interface BoardBubble {
+  id: string;
+  kind: Kind;
+  nudgeType: NudgeType | null;
+  // A promise's day, or the day a nudge is about.
+  day: string | null;
+  time: string | null;
+  // When it arrived: the one waiting longest goes first.
+  createdAt: Date;
+}
+
+// Whether an open bubble is on the board for `date`. Today: promises for today, and every open nudge whatever its
+// day, because a nudge floats on Today from the moment it exists (spec F5). A later day: only its promises (F6 adds a
+// rhythm nudge sent there with Not today). An open promise from an earlier day is on no board: it waits for that day's
+// check-in (F7). An open nudge stays on Today until F7 settles it. While you're taking a break from a friend there are
+// no nudges for them, but promises you made stay (specs/003-friends).
+export function isOnBoard(bubble: BoardBubble, date: string, today: string, friendOnBreak: boolean): boolean {
+  if (bubble.kind === "promise") return bubble.day === date && date >= today;
+  return date === today && !friendOnBreak;
+}
+
+// What it costs to leave it, soonest first: 1 your promises, 2 birthdays (and, in v1.1, what a person sent you),
+// 3 rhythm nudges due that day or overdue, 4 Nudge's other nudges, 5 what costs nothing (none in v1).
+export function rankOf(bubble: BoardBubble, date: string): number {
+  if (bubble.kind === "promise") return 1;
+  if (bubble.nudgeType === "birthday") return 2;
+  if (bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.day <= date) return 3;
+  return 4;
+}
+
+// Within a rank: a bubble with a time before one without (specs/004-today, question C), the earliest time, then the
+// one waiting longest, then the id, so the same bubbles always come out in the same order.
+export function boardOrder<T extends BoardBubble>(bubbles: T[], date: string): T[] {
+  return [...bubbles].sort((a, b) => {
+    const rank = rankOf(a, date) - rankOf(b, date);
+    if (rank !== 0) return rank;
+    if (a.time !== b.time) {
+      if (a.time === null) return 1;
+      if (b.time === null) return -1;
+      return a.time < b.time ? -1 : 1;
+    }
+    const waited = a.createdAt.getTime() - b.createdAt.getTime();
+    if (waited !== 0) return waited;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+export const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+// The local date `days` after `date`.
+export const addDays = (date: string, days: number): string =>
+  new Date((dayNumber(date) + days) * 86_400_000).toISOString().slice(0, 10);
