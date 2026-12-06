@@ -59,6 +59,9 @@ public struct TokensGallery: View {
                         Text("by Sat 28").font(NudgeFont.textStrong)
                         Text("Saturday morning. Bring the car.").font(NudgeFont.text)
                         Text("2 reminders today").font(NudgeFont.label)
+                        Text("Delete account").font(NudgeFont.settingsTitle)
+                        Text("Everything goes. Asks you first.").font(NudgeFont.settingsSubtitle)
+                        Text("8 PM · 6 PM").font(NudgeFont.settingsValue)
                         Text("Pick up Sam's jersey · Gym at 6 PM").font(NudgeFont.caption).foregroundStyle(
                             NudgeColor.inkSoft)
                         Text("Already showed up").font(NudgeFont.button)

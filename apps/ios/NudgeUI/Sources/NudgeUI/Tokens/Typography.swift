@@ -22,6 +22,12 @@ public enum NudgeFont {
     public static let caption = body(11.5, .semibold, relativeTo: .caption)
     /// Chip numbers (streak, stars).
     public static let chip = body(16, .bold, relativeTo: .callout)
+    /// A settings row's title.
+    public static let settingsTitle = body(17, .medium, relativeTo: .body)
+    /// The line under a settings row's title ("Everything goes. Asks you first.").
+    public static let settingsSubtitle = body(13, .regular, relativeTo: .footnote)
+    /// A settings row's value ("Jump", "8 PM · 6 PM").
+    public static let settingsValue = body(16, .regular, relativeTo: .body)
     /// Tab names.
     public static let tab = body(10.5, .semibold, relativeTo: .caption2)
 
