@@ -57,6 +57,12 @@ public struct BubbleView: View {
         }
     }
 
+    /// What VoiceOver says: everything the bubble shows, including the line under the title.
+    private var accessibilityText: String {
+        let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
+        return "\(bubble.eyebrow), \(bubble.title)\(subline), \(bubble.stars) stars"
+    }
+
     public var body: some View {
         let inset = max(18, diameter * 0.15)  // keeps the text square inside the circle
         ZStack(alignment: .topLeading) {
@@ -90,7 +96,7 @@ public struct BubbleView: View {
         .padding(.trailing, max(0, 44 - diameter * 0.3))
         .padding(.bottom, max(0, 44 - diameter * 0.28))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(bubble.eyebrow), \(bubble.title), \(bubble.stars) stars")
+        .accessibilityLabel(accessibilityText)
     }
 }
 
