@@ -1,40 +1,62 @@
 import NudgeUI
 import SwiftUI
 
-/// Settings (frame `Settings/default`): who you are, Sign out and Delete account. The other rows in the frame come
-/// with their features.
+/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, then Sign out and Delete
+/// account, and the app version. The other rows in the frame come with their features (spec F1).
 struct SettingsView: View {
     let signOut: () async -> Void
     /// Deletes the account; true only when it's gone.
     let deleteAccount: () async -> Bool
     var showDeleteSheet = false
     @State private var deleteSheetShown = false
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: NudgeSpace.l) {
+            VStack(alignment: .leading, spacing: NudgeSpace.xl) {
                 Chip(systemImage: "chevron.left", label: "Back") { dismiss() }
                 Text("Settings").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
                     .accessibilityAddTraits(.isHeader)
-                HStack(spacing: NudgeSpace.m) {
-                    Face(image: nil)
-                    Text("You").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                SettingsGroup {
+                    HStack(spacing: NudgeSpace.m) {
+                        Face(image: nil, size: 60)
+                        Text("You").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, NudgeSpace.l)
                 }
-                .padding(.bottom, NudgeSpace.s)
-                VStack(spacing: 0) {
+                SettingsGroup("Look") {
+                    SettingsChoiceRow(
+                        "Appearance", subtitle: "Dark is Obsidian. Changes right away.",
+                        options: Appearance.allCases.map { ($0, $0.label) }, selection: $appearance)
+                }
+                SettingsGroup {
                     SettingsRow("Sign out", style: .signOut) { Task { await signOut() } }
-                    SettingsRow("Delete account", style: .danger) { deleteSheetShown = true }
+                    SettingsRow("Delete account", subtitle: "Everything goes. Asks you first.", style: .danger) {
+                        deleteSheetShown = true
+                    }
                 }
+                Text(Self.version).font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.quiet)
+                    .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, NudgeSpace.page)
+            .padding(.horizontal, NudgeSpace.l)
+            .padding(.bottom, NudgeSpace.xxl)
         }
-        .background(NudgeColor.paper.ignoresSafeArea())
+        .settingsBackground()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { deleteSheetShown = showDeleteSheet }
         .nudgeSheet(isPresented: $deleteSheetShown) {
             DeleteAccountSheet(delete: deleteAccount, signOut: signOut) { deleteSheetShown = false }
         }
+    }
+
+    /// "Nudge 1.0 (87)": the version and build, so a bug report says which build it came from.
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "Nudge \(short) (\(build))"
     }
 }
 

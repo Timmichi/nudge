@@ -6,6 +6,7 @@ struct NudgeApp: App {
     /// Nil when this build's addresses are missing; the sign-in screen then says so.
     /// Also nil while unit tests run inside the app, so they never reach staging or the Keychain.
     @State private var session: SessionStore?
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
@@ -36,28 +37,32 @@ struct NudgeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            #if DEBUG
-                // Xcode builds only, never the session or Sentry (spec Q28):
-                // -gallery: the tokens; -components: NudgeUI's parts (add -sheet to open the sample sheet);
-                // -today: Today with sample bubbles (add -empty for the empty Today);
-                // -settings: Settings (add -sheet for the delete sheet).
-                if CommandLine.arguments.contains("-gallery") {
-                    TokensGallery()
-                } else if CommandLine.arguments.contains("-today") {
-                    if CommandLine.arguments.contains("-empty") { EmptyTodayView() } else { TodayView.sample }
-                } else if CommandLine.arguments.contains("-settings") {
-                    SettingsView(
-                        signOut: {}, deleteAccount: { false }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
-                    )
-                } else if CommandLine.arguments.contains("-components") {
-                    ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
-                } else {
-                    app
-                }
-            #else
-                app
-            #endif
+            content.preferredColorScheme(appearance.colorScheme)
         }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if DEBUG
+            // Xcode builds only, never the session or Sentry (spec Q28):
+            // -gallery: the tokens; -components: NudgeUI's parts (add -sheet to open the sample sheet);
+            // -today: Today with sample bubbles (add -empty for the empty Today);
+            // -settings: Settings (add -sheet for the delete sheet).
+            if CommandLine.arguments.contains("-gallery") {
+                TokensGallery()
+            } else if CommandLine.arguments.contains("-today") {
+                if CommandLine.arguments.contains("-empty") { EmptyTodayView() } else { TodayView.sample }
+            } else if CommandLine.arguments.contains("-settings") {
+                SettingsView(
+                    signOut: {}, deleteAccount: { false }, showDeleteSheet: CommandLine.arguments.contains("-sheet")
+                )
+            } else if CommandLine.arguments.contains("-components") {
+                ComponentsGallery(showSheet: CommandLine.arguments.contains("-sheet"))
+            } else {
+                app
+            }
+        #else
+            app
+        #endif
     }
 
     private var app: some View {
