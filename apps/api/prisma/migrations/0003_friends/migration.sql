@@ -1,6 +1,10 @@
--- F2: friends, their pips history and the history of changes made by hand (specs/003-friends). Everything is
+-- F2: friends, their pips history and the history of changes made by hand (specs/003-friends), and updated_at on
+-- users, so every table has created_at and updated_at (founder, 2026-12-06). Everything is
 -- yours: user_id cascades from users, and each history row also cascades from its friend. Checks hold the limits
 -- even if a bug in the API skips its own validation. Foreign keys are inline because the tables are new.
+
+-- AlterTable: a constant-per-statement default, so existing rows are filled without rewriting the table.
+ALTER TABLE "users" ADD COLUMN "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
 -- CreateTable
 CREATE TABLE "friends" (
@@ -40,6 +44,8 @@ CREATE TABLE "pip_changes" (
     "to_pips" INTEGER NOT NULL,
     "reason" TEXT NOT NULL,
     "at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "pip_changes_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "pip_changes_friend_id_fkey" FOREIGN KEY ("friend_id") REFERENCES "friends"("id") ON DELETE CASCADE ON UPDATE CASCADE,
@@ -58,6 +64,8 @@ CREATE TABLE "friend_changes" (
     "from_value" TEXT,
     "to_value" TEXT,
     "at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "friend_changes_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "friend_changes_friend_id_fkey" FOREIGN KEY ("friend_id") REFERENCES "friends"("id") ON DELETE CASCADE ON UPDATE CASCADE,

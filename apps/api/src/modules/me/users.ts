@@ -25,7 +25,8 @@ export function createUserStore(pool: pg.Pool): UserStore {
     async saveTimeZone(id, timeZone) {
       const result = await pool.query<Account>(
         `insert into users (id, time_zone) values ($1, $2)
-         on conflict (id) do update set time_zone = excluded.time_zone
+         on conflict (id) do update set time_zone = excluded.time_zone,
+           updated_at = case when users.time_zone is distinct from excluded.time_zone then now() else users.updated_at end
          returning id, time_zone as "timeZone"`,
         [id, timeZone],
       );
