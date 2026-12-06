@@ -1,6 +1,6 @@
 import type pg from "pg";
 import type { CountsAs } from "../../rules/stars.js";
-import type { BoardBubble, NudgeType } from "../../rules/today.js";
+import { addDays, type BoardBubble, type NudgeType } from "../../rules/today.js";
 
 // A bubble as one person sees it: the bubble, their own answer, and which of their friends it's for.
 export interface PersonBubble extends BoardBubble {
@@ -21,7 +21,13 @@ export interface BubbleStore {
   forBoards(userId: string, today: string, last: string): Promise<PersonBubble[]>;
   // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
   hasFriends(userId: string): Promise<boolean>;
+  // Staging only (POST /v1/debug/sample-today): replaces your open sample bubbles with seven new ones for your first
+  // three friends, around `today`. null when you have no friends.
+  replaceSamples(userId: string, today: string): Promise<number | null>;
 }
+
+// Samples are marked by their details, so making them again replaces them instead of piling up.
+export const SAMPLE_DETAILS = "Sample from Settings (staging only)";
 
 interface Row {
   id: string;
@@ -81,6 +87,55 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
           breakUntil: row.break_until,
         },
       }));
+    },
+    async replaceSamples(userId, today) {
+      const friends = await pool.query<{ id: string; name: string }>(
+        "select id, name from friends where user_id = $1 order by created_at, id limit 3",
+        [userId],
+      );
+      const first = friends.rows[0];
+      if (first === undefined) return null;
+      const [a, b = first, c = b] = [first, friends.rows[1], friends.rows[2]];
+      const samples: [string, string | null, string, string, string | null, string | null, string][] = [
+        // kind, nudge type, text, counts as, day, time, friend
+        ["promise", null, `Basketball with ${a.name}`, "meet_up", today, "18:00", a.id],
+        ["promise", null, `Bring ${b.name} some soup`, "give", today, null, b.id],
+        ["nudge", "birthday", `Wish ${c.name} a happy birthday`, "text", today, null, c.id],
+        ["nudge", "rhythm", `Ask ${a.name} how the week went`, "call", today, null, a.id],
+        ["nudge", "rhythm", `Send ${b.name} that playlist`, "text", addDays(today, 3), null, b.id],
+        ["nudge", "just_in_time", `Ask ${c.name} how the offer went`, "text", null, null, c.id],
+        ["promise", null, `Call ${a.name}`, "call", addDays(today, 2), null, a.id],
+      ];
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        // One fill per account at a time, so two taps at once can't each find nothing to replace and add seven.
+        await client.query("select pg_advisory_xact_lock(hashtext('sample-today:' || $1))", [userId]);
+        // Deleting your rows takes the bubbles with them (the delete_empty_bubble trigger).
+        await client.query(
+          `delete from bubble_members p using bubbles b
+           where p.bubble_id = b.id and p.user_id = $1 and p.state = 'open' and b.details = $2`,
+          [userId, SAMPLE_DETAILS],
+        );
+        // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival.
+        for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId]] of samples.entries()) {
+          await client.query(
+            `with bubble as (
+               insert into bubbles (kind, nudge_type, text, details, counts_as, day, time, created_at)
+               values ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $10::int / 1000.0)) returning id
+             )
+             insert into bubble_members (bubble_id, user_id, friend_id) select id, $8, $9 from bubble`,
+            [kind, nudgeType, text, SAMPLE_DETAILS, countsAs, day, time, userId, friendId, index],
+          );
+        }
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+      return samples.length;
     },
   };
 }

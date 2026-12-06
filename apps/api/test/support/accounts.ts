@@ -95,7 +95,8 @@ export interface TestAccounts {
   account(): Promise<{ id: string; authorization: string; appleUserId: string }>;
 }
 
-export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
+// stagingRoutes: build the app as staging does, with its sample route.
+export async function testAccounts(pool: pg.Pool, { stagingRoutes = false } = {}): Promise<TestAccounts> {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256" }] });
   const supabase = fakeSupabase();
@@ -116,7 +117,7 @@ export async function testAccounts(pool: pg.Pool): Promise<TestAccounts> {
     },
     ready: () => Promise.resolve([]),
     commit: "unknown",
-    stagedErrorRoute: false,
+    stagingRoutes,
   });
   await app.ready();
   return {

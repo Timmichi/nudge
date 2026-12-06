@@ -4,4 +4,5 @@ import type { BubbleStore } from "../../src/modules/today/bubbles.js";
 export const unusedBubbles: BubbleStore = {
   forBoards: () => Promise.reject(new Error("bubbles are not used here")),
   hasFriends: () => Promise.reject(new Error("bubbles are not used here")),
+  replaceSamples: () => Promise.reject(new Error("bubbles are not used here")),
 };

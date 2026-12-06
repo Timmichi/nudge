@@ -24,11 +24,13 @@ const noFriends: FriendStore = {
 const noBubbles: BubbleStore = {
   forBoards: () => Promise.reject(new Error("not used")),
   hasFriends: () => Promise.reject(new Error("not used")),
+  replaceSamples: () => Promise.reject(new Error("not used")),
 };
 
 const file = new URL("../openapi.json", import.meta.url);
 // No network is used: building the document never fetches the signing keys.
-const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co", allowTestUsers: false }, users: noUsers, friends: noFriends, bubbles: noBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
+// With staging's routes, so the sample route (staging only; 404 on production) is in the contract the app uses.
+const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co", allowTestUsers: false }, users: noUsers, friends: noFriends, bubbles: noBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagingRoutes: true });
 await app.ready();
 const json = JSON.stringify(app.swagger(), null, 2) + "\n";
 await app.close();

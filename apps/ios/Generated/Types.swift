@@ -88,6 +88,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     func getToday(_ input: Operations.getToday.Input) async throws -> Operations.getToday.Output
+    /// Staging only: replace your sample bubbles with fresh ones
+    ///
+    /// Seven bubbles for your first three friends: today's promises, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/sample-today`.
+    /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
+    func addSampleBubbles(_ input: Operations.addSampleBubbles.Input) async throws -> Operations.addSampleBubbles.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -254,6 +261,15 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     internal func getToday(headers: Operations.getToday.Input.Headers = .init()) async throws -> Operations.getToday.Output {
         try await getToday(Operations.getToday.Input(headers: headers))
+    }
+    /// Staging only: replace your sample bubbles with fresh ones
+    ///
+    /// Seven bubbles for your first three friends: today's promises, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/sample-today`.
+    /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
+    internal func addSampleBubbles(headers: Operations.addSampleBubbles.Input.Headers = .init()) async throws -> Operations.addSampleBubbles.Output {
+        try await addSampleBubbles(Operations.addSampleBubbles.Input(headers: headers))
     }
 }
 

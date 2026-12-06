@@ -15,7 +15,7 @@ describe("logs", () => {
       },
     });
     const app = buildApp(
-      { auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false }, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false },
+      { auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false }, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagingRoutes: false },
       { logger: { level: "info", redact: logRedaction, stream } },
     );
     // A later feature that logs headers by mistake must still not leak the token.

@@ -35,7 +35,7 @@ beforeAll(async () => {
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
   projectKeys = createLocalJWKSet({ keys: [jwk] });
-  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
+  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagingRoutes: false });
   await app.ready();
 });
 
@@ -107,7 +107,7 @@ describe("GET /v1/me", () => {
       users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
-      stagedErrorRoute: false,
+      stagingRoutes: false,
     });
     const res = await outage.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
     expect(res.statusCode).toBe(500);
@@ -137,7 +137,7 @@ describe("GET /v1/me", () => {
       users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
-      stagedErrorRoute: false,
+      stagingRoutes: false,
     });
     try {
       const res = await remote.inject({ method: "GET", url: "/v1/me", headers: { authorization: `Bearer ${await token()}` } });
@@ -164,7 +164,7 @@ const appWith = (env: Record<string, string | undefined>) =>
     deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
-    stagedErrorRoute: false,
+    stagingRoutes: false,
   });
 
 describe("test users", () => {
@@ -279,7 +279,7 @@ describe("DELETE /v1/me without the secret key", () => {
       deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
-      stagedErrorRoute: false,
+      stagingRoutes: false,
     });
     try {
       const authorization = `Bearer ${await token()}`;
@@ -312,7 +312,7 @@ describe("DELETE /v1/me without the Sign in with Apple key", () => {
       },
       ready: () => Promise.resolve([]),
       commit: "unknown",
-      stagedErrorRoute: false,
+      stagingRoutes: false,
     });
     try {
       const authorization = `Bearer ${await token()}`;

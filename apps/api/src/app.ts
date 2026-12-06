@@ -14,6 +14,7 @@ import type { FriendStore } from "./modules/friends/friends.js";
 import { friendsRoutes } from "./modules/friends/routes.js";
 import type { BubbleStore } from "./modules/today/bubbles.js";
 import { todayRoutes } from "./modules/today/routes.js";
+import { sampleRoutes } from "./modules/debug/samples.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes, type AccountDeletion } from "./modules/me/routes.js";
@@ -44,8 +45,9 @@ export interface AppConfig {
   ready: ReadinessCheck;
   // The commit this server was built from (release.ts), which GET /health reports.
   commit: string;
-  // Staging's POST /debug/error, which throws to prove errors reach Sentry. Only when APP_ENV is "staging".
-  stagedErrorRoute: boolean;
+  // Staging's own routes: POST /debug/error, which throws to prove errors reach Sentry, and POST
+  // /v1/debug/sample-today (specs/004-today, question G). Only when APP_ENV is "staging".
+  stagingRoutes: boolean;
 }
 
 // A 204 never has a body, but a Zod schema can't say "no body", so openapi.json would promise JSON and the generated
@@ -85,8 +87,9 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       meRoutes(config.users, config.deletion)(signedIn);
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now)(signedIn);
+      if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
     }),
   );
-  if (config.stagedErrorRoute) app.register(debugRoutes);
+  if (config.stagingRoutes) app.register(debugRoutes);
   return app;
 }
