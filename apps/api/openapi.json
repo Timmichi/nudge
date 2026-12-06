@@ -1320,6 +1320,208 @@
           }
         }
       }
+    },
+    "/v1/today": {
+      "get": {
+        "operationId": "getToday",
+        "summary": "Today and the next 6 days, in your time zone",
+        "description": "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "bubbles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nudge",
+                                    "promise"
+                                  ]
+                                },
+                                "nudgeType": {
+                                  "nullable": true,
+                                  "type": "string",
+                                  "enum": [
+                                    "rhythm",
+                                    "just_in_time",
+                                    "birthday"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "details": {
+                                  "type": "string"
+                                },
+                                "countsAs": {
+                                  "type": "string",
+                                  "enum": [
+                                    "text",
+                                    "call",
+                                    "think_of_them",
+                                    "play",
+                                    "give",
+                                    "help",
+                                    "meet_up"
+                                  ]
+                                },
+                                "stars": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "day": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "time": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "open",
+                                    "done",
+                                    "skipped",
+                                    "missed",
+                                    "friend_cancelled",
+                                    "expired"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "friend": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "kind",
+                                "nudgeType",
+                                "text",
+                                "details",
+                                "countsAs",
+                                "stars",
+                                "day",
+                                "time",
+                                "state",
+                                "label",
+                                "line",
+                                "friend"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "name",
+                          "bubbles"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "days"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -81,6 +81,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
     func endBreak(_ input: Operations.endBreak.Input) async throws -> Operations.endBreak.Output
+    /// Today and the next 6 days, in your time zone
+    ///
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
+    ///
+    /// - Remark: HTTP `GET /v1/today`.
+    /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
+    func getToday(_ input: Operations.getToday.Input) async throws -> Operations.getToday.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -238,6 +245,15 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// Today and the next 6 days, in your time zone
+    ///
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
+    ///
+    /// - Remark: HTTP `GET /v1/today`.
+    /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
+    internal func getToday(headers: Operations.getToday.Input.Headers = .init()) async throws -> Operations.getToday.Output {
+        try await getToday(Operations.getToday.Input(headers: headers))
     }
 }
 

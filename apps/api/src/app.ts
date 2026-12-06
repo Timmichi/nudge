@@ -13,6 +13,7 @@ import { debugRoutes } from "./modules/debug/routes.js";
 import type { FriendStore } from "./modules/friends/friends.js";
 import { friendsRoutes } from "./modules/friends/routes.js";
 import type { BubbleStore } from "./modules/today/bubbles.js";
+import { todayRoutes } from "./modules/today/routes.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes, type AccountDeletion } from "./modules/me/routes.js";
@@ -83,6 +84,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion)(signedIn);
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
+      todayRoutes(config.bubbles, config.users, config.now)(signedIn);
     }),
   );
   if (config.stagedErrorRoute) app.register(debugRoutes);

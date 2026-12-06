@@ -1,0 +1,191 @@
+import pg from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+
+// GET /v1/today (specs/004-today, "Proposal 2"). Bubbles are made in F4 and F5, so the tests write them in the
+// database directly; the order itself is the rule test's job (src/rules/today.test.ts), so these check what the route
+// adds: your own bubbles only, your time zone, the 7 days and done bubbles.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+afterEach(() => {
+  accounts.clock.now = null;
+});
+
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+async function signedUp(timeZone: string): Promise<{ id: string; authorization: string }> {
+  const account = await accounts.account();
+  await accounts.app.inject({
+    method: "PUT",
+    url: "/v1/me",
+    headers: { authorization: account.authorization },
+    payload: { timeZone },
+  });
+  return account;
+}
+
+async function friend(authorization: string, name: string): Promise<string> {
+  const res = await accounts.app.inject({
+    method: "POST",
+    url: "/v1/friends",
+    headers: { authorization },
+    payload: { name, rhythmDays: 14 },
+  });
+  return res.json<{ id: string }>().id;
+}
+
+interface NewBubble {
+  kind: "nudge" | "promise";
+  nudgeType?: string;
+  text: string;
+  countsAs?: string;
+  day?: string;
+  time?: string;
+  state?: "open" | "done";
+  doneOn?: string;
+  // Minutes after a fixed moment: when it arrived.
+  at?: number;
+}
+
+async function bubble(userId: string, friendId: string, b: NewBubble): Promise<void> {
+  const made = await pool.query<{ id: string }>(
+    `insert into bubbles (kind, nudge_type, text, counts_as, day, time, created_at)
+     values ($1, $2, $3, $4, $5, $6, timestamptz '2026-12-01T00:00:00Z' + make_interval(mins => $7)) returning id`,
+    [b.kind, b.nudgeType ?? null, b.text, b.countsAs ?? "text", b.day ?? null, b.time ?? null, b.at ?? 0],
+  );
+  await pool.query(
+    "insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, $4, $5)",
+    [made.rows[0]?.id, userId, friendId, b.state ?? "open", b.doneOn ?? null],
+  );
+}
+
+interface Shown {
+  text: string;
+  state: string;
+  label: string;
+  line: string | null;
+  stars: number;
+  friend: { name: string };
+}
+interface Day {
+  date: string;
+  name: string;
+  bubbles: Shown[];
+}
+interface Answer {
+  days: Day[];
+}
+
+const open = (day: Day | undefined): string[] =>
+  (day?.bubbles ?? []).filter((b) => b.state === "open").map((b) => b.text);
+const done = (day: Day | undefined): string[] =>
+  (day?.bubbles ?? []).filter((b) => b.state === "done").map((b) => b.text);
+
+const today = async (authorization: string): Promise<Answer> =>
+  (await accounts.app.inject({ method: "GET", url: "/v1/today", headers: { authorization } })).json<Answer>();
+
+describe("GET /v1/today", () => {
+  it("is 404 before your account exists", async () => {
+    const account = await accounts.account();
+    const res = await accounts.app.inject({
+      method: "GET",
+      url: "/v1/today",
+      headers: { authorization: account.authorization },
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  // Break: a wrong filter (a later promise or yesterday's done bubble on today's board), done bubbles left out of the
+  // count, a day missing, or the server's order not reaching the answer.
+  it("shows each of the 7 days in order, and what you did today", async () => {
+    // Tuesday 8 December 2026, 10 am in Paris.
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const leo = await friend(a.authorization, "Leo");
+    await bubble(a.id, leo, { kind: "nudge", nudgeType: "rhythm", text: "Ask Leo about his job", day: "2026-12-08", at: 1 });
+    await bubble(a.id, sam, { kind: "promise", text: "Bring Sam soup", countsAs: "give", day: "2026-12-08", at: 2 });
+    await bubble(a.id, sam, {
+      kind: "promise",
+      text: "Basketball with Sam",
+      countsAs: "meet_up",
+      day: "2026-12-08",
+      time: "18:00",
+      at: 3,
+    });
+    await bubble(a.id, sam, { kind: "promise", text: "Call Sam", countsAs: "call", day: "2026-12-10" });
+    await bubble(a.id, leo, { kind: "promise", text: "Text Leo", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
+    await bubble(a.id, leo, { kind: "promise", text: "Old one", day: "2026-12-07", state: "done", doneOn: "2026-12-07" });
+
+    const { days } = await today(a.authorization);
+    expect(days.map((d) => d.date)).toEqual([
+      "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14",
+    ]);
+    const [tue, , thu] = days;
+    expect(tue?.bubbles.filter((b) => b.state === "open").map((b) => [b.text, b.label, b.stars])).toEqual([
+      ["Basketball with Sam", "Promise · 6 PM", 40],
+      ["Bring Sam soup", "Promise", 20],
+      ["Ask Leo about his job", "Rhythm · due today", 5],
+    ]);
+    expect(tue?.bubbles[2]?.line).toBe("This, or any catch-up today");
+    expect(done(tue)).toEqual(["Text Leo"]);
+    expect(tue?.name).toBe("Tue");
+    // A later day: only its promises, and nothing done.
+    expect(open(thu)).toEqual(["Call Sam"]);
+    expect(done(thu)).toEqual([]);
+    expect(open(days[1])).toEqual([]);
+  });
+
+  // Break: "today" taken from the server's clock in UTC instead of your time zone.
+  it("follows your time zone", async () => {
+    // 11:30 pm on Tuesday in UTC is already Wednesday morning in Tokyo.
+    accounts.clock.now = new Date("2026-12-08T23:30:00Z");
+    const a = await signedUp("Asia/Tokyo");
+    const sam = await friend(a.authorization, "Sam");
+    await bubble(a.id, sam, { kind: "promise", text: "Tuesday's", day: "2026-12-08" });
+    await bubble(a.id, sam, { kind: "promise", text: "Wednesday's", day: "2026-12-09" });
+    const { days } = await today(a.authorization);
+    expect(days[0]?.date).toBe("2026-12-09");
+    expect(open(days[0])).toEqual(["Wednesday's"]);
+  });
+
+  // specs/003-friends, "Taking a break": no nudges for them; promises you made stay.
+  it("leaves out nudges for a friend you're taking a break from", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask Sam", day: "2026-12-08" });
+    await bubble(a.id, sam, { kind: "promise", text: "Dinner with Sam", day: "2026-12-08" });
+    await accounts.app.inject({
+      method: "PUT",
+      url: `/v1/friends/${sam}/break`,
+      headers: { authorization: a.authorization },
+      payload: {},
+    });
+    expect(open((await today(a.authorization)).days[0])).toEqual(["Dinner with Sam"]);
+  });
+
+  // Spec F1: account B can't read account A's data.
+  it("never shows someone else's bubbles", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const b = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    await bubble(a.id, sam, { kind: "promise", text: "A's promise", day: "2026-12-08" });
+    await bubble(a.id, sam, { kind: "nudge", nudgeType: "just_in_time", text: "A's nudge" });
+    await bubble(a.id, sam, { kind: "promise", text: "A's later promise", day: "2026-12-09" });
+    await bubble(a.id, sam, { kind: "promise", text: "A's done", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
+
+    const { days } = await today(b.authorization);
+    expect(days.every((d) => d.bubbles.length === 0)).toBe(true);
+    expect(open((await today(a.authorization)).days[0])).toHaveLength(2);
+  });
+});
