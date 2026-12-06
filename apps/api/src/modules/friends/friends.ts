@@ -144,7 +144,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         }
         // Column names come only from this code; values are always parameters.
         const values: unknown[] = [userId, id];
-        const sets = ["updated_at = now()"];
+        // updated_at is the set_updated_at trigger's job.
+        const sets: string[] = [];
         const set = (column: string, value: unknown): void => {
           values.push(value);
           sets.push(`${column} = $${String(values.length)}`);
@@ -156,7 +157,9 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           set("birthday_day", changes.birthday?.day ?? null);
           set("birthday_year", changes.birthday?.year ?? null);
         }
-        await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
+        if (sets.length > 0) {
+          await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
+        }
         if (changes.rhythmDays !== undefined && changes.rhythmDays !== old.rhythm_days) {
           await client.query(
             `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
