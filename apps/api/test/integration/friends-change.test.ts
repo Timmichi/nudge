@@ -55,7 +55,7 @@ describe("changing a friend", () => {
     const a = await signedUpWithSam();
     await pool.query("update friends set last_caught_up_on = '2026-12-01' where id = $1", [a.sam.id]);
 
-    const res = await change(a.authorization, a.sam.id, { rhythmDays: 7 });
+    const res = await change(a.authorization, a.sam.id, { rhythm: { days: 7 } });
     expect(res.statusCode).toBe(200);
     // Caught up Tuesday 1 December: every 2 weeks was due Dec 15, every week is due Tuesday the 8th.
     expect(res.json()).toMatchObject({
@@ -67,9 +67,9 @@ describe("changing a friend", () => {
     expect(await rhythmHistory(a.sam.id)).toEqual([{ kind: "rhythm", from_value: "14", to_value: "7" }]);
   });
 
-  it("keeps rhythm None in the history as empty", async () => {
+  it("makes the rhythm None with rhythm {}, kept in the history as empty", async () => {
     const a = await signedUpWithSam();
-    const res = await change(a.authorization, a.sam.id, { rhythmDays: null });
+    const res = await change(a.authorization, a.sam.id, { rhythm: {} });
     expect(res.json()).toMatchObject({ rhythmDays: null, status: "No rhythm" });
     expect(await rhythmHistory(a.sam.id)).toEqual([{ kind: "rhythm", from_value: "14", to_value: null }]);
   });
@@ -79,18 +79,20 @@ describe("changing a friend", () => {
     const a = await signedUpWithSam();
     const renamed = await change(a.authorization, a.sam.id, { name: "Samuel" });
     expect(renamed.json()).toMatchObject({ name: "Samuel", rhythmDays: 14 });
-    await change(a.authorization, a.sam.id, { rhythmDays: 14 });
+    await change(a.authorization, a.sam.id, { rhythm: { days: 14 } });
     expect(await rhythmHistory(a.sam.id)).toEqual([]);
   });
 
-  it("removes the birthday when sent null", async () => {
+  it("removes the birthday with removeBirthday", async () => {
     const a = await signedUpWithSam();
-    expect((await change(a.authorization, a.sam.id, { birthday: null })).json()).toMatchObject({ birthday: null });
+    expect((await change(a.authorization, a.sam.id, { removeBirthday: true })).json()).toMatchObject({ birthday: null });
   });
 
   it.each([
     ["a blank name", { name: " " }, "bad_request"],
-    ["a rhythm of 0 days", { rhythmDays: 0 }, "bad_request"],
+    ["a rhythm of 0 days", { rhythm: { days: 0 } }, "bad_request"],
+    ["a rhythm sent as null (rhythm {} is None)", { rhythm: null }, "bad_request"],
+    ["a birthday set and removed at once", { birthday: { month: 1, day: 2 }, removeBirthday: true }, "bad_request"],
     ["February 30", { birthday: { month: 2, day: 30 } }, "bad_birthday"],
   ])("refuses %s, and changes nothing", async (_case, payload, error) => {
     const a = await signedUpWithSam();
@@ -113,7 +115,7 @@ describe("changing a friend", () => {
 describe("deleting a friend", () => {
   it("deletes them and their whole history, for good", async () => {
     const a = await signedUpWithSam();
-    await change(a.authorization, a.sam.id, { rhythmDays: 7 });
+    await change(a.authorization, a.sam.id, { rhythm: { days: 7 } });
     expect((await remove(a.authorization, a.sam.id)).statusCode).toBe(204);
     expect((await get(a.authorization, a.sam.id)).statusCode).toBe(404);
     const left = await pool.query(

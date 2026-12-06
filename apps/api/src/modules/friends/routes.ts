@@ -40,10 +40,13 @@ const AddFriend = z.object({
   birthday: BirthdayIn.optional(),
 });
 // Only the fields sent change. birthday null removes it; rhythmDays null is rhythm None.
+// Only the fields sent change. Clearing is said with a value, never null (the generated Swift client can't send
+// null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday.
 const ChangeFriend = z.object({
   name: z.string().trim().min(1).max(60).optional(),
-  rhythmDays: z.int().min(1).max(365).nullable().optional(),
-  birthday: BirthdayShape.extend({ year: z.int().min(1900).nullable().optional() }).nullable().optional(),
+  rhythm: z.object({ days: z.int().min(1).max(365).optional() }).optional(),
+  birthday: BirthdayIn.optional(),
+  removeBirthday: z.literal(true).optional(),
 });
 const FriendId = z.object({ id: z.string() });
 const NotFound = z.object({ error: z.literal("not_found") });
@@ -158,8 +161,9 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
           operationId: "changeFriend",
           summary: "Change a friend's name, rhythm or birthday",
           description:
-            "Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; " +
-            "rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.",
+            "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm " +
+            "change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that " +
+            "isn't one of your friends.",
           security: [{ bearerAuth: [] }],
           params: FriendId,
           body: ChangeFriend,
@@ -167,15 +171,16 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         },
       },
       async (request, reply) => {
-        const { name, rhythmDays, birthday: sent } = request.body;
+        const { name, rhythm, birthday: sent, removeBirthday } = request.body;
+        // Setting and removing the birthday at once can't both happen.
+        if (sent !== undefined && removeBirthday === true) return reply.code(400).send({ error: "bad_request" });
         const changes: FriendChanges = {};
         if (name !== undefined) changes.name = name;
-        if (rhythmDays !== undefined) changes.rhythmDays = rhythmDays;
+        if (rhythm !== undefined) changes.rhythmDays = rhythm.days ?? null;
+        if (removeBirthday === true) changes.birthday = null;
         if (sent !== undefined) {
-          changes.birthday = sent === null ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
-          if (changes.birthday !== null && !realBirthday(changes.birthday, now())) {
-            return reply.code(400).send({ error: "bad_birthday" });
-          }
+          changes.birthday = { month: sent.month, day: sent.day, year: sent.year ?? null };
+          if (!realBirthday(changes.birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
         }
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });

@@ -882,7 +882,7 @@ internal struct Client: APIProtocol {
     }
     /// Change a friend's name, rhythm or birthday
     ///
-    /// Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
@@ -931,7 +931,7 @@ internal struct Client: APIProtocol {
                     switch chosenContentType {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
-                            Operations.changeFriend.Output.Ok.Body.jsonPayload.self,
+                            Components.Schemas.Friend.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)

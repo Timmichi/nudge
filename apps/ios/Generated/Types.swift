@@ -55,7 +55,7 @@ internal protocol APIProtocol: Sendable {
     func getFriend(_ input: Operations.getFriend.Input) async throws -> Operations.getFriend.Output
     /// Change a friend's name, rhythm or birthday
     ///
-    /// Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
@@ -163,7 +163,7 @@ extension APIProtocol {
     }
     /// Change a friend's name, rhythm or birthday
     ///
-    /// Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.

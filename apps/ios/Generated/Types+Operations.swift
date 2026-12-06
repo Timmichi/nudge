@@ -2533,7 +2533,7 @@ internal enum Operations {
     }
     /// Change a friend's name, rhythm or birthday
     ///
-    /// Only the fields sent change. A rhythm change is kept in the friend's history. birthday null removes it; rhythmDays null is rhythm None. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
@@ -2571,8 +2571,23 @@ internal enum Operations {
                 internal struct jsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/name`.
                     internal var name: Swift.String?
-                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/rhythmDays`.
-                    internal var rhythmDays: Swift.Int?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/rhythm`.
+                    internal struct rhythmPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/rhythm/days`.
+                        internal var days: Swift.Int?
+                        /// Creates a new `rhythmPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - days:
+                        internal init(days: Swift.Int? = nil) {
+                            self.days = days
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case days
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/rhythm`.
+                    internal var rhythm: Operations.changeFriend.Input.Body.jsonPayload.rhythmPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/birthday`.
                     internal struct birthdayPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/birthday/month`.
@@ -2604,25 +2619,31 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/birthday`.
                     internal var birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/removeBirthday`.
+                    internal var removeBirthday: Swift.Bool?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - name:
-                    ///   - rhythmDays:
+                    ///   - rhythm:
                     ///   - birthday:
+                    ///   - removeBirthday:
                     internal init(
                         name: Swift.String? = nil,
-                        rhythmDays: Swift.Int? = nil,
-                        birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload? = nil
+                        rhythm: Operations.changeFriend.Input.Body.jsonPayload.rhythmPayload? = nil,
+                        birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
+                        removeBirthday: Swift.Bool? = nil
                     ) {
                         self.name = name
-                        self.rhythmDays = rhythmDays
+                        self.rhythm = rhythm
                         self.birthday = birthday
+                        self.removeBirthday = removeBirthday
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case name
-                        case rhythmDays
+                        case rhythm
                         case birthday
+                        case removeBirthday
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/content/application\/json`.
@@ -2649,155 +2670,13 @@ internal enum Operations {
             internal struct Ok: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content`.
                 internal enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json`.
-                    internal struct jsonPayload: Codable, Hashable, Sendable {
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/id`.
-                        internal var id: Swift.String
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/name`.
-                        internal var name: Swift.String
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/rhythmDays`.
-                        internal var rhythmDays: Swift.Int?
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/birthday`.
-                        internal struct birthdayPayload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/birthday/month`.
-                            internal var month: Swift.Int
-                            /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/birthday/day`.
-                            internal var day: Swift.Int
-                            /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/birthday/year`.
-                            internal var year: Swift.Int?
-                            /// Creates a new `birthdayPayload`.
-                            ///
-                            /// - Parameters:
-                            ///   - month:
-                            ///   - day:
-                            ///   - year:
-                            internal init(
-                                month: Swift.Int,
-                                day: Swift.Int,
-                                year: Swift.Int? = nil
-                            ) {
-                                self.month = month
-                                self.day = day
-                                self.year = year
-                            }
-                            internal enum CodingKeys: String, CodingKey {
-                                case month
-                                case day
-                                case year
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.month = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .month
-                                )
-                                self.day = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .day
-                                )
-                                self.year = try container.decodeIfPresent(
-                                    Swift.Int.self,
-                                    forKey: .year
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "month",
-                                    "day",
-                                    "year"
-                                ])
-                            }
-                        }
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/birthday`.
-                        internal var birthday: Operations.changeFriend.Output.Ok.Body.jsonPayload.birthdayPayload?
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/pips`.
-                        internal var pips: Swift.Int
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/lastCaughtUpOn`.
-                        internal var lastCaughtUpOn: Swift.String?
-                        /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/json/status`.
-                        internal var status: Swift.String
-                        /// Creates a new `jsonPayload`.
-                        ///
-                        /// - Parameters:
-                        ///   - id:
-                        ///   - name:
-                        ///   - rhythmDays:
-                        ///   - birthday:
-                        ///   - pips:
-                        ///   - lastCaughtUpOn:
-                        ///   - status:
-                        internal init(
-                            id: Swift.String,
-                            name: Swift.String,
-                            rhythmDays: Swift.Int? = nil,
-                            birthday: Operations.changeFriend.Output.Ok.Body.jsonPayload.birthdayPayload? = nil,
-                            pips: Swift.Int,
-                            lastCaughtUpOn: Swift.String? = nil,
-                            status: Swift.String
-                        ) {
-                            self.id = id
-                            self.name = name
-                            self.rhythmDays = rhythmDays
-                            self.birthday = birthday
-                            self.pips = pips
-                            self.lastCaughtUpOn = lastCaughtUpOn
-                            self.status = status
-                        }
-                        internal enum CodingKeys: String, CodingKey {
-                            case id
-                            case name
-                            case rhythmDays
-                            case birthday
-                            case pips
-                            case lastCaughtUpOn
-                            case status
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.id = try container.decode(
-                                Swift.String.self,
-                                forKey: .id
-                            )
-                            self.name = try container.decode(
-                                Swift.String.self,
-                                forKey: .name
-                            )
-                            self.rhythmDays = try container.decodeIfPresent(
-                                Swift.Int.self,
-                                forKey: .rhythmDays
-                            )
-                            self.birthday = try container.decodeIfPresent(
-                                Operations.changeFriend.Output.Ok.Body.jsonPayload.birthdayPayload.self,
-                                forKey: .birthday
-                            )
-                            self.pips = try container.decode(
-                                Swift.Int.self,
-                                forKey: .pips
-                            )
-                            self.lastCaughtUpOn = try container.decodeIfPresent(
-                                Swift.String.self,
-                                forKey: .lastCaughtUpOn
-                            )
-                            self.status = try container.decode(
-                                Swift.String.self,
-                                forKey: .status
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "id",
-                                "name",
-                                "rhythmDays",
-                                "birthday",
-                                "pips",
-                                "lastCaughtUpOn",
-                                "status"
-                            ])
-                        }
-                    }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/200/content/application\/json`.
-                    case json(Operations.changeFriend.Output.Ok.Body.jsonPayload)
+                    case json(Components.Schemas.Friend)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    internal var json: Operations.changeFriend.Output.Ok.Body.jsonPayload {
+                    internal var json: Components.Schemas.Friend {
                         get throws {
                             switch self {
                             case let .json(body):
