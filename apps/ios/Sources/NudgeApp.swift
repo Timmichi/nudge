@@ -37,7 +37,7 @@ struct NudgeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            content.preferredColorScheme(appearance.colorScheme)
+            content.onChange(of: appearance, initial: true) { appearance.apply() }
         }
     }
 

@@ -20,7 +20,7 @@ struct SettingsView: View {
                     .accessibilityAddTraits(.isHeader)
                 SettingsGroup {
                     HStack(spacing: NudgeSpace.m) {
-                        Face(image: nil, size: 60)
+                        Face(image: nil, size: Face.settingsSize)
                         Text("You").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
                         Spacer(minLength: 0)
                     }

@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 
 /// Settings › Appearance: follow the phone, or always light or dark (spec F1). Kept on the phone, not the server.
 enum Appearance: String, CaseIterable {
@@ -15,12 +15,19 @@ enum Appearance: String, CaseIterable {
         }
     }
 
-    /// What the app asks iOS for; `nil` follows the phone.
-    var colorScheme: ColorScheme? {
+    private var style: UIUserInterfaceStyle {
         switch self {
-        case .system: nil
+        case .system: .unspecified
         case .light: .light
         case .dark: .dark
+        }
+    }
+
+    /// Sets the look on the app's windows, sheets included. On the window rather than SwiftUI's
+    /// `preferredColorScheme`, which doesn't always let go when you go back to System.
+    @MainActor func apply() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.overrideUserInterfaceStyle = style }
         }
     }
 }
