@@ -6,7 +6,8 @@ import { testSignInAllowed } from "./modules/auth/verify.js";
 import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
-import { supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
+import { appleKeyFrom, appleSignIn } from "./modules/me/apple.js";
+import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
 import { createUserStore } from "./modules/me/users.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry } from "./sentry.js";
@@ -26,8 +27,9 @@ const supabaseUrl = secureSupabaseUrl(
 );
 const databaseUrl = required("DATABASE_URL", "It is the Postgres connection string Railway provides.");
 const port = Number(process.env.PORT ?? 3000);
-// Optional, so a server without it still starts; deleting an account then answers 503 (logged) until it's set.
+// Optional, so a server without them still starts; deleting an account then answers 503 (logged) until they're set.
 const supabaseSecretKey = usableSecretKey(process.env.SUPABASE_SECRET_KEY);
+const appleKey = appleKeyFrom(process.env);
 
 const pool = createDatabasePool(databaseUrl);
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
@@ -43,7 +45,14 @@ const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool),
-    deleteSignIn: supabaseSecretKey === null ? null : supabaseSignInDeleter(supabaseUrl, supabaseSecretKey),
+    deletion:
+      supabaseSecretKey === null
+        ? null
+        : {
+            deleteSignIn: supabaseSignInDeleter(supabaseUrl, supabaseSecretKey),
+            appleIdOf: supabaseAppleIdOf(supabaseUrl, supabaseSecretKey),
+            apple: appleKey === null ? null : appleSignIn(appleKey),
+          },
     commit: buildCommit(process.env),
     stagedErrorRoute: stagedErrorRouteAllowed(process.env),
     ready: async () => {

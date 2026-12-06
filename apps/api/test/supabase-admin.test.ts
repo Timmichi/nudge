@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { supabaseSignInDeleter, usableSecretKey } from "../src/modules/me/supabase-admin.js";
+import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "../src/modules/me/supabase-admin.js";
 
 // Supabase's admin API is faked by a local server: no network, no real project. Expected answers from plan.md
 // "API" (a sign-in that's already gone counts as deleted) and Supabase's admin API (DELETE /auth/v1/admin/users/:id).
@@ -12,11 +12,11 @@ afterEach(async () => {
   server = undefined;
 });
 
-async function supabaseAnswering(status: number, seen: IncomingMessage[] = []): Promise<string> {
+async function supabaseAnswering(status: number, seen: IncomingMessage[] = [], body = "{}"): Promise<string> {
   server = createServer((req, res) => {
     seen.push(req);
     res.statusCode = status;
-    res.end("{}");
+    res.end(body);
   });
   await new Promise<void>((resolve) => server?.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -65,3 +65,34 @@ describe("usableSecretKey", () => {
     },
   );
 });
+
+// Supabase's admin GET /auth/v1/admin/users/:id answers the user with identities; an Apple one keeps Apple's id for the
+// person in identity_data.sub and as its id (identity_id is Supabase's own uuid). Break: reading the wrong field would
+// refuse every delete as not_you, or accept anyone.
+describe("finding the Apple account behind a sign-in", () => {
+  it("answers the Apple identity's id for the person", async () => {
+    const seen: IncomingMessage[] = [];
+    const body = JSON.stringify({ id: "u1", identities: [{ identity_id: "5b1f0c2e-0000-4000-8000-000000000009", id: "001234.abcd", provider: "apple", identity_data: { sub: "001234.abcd" } }] });
+    const url = await supabaseAnswering(200, seen, body);
+    expect(await supabaseAppleIdOf(url, "sb_secret_test")("u1")).toEqual({ found: true, appleUserId: "001234.abcd" });
+    expect(seen[0]?.method).toBe("GET");
+    expect(seen[0]?.url).toBe("/auth/v1/admin/users/u1");
+    expect(seen[0]?.headers.apikey).toBe("sb_secret_test");
+  });
+
+  it("answers no Apple account for a sign-in without one (a test user)", async () => {
+    const url = await supabaseAnswering(200, [], JSON.stringify({ id: "u1", identities: [] }));
+    expect(await supabaseAppleIdOf(url, "sb_secret_test")("u1")).toEqual({ found: true, appleUserId: null });
+  });
+
+  it("answers not found once the sign-in is gone", async () => {
+    const url = await supabaseAnswering(404);
+    expect(await supabaseAppleIdOf(url, "sb_secret_test")("u1")).toEqual({ found: false });
+  });
+
+  it("answers an error when Supabase fails", async () => {
+    const url = await supabaseAnswering(500);
+    expect(await supabaseAppleIdOf(url, "sb_secret_test")("u1")).toEqual({ error: "Supabase answered 500" });
+  });
+});
+

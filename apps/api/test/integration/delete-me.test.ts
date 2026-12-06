@@ -2,8 +2,9 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
-// Deleting your account (spec F1 task 5). Expected answers from plan.md "API": your rows go, then your Supabase
-// sign-in; 204 only when both are gone; a failed sign-in delete is 503 and the same token finishes it.
+// Deleting your account (spec F1 flow 4, task 5). Expected answers from plan.md "API": you confirm with Apple; the code
+// must be from your own Apple account; then your rows go, then your Supabase sign-in, then Nudge is removed from your
+// Apple ID; 204 only when the rows and sign-in are gone; a failed sign-in delete is 503 and Try again finishes it.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 
@@ -14,6 +15,7 @@ beforeAll(async () => {
 beforeEach(() => {
   accounts.supabase.failing = false;
   accounts.supabase.meanwhile = null;
+  accounts.apple.unreachable = false;
 });
 
 afterAll(async () => {
@@ -21,7 +23,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-const request = (method: "GET" | "PUT" | "DELETE", authorization: string) =>
+const request = (method: "GET" | "PUT", authorization: string) =>
   accounts.app.inject({
     method,
     url: "/v1/me",
@@ -29,12 +31,23 @@ const request = (method: "GET" | "PUT" | "DELETE", authorization: string) =>
     ...(method === "PUT" ? { payload: { timeZone: "Europe/Paris" } } : {}),
   });
 
+type Account = Awaited<ReturnType<TestAccounts["account"]>>;
+
+// DELETE /v1/me with a fresh code from confirming with Apple, as the phone sends it; or with the code given.
+const remove = (account: Account, code: string | null = accounts.apple.code(account.appleUserId)) =>
+  accounts.app.inject({
+    method: "DELETE",
+    url: "/v1/me",
+    headers: { authorization: account.authorization },
+    ...(code === null ? {} : { payload: { appleAuthorizationCode: code } }),
+  });
+
 describe("deleting your account", () => {
   it("removes your account and your sign-in, then answers 204", async () => {
     const a = await accounts.account();
     await request("PUT", a.authorization);
 
-    const res = await request("DELETE", a.authorization);
+    const res = await remove(a);
     expect(res.statusCode).toBe(204);
     expect((await request("GET", a.authorization)).statusCode).toBe(404);
     expect(accounts.supabase.deleted).toContain(a.id);
@@ -45,19 +58,19 @@ describe("deleting your account", () => {
     await request("PUT", a.authorization);
 
     accounts.supabase.failing = true;
-    const first = await request("DELETE", a.authorization);
+    const first = await remove(a);
     expect(first.statusCode).toBe(503);
     expect(first.json()).toEqual({ error: "try_again" });
     expect((await request("GET", a.authorization)).statusCode).toBe(404);
 
     accounts.supabase.failing = false;
-    expect((await request("DELETE", a.authorization)).statusCode).toBe(204);
+    expect((await remove(a)).statusCode).toBe(204);
     expect(accounts.supabase.deleted).toContain(a.id);
   });
 
   it("is fine for an account that was never made", async () => {
     const a = await accounts.account();
-    expect((await request("DELETE", a.authorization)).statusCode).toBe(204);
+    expect((await remove(a)).statusCode).toBe(204);
   });
 
   it("never touches account A when account B deletes", async () => {
@@ -66,7 +79,7 @@ describe("deleting your account", () => {
     await request("PUT", a.authorization);
     await request("PUT", b.authorization);
 
-    expect((await request("DELETE", b.authorization)).statusCode).toBe(204);
+    expect((await remove(b)).statusCode).toBe(204);
     expect((await request("GET", a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris" });
     expect(accounts.supabase.deleted).not.toContain(a.id);
   });
@@ -76,7 +89,73 @@ describe("deleting your account", () => {
     await request("PUT", a.authorization);
     accounts.supabase.meanwhile = () => request("PUT", a.authorization);
 
-    expect((await request("DELETE", a.authorization)).statusCode).toBe(204);
+    expect((await remove(a)).statusCode).toBe(204);
     expect((await request("GET", a.authorization)).statusCode).toBe(404);
   });
+
+  // Break: revoking only on the 204 path loses it for good when Supabase deletes the sign-in but its answer is lost.
+  it("removes Nudge from your Apple ID even when Supabase's delete then fails", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+    accounts.supabase.failing = true;
+
+    expect((await remove(a)).statusCode).toBe(503);
+    expect(accounts.apple.revoked).toContain(`refresh-${a.appleUserId}`);
+  });
+
+  it("removes Nudge from your Apple ID once your account is gone", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+
+    expect((await remove(a)).statusCode).toBe(204);
+    expect(accounts.apple.revoked).toContain(`refresh-${a.appleUserId}`);
+  });
 });
+
+// Break for each: deleting without the Apple step, with a stale code, or with someone else's Apple confirmation.
+describe("deleting needs you to confirm with your own Apple ID", () => {
+  it("answers 400 apple_code_needed without a code, and deletes nothing", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+
+    const res = await remove(a, null);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "apple_code_needed" });
+    expect((await request("GET", a.authorization)).statusCode).toBe(200);
+    expect(accounts.supabase.deleted).not.toContain(a.id);
+  });
+
+  it("answers 400 apple_code_refused for a code Apple refuses (already used, or expired), and deletes nothing", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+
+    const res = await remove(a, "code-that-apple-never-gave");
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "apple_code_refused" });
+    expect((await request("GET", a.authorization)).statusCode).toBe(200);
+  });
+
+  it("answers 403 not_you for a code from a different Apple ID, and deletes nothing", async () => {
+    const a = await accounts.account();
+    const b = await accounts.account();
+    await request("PUT", a.authorization);
+
+    const res = await remove(a, accounts.apple.code(b.appleUserId));
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ error: "not_you" });
+    expect((await request("GET", a.authorization)).statusCode).toBe(200);
+    expect(accounts.supabase.deleted).not.toContain(a.id);
+    // Redeeming B's code put Nudge in B's Apple ID; it's taken back out.
+    expect(accounts.apple.revoked).toContain(`refresh-${b.appleUserId}`);
+  });
+
+  it("answers 503 when Apple can't be reached, and deletes nothing", async () => {
+    const a = await accounts.account();
+    await request("PUT", a.authorization);
+    accounts.apple.unreachable = true;
+
+    expect((await remove(a)).statusCode).toBe(503);
+    expect((await request("GET", a.authorization)).statusCode).toBe(200);
+  });
+});
+

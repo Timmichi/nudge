@@ -290,7 +290,25 @@
       "delete": {
         "operationId": "deleteMe",
         "summary": "Delete your account and everything in it",
-        "description": "204 once your account and your sign-in are both gone. 503 means try again: the same sign-in finishes it.",
+        "description": "Send a fresh authorization code from confirming with Apple; each code works once, so every try, Try again included, confirms with Apple first. 204 once your account and your sign-in are both gone (Nudge is then also removed from your Apple ID). 400 apple_code_refused: confirm with Apple again. 403 not_you: the code is from a different Apple ID. 503 means try again. Nothing is deleted on a 400 or 403.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "appleAuthorizationCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                }
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -299,6 +317,30 @@
         "responses": {
           "204": {
             "description": "No content"
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request",
+                        "apple_code_needed",
+                        "apple_code_refused"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "401": {
             "description": "Default Response",
@@ -311,6 +353,28 @@
                       "type": "string",
                       "enum": [
                         "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_you"
                       ]
                     }
                   },
