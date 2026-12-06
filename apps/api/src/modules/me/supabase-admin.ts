@@ -31,3 +31,45 @@ export function supabaseSignInDeleter(supabaseUrl: string, secretKey: string, fe
     return { deleted: false, reason: `Supabase answered ${String(res.status)}` };
   };
 }
+
+// Which Apple account a Supabase sign-in belongs to, so a delete can check that the Apple account confirming it is the
+// same one. appleUserId is null for a sign-in with no Apple account behind it (a test user, on the Mac only).
+export type AppleIdOf = (
+  userId: string,
+) => Promise<{ found: true; appleUserId: string | null } | { found: false } | { error: string }>;
+
+export function supabaseAppleIdOf(supabaseUrl: string, secretKey: string, fetchImpl: typeof fetch = fetch): AppleIdOf {
+  const base = `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/admin/users`;
+  return async (userId) => {
+    let res: Response;
+    try {
+      res = await fetchImpl(`${base}/${encodeURIComponent(userId)}`, {
+        headers: { apikey: secretKey },
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch (error) {
+      return { error: error instanceof Error ? `${error.name}: ${error.message}` : String(error) };
+    }
+    // Already gone: an earlier delete got as far as removing the sign-in.
+    if (res.status === 404) {
+      await res.body?.cancel().catch(() => undefined);
+      return { found: false };
+    }
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined);
+      return { error: `Supabase answered ${String(res.status)}` };
+    }
+    // Only a readable list of identities can say "no Apple account": anything else is an error, never a reason to skip
+    // confirming with Apple (from CodeRabbit).
+    const user: unknown = await res.json().catch(() => null);
+    const identities = (user as { identities?: unknown } | null)?.identities;
+    if (!Array.isArray(identities)) return { error: "Supabase's answer had no identities list" };
+    const apple = (identities as Record<string, unknown>[]).find((identity) => identity.provider === "apple");
+    if (apple === undefined) return { found: true, appleUserId: null };
+    // Supabase keeps Apple's own id for the person in identity_data.sub, and as the identity's id (identity_id is
+    // Supabase's own uuid for the identity).
+    const data = apple.identity_data as { sub?: unknown } | undefined;
+    const id = typeof data?.sub === "string" ? data.sub : apple.id;
+    return typeof id === "string" && id !== "" ? { found: true, appleUserId: id } : { error: "Apple identity has no id" };
+  };
+}
