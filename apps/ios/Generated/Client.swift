@@ -578,7 +578,7 @@ internal struct Client: APIProtocol {
                     switch chosenContentType {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
-                            Operations.addFriend.Output.Created.Body.jsonPayload.self,
+                            Components.Schemas.Friend.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)
@@ -708,7 +708,7 @@ internal struct Client: APIProtocol {
                     switch chosenContentType {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
-                            Operations.getFriend.Output.Ok.Body.jsonPayload.self,
+                            Components.Schemas.Friend.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)

@@ -9,6 +9,7 @@ const BirthdayShape = z.object({
   day: z.int().min(1).max(31),
   year: z.int().min(1900).nullable(),
 });
+// One shared "Friend" in openapi.json, so the app has one Friend type for every route.
 export const FriendShape = z.object({
   id: z.string(),
   name: z.string(),
@@ -16,12 +17,19 @@ export const FriendShape = z.object({
   birthday: BirthdayShape.nullable(),
   pips: z.int(),
   lastCaughtUpOn: z.string().nullable(),
+}).meta({ id: "Friend" });
+// A birthday as the app sends it: no year is left out, never null (the generated Swift client can't send null).
+export const BirthdayIn = z.object({
+  month: z.int().min(1).max(12),
+  day: z.int().min(1).max(31),
+  year: z.int().min(1900).optional(),
 });
+// Fields the app leaves out are left out, never sent as null: the generated Swift client can't send null.
 const AddFriend = z.object({
   name: z.string().trim().min(1).max(60),
-  // null is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
-  rhythmDays: z.int().min(1).max(365).nullable(),
-  birthday: BirthdayShape.extend({ year: z.int().min(1900).nullable().optional() }).nullish(),
+  // Left out is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
+  rhythmDays: z.int().min(1).max(365).optional(),
+  birthday: BirthdayIn.optional(),
 });
 const FriendId = z.object({ id: z.string() });
 const NotFound = z.object({ error: z.literal("not_found") });
@@ -55,9 +63,10 @@ export function friendsRoutes(friends: FriendStore) {
         },
       },
       async (request, reply) => {
-        const { name, rhythmDays } = request.body;
+        const { name } = request.body;
+        const rhythmDays = request.body.rhythmDays ?? null;
         const sent = request.body.birthday;
-        const birthday = sent == null ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
+        const birthday = sent === undefined ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
         if (birthday !== null && !realBirthday(birthday, new Date())) return reply.code(400).send({ error: "bad_birthday" });
         const friend = await friends.add(request.userId, { name, rhythmDays, birthday });
         if (friend === null) return reply.code(404).send({ error: "not_found" });

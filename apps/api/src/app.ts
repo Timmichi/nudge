@@ -1,6 +1,11 @@
 import fastifySwagger from "@fastify/swagger";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
-import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from "fastify-type-provider-zod";
+import {
+  jsonSchemaTransform,
+  jsonSchemaTransformObject,
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
 import { requireSession } from "./modules/auth/plugin.js";
 import { answerBadRequests } from "./modules/bad-request.js";
 import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
@@ -62,6 +67,8 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       },
     },
     transform: noBodyOn204(jsonSchemaTransform),
+    // Schemas with a .meta({ id }) become shared components (Friend), referenced from each route.
+    transformObject: jsonSchemaTransformObject,
   });
   app.register(healthRoutes(config.ready, config.commit));
   // Every route below needs a valid session.
