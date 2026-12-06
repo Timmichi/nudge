@@ -80,6 +80,28 @@ Broken promises show; nudges you skipped or let pass don't, because they were on
 as in `nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer
 (`bubble_person`), not a skipped suggestion, so it shows.
 
+## PROPOSAL: taking a break from a friend (not built; its own PR once the founder confirms)
+
+The founder (2026-12-06): "It shouldn't be a delete... more like an archive or a hide feature... not give nudges for
+that person and not penalize you... keep all the settings... that person just goes to the bottom... like an expand
+button." Picks below are the recommendation; the two open questions are at the end.
+
+- **One action**, "Take a break", in the friend's ⋯ menu. It replaces F5's "Pause nudges for that friend", so there is
+  one pause, not two. Everything about the friend (rhythm, birthday, history) is kept.
+- **While on a break:** no nudges and no rhythm nudges; the rhythm clock stops, so the friend is never overdue; pips
+  are frozen; birthday nudges are off. Promises already made with them stay, because you made them: the break sheet
+  lists them, and each can be called off from there.
+- **Length:** 2 weeks, a month, 3 months, or "Until I'm ready". When it ends, the friend comes back quietly and the
+  rhythm counts again from that day, so they're not overdue the moment it ends.
+- **Friends list:** a folded "Taking a break (2)" section at the bottom, closed by default.
+- **Private:** in v1.1 a linked friend never sees it.
+- **Schema:** two columns on `friends`, `break_started_on` and `break_until` (dates, or empty; `break_until` empty with
+  `break_started_on` set is "Until I'm ready"). Starting and ending a break write `friend_changes` rows
+  (`break_started`, `break_ended`), so the history shows it.
+- Separate from Q37 (pausing the whole app), which stays open.
+- **Open for the founder:** (1) the name: "Take a break", "Give space" or "Pause"; (2) whether birthday nudges should
+  still come during a break.
+
 ## Questions for the founder
 
 - **A. Friend ids.** (1, recommended) Plain UUIDs, the same as `users.id`. (2) Readable ids like `fr_01JC…`.
