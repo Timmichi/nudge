@@ -18,6 +18,7 @@ struct FriendsView: View {
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var sheet: FriendSheet?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -54,6 +55,36 @@ struct FriendsView: View {
         }
         .onChange(of: scenePhase) { old, new in
             if old != .active && new == .active { Task { await store.load() } }
+        }
+        .nudgeSheet(isPresented: sheetShown, detents: sheetDetents) {
+            if let sheet { sheetView(sheet) }
+        }
+        // However a sheet closed, read the list again: a change can move a friend to another group.
+        .onChange(of: sheet == nil) { _, closed in
+            if closed { Task { await store.load() } }
+        }
+    }
+
+    private var sheetShown: Binding<Bool> {
+        Binding {
+            sheet != nil
+        } set: {
+            if !$0 { sheet = nil }
+        }
+    }
+
+    /// Only Remove is short enough for half height; the others list answers and open at full height.
+    private var sheetDetents: Set<PresentationDetent> {
+        if case .remove = sheet { [.medium, .large] } else { [.large] }
+    }
+
+    @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {
+        let close = { sheet = nil }
+        switch shown {
+        case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
+        case .edit(let friend): EditFriendSheet(friend: friend, store: store, close: close)
+        case .takeBreak(let friend): BreakSheet(friend: friend, store: store, close: close)
+        case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, close: close)
         }
     }
 
@@ -149,9 +180,24 @@ struct FriendsView: View {
         if breakShown { rows(order == .aToZ ? friends.sorted(by: Self.byName) : friends, urgent: false) }
     }
 
+    /// Tapping a row edits the friend; holding it opens its menu (spec F2, flow 3).
     private func rows(_ friends: [FriendItem], urgent: Bool) -> some View {
         ForEach(friends) { friend in
-            FriendRow(name: friend.name, status: friend.status, urgent: urgent, pips: friend.pips)
+            FriendRow(name: friend.name, status: friend.status, urgent: urgent, pips: friend.pips) {
+                sheet = .edit(friend)
+            }
+            .contextMenu {
+                Button("Change rhythm", systemImage: "arrow.triangle.2.circlepath") { sheet = .rhythm(friend) }
+                Button("Edit", systemImage: "pencil") { sheet = .edit(friend) }
+                if friend.onBreak == nil {
+                    Button("Take a break", systemImage: "moon.zzz") { sheet = .takeBreak(friend) }
+                } else {
+                    Button("End break", systemImage: "sun.max") {
+                        Task { if await store.endBreak(friend.id) { await store.load() } }
+                    }
+                }
+                Button("Remove \(friend.name)", systemImage: "trash", role: .destructive) { sheet = .remove(friend) }
+            }
         }
     }
 
