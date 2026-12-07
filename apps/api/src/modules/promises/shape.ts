@@ -35,10 +35,12 @@ export const BubbleShape = z
     // The words on the bubble, made here in your time zone: "Promise · 6 PM", "Rhythm · due Fri".
     label: z.string(),
     line: z.string().nullable(),
-    // Help and Meet up only; a promise's day as first set.
+    // Help and Meet up only.
     place: z.string().nullable(),
+    // A promise's day as first set; null for a nudge.
     firstDay: z.string().nullable(),
-    // Keeping it now would still earn the Kept your word bonus, of bonusStars per friend.
+    // Keeping it now would still earn the Kept your word bonus (once it's done, the done answer says what it earned),
+    // of bonusStars per friend; 0 on a nudge.
     keptYourWord: z.boolean(),
     bonusStars: z.int(),
     // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.
@@ -67,7 +69,7 @@ export function present(bubble: YourBubble, now: Now): BubbleAnswer {
     place,
     firstDay,
     keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, now.date)),
-    bonusStars: bonusStars(facts),
+    bonusStars: firstDay === null ? 0 : bonusStars(facts),
     makesUpForBubbleId,
     friends: bubble.rows.flatMap(({ friend, state: answer, doneOn }) => {
       if (friend === null) return [];

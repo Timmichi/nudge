@@ -305,6 +305,10 @@ describe("GET /v1/today", () => {
       ["Dinner", false, 5],
     ]);
     expect(day?.bubbles[0]).toMatchObject({ place: "The park", firstDay: "2026-12-08", makesUpForBubbleId: null });
+    // A nudge never earns the bonus. Break: a bonus shown on a nudge.
+    await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask how it went", countsAs: "meet_up", day: "2026-12-08" });
+    const nudge = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Ask how it went");
+    expect([nudge?.keptYourWord, nudge?.bonusStars]).toEqual([false, 0]);
   });
 
   // Spec F1: account B can't read account A's data.
