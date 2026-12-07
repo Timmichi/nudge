@@ -140,6 +140,8 @@ struct AddFriendSheet: View {
     /// Asks for Contacts once (so photos can be read later), then shows iOS's contact picker and fills in what it
     /// hands over. Cancelling keeps what was there.
     private func pickContact() async {
+        // One pick at a time, so an older pick still being read can't replace a newer one.
+        guard !choosing else { return }
         await ContactAccess.askIfNeeded()
         guard let contact = await ContactPicker.pick() else { return }
         // The keyboard goes away so the picked contact and the photo suggestion are in view.
