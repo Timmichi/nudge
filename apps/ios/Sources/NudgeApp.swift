@@ -71,9 +71,6 @@ struct NudgeApp: App {
 
     private var app: some View {
         RootView(session: session)
-            #if NUDGE_TEST_ERROR_BUTTON
-                .safeAreaInset(edge: .bottom) { SendTestErrorButton() }
-            #endif
     }
 }
 

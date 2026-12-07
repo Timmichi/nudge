@@ -1,14 +1,15 @@
 #if NUDGE_TEST_ERROR_BUTTON
+    import NudgeUI
     import SwiftUI
 
-    /// Debug and Staging builds only (NUDGE_TEST_ERROR_BUTTON, never Production): proves Sentry receives this
-    /// build's errors. System styling only, like the rest of phase 1.
-    struct SendTestErrorButton: View {
+    /// Debug and Staging builds only (NUDGE_TEST_ERROR_BUTTON, never Production): a Settings group that proves Sentry
+    /// receives this build's errors. It lives in Settings so it never covers the app's own screens.
+    struct SendTestErrorGroup: View {
         @State private var result: String?
 
         var body: some View {
-            VStack(spacing: 4) {
-                Button("Send test error") {
+            SettingsGroup("Staging") {
+                SettingsRow("Send test error", subtitle: result ?? "Checks that Sentry gets this build's errors.") {
                     result = "Sending…"
                     Task {
                         if let id = await ErrorReporting.sendTestError() {
@@ -19,16 +20,10 @@
                         }
                     }
                 }
-                // CI searches the Production build for this identifier and fails if it's there (ci.yml, ios job).
+                // ios-archive.sh searches the Staging build for this identifier (it must be there) and the Production
+                // build (it must never be).
                 .accessibilityIdentifier("send-test-error-button")
-                if let result {
-                    Text(result)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
             }
-            .padding(.bottom)
         }
     }
 #endif

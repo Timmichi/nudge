@@ -37,6 +37,9 @@ struct SettingsView: View {
                         deleteSheetShown = true
                     }
                 }
+                #if NUDGE_TEST_ERROR_BUTTON
+                    SendTestErrorGroup()
+                #endif
                 Text(Self.version).font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.quiet)
                     .frame(maxWidth: .infinity)
             }
