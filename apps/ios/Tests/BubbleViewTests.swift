@@ -4,7 +4,8 @@ import Testing
 import UIKit
 
 /// A bubble's note under the title shows at most 2 lines (`Bubble.subline`), so a long note never makes the bubble
-/// bigger. Break: taking `.lineLimit(2)` off the note lets a third line grow the circle.
+/// bigger. Break: taking `.lineLimit(2)` off the note lets a third line grow the circle; `.lineLimit(1)` hides the
+/// second line.
 @MainActor
 struct BubbleViewTests {
     private func size(note: String) -> CGSize {
@@ -16,8 +17,12 @@ struct BubbleViewTests {
     }
 
     @Test func aNoteShowsAtMostTwoLines() {
-        let threeLines = size(note: "Bring the jersey.\nMeet at the gym.\nCall before leaving.")
-        let fourLines = size(note: "Bring the jersey.\nMeet at the gym.\nCall before leaving.\nTake the ball.")
+        // Short lines, so a "…" never widens the bubble: only the number of lines shown changes its size.
+        let oneLine = size(note: "Go")
+        let twoLines = size(note: "Go\nNow")
+        let threeLines = size(note: "Go\nNow\nLater")
+        let fourLines = size(note: "Go\nNow\nLater\nAgain")
+        #expect(twoLines.height > oneLine.height)
         #expect(threeLines == fourLines)
     }
 }
