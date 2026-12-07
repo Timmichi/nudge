@@ -70,8 +70,8 @@ export async function addRows(db: Db, userId: string, bubbleId: string, friendId
   );
 }
 
-// The bubble just written; it's yours, so it's there.
-async function reread(db: Db, userId: string, id: string): Promise<YourBubble> {
+// The bubble just written; it's yours, so it's there (if not, the transaction rolls back).
+export async function reread(db: Db, userId: string, id: string): Promise<YourBubble> {
   const bubble = await readBubble(db, userId, id);
   if (bubble === null) throw new Error(`bubble ${id} vanished inside its own transaction`);
   return bubble;

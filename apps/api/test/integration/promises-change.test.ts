@@ -44,6 +44,9 @@ describe("PATCH /v1/bubbles/:id", () => {
     const back = await patch(a, basketball, { day: "2026-12-12" });
     expect(back.json()).toMatchObject({ bubble: { day: "2026-12-12", keptYourWord: false } });
     expect(back.json<{ changeId: string }>().changeId).not.toBe(changeId);
+    // A later edit that sends the same day isn't a move: no Undo offered for it.
+    accounts.clock.now = new Date(thursday.getTime() + 11_000);
+    expect((await patch(a, basketball, { day: "2026-12-12", text: "Hoops" })).json()).not.toHaveProperty("changeId");
   });
 
   // Break: the day or a person's removal left open on its day, or the lock also stopping an added person or edits.
@@ -54,9 +57,13 @@ describe("PATCH /v1/bubbles/:id", () => {
     const added = await patch(a, basketball, { friendIds: [sam, priya], text: "Basketball at noon", time: "12:00" });
     expect(added.json()).toMatchObject({ bubble: { text: "Basketball at noon", time: "12:00", friends: [{ id: sam }, { id: priya }] } });
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "locked_on_its_day" });
+    // "Just you" swapped for Sam is a swap too.
+    const run = (await make(a, { text: "Run", countsAs: "play", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
+    expect((await patch(a, run, { friendIds: [sam] })).json()).toEqual({ error: "locked_on_its_day" });
   });
 
   // Promised a Text, made it Meet up: on its day the bonus stays half the Text (5); before it, half the Meet up (40).
+  // Break: the promised kind following a change on its day, so raising the kind raises the bonus.
   it("lets the promised kind follow a change only before its day", async () => {
     const text = (await make(a, { countsAs: "text", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
     expect((await patch(a, text, { countsAs: "meet_up" })).json()).toMatchObject({ bubble: { bonusStars: 40 } });
@@ -74,11 +81,13 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { time: "18:00", remove: ["time"] })).statusCode).toBe(400);
   });
 
+  // Break: a promise to yourself left with a friend's row, or its flat 10 stars not applied.
   it("turns it into a promise to yourself and back", async () => {
     expect((await patch(a, basketball, { friendIds: [] })).json()).toMatchObject({ bubble: { friends: [], stars: 10 } });
     expect((await patch(a, basketball, { friendIds: [sam] })).json()).toMatchObject({ bubble: { friends: [{ id: sam }] } });
   });
 
+  // Break: a move into the past, or editing a promise already kept.
   it("refuses a past day, and a promise that isn't open", async () => {
     expect((await patch(a, basketball, { day: "2026-12-09" })).json()).toEqual({ error: "past_day" });
     await pool.query("update bubble_members set state = 'done', done_on = '2026-12-10' where bubble_id = $1", [basketball]);

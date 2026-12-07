@@ -34,9 +34,12 @@ export const NotFound = z.object({ error: z.literal("not_found") });
 export const BadRequest = z.object({ error: z.enum(["bad_request", "past_day"]) });
 const IdTaken = z.object({ error: z.literal("id_taken") });
 
+// A list that names the same id twice.
+export const hasDuplicates = (ids: string[]): boolean => new Set(ids).size !== ids.length;
+
 // A place only on Help and Meet up (the database checks it too).
-export const placeFits = (countsAs: CountsAs, place: string | null): boolean =>
-  place === null || countsAs === "help" || countsAs === "meet_up";
+export const placeAllowed = (countsAs: CountsAs): boolean => countsAs === "help" || countsAs === "meet_up";
+export const placeFits = (countsAs: CountsAs, place: string | null): boolean => place === null || placeAllowed(countsAs);
 
 // Making promises (specs/005-promises, "The API"). Every route needs your account (PUT /v1/me), for your time zone:
 // without it, 404. Someone else's bubble or friend is 404, never 403.
@@ -63,7 +66,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
       async (request, reply) => {
         const { id, text, countsAs, day, friendIds } = request.body;
         const place = request.body.place ?? null;
-        if (!placeFits(countsAs, place) || new Set(friendIds).size !== friendIds.length) {
+        if (!placeFits(countsAs, place) || hasDuplicates(friendIds)) {
           return reply.code(400).send({ error: "bad_request" });
         }
         const account = await users.find(request.userId);

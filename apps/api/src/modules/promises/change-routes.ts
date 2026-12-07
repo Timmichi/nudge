@@ -7,7 +7,7 @@ import { todayIn } from "../friends/standing.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import type { PromiseChanges } from "./change.js";
-import { BadRequest, Clock, Details, FriendIds, NotFound, Place, Title } from "./routes.js";
+import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Place, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -54,15 +54,16 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const { remove = [], friendIds, ...sent } = request.body;
         const removing = new Set(remove);
         const both = Removable.options.some((field) => removing.has(field) && sent[field] !== undefined);
-        if (both || (friendIds !== undefined && new Set(friendIds).size !== friendIds.length)) {
+        if (both || (friendIds !== undefined && hasDuplicates(friendIds))) {
           return reply.code(400).send({ error: "bad_request" });
         }
         const changes: PromiseChanges = { ...sent, friendIds };
         for (const field of removing) changes[field] = null;
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
-        const result = await bubbles.change(request.userId, now.date, request.params.id, changes);
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const result = await bubbles.change(request.userId, now.date, moment, request.params.id, changes);
         if (result.status === "changed") {
           const answer = { bubble: present(result.bubble, now) };
           return result.changeId === null ? answer : { ...answer, changeId: result.changeId };
