@@ -186,7 +186,7 @@ REST and JSON under `/v1`. Every route requires a signed-in user and checks owne
 
 - `GET /me`, `PUT /me` (makes your account on first sign-in, then updates its time zone; sent on every open, so it has to be safe to repeat), `DELETE /me`. `PATCH /me` comes with the first setting you change yourself, and changes only the fields sent (decided 2026-12-06).
 - `GET /friends`, `POST /friends`, `GET /friends/:id`, `PATCH /friends/:id`, `DELETE /friends/:id`
-- `GET /today?date=`
+- `GET /today` (today and the next 6 days in one answer, with the day strip; F3)
 - `GET /coming-up?filter=all|promises|reminders` (repeating rules, the next 14 days in full, and a count per later month), `GET /coming-up/month?filter=&month=` (one month, loaded when it is opened), `GET /coming-up/search?q=` (promises and reminders ahead, by friend or words)
 - `POST /bubbles`, `PATCH /bubbles/:id`, `POST /bubbles/:id/done`, `POST /bubbles/:id/skip`, `POST /bubbles/:id/promise`, `POST /bubbles/:id/draft` (Text only: returns an AI draft, saves nothing)
 - `GET /notes?from=&to=`, `PUT /notes/:date`
@@ -570,7 +570,7 @@ Each needs your decision. Nothing here is decided by an agent. Answered question
 
 **Q37. Pausing, and how much grace.** Decision: OPEN; doesn't block phase 1; from the product-market fit plan (2026-12-01). How much grace a user gets, how long a pause lasts, and what happens to rhythms, promises and reminders while paused. A "today stays today" freeze was already turned down. Pause nudges for one friend (F5) already exists and is separate from this (now "Take a break" for one friend, `specs/003-friends/spec.md`).
 
-**Q23 c, what is left. Does today's card turn maroon after 6 pm?** Decision: OPEN; decided in the F3 spec. Q23 (c) taught the daily rule in three places; the third, a "2 left today" count by the date that turned maroon from 6 pm with the flame's pulse, was replaced by today's card ("done / total", Q24). The onboarding screen and the 6 pm notification stay (F3). Still to decide: whether today's card itself turns maroon after 6 pm.
+**Q23 c, what is left. Does today's card turn maroon after 6 pm?** Decision: DECIDED 2026-12-06: no, it never changes colour (founder: "I don't think the Today card should turn any color"). Q23 (c) taught the daily rule in three places; the third, a "2 left today" count by the date that turned maroon from 6 pm with the flame's pulse, was replaced by today's card ("done / total", Q24). The onboarding screen and the 6 pm notification stay (F3).
 
 **Q38. The talk inside a shared bubble.** Decision: OPEN; v1.1. Three layouts drawn (board "a nudge between friends"): talk under the plan, a chat with the plan pinned on top, or folded into one row.
 
