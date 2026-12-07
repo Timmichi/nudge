@@ -8,6 +8,8 @@ import SwiftUI
 /// friends yet it shows the empty Today. A failed reload keeps the board you can see; the next one tries again.
 struct TodayScreen: View {
     let api: Client
+    /// Friends' contact photos, HomeView's one copy (shared with Friends).
+    let photos: ContactPhotos
     /// Bumped by HomeView to load again.
     let refresh: Int
     @Binding var tab: TabBar.Tab
@@ -27,7 +29,7 @@ struct TodayScreen: View {
             case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
             case .loaded(let board):
-                TodayView(board: board, tab: $tab, onSettings: onSettings)
+                TodayView(board: board, photos: photos, tab: $tab, onSettings: onSettings)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
                 // or Friends.
@@ -53,6 +55,8 @@ struct TodayScreen: View {
             guard !Task.isCancelled else { return }
             if case .loaded = result, loaded == .failed { return }
             result = loaded
+            // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
+            if case .loaded(let board) = loaded { await photos.load(board.contactIds) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
@@ -73,22 +77,27 @@ struct TodayScreen: View {
 }
 
 extension TodayView {
-    /// Today from the server's board. Photo circles show initials until contact photos exist; the streak and
-    /// stars read 0 until F7 counts them (question F: shown, not hidden).
-    init(board: TodayBoard, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void) {
+    /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
+    /// the streak and stars read 0 until F7 counts them (question F: shown, not hidden).
+    init(board: TodayBoard, photos: ContactPhotos, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void) {
+        let face = { (face: TodayBoard.Day.Face) in
+            StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
+        }
         let today = board.days.first
         self.init(
             date: Self.headerDate(today?.date ?? ""),
             bubbles: (today?.open ?? []).map { item in
                 Bubble(
                     id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
-                    stars: item.stars, person: item.friendName.map { Bubble.Person(name: $0) })
+                    stars: item.stars,
+                    person: item.friendName.map {
+                        Bubble.Person(name: $0, photo: photos.photo(for: item.friendContactId))
+                    })
             },
-            todayFaces: (today?.faces ?? []).map { StripFace(name: $0.name, count: $0.count) },
+            todayFaces: (today?.faces ?? []).map(face),
             streak: 0, stars: 0, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
-                StripDay(
-                    id: day.date, name: day.name, faces: day.faces.map { StripFace(name: $0.name, count: $0.count) })
+                StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             reminders: ("No reminders today", ""),
             tab: tab, onSettings: onSettings)

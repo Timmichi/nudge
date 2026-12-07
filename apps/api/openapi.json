@@ -1514,6 +1514,9 @@
                                     },
                                     "name": {
                                       "type": "string"
+                                    },
+                                    "contactId": {
+                                      "type": "string"
                                     }
                                   },
                                   "required": [
@@ -1550,6 +1553,9 @@
                                   "type": "string"
                                 },
                                 "name": {
+                                  "type": "string"
+                                },
+                                "contactId": {
                                   "type": "string"
                                 },
                                 "count": {

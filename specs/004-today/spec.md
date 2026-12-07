@@ -9,7 +9,7 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
 1. Open Nudge → Today shows today's bubbles from the server, most important biggest and first, the rest by what it
    costs to leave them. Five or more scroll sideways, with the next one peeking in.
 2. The day strip shows today's card (its friends' photo circles and "done / total"; it never changes colour, even after 6 pm, Q23 c) and
-   the next 6 days with who's on them (photo circles; initials until contact photos exist). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
+   the next 6 days with who's on them (photo circles: their contact photo, or initials). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
 3. Tapping today's card opens "Today's people": each friend, their bubbles, open ones first.
 4. When the last bubble of the day is done, the all-clear moment plays once, then the quiet all-clear until midnight.
    A new bubble for today ends it (main spec, Today): the board shows the new bubble, it counts in today's card and
@@ -73,12 +73,13 @@ optimisation if it ever grows too big.
 It answers `{ hasFriends, days: [Day ×7] }`, today first:
 
 - `hasFriends` tells "add your first friend" (`UpNext/empty`) from a quiet day with friends.
-- A day is `{ date, name ("Wed"), bubbles, friends: [{ id, name, count }], done, total }`. `bubbles` is that day's
+- A day is `{ date, name ("Wed"), bubbles, friends: [{ id, name, contactId?, count }], done, total }`. `bubbles` is that day's
   open bubbles **in order** (rules below), then, on today only, what you did today (by `done_on`), for "done / total"
   and Today's people. The app places the open ones as given and never sorts. `friends`, `done` and `total` are the
-  strip's.
+  strip's. `contactId` is the friend's iPhone contact, left out when they have none: the phone reads its photo from
+  Contacts (never uploaded, specs/003-friends "Names and contact photo") for the chip and the strip.
 - A bubble reads `{ id, kind, nudgeType, text, details, countsAs, stars, day, time, state, label, line, friend }`,
-  where `friend` is `{ id, name }`, or null for a promise to yourself (B). Such a bubble counts in its day's
+  where `friend` is `{ id, name, contactId? }`, or null for a promise to yourself (B). Such a bubble counts in its day's
   `done / total` but adds no one to `friends`. `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40),
   and a promise to yourself a flat 5 whatever it counts as (decision B; F7's limits and Kept your word come later). `label` and `line` are the words on the bubble, made on the server in
   your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
@@ -93,15 +94,15 @@ Board "Exploring · a promise to yourself" (DECIDED) in `nudge-explore-social.pe
 its own NudgeUI pull request.
 
 - **The person chip comes first**, then the label, title and line: a 20 pt photo circle and the short name (DM Sans
-  12.5 bold; "Sam", or "Sam K." when two friends share a first name, which comes with F2's names, #137) on a white pill (corner radius 12, padding 2 / 8 / 2 / 2, a 1 pt stroke of #1C2742 at 10%). Contact
-  photos aren't built yet, so the circle shows initials on a grey gradient. A promise to yourself has no chip. No face
+  12.5 bold; "Sam", or "Sam K." when two friends share a first name, which comes with F2's names, #137) on a white pill (corner radius 12, padding 2 / 8 / 2 / 2, a 1 pt stroke of #1C2742 at 10%). The
+  circle shows their contact photo, or initials on a grey gradient when there's none. A promise to yourself has no chip. No face
   on the bubble's edge.
 - **The kind stamp** sits on the edge, its centre on the circle at 45° top right, half over the edge: the maroon
   handshake for a promise, the blue calendar clock for a just-in-time nudge, the blue repeat for rhythm (the gold gift
   for a birthday, unchanged).
 - **Sized to its words**, at least 26 pt between the text and the edge; bubbles stay scattered, never in a row along
   the bottom.
-- **The day strip** shows small photo circles (initials for now) for who is on each day.
+- **The day strip** shows small photo circles (contact photo, or initials) for who is on each day.
 
 **Which bubbles are on a day's board** (yours, `open`):
 - Today: promises whose day is today, and every open nudge from Nudge, whatever its day, because a nudge floats on Today
@@ -146,7 +147,6 @@ Someone else's bubble never appears; the two-account test checks B's board never
 
 ## Later
 - The header chips (F7), hold and drop (F6), the check-in and settling (F7), Today's people's actions (F6).
-- A friend's contact photo in their chip and the strip, once friends have photos (specs/003-friends, question F).
 - **Today never goes backwards** (F1, decision 2): after flying west across midnight Today shows the earlier date's
   board again. In F3 nothing about a day is ever finished (no check-in, no settling), so that only shows the same
   promises again; F7, which finishes days, keeps the newer date (CodeRabbit on #106).

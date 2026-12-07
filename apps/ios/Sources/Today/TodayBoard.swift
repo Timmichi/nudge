@@ -17,14 +17,18 @@ struct TodayBoard: Equatable, Sendable {
         let stars: Int
         /// Who it's for, shown in its chip; nil for a promise to yourself, which has no chip.
         let friendName: String?
+        /// Their iPhone contact, for the chip's photo; nil when they have none (initials show).
+        let friendContactId: String?
     }
 
     struct Day: Equatable, Sendable {
         /// A friend on that day, with how many bubbles they have.
         struct Face: Equatable, Sendable {
             let friendID: String
-            /// For the initials in the strip's photo circle, until contact photos.
+            /// For the initials in the strip's photo circle when there's no contact photo.
             let name: String
+            /// Their iPhone contact, for the photo circle; nil when they have none.
+            let contactId: String?
             let count: Int
         }
 
@@ -48,6 +52,13 @@ struct TodayBoard: Equatable, Sendable {
     /// Today first, then the next 6 days.
     let days: [Day]
 
+    /// Every contact on the board once, first seen first, to read their photos. Each day's faces include everyone on
+    /// its bubbles.
+    var contactIds: [String] {
+        var seen = Set<String>()
+        return days.flatMap { $0.faces.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
+    }
+
     enum Result: Equatable, Sendable {
         case loaded(TodayBoard)
         /// Offline, the server down, or an answer we can't use: Today says "Couldn't reach Nudge".
@@ -68,9 +79,11 @@ struct TodayBoard: Equatable, Sendable {
                             Item(
                                 id: bubble.id, kind: kind(bubble.kind, bubble.nudgeType), label: bubble.label,
                                 title: bubble.text, line: bubble.line, stars: bubble.stars,
-                                friendName: bubble.friend?.name)
+                                friendName: bubble.friend?.name, friendContactId: bubble.friend?.contactId)
                         },
-                        faces: day.friends.map { Day.Face(friendID: $0.id, name: $0.name, count: $0.count) },
+                        faces: day.friends.map {
+                            Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)
+                        },
                         done: day.done,
                         total: day.total)
                 }))

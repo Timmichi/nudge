@@ -11,8 +11,14 @@ export interface PersonBubble extends BoardBubble {
   state: "open" | "done" | "skipped" | "missed" | "friend_cancelled" | "expired";
   // Your local date it was done (YYYY-MM-DD), or null.
   doneOn: string | null;
-  // null for a promise to yourself (specs/004-today, decision B).
-  friend: { id: string; name: string; breakStartedOn: string | null; breakUntil: string | null } | null;
+  // null for a promise to yourself (specs/004-today, decision B). contactId: their iPhone contact, for the photo.
+  friend: {
+    id: string;
+    name: string;
+    contactId: string | null;
+    breakStartedOn: string | null;
+    breakUntil: string | null;
+  } | null;
 }
 
 // Your bubbles (specs/004-today). Every query starts from your own rows in bubble_members, so someone else's bubble
@@ -47,6 +53,7 @@ interface Row {
   friend_first_name: string | null;
   friend_last_name: string | null;
   friend_first_name_shared: boolean | null;
+  friend_contact_id: string | null;
   break_started_on: string | null;
   break_until: string | null;
 }
@@ -63,7 +70,8 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
         `select b.id, b.kind, b.nudge_type, b.text, b.details, b.counts_as, b.day::text as day,
                 to_char(b.time, 'HH24:MI') as time, b.created_at, p.state, p.done_on::text as done_on,
                 f.id as friend_id, f.first_name as friend_first_name, f.last_name as friend_last_name,
-                ${firstNameShared("f")} as friend_first_name_shared, f.break_started_on::text as break_started_on,
+                ${firstNameShared("f")} as friend_first_name_shared, f.contact_id as friend_contact_id,
+                f.break_started_on::text as break_started_on,
                 f.break_until::text as break_until
          from bubble_members p
          join bubbles b on b.id = p.bubble_id
@@ -95,6 +103,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
                   { firstName: row.friend_first_name, lastName: row.friend_last_name },
                   row.friend_first_name_shared === true,
                 ),
+                contactId: row.friend_contact_id,
                 breakStartedOn: row.break_started_on,
                 breakUntil: row.break_until,
               },

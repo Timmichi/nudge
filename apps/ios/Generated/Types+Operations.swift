@@ -4108,21 +4108,27 @@ internal enum Operations {
                                     internal var id: Swift.String
                                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend/name`.
                                     internal var name: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend/contactId`.
+                                    internal var contactId: Swift.String?
                                     /// Creates a new `friendPayload`.
                                     ///
                                     /// - Parameters:
                                     ///   - id:
                                     ///   - name:
+                                    ///   - contactId:
                                     internal init(
                                         id: Swift.String,
-                                        name: Swift.String
+                                        name: Swift.String,
+                                        contactId: Swift.String? = nil
                                     ) {
                                         self.id = id
                                         self.name = name
+                                        self.contactId = contactId
                                     }
                                     internal enum CodingKeys: String, CodingKey {
                                         case id
                                         case name
+                                        case contactId
                                     }
                                     internal init(from decoder: any Swift.Decoder) throws {
                                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4134,9 +4140,14 @@ internal enum Operations {
                                             Swift.String.self,
                                             forKey: .name
                                         )
+                                        self.contactId = try container.decodeIfPresent(
+                                            Swift.String.self,
+                                            forKey: .contactId
+                                        )
                                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                                             "id",
-                                            "name"
+                                            "name",
+                                            "contactId"
                                         ])
                                     }
                                 }
@@ -4283,6 +4294,8 @@ internal enum Operations {
                                 internal var id: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/name`.
                                 internal var name: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/contactId`.
+                                internal var contactId: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/count`.
                                 internal var count: Swift.Int
                                 /// Creates a new `friendsPayloadPayload`.
@@ -4290,19 +4303,23 @@ internal enum Operations {
                                 /// - Parameters:
                                 ///   - id:
                                 ///   - name:
+                                ///   - contactId:
                                 ///   - count:
                                 internal init(
                                     id: Swift.String,
                                     name: Swift.String,
+                                    contactId: Swift.String? = nil,
                                     count: Swift.Int
                                 ) {
                                     self.id = id
                                     self.name = name
+                                    self.contactId = contactId
                                     self.count = count
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
                                     case name
+                                    case contactId
                                     case count
                                 }
                                 internal init(from decoder: any Swift.Decoder) throws {
@@ -4315,6 +4332,10 @@ internal enum Operations {
                                         Swift.String.self,
                                         forKey: .name
                                     )
+                                    self.contactId = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .contactId
+                                    )
                                     self.count = try container.decode(
                                         Swift.Int.self,
                                         forKey: .count
@@ -4322,6 +4343,7 @@ internal enum Operations {
                                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                                         "id",
                                         "name",
+                                        "contactId",
                                         "count"
                                     ])
                                 }
