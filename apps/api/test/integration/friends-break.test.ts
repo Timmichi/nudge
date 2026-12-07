@@ -126,6 +126,21 @@ describe("taking a break", () => {
     expect(await history(a.sam.id)).toEqual([]);
   });
 
+  // Break: ending a break on a local date before its start, which the database refuses, so the break can't end.
+  it("ends a break started today after the account moves to where it's still yesterday", async () => {
+    // 00:30 on Sunday 6 December in Paris: the break starts on the 6th.
+    accounts.clock.now = new Date("2026-12-05T23:30:00Z");
+    const a = await signedUpWithSam();
+    await takeBreak(a.authorization, a.sam.id, { until: null });
+    // In New York it's still Saturday the 5th.
+    const headers = { authorization: a.authorization };
+    await accounts.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone: "America/New_York" } });
+    const ended = await takeBreak(a.authorization, a.sam.id, null);
+    expect(ended.statusCode).toBe(200);
+    expect(ended.json()).toMatchObject({ onBreak: null });
+    expect((await history(a.sam.id)).at(-1)).toEqual({ kind: "break_ended", to_value: "2026-12-05" });
+  });
+
   it("does nothing when ending a break that isn't on", async () => {
     const a = await signedUpWithSam();
     expect((await takeBreak(a.authorization, a.sam.id, null)).statusCode).toBe(200);

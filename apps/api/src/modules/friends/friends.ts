@@ -189,7 +189,9 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           }
           set("break_until", changes.onBreak.until);
         } else if (changes.onBreak === null && wasOnBreak) {
-          // Ends today: the rhythm counts again from today.
+          // Ends today: the rhythm counts again from today. After a move to a time zone where it's still yesterday,
+          // today can be the day before the start; then the start moves to today too, so the end is never before it.
+          if (old.break_started_on !== null && today < old.break_started_on) set("break_started_on", today);
           set("break_until", today);
           breakChange = { kind: "break_ended", from: null, to: today };
         }
