@@ -19,7 +19,19 @@
           "id": {
             "type": "string"
           },
-          "name": {
+          "firstName": {
+            "type": "string"
+          },
+          "middleName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "contactId": {
+            "nullable": true,
             "type": "string"
           },
           "rhythmDays": {
@@ -87,7 +99,10 @@
         },
         "required": [
           "id",
-          "name",
+          "firstName",
+          "middleName",
+          "lastName",
+          "contactId",
           "rhythmDays",
           "birthday",
           "pips",
@@ -102,7 +117,19 @@
           "id": {
             "type": "string"
           },
-          "name": {
+          "firstName": {
+            "type": "string"
+          },
+          "middleName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lastName": {
+            "nullable": true,
+            "type": "string"
+          },
+          "contactId": {
+            "nullable": true,
             "type": "string"
           },
           "rhythmDays": {
@@ -172,7 +199,10 @@
         },
         "required": [
           "id",
-          "name",
+          "firstName",
+          "middleName",
+          "lastName",
+          "contactId",
           "rhythmDays",
           "birthday",
           "pips",
@@ -585,7 +615,7 @@
       "get": {
         "operationId": "listFriends",
         "summary": "Your friends, in \"Who needs you\" order",
-        "description": "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.",
+        "description": "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.",
         "security": [
           {
             "bearerAuth": []
@@ -685,7 +715,7 @@
       "post": {
         "operationId": "addFriend",
         "summary": "Add a friend",
-        "description": "Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).",
+        "description": "Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).",
         "requestBody": {
           "required": true,
           "content": {
@@ -693,10 +723,25 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "firstName": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 60
+                  },
+                  "middleName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "contactId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "rhythmDays": {
                     "type": "integer",
@@ -729,7 +774,7 @@
                   }
                 },
                 "required": [
-                  "name"
+                  "firstName"
                 ]
               }
             }
@@ -901,8 +946,8 @@
       },
       "patch": {
         "operationId": "changeFriend",
-        "summary": "Change a friend's name, rhythm or birthday",
-        "description": "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.",
+        "summary": "Change a friend's name, contact, rhythm or birthday",
+        "description": "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. 404 for an id that isn't one of your friends.",
         "requestBody": {
           "required": true,
           "content": {
@@ -910,10 +955,25 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
+                  "firstName": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 60
+                  },
+                  "middleName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "contactId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   },
                   "rhythm": {
                     "type": "object",
@@ -954,6 +1014,17 @@
                     "enum": [
                       true
                     ]
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "middleName",
+                        "lastName",
+                        "contactId"
+                      ]
+                    }
                   }
                 }
               }

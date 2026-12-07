@@ -7,9 +7,17 @@ export interface Birthday {
   year: number | null;
 }
 
-export interface Friend {
+// A friend's name in parts (specs/003-friends, "Names and contact photo"): only the first name is needed.
+export interface Names {
+  firstName: string;
+  middleName: string | null;
+  lastName: string | null;
+}
+
+export interface Friend extends Names {
   id: string;
-  name: string;
+  // The phone's Contacts identifier, so the app reads the photo on the phone; null when not linked to a contact.
+  contactId: string | null;
   // null is rhythm None: never overdue.
   rhythmDays: number | null;
   birthday: Birthday | null;
@@ -28,13 +36,14 @@ export interface StoredFriend extends Friend {
   breakUntil: string | null;
 }
 
-export interface NewFriend {
-  name: string;
+export interface NewFriend extends Names {
+  contactId: string | null;
   rhythmDays: number | null;
   birthday: Birthday | null;
 }
 
-// A change to a friend: only the fields given change. birthday null removes it; rhythmDays null is rhythm None.
+// A change to a friend: only the fields given change. middleName, lastName, contactId or birthday null removes it;
+// rhythmDays null is rhythm None.
 // onBreak starts a break until that day (null: until you're ready), or ends one today when null.
 export type FriendChanges = Partial<NewFriend> & { onBreak?: { until: string | null } | null };
 
@@ -60,7 +69,10 @@ export interface FriendStore {
 
 interface Row {
   id: string;
-  name: string;
+  first_name: string;
+  middle_name: string | null;
+  last_name: string | null;
+  contact_id: string | null;
   rhythm_days: number | null;
   birthday_month: number | null;
   birthday_day: number | null;
@@ -74,14 +86,26 @@ interface Row {
 
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
 // your time zone.
-const columns = `id, name, rhythm_days, birthday_month, birthday_day, birthday_year, pips,
+const columns = `id, first_name, middle_name, last_name, contact_id,
+  rhythm_days, birthday_month, birthday_day, birthday_year, pips,
   last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
+
+// The old single name column, kept filled while the release before the names can still run (expand, then contract;
+// migration 0006): the parts joined with spaces, cut to its 60 characters.
+export function joinedName(names: Names): string {
+  const whole = [names.firstName, names.middleName, names.lastName].filter((part) => part !== null).join(" ");
+  // Cut by characters, as the column's check counts them, never through the middle of one.
+  return Array.from(whole).slice(0, 60).join("").trimEnd();
+}
 
 export function friendFrom(row: Row): StoredFriend {
   return {
     id: row.id,
-    name: row.name,
+    firstName: row.first_name,
+    middleName: row.middle_name,
+    lastName: row.last_name,
+    contactId: row.contact_id,
     rhythmDays: row.rhythm_days,
     // The database holds month and day together or neither (friends_birthday check).
     birthday:
@@ -107,8 +131,9 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       // users makes nothing when the account doesn't exist.
       const result = await pool.query<Row>(
         `with friend as (
-           insert into friends (user_id, name, rhythm_days, birthday_month, birthday_day, birthday_year)
-           select id, $3, $4, $5, $6, $7 from users where id = $1
+           insert into friends (user_id, name, first_name, middle_name, last_name, contact_id, rhythm_days,
+                                birthday_month, birthday_day, birthday_year)
+           select id, $11, $3, $4, $5, $6, $7, $8, $9, $10 from users where id = $1
            returning *
          ), first_pips as (
            insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
@@ -118,11 +143,15 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         [
           userId,
           timeZone,
-          friend.name,
+          friend.firstName,
+          friend.middleName,
+          friend.lastName,
+          friend.contactId,
           friend.rhythmDays,
           friend.birthday?.month ?? null,
           friend.birthday?.day ?? null,
           friend.birthday?.year ?? null,
+          joinedName(friend),
         ],
       );
       const row = result.rows[0];
@@ -149,11 +178,15 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         await client.query("begin");
         // Locked, so two changes at once each log the rhythm it really changed from.
         const before = await client.query<{
+          first_name: string;
+          middle_name: string | null;
+          last_name: string | null;
           rhythm_days: number | null;
           break_started_on: string | null;
           break_until: string | null;
         }>(
-          `select rhythm_days, break_started_on::text as break_started_on, break_until::text as break_until
+          `select first_name, middle_name, last_name, rhythm_days,
+                  break_started_on::text as break_started_on, break_until::text as break_until
            from friends where user_id = $1 and id = $2 for update`,
           [userId, id],
         );
@@ -170,7 +203,19 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           values.push(value);
           sets.push(`${column} = $${String(values.length)}`);
         };
-        if (changes.name !== undefined) set("name", changes.name);
+        if (changes.firstName !== undefined || changes.middleName !== undefined || changes.lastName !== undefined) {
+          // The parts after this change, so the old single name can be kept to match.
+          const names: Names = {
+            firstName: changes.firstName ?? old.first_name,
+            middleName: changes.middleName === undefined ? old.middle_name : changes.middleName,
+            lastName: changes.lastName === undefined ? old.last_name : changes.lastName,
+          };
+          set("first_name", names.firstName);
+          set("middle_name", names.middleName);
+          set("last_name", names.lastName);
+          set("name", joinedName(names));
+        }
+        if (changes.contactId !== undefined) set("contact_id", changes.contactId);
         if (changes.rhythmDays !== undefined) set("rhythm_days", changes.rhythmDays);
         if (changes.birthday !== undefined) {
           set("birthday_month", changes.birthday?.month ?? null);

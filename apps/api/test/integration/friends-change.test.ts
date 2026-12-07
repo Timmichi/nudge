@@ -21,7 +21,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-type Friend = { id: string; name: string; rhythmDays: number | null; birthday: unknown; status: string };
+type Friend = { id: string; firstName: string; rhythmDays: number | null; birthday: unknown; status: string };
 
 async function signedUpWithSam(): Promise<{ authorization: string; sam: Friend }> {
   const account = await accounts.account();
@@ -31,7 +31,7 @@ async function signedUpWithSam(): Promise<{ authorization: string; sam: Friend }
     method: "POST",
     url: "/v1/friends",
     headers,
-    payload: { name: "Sam", rhythmDays: 14, birthday: { month: 3, day: 14 } },
+    payload: { firstName: "Sam", lastName: "Kim", contactId: "sam-contact", rhythmDays: 14, birthday: { month: 3, day: 14 } },
   });
   return { authorization: account.authorization, sam: res.json<Friend>() };
 }
@@ -59,7 +59,8 @@ describe("changing a friend", () => {
     expect(res.statusCode).toBe(200);
     // Caught up Tuesday 1 December: every 2 weeks was due Dec 15, every week is due Tuesday the 8th.
     expect(res.json()).toMatchObject({
-      name: "Sam",
+      firstName: "Sam",
+      lastName: "Kim",
       rhythmDays: 7,
       birthday: { month: 3, day: 14, year: null },
       status: "Rhythm due Tue",
@@ -77,10 +78,29 @@ describe("changing a friend", () => {
   // Break: logging every PATCH, so a rename or a rhythm saved unchanged fills the history with changes that weren't.
   it("logs nothing when the rhythm didn't change", async () => {
     const a = await signedUpWithSam();
-    const renamed = await change(a.authorization, a.sam.id, { name: "Samuel" });
-    expect(renamed.json()).toMatchObject({ name: "Samuel", rhythmDays: 14 });
+    const renamed = await change(a.authorization, a.sam.id, { firstName: "Samuel" });
+    expect(renamed.json()).toMatchObject({ firstName: "Samuel", lastName: "Kim", rhythmDays: 14 });
     await change(a.authorization, a.sam.id, { rhythm: { days: 14 } });
     expect(await rhythmHistory(a.sam.id)).toEqual([]);
+  });
+
+  // Break: a PATCH that sets name parts it wasn't sent, or ignores remove, so a name part or the contact link can never
+  // be cleared (requests never send null, so remove is the only way).
+  it("sets a middle name and changes the last name, leaving the rest", async () => {
+    const a = await signedUpWithSam();
+    const res = await change(a.authorization, a.sam.id, { middleName: "Lee", lastName: "Park" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ firstName: "Sam", middleName: "Lee", lastName: "Park", contactId: "sam-contact" });
+  });
+
+  it("clears the last name and the contact link with remove, leaving the rest", async () => {
+    const a = await signedUpWithSam();
+    await change(a.authorization, a.sam.id, { middleName: "Lee" });
+    const res = await change(a.authorization, a.sam.id, { remove: ["lastName", "contactId"] });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ firstName: "Sam", middleName: "Lee", lastName: null, contactId: null });
+    const cleared = await change(a.authorization, a.sam.id, { remove: ["middleName"] });
+    expect(cleared.json()).toMatchObject({ firstName: "Sam", middleName: null, lastName: null, rhythmDays: 14 });
   });
 
   it("removes the birthday with removeBirthday", async () => {
@@ -89,7 +109,11 @@ describe("changing a friend", () => {
   });
 
   it.each([
-    ["a blank name", { name: " " }, "bad_request"],
+    ["a blank first name", { firstName: " " }, "bad_request"],
+    ["a 61-character last name", { lastName: "a".repeat(61) }, "bad_request"],
+    ["a last name sent as null (remove clears it)", { lastName: null }, "bad_request"],
+    ["removing the first name", { remove: ["firstName"] }, "bad_request"],
+    ["a last name set and removed at once", { lastName: "Park", remove: ["lastName"] }, "bad_request"],
     ["a rhythm of 0 days", { rhythm: { days: 0 } }, "bad_request"],
     ["a rhythm sent as null (rhythm {} is None)", { rhythm: null }, "bad_request"],
     ["a birthday set and removed at once", { birthday: { month: 1, day: 2 }, removeBirthday: true }, "bad_request"],
@@ -106,7 +130,8 @@ describe("changing a friend", () => {
   it("is 404 for account B changing or deleting account A's friend, which stays as it was", async () => {
     const a = await signedUpWithSam();
     const b = await signedUpWithSam();
-    expect((await change(b.authorization, a.sam.id, { name: "Mallory" })).statusCode).toBe(404);
+    expect((await change(b.authorization, a.sam.id, { firstName: "Mallory" })).statusCode).toBe(404);
+    expect((await change(b.authorization, a.sam.id, { remove: ["lastName", "contactId"] })).statusCode).toBe(404);
     expect((await remove(b.authorization, a.sam.id)).statusCode).toBe(404);
     expect((await get(a.authorization, a.sam.id)).json()).toEqual(a.sam);
   });

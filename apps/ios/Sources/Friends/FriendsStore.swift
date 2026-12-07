@@ -12,7 +12,9 @@ struct FriendItem: Identifiable, Equatable {
     }
 
     let id: String
+    /// The name shown nearly everywhere: the first name.
     let name: String
+    let firstName: String
     /// nil is rhythm None.
     let rhythmDays: Int?
     let birthday: Birthday?
@@ -94,7 +96,7 @@ struct FriendGroup: Identifiable, Equatable {
     /// only picked the rhythm. Answers whether the server added them.
     func add(name: String, rhythmDays: Int?, birthday: FriendItem.Birthday?) async -> Bool {
         let body = Operations.addFriend.Input.Body.jsonPayload(
-            name: name, rhythmDays: rhythmDays,
+            firstName: name, rhythmDays: rhythmDays,
             birthday: birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) })
         return await answered("POST /v1/friends") {
             if case .created = try await api.addFriend(body: .json(body)) { return true }
@@ -104,7 +106,7 @@ struct FriendGroup: Identifiable, Equatable {
 
     /// What can change about a friend with PATCH /v1/friends/:id. Only what's set is sent; the rest stays as it is.
     struct Change {
-        var name: String?
+        var firstName: String?
         /// `.some(nil)` is rhythm None.
         var rhythmDays: Int??
         /// `.some(nil)` removes the birthday.
@@ -113,7 +115,7 @@ struct FriendGroup: Identifiable, Equatable {
 
     func change(_ id: String, _ change: Change) async -> Bool {
         let body = Operations.changeFriend.Input.Body.jsonPayload(
-            name: change.name, rhythm: change.rhythmDays.map { .init(days: $0) },
+            firstName: change.firstName, rhythm: change.rhythmDays.map { .init(days: $0) },
             birthday: change.birthday.flatMap { $0 }.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil)
         return await answered("PATCH /v1/friends/:id") {
@@ -176,7 +178,7 @@ struct FriendGroup: Identifiable, Equatable {
 
     private static func item(_ friend: Components.Schemas.Friend) -> FriendItem {
         FriendItem(
-            id: friend.id, name: friend.name, rhythmDays: friend.rhythmDays,
+            id: friend.id, name: friend.firstName, firstName: friend.firstName, rhythmDays: friend.rhythmDays,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

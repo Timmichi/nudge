@@ -99,7 +99,7 @@ struct EditFriendSheet: View {
         self.friend = friend
         self.store = store
         self.close = close
-        _name = State(initialValue: friend.name)
+        _name = State(initialValue: friend.firstName)
         _birthday = State(initialValue: friend.birthday)
     }
 
@@ -118,9 +118,9 @@ struct EditFriendSheet: View {
     /// Sends only what changed.
     private func save() async -> Bool {
         var change = FriendsStore.Change()
-        if trimmed != friend.name { change.name = trimmed }
+        if trimmed != friend.firstName { change.firstName = trimmed }
         if birthday != friend.birthday { change.birthday = .some(birthday) }
-        if change.name == nil && change.birthday == nil { return true }
+        if change.firstName == nil && change.birthday == nil { return true }
         return await store.change(friend.id, change)
     }
 }

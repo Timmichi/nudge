@@ -20,15 +20,15 @@ import Testing
     }
 
     private static let friend =
-        #"{"id":"f1","name":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
+        #"{"id":"f1","firstName":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
         + #""lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20"}"#
 
     // Break: sorting or regrouping on the phone would show a different order from the server's "Who needs you" rules
     // (question G: the server orders the list), or lose the folded break group.
     @Test func keepsTheServersGroupsAndOrder() async {
         let resting =
-            #"{"id":"f2","name":"Ava","rhythmDays":7,"birthday":null,"pips":2,"lastCaughtUpOn":null,"#
-            + #""onBreak":{"since":"2026-12-01","until":null},"status":"Taking a break"}"#
+            #"{"id":"f2","firstName":"Ava","rhythmDays":7,"birthday":null,"pips":2,"#
+            + #""lastCaughtUpOn":null,"onBreak":{"since":"2026-12-01","until":null},"status":"Taking a break"}"#
         let json =
             #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
             + #"{"group":"everyone_else","friends":[\#(Self.friend)]},{"group":"taking_a_break","friends":[\#(resting)]}]}"#
@@ -57,14 +57,14 @@ import Testing
         let transport = StubTransport(status: .created, json: Self.friend)
         #expect(await store(transport).add(name: "Noah", rhythmDays: nil, birthday: nil))
         #expect(transport.requests.first?.method == .post)
-        #expect(try sent(transport) == ["name": "Noah"])
+        #expect(try sent(transport) == ["firstName": "Noah"])
     }
 
     @Test func addingSendsTheRhythmAndBirthday() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let birthday = FriendItem.Birthday(month: 3, day: 14, year: nil)
         #expect(await store(transport).add(name: "Noah", rhythmDays: 14, birthday: birthday))
-        #expect(try sent(transport) == ["name": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
+        #expect(try sent(transport) == ["firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
     }
 
     // Break: leaving rhythm out for None would change nothing, so a friend could never go back to No rhythm.

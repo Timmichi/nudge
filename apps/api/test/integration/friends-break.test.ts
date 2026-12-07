@@ -33,7 +33,7 @@ async function signedUpWithSam(): Promise<{ authorization: string; sam: Friend }
     method: "POST",
     url: "/v1/friends",
     headers,
-    payload: { name: "Sam", rhythmDays: 7 },
+    payload: { firstName: "Sam", rhythmDays: 7 },
   });
   const sam = res.json<Friend>();
   await pool.query("update friends set last_caught_up_on = '2026-10-01' where id = $1", [sam.id]);
