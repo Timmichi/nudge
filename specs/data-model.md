@@ -10,7 +10,7 @@ erDiagram
     BUBBLE ||--|{ BUBBLE_MEMBER : "people in it"
     USER |o--o{ BUBBLE_MEMBER : "is in (v1.1: or a friend entry, for someone not on Nudge)"
     FRIEND |o--o{ BUBBLE_MEMBER : "is for"
-    FRIEND ||--o{ REGULAR : "is for"
+    FRIEND |o--o{ REGULAR : "is for (or a promise to yourself)"
     REGULAR |o--o{ BUBBLE : "makes one promise per date (only for repeating ones)"
     USER ||--o{ REMINDER : owns
     FRIEND |o--o{ REMINDER : "is for (or Just me)"
