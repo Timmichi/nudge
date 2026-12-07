@@ -79,6 +79,14 @@ describe("adding a friend", () => {
     expect((await get(a.authorization, sam.id)).json()).toEqual(sam);
   });
 
+  // Break: keeping a name as sent, so "José" typed (é as one character) and "José" from Contacts (e plus an accent)
+  // are two different names, and the short name (#137) can't tell two Josés apart.
+  it("keeps names in one form, however the accents were typed", async () => {
+    const a = await signedUp();
+    const res = await add(a.authorization, { firstName: "Jose\u0301", lastName: "Kim" });
+    expect(res.json()).toMatchObject({ firstName: "Jos\u00e9" });
+  });
+
   // Break: not writing the old name column, so the release before this one (still running during a deploy, or after
   // a rollback) shows a friend with a blank or outdated name (expand, then contract: specs/001-skeleton/plan.md).
   it("keeps the old single name filled for the release before, the parts joined", async () => {

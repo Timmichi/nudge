@@ -38,8 +38,9 @@ export const BirthdayIn = z.object({
   day: z.int().min(1).max(31),
   year: z.int().min(1900).optional(),
 });
-// A name part: 1 to 60 characters once the spaces around it are gone. A contact id is the phone's, kept as sent.
-const NamePart = z.string().trim().min(1).max(60);
+// A name part: 1 to 60 characters once the spaces around it are gone, in one Unicode form (NFC), so an accent typed
+// on the phone and one from Contacts are the same letter. A contact id is the phone's, kept as sent.
+const NamePart = z.string().trim().normalize("NFC").min(1).max(60);
 const ContactId = z.string().min(1).max(200);
 // Fields the app leaves out are left out, never sent as null: the generated Swift client can't send null.
 const AddFriend = z.object({
