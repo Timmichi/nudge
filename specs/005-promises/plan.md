@@ -1,6 +1,6 @@
 # 005 Promises and Coming up (F4): plan
 
-Status: DECIDED 2026-12-07 (`spec.md`); open questions a to d change only the star rule and restoring. Built as small
+Status: DECIDED 2026-12-07 (`spec.md`); calendar import stays open and isn't part of F4. Built as small
 stacked PRs (`gh stack`), at most 400 hand-written lines each (generated OpenAPI and Swift client not counted), on top
 of F3's bubble tables and `GET /v1/today`.
 
@@ -13,7 +13,7 @@ of F3's bubble tables and `GET /v1/today`.
    hold. Tests: a promise without `first_day` is refused, a place on a Text promise is refused, two rows for the same
    friend are refused, two promise-to-yourself rows are refused, the schema test passes.
 2. **`src/rules/promises.ts`** (no database): what can change before and on its day, Kept your word per row (with
-   `promised_counts_as`), stars per friend, same words pay once for promises to yourself, which call-offs break, the
+   the smaller kind), stars per friend at the doubled values (F3's `src/rules/stars.ts` goes from 5 to 40 to 10 to 80), same words pay once for promises to yourself, which call-offs break, the
    undo window. Each case from the spec as a unit test; dates in time zones ahead of and behind UTC with fast-check.
 3. **Making and changing**: `POST /bubbles` (`friendIds`, the app's id), `PATCH /bubbles/:id` (moves write a
    `bubble_changes` row, on-its-day locks), `POST /bubbles/:id/promise`. Promise reads carry `friends: [...]`, and

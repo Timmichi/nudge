@@ -1,6 +1,6 @@
 # 005 Promises and Coming up (F4): spec
 
-Status: DECIDED by the founder on 2026-12-07, except the open questions at the end. The behaviour comes from
+Status: DECIDED by the founder on 2026-12-07; only calendar import (question b, not needed for F4) is open. The behaviour comes from
 `nudge-rebuild-spec.md` F4 (and F2, F5, F7, F11, F12 where they touch promises); this file only adds what building
 needs. It builds on F3's `bubbles` and `bubble_members` (`specs/004-today/spec.md`); what it changes there is marked.
 Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
@@ -50,9 +50,16 @@ below is safe to repeat for that reason.
 13. "Sam cancelled" costs nothing; "I went anyway" earns stars and a streak day but isn't a catch-up with Sam.
 14. "We caught up" is a done bubble of kind `caught_up`, built in F4.
 15. Retry ids, 404 not 403, and no `null` in requests stay as drafted.
-16. `makes_up_for_id` names the promise a Pick a new day promise makes up for.
+16. `makes_up_for_bubble_id` names the promise a Pick a new day promise makes up for.
+17. Stars per friend on a promise with several friends; at most 5 friends, checked by the server.
+18. Star values doubled (Text 10 … meet up 80, a promise to yourself 10, 30 a day from yourself, 800 a week): the
+    bonus is always half, no rounding. Inferred from "this is fine for the star stuff", to confirm.
+19. Kept your word is half of the smaller of the promised kind and the kind done.
+20. A promise restored after its day passed comes back `cancelled`, so restoring never breaks a promise.
 
 ## The tables (migration `0007_promises`)
+
+A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` when there's no role.
 
 **`bubbles`**: new columns, and `kind` gains `caught_up`.
 
@@ -62,7 +69,7 @@ below is safe to repeat for that reason.
 | `first_day` | date, or empty | A promise's day as first set; never changes. Set exactly when `kind` is `promise`. |
 | `moved_at` | timestamptz(3), or empty | When it was first moved. Empty = never moved. Pick a new day sets it at once. |
 | `promised_counts_as` | a kind, or empty | What it counted as when promised: follows every change before its day, stays put on its day. Set exactly for a promise. |
-| `makes_up_for_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, unique, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. Kept within 7 days, the pip comes back (F7). |
+| `makes_up_for_bubble_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, unique, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. Kept within 7 days, the pip comes back (F7). |
 | `visibility` | `private`, the default and only value in v1 | v1.1 adds `shared` (linked friends see it), which needs linking. |
 | `deleted_at` | timestamptz(3), or empty | In Recently deleted since then. |
 
@@ -88,7 +95,7 @@ is a promise's move history.
 | `undone_at` | timestamptz(3), or empty |
 | `created_at`, `updated_at` | timestamps |
 
-Indexes: `(bubble_id, created_at)` and `(user_id)`; `bubbles (makes_up_for_id)` unique. F2's schema test checks the
+Indexes: `(bubble_id, created_at)` and `(user_id)`; `bubbles (makes_up_for_bubble_id)` unique. F2's schema test checks the
 timestamps, the trigger and that every foreign key leads an index.
 
 **`friends.deleted_at`** comes with the F2 follow-up below; F4's reads hide a deleted friend's rows once it exists.
@@ -109,9 +116,10 @@ Undo puts a row back as it was. Done and call-off change all your open rows on t
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
   `first_day`, `moved_at` is empty and `done_on` is on or before `first_day`. The bonus is half the stars of
-  `promised_counts_as`, while the kind's stars are for what it counts as now (open question a: rounding). So a person
-  added on its day earns no bonus for their part.
-- **Stars** are per friend: each of your rows earns its kind's stars (F7's numbers; a promise to yourself 5). "I went
+  the smaller of `promised_counts_as` and what it counts as when done, which earns the kind's stars (promised Meet
+  up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
+- **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
+  a promise to yourself 10; the bonus always whole). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
   spaces) on the same day pay once. Until F7 there are no limits and no star rows: the total is worked out from your
   done rows, deleted ones included, so deleting never takes back stars.
@@ -121,18 +129,19 @@ Undo puts a row back as it was. Done and call-off change all your open rows on t
 - **Editing**: before its day, anything, as often as you like. On its day: what, details, time, place and counts as;
   the day is locked (to change it, call it off, which counts as broken, then Pick a new day). Who: on its day you can
   add a person (promised that day); swapping is "Sam cancelled" plus a new promise.
-- **Making up**: Pick a new day makes a new promise with `makes_up_for_id` set, for the friends whose rows were
+- **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows were
   `missed` or `friend_cancelled`, copying what, details, kind and place; it counts as moved, so no bonus.
 - **Deleting**: only an open promise, only before its day (on its day: "I can't make it" or call it off). It's hidden
   everywhere, restored from Recently deleted, or wiped by "Delete now" or by a nightly pg-boss job 30 days on.
-  Deleting never takes back stars, pips or streak days. A friend's delete takes their promises, notes and history to
+  Deleting never takes back stars, pips or streak days. A promise restored after its day passed (or whose friend
+  is restored then) comes back `cancelled`, so restoring never breaks a promise. A friend's delete takes their promises, notes and history to
   Recently deleted with them.
 - **"We caught up"**: a bubble of kind `caught_up`, already `done` today; title "Caught up" unless typed; counts as is
   required and sets the stars; the "Anything to remember" line goes in `details` until notes exist (F8). It updates
   `last_caught_up_on` like any catch-up.
 - **Day and time** follow F3: local dates from the time zone on `users`; a time is clock time.
 - **Checks** (the database refuses what the API would): place only with Help or Meet up; `first_day` and
-  `promised_counts_as` exactly for a promise; `makes_up_for_id` never the bubble itself; `visibility` = `private`; the
+  `promised_counts_as` exactly for a promise; `makes_up_for_bubble_id` never the bubble itself; `visibility` = `private`; the
   state list with `cancelled`; the new `done_on` rule.
 
 ## The API
@@ -143,7 +152,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (`[]` = just you, at most 5) | 201 the promise. 200 if `id` is already yours (a retry). 400 bad fields or a past day. 404 not your friend. 409 `id_taken`. |
+| `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (`[]` = just you; at most 5, else 400) | 201 the promise. 200 if `id` is already yours (a retry). 400 bad fields or a past day. 404 not your friend. 409 `id_taken`. |
 | `PATCH /bubbles/:id` | any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
 | `POST /bubbles/:id/done` | | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, streak, changeId }`. On a `friend_cancelled` row: "I went anyway". Already done: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
 | `POST /bubbles/:id/call-off` | `{ countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. Already called off: 200. |
@@ -159,7 +168,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `GET /coming-up` | | 200 `{ days: [{ date, name, items }], months: [{ month, name, count, days }] }`: everything ahead. |
 
 - **A promise reads** as F3's bubble plus `place`, `firstDay`, `keptYourWord` (the bonus is still on offer),
-  `bonusStars`, `makesUpForId`, and `friends: [{ id, shortName, contactId, state, doneOn }]` (`[]` for a promise to
+  `bonusStars`, `makesUpForBubbleId`, and `friends: [{ id, shortName, contactId, state, doneOn }]` (`[]` for a promise to
   yourself). This replaces F3's single friend on Today too.
 - **Moving** sets `moved_at` the first time; moving back to `first_day` doesn't bring the bonus back.
   `POST /bubbles/:id/promise` sets `first_day`, `promised_counts_as` and each row's `promised_on`.
@@ -174,21 +183,10 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
   `POST /friends` with the same contact or name as a recently deleted friend answers 409 `in_recently_deleted` with
   its id (the app asks "Bring back your history with Sam?"; no resends with `startFresh: true`).
 
-## Open questions
+## Open question
 
-**a. Star numbers without rounding.** Half stars appear with the bonus (Text 5 → 2.5).
-- A. Double every value: Text 10, think of them 20, call, play and give 40, help and meet up 80, a promise to yourself
-  10; at most 30 a day from promises to yourself and 800 a week. Half is always whole.
-- B. Keep the values and round half stars up (Text with the bonus: 5 → 8).
-
-**b. When to look at calendar import** (tag an event in Google or iCloud Calendar and it becomes a promise, read on
-the phone through EventKit): waiting on the research reply.
-
-**c. Counts as made smaller on its day.** Promised Meet up, did a Text: is the bonus half of Meet up (5 + 20) or of
-what you did (5 + 3)? Recommended: the smaller of the two, so the bonus never pays more than you did.
-
-**d. Restoring a promise whose day passed while it was deleted** (or whose friend was). Recommended: it comes back
-`cancelled`, so restoring never breaks a promise.
+**b. Calendar import** (tag an event in Google or iCloud Calendar and it becomes a promise, read on the phone through
+EventKit): v1.1 proposed, waiting on Tim. (Questions a, c and d were decided on 2026-12-07: items 18 to 20 above.)
 
 ## Acceptance criteria
 
@@ -210,4 +208,5 @@ what you did (5 + 3)? Recommended: the smaller of the two, so the bonus never pa
 - v1.1: shared promises (`visibility` `shared`, `plan_state`, `made_by`), several days in a row.
 - Smarter matching of the same promise (AI) and the merge flow in the chat (F9).
 - Calendar import (question b).
+- At most 5 friends on a promise: raise if testers hit it (dinner parties).
 - `GET /bubbles/:id`, once something opens a card by itself (F11); the phone's time zone with each call (F3).
