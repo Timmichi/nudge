@@ -104,11 +104,13 @@ Decided 2026-12-06 (see `docs/history.md`).
   friend's `contact_id`, and reads the photo from Contacts every time it shows them. No photo is ever uploaded, so the
   server never holds a picture of someone who didn't sign up, and a new photo in Contacts shows up on its own. A
   contact that's gone or no longer shared shows the initials; the friend keeps their link until it's changed.
-- **No photo yet:** right after picking a contact with no photo, and as a quiet line on the friend's page (never on
-  Today), the app says "Faces are easier to spot than letters. Add a photo of Sam and it shows up here." with an
+- **No photo yet:** right after picking a contact with no photo, and on the friend's Edit sheet until their page is
+  built (then as a quiet line there; never on Today), the app says "Faces are easier to spot than letters. Add a photo of Sam and it shows up here." with an
   **Add a photo** button that opens the contact card inside Nudge; back in Nudge, the face shows at once. Beside it a
   short looping animation turns an initials bubble into a face (drawn in SwiftUI, not a GIF; one sample face, kept in
-  Drive with the other art masters).
+  Drive with the other art masters). A friend typed in by hand is first found in Contacts, then linked.
+- **Contacts access:** asked the first time you add from Contacts. If Nudge can't read the picked contact ("only
+  these contacts" without it, or access off), the sheet says the photo won't show and links to Settings.
 - **Existing friends:** the migration splits `name` at the first space: first word to `first_name`, the rest to
   `last_name`.
 
