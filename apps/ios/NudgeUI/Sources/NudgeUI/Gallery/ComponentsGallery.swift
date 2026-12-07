@@ -102,10 +102,13 @@ extension ComponentsGallery {
                 ListHeader("Needs you", count: 1, dot: true)
                 FriendRow(name: "Noah", status: "Rhythm 9 days overdue", urgent: true, pips: 2)
                 ListHeader("This week", count: 1)
-                FriendRow(name: "Priya Shah", status: "Rhythm due Fri", pips: 3)
+                FriendRow(
+                    name: "Priya", fullName: "Priya Shah", photo: Image("sample-face", bundle: .module),
+                    status: "Rhythm due Fri", pips: 3)
                 ListHeader("Everyone else")
-                FriendRow(name: "Ben Kim", status: "No rhythm", pips: 5)
+                FriendRow(name: "Ben", fullName: "Ben Kim", status: "No rhythm", pips: 5)
             }
+            PhotoSuggestion(firstName: "Ben", name: "Ben Kim") {}
             ChoiceCard("Close friends", subtitle: "About 15", selected: sampleRhythm == 14) { sampleRhythm = 14 }
             ChoiceCard("Good friends", subtitle: "About 50", selected: sampleRhythm == 30) { sampleRhythm = 30 }
             HStack {

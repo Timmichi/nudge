@@ -62,17 +62,28 @@ public struct GhostFace: View {
     }
 }
 
-/// One friend in the Friends list: their ghost, name, one status line and pips, opening their page when tapped (the
-/// Friends/list frames). `urgent` shows the status in berry, for the Needs you group.
+/// One friend in the Friends list: their face (contact photo, or the ghost), name, one status line and pips, opening
+/// their page when tapped (the Friends/list frames). `urgent` shows the status in berry, for the Needs you group.
 public struct FriendRow: View {
     let name: String
+    let fullName: String
+    let photo: Image?
     let status: String
     let urgent: Bool
     let pips: Int
     let action: () -> Void
 
-    public init(name: String, status: String, urgent: Bool = false, pips: Int, action: @escaping () -> Void = {}) {
+    /// - Parameters:
+    ///   - name: the name shown ("Sam", or "Sam K." when two friends share it).
+    ///   - fullName: first and last name, for the ghost's initials; the shown name when left out.
+    ///   - photo: their contact photo, or nil for the ghost.
+    public init(
+        name: String, fullName: String? = nil, photo: Image? = nil, status: String, urgent: Bool = false, pips: Int,
+        action: @escaping () -> Void = {}
+    ) {
         self.name = name
+        self.fullName = fullName ?? name
+        self.photo = photo
         self.status = status
         self.urgent = urgent
         // Kept to 0 to 5 like the pips drawn, so VoiceOver never says "6 of 5" (from CodeRabbit).
@@ -83,7 +94,7 @@ public struct FriendRow: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: NudgeSpace.m) {
-                GhostFace(name: name)
+                FriendFace(name: fullName, photo: photo)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink).lineLimit(1)
                     Text(status).font(NudgeFont.rowStatus).foregroundStyle(
@@ -134,7 +145,9 @@ public struct ListHeader: View {
     VStack(spacing: 0) {
         ListHeader("Needs you", count: 2, dot: true)
         FriendRow(name: "Noah", status: "Rhythm 9 days overdue", urgent: true, pips: 2)
-        FriendRow(name: "Priya Shah", status: "Rhythm due tonight", urgent: true, pips: 3)
+        FriendRow(
+            name: "Priya", fullName: "Priya Shah", photo: Image("sample-face", bundle: .module),
+            status: "Rhythm due tonight", urgent: true, pips: 3)
         ListHeader("This week", count: 1)
         FriendRow(name: "Leo", status: "Rhythm due Fri", pips: 4)
         ListHeader("Everyone else")
