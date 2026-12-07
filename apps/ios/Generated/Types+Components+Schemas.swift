@@ -196,16 +196,6 @@ extension Components {
             internal var label: Swift.String
             /// - Remark: Generated from `#/components/schemas/BubbleInput/line`.
             internal var line: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/BubbleInput/place`.
-            internal var place: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/BubbleInput/firstDay`.
-            internal var firstDay: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/BubbleInput/keptYourWord`.
-            internal var keptYourWord: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/BubbleInput/bonusStars`.
-            internal var bonusStars: Swift.Int
-            /// - Remark: Generated from `#/components/schemas/BubbleInput/makesUpForBubbleId`.
-            internal var makesUpForBubbleId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload`.
             internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/id`.
@@ -276,11 +266,6 @@ extension Components {
             ///   - state:
             ///   - label:
             ///   - line:
-            ///   - place:
-            ///   - firstDay:
-            ///   - keptYourWord:
-            ///   - bonusStars:
-            ///   - makesUpForBubbleId:
             ///   - friends:
             internal init(
                 id: Swift.String,
@@ -295,11 +280,6 @@ extension Components {
                 state: Components.Schemas.BubbleInput.statePayload,
                 label: Swift.String,
                 line: Swift.String? = nil,
-                place: Swift.String? = nil,
-                firstDay: Swift.String? = nil,
-                keptYourWord: Swift.Bool,
-                bonusStars: Swift.Int,
-                makesUpForBubbleId: Swift.String? = nil,
                 friends: Components.Schemas.BubbleInput.friendsPayload
             ) {
                 self.id = id
@@ -314,11 +294,6 @@ extension Components {
                 self.state = state
                 self.label = label
                 self.line = line
-                self.place = place
-                self.firstDay = firstDay
-                self.keptYourWord = keptYourWord
-                self.bonusStars = bonusStars
-                self.makesUpForBubbleId = makesUpForBubbleId
                 self.friends = friends
             }
             internal enum CodingKeys: String, CodingKey {
@@ -334,11 +309,6 @@ extension Components {
                 case state
                 case label
                 case line
-                case place
-                case firstDay
-                case keptYourWord
-                case bonusStars
-                case makesUpForBubbleId
                 case friends
             }
         }
@@ -634,16 +604,6 @@ extension Components {
             internal var label: Swift.String
             /// - Remark: Generated from `#/components/schemas/Bubble/line`.
             internal var line: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Bubble/place`.
-            internal var place: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Bubble/firstDay`.
-            internal var firstDay: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Bubble/keptYourWord`.
-            internal var keptYourWord: Swift.Bool
-            /// - Remark: Generated from `#/components/schemas/Bubble/bonusStars`.
-            internal var bonusStars: Swift.Int
-            /// - Remark: Generated from `#/components/schemas/Bubble/makesUpForBubbleId`.
-            internal var makesUpForBubbleId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload`.
             internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/id`.
@@ -744,11 +704,6 @@ extension Components {
             ///   - state:
             ///   - label:
             ///   - line:
-            ///   - place:
-            ///   - firstDay:
-            ///   - keptYourWord:
-            ///   - bonusStars:
-            ///   - makesUpForBubbleId:
             ///   - friends:
             internal init(
                 id: Swift.String,
@@ -763,11 +718,6 @@ extension Components {
                 state: Components.Schemas.Bubble.statePayload,
                 label: Swift.String,
                 line: Swift.String? = nil,
-                place: Swift.String? = nil,
-                firstDay: Swift.String? = nil,
-                keptYourWord: Swift.Bool,
-                bonusStars: Swift.Int,
-                makesUpForBubbleId: Swift.String? = nil,
                 friends: Components.Schemas.Bubble.friendsPayload
             ) {
                 self.id = id
@@ -782,11 +732,6 @@ extension Components {
                 self.state = state
                 self.label = label
                 self.line = line
-                self.place = place
-                self.firstDay = firstDay
-                self.keptYourWord = keptYourWord
-                self.bonusStars = bonusStars
-                self.makesUpForBubbleId = makesUpForBubbleId
                 self.friends = friends
             }
             internal enum CodingKeys: String, CodingKey {
@@ -802,11 +747,6 @@ extension Components {
                 case state
                 case label
                 case line
-                case place
-                case firstDay
-                case keptYourWord
-                case bonusStars
-                case makesUpForBubbleId
                 case friends
             }
             internal init(from decoder: any Swift.Decoder) throws {
@@ -859,26 +799,6 @@ extension Components {
                     Swift.String.self,
                     forKey: .line
                 )
-                self.place = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .place
-                )
-                self.firstDay = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .firstDay
-                )
-                self.keptYourWord = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .keptYourWord
-                )
-                self.bonusStars = try container.decode(
-                    Swift.Int.self,
-                    forKey: .bonusStars
-                )
-                self.makesUpForBubbleId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .makesUpForBubbleId
-                )
                 self.friends = try container.decode(
                     Components.Schemas.Bubble.friendsPayload.self,
                     forKey: .friends
@@ -896,11 +816,6 @@ extension Components {
                     "state",
                     "label",
                     "line",
-                    "place",
-                    "firstDay",
-                    "keptYourWord",
-                    "bonusStars",
-                    "makesUpForBubbleId",
                     "friends"
                 ])
             }

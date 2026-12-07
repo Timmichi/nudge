@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bonusOnOffer, bonusStars, memberStates } from "../../rules/promises.js";
+import { memberStates } from "../../rules/promises.js";
 import { countsAsKinds, starsFor } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { wordsOf, type Now } from "../../rules/words.js";
@@ -15,8 +15,8 @@ const FriendOnShape = z.object({
   doneOn: z.string().nullable(),
 });
 
-// A bubble as every route answers it (specs/005-promises, "A promise reads"): F3's bubble plus the promise's own
-// fields and everyone on it. One shared "Bubble" in openapi.json, so the app has one bubble type.
+// A bubble as every route answers it (specs/005-promises, "A promise reads"): F3's bubble plus everyone on it. One
+// shared "Bubble" in openapi.json for the promise routes (Today adds F3's `friend`).
 export const BubbleShape = z
   .object({
     id: z.string(),
@@ -30,19 +30,11 @@ export const BubbleShape = z
     stars: z.int(),
     day: z.string().nullable(),
     time: z.string().nullable(),
-    // Open while anyone's answer on it is open, then done if anyone's is done, else the first friend's.
+    // Open while anyone's answer on it is open, then done, missed, cancelled, friend_cancelled (rules bubbleState).
     state: z.enum(memberStates),
     // The words on the bubble, made here in your time zone: "Promise · 6 PM", "Rhythm · due Fri".
     label: z.string(),
     line: z.string().nullable(),
-    // Help and Meet up only; a promise's day as first set.
-    place: z.string().nullable(),
-    firstDay: z.string().nullable(),
-    // Keeping it now would still earn the Kept your word bonus, of bonusStars per friend.
-    keptYourWord: z.boolean(),
-    bonusStars: z.int(),
-    // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.
-    makesUpForBubbleId: z.string().nullable(),
     // Everyone it's for or with, in the order they were put on it; [] for a promise to yourself.
     friends: z.array(FriendOnShape),
   })
@@ -50,8 +42,7 @@ export const BubbleShape = z
 export type BubbleAnswer = z.infer<typeof BubbleShape>;
 
 export function present(bubble: YourBubble, now: Now): BubbleAnswer {
-  const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId } = bubble;
-  const facts = factsOf(bubble);
+  const { id, kind, nudgeType, text, details, countsAs, day, time, state } = bubble;
   return {
     id,
     kind,
@@ -59,16 +50,11 @@ export function present(bubble: YourBubble, now: Now): BubbleAnswer {
     text,
     details,
     countsAs,
-    stars: starsFor(countsAs, facts.forYourself),
+    stars: starsFor(countsAs, factsOf(bubble).forYourself),
     day,
     time,
     state,
     ...wordsOf(bubble, now),
-    place,
-    firstDay,
-    keptYourWord: bubble.rows.some((row) => bonusOnOffer(facts, row, now.date)),
-    bonusStars: bonusStars(facts),
-    makesUpForBubbleId,
     friends: bubble.rows.flatMap(({ friend, state: answer, doneOn }) => {
       if (friend === null) return [];
       const { id: friendId, shortName, contactId } = friend;

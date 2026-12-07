@@ -4103,16 +4103,6 @@ internal enum Operations {
                                 internal var label: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/line`.
                                 internal var line: Swift.String?
-                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/place`.
-                                internal var place: Swift.String?
-                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/firstDay`.
-                                internal var firstDay: Swift.String?
-                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/keptYourWord`.
-                                internal var keptYourWord: Swift.Bool
-                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/bonusStars`.
-                                internal var bonusStars: Swift.Int
-                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/makesUpForBubbleId`.
-                                internal var makesUpForBubbleId: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friendsPayload`.
                                 internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
                                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friendsPayload/id`.
@@ -4264,11 +4254,6 @@ internal enum Operations {
                                 ///   - state:
                                 ///   - label:
                                 ///   - line:
-                                ///   - place:
-                                ///   - firstDay:
-                                ///   - keptYourWord:
-                                ///   - bonusStars:
-                                ///   - makesUpForBubbleId:
                                 ///   - friends:
                                 ///   - friend:
                                 internal init(
@@ -4284,11 +4269,6 @@ internal enum Operations {
                                     state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload,
                                     label: Swift.String,
                                     line: Swift.String? = nil,
-                                    place: Swift.String? = nil,
-                                    firstDay: Swift.String? = nil,
-                                    keptYourWord: Swift.Bool,
-                                    bonusStars: Swift.Int,
-                                    makesUpForBubbleId: Swift.String? = nil,
                                     friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload,
                                     friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil
                                 ) {
@@ -4304,11 +4284,6 @@ internal enum Operations {
                                     self.state = state
                                     self.label = label
                                     self.line = line
-                                    self.place = place
-                                    self.firstDay = firstDay
-                                    self.keptYourWord = keptYourWord
-                                    self.bonusStars = bonusStars
-                                    self.makesUpForBubbleId = makesUpForBubbleId
                                     self.friends = friends
                                     self.friend = friend
                                 }
@@ -4325,11 +4300,6 @@ internal enum Operations {
                                     case state
                                     case label
                                     case line
-                                    case place
-                                    case firstDay
-                                    case keptYourWord
-                                    case bonusStars
-                                    case makesUpForBubbleId
                                     case friends
                                     case friend
                                 }
@@ -4383,26 +4353,6 @@ internal enum Operations {
                                         Swift.String.self,
                                         forKey: .line
                                     )
-                                    self.place = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .place
-                                    )
-                                    self.firstDay = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .firstDay
-                                    )
-                                    self.keptYourWord = try container.decode(
-                                        Swift.Bool.self,
-                                        forKey: .keptYourWord
-                                    )
-                                    self.bonusStars = try container.decode(
-                                        Swift.Int.self,
-                                        forKey: .bonusStars
-                                    )
-                                    self.makesUpForBubbleId = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .makesUpForBubbleId
-                                    )
                                     self.friends = try container.decode(
                                         Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload.self,
                                         forKey: .friends
@@ -4424,11 +4374,6 @@ internal enum Operations {
                                         "state",
                                         "label",
                                         "line",
-                                        "place",
-                                        "firstDay",
-                                        "keptYourWord",
-                                        "bonusStars",
-                                        "makesUpForBubbleId",
                                         "friends",
                                         "friend"
                                     ])

@@ -187,26 +187,6 @@
             "nullable": true,
             "type": "string"
           },
-          "place": {
-            "nullable": true,
-            "type": "string"
-          },
-          "firstDay": {
-            "nullable": true,
-            "type": "string"
-          },
-          "keptYourWord": {
-            "type": "boolean"
-          },
-          "bonusStars": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "makesUpForBubbleId": {
-            "nullable": true,
-            "type": "string"
-          },
           "friends": {
             "type": "array",
             "items": {
@@ -260,11 +240,6 @@
           "state",
           "label",
           "line",
-          "place",
-          "firstDay",
-          "keptYourWord",
-          "bonusStars",
-          "makesUpForBubbleId",
           "friends"
         ]
       },
@@ -445,26 +420,6 @@
             "nullable": true,
             "type": "string"
           },
-          "place": {
-            "nullable": true,
-            "type": "string"
-          },
-          "firstDay": {
-            "nullable": true,
-            "type": "string"
-          },
-          "keptYourWord": {
-            "type": "boolean"
-          },
-          "bonusStars": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "makesUpForBubbleId": {
-            "nullable": true,
-            "type": "string"
-          },
           "friends": {
             "type": "array",
             "items": {
@@ -519,11 +474,6 @@
           "state",
           "label",
           "line",
-          "place",
-          "firstDay",
-          "keptYourWord",
-          "bonusStars",
-          "makesUpForBubbleId",
           "friends"
         ],
         "additionalProperties": false
@@ -1814,26 +1764,6 @@
                                   "nullable": true,
                                   "type": "string"
                                 },
-                                "place": {
-                                  "nullable": true,
-                                  "type": "string"
-                                },
-                                "firstDay": {
-                                  "nullable": true,
-                                  "type": "string"
-                                },
-                                "keptYourWord": {
-                                  "type": "boolean"
-                                },
-                                "bonusStars": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991
-                                },
-                                "makesUpForBubbleId": {
-                                  "nullable": true,
-                                  "type": "string"
-                                },
                                 "friends": {
                                   "type": "array",
                                   "items": {
@@ -1908,11 +1838,6 @@
                                 "state",
                                 "label",
                                 "line",
-                                "place",
-                                "firstDay",
-                                "keptYourWord",
-                                "bonusStars",
-                                "makesUpForBubbleId",
                                 "friends",
                                 "friend"
                               ],

@@ -237,8 +237,8 @@ describe("GET /v1/today", () => {
   });
 
   // specs/005-promises, "A promise reads": one bubble with everyone on it, each with their own answer; F3's `friend`
-  // stays as the first of them until the app reads `friends`. Break: one bubble per row (Basketball twice), or a
-  // strip face missing for the second friend.
+  // stays as the first still on it until the app reads `friends`. Break: one bubble per row (Basketball twice), a
+  // strip face missing for the second friend, or one shown for a friend who cancelled.
   it("shows a promise with several friends once, with each friend's answer", async () => {
     accounts.clock.now = new Date("2026-12-08T09:00:00Z");
     const a = await signedUp("Europe/Paris");
@@ -253,20 +253,26 @@ describe("GET /v1/today", () => {
     // "Sam cancelled", then "I went anyway": done today, though Sam's answer stays friend_cancelled.
     const run = await bubble(a.id, sam, { kind: "promise", text: "Go for a run", day: "2026-12-08", at: 2 });
     await pool.query("update bubble_members set state = 'friend_cancelled', done_on = '2026-12-08' where bubble_id = $1", [run]);
+    // Sam cancelled Dinner; Priya's still coming, so Dinner shows Priya, and Sam isn't counted for it in the strip.
+    const dinner = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", at: 3 });
+    await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1", [dinner]);
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [dinner, a.id, priya]);
 
     const day = (await today(a.authorization)).days[0];
     const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
     const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
     const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
+    const samCancelled = { ...samOpen, state: "friend_cancelled" };
     expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([
       ["Basketball", "open", "Sam", [samOpen, priyaOpen]],
+      ["Dinner", "open", "Priya", [samCancelled, priyaOpen]],
       ["Go for a run", "friend_cancelled", "Sam", [samWent]],
     ]);
     expect(day?.friends).toEqual([
       { id: sam, name: "Sam", count: 2 },
-      { id: priya, name: "Priya", contactId: "priya-contact", count: 1 },
+      { id: priya, name: "Priya", contactId: "priya-contact", count: 2 },
     ]);
-    expect([day?.done, day?.total]).toEqual([1, 2]);
+    expect([day?.done, day?.total]).toEqual([1, 3]);
   });
 
   // Spec F1: account B can't read account A's data.

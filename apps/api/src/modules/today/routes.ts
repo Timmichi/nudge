@@ -49,7 +49,11 @@ const NotFound = z.object({ error: z.literal("not_found") });
 const dayName = (date: string): string =>
   new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
-const firstFriend = (bubble: YourBubble): FriendOn | null => bubble.rows.find((r) => r.friend !== null)?.friend ?? null;
+// The friends a bubble on the board is still with: on an open one, those whose answer is open (not Sam, who cancelled);
+// on a done one, those it was done for.
+const friendsOn = (b: YourBubble): FriendOn[] =>
+  b.rows.flatMap((r) => ((b.state === "open" ? r.state === "open" : r.doneOn !== null) && r.friend !== null ? [r.friend] : []));
+const firstFriend = (bubble: YourBubble): FriendOn | null => friendsOn(bubble)[0] ?? null;
 const onBreak = (friend: FriendOn | null, today: string): boolean => friend !== null && onBreakOn(friend, today);
 
 function presentToday(bubble: YourBubble, now: Now): z.infer<typeof TodayBubble> {
@@ -65,8 +69,7 @@ function personOf({ id, shortName, contactId }: FriendOn): z.infer<typeof Person
 // Each friend once, in the order given, with how many of the bubbles are theirs. A promise to yourself adds no one.
 function faces(bubbles: YourBubble[]): z.infer<typeof Face>[] {
   const byFriend = new Map<string, z.infer<typeof Face>>();
-  for (const { friend } of bubbles.flatMap((b) => b.rows)) {
-    if (friend === null) continue;
+  for (const friend of bubbles.flatMap(friendsOn)) {
     const face = byFriend.get(friend.id);
     if (face === undefined) byFriend.set(friend.id, { ...personOf(friend), count: 1 });
     else face.count += 1;
