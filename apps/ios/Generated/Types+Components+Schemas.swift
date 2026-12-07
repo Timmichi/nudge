@@ -14,6 +14,8 @@ extension Components {
             internal var middleName: Swift.String?
             /// - Remark: Generated from `#/components/schemas/FriendInput/lastName`.
             internal var lastName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/shortName`.
+            internal var shortName: Swift.String
             /// - Remark: Generated from `#/components/schemas/FriendInput/contactId`.
             internal var contactId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDays`.
@@ -87,6 +89,7 @@ extension Components {
             ///   - firstName:
             ///   - middleName:
             ///   - lastName:
+            ///   - shortName:
             ///   - contactId:
             ///   - rhythmDays:
             ///   - birthday:
@@ -99,6 +102,7 @@ extension Components {
                 firstName: Swift.String,
                 middleName: Swift.String? = nil,
                 lastName: Swift.String? = nil,
+                shortName: Swift.String,
                 contactId: Swift.String? = nil,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
@@ -111,6 +115,7 @@ extension Components {
                 self.firstName = firstName
                 self.middleName = middleName
                 self.lastName = lastName
+                self.shortName = shortName
                 self.contactId = contactId
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
@@ -124,6 +129,7 @@ extension Components {
                 case firstName
                 case middleName
                 case lastName
+                case shortName
                 case contactId
                 case rhythmDays
                 case birthday
@@ -143,6 +149,8 @@ extension Components {
             internal var middleName: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Friend/lastName`.
             internal var lastName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/shortName`.
+            internal var shortName: Swift.String
             /// - Remark: Generated from `#/components/schemas/Friend/contactId`.
             internal var contactId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Friend/rhythmDays`.
@@ -251,6 +259,7 @@ extension Components {
             ///   - firstName:
             ///   - middleName:
             ///   - lastName:
+            ///   - shortName:
             ///   - contactId:
             ///   - rhythmDays:
             ///   - birthday:
@@ -263,6 +272,7 @@ extension Components {
                 firstName: Swift.String,
                 middleName: Swift.String? = nil,
                 lastName: Swift.String? = nil,
+                shortName: Swift.String,
                 contactId: Swift.String? = nil,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.Friend.birthdayPayload? = nil,
@@ -275,6 +285,7 @@ extension Components {
                 self.firstName = firstName
                 self.middleName = middleName
                 self.lastName = lastName
+                self.shortName = shortName
                 self.contactId = contactId
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
@@ -288,6 +299,7 @@ extension Components {
                 case firstName
                 case middleName
                 case lastName
+                case shortName
                 case contactId
                 case rhythmDays
                 case birthday
@@ -313,6 +325,10 @@ extension Components {
                 self.lastName = try container.decodeIfPresent(
                     Swift.String.self,
                     forKey: .lastName
+                )
+                self.shortName = try container.decode(
+                    Swift.String.self,
+                    forKey: .shortName
                 )
                 self.contactId = try container.decodeIfPresent(
                     Swift.String.self,
@@ -347,6 +363,7 @@ extension Components {
                     "firstName",
                     "middleName",
                     "lastName",
+                    "shortName",
                     "contactId",
                     "rhythmDays",
                     "birthday",

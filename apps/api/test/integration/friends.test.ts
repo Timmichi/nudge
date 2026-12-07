@@ -40,6 +40,7 @@ describe("adding a friend", () => {
       firstName: "Sam",
       middleName: null,
       lastName: null,
+      shortName: "Sam",
       contactId: null,
       rhythmDays: null,
       birthday: null,
@@ -188,3 +189,46 @@ describe("reading a friend", () => {
   });
 });
 
+// The short name, from specs/003-friends ("Same first name"): the first name, unless another of your friends has the
+// same first name and this one has a last name; then "First L.". Worked out on the server for every route.
+describe("the short name", () => {
+  type Named = { id: string; shortName: string };
+  const shortNames = async (authorization: string, ids: string[]): Promise<string[]> =>
+    Promise.all(ids.map(async (id) => (await get(authorization, id)).json<Named>().shortName));
+
+  // Break: comparing first names as typed, so "sam " and "Sam" don't count as the same name.
+  it("adds the last name's first letter, in capitals, when two friends share a first name in any case", async () => {
+    const a = await signedUp();
+    const kim = (await add(a.authorization, { firstName: "Sam", lastName: "Kim" })).json<Named>();
+    expect(kim.shortName).toBe("Sam");
+    const lee = (await add(a.authorization, { firstName: "sam", lastName: "lee" })).json<Named>();
+    expect(lee.shortName).toBe("sam L.");
+    expect(await shortNames(a.authorization, [kim.id, lee.id])).toEqual(["Sam K.", "sam L."]);
+  });
+
+  // Break: "Sam ." or "Sam undefined." for a friend with no last name to tell them apart.
+  it("stays the first name for the one with no last name", async () => {
+    const a = await signedUp();
+    const sam = (await add(a.authorization, { firstName: "Sam" })).json<Named>();
+    const kim = (await add(a.authorization, { firstName: "Sam", lastName: "Kim" })).json<Named>();
+    expect(await shortNames(a.authorization, [sam.id, kim.id])).toEqual(["Sam", "Sam K."]);
+  });
+
+  // Break: counting a first name the friend no longer has, or another account's friends.
+  it("goes back to the first name once the other is renamed, and ignores other accounts", async () => {
+    const a = await signedUp();
+    const b = await signedUp();
+    await add(b.authorization, { firstName: "Sam", lastName: "Park" });
+    const kim = (await add(a.authorization, { firstName: "Sam", lastName: "Kim" })).json<Named>();
+    expect(kim.shortName).toBe("Sam");
+    const other = (await add(a.authorization, { firstName: "Sam", lastName: "Lee" })).json<Named>();
+    expect(await shortNames(a.authorization, [kim.id])).toEqual(["Sam K."]);
+    await accounts.app.inject({
+      method: "PATCH",
+      url: `/v1/friends/${other.id}`,
+      headers: { authorization: a.authorization },
+      payload: { firstName: "Samuel" },
+    });
+    expect(await shortNames(a.authorization, [kim.id, other.id])).toEqual(["Sam", "Samuel"]);
+  });
+});

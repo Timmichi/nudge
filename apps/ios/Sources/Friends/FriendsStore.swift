@@ -12,7 +12,7 @@ struct FriendItem: Identifiable, Equatable {
     }
 
     let id: String
-    /// The name shown nearly everywhere: the first name.
+    /// The name shown nearly everywhere: the server's short name, "Sam" or "Sam K." when two friends are called Sam.
     let name: String
     let firstName: String
     /// nil is rhythm None.
@@ -178,7 +178,7 @@ struct FriendGroup: Identifiable, Equatable {
 
     private static func item(_ friend: Components.Schemas.Friend) -> FriendItem {
         FriendItem(
-            id: friend.id, name: friend.firstName, firstName: friend.firstName, rhythmDays: friend.rhythmDays,
+            id: friend.id, name: friend.shortName, firstName: friend.firstName, rhythmDays: friend.rhythmDays,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

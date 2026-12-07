@@ -16,6 +16,8 @@ export interface Names {
 
 export interface Friend extends Names {
   id: string;
+  // What the app shows nearly everywhere: the first name, or "Sam K." when it needs telling apart (shortNameOf).
+  shortName: string;
   // The phone's Contacts identifier, so the app reads the photo on the phone; null when not linked to a contact.
   contactId: string | null;
   // null is rhythm None: never overdue.
@@ -72,6 +74,8 @@ interface Row {
   first_name: string;
   middle_name: string | null;
   last_name: string | null;
+  // Another of your friends has the same first name (shortNameOf).
+  first_name_shared: boolean;
   contact_id: string | null;
   rhythm_days: number | null;
   birthday_month: number | null;
@@ -85,8 +89,11 @@ interface Row {
 }
 
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
-// your time zone.
+// your time zone. Read from a friends row named f; two first names are the same whatever their case or the spaces
+// around them.
 const columns = `id, first_name, middle_name, last_name, contact_id,
+  exists (select 1 from friends other where other.user_id = f.user_id and other.id <> f.id
+          and lower(btrim(other.first_name)) = lower(btrim(f.first_name))) as first_name_shared,
   rhythm_days, birthday_month, birthday_day, birthday_year, pips,
   last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
@@ -99,12 +106,25 @@ export function joinedName(names: Names): string {
   return Array.from(whole).slice(0, 60).join("").trimEnd();
 }
 
+// Splits text into letters as a reader sees them (a whole accented letter, never half of one).
+const letters = new Intl.Segmenter();
+
+// The name the app shows nearly everywhere (specs/003-friends, "Same first name"): the first name, but when another of
+// your friends has the same first name and this one has a last name, its first letter too ("Sam K."). With no last
+// name to tell them apart it stays "Sam". Worked out on every read, so a second Sam changes the first one's too.
+export function shortNameOf(names: { firstName: string; lastName: string | null }, firstNameShared: boolean): string {
+  const initial = names.lastName === null ? undefined : Array.from(letters.segment(names.lastName))[0]?.segment;
+  return firstNameShared && initial !== undefined ? `${names.firstName} ${initial.toUpperCase()}.` : names.firstName;
+}
+
 export function friendFrom(row: Row): StoredFriend {
+  const names = { firstName: row.first_name, lastName: row.last_name };
   return {
     id: row.id,
     firstName: row.first_name,
     middleName: row.middle_name,
     lastName: row.last_name,
+    shortName: shortNameOf(names, row.first_name_shared),
     contactId: row.contact_id,
     rhythmDays: row.rhythm_days,
     // The database holds month and day together or neither (friends_birthday check).
@@ -139,7 +159,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
            insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
            select user_id, id, null, pips, 'new_friend' from friend
          )
-         select ${columns} from friend`,
+         select ${columns} from friend f`,
         [
           userId,
           timeZone,
@@ -159,7 +179,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     },
     async find(userId, timeZone, id) {
       if (!isFriendId(id)) return null;
-      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [
+      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
         userId,
         timeZone,
         id,
@@ -168,7 +188,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       return row === undefined ? null : friendFrom(row);
     },
     async list(userId, timeZone) {
-      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1`, [userId, timeZone]);
+      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1`, [userId, timeZone]);
       return result.rows.map(friendFrom);
     },
     async change(userId, timeZone, today, id, changes) {
@@ -260,7 +280,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
             [userId, id, breakChange.kind, breakChange.from, breakChange.to],
           );
         }
-        const after = await client.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [
+        const after = await client.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
           userId,
           timeZone,
           id,

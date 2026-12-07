@@ -17,6 +17,8 @@ export const FriendShape = z.object({
   firstName: z.string(),
   middleName: z.string().nullable(),
   lastName: z.string().nullable(),
+  // What the app shows nearly everywhere: the first name, or "Sam K." when another friend is also called Sam.
+  shortName: z.string(),
   // The phone's Contacts identifier, for the photo, which never leaves the phone. null when not linked.
   contactId: z.string().nullable(),
   rhythmDays: z.int().nullable(),
@@ -88,13 +90,13 @@ const byName = (a: StoredFriend, b: StoredFriend): number =>
 
 // What the app sees of a friend: everything but the date added, plus the status line for today.
 function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
-  const { id, firstName, middleName, lastName, contactId, rhythmDays, birthday, pips } = friend;
+  const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pips } = friend;
   const { lastCaughtUpOn, breakStartedOn, breakUntil } = friend;
   const onBreak =
     breakStartedOn !== null && onBreakOn(friend, today.date) ? { since: breakStartedOn, until: breakUntil } : null;
   const status = standingOf(friend, today).status;
   return {
-    id, firstName, middleName, lastName, contactId,
+    id, firstName, middleName, lastName, shortName, contactId,
     rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status,
   };
 }

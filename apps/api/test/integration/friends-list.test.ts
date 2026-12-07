@@ -51,7 +51,7 @@ async function friendOf(
 const list = (authorization: string) =>
   accounts.app.inject({ method: "GET", url: "/v1/friends", headers: { authorization } });
 type Listed = {
-  groups: { group: string; friends: { firstName: string; lastName: string | null; status: string }[] }[];
+  groups: { group: string; friends: { firstName: string; lastName: string | null; shortName: string; status: string }[] }[];
 };
 const names = (body: Listed) => body.groups.map(({ group, friends }) => [group, friends.map((f) => f.firstName)]);
 
@@ -94,12 +94,12 @@ describe("the Friends list", () => {
     await friendOf(a.authorization, "Sam", null, null);
     await friendOf(a.authorization, "Ana", null, null);
     const body = (await list(a.authorization)).json<Listed>();
-    expect(body.groups[2]?.friends.map((f) => [f.firstName, f.lastName])).toEqual([
-      ["Ana", null],
-      ["Sam", null],
-      ["Sam", "Kim"],
-      ["Sam", "Lee"],
-      ["Zoe", null],
+    expect(body.groups[2]?.friends.map((f) => [f.firstName, f.lastName, f.shortName])).toEqual([
+      ["Ana", null, "Ana"],
+      ["Sam", null, "Sam"],
+      ["Sam", "Kim", "Sam K."],
+      ["Sam", "Lee", "Sam L."],
+      ["Zoe", null, "Zoe"],
     ]);
   });
 

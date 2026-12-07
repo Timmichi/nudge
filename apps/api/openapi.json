@@ -30,6 +30,9 @@
             "nullable": true,
             "type": "string"
           },
+          "shortName": {
+            "type": "string"
+          },
           "contactId": {
             "nullable": true,
             "type": "string"
@@ -102,6 +105,7 @@
           "firstName",
           "middleName",
           "lastName",
+          "shortName",
           "contactId",
           "rhythmDays",
           "birthday",
@@ -128,6 +132,9 @@
             "nullable": true,
             "type": "string"
           },
+          "shortName": {
+            "type": "string"
+          },
           "contactId": {
             "nullable": true,
             "type": "string"
@@ -202,6 +209,7 @@
           "firstName",
           "middleName",
           "lastName",
+          "shortName",
           "contactId",
           "rhythmDays",
           "birthday",
