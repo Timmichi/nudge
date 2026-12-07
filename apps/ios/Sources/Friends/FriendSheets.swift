@@ -102,6 +102,8 @@ struct EditFriendSheet: View {
     @State private var contactId: String?
     /// The linked contact can't be read (Contacts not allowed, or not shared with Nudge), so its photo won't show.
     @State private var linkedUnreadable = false
+    /// Add a photo while it runs; stopped when the sheet closes, so no contact card opens behind it.
+    @State private var photoTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
     @State private var birthday: FriendItem.Birthday?
 
@@ -129,7 +131,7 @@ struct EditFriendSheet: View {
                 UnreadableContactNote()
             } else if photos.photo(for: contactId) == nil {
                 PhotoSuggestion(firstName: first.isEmpty ? friend.firstName : first, name: "\(first) \(lastName)") {
-                    Task { await addPhoto() }
+                    photoTask = Task { await addPhoto() }
                 }
             }
             NudgeField("First name") { TextField("First name", text: $firstName).textContentType(.givenName) }
@@ -138,6 +140,7 @@ struct EditFriendSheet: View {
             BirthdayField(birthday: $birthday)
         }
         .task { await checkLink() }
+        .onDisappear { photoTask?.cancel() }
         // Back from Settings, where Contacts may have been allowed or turned off: check the link again.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await checkLink() } }
@@ -165,7 +168,7 @@ struct EditFriendSheet: View {
         guard let picked = await ContactPicker.pick() else { return }
         contactId = picked.id
         await checkLink()
-        if !linkedUnreadable && photos.photo(for: picked.id) == nil {
+        if !Task.isCancelled && !linkedUnreadable && photos.photo(for: picked.id) == nil {
             await ContactCard.open(picked.id)
             await photos.load([picked.id])
         }
