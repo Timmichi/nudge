@@ -73,7 +73,7 @@ struct TodayScreen: View {
 }
 
 extension TodayView {
-    /// Today from the server's board. Faces are placeholders until friends have faces and ghosts (F2); the streak and
+    /// Today from the server's board. Photo circles show initials until contact photos exist; the streak and
     /// stars read 0 until F7 counts them (question F: shown, not hidden).
     init(board: TodayBoard, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void) {
         let today = board.days.first
@@ -82,7 +82,7 @@ extension TodayView {
             bubbles: (today?.open ?? []).map { item in
                 Bubble(
                     id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
-                    stars: item.stars, face: nil)
+                    stars: item.stars, person: item.friendName.map { Bubble.Person(name: $0) })
             },
             todayFaces: (today?.faces ?? []).map { StripFace(name: $0.name, count: $0.count) },
             streak: 0, stars: 0, done: today?.done ?? 0, total: today?.total ?? 0,

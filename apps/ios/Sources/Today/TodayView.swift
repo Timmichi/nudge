@@ -20,10 +20,11 @@ struct TodayView: View {
     var tab: Binding<TabBar.Tab> = .constant(.today)
     var onSettings: () -> Void = {}
 
-    /// The board's spots, most prominent first: x, y and diameter on a 402 × 478 pt board (the final screens'
-    /// scattered layout; the last one peeks off the right edge).
-    private static let spots: [(x: CGFloat, y: CGFloat, d: CGFloat)] = [
-        (24, 20, 168), (192, 186, 152), (12, 240, 136), (232, 8, 124), (312, 352, 126),
+    /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
+    /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
+    private static let spots: [CGPoint] = [
+        CGPoint(x: 100, y: 100), CGPoint(x: 258, y: 300), CGPoint(x: 88, y: 330), CGPoint(x: 300, y: 104),
+        CGPoint(x: 378, y: 440),
     ]
     private static let board = CGSize(width: 402, height: 478)
 
@@ -39,8 +40,7 @@ struct TodayView: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, bubble in
                         let spot = Self.spots[index]
-                        BubbleView(bubble, diameter: spot.d * scale)
-                            .offset(x: spot.x * scale, y: spot.y * scale)
+                        BubbleView(bubble).scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -71,38 +71,36 @@ struct TodayView: View {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            let face = SampleFace.named
             // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
             return TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
                     Bubble(
-                        id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball with Sam",
-                        stars: 40, face: face("sam")),
+                        id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
+                        person: .init(name: "Sam")),
                     Bubble(
-                        id: "soup", kind: .promise, eyebrow: "Promise", title: "Bring Noah some soup", stars: 40,
-                        face: face("noah")),
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 20, person: nil),
                     Bubble(
-                        id: "birthday", kind: .birthday, eyebrow: "Birthday · today",
-                        title: "Wish Mom a happy birthday", stars: 5, face: face("mom")),
+                        id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
+                        stars: 5, person: .init(name: "Mom")),
                     Bubble(
-                        id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask Leo about his new job",
-                        subline: "This, or any catch-up by Fri", stars: 5, face: face("leo")),
+                        id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
+                        subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
                     Bubble(
-                        id: "offer", kind: .justInTime, eyebrow: "Nudge · offer day",
-                        title: "Ask Priya how the offer went", stars: 5, face: face("priya")),
+                        id: "offer", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
+                        stars: 5, person: .init(name: "Priya Shah")),
                     Bubble(
-                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send Sam the game photos",
-                        stars: 5, face: face("sam")),
+                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 5,
+                        person: .init(name: "Sam")),
                 ],
                 todayFaces: [
-                    StripFace(name: "Sam", count: 2), StripFace(name: "Noah"), StripFace(name: "Mom"),
-                    StripFace(name: "Leo"), StripFace(name: "Priya"),
+                    StripFace(name: "Sam", count: 2), StripFace(name: "Mom"), StripFace(name: "Leo"),
+                    StripFace(name: "Priya Shah"),
                 ],
                 streak: 41, stars: 45, done: 0, total: 6,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Sam")]),
-                    StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya"), StripFace(name: "Mom")]),
+                    StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya Shah"), StripFace(name: "Mom")]),
                     StripDay(
                         id: "fri", name: "Fri",
                         faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
