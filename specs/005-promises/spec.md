@@ -122,7 +122,8 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   the smaller of `promised_counts_as` and what it counts as when done, which earns the kind's stars (promised Meet
   up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
 - **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
-  a promise to yourself 10; the bonus always whole). "I went
+  a promise to yourself 10; the bonus always whole). They show on the bubble and in the done pill only, never while
+  choosing (counts as, "We caught up", sheets, menus; F7). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
   spaces) on the same day pay once. Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
