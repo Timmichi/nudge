@@ -44,18 +44,21 @@ public struct Chip: View {
     }
 }
 
-/// A friend's face in the day strip, with how many bubbles they have that day.
+/// A friend in the day strip: their photo circle (initials until contact photos), with how many bubbles they have that
+/// day.
 public struct StripFace: Sendable {
-    public let image: Image?
+    public let name: String
+    public let photo: Image?
     public let count: Int
-    public init(_ image: Image?, count: Int = 1) {
-        self.image = image
+    public init(name: String, photo: Image? = nil, count: Int = 1) {
+        self.name = name
+        self.photo = photo
         self.count = count
     }
 }
 
-/// Up to `limit` small faces, overlapping, each with a count badge when that friend has more than one bubble, then
-/// "+N" (spec F3, the day strip).
+/// Up to `limit` small photo circles, overlapping, each with a count badge when that friend has more than one bubble,
+/// then "+N" (spec F3, the day strip).
 public struct FaceStack: View {
     let faces: [StripFace]
     let size: CGFloat
@@ -70,7 +73,8 @@ public struct FaceStack: View {
     public var body: some View {
         HStack(spacing: -size * 0.3) {
             ForEach(Array(faces.prefix(limit).enumerated()), id: \.offset) { index, face in
-                Face(image: face.image, size: size)
+                PersonPhoto(name: face.name, photo: face.photo, size: size)
+                    .overlay(Circle().strokeBorder(NudgeColor.paper, lineWidth: 1.5))
                     .overlay(alignment: .topTrailing) {
                         if face.count > 1 {
                             Text("\(face.count)").font(NudgeFont.body(9, .heavy, relativeTo: .caption2))

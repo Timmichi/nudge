@@ -56,8 +56,8 @@ public struct StripDay: Identifiable, Sendable {
     }
 }
 
-/// The day strip (approved 2026-11-28): today as a wide dark card with its faces and done / total ("Nothing today"
-/// when empty), then the next days.
+/// The day strip (approved 2026-11-28; photo circles 2026-12-06): today as a wide dark card with its photo
+/// circles and done / total ("Nothing today" when empty), then the next days.
 public struct DayStrip: View {
     let todayFaces: [StripFace]
     let done: Int
@@ -260,12 +260,12 @@ public struct TabBar: View {
     TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.vertical).background(NudgeColor.sky)
 }
 
-#Preview("Day strip, with faces and empty") {
-    let face = { (name: String) in StripFace(SampleFace.named(name)) }
+#Preview("Day strip, with photo circles and empty") {
+    let face = { (name: String) in StripFace(name: name) }
     VStack {
         DayStrip(
-            todayFaces: [StripFace(SampleFace.named("sam"), count: 2), face("noah"), face("priya")], done: 1, total: 4,
-            days: [StripDay(id: "wed", name: "Wed", faces: [face("leo")])])
+            todayFaces: [StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah")], done: 1, total: 4,
+            days: [StripDay(id: "wed", name: "Wed", faces: [face("Leo")])])
         DayStrip(todayFaces: [], done: 0, total: 0, days: [StripDay(id: "wed", name: "Wed", faces: [])])
     }
     .background(NudgeColor.sky)

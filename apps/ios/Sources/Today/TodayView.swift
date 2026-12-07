@@ -96,16 +96,16 @@ struct TodayView: View {
                         stars: 5, face: face("sam")),
                 ],
                 todayFaces: [
-                    StripFace(face("sam"), count: 2), StripFace(face("noah")), StripFace(face("mom")),
-                    StripFace(face("leo")), StripFace(face("priya")),
+                    StripFace(name: "Sam", count: 2), StripFace(name: "Noah"), StripFace(name: "Mom"),
+                    StripFace(name: "Leo"), StripFace(name: "Priya"),
                 ],
                 streak: 41, stars: 45, done: 0, total: 6,
                 days: [
-                    StripDay(id: "wed", name: "Wed", faces: [StripFace(face("sam"))]),
-                    StripDay(id: "thu", name: "Thu", faces: [StripFace(face("priya")), StripFace(face("mom"))]),
+                    StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Sam")]),
+                    StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya"), StripFace(name: "Mom")]),
                     StripDay(
                         id: "fri", name: "Fri",
-                        faces: [StripFace(face("noah")), StripFace(face("leo")), StripFace(face("sam"))]),
+                        faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
                 ],
                 reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"))
         }

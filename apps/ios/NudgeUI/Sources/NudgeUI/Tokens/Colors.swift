@@ -64,6 +64,10 @@ public enum NudgeColor {
     public static let ghost = Color(light: 0xDCE7F5, dark: 0x1B1D25)
     public static let ghostInitials = Color(light: 0x4A5570, dark: 0xAEB6C8)
     public static let field = Color(light: 0xF1F3F7, dark: 0xFFFFFF, darkAlpha: 0.06)
+    /// A person chip's edge (#1C27421A), and a photo circle's grey gradient behind initials.
+    public static let chipEdge = Color(light: 0x1C2742, lightAlpha: 0.10, dark: 0xFFFFFF, darkAlpha: 0.12)
+    public static let photoTop = Color(light: 0xB8C0CE, dark: 0x4A4E5C)
+    public static let photoBottom = Color(light: 0x8C96AA, dark: 0x2C2F38)
 
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(

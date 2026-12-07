@@ -84,10 +84,11 @@ extension TodayView {
                     id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
                     stars: item.stars, face: nil)
             },
-            todayFaces: (today?.faces ?? []).map { StripFace(nil, count: $0.count) },
+            todayFaces: (today?.faces ?? []).map { StripFace(name: $0.name, count: $0.count) },
             streak: 0, stars: 0, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
-                StripDay(id: day.date, name: day.name, faces: day.faces.map { StripFace(nil, count: $0.count) })
+                StripDay(
+                    id: day.date, name: day.name, faces: day.faces.map { StripFace(name: $0.name, count: $0.count) })
             },
             reminders: ("No reminders today", ""),
             tab: tab, onSettings: onSettings)

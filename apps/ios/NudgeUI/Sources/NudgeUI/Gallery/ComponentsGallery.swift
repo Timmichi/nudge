@@ -70,17 +70,18 @@ public struct ComponentsGallery: View {
 extension ComponentsGallery {
     /// Header, day strip, reminders tray, action bar and tab bar.
     fileprivate var todayParts: some View {
-        let face: (String) -> StripFace = { StripFace(SampleFace.named($0)) }
+        let face: (String) -> StripFace = { StripFace(name: $0) }
         return VStack(spacing: NudgeSpace.l) {
             TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
             DayStrip(
                 todayFaces: [
-                    StripFace(SampleFace.named("sam"), count: 2), face("noah"), face("priya"), face("leo"), face("mom"),
+                    StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah"), face("Leo"),
+                    StripFace(name: "Mom", photo: SampleFace.named("mom")),
                 ], done: 0, total: 6,
                 days: [
-                    StripDay(id: "wed", name: "Wed", faces: [face("sam")]),
-                    StripDay(id: "thu", name: "Thu", faces: [face("priya"), face("mom")]),
-                    StripDay(id: "fri", name: "Fri", faces: [face("noah"), face("leo"), face("sam"), StripFace(nil)]),
+                    StripDay(id: "wed", name: "Wed", faces: [face("Sam")]),
+                    StripDay(id: "thu", name: "Thu", faces: [face("Priya Shah"), face("Mom")]),
+                    StripDay(id: "fri", name: "Fri", faces: [face("Noah"), face("Leo"), face("Sam"), face("Ben")]),
                 ]
             ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
