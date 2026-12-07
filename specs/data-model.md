@@ -35,7 +35,7 @@ erDiagram
   a birthday, the current pips (closeness is asked when adding, only to fill in the rhythm). It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
 - **Bubbles and the people in them.** Every bubble has a list of the people in it (`bubble_member`); in v1 that's just its owner. Each person's answer (open, done, missed…) lives on their row, and the list decides who can see the bubble. In v1.1 a shared bubble just has more rows. A bubble with friends who aren't on Nudge is yours alone, even when it lists them (v1.1); their joining Nudge later changes nothing, and sharing it with someone on Nudge is a separate manual invite (v1.1). Each person's row also says which of their own friends it's for (empty on the row of someone not on Nudge, who is the maker's friend entry). A promise marked "Only you" still has its
-  friend: it means nobody else is in it. Promises to yourself, with no friend, are open (Q39). A nudge and a promise are the same thing with a
+  friend: it means nobody else is in it. A promise to yourself has no friend (Q39). A nudge and a promise are the same thing with a
   different kind: answering a nudge with "Promise" changes that bubble's kind, it doesn't make a second one, so its
   history stays in one place. A regular promise is a rule that makes one bubble (a promise) for each date it names; most bubbles have no regular
   promise behind them.

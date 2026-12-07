@@ -24,11 +24,11 @@
 | Word | Meaning |
 |---|---|
 | Friend | Someone the user keeps up with. |
-| Bubble | One thing to do for a friend. Every bubble is a nudge or a promise. |
+| Bubble | One thing to do for a friend, or for yourself (a promise to yourself). Every bubble is a nudge or a promise. |
 | Nudge | A suggestion nobody has committed to. Only from Nudge or, later, from a friend; you don't make nudges for yourself. Two kinds: just-in-time (from something Nudge noticed; never rerolled) and rhythm (from a friend's rhythm; can be rerolled). Like every bubble it needs an answer by the end of its day. |
 | Pips | Five marks per friend showing how the relationship is going. |
 | Streak | Days you showed up for someone, kept going as long as you never miss two days in a row. A cleared day (every bubble on Today answered, nothing broken) adds one if you did something for someone; otherwise it's quiet and changes nothing. |
-| Promise | A bubble the user committed to. It always has a day. Only you, For a friend, or With a friend. Committing is what makes it a promise. |
+| Promise | A bubble the user committed to. It always has a day. Only you, For a friend, or With a friend; or a promise to yourself, with no friend. Committing is what makes it a promise. |
 | Regular promise | A rule that makes one promise for each date it names ("Basketball, Tuesdays"). You keep the promise it made, never the rule. |
 | Rhythm | The set schedule: the longest the user wants to go between catch-ups with a friend. One per friend. |
 | Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in), stars or not. Every catch-up keeps that friend's rhythm. |
