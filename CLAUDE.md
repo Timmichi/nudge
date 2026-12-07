@@ -45,6 +45,8 @@
 | Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
 | Link | The connection between a user's friend entry and that friend's own account. |
 
+Status values in the database may use a standard backend word where the screen word differs (`cancelled` in the database and API; "Call it off" and "Called off" on screen). The screen words can change; the database names the behaviour.
+
 Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, Let it go, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
 
 ## Run and test

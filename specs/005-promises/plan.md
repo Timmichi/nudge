@@ -1,52 +1,60 @@
 # 005 Promises and Coming up (F4): plan
 
-Status: DRAFT, waiting on the founder's answers in `spec.md`. Written for the recommended answers; a different answer
-changes the step it names. Built as small stacked PRs (`gh stack`), at most 400 hand-written lines each (generated
-OpenAPI and Swift client not counted), on top of F3's bubble tables and `GET /v1/today`.
+Status: DECIDED 2026-12-07 (`spec.md`); open questions a to d change only the star rule and restoring. Built as small
+stacked PRs (`gh stack`), at most 400 hand-written lines each (generated OpenAPI and Swift client not counted), on top
+of F3's bubble tables and `GET /v1/today`.
 
 ## API (`apps/api`)
 
-1. **Migration `0006_promises`** (Proposal 1): the new `bubbles` columns, `text` at most 40, `friend_id` optional,
-   `called_off` in the state list, every rule as a CHECK. Rows already there (staging samples) get `promised_on` and
-   `first_day` from their `day`, so the new checks hold. Tests: a promise without `first_day` is refused, a place on a
-   Text promise is refused, a promise to yourself saves, the schema test passes.
-2. **`src/rules/promises.ts`** (no database): what can change before and on its day, the Kept your word rule, stars
-   with half stars rounding up (5 for a promise to yourself), and which call-offs break. Each case from the spec as a
-   unit test; dates checked in a time zone ahead of and behind UTC with fast-check.
-3. **`src/modules/promises/`, making and changing**: `POST /bubbles` (the app's id, a retry answers 200),
-   `PATCH /bubbles/:id` (`remove: [...]`, locks on its day), `POST /bubbles/:id/promise`. Two-account test per route.
-   OpenAPI and the Swift client regenerated.
-4. **Answering**: `done` (with `friends.last_caught_up_on` in the same transaction), `call-off` with its midnight
-   guard, `friend-cancelled`, `new-day`. Tests for each state move in the spec's table, and that every retry gives
-   the same answer.
-5. **`GET /coming-up?filter=`** (question E, B): everything ahead in one answer, days then months. Tests: the 14 days
-   start tomorrow, months count only what's after them, nudges and other people's promises never appear, order
-   within a day.
+1. **Migration `0007_promises`**: the new `bubbles` columns and `caught_up`; `bubble_members.promised_on`,
+   `cancelled`, the new `done_on` CHECK and the unique key on `(bubble_id, user_id, friend_id) NULLS NOT DISTINCT`
+   (new index built first, then the old one dropped, both `CONCURRENTLY`); the `bubble_changes` table. Rows already
+   there (staging samples) get `first_day`, `promised_counts_as` and `promised_on` from what they have, so the checks
+   hold. Tests: a promise without `first_day` is refused, a place on a Text promise is refused, two rows for the same
+   friend are refused, two promise-to-yourself rows are refused, the schema test passes.
+2. **`src/rules/promises.ts`** (no database): what can change before and on its day, Kept your word per row (with
+   `promised_counts_as`), stars per friend, same words pay once for promises to yourself, which call-offs break, the
+   undo window. Each case from the spec as a unit test; dates in time zones ahead of and behind UTC with fast-check.
+3. **Making and changing**: `POST /bubbles` (`friendIds`, the app's id), `PATCH /bubbles/:id` (moves write a
+   `bubble_changes` row, on-its-day locks), `POST /bubbles/:id/promise`. Promise reads carry `friends: [...]`, and
+   `GET /v1/today` switches to it. OpenAPI and the Swift client regenerated.
+4. **Answering**: `done` (with "I went anyway", `last_caught_up_on`, `starTotal`), `call-off` with its midnight guard,
+   `friend-cancelled`, `new-day`, `undo`, and `POST /friends/:id/caught-up`. Tests for each row of the state table,
+   undo within and after 10 s, and that every retry gives the same answer.
+5. **Deleting**: `DELETE /bubbles/:id`, `restore`, `GET /recently-deleted`, `DELETE /recently-deleted/bubbles/:id`,
+   every read hiding deleted promises, and the nightly pg-boss job wiping what is 30 days old. Tests: hidden from
+   Today and Coming up, restored, wiped on day 31 and not day 30, stars unchanged by a delete.
+6. **`GET /coming-up`**: everything ahead in one answer. Tests: the 14 days start tomorrow, months hold only what's
+   after them, no nudges, no deleted promises, no one else's, order within a day.
+
+F2 follow-up, by the friends session (its code): friends soft delete, restore, "Bring back your history?" on re-add.
 
 ## iOS (`apps/ios`)
 
-6. **NudgeUI first, for your approval** (CLAUDE.md, UI components): the person chip on the bubble (contact photo and
-   `shortName`, none for a promise to yourself) and the What field with its counter and "Remove the name". Each with
-   previews of every state, screenshots and the board's Components page. Chip and NudgeSheet are reused as they are.
-7. **The promise card** (`Promises/PromiseSheet.swift`): new and edit in one sheet, the day on a month calendar, time,
-   Counts as, place for Help and Meet up, "Just you". A move asks first and its toast names the lost bonus.
-8. **Call it off and "I can't make it"**: the sheet with Keep the promise, Call it off, "Sam cancelled"; then "Still
-   want to…?" with Pick a new day (`Sheet/pick-a-new-day`) and Skip. Remind me waits for F11 (question G).
-9. **Coming up tab** (`ComingUp/`): the filter chips, days, month lines opened in place, search on the phone, tap a
-   row to open its card, the empty state ("Nothing coming up…"). Keep early from a row's card.
-10. **A failed save rolls back**: one helper the screens share retries twice quietly, then puts the screen back and
-    shows "Couldn't save · Try again". Tests with a fake server that fails, then succeeds on Try again.
+7. **NudgeUI first, for your approval**: the person chip with several friends ("Sam & Priya", "Sam +2", the 2026-12-06
+   chip rule) and the What field with its counter and "Remove the name". Previews, screenshots, the Components page.
+8. **The promise card** (`Promises/PromiseSheet.swift`): new and edit in one sheet, several friends or Just you, the
+   month calendar listing what's on each day, the "Add Sam to it?" merge, the move sheet's bonus line, "Make it a
+   reminder instead" with its "coming soon" pill.
+9. **Answering sheets**: "I can't make it", Call it off, "Sam cancelled" then "I went anyway" / "Pick a new day with
+   Sam", "Still want to…?", the same sheets for a promise to yourself; the Undo toast for move, call-off and done.
+10. **"We caught up"** in the friend menu: pick what you did, "Anything to remember about Leo?".
+11. **Coming up tab** (`ComingUp/`): loaded with Friends in the background, in parallel, when Today loads; filter
+    chips, days, month lines, search, the empty state, keep early from a row's card.
+12. **Recently deleted** in Settings: restore and Delete now; delete from a promise's card before its day.
+13. **A failed save rolls back**: one helper retries twice quietly, then puts the screen back with "Couldn't save ·
+    Try again". Tests with a fake server that fails, then succeeds on Try again.
 
 ## Order and size
 
-Steps 1 to 5 stack on the server; 6 goes up in parallel (it waits on your approval, not on the server); 7 to 10 stack
-on 5 and 6. Each step is one PR with its own tests. Step 3 or 9 is the one most likely to near 400 lines: if it does,
-it splits (making vs. editing; the list vs. search), never squeezed.
+Steps 1 to 6 stack on the server; 7 goes up in parallel (it waits on your approval, not the server); 8 to 13 stack on
+6 and 7. One PR per step. Step 4 or 9 is the likeliest to near 400 lines: it splits (keep and undo vs. call-off and
+make-up), never squeezed.
 
 ## Checks for every PR
 
 - `/code-review` before asking you, with what it found in the PR.
-- Screenshots from the phone for 7 to 10, next to their frames.
+- Screenshots from the phone for 8 to 13, next to their frames.
 
 ## New dependencies
 

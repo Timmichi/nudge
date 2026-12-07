@@ -73,7 +73,7 @@ for every route).
 | `PATCH /friends/:id` | any of `firstName`, `middleName`, `lastName`, `contactId`, `rhythm: { days? }`, `birthday`, `removeBirthday: true`, `remove: ["middleName" \| "lastName" \| "contactId"]` | 200 the friend. Only the fields sent change. |
 | `PUT /friends/:id/break` | `{ until? }` | 200 the friend, on a break. See "Taking a break". |
 | `DELETE /friends/:id/break` | | 200 the friend, back from a break today; not on a break, nothing changes. |
-| `DELETE /friends/:id` | | 204, and everything of theirs goes with them. See question H. |
+| `DELETE /friends/:id` | | 204, to Recently deleted with everything of theirs. See question H. |
 
 A friend reads: `{ id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
 until } | null, status }`, one shared `Friend` schema in `openapi.json`. Requests never use null, because the generated
@@ -164,8 +164,10 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - **E. Birthday:** month, day and optional year as three columns.
 - **F. Contact photo:** not in the first F2 build; added the same day, see "Names and contact photo".
 - **G. List order:** the server groups and orders the list.
-- **H. Deleting a friend:** hard delete with their history, after a confirmation that says so. Taking a break is the
-  gentle option.
+- **H. Deleting a friend:** changed 2026-12-07 (`specs/005-promises/spec.md`, "F2 follow-up"): the friend goes to
+  Settings → Recently deleted for 30 days with their promises, notes and history (`friends.deleted_at`), hidden
+  everywhere, restorable, then deleted for good by a nightly job or at once with "Delete now". Adding the same contact
+  or name within 30 days asks "Bring back your history with Sam?". Taking a break is still the gentle option.
 
 ## Later: tags
 
