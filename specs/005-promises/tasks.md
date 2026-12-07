@@ -4,13 +4,13 @@ Status: DECIDED 2026-12-07. One visible behaviour per task, one small PR each (`
 the founder can do.
 
 - [ ] **1. The promise columns and `bubble_changes`** (`0007_promises`). Shows: tests that the database refuses a
-  promise with no first day, a place on a Text promise and a second row for the same friend; the schema test passing.
+  place on a Text promise and a second row for the same friend; the schema test passing.
 - [ ] **2. The promise rules.** Shows: unit tests for the bonus (made ahead, moved, moved back, kept early, made on the
   day, a friend added on the day, counts as changed, Pick a new day), stars per friend, what's locked on its day.
 - [ ] **3. Make, change and promise a nudge**, several friends. Shows: tests for each answer, a retry making one
   promise, B never touching A's, Today reading `friends`.
 - [ ] **4. Keep it, call it off, Sam cancelled, I went anyway, Pick a new day, Undo, We caught up.** Shows: a test per
-  state move, the midnight guard, undo inside and after 10 s, last caught up after keeping, retries.
+  state move, the midnight guard, undo inside and after 10 s, a resent action after Undo, last caught up after keeping, retries.
 - [ ] **5. Delete, restore, Recently deleted, the 30-day wipe.** Shows: tests for hidden, restored, wiped on day 31.
 - [ ] **6. `GET /coming-up`.** Shows: tests for the 14 days, months, order, no nudges, no deleted, B never seeing A's.
 - [ ] **7. F: approve the person chip (several friends) and the What field** (NudgeUI): previews and screenshots.

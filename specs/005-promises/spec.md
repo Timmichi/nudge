@@ -69,7 +69,7 @@ A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` wh
 | `first_day` | date, or empty | A promise's day as first set; never changes. Set exactly when `kind` is `promise`. |
 | `moved_at` | timestamptz(3), or empty | When it was first moved. Empty = never moved. Pick a new day sets it at once. |
 | `promised_counts_as` | a kind, or empty | What it counted as when promised: follows every change before its day, stays put on its day. Set exactly for a promise. |
-| `makes_up_for_bubble_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, unique, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. Kept within 7 days, the pip comes back (F7). |
+| `makes_up_for_bubble_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. Kept within 7 days, the pip comes back (F7). One per friend: Sam's and later Priya's make-ups both point at it. |
 | `visibility` | `private`, the default and only value in v1 | v1.1 adds `shared` (linked friends see it), which needs linking. |
 | `deleted_at` | timestamptz(3), or empty | In Recently deleted since then. |
 
@@ -91,14 +91,16 @@ is a promise's move history.
 | `user_id` | → `users.id`, cascade |
 | `bubble_id` | → `bubbles.id`, cascade |
 | `kind` | `moved`, `cancelled`, `done` |
-| `old`, `new` | jsonb: the values before and after (day and `moved_at`; your rows' states and `done_on`; the friends' `last_caught_up_on`) |
+| `action_id` | the app's id for the action; a resend with it changes nothing, so a retry after Undo can't redo it |
+| `old`, `new` | jsonb: the values before and after (day and `moved_at`; your rows' states and `done_on`) |
 | `undone_at` | timestamptz(3), or empty |
 | `created_at`, `updated_at` | timestamps |
 
-Indexes: `(bubble_id, created_at)` and `(user_id)`; `bubbles (makes_up_for_bubble_id)` unique. F2's schema test checks the
+Indexes: `(bubble_id, created_at)`, `(user_id, action_id)` unique, `bubbles (makes_up_for_bubble_id)`. F2's schema test checks the
 timestamps, the trigger and that every foreign key leads an index.
 
-**`friends.deleted_at`** comes with the F2 follow-up below; F4's reads hide a deleted friend's rows once it exists.
+**`friends.deleted_at`** comes with the F2 follow-up below, which merges before F4's first iOS step (plan); F4's
+reads hide a deleted friend's rows. **`users.stars_from_wiped`** (integer, 0): see Stars.
 
 ## The rules
 
@@ -112,7 +114,7 @@ timestamps, the trigger and that every foreign key leads an index.
 | `open` | "Sam cancelled", on its day (Sam's row only) | `friend_cancelled` (no pip; answered, so the streak is safe) |
 | `friend_cancelled` | "I went anyway" | stays, `done_on` = today |
 
-Undo puts a row back as it was. Done and call-off change all your open rows on the bubble.
+Undo puts a row back as it was. Done and call-off change all your open rows, or only `friendIds` when sent.
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
   `first_day`, `moved_at` is empty and `done_on` is on or before `first_day`. The bonus is half the stars of
@@ -122,26 +124,28 @@ Undo puts a row back as it was. Done and call-off change all your open rows on t
   a promise to yourself 10; the bonus always whole). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
   spaces) on the same day pay once. Until F7 there are no limits and no star rows: the total is worked out from your
-  done rows, deleted ones included, so deleting never takes back stars.
-- **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction. "I went
+  done rows and "went anyway" rows, deleted ones included, plus `users.stars_from_wiped`, which a wipe (Delete now or
+  the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
+- **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction; Undo
+  works it out again from the done rows left, so it never erases a later catch-up. "I went
   anyway" doesn't (no catch-up with Sam: rhythm and pips unchanged). "Sam cancelled" keeps Sam's rhythm as if caught
   up, with no stars and no pip progress, once in a row; a second in a row lets it run out (F5 reads the rows).
 - **Editing**: before its day, anything, as often as you like. On its day: what, details, time, place and counts as;
   the day is locked (to change it, call it off, which counts as broken, then Pick a new day). Who: on its day you can
   add a person (promised that day); swapping is "Sam cancelled" plus a new promise.
-- **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows were
-  `missed` or `friend_cancelled`, copying what, details, kind and place; it counts as moved, so no bonus.
+- **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows are
+  `missed` or `friend_cancelled` and not yet made up, copying what, details, kind and place; it counts as moved.
 - **Deleting**: only an open promise, only before its day (on its day: "I can't make it" or call it off). It's hidden
   everywhere, restored from Recently deleted, or wiped by "Delete now" or by a nightly pg-boss job 30 days on.
-  Deleting never takes back stars, pips or streak days. A promise restored after its day passed (or whose friend
-  is restored then) comes back `cancelled`, so restoring never breaks a promise. A friend's delete takes their promises, notes and history to
-  Recently deleted with them.
+  Deleting never takes back stars, pips or streak days. A friend's delete hides only their rows, notes and history (a
+  promise also with Leo stays for Leo). A row restored after its day passed, open when hidden, comes back `cancelled`,
+  so restoring never breaks a promise.
 - **"We caught up"**: a bubble of kind `caught_up`, already `done` today; title "Caught up" unless typed; counts as is
   required and sets the stars; the "Anything to remember" line goes in `details` until notes exist (F8). It updates
   `last_caught_up_on` like any catch-up.
 - **Day and time** follow F3: local dates from the time zone on `users`; a time is clock time.
 - **Checks** (the database refuses what the API would): place only with Help or Meet up; `first_day` and
-  `promised_counts_as` exactly for a promise; `makes_up_for_bubble_id` never the bubble itself; `visibility` = `private`; the
+  `promised_counts_as` exactly for a promise (a later migration, plan step 1); `makes_up_for_bubble_id` never the bubble itself; `visibility` = `private`; the
   state list with `cancelled`; the new `done_on` rule.
 
 ## The API
@@ -153,13 +157,13 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | Call | Body | Answers |
 |---|---|---|
 | `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (`[]` = just you; at most 5, else 400) | 201 the promise. 200 if `id` is already yours (a retry). 400 bad fields or a past day. 404 not your friend. 409 `id_taken`. |
-| `PATCH /bubbles/:id` | any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
-| `POST /bubbles/:id/done` | | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, streak, changeId }`. On a `friend_cancelled` row: "I went anyway". Already done: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
-| `POST /bubbles/:id/call-off` | `{ countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. Already called off: 200. |
+| `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
+| `POST /bubbles/:id/done` | `{ actionId, friendIds? }` | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, streak, changeId }`. On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
+| `POST /bubbles/:id/call-off` | `{ actionId, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
 | `POST /bubbles/:id/friend-cancelled` | `{ friendId }` | 200 the bubble. 409 `not_its_day`, 409 `no_friend`. |
-| `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 unless a row is `missed` or `friend_cancelled`, or already made up (same `id`: 200). |
+| `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed` or `friend_cancelled` and not made up (same `id`: 200). |
 | `POST /bubbles/:id/promise` | `{ day, time?, text?, details?, countsAs?, place? }` | 200 the bubble, now a promise. Already one: 200. 400 a past day. |
-| `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over about 10 s, or a later change). |
+| `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or a later change). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
 | `POST /bubbles/:id/restore` | | 200 the promise. Not deleted: 200. |
 | `POST /friends/:id/caught-up` | `{ id, countsAs, text?, details? }` | 201 `{ bubble, stars, starTotal, streak }`. Same `id` again: 200. |

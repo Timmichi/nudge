@@ -8,10 +8,12 @@ of F3's bubble tables and `GET /v1/today`.
 
 1. **Migration `0007_promises`**: the new `bubbles` columns and `caught_up`; `bubble_members.promised_on`,
    `cancelled`, the new `done_on` CHECK and the unique key on `(bubble_id, user_id, friend_id) NULLS NOT DISTINCT`
-   (new index built first, then the old one dropped, both `CONCURRENTLY`); the `bubble_changes` table. Rows already
-   there (staging samples) get `first_day`, `promised_counts_as` and `promised_on` from what they have, so the checks
-   hold. Tests: a promise without `first_day` is refused, a place on a Text promise is refused, two rows for the same
-   friend are refused, two promise-to-yourself rows are refused, the schema test passes.
+   (new index built first, then the old one dropped, both `CONCURRENTLY`); the `bubble_changes` table;
+   `users.stars_from_wiped`. New columns stay optional in 0007, because the running F3 image (and a rollback to it)
+   writes sample promises without them (`specs/001-skeleton/plan.md`, safe migrations); the API fills them from step
+   3, and the "set exactly for a promise" checks come in a later migration, after a backfill, once no rollback target
+   writes promises without them. Tests: a place on a Text promise is refused, two rows for the same friend are
+   refused, two promise-to-yourself rows are refused, the schema test passes.
 2. **`src/rules/promises.ts`** (no database): what can change before and on its day, Kept your word per row (with
    the smaller kind), stars per friend at the doubled values (F3's `src/rules/stars.ts` goes from 5 to 40 to 10 to 80), same words pay once for promises to yourself, which call-offs break, the
    undo window. Each case from the spec as a unit test; dates in time zones ahead of and behind UTC with fast-check.
@@ -23,11 +25,12 @@ of F3's bubble tables and `GET /v1/today`.
    undo within and after 10 s, and that every retry gives the same answer.
 5. **Deleting**: `DELETE /bubbles/:id`, `restore`, `GET /recently-deleted`, `DELETE /recently-deleted/bubbles/:id`,
    every read hiding deleted promises, and the nightly pg-boss job wiping what is 30 days old. Tests: hidden from
-   Today and Coming up, restored, wiped on day 31 and not day 30, stars unchanged by a delete.
+   Today, restored, wiped on day 31 and not day 30, stars unchanged by a delete.
 6. **`GET /coming-up`**: everything ahead in one answer. Tests: the 14 days start tomorrow, months hold only what's
    after them, no nudges, no deleted promises, no one else's, order within a day.
 
 F2 follow-up, by the friends session (its code): friends soft delete, restore, "Bring back your history?" on re-add.
+It merges before step 8, so no promise made on the phone is lost to a friend's hard delete.
 
 ## iOS (`apps/ios`)
 
@@ -37,7 +40,8 @@ F2 follow-up, by the friends session (its code): friends soft delete, restore, "
    month calendar listing what's on each day, the "Add Sam to it?" merge, the move sheet's bonus line, "Make it a
    reminder instead" with its "coming soon" pill.
 9. **Answering sheets**: "I can't make it", Call it off, "Sam cancelled" then "I went anyway" / "Pick a new day with
-   Sam", "Still want to…?", the same sheets for a promise to yourself; the Undo toast for move, call-off and done.
+   Sam", "Still want to…?", the same sheets for a promise to yourself; the Undo toast for move, call-off and done,
+   gone after 6 s (a test with a fake clock).
 10. **"We caught up"** in the friend menu: pick what you did, "Anything to remember about Leo?".
 11. **Coming up tab** (`ComingUp/`): loaded with Friends in the background, in parallel, when Today loads; filter
     chips, days, month lines, search, the empty state, keep early from a row's card.
