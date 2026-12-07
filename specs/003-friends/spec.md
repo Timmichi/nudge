@@ -6,7 +6,8 @@ what building needs.
 
 ## What you can do when F2 is done
 
-1. Friends tab → search ends with "Add … as a friend" → name → "How close are you?" (Inner circle, Close friends,
+1. Friends tab → search ends with "Add … as a friend" → name (or "Add from Contacts", see "Names and contact
+   photo") → "How close are you?" (Inner circle, Close friends,
    Good friends, Keeping in touch) → the rhythm shows under it, already set (every week, 2 weeks, month, 3 months),
    changeable to any rhythm or None → optional birthday → the friend is in the list at once.
 2. The list opens on "Who needs you": Needs you, This week, Everyone else, each row with pips and one status line.
@@ -25,7 +26,9 @@ because nothing else would use the answer. If a later feature needs closeness, i
 |---|---|---|
 | `id` | uuid, made by the database | Same kind of id as `users.id` (question A). |
 | `user_id` | uuid → `users.id`, `ON DELETE CASCADE` | Deleting your account deletes your friends. |
-| `name` | text, 1 to 60 characters | Only thing needed to add a friend. Two friends may share a name. |
+| `first_name` | text, 1 to 60 characters | Only thing needed to add a friend. Two friends may share a name. |
+| `middle_name`, `last_name` | text, 1 to 60 characters, or empty | See "Names and contact photo". |
+| `contact_id` | text, or empty | The phone's Contacts identifier for this friend, so the photo is read on the phone. |
 | `rhythm_days` | whole number 1 to 365, or empty | Empty means rhythm None: never overdue. See question C. |
 | `last_caught_up_on` | date, or empty | Your local date. Empty until the first catch-up (F4). |
 | `pips` | 1 to 5, starts at 3 | Current pips (Q34: room both ways); F7 owns the rules. |
@@ -33,7 +36,7 @@ because nothing else would use the answer. If a later feature needs closeness, i
 | `birthday_year` | optional | Only to say how old they turn. |
 | `created_at`, `updated_at` | timestamps | |
 
-Not yet (each comes with its feature): contact photo (question F), contact handle, tags (below), birthday nudges on
+Not yet (each comes with its feature): contact handle, tags (below), birthday nudges on
 or off (F5b), nudges a day and paused (F5).
 
 **`pip_changes`**: append-only pips history, owned by the rules engine; F2 writes only the first row, "new friend".
@@ -65,25 +68,53 @@ for every route).
 | Call | Body | Answers |
 |---|---|---|
 | `GET /friends` | | 200 `{ groups: [{ group, friends: [...] }] }` in "Who needs you" order. See question G. |
-| `POST /friends` | `{ name, rhythmDays?, birthday? }` | 201 the friend. 400 for a bad name, rhythm or date. |
+| `POST /friends` | `{ firstName, middleName?, lastName?, contactId?, rhythmDays?, birthday? }` | 201 the friend. 400 for a bad name, rhythm or date. |
 | `GET /friends/:id` | | 200 the friend, or 404. |
-| `PATCH /friends/:id` | any of `name`, `rhythm: { days? }`, `birthday`, `removeBirthday: true` | 200 the friend. Only the fields sent change. |
+| `PATCH /friends/:id` | any of `firstName`, `middleName`, `lastName`, `contactId`, `rhythm: { days? }`, `birthday`, `removeBirthday: true`, `remove: ["middleName" \| "lastName" \| "contactId"]` | 200 the friend. Only the fields sent change. |
 | `PUT /friends/:id/break` | `{ until? }` | 200 the friend, on a break. See "Taking a break". |
 | `DELETE /friends/:id/break` | | 200 the friend, back from a break today; not on a break, nothing changes. |
 | `DELETE /friends/:id` | | 204, and everything of theirs goes with them. See question H. |
 
-A friend reads: `{ id, name, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
+A friend reads: `{ id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday: { month, day, year } | null, pips, lastCaughtUpOn, onBreak: { since,
 until } | null, status }`, one shared `Friend` schema in `openapi.json`. Requests never use null, because the generated
 Swift client can't send it (a nil field is left out): a field left out means "no change" (PATCH) or "none" (POST:
-no rhythm, no birthday, no year); clearing is said with a value, `rhythm: {}` for rhythm None and `removeBirthday:
-true`. A `birthday` sent in PATCH replaces the whole birthday, so `{ month, day }` with no year clears the year.
+no rhythm, no birthday, no year); clearing is said with a value, `rhythm: {}` for rhythm None, `removeBirthday:
+true`, and `remove` for the optional name parts and the contact link. A `birthday` sent in PATCH replaces the whole birthday, so `{ month, day }` with no year clears the year.
 `status` is the row's one line in the spec's on-screen words ("Rhythm 3 days overdue", "Rhythm due today", "Rhythm due
 tonight" from 6 pm, "Rhythm due Fri", "Rhythm due Dec 16", "Caught up Dec 3", "No rhythm"), worked out on the server in
 your time zone. A rhythm counts from the last catch-up (or the day you added them, before the first one), or from the
 end of a break if that's later. "Caught up" and the Everyone else order always use the last catch-up itself. Groups, as
 in nudge-rebuild-spec F2: Needs you (overdue, longest first, then due today), This week (due in the next 7 days,
-soonest first), Everyone else (longest since caught up first); ties go by name. Every route needs your account (PUT
+soonest first), Everyone else (longest since caught up first); ties go by first name, then last name. Every route needs your account (PUT
 /v1/me), for your time zone: without it, 404.
+
+## Names and contact photo
+
+Decided 2026-12-06 (see `docs/history.md`).
+
+- **Names:** first name required; middle and last optional. The app shows the first name nearly everywhere; the full
+  name shows on the friend's page and in search. The add form shows First and Last; Middle is filled in from Contacts or
+  added when editing.
+- **Same first name:** when two of your friends share a first name, `shortName` adds the first letter of the last name
+  ("Sam K."). With no last name to tell them apart it stays "Sam". Every other friend's `shortName` is the first name.
+  The server works it out on every read (nothing is stored), so adding a second Sam changes the first Sam's short
+  name too, and every screen says the same thing. A bubble's person chip shows the current short name; words already
+  saved on a bubble keep what they said, as any saved words do.
+- **Initials:** first letters of the first and last names ("SK"), or of the first name alone.
+- **Add from Contacts:** fills in the names, the birthday and the link to the contact. The name can still be typed.
+- **The photo lives on the phone:** Nudge asks for Contacts access once (full or "only these contacts"), keeps each
+  friend's `contact_id`, and reads the photo from Contacts every time it shows them. No photo is ever uploaded, so the
+  server never holds a picture of someone who didn't sign up, and a new photo in Contacts shows up on its own. A
+  contact that's gone or no longer shared shows the initials; the friend keeps their link until it's changed.
+- **No photo yet:** right after picking a contact with no photo, and on the friend's Edit sheet until their page is
+  built (then as a quiet line there; never on Today), the app says "Faces are easier to spot than letters. Add a photo of Sam and it shows up here." with an
+  **Add a photo** button that opens the contact card inside Nudge; back in Nudge, the face shows at once. Beside it a
+  short looping animation turns an initials bubble into a face (drawn in SwiftUI, not a GIF; one sample face, kept in
+  Drive with the other art masters). A friend typed in by hand is first found in Contacts, then linked.
+- **Contacts access:** asked the first time you add from Contacts. If Nudge can't read the picked contact ("only
+  these contacts" without it, or access off), the sheet says the photo won't show and links to Settings.
+- **Existing friends:** the migration splits `name` at the first space: first word to `first_name`, the rest, trimmed,
+  to `last_name` (empty when nothing is left).
 
 ## Friend history
 
@@ -131,7 +162,7 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 - **A. Friend ids:** plain UUIDs, the same as `users.id`.
 - **C. Rhythm:** any number of days, 1 to 365, with 7, 14, 30 and 90 as the quick picks.
 - **E. Birthday:** month, day and optional year as three columns.
-- **F. Contact photo:** not in F2: friends show as ghosts with initials, as drawn.
+- **F. Contact photo:** not in the first F2 build; added the same day, see "Names and contact photo".
 - **G. List order:** the server groups and orders the list.
 - **H. Deleting a friend:** hard delete with their history, after a confirmation that says so. Taking a break is the
   gentle option.
@@ -148,7 +179,13 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   AI job, so it needs its own decision on what is sent to the AI (v1.1).
 
 ## Later
-- Contact photo and handle; birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4); the
+- Two friends with the same first name and last initial (Sam Kim, Sam Khan) both show "Sam K."; show more of the
+  last name if that ever happens to a tester.
+- A friend typed in by hand who isn't in Contacts at all: Add a photo finds nothing to link. Offer "New contact"
+  (filled in with their name) if a tester runs into it.
+- A second phone: a contact link is the identifier on the phone that made it, so another phone would show initials.
+- Contact handle; "Goes by" (a nickname shown instead of the first name); the photo-or-initials switch on a
+  friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4); the
   friend history screen.
 - Pips in the list order (F7, when pips can first change): anyone at 1 or 2 pips joins Needs you, and Everyone else
   puts fewest pips first.
