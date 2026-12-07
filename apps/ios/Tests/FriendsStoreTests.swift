@@ -114,6 +114,24 @@ import Testing
         #expect(friends.all.isEmpty)
     }
 
+    // Break: a read started before midnight finishing after a newer one puts yesterday's list back (from CodeRabbit).
+    @Test func aLateOlderReadDoesntReplaceANewerList() async {
+        let list = { (name: String) in
+            #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
+                + #"{"group":"everyone_else","friends":[\#(Self.friend.replacingOccurrences(of: "Noah", with: name))]},"#
+                + #"{"group":"taking_a_break","friends":[]}]}"#
+        }
+        let server = HeldFirstTransport(first: list("Yesterday"), rest: list("Today"))
+        let friends = FriendsStore(api: APIClient.make(config: config, transport: server, accessToken: { realToken }))
+        let older = Task { await friends.load() }
+        while await !server.firstArrived { await Task.yield() }
+        await friends.load()
+        await server.releaseFirst()
+        await older.value
+
+        #expect(friends.all.map(\.name) == ["Today"])
+    }
+
     // Break: treating a 404 as deleted would hide a friend the server still has.
     @Test func deletingIsDoneOnlyOn204() async {
         #expect(await store(StubTransport(status: .noContent, json: "")).delete("f1"))
@@ -132,6 +150,40 @@ final class ScriptedTransport: ClientTransport, @unchecked Sendable {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let (status, json) = answers.isEmpty ? (.internalServerError, "") : answers.removeFirst()
         var response = HTTPResponse(status: status)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(json))
+    }
+}
+
+/// Holds the first request's answer until released; answers every later one at once. No network.
+actor HeldFirstTransport: ClientTransport {
+    private let first: String
+    private let rest: String
+    private(set) var firstArrived = false
+    private var release: CheckedContinuation<Void, Never>?
+    private var released = false
+
+    init(first: String, rest: String) {
+        self.first = first
+        self.rest = rest
+    }
+
+    func releaseFirst() {
+        released = true
+        release?.resume()
+        release = nil
+    }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var json = rest
+        if !firstArrived {
+            firstArrived = true
+            json = first
+            if !released { await withCheckedContinuation { release = $0 } }
+        }
+        var response = HTTPResponse(status: .ok)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
     }

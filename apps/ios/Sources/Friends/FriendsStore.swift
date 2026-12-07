@@ -58,6 +58,10 @@ struct FriendGroup: Identifiable, Equatable {
 
     private(set) var state = State.loading
     private let api: Client
+    /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
+    /// list from before midnight never replaces today's (from CodeRabbit).
+    private var readsStarted = 0
+    private var readShown = 0
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client) { self.api = api }
@@ -70,10 +74,14 @@ struct FriendGroup: Identifiable, Equatable {
 
     /// Reads the list. A failed read keeps a list already showing, so going offline doesn't empty the screen.
     func load() async {
+        readsStarted += 1
+        let read = readsStarted
         do {
             let groups = try await api.listFriends().ok.body.json.groups.map { group in
                 FriendGroup(kind: Self.kind(group.group), friends: group.friends.map(Self.item))
             }
+            guard read > readShown else { return }
+            readShown = read
             state = .loaded(groups)
         } catch {
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
