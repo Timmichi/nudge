@@ -19,17 +19,22 @@ CREATE TRIGGER "users_set_updated_at" BEFORE UPDATE ON "users"
     FOR EACH ROW WHEN (OLD IS DISTINCT FROM NEW) EXECUTE FUNCTION "set_updated_at"();
 
 -- CreateTable
--- Small numbers with CHECK limits (pips 1 to 5, days 1 to 365, month and day), never ids, so 32-bit is plenty.
--- squawk-ignore prefer-bigint-over-int
+-- Its INTEGER columns are small numbers with CHECK limits (pips 1 to 5, days 1 to 365, month and day), never ids,
+-- so 32-bit is plenty: each carries its own squawk-ignore, because Squawk reports the column, not the statement.
 CREATE TABLE "friends" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "user_id" UUID NOT NULL,
     "name" TEXT NOT NULL,
+    -- squawk-ignore prefer-bigint-over-int
     "rhythm_days" INTEGER,
     "last_caught_up_on" DATE,
+    -- squawk-ignore prefer-bigint-over-int
     "pips" INTEGER NOT NULL DEFAULT 3,
+    -- squawk-ignore prefer-bigint-over-int
     "birthday_month" INTEGER,
+    -- squawk-ignore prefer-bigint-over-int
     "birthday_day" INTEGER,
+    -- squawk-ignore prefer-bigint-over-int
     "birthday_year" INTEGER,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -50,13 +55,15 @@ CREATE TABLE "friends" (
 );
 
 -- CreateTable
--- Small numbers with CHECK limits (pips 1 to 5, days 1 to 365, month and day), never ids, so 32-bit is plenty.
--- squawk-ignore prefer-bigint-over-int
+-- Its INTEGER columns are small numbers with CHECK limits (pips 1 to 5, days 1 to 365, month and day), never ids,
+-- so 32-bit is plenty: each carries its own squawk-ignore, because Squawk reports the column, not the statement.
 CREATE TABLE "pip_changes" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "user_id" UUID NOT NULL,
     "friend_id" UUID NOT NULL,
+    -- squawk-ignore prefer-bigint-over-int
     "from_pips" INTEGER,
+    -- squawk-ignore prefer-bigint-over-int
     "to_pips" INTEGER NOT NULL,
     "reason" TEXT NOT NULL,
     "at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
