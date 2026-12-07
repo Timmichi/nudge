@@ -38,7 +38,7 @@ Status: DECIDED (2026-12-06). How `spec.md` gets built, for today's users only (
   `UpNext/empty`.
 - **`TodayView`** takes the server's open bubbles in the order given (`TodayOrder` goes; the server owns the order;
   done ones count toward done / total but never go back on the board) and maps each to NudgeUI's `Bubble` (kind and nudge type to the stamp, `label`, `line`, `stars`, the friend's chip with
-  initials and first name, or no chip for a promise to yourself). No friends: `UpNext/empty`. Friends but nothing open: today shows `UpNext/all-clear`; a later day shows
+  initials and first name, or no chip for a promise to yourself). No friends and nothing on any of the 7 days: `UpNext/empty` (a promise to yourself still shows with no friends). Friends but nothing open: today shows `UpNext/all-clear`; a later day shows
   just its name and nothing on it ("All clear" is only ever about today).
 - **The strip** from each day's `friends`: today's card with their photo circles (initials for now) and `done / total`,
   the next 6 days as pills. Every day is already loaded.

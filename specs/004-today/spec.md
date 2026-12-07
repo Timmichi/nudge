@@ -31,7 +31,7 @@ friends who aren't on Nudge is yours alone; their joining Nudge later changes no
 | `id` | uuid, made by the database | As `friends.id` (`uuidv7()` needs Postgres 18; staging runs 17). |
 | `kind` | `nudge` or `promise` | Answering a nudge with Promise changes this, so its history stays in one place. |
 | `nudge_type` | `rhythm`, `just_in_time`, `birthday`, or empty | Required for a nudge. Kept when a nudge becomes a promise. |
-| `text` | text, 1 to 40 characters as a person counts them (an emoji is one; PR #127) | The bubble's title ("Basketball"); three lines at most on screen. Never the friend's name: the chip shows who (D). |
+| `text` | text, 1 to 40 characters as a person counts them (an emoji is one; PR #127) | The bubble's title ("Basketball"); three lines at most on screen. Nudge's own titles never name the friend, since the chip shows who; your own words stay as you wrote them (F4, F5). |
 | `details` | text, up to 2,000 characters, empty by default | Shown on the details sheet. |
 | `counts_as` | `text`, `call`, `think_of_them`, `play`, `give`, `help`, `meet_up` | Sets its stars (F7). |
 | `day` | date, or empty | Your local date. Required for a promise; a nudge's day is when it's about ("offer day"). |
@@ -126,8 +126,8 @@ Someone else's bubble never appears; the two-account test checks B's board never
   app. F3 only stores and shows one (no chip) with its 5 stars (Q39); its limits, Kept your word and streak rules
   are F4's and F7's.
 - **C.** Within a rank, a bubble with a time goes first.
-- **D.** The server writes the label and line ("the backend should hold all that text"). A title never holds the
-  friend's name; the chip shows who.
+- **D.** The server writes the label and line ("the backend should hold all that text"). Nudge's own titles never
+  name the friend; the chip shows who. Your own words stay as written (F4 offers "Remove the name").
 - **E.** All 7 days in one answer, with the strip; no `?date=`. Days beyond these 7 belong to Coming up.
 - **F.** Show the streak and stars chips (0 until F7), the Header as approved.
 - **G.** The staging-only samples button.
