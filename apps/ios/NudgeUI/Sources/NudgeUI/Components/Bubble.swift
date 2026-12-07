@@ -92,7 +92,7 @@ public struct BubbleView: View {
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
             if let subline = bubble.subline {
-                Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2))
+                Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                     .foregroundStyle(NudgeColor.blueText)
             }
             HStack(spacing: 3) {
