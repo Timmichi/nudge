@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { countsAsKinds, starsFor } from "../../rules/stars.js";
+import { titleFits } from "../../rules/title.js";
 import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
 import { wordsOf, type Now } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
@@ -18,7 +19,8 @@ const BubbleShape = z.object({
   id: z.string(),
   kind: z.enum(["nudge", "promise"]),
   nudgeType: z.enum(["rhythm", "just_in_time", "birthday"]).nullable(),
-  text: z.string(),
+  // 1 to 40 characters as a person counts them (PR #127).
+  text: z.string().refine(titleFits),
   details: z.string(),
   countsAs: z.enum(countsAsKinds),
   // The kind's stars (spec F7); limits and the Kept your word bonus come later.
