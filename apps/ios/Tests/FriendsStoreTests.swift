@@ -77,10 +77,10 @@ import Testing
     }
 
     // Break: sending an empty last name or a null link would be refused, since requests never send null; they're
-    // cleared with remove (specs/003-friends, "The API").
+    // cleared with remove (specs/003-friends, "The API"). A last name of only spaces is empty too.
     @Test func clearingTheLastNameAndTheLinkSaysSo() async throws {
         let transport = StubTransport(json: Self.friend)
-        #expect(await store(transport).change("f1", .init(lastName: "", contactId: .some(nil))))
+        #expect(await store(transport).change("f1", .init(lastName: " ", contactId: .some(nil))))
         #expect(try sent(transport) == ["remove": ["lastName", "contactId"]])
     }
 

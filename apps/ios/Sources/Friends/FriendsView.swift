@@ -214,7 +214,11 @@ struct FriendsView: View {
     /// Friends whose name has what was typed, then "Add … as a friend".
     @ViewBuilder private var searchResults: some View {
         let typed = search.trimmingCharacters(in: .whitespaces)
-        let matches = store.all.filter { $0.fullName.localizedStandardContains(typed) }.sorted(by: Self.byName)
+        // The whole name ("Kim" finds Sam Kim) or the name the list shows ("Sam K.").
+        let matches = store.all.filter {
+            $0.fullName.localizedStandardContains(typed) || $0.name.localizedStandardContains(typed)
+        }
+        .sorted(by: Self.byName)
         VStack(spacing: 0) {
             if !matches.isEmpty {
                 ListHeader("Friends", count: matches.count)

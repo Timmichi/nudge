@@ -141,8 +141,8 @@ struct FriendGroup: Identifiable, Equatable {
     func change(_ id: String, _ change: Change) async -> Bool {
         // An emptied name part and an unlinked contact are cleared with `remove`, since requests never send null.
         var removed: [Operations.changeFriend.Input.Body.jsonPayload.removePayloadPayload] = []
-        if change.middleName == "" { removed.append(.middleName) }
-        if change.lastName == "" { removed.append(.lastName) }
+        if let middle = change.middleName, Self.sent(middle) == nil { removed.append(.middleName) }
+        if let last = change.lastName, Self.sent(last) == nil { removed.append(.lastName) }
         if case .some(nil) = change.contactId { removed.append(.contactId) }
         let body = Operations.changeFriend.Input.Body.jsonPayload(
             firstName: change.firstName, middleName: change.middleName.flatMap(Self.sent),
