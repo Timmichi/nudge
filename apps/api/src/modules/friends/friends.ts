@@ -89,11 +89,8 @@ interface Row {
 }
 
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
-// your time zone. Read from a friends row named f; two first names are the same whatever their case or the spaces
-// around them.
-const columns = `id, first_name, middle_name, last_name, contact_id,
-  exists (select 1 from friends other where other.user_id = f.user_id and other.id <> f.id
-          and lower(btrim(other.first_name)) = lower(btrim(f.first_name))) as first_name_shared,
+// your time zone. Read from a friends row named f.
+const columns = `id, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
   rhythm_days, birthday_month, birthday_day, birthday_year, pips,
   last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
@@ -104,6 +101,13 @@ export function joinedName(names: Names): string {
   const whole = [names.firstName, names.middleName, names.lastName].filter((part) => part !== null).join(" ");
   // Cut by characters, as the column's check counts them, never through the middle of one.
   return Array.from(whole).slice(0, 60).join("").trimEnd();
+}
+
+// SQL: whether another of the same user's friends has this friend's first name (shortNameOf), for a friends row
+// named by `row`. Two first names are the same whatever their case or the spaces around them.
+export function firstNameShared(row: string): string {
+  return `exists (select 1 from friends other where other.user_id = ${row}.user_id and other.id <> ${row}.id
+          and lower(btrim(other.first_name)) = lower(btrim(${row}.first_name)))`;
 }
 
 // Splits text into letters as a reader sees them (a whole accented letter, never half of one).

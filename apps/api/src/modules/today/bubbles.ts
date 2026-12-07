@@ -1,6 +1,7 @@
 import type pg from "pg";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays, type BoardBubble, type NudgeType } from "../../rules/today.js";
+import { firstNameShared, shortNameOf } from "../friends/friends.js";
 
 // A bubble as one person sees it: the bubble, their own answer, and which of their friends it's for.
 export interface PersonBubble extends BoardBubble {
@@ -43,7 +44,9 @@ interface Row {
   state: PersonBubble["state"];
   done_on: string | null;
   friend_id: string | null;
-  friend_name: string | null;
+  friend_first_name: string | null;
+  friend_last_name: string | null;
+  friend_first_name_shared: boolean | null;
   break_started_on: string | null;
   break_until: string | null;
 }
@@ -59,7 +62,8 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
       const result = await pool.query<Row>(
         `select b.id, b.kind, b.nudge_type, b.text, b.details, b.counts_as, b.day::text as day,
                 to_char(b.time, 'HH24:MI') as time, b.created_at, p.state, p.done_on::text as done_on,
-                f.id as friend_id, f.name as friend_name, f.break_started_on::text as break_started_on,
+                f.id as friend_id, f.first_name as friend_first_name, f.last_name as friend_last_name,
+                ${firstNameShared("f")} as friend_first_name_shared, f.break_started_on::text as break_started_on,
                 f.break_until::text as break_until
          from bubble_members p
          join bubbles b on b.id = p.bubble_id
@@ -82,11 +86,15 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
         state: row.state,
         doneOn: row.done_on,
         friend:
-          row.friend_id === null || row.friend_name === null
+          row.friend_id === null || row.friend_first_name === null
             ? null
             : {
                 id: row.friend_id,
-                name: row.friend_name,
+                // The name shown everywhere a friend is named: "Sam", or "Sam K." next to another Sam.
+                name: shortNameOf(
+                  { firstName: row.friend_first_name, lastName: row.friend_last_name },
+                  row.friend_first_name_shared === true,
+                ),
                 breakStartedOn: row.break_started_on,
                 breakUntil: row.break_until,
               },
