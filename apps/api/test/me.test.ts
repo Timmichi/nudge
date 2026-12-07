@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { memoryUsers } from "./support/memory-users.js";
+import { unusedFriends } from "./support/unused-friends.js";
 import { testSignInAllowed } from "../src/modules/auth/verify.js";
 
 // Tokens are signed with keys made here and served from a local key set: no network, no real Supabase.
@@ -33,7 +34,7 @@ beforeAll(async () => {
   otherKey = other.privateKey;
   const jwk = { ...(await exportJWK(project.publicKey)), kid: "project-key", alg: "ES256" };
   projectKeys = createLocalJWKSet({ keys: [jwk] });
-  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
+  app = buildApp({ auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false }, users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
   await app.ready();
 });
 
@@ -102,7 +103,7 @@ describe("GET /v1/me", () => {
   it("answers 500, not 401, when Supabase's keys can't be fetched", async () => {
     const outage = buildApp({
       auth: { supabaseUrl, keys: () => Promise.reject(new errors.JWKSTimeout()), allowTestUsers: false },
-      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deletion: null,
+      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, now: () => new Date(), deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -132,7 +133,7 @@ describe("GET /v1/me", () => {
         keys: createRemoteJWKSet(new URL(`http://127.0.0.1:${String(port)}/jwks.json`)),
         allowTestUsers: false,
       },
-      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), deletion: null,
+      users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, now: () => new Date(), deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
       stagedErrorRoute: false,
@@ -158,7 +159,7 @@ describe("GET /v1/me", () => {
 const appWith = (env: Record<string, string | undefined>) =>
   buildApp({
     auth: { supabaseUrl, keys: projectKeys, allowTestUsers: testSignInAllowed(env) },
-    users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]),
+    users: memoryUsers([{ id: userId, timeZone: "Europe/Paris" }]), friends: unusedFriends, now: () => new Date(),
     deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
@@ -273,6 +274,7 @@ describe("DELETE /v1/me without the secret key", () => {
     const noKey = buildApp({
       auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false },
       users,
+      friends: unusedFriends, now: () => new Date(),
       deletion: null,
       ready: () => Promise.resolve([]),
       commit: "unknown",
@@ -297,6 +299,7 @@ describe("DELETE /v1/me without the Sign in with Apple key", () => {
     const noAppleKey = buildApp({
       auth: { supabaseUrl, keys: projectKeys, allowTestUsers: false },
       users,
+      friends: unusedFriends, now: () => new Date(),
       deletion: {
         deleteSignIn: (id) => {
           deleted.push(id);

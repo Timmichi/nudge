@@ -3,5 +3,308 @@
 import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
-    internal enum Schemas {}
+    internal enum Schemas {
+        /// - Remark: Generated from `#/components/schemas/FriendInput`.
+        internal struct FriendInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FriendInput/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDays`.
+            internal var rhythmDays: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
+            internal struct birthdayPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/month`.
+                internal var month: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/day`.
+                internal var day: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/FriendInput/birthday/year`.
+                internal var year: Swift.Int?
+                /// Creates a new `birthdayPayload`.
+                ///
+                /// - Parameters:
+                ///   - month:
+                ///   - day:
+                ///   - year:
+                internal init(
+                    month: Swift.Int,
+                    day: Swift.Int,
+                    year: Swift.Int? = nil
+                ) {
+                    self.month = month
+                    self.day = day
+                    self.year = year
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case month
+                    case day
+                    case year
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
+            internal var birthday: Components.Schemas.FriendInput.birthdayPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/pips`.
+            internal var pips: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/FriendInput/lastCaughtUpOn`.
+            internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
+            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/since`.
+                internal var since: Swift.String
+                /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak/until`.
+                internal var until: Swift.String?
+                /// Creates a new `onBreakPayload`.
+                ///
+                /// - Parameters:
+                ///   - since:
+                ///   - until:
+                internal init(
+                    since: Swift.String,
+                    until: Swift.String? = nil
+                ) {
+                    self.since = since
+                    self.until = until
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case since
+                    case until
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FriendInput/onBreak`.
+            internal var onBreak: Components.Schemas.FriendInput.onBreakPayload?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/status`.
+            internal var status: Swift.String
+            /// Creates a new `FriendInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - rhythmDays:
+            ///   - birthday:
+            ///   - pips:
+            ///   - lastCaughtUpOn:
+            ///   - onBreak:
+            ///   - status:
+            internal init(
+                id: Swift.String,
+                name: Swift.String,
+                rhythmDays: Swift.Int? = nil,
+                birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
+                pips: Swift.Int,
+                lastCaughtUpOn: Swift.String? = nil,
+                onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
+                status: Swift.String
+            ) {
+                self.id = id
+                self.name = name
+                self.rhythmDays = rhythmDays
+                self.birthday = birthday
+                self.pips = pips
+                self.lastCaughtUpOn = lastCaughtUpOn
+                self.onBreak = onBreak
+                self.status = status
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case rhythmDays
+                case birthday
+                case pips
+                case lastCaughtUpOn
+                case onBreak
+                case status
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Friend`.
+        internal struct Friend: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Friend/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/name`.
+            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/rhythmDays`.
+            internal var rhythmDays: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
+            internal struct birthdayPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/birthday/month`.
+                internal var month: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/birthday/day`.
+                internal var day: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/Friend/birthday/year`.
+                internal var year: Swift.Int?
+                /// Creates a new `birthdayPayload`.
+                ///
+                /// - Parameters:
+                ///   - month:
+                ///   - day:
+                ///   - year:
+                internal init(
+                    month: Swift.Int,
+                    day: Swift.Int,
+                    year: Swift.Int? = nil
+                ) {
+                    self.month = month
+                    self.day = day
+                    self.year = year
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case month
+                    case day
+                    case year
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.month = try container.decode(
+                        Swift.Int.self,
+                        forKey: .month
+                    )
+                    self.day = try container.decode(
+                        Swift.Int.self,
+                        forKey: .day
+                    )
+                    self.year = try container.decodeIfPresent(
+                        Swift.Int.self,
+                        forKey: .year
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "month",
+                        "day",
+                        "year"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
+            internal var birthday: Components.Schemas.Friend.birthdayPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/pips`.
+            internal var pips: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Friend/lastCaughtUpOn`.
+            internal var lastCaughtUpOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
+            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/since`.
+                internal var since: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Friend/onBreak/until`.
+                internal var until: Swift.String?
+                /// Creates a new `onBreakPayload`.
+                ///
+                /// - Parameters:
+                ///   - since:
+                ///   - until:
+                internal init(
+                    since: Swift.String,
+                    until: Swift.String? = nil
+                ) {
+                    self.since = since
+                    self.until = until
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case since
+                    case until
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.since = try container.decode(
+                        Swift.String.self,
+                        forKey: .since
+                    )
+                    self.until = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .until
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "since",
+                        "until"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
+            internal var onBreak: Components.Schemas.Friend.onBreakPayload?
+            /// - Remark: Generated from `#/components/schemas/Friend/status`.
+            internal var status: Swift.String
+            /// Creates a new `Friend`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - name:
+            ///   - rhythmDays:
+            ///   - birthday:
+            ///   - pips:
+            ///   - lastCaughtUpOn:
+            ///   - onBreak:
+            ///   - status:
+            internal init(
+                id: Swift.String,
+                name: Swift.String,
+                rhythmDays: Swift.Int? = nil,
+                birthday: Components.Schemas.Friend.birthdayPayload? = nil,
+                pips: Swift.Int,
+                lastCaughtUpOn: Swift.String? = nil,
+                onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
+                status: Swift.String
+            ) {
+                self.id = id
+                self.name = name
+                self.rhythmDays = rhythmDays
+                self.birthday = birthday
+                self.pips = pips
+                self.lastCaughtUpOn = lastCaughtUpOn
+                self.onBreak = onBreak
+                self.status = status
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case name
+                case rhythmDays
+                case birthday
+                case pips
+                case lastCaughtUpOn
+                case onBreak
+                case status
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.name = try container.decode(
+                    Swift.String.self,
+                    forKey: .name
+                )
+                self.rhythmDays = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .rhythmDays
+                )
+                self.birthday = try container.decodeIfPresent(
+                    Components.Schemas.Friend.birthdayPayload.self,
+                    forKey: .birthday
+                )
+                self.pips = try container.decode(
+                    Swift.Int.self,
+                    forKey: .pips
+                )
+                self.lastCaughtUpOn = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .lastCaughtUpOn
+                )
+                self.onBreak = try container.decodeIfPresent(
+                    Components.Schemas.Friend.onBreakPayload.self,
+                    forKey: .onBreak
+                )
+                self.status = try container.decode(
+                    Swift.String.self,
+                    forKey: .status
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "name",
+                    "rhythmDays",
+                    "birthday",
+                    "pips",
+                    "lastCaughtUpOn",
+                    "onBreak",
+                    "status"
+                ])
+            }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # Data model: the things Nudge stores and how they connect
 
-The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 13 tables). Names and connections only, no columns:
+The one-page sketch behind `nudge-rebuild-spec.md` section 6 (its 14 tables). Names and connections only, no columns:
 each feature's spec adds the columns it needs. Read the diagram as "one user keeps up with many friends", and so on.
 Drafted 2026-12-03 for the founder's review.
 
@@ -21,6 +21,7 @@ erDiagram
     BUBBLE |o--o{ STAR_EVENT : earns
     USER ||--o{ STAR_EVENT : "running count"
     FRIEND ||--o{ PIP_CHANGE : "pips history"
+    FRIEND ||--o{ FRIEND_CHANGE : "changes made by hand"
     USER ||--o{ CHECK_IN_DAY : "days to settle"
     USER ||--o{ STRIKE : "missed days"
     USER ||--o{ DEVICE : "gets notifications on"
@@ -30,7 +31,7 @@ erDiagram
 ## How the things connect
 
 - **User and friend.** A user keeps up with many friends. A friend is the user's own entry for someone: a name, a rhythm,
-  a closeness layer, a birthday, the current pips. It belongs to that one user and exists whether or not the person
+  a birthday, the current pips (closeness is asked when adding, only to fill in the rhythm). It belongs to that one user and exists whether or not the person
   is on Nudge (then it shows as a ghost). Rhythm is part of the friend, not a thing of its own.
 - **Bubbles.** Every bubble belongs to one user and is for one friend. A promise marked "Only you" still has its
   friend: it means nobody else is in it. Promises to yourself, with no friend, are open (Q39). A nudge and a promise are the same thing with a
@@ -41,8 +42,11 @@ erDiagram
   A promise can have at most one reminder. Reminders are never bubbles: no stars, no streak.
 - **Notes.** One note per user per day. A line can be tagged to a friend; only tagged lines ever reach the AI.
 - **Stars, pips and streak are history, not totals.** Each star earned is a row (from a done bubble); each pip going
-  up or down is a row; each missed day is a strike. The star count, a friend's pip history and the streak are worked
-  out from those rows. Nothing ever edits or deletes a history row, except deleting the whole account.
+  up or down is a row; each rhythm change made by hand is a row; each missed day is a strike. The star count, a friend's pip history and the streak are worked
+  out from those rows. Nothing ever edits or deletes a history row, except deleting its friend or the whole account.
+- **Every table has `created_at` and `updated_at`**, set by the database, history tables included; no exceptions. A
+  history row's own date (when it counted) is separate from when it was written. A `set_updated_at` trigger keeps
+  `updated_at`, and every foreign key column leads an index; a test checks both on the migrated database.
 - **Check-in days.** One row per day that had something waiting, recording when it was settled or closed unanswered.
 - **Devices and AI calls.** The phones a user gets notifications on, and a log of every AI call for the caps.
 - **Looks** (the avatar art) are a fixed list of image files, not stored per user beyond the user's chosen look.
@@ -78,7 +82,7 @@ erDiagram
 | Feature | Adds |
 |---|---|
 | F1 Sign in and account | user (and, outside the database, the deleted-accounts list if question 3 is A) |
-| F2 Friends and rhythm | friend (with rhythm, layer, birthday, current pips); the first pip change ("new friend") |
+| F2 Friends and rhythm | friend (with rhythm, birthday, current pips); the first pip change ("new friend"); friend change |
 | F3 Today | bubble (the shape; Today reads it) |
 | F4 Promises and Coming up | promises in bubble (day, time, place, first day, done on) |
 | F5 Nudges from Nudge, F5b birthdays | nudges in bubble; AI call |

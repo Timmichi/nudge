@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
-import { hasZodFastifySchemaValidationErrors, type ZodTypeProvider } from "fastify-type-provider-zod";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import { canonicalTimeZone } from "./time-zone.js";
@@ -35,16 +35,6 @@ export interface AccountDeletion {
 export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
-    // A body that fails its schema (missing, too long, not text) or isn't JSON at all is a 400 in the shape the routes
-    // declare, not Fastify's own error, which the declared 400 schema can't serialize (it became a 500). Anything
-    // else, a server error included, goes on to Fastify's usual handling.
-    app.setErrorHandler((error, _request, reply) => {
-      const status = (error as { statusCode?: unknown }).statusCode;
-      const clientError = typeof status === "number" && status >= 400 && status < 500;
-      if (hasZodFastifySchemaValidationErrors(error) || clientError) return reply.code(400).send({ error: "bad_request" });
-      throw error;
-    });
-
     routes.get(
       "/v1/me",
       {

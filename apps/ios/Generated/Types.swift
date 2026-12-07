@@ -32,6 +32,55 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/delete(deleteMe)`.
     func deleteMe(_ input: Operations.deleteMe.Input) async throws -> Operations.deleteMe.Output
+    /// Your friends, in "Who needs you" order
+    ///
+    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.
+    ///
+    /// - Remark: HTTP `GET /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
+    func listFriends(_ input: Operations.listFriends.Input) async throws -> Operations.listFriends.Output
+    /// Add a friend
+    ///
+    /// Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    ///
+    /// - Remark: HTTP `POST /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
+    func addFriend(_ input: Operations.addFriend.Input) async throws -> Operations.addFriend.Output
+    /// One of your friends
+    ///
+    /// 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)`.
+    func getFriend(_ input: Operations.getFriend.Input) async throws -> Operations.getFriend.Output
+    /// Change a friend's name, rhythm or birthday
+    ///
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PATCH /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
+    func changeFriend(_ input: Operations.changeFriend.Input) async throws -> Operations.changeFriend.Output
+    /// Delete a friend and your whole history with them
+    ///
+    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
+    func deleteFriend(_ input: Operations.deleteFriend.Input) async throws -> Operations.deleteFriend.Output
+    /// Take a break from a friend
+    ///
+    /// No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for "Until I'm ready". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PUT /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/put(takeBreak)`.
+    func takeBreak(_ input: Operations.takeBreak.Input) async throws -> Operations.takeBreak.Output
+    /// End a break today
+    ///
+    /// The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
+    func endBreak(_ input: Operations.endBreak.Input) async throws -> Operations.endBreak.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -85,6 +134,109 @@ extension APIProtocol {
         try await deleteMe(Operations.deleteMe.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// Your friends, in "Who needs you" order
+    ///
+    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.
+    ///
+    /// - Remark: HTTP `GET /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
+    internal func listFriends(headers: Operations.listFriends.Input.Headers = .init()) async throws -> Operations.listFriends.Output {
+        try await listFriends(Operations.listFriends.Input(headers: headers))
+    }
+    /// Add a friend
+    ///
+    /// Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    ///
+    /// - Remark: HTTP `POST /v1/friends`.
+    /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
+    internal func addFriend(
+        headers: Operations.addFriend.Input.Headers = .init(),
+        body: Operations.addFriend.Input.Body
+    ) async throws -> Operations.addFriend.Output {
+        try await addFriend(Operations.addFriend.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// One of your friends
+    ///
+    /// 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/get(getFriend)`.
+    internal func getFriend(
+        path: Operations.getFriend.Input.Path,
+        headers: Operations.getFriend.Input.Headers = .init()
+    ) async throws -> Operations.getFriend.Output {
+        try await getFriend(Operations.getFriend.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change a friend's name, rhythm or birthday
+    ///
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PATCH /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
+    internal func changeFriend(
+        path: Operations.changeFriend.Input.Path,
+        headers: Operations.changeFriend.Input.Headers = .init(),
+        body: Operations.changeFriend.Input.Body
+    ) async throws -> Operations.changeFriend.Output {
+        try await changeFriend(Operations.changeFriend.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a friend and your whole history with them
+    ///
+    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
+    internal func deleteFriend(
+        path: Operations.deleteFriend.Input.Path,
+        headers: Operations.deleteFriend.Input.Headers = .init()
+    ) async throws -> Operations.deleteFriend.Output {
+        try await deleteFriend(Operations.deleteFriend.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Take a break from a friend
+    ///
+    /// No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for "Until I'm ready". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `PUT /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/put(takeBreak)`.
+    internal func takeBreak(
+        path: Operations.takeBreak.Input.Path,
+        headers: Operations.takeBreak.Input.Headers = .init(),
+        body: Operations.takeBreak.Input.Body
+    ) async throws -> Operations.takeBreak.Output {
+        try await takeBreak(Operations.takeBreak.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// End a break today
+    ///
+    /// The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
+    internal func endBreak(
+        path: Operations.endBreak.Input.Path,
+        headers: Operations.endBreak.Input.Headers = .init()
+    ) async throws -> Operations.endBreak.Output {
+        try await endBreak(Operations.endBreak.Input(
+            path: path,
+            headers: headers
         ))
     }
 }

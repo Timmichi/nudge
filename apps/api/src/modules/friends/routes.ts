@@ -1,0 +1,283 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import type { UserStore } from "../me/users.js";
+import { onBreakOn, type Birthday, type FriendChanges, type FriendStore, type StoredFriend } from "./friends.js";
+import { groups, standingOf, todayIn, type Today } from "./standing.js";
+
+const BirthdayShape = z.object({
+  month: z.int().min(1).max(12),
+  day: z.int().min(1).max(31),
+  year: z.int().min(1900).nullable(),
+});
+// One shared "Friend" in openapi.json, so the app has one Friend type for every route.
+export const FriendShape = z.object({
+  id: z.string(),
+  name: z.string(),
+  rhythmDays: z.int().nullable(),
+  birthday: BirthdayShape.nullable(),
+  pips: z.int(),
+  lastCaughtUpOn: z.string().nullable(),
+  // A break going on today, or null. until is the day they're back; null is "Until I'm ready".
+  onBreak: z.object({ since: z.string(), until: z.string().nullable() }).nullable(),
+  // The row's one line, in your time zone: "Rhythm 3 days overdue", "Rhythm due Fri", "Caught up Dec 3".
+  status: z.string(),
+}).meta({ id: "Friend" });
+const FriendList = z.object({
+  // Always the three groups, in this order, each in its own order (nudge-rebuild-spec F2 "Who needs you").
+  groups: z.array(z.object({ group: z.enum(groups), friends: z.array(FriendShape) })),
+});
+// A birthday as the app sends it: no year is left out, never null (the generated Swift client can't send null).
+export const BirthdayIn = z.object({
+  month: z.int().min(1).max(12),
+  day: z.int().min(1).max(31),
+  year: z.int().min(1900).optional(),
+});
+// Fields the app leaves out are left out, never sent as null: the generated Swift client can't send null.
+const AddFriend = z.object({
+  name: z.string().trim().min(1).max(60),
+  // Left out is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
+  rhythmDays: z.int().min(1).max(365).optional(),
+  birthday: BirthdayIn.optional(),
+});
+// Only the fields sent change. birthday null removes it; rhythmDays null is rhythm None.
+// Only the fields sent change. Clearing is said with a value, never null (the generated Swift client can't send
+// null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday.
+const ChangeFriend = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  rhythm: z.object({ days: z.int().min(1).max(365).optional() }).optional(),
+  birthday: BirthdayIn.optional(),
+  removeBirthday: z.literal(true).optional(),
+});
+// A break until that day (a day after today); left out is "Until I'm ready".
+const TakeBreak = z.object({ until: z.iso.date().optional() });
+const FriendId = z.object({ id: z.string() });
+const NotFound = z.object({ error: z.literal("not_found") });
+// bad_birthday: a date that doesn't exist (Feb 30, or Feb 29 in a year that had none) or a year still to come.
+// bad_break: a break that would end today or earlier.
+const BadRequest = z.object({ error: z.enum(["bad_request", "bad_birthday", "bad_break"]) });
+
+// A birthday that could happen: the day exists in that month (Feb 29 only in a leap year, or with no year) and the
+// year, if given, isn't in the future.
+export function realBirthday(birthday: Birthday, now: Date): boolean {
+  const date = new Date(Date.UTC(birthday.year ?? 2000, birthday.month - 1, birthday.day));
+  const exists = date.getUTCMonth() === birthday.month - 1 && date.getUTCDate() === birthday.day;
+  return exists && (birthday.year === null || birthday.year <= now.getUTCFullYear());
+}
+
+// What the app sees of a friend: everything but the date added, plus the status line for today.
+function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
+  const { id, name, rhythmDays, birthday, pips, lastCaughtUpOn, breakStartedOn, breakUntil } = friend;
+  const onBreak =
+    breakStartedOn !== null && onBreakOn(friend, today.date) ? { since: breakStartedOn, until: breakUntil } : null;
+  return { id, name, rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status: standingOf(friend, today).status };
+}
+
+// Your friends (spec F2, specs/003-friends "The API"). Someone else's friend id is 404, never 403. Every route needs
+// your account (PUT /v1/me), for your time zone: without it, 404.
+export function friendsRoutes(friends: FriendStore, users: UserStore, now: () => Date) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.get(
+      "/v1/friends",
+      {
+        schema: {
+          operationId: "listFriends",
+          summary: "Your friends, in \"Who needs you\" order",
+          description:
+            "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest " +
+            "first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, " +
+            "shown folded. Ties go by name.",
+          security: [{ bearerAuth: [] }],
+          response: { 200: FriendList, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const today = todayIn(account.timeZone, now());
+        const standings = (await friends.list(request.userId, account.timeZone)).map((friend) => ({
+          friend,
+          standing: standingOf(friend, today),
+        }));
+        return {
+          groups: groups.map((group) => ({
+            group,
+            friends: standings
+              .filter(({ standing }) => standing.group === group)
+              .sort((a, b) => a.standing.rank - b.standing.rank || a.friend.name.localeCompare(b.friend.name))
+              .map(({ friend }) => present(friend, today)),
+          })),
+        };
+      },
+    );
+
+    routes.post(
+      "/v1/friends",
+      {
+        schema: {
+          operationId: "addFriend",
+          summary: "Add a friend",
+          description:
+            "Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).",
+          security: [{ bearerAuth: [] }],
+          body: AddFriend,
+          response: { 201: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const { name } = request.body;
+        const rhythmDays = request.body.rhythmDays ?? null;
+        const sent = request.body.birthday;
+        const birthday = sent === undefined ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
+        if (birthday !== null && !realBirthday(birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const friend = await friends.add(request.userId, account.timeZone, { name, rhythmDays, birthday });
+        if (friend === null) return reply.code(404).send({ error: "not_found" });
+        return reply.code(201).send(present(friend, todayIn(account.timeZone, now())));
+      },
+    );
+
+    routes.get(
+      "/v1/friends/:id",
+      {
+        schema: {
+          operationId: "getFriend",
+          summary: "One of your friends",
+          description: "404 for an id that isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 200: FriendShape, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const friend = await friends.find(request.userId, account.timeZone, request.params.id);
+        if (friend === null) return reply.code(404).send({ error: "not_found" });
+        return present(friend, todayIn(account.timeZone, now()));
+      },
+    );
+
+    routes.patch(
+      "/v1/friends/:id",
+      {
+        schema: {
+          operationId: "changeFriend",
+          summary: "Change a friend's name, rhythm or birthday",
+          description:
+            "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm " +
+            "change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that " +
+            "isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          body: ChangeFriend,
+          response: { 200: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const { name, rhythm, birthday: sent, removeBirthday } = request.body;
+        // Setting and removing the birthday at once can't both happen.
+        if (sent !== undefined && removeBirthday === true) return reply.code(400).send({ error: "bad_request" });
+        const changes: FriendChanges = {};
+        if (name !== undefined) changes.name = name;
+        if (rhythm !== undefined) changes.rhythmDays = rhythm.days ?? null;
+        if (removeBirthday === true) changes.birthday = null;
+        if (sent !== undefined) {
+          changes.birthday = { month: sent.month, day: sent.day, year: sent.year ?? null };
+          if (!realBirthday(changes.birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
+        }
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const today = todayIn(account.timeZone, now());
+        const friend = await friends.change(request.userId, account.timeZone, today.date, request.params.id, changes);
+        if (friend === null) return reply.code(404).send({ error: "not_found" });
+        return present(friend, todayIn(account.timeZone, now()));
+      },
+    );
+
+    // Taking a break (specs/003-friends, "Taking a break from a friend"): its own resource, so PATCH stays the friend's
+    // own fields. Both answer the friend.
+    const breakChange = async (
+      userId: string,
+      id: string,
+      onBreak: { until: string | null } | null,
+    ): Promise<{ status: 200; friend: z.infer<typeof FriendShape> } | { status: 400 | 404 }> => {
+      const account = await users.find(userId);
+      if (account === null) return { status: 404 };
+      const today = todayIn(account.timeZone, now());
+      if (onBreak !== null && onBreak.until !== null && onBreak.until <= today.date) return { status: 400 };
+      const friend = await friends.change(userId, account.timeZone, today.date, id, { onBreak });
+      return friend === null ? { status: 404 } : { status: 200, friend: present(friend, today) };
+    };
+
+    routes.put(
+      "/v1/friends/:id/break",
+      {
+        schema: {
+          operationId: "takeBreak",
+          summary: "Take a break from a friend",
+          description:
+            "No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until " +
+            "out for \"Until I'm ready\". On a break already: moves its end. Kept in the friend's history. 400 " +
+            "bad_break for an end today or earlier; 404 for an id that isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          body: TakeBreak,
+          response: { 200: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const result = await breakChange(request.userId, request.params.id, { until: request.body.until ?? null });
+        if (result.status === 200) return result.friend;
+        return result.status === 400
+          ? reply.code(400).send({ error: "bad_break" })
+          : reply.code(404).send({ error: "not_found" });
+      },
+    );
+
+    routes.delete(
+      "/v1/friends/:id/break",
+      {
+        schema: {
+          operationId: "endBreak",
+          summary: "End a break today",
+          description:
+            "The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 " +
+            "for an id that isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 200: FriendShape, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const result = await breakChange(request.userId, request.params.id, null);
+        if (result.status === 200) return result.friend;
+        return reply.code(404).send({ error: "not_found" });
+      },
+    );
+
+    routes.delete(
+      "/v1/friends/:id",
+      {
+        schema: {
+          operationId: "deleteFriend",
+          summary: "Delete a friend and your whole history with them",
+          description:
+            "For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const removed = await friends.remove(request.userId, request.params.id);
+        if (!removed) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+  };
+}

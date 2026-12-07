@@ -3,14 +3,98 @@ datasource db {
   provider = "postgresql"
 }
 
+// Every table has created_at and updated_at, both timestamptz(3) with a default of now(); a set_updated_at trigger in
+// the migrations moves updated_at on every real change, because the API writes with plain SQL, not the Prisma client.
+// test/integration/schema-rules.test.ts checks the real database.
+
 // Your account (F1). `user` is reserved in Postgres, so the table is `users`. The id is your Supabase sign-in's id,
 // set by us. Every later table's user_id references it with ON DELETE CASCADE, so deleting this row deletes
 // everything of yours.
 model User {
-  id        String   @id @db.Uuid
+  id            String         @id @db.Uuid
   // A time zone name as Node writes it (e.g. America/Los_Angeles), never an offset like +05:30.
-  timeZone  String   @map("time_zone")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  timeZone      String         @map("time_zone")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  friends       Friend[]
+  pipChanges    PipChange[]
+  friendChanges FriendChange[]
 
   @@map("users")
+}
+
+// A friend you keep up with (F2, specs/003-friends). Yours alone: every query is by your user_id. Checks in the
+// migration hold the limits (name 1 to 60, rhythm 1 to 365 days, pips 1 to 5, a birthday's month and day together).
+model Friend {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  name           String
+  // Empty means rhythm None: never overdue.
+  rhythmDays     Int?           @map("rhythm_days")
+  // Your local date. Empty until the first catch-up (F4).
+  lastCaughtUpOn DateTime?      @map("last_caught_up_on") @db.Date
+  // Current pips; the history is pip_changes.
+  pips           Int            @default(3)
+  birthdayMonth  Int?           @map("birthday_month")
+  birthdayDay    Int?           @map("birthday_day")
+  // Optional, only to say how old they turn.
+  birthdayYear   Int?           @map("birthday_year")
+  // The latest break (specs/003-friends, "Taking a break"), as local dates. breakUntil is the day they're back; empty
+  // with breakStartedOn set is "Until I'm ready". Kept after the break: the rhythm counts again from breakUntil.
+  breakStartedOn DateTime?      @map("break_started_on") @db.Date
+  breakUntil     DateTime?      @map("break_until") @db.Date
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pipChanges     PipChange[]
+  changes        FriendChange[]
+
+  @@index([userId])
+  @@map("friends")
+}
+
+// Append-only pips history, owned by the rules engine (F7); F2 writes only "new_friend". Never edited; rows go only
+// with their friend or account.
+model PipChange {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  friendId  String   @map("friend_id") @db.Uuid
+  // Empty for a new friend.
+  fromPips  Int?     @map("from_pips")
+  toPips    Int      @map("to_pips")
+  reason    String
+  // When it counted (a pip change settled in a later check-in counts on the day things happened).
+  at        DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Every table has both timestamps, history tables included (one rule, no exceptions).
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  friend    Friend   @relation(fields: [friendId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([friendId, at])
+  @@map("pip_changes")
+}
+
+// Append-only history of what you changed by hand (rhythm now; tags later), so an edit never erases the story.
+// Never edited; rows go only with their friend or account.
+model FriendChange {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  friendId  String   @map("friend_id") @db.Uuid
+  kind      String
+  // Text, so one column holds any kind; empty means None (a rhythm of None).
+  fromValue String?  @map("from_value")
+  toValue   String?  @map("to_value")
+  // When it counted; created_at is when the row was written.
+  at        DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Every table has both timestamps, history tables included (one rule, no exceptions).
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  friend    Friend   @relation(fields: [friendId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([friendId, at])
+  @@map("friend_changes")
 }
