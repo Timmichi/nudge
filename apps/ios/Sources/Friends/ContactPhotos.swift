@@ -120,11 +120,18 @@ struct PickedContact: Equatable {
         guard shown == nil, let top = UIApplication.topViewController else { return nil }
         let picker = ContactPicker()
         shown = picker
+        let controller = CNContactPickerViewController()
         let picked = await withCheckedContinuation { continuation in
             picker.continuation = continuation
-            let controller = CNContactPickerViewController()
             controller.delegate = picker
             top.present(controller, animated: true)
+        }
+        // iOS closes the picker only after handing the contact over. Wait for that (a second at most), so a screen
+        // opened next, such as the contact card, isn't dropped for showing over a closing one.
+        var waited = 0
+        while controller.presentingViewController != nil && waited < 40 {
+            try? await Task.sleep(for: .milliseconds(25))
+            waited += 1
         }
         shown = nil
         return picked

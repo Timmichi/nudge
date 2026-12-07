@@ -12,6 +12,9 @@ struct AddFriendSheet: View {
     @State private var middleName = ""
     /// Set when a contact with a middle name is picked, so the box stays while it's being cleared.
     @State private var showsMiddle = false
+    /// A picked contact is being read: Next waits, so the name and the link always belong to the same person.
+    @State private var choosing = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var lastName: String
     @State private var picked: PickedContact?
     /// Whether Nudge can read the picked contact again later; if not, their photo won't show after today.
@@ -83,7 +86,7 @@ struct AddFriendSheet: View {
                 .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
             }
         } footer: {
-            NudgeButton("Next", action: next).disabled(!namesFit)
+            NudgeButton("Next", action: next).disabled(!namesFit || choosing)
             if picked == nil {
                 NudgeButton("Cancel", kind: .quiet, action: close)
             } else {
@@ -91,6 +94,16 @@ struct AddFriendSheet: View {
             }
         }
         .onAppear { nameFocused = firstName.isEmpty && picked == nil }
+        // Back from Settings, where Contacts may have been allowed: check the picked contact again.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let id = picked?.id else { return }
+            Task {
+                let readable = await Task.detached { ContactAccess.canRead(id) }.value
+                guard picked?.id == id else { return }
+                pickedReadable = readable
+                await photos.load([id])
+            }
+        }
     }
 
     /// The picked contact: their face and full name, then the photo suggestion when there's no photo.
@@ -109,9 +122,7 @@ struct AddFriendSheet: View {
             }
         }
         if !pickedReadable {
-            Text("Nudge can't see this contact, so the photo won't show later. Allow Contacts for Nudge in Settings.")
-                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
-            NudgeButton("Open Settings", kind: .quiet) { ContactAccess.openSettings() }
+            UnreadableContactNote()
         } else if photo == nil {
             PhotoSuggestion(
                 firstName: first.isEmpty ? picked.firstName : first,
@@ -132,8 +143,11 @@ struct AddFriendSheet: View {
         guard let contact = await ContactPicker.pick() else { return }
         // The keyboard goes away so the picked contact and the photo suggestion are in view.
         nameFocused = false
+        choosing = true
+        let readable = await Task.detached { ContactAccess.canRead(contact.id) }.value
         picked = contact
-        pickedReadable = await Task.detached { ContactAccess.canRead(contact.id) }.value
+        pickedReadable = readable
+        choosing = false
         firstName = contact.firstName
         middleName = contact.middleName
         showsMiddle = !contact.middleName.isEmpty
@@ -194,6 +208,15 @@ struct AddFriendSheet: View {
     private func next() {
         guard namesFit else { return }
         askingCloseness = true
+    }
+}
+
+/// Under a contact Nudge can't read again (Contacts not allowed, or not shared with Nudge): its photo won't show later.
+struct UnreadableContactNote: View {
+    var body: some View {
+        Text("Nudge can't see this contact, so the photo won't show later. Allow Contacts for Nudge in Settings.")
+            .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+        NudgeButton("Open Settings", kind: .quiet) { ContactAccess.openSettings() }
     }
 }
 
