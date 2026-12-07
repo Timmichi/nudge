@@ -22,7 +22,8 @@ async function userWithFriend(): Promise<{ userId: string; friendId: string }> {
 // friendId null: a promise to yourself (decision B).
 async function bubbleFor(userId: string, friendId: string | null): Promise<string> {
   const bubble = await pool.query<{ id: string }>(
-    "insert into bubbles (kind, text, counts_as, day) values ('promise', 'Basketball', 'meet_up', '2026-12-08') returning id",
+    `insert into bubbles (kind, text, counts_as, day, first_day, promised_counts_as)
+     values ('promise', 'Basketball', 'meet_up', '2026-12-08', '2026-12-08', 'meet_up') returning id`,
   );
   const bubbleId = bubble.rows[0]?.id ?? "";
   await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [
@@ -95,7 +96,11 @@ describe("the bubble tables", () => {
     ["an unknown counts-as", "'promise', null, 'Hi', 'hug', '2026-12-08'", /bubbles_counts_as/],
   ])("refuse %s", async (_case, values, constraint) => {
     await expect(
-      pool.query(`insert into bubbles (kind, nudge_type, text, counts_as, day) values (${values})`),
+      pool.query(
+        `insert into bubbles (kind, nudge_type, text, counts_as, day, first_day, promised_counts_as)
+         select k, n, t, c, d::date, case when k = 'promise' then d::date end, case when k = 'promise' then 'text' end
+         from (values (${values})) v(k, n, t, c, d)`,
+      ),
     ).rejects.toThrow(constraint);
   });
 
@@ -106,7 +111,8 @@ describe("the bubble tables", () => {
   ])("refuse a person's answer: %s", async (_case, values) => {
     const { userId, friendId } = await userWithFriend();
     const bubble = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, text, counts_as, day) values ('promise', 'Hi', 'text', '2026-12-08') returning id",
+      `insert into bubbles (kind, text, counts_as, day, first_day, promised_counts_as)
+       values ('promise', 'Hi', 'text', '2026-12-08', '2026-12-08', 'text') returning id`,
     );
     await expect(
       pool.query(
