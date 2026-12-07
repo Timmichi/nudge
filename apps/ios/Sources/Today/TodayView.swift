@@ -79,7 +79,7 @@ struct TodayView: View {
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                         person: .init(name: "Sam")),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 20, person: nil),
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 5, person: nil),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
                         stars: 5, person: .init(name: "Mom")),

@@ -134,7 +134,7 @@ extension ComponentsGallery {
             Bubble(
                 id: "b", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday", stars: 5,
                 person: .init(name: "Mom")),
-            Bubble(id: "y", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 20, person: nil),
+            Bubble(id: "y", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil),
         ]
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: NudgeSpace.l)], spacing: NudgeSpace.l) {
             ForEach(sample) { bubble in BubbleView(bubble) }

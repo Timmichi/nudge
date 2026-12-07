@@ -260,7 +260,7 @@ public enum SampleFace {
                     stars: 5, person: .init(name: "Priya", photo: SampleFace.named("priya"))))
             BubbleView(
                 Bubble(
-                    id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 20, person: nil))
+                    id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil))
         }
         BubbleView(
             Bubble(
