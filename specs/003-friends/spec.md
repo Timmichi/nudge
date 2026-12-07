@@ -98,7 +98,8 @@ Decided 2026-12-06 (see `docs/history.md`).
 - **Same first name:** when two of your friends share a first name, `shortName` adds the first letter of the last name
   ("Sam K."). With no last name to tell them apart it stays "Sam". Every other friend's `shortName` is the first name.
   The server works it out on every read (nothing is stored), so adding a second Sam changes the first Sam's short
-  name too, and every screen and every bubble's words say the same thing.
+  name too, and every screen says the same thing. A bubble's person chip shows the current short name; words already
+  saved on a bubble keep what they said, as any saved words do.
 - **Initials:** first letters of the first and last names ("SK"), or of the first name alone.
 - **Add from Contacts:** fills in the names, the birthday and the link to the contact. The name can still be typed.
 - **The photo lives on the phone:** Nudge asks for Contacts access once (full or "only these contacts"), keeps each
@@ -180,6 +181,8 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
 ## Later
 - Two friends with the same first name and last initial (Sam Kim, Sam Khan) both show "Sam K."; show more of the
   last name if that ever happens to a tester.
+- A friend typed in by hand who isn't in Contacts at all: Add a photo finds nothing to link. Offer "New contact"
+  (filled in with their name) if a tester runs into it.
 - A second phone: a contact link is the identifier on the phone that made it, so another phone would show initials.
 - Contact handle; "Goes by" (a nickname shown instead of the first name); the photo-or-initials switch on a
   friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4); the
