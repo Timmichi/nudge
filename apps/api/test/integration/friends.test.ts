@@ -196,7 +196,7 @@ describe("the short name", () => {
   const shortNames = async (authorization: string, ids: string[]): Promise<string[]> =>
     Promise.all(ids.map(async (id) => (await get(authorization, id)).json<Named>().shortName));
 
-  // Break: comparing first names as typed, so "sam " and "Sam" don't count as the same name.
+  // Break: comparing first names letter case and all, so "sam" and "Sam" don't count as the same name.
   it("adds the last name's first letter, in capitals, when two friends share a first name in any case", async () => {
     const a = await signedUp();
     const kim = (await add(a.authorization, { firstName: "Sam", lastName: "Kim" })).json<Named>();
