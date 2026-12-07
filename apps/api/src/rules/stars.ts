@@ -13,4 +13,8 @@ const starsByKind: Record<CountsAs, number> = {
   meet_up: 40,
 };
 
-export const starsFor = (countsAs: CountsAs): number => starsByKind[countsAs];
+// A promise to yourself is a flat 5, whatever it counts as (Q39); its 15-a-day cap and Kept your word come with F7.
+export const STARS_FOR_YOURSELF = 5;
+
+export const starsFor = (countsAs: CountsAs, forYourself = false): number =>
+  forYourself ? STARS_FOR_YOURSELF : starsByKind[countsAs];

@@ -69,7 +69,7 @@ function present(bubble: PersonBubble, now: Now): z.infer<typeof BubbleShape> {
     text,
     details,
     countsAs,
-    stars: starsFor(countsAs),
+    stars: starsFor(countsAs, bubble.friend === null),
     day,
     time,
     state,
