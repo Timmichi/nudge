@@ -65,6 +65,7 @@ describe("the promise tables", () => {
     await expect(member(bubbleId, userId, null)).rejects.toThrow(/bubble_members_bubble_id_user_id_friend_id_key/);
   });
 
+  // Break: a check missing or too loose (a place allowed on any kind, a promise saved without its first day).
   it.each([
     ["a promise with no first day", "'promise', 'meet_up', null, 'meet_up', null", /bubbles_promise_fields/],
     ["a promise with no promised kind", "'promise', 'meet_up', '2026-12-08', null, null", /bubbles_promise_fields/],
@@ -82,6 +83,7 @@ describe("the promise tables", () => {
     ).rejects.toThrow(constraint);
   });
 
+  // Break: the place check refusing Meet up, or the kind check left without caught_up ("We caught up").
   it("keep a place on Meet up, and a caught_up bubble", async () => {
     await expect(
       pool.query(
@@ -94,6 +96,7 @@ describe("the promise tables", () => {
     ).resolves.toBeDefined();
   });
 
+  // Break: shared promises let in before v1.1, or the makes-up-for check dropped.
   it("refuse a visibility other than private, and a promise making up for itself", async () => {
     const bubbleId = await promise();
     await expect(pool.query("update bubbles set visibility = 'shared' where id = $1", [bubbleId])).rejects.toThrow(

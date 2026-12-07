@@ -1,7 +1,9 @@
 -- F4: promises (specs/005-promises, "The tables"). New bubble columns, one row of yours per friend on a promise, the
 -- cancelled state, and bubble_changes (moves, call-offs and dones, for Undo and a promise's history).
--- Prisma 7 runs these statements one by one, not in one transaction. Every check is added NOT VALID and then
--- validated, and every index is built CONCURRENTLY, so the tables are never locked against writes for long.
+-- Prisma 7 runs these statements one by one, not in one transaction: a statement that fails leaves the ones before it
+-- applied (tried locally). So nothing here can fail on rows the release before writes meanwhile (see the backfill). Every
+-- check is added NOT VALID and then validated, and every index is built CONCURRENTLY, so the tables are never locked
+-- against writes for long.
 
 -- AlterTable: all nullable or with a constant default, so existing rows need nothing yet.
 -- Only for Help and Meet up (bubbles_place, below).
@@ -20,6 +22,16 @@ ALTER TABLE "bubbles" ADD COLUMN "visibility" TEXT NOT NULL DEFAULT 'private';
 ALTER TABLE "bubbles" ADD COLUMN "deleted_at" TIMESTAMPTZ(3);
 -- Your local date this friend was promised (the bubble became a promise, or they were added).
 ALTER TABLE "bubble_members" ADD COLUMN "promised_on" DATE;
+
+-- A promise, and only a promise, has a first day and a promised kind. Added before the backfill below: NOT VALID still
+-- checks every new row, so a promise the release before writes meanwhile (a staging sample) is refused rather than
+-- slipping in unfilled and failing the VALIDATE further down, which would leave this migration half applied.
+ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_promise_fields" CHECK (
+    ("kind" = 'promise') = ("first_day" IS NOT NULL)
+    AND ("kind" = 'promise') = ("promised_counts_as" IS NOT NULL)
+    AND ("promised_counts_as" IS NULL
+        OR "promised_counts_as" IN ('text', 'call', 'think_of_them', 'play', 'give', 'help', 'meet_up'))
+) NOT VALID;
 
 -- Promises already there (staging's samples) get what they'd have had: their day as the first day, their kind as the
 -- promised kind, and the local date they were made (never after their day) as the day they were promised.
@@ -42,13 +54,7 @@ ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_place" CHECK (
 ) NOT VALID;
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_place";
 
--- A promise, and only a promise, has a first day and a promised kind.
-ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_promise_fields" CHECK (
-    ("kind" = 'promise') = ("first_day" IS NOT NULL)
-    AND ("kind" = 'promise') = ("promised_counts_as" IS NOT NULL)
-    AND ("promised_counts_as" IS NULL
-        OR "promised_counts_as" IN ('text', 'call', 'think_of_them', 'play', 'give', 'help', 'meet_up'))
-) NOT VALID;
+-- Every promise has been filled in by now (above).
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_promise_fields";
 
 ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_visibility" CHECK ("visibility" = 'private') NOT VALID;
