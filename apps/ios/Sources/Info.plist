@@ -29,6 +29,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSContactsUsageDescription</key>
+	<string>Nudge fills in a friend's name and birthday from Contacts and shows their contact photo. Photos stay on your phone.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Nudge Staging connects to the Nudge server running on your Mac.</string>
 	<key>NudgeAPIBaseURL</key>

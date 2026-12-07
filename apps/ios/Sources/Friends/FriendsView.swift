@@ -10,6 +10,7 @@ struct FriendsView: View {
     }
 
     let store: FriendsStore
+    let photos: ContactPhotos
     @Binding var tab: TabBar.Tab
     var onSettings: () -> Void = {}
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
@@ -53,13 +54,20 @@ struct FriendsView: View {
         // The keyboard covers the action bar and tabs rather than pushing them up over the list.
         .ignoresSafeArea(.keyboard)
         .task { await store.load() }
+        // Photos are read from Contacts whenever the list changes, so a new photo there shows up here.
+        .task(id: contactIds) { await photos.load(contactIds) }
         // Groups and status lines are worked out for a day ("Rhythm due today"), so read them again when the day
         // changes and when Nudge comes back to the front (from CodeRabbit).
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in Task { await store.load() }
         }
         .onChange(of: scenePhase) { old, new in
-            if old != .active && new == .active { Task { await store.load() } }
+            if old != .active && new == .active {
+                Task {
+                    await store.load()
+                    await photos.load(contactIds)
+                }
+            }
         }
         .nudgeSheet(isPresented: sheetShown, detents: sheetDetents) {
             if let sheet { sheetView(sheet) }
@@ -83,7 +91,7 @@ struct FriendsView: View {
         let close = { sheet = nil }
         switch shown {
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
-        case .edit(let friend): EditFriendSheet(friend: friend, store: store, close: close)
+        case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
         case .takeBreak(let friend):
             BreakSheet(friend: friend, store: store, taken: { breakShown = false }, close: close)
@@ -187,8 +195,8 @@ struct FriendsView: View {
     private func rows(_ friends: [FriendItem], urgent: Bool) -> some View {
         ForEach(friends) { friend in
             FriendRow(
-                name: friend.name, fullName: friend.initialsName, status: friend.status, urgent: urgent,
-                pips: friend.pips
+                name: friend.name, fullName: friend.initialsName, photo: photos.photo(for: friend.contactId),
+                status: friend.status, urgent: urgent, pips: friend.pips
             ) {
                 sheet = .edit(friend)
             }
@@ -244,6 +252,8 @@ struct FriendsView: View {
         }
         .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl * 2).padding(.horizontal, NudgeSpace.l)
     }
+
+    private var contactIds: [String] { store.all.compactMap(\.contactId) }
 
     private static func byName(_ a: FriendItem, _ b: FriendItem) -> Bool {
         a.name.localizedStandardCompare(b.name) == .orderedAscending

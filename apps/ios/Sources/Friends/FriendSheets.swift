@@ -88,23 +88,29 @@ struct RhythmSheet: View {
     }
 }
 
-/// Editing a friend: their name parts and birthday (specs/003-friends, "Names and contact photo").
+/// Editing a friend: their name parts and birthday. Without a photo it suggests adding one (board "Exploring · adding a
+/// friend: names and contact photo"; the friend's page comes later, so the suggestion lives here for now). A friend
+/// typed in by hand is first linked to their contact.
 struct EditFriendSheet: View {
     let friend: FriendItem
     let store: FriendsStore
+    let photos: ContactPhotos
     let close: () -> Void
     @State private var firstName: String
     @State private var middleName: String
     @State private var lastName: String
+    @State private var contactId: String?
     @State private var birthday: FriendItem.Birthday?
 
-    init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
+    init(friend: FriendItem, store: FriendsStore, photos: ContactPhotos, close: @escaping () -> Void) {
         self.friend = friend
         self.store = store
+        self.photos = photos
         self.close = close
         _firstName = State(initialValue: friend.firstName)
         _middleName = State(initialValue: friend.middleName ?? "")
         _lastName = State(initialValue: friend.lastName ?? "")
+        _contactId = State(initialValue: friend.contactId)
         _birthday = State(initialValue: friend.birthday)
     }
 
@@ -116,10 +122,33 @@ struct EditFriendSheet: View {
             enabled: !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 }, save: save,
             close: close
         ) {
+            if photos.photo(for: contactId) == nil {
+                PhotoSuggestion(firstName: first.isEmpty ? friend.firstName : first, name: "\(first) \(lastName)") {
+                    Task { await addPhoto() }
+                }
+            }
             NudgeField("First name") { TextField("First name", text: $firstName).textContentType(.givenName) }
             NudgeField("Middle name") { TextField("Optional", text: $middleName).textContentType(.middleName) }
             NudgeField("Last name") { TextField("Optional", text: $lastName).textContentType(.familyName) }
             BirthdayField(birthday: $birthday)
+        }
+    }
+
+    /// Opens their contact card to add a photo. A friend not linked yet is first found in Contacts; if that contact
+    /// already has a photo, linking it is enough.
+    private func addPhoto() async {
+        if let contactId {
+            await ContactCard.open(contactId)
+            await photos.load([contactId])
+            return
+        }
+        await ContactAccess.askIfNeeded()
+        guard let picked = await ContactPicker.pick() else { return }
+        contactId = picked.id
+        await photos.load([picked.id])
+        if photos.photo(for: picked.id) == nil && picked.photo == nil {
+            await ContactCard.open(picked.id)
+            await photos.load([picked.id])
         }
     }
 
@@ -131,10 +160,11 @@ struct EditFriendSheet: View {
         if middle != (friend.middleName ?? "") { change.middleName = middle }
         let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
         if last != (friend.lastName ?? "") { change.lastName = last }
+        if contactId != friend.contactId { change.contactId = .some(contactId) }
         if birthday != friend.birthday { change.birthday = .some(birthday) }
         let nothing =
             change.firstName == nil && change.middleName == nil && change.lastName == nil
-            && change.birthday == nil
+            && change.contactId == nil && change.birthday == nil
         if nothing { return true }
         return await store.change(friend.id, change)
     }

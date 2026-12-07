@@ -82,6 +82,9 @@ targets:
         # Nudge uses only the encryption built into iOS (https), so it's exempt from export documentation; App Store
         # Connect then stops asking on every build. Answered "None of the algorithms mentioned above" (2026-12-03).
         ITSAppUsesNonExemptEncryption: false
+        # Asked the first time you add a friend from Contacts. Photos are read on the phone and never uploaded
+        # (specs/003-friends, "Names and contact photo").
+        NSContactsUsageDescription: Nudge fills in a friend's name and birthday from Contacts and shows their contact photo. Photos stay on your phone.
         NudgeAPIBaseURL: $(API_BASE_URL)
         NudgeSupabaseURL: $(SUPABASE_URL)
         NudgeSupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)

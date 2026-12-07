@@ -1,14 +1,19 @@
 import NudgeUI
 import SwiftUI
 
-/// Adding a friend (spec F2, flow 1; board "Exploring · adding a friend: names and contact photo"): their first and
-/// last name, then "How close are you?", which fills in a rhythm you can change, then an
+/// Adding a friend (spec F2, flow 1; board "Exploring · adding a friend: names and contact photo"): from Contacts or
+/// by typing a first and last name, then "How close are you?", which fills in a rhythm you can change, then an
 /// optional birthday. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends).
 struct AddFriendSheet: View {
+    let photos: ContactPhotos
     let add: (FriendsStore.NewFriend) async -> Bool
     let close: () -> Void
     @State private var firstName: String
+    @State private var middleName = ""
     @State private var lastName: String
+    @State private var picked: PickedContact?
+    /// Whether Nudge can read the picked contact again later; if not, their photo won't show after today.
+    @State private var pickedReadable = true
     @State private var askingCloseness = false
     @State private var closeness: Int?
     @State private var rhythmDays: Int?
@@ -20,18 +25,21 @@ struct AddFriendSheet: View {
 
     /// - Parameter name: what was typed in search; "Noah Lee" starts as first name Noah, last name Lee.
     init(
-        name: String, add: @escaping (FriendsStore.NewFriend) async -> Bool,
+        name: String, photos: ContactPhotos, add: @escaping (FriendsStore.NewFriend) async -> Bool,
         close: @escaping () -> Void
     ) {
         let words = name.split(separator: " ", maxSplits: 1).map(String.init)
         _firstName = State(initialValue: words.first ?? "")
         _lastName = State(initialValue: words.count > 1 ? words[1] : "")
+        self.photos = photos
         self.add = add
         self.close = close
     }
 
     private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var namesFit: Bool { !first.isEmpty && [firstName, lastName].allSatisfy { $0.count <= 60 } }
+    private var namesFit: Bool { !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 } }
+    /// The contact's photo as it is now: read again after "Add a photo".
+    private var photo: Image? { photos.photo(for: picked?.id) ?? picked?.photo }
 
     var body: some View {
         Group {
@@ -41,26 +49,94 @@ struct AddFriendSheet: View {
     }
 
     private var nameStep: some View {
-        NudgeSheet(eyebrow: "Add a friend") {
-            Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet(eyebrow: picked == nil ? "Add a friend" : "From Contacts") {
+            if let picked {
+                pickedHeader(picked)
+            } else {
+                Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                ChoiceCard("Add from Contacts", subtitle: "Fills in their name, birthday and photo", selected: false) {
+                    Task { await pickContact() }
+                }
+                Text("or type their name").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .frame(maxWidth: .infinity)
+            }
             HStack(spacing: NudgeSpace.s) {
                 NudgeField("First name") {
                     TextField("First name", text: $firstName).textContentType(.givenName).submitLabel(.next)
                         .focused($nameFocused).onSubmit(next)
+                }
+                if picked != nil && !middleName.isEmpty {
+                    NudgeField("Middle") { TextField("Middle", text: $middleName).textContentType(.middleName) }
                 }
                 NudgeField("Last name") {
                     TextField("Optional", text: $lastName).textContentType(.familyName).onSubmit(next)
                 }
             }
             if !first.isEmpty {
-                Text("Shows as \(first) in Nudge. Add the rest any time.")
-                    .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                Text(
+                    picked == nil
+                        ? "Shows as \(first) in Nudge. Add the rest any time."
+                        : "Shows as \(first) in Nudge. The photo stays up to date from Contacts."
+                )
+                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
             }
         } footer: {
             NudgeButton("Next", action: next).disabled(!namesFit)
-            NudgeButton("Cancel", kind: .quiet, action: close)
+            if picked == nil {
+                NudgeButton("Cancel", kind: .quiet, action: close)
+            } else {
+                NudgeButton("Pick someone else", kind: .quiet) { Task { await pickContact() } }
+            }
         }
-        .onAppear { nameFocused = firstName.isEmpty }
+        .onAppear { nameFocused = firstName.isEmpty && picked == nil }
+    }
+
+    /// The picked contact: their face and full name, then the photo suggestion when there's no photo.
+    @ViewBuilder private func pickedHeader(_ picked: PickedContact) -> some View {
+        HStack(spacing: NudgeSpace.m) {
+            FriendFace(name: "\(picked.firstName) \(picked.lastName)", photo: photo, size: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(
+                    [picked.firstName, picked.middleName, picked.lastName].filter { !$0.isEmpty }.joined(separator: " ")
+                )
+                .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                Text(
+                    birthday.map { "Birthday \(BirthdayField.words($0)) · from Contacts" } ?? "No birthday in Contacts"
+                )
+                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            }
+        }
+        if !pickedReadable {
+            Text("Nudge can't see this contact, so the photo won't show later. Allow Contacts for Nudge in Settings.")
+                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            NudgeButton("Open Settings", kind: .quiet) { ContactAccess.openSettings() }
+        } else if photo == nil {
+            PhotoSuggestion(
+                firstName: first.isEmpty ? picked.firstName : first,
+                name: "\(picked.firstName) \(picked.lastName)"
+            ) {
+                Task {
+                    await ContactCard.open(picked.id)
+                    await photos.load([picked.id])
+                }
+            }
+        }
+    }
+
+    /// Asks for Contacts once (so photos can be read later), then shows iOS's contact picker and fills in what it
+    /// hands over. Cancelling keeps what was there.
+    private func pickContact() async {
+        await ContactAccess.askIfNeeded()
+        guard let contact = await ContactPicker.pick() else { return }
+        // The keyboard goes away so the picked contact and the photo suggestion are in view.
+        nameFocused = false
+        picked = contact
+        pickedReadable = ContactAccess.canRead(contact.id)
+        firstName = contact.firstName
+        middleName = contact.middleName
+        lastName = contact.lastName
+        birthday = contact.birthday
+        await photos.load([contact.id])
     }
 
     private var closenessStep: some View {
@@ -101,7 +177,8 @@ struct AddFriendSheet: View {
                 failed = false
                 Task {
                     let friend = FriendsStore.NewFriend(
-                        firstName: first, lastName: lastName, rhythmDays: rhythmDays, birthday: birthday)
+                        firstName: first, middleName: middleName, lastName: lastName, contactId: picked?.id,
+                        rhythmDays: rhythmDays, birthday: birthday)
                     if await add(friend) { close() } else { failed = true }
                     isAdding = false
                 }
@@ -169,6 +246,12 @@ struct BirthdayField: View {
                     .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
             }
         }
+    }
+
+    /// "Mar 14" or "Mar 14, 1998", for the line under a picked contact.
+    static func words(_ birthday: FriendItem.Birthday) -> String {
+        let month = String(months[birthday.month - 1].prefix(3))
+        return birthday.year.map { "\(month) \(birthday.day), \($0)" } ?? "\(month) \(birthday.day)"
     }
 
     /// Month names from the Gregorian calendar, which is what the server's months are, in the phone's language: a
