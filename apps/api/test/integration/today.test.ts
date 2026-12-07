@@ -72,6 +72,8 @@ async function bubble(userId: string, friendId: string, b: NewBubble): Promise<s
 interface Shown {
   text: string;
   state: string;
+  keptYourWord: boolean;
+  bonusStars: number;
   friends: { id: string; shortName: string; contactId?: string; state: string; doneOn: string | null }[];
   label: string;
   line: string | null;
@@ -275,6 +277,34 @@ describe("GET /v1/today", () => {
       { id: priya, name: "Priya", contactId: "priya-contact", count: 2 },
     ]);
     expect([day?.done, day?.total]).toEqual([1, 3]);
+  });
+
+  // specs/005-promises, "A promise reads". Break: the bonus offered on a moved promise, on one made on its day, or on a
+  // settled answer (Priya's broken part of a promise Sam's part kept), or the promise's own fields not read.
+  it("says whether keeping each promise would still earn Kept your word", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const priya = await friend(a.authorization, "Priya");
+    const ahead = await bubble(a.id, sam, { kind: "promise", text: "Basketball", countsAs: "meet_up", day: "2026-12-08", at: 1 });
+    const moved = await bubble(a.id, sam, { kind: "promise", text: "Coffee", day: "2026-12-08", at: 2 });
+    await bubble(a.id, sam, { kind: "promise", text: "Lunch", day: "2026-12-08", at: 3 });
+    const kept = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, state) values ($1, $2, $3, 'missed')", [kept, a.id, priya]);
+    // Promised two days ahead, except Lunch (promised today, its day); Coffee was moved and moved back.
+    await pool.query("update bubble_members set promised_on = '2026-12-06' where bubble_id = any($1)", [[ahead, moved, kept]]);
+    await pool.query("update bubble_members set promised_on = '2026-12-08' where promised_on is null and user_id = $1", [a.id]);
+    await pool.query("update bubbles set moved_at = now() where id = $1", [moved]);
+    await pool.query("update bubbles set place = 'The park' where id = $1", [ahead]);
+
+    const day = (await today(a.authorization)).days[0];
+    expect(day?.bubbles.map((b) => [b.text, b.keptYourWord, b.bonusStars])).toEqual([
+      ["Basketball", true, 40],
+      ["Coffee", false, 5],
+      ["Lunch", false, 5],
+      ["Dinner", false, 5],
+    ]);
+    expect(day?.bubbles[0]).toMatchObject({ place: "The park", firstDay: "2026-12-08", makesUpForBubbleId: null });
   });
 
   // Spec F1: account B can't read account A's data.
