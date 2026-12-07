@@ -44,7 +44,8 @@ struct AddFriendSheet: View {
     private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var namesFit: Bool { !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 } }
     /// The contact's photo as it is now: read again after "Add a photo".
-    private var photo: Image? { photos.photo(for: picked?.id) ?? picked?.photo }
+    /// Read from Contacts when Nudge can (so a photo removed there is gone here too); otherwise the one handed over.
+    private var photo: Image? { pickedReadable ? photos.photo(for: picked?.id) : picked?.photo }
 
     var body: some View {
         Group {
@@ -145,6 +146,7 @@ struct AddFriendSheet: View {
         nameFocused = false
         choosing = true
         let readable = await Task.detached { ContactAccess.canRead(contact.id) }.value
+        if readable { await photos.load([contact.id]) }
         picked = contact
         pickedReadable = readable
         choosing = false
@@ -153,7 +155,6 @@ struct AddFriendSheet: View {
         showsMiddle = !contact.middleName.isEmpty
         lastName = contact.lastName
         birthday = contact.birthday
-        await photos.load([contact.id])
     }
 
     private var closenessStep: some View {
