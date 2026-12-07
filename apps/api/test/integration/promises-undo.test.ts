@@ -54,6 +54,16 @@ describe("POST /v1/bubbles/:id/undo", () => {
     expect((await call(a, "POST", `/v1/bubbles/${basketball}/done`)).json()).toMatchObject({ starTotal: 120 });
   });
 
+  // Break: Undo clearing Sam's catch-up though Coffee with Sam, kept the same day, still stands.
+  it("keeps Sam caught up when something else kept with him that day still stands", async () => {
+    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
+    const kept = changeOf(await call(a, "POST", `/v1/bubbles/${basketball}/done`));
+    accounts.clock.now = later(1);
+    await call(a, "POST", `/v1/bubbles/${coffee}/done`);
+    await undo(a, basketball, kept);
+    expect((await call(a, "GET", `/v1/friends/${sam}`)).json()).toMatchObject({ lastCaughtUpOn: "2026-12-10" });
+  });
+
   // Break: a window longer than about 10 s, or undoing a change a later one replaced.
   it("is too late after 10 s, or after a later change", async () => {
     const first = changeOf(await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-13" }));

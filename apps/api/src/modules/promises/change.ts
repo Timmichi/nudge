@@ -31,10 +31,17 @@ export type Changed =
 // Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
 export type Promised = { status: "promised"; bubble: YourBubble } | { status: "not_found" | "not_open" | "past_day" | "bad_place" };
 
-// One of your bubbles, locked until the transaction ends, so two changes at once take turns; null when it isn't yours
-// or is in Recently deleted.
+// One of your bubbles, locked with its friends until the transaction ends, so two changes at once take turns; null
+// when it isn't yours or is in Recently deleted.
 export async function lockYours(db: Db, userId: string, id: string): Promise<YourBubble | null> {
   if (!isBubbleId(id)) return null;
+  // Its friends first, then the bubble: the order deleting a friend takes them in (the friend, then its bubbles), so
+  // a change and a friend's delete at the same moment never wait on each other.
+  await db.query(
+    `select 1 from friends f join bubble_members p on p.friend_id = f.id and p.user_id = f.user_id
+     where p.bubble_id = $2 and p.user_id = $1 for update of f`,
+    [userId, id],
+  );
   await db.query(
     "select 1 from bubbles b join bubble_members p on p.bubble_id = b.id where b.id = $2 and p.user_id = $1 for update of b",
     [userId, id],

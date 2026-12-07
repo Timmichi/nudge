@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { canUndo, type MemberState } from "../../rules/promises.js";
 import { lockYours } from "./change.js";
-import type { YourBubble } from "./read.js";
+import { isBubbleId, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
@@ -21,25 +21,22 @@ interface Before {
   friends?: { id: string; last_caught_up_on: string | null }[];
 }
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function undoStore(pool: pg.Pool): UndoStore {
   return {
     undo(userId, now, id, changeId) {
       return inTransaction(pool, async (db) => {
         const bubble = await lockYours(db, userId, id);
-        if (bubble === null || !uuid.test(changeId)) return { status: "not_found" };
+        if (bubble === null || !isBubbleId(changeId)) return { status: "not_found" };
         const found = await db.query<{
           kind: string;
           old: Before;
-          new: { doneOn?: string };
           created_at: Date;
           undone_at: Date | null;
           later: boolean;
         }>(
-          `select kind, old, new, created_at, undone_at,
+          `select kind, old, created_at, undone_at,
                   exists (select 1 from bubble_changes l where l.bubble_id = c.bubble_id and l.id <> c.id
-                          and l.undone_at is null and l.created_at >= c.created_at) as later
+                          and l.undone_at is null and l.created_at > c.created_at) as later
            from bubble_changes c where c.id = $1 and c.bubble_id = $2 and c.user_id = $3`,
           [changeId, bubble.id, userId],
         );
@@ -58,11 +55,14 @@ export function undoStore(pool: pg.Pool): UndoStore {
             [bubble.id, userId, row.friendId, row.state, row.doneOn],
           );
         }
-        // A friend's last catch-up goes back only if it's still the one this change set (nothing since moved it).
+        // A friend's last catch-up goes back to what it was, unless something else kept with them since is later
+        // (another promise kept with Sam the same day keeps him caught up that day).
         for (const friend of before.friends ?? []) {
           await db.query(
-            "update friends set last_caught_up_on = $3 where user_id = $1 and id = $2 and last_caught_up_on = $4",
-            [userId, friend.id, friend.last_caught_up_on, change.new.doneOn],
+            `update friends set last_caught_up_on = greatest($3::date,
+               (select max(p.done_on) from bubble_members p where p.user_id = $1 and p.friend_id = $2 and p.state = 'done'))
+             where user_id = $1 and id = $2`,
+            [userId, friend.id, friend.last_caught_up_on],
           );
         }
         await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);

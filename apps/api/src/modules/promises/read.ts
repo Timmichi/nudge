@@ -108,7 +108,7 @@ export async function readBubble(db: Db, userId: string, id: string): Promise<Yo
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Bubble ids are UUIDs; anything else can't be one of yours, and Postgres would refuse to compare it.
+// Bubble (and change) ids are UUIDs; anything else can't be one of yours, and Postgres would refuse to compare it.
 export const isBubbleId = (id: string): boolean => uuid.test(id);
 
 // Everything about a bubble an edit or answer can change, as one string: a change row keeps it, so Undo can tell
