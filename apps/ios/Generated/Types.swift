@@ -95,6 +95,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
     func makePromise(_ input: Operations.makePromise.Input) async throws -> Operations.makePromise.Output
+    /// Change a promise: words, details, kind, day, time, place or who's on it
+    ///
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. 409 not_open when it isn't an open promise.
+    ///
+    /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
+    func changePromise(_ input: Operations.changePromise.Input) async throws -> Operations.changePromise.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -280,6 +287,23 @@ extension APIProtocol {
         body: Operations.makePromise.Input.Body
     ) async throws -> Operations.makePromise.Output {
         try await makePromise(Operations.makePromise.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Change a promise: words, details, kind, day, time, place or who's on it
+    ///
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. 409 not_open when it isn't an open promise.
+    ///
+    /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
+    internal func changePromise(
+        path: Operations.changePromise.Input.Path,
+        headers: Operations.changePromise.Input.Headers = .init(),
+        body: Operations.changePromise.Input.Body
+    ) async throws -> Operations.changePromise.Output {
+        try await changePromise(Operations.changePromise.Input(
+            path: path,
             headers: headers,
             body: body
         ))

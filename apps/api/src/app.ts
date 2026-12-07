@@ -15,6 +15,7 @@ import { friendsRoutes } from "./modules/friends/routes.js";
 import type { BubbleStore } from "./modules/today/bubbles.js";
 import { todayRoutes } from "./modules/today/routes.js";
 import { promiseRoutes } from "./modules/promises/routes.js";
+import { changeRoutes } from "./modules/promises/change-routes.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
@@ -89,6 +90,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
+      changeRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
     }),
   );
