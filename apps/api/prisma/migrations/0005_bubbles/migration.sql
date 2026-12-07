@@ -2,7 +2,8 @@
 -- A bubble has no owner column: who can see it is whoever has a row in bubble_members, and each person's answer lives
 -- on their own row. In v1 every bubble has exactly one person, you. Checks hold every limit even if the API forgot.
 
--- Your own friend only: bubble_members points at (friend, you), so a row can never name someone else's friend. That
+-- Your own friend only: bubble_members points at (friend, you), so a row can never name someone else's friend; with
+-- no friend (a promise to yourself) the key isn't checked, as Postgres does for any empty foreign key. That
 -- needs (id, user_id) to be unique on friends. Built without blocking writes, then attached as a constraint.
 CREATE UNIQUE INDEX CONCURRENTLY "friends_id_user_id_key" ON "friends"("id", "user_id");
 
@@ -40,7 +41,8 @@ CREATE TABLE "bubble_members" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "bubble_id" UUID NOT NULL,
     "user_id" UUID NOT NULL,
-    "friend_id" UUID NOT NULL,
+    -- Empty for a promise to yourself (specs/004-today, decision B).
+    "friend_id" UUID,
     "state" TEXT NOT NULL DEFAULT 'open',
     "done_on" DATE,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -131,9 +131,9 @@ model BubbleMember {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   bubbleId  String    @map("bubble_id") @db.Uuid
   userId    String    @map("user_id") @db.Uuid
-  // Which of your friends it's for; (friend, you) must be one of your own friends. Required: promises to yourself
-  // (Q39) are still open.
-  friendId  String    @map("friend_id") @db.Uuid
+  // Which of your friends it's for; (friend, you) must be one of your own friends. Empty for a promise to yourself
+  // (specs/004-today, decision B).
+  friendId  String?   @map("friend_id") @db.Uuid
   // open, done, skipped, missed, friend_cancelled or expired.
   state     String    @default("open")
   // Your local date it was done; set exactly when the state is done.
@@ -142,7 +142,7 @@ model BubbleMember {
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   bubble    Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  friend    Friend    @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  friend    Friend?   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
   @@unique([bubbleId, userId])
   @@index([userId, state])
