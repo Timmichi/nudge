@@ -21,9 +21,8 @@ const Person = z.object({ id: z.string(), name: z.string(), contactId: z.string(
 // A friend in the strip, with how many of that day's bubbles are theirs.
 const Face = Person.extend({ count: z.int() });
 
-// The shared bubble (src/modules/promises/shape.ts), plus F3's single friend: the first on it, or null for a promise
-// to yourself. `friend` goes once the app reads `friends` (specs/005-promises/plan.md, step 8), so the app on phones
-// now keeps working.
+// The shared bubble (src/modules/promises/shape.ts), plus F3's single friend: the first still on it, or null for a
+// promise to yourself. Kept so the app builds unchanged until it reads `friends` (specs/005-promises/plan.md, step 8).
 const TodayBubble = BubbleShape.extend({ friend: Person.nullable() });
 const Day = z.object({
   date: z.string(),
