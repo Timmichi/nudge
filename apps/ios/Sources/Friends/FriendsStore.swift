@@ -34,8 +34,11 @@ struct FriendItem: Identifiable, Equatable {
 
     /// "Priya Anjali Shah": for their page and for search.
     var fullName: String { [firstName, middleName, lastName].compactMap { $0 }.joined(separator: " ") }
-    /// "Priya Shah": the ghost's initials come from the first and last name only (PS, never PA).
-    var initialsName: String { [firstName, lastName].compactMap { $0 }.joined(separator: " ") }
+    /// "Priya Shah": what the ghost's initials are taken from, the first word of the first name and the last name only
+    /// (Priya Anjali Shah is PS, never PA; Mary Jane Shah is MS).
+    var initialsName: String {
+        [firstName.split(separator: " ").first.map(String.init), lastName].compactMap { $0 }.joined(separator: " ")
+    }
 }
 
 /// The Friends list's groups, in the server's "Who needs you" order. Friends on a break are folded at the bottom.

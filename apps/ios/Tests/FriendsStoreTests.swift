@@ -44,6 +44,25 @@ import Testing
         #expect(groups[3].friends.first?.onBreak == FriendItem.Break(until: nil))
     }
 
+    // Break: the ghost's initials taken from the first two words of the whole name, so Mary Jane Shah shows MJ, not MS
+    // (specs/003-friends, "Initials": the first letters of the first and last names).
+    @Test func initialsComeFromTheFirstAndLastName() async {
+        let mary =
+            #"{"id":"f3","firstName":"Mary Jane","lastName":"Shah","shortName":"Mary Jane","rhythmDays":7,"#
+            + #""birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20"}"#
+        let json =
+            #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
+            + #"{"group":"everyone_else","friends":[\#(mary)]},{"group":"taking_a_break","friends":[]}]}"#
+        let friends = store(StubTransport(json: json))
+        await friends.load()
+        guard case .loaded(let groups) = friends.state, let friend = groups[2].friends.first else {
+            Issue.record("expected Mary Jane, got \(friends.state)")
+            return
+        }
+        // The ghost takes the first letter of each of these two words.
+        #expect(friend.initialsName == "Mary Shah")
+    }
+
     // Break: a list that can't be read showing an empty list would look like all your friends were gone.
     @Test func saysSoWhenTheListCantBeRead() async {
         let friends = store(StubTransport(status: .unauthorized, json: #"{"error":"unauthorized"}"#))
