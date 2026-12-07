@@ -8,7 +8,7 @@ Drafted 2026-12-03 for the founder's review.
 erDiagram
     USER ||--o{ FRIEND : "keeps up with"
     BUBBLE ||--|{ BUBBLE_MEMBER : "people in it"
-    USER ||--o{ BUBBLE_MEMBER : "is in"
+    USER |o--o{ BUBBLE_MEMBER : "is in (v1.1: or a friend entry, for someone not on Nudge)"
     FRIEND ||--o{ BUBBLE_MEMBER : "is for"
     FRIEND ||--o{ REGULAR : "is for"
     REGULAR |o--o{ BUBBLE : "makes one promise per date (only for repeating ones)"
