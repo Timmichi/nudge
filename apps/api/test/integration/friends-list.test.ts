@@ -30,16 +30,17 @@ async function signedUp(timeZone: string): Promise<{ authorization: string }> {
 
 async function friendOf(
   authorization: string,
-  name: string,
+  name: string | { firstName: string; lastName: string },
   rhythmDays: number | null,
   lastCaughtUpOn: string | null,
 ): Promise<void> {
+  const names = typeof name === "string" ? { firstName: name } : name;
   const res = await accounts.app.inject({
     method: "POST",
     url: "/v1/friends",
     headers: { authorization },
     // Rhythm None is left out, as the app sends it.
-    payload: rhythmDays === null ? { name } : { name, rhythmDays },
+    payload: rhythmDays === null ? names : { ...names, rhythmDays },
   });
   await pool.query("update friends set last_caught_up_on = $2, created_at = '2026-08-01T12:00:00Z' where id = $1", [
     res.json<{ id: string }>().id,
@@ -49,8 +50,10 @@ async function friendOf(
 
 const list = (authorization: string) =>
   accounts.app.inject({ method: "GET", url: "/v1/friends", headers: { authorization } });
-type Listed = { groups: { group: string; friends: { name: string; status: string }[] }[] };
-const names = (body: Listed) => body.groups.map(({ group, friends }) => [group, friends.map((f) => f.name)]);
+type Listed = {
+  groups: { group: string; friends: { firstName: string; lastName: string | null; shortName: string; status: string }[] }[];
+};
+const names = (body: Listed) => body.groups.map(({ group, friends }) => [group, friends.map((f) => f.firstName)]);
 
 describe("the Friends list", () => {
   it("groups and orders friends by who needs you", async () => {
@@ -77,6 +80,26 @@ describe("the Friends list", () => {
       "Rhythm 9 days overdue",
       "Rhythm 2 days overdue",
       "Rhythm due today",
+    ]);
+  });
+
+  // Break: ordering ties by first name alone or the order added. Same group and same day: by first name, then last name
+  // (specs/003-friends, "The API"), with no last name first.
+  it("breaks ties by first name, then last name", async () => {
+    accounts.clock.now = new Date("2026-12-06T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    await friendOf(a.authorization, { firstName: "Sam", lastName: "Lee" }, null, null);
+    await friendOf(a.authorization, "Zoe", null, null);
+    await friendOf(a.authorization, { firstName: "Sam", lastName: "Kim" }, null, null);
+    await friendOf(a.authorization, "Sam", null, null);
+    await friendOf(a.authorization, "Ana", null, null);
+    const body = (await list(a.authorization)).json<Listed>();
+    expect(body.groups[2]?.friends.map((f) => [f.firstName, f.lastName, f.shortName])).toEqual([
+      ["Ana", null, "Ana"],
+      ["Sam", null, "Sam"],
+      ["Sam", "Kim", "Sam K."],
+      ["Sam", "Lee", "Sam L."],
+      ["Zoe", null, "Zoe"],
     ]);
   });
 

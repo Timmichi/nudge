@@ -19,9 +19,11 @@ final class FriendsJourneyTests: XCTestCase {
 
         // The empty Today's button opens Friends with the add sheet.
         app.buttons["Add a friend"].firstMatch.tap()
-        let name = app.textFields["Their name"]
+        let name = app.textFields["First name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "Add a friend should open the add sheet")
-        name.typeText("Noah Lee")
+        name.typeText("Noah")
+        app.textFields["Optional"].tap()
+        app.textFields["Optional"].typeText("Lee")
         attachScreenshot(named: "1-name")
         app.buttons["Next"].tap()
 
@@ -30,10 +32,11 @@ final class FriendsJourneyTests: XCTestCase {
         close.tap()
         XCTAssertTrue(app.staticTexts["Catch up: every 2 weeks"].exists, "Close friends should fill in every 2 weeks")
         attachScreenshot(named: "2-how-close")
-        app.buttons["Add Noah Lee"].tap()
+        app.buttons["Add Noah"].tap()
 
-        // A new friend's rhythm counts from today, so every 2 weeks is due in 14 days: Everyone else.
-        let row = app.buttons["Noah Lee"]
+        // A new friend's rhythm counts from today, so every 2 weeks is due in 14 days: Everyone else. The list shows
+        // the first name only (specs/003-friends, "Names and contact photo").
+        let row = app.buttons["Noah"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The new friend should be in the list")
         XCTAssertTrue((row.value as? String)?.hasPrefix("Rhythm due") == true, "The row should show their rhythm")
 
@@ -44,7 +47,7 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(addTyped.waitForExistence(timeout: 5), "Search should end with Add … as a friend")
         attachScreenshot(named: "3-search")
         addTyped.tap()
-        XCTAssertEqual(app.textFields["Their name"].value as? String, "Priya", "The sheet should start with Priya")
+        XCTAssertEqual(app.textFields["First name"].value as? String, "Priya", "The sheet should start with Priya")
         app.buttons["Next"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inner circle'")).firstMatch.tap()
         app.buttons["Add Priya"].tap()
@@ -65,7 +68,7 @@ final class FriendsJourneyTests: XCTestCase {
         app.buttons["test-sign-in-button"].tap()
         XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
         app.buttons["Add a friend"].firstMatch.tap()
-        app.textFields["Their name"].typeText("Sam")
+        app.textFields["First name"].typeText("Sam")
         app.buttons["Next"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Good friends'")).firstMatch.tap()
         app.buttons["Add Sam"].tap()

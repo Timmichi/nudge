@@ -8,8 +8,16 @@ extension Components {
         internal struct FriendInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/FriendInput/id`.
             internal var id: Swift.String
-            /// - Remark: Generated from `#/components/schemas/FriendInput/name`.
-            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/firstName`.
+            internal var firstName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/middleName`.
+            internal var middleName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/lastName`.
+            internal var lastName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/contactId`.
+            internal var contactId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDays`.
             internal var rhythmDays: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/FriendInput/birthday`.
@@ -78,7 +86,11 @@ extension Components {
             ///
             /// - Parameters:
             ///   - id:
-            ///   - name:
+            ///   - firstName:
+            ///   - middleName:
+            ///   - lastName:
+            ///   - shortName:
+            ///   - contactId:
             ///   - rhythmDays:
             ///   - birthday:
             ///   - pips:
@@ -87,7 +99,11 @@ extension Components {
             ///   - status:
             internal init(
                 id: Swift.String,
-                name: Swift.String,
+                firstName: Swift.String,
+                middleName: Swift.String? = nil,
+                lastName: Swift.String? = nil,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.FriendInput.birthdayPayload? = nil,
                 pips: Swift.Int,
@@ -96,7 +112,11 @@ extension Components {
                 status: Swift.String
             ) {
                 self.id = id
-                self.name = name
+                self.firstName = firstName
+                self.middleName = middleName
+                self.lastName = lastName
+                self.shortName = shortName
+                self.contactId = contactId
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
                 self.pips = pips
@@ -106,7 +126,11 @@ extension Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
-                case name
+                case firstName
+                case middleName
+                case lastName
+                case shortName
+                case contactId
                 case rhythmDays
                 case birthday
                 case pips
@@ -119,8 +143,16 @@ extension Components {
         internal struct Friend: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Friend/id`.
             internal var id: Swift.String
-            /// - Remark: Generated from `#/components/schemas/Friend/name`.
-            internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/firstName`.
+            internal var firstName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/middleName`.
+            internal var middleName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/lastName`.
+            internal var lastName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/shortName`.
+            internal var shortName: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/contactId`.
+            internal var contactId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Friend/rhythmDays`.
             internal var rhythmDays: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
@@ -224,7 +256,11 @@ extension Components {
             ///
             /// - Parameters:
             ///   - id:
-            ///   - name:
+            ///   - firstName:
+            ///   - middleName:
+            ///   - lastName:
+            ///   - shortName:
+            ///   - contactId:
             ///   - rhythmDays:
             ///   - birthday:
             ///   - pips:
@@ -233,7 +269,11 @@ extension Components {
             ///   - status:
             internal init(
                 id: Swift.String,
-                name: Swift.String,
+                firstName: Swift.String,
+                middleName: Swift.String? = nil,
+                lastName: Swift.String? = nil,
+                shortName: Swift.String,
+                contactId: Swift.String? = nil,
                 rhythmDays: Swift.Int? = nil,
                 birthday: Components.Schemas.Friend.birthdayPayload? = nil,
                 pips: Swift.Int,
@@ -242,7 +282,11 @@ extension Components {
                 status: Swift.String
             ) {
                 self.id = id
-                self.name = name
+                self.firstName = firstName
+                self.middleName = middleName
+                self.lastName = lastName
+                self.shortName = shortName
+                self.contactId = contactId
                 self.rhythmDays = rhythmDays
                 self.birthday = birthday
                 self.pips = pips
@@ -252,7 +296,11 @@ extension Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
-                case name
+                case firstName
+                case middleName
+                case lastName
+                case shortName
+                case contactId
                 case rhythmDays
                 case birthday
                 case pips
@@ -266,9 +314,25 @@ extension Components {
                     Swift.String.self,
                     forKey: .id
                 )
-                self.name = try container.decode(
+                self.firstName = try container.decode(
                     Swift.String.self,
-                    forKey: .name
+                    forKey: .firstName
+                )
+                self.middleName = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .middleName
+                )
+                self.lastName = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .lastName
+                )
+                self.shortName = try container.decode(
+                    Swift.String.self,
+                    forKey: .shortName
+                )
+                self.contactId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .contactId
                 )
                 self.rhythmDays = try container.decodeIfPresent(
                     Swift.Int.self,
@@ -296,7 +360,11 @@ extension Components {
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "id",
-                    "name",
+                    "firstName",
+                    "middleName",
+                    "lastName",
+                    "shortName",
+                    "contactId",
                     "rhythmDays",
                     "birthday",
                     "pips",

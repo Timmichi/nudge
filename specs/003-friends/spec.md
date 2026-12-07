@@ -189,3 +189,5 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   friend history screen.
 - Pips in the list order (F7, when pips can first change): anyone at 1 or 2 pips joins Needs you, and Everyone else
   puts fewest pips first.
+- Drop `friends.name` and its trigger once no running or rollback-target release reads or writes it (at least two
+  releases after this one), and make `first_name` NOT NULL then.

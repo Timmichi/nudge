@@ -9,7 +9,6 @@ export type Group = "needs_you" | "this_week" | "everyone_else" | "taking_a_brea
 export const groups: Group[] = ["needs_you", "this_week", "everyone_else", "taking_a_break"];
 
 export interface Rhythm {
-  name: string;
   rhythmDays: number | null;
   lastCaughtUpOn: string | null;
   // The day you added them: a rhythm counts from there until the first catch-up.

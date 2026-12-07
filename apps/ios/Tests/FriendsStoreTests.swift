@@ -20,15 +20,15 @@ import Testing
     }
 
     private static let friend =
-        #"{"id":"f1","name":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
+        #"{"id":"f1","firstName":"Noah","shortName":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
         + #""lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20"}"#
 
     // Break: sorting or regrouping on the phone would show a different order from the server's "Who needs you" rules
     // (question G: the server orders the list), or lose the folded break group.
     @Test func keepsTheServersGroupsAndOrder() async {
         let resting =
-            #"{"id":"f2","name":"Ava","rhythmDays":7,"birthday":null,"pips":2,"lastCaughtUpOn":null,"#
-            + #""onBreak":{"since":"2026-12-01","until":null},"status":"Taking a break"}"#
+            #"{"id":"f2","firstName":"Ava","shortName":"Ava","rhythmDays":7,"birthday":null,"pips":2,"#
+            + #""lastCaughtUpOn":null,"onBreak":{"since":"2026-12-01","until":null},"status":"Taking a break"}"#
         let json =
             #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
             + #"{"group":"everyone_else","friends":[\#(Self.friend)]},{"group":"taking_a_break","friends":[\#(resting)]}]}"#
@@ -44,6 +44,25 @@ import Testing
         #expect(groups[3].friends.first?.onBreak == FriendItem.Break(until: nil))
     }
 
+    // Break: the ghost's initials taken from the first two words of the whole name, so Mary Jane Shah shows MJ, not MS
+    // (specs/003-friends, "Initials": the first letters of the first and last names).
+    @Test func initialsComeFromTheFirstAndLastName() async {
+        let mary =
+            #"{"id":"f3","firstName":"Mary Jane","lastName":"Shah","shortName":"Mary Jane","rhythmDays":7,"#
+            + #""birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20"}"#
+        let json =
+            #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
+            + #"{"group":"everyone_else","friends":[\#(mary)]},{"group":"taking_a_break","friends":[]}]}"#
+        let friends = store(StubTransport(json: json))
+        await friends.load()
+        guard case .loaded(let groups) = friends.state, let friend = groups[2].friends.first else {
+            Issue.record("expected Mary Jane, got \(friends.state)")
+            return
+        }
+        // The ghost takes the first letter of each of these two words.
+        #expect(friend.initialsName == "Mary Shah")
+    }
+
     // Break: a list that can't be read showing an empty list would look like all your friends were gone.
     @Test func saysSoWhenTheListCantBeRead() async {
         let friends = store(StubTransport(status: .unauthorized, json: #"{"error":"unauthorized"}"#))
@@ -55,16 +74,33 @@ import Testing
     // closeness answer would store what the founder decided not to keep.
     @Test func addingWithNoRhythmLeavesItOut() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
-        #expect(await store(transport).add(name: "Noah", rhythmDays: nil, birthday: nil))
+        #expect(await store(transport).add(.init(firstName: "Noah")))
         #expect(transport.requests.first?.method == .post)
-        #expect(try sent(transport) == ["name": "Noah"])
+        #expect(try sent(transport) == ["firstName": "Noah"])
     }
 
     @Test func addingSendsTheRhythmAndBirthday() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let birthday = FriendItem.Birthday(month: 3, day: 14, year: nil)
-        #expect(await store(transport).add(name: "Noah", rhythmDays: 14, birthday: birthday))
-        #expect(try sent(transport) == ["name": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
+        #expect(await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)))
+        #expect(try sent(transport) == ["firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
+    }
+
+    // Break: sending an empty middle name is a 400 (a name part is 1 to 60 characters), and dropping the contact link
+    // loses the photo (specs/003-friends, "Names and contact photo").
+    @Test func addingFromContactsSendsTheNamePartsAndTheLink() async throws {
+        let transport = StubTransport(status: .created, json: Self.friend)
+        let friend = FriendsStore.NewFriend(firstName: "Priya", middleName: " ", lastName: " Shah ", contactId: "C1")
+        #expect(await store(transport).add(friend))
+        #expect(try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1"])
+    }
+
+    // Break: sending an empty last name or a null link would be refused, since requests never send null; they're
+    // cleared with remove (specs/003-friends, "The API"). A last name of only spaces is empty too.
+    @Test func clearingTheLastNameAndTheLinkSaysSo() async throws {
+        let transport = StubTransport(json: Self.friend)
+        #expect(await store(transport).change("f1", .init(lastName: " ", contactId: .some(nil))))
+        #expect(try sent(transport) == ["remove": ["lastName", "contactId"]])
     }
 
     // Break: leaving rhythm out for None would change nothing, so a friend could never go back to No rhythm.

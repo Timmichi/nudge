@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var settingsShown = false
     @State private var tab = TabBar.Tab.today
     @State private var friends: FriendsStore
+    @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
     @State private var addFriendName = ""
@@ -49,7 +50,7 @@ struct HomeView: View {
                     Group {
                         if tab == .friends {
                             FriendsView(
-                                store: friends, tab: shownTab, onSettings: { settingsShown = true },
+                                store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
                                 onAdd: addFriend)
                         } else {
                             TodayScreen(
@@ -67,7 +68,7 @@ struct HomeView: View {
                     }
                 }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
-                    AddFriendSheet(name: addFriendName, add: friends.add) { addFriendShown = false }
+                    AddFriendSheet(name: addFriendName, photos: photos, add: friends.add) { addFriendShown = false }
                 }
             case .unauthorized, .failed, .timeZoneRefused:
                 VStack(spacing: NudgeSpace.m) {

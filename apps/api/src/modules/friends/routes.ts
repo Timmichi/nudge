@@ -14,7 +14,13 @@ const BirthdayShape = z.object({
 // One shared "Friend" in openapi.json, so the app has one Friend type for every route.
 export const FriendShape = z.object({
   id: z.string(),
-  name: z.string(),
+  firstName: z.string(),
+  middleName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  // What the app shows nearly everywhere: the first name, or "Sam K." when another friend is also called Sam.
+  shortName: z.string(),
+  // The phone's Contacts identifier, for the photo, which never leaves the phone. null when not linked.
+  contactId: z.string().nullable(),
   rhythmDays: z.int().nullable(),
   birthday: BirthdayShape.nullable(),
   pips: z.int(),
@@ -34,21 +40,33 @@ export const BirthdayIn = z.object({
   day: z.int().min(1).max(31),
   year: z.int().min(1900).optional(),
 });
+// A name part: 1 to 60 characters once the spaces around it are gone, in one Unicode form (NFC), so an accent typed
+// on the phone and one from Contacts are the same letter. A contact id is the phone's, kept as sent.
+const NamePart = z.string().trim().normalize("NFC").min(1).max(60);
+const ContactId = z.string().min(1).max(200);
 // Fields the app leaves out are left out, never sent as null: the generated Swift client can't send null.
 const AddFriend = z.object({
-  name: z.string().trim().min(1).max(60),
+  firstName: NamePart,
+  middleName: NamePart.optional(),
+  lastName: NamePart.optional(),
+  contactId: ContactId.optional(),
   // Left out is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
   rhythmDays: z.int().min(1).max(365).optional(),
   birthday: BirthdayIn.optional(),
 });
-// Only the fields sent change. birthday null removes it; rhythmDays null is rhythm None.
 // Only the fields sent change. Clearing is said with a value, never null (the generated Swift client can't send
-// null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday.
+// null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday; remove lists the
+// optional name parts and the contact link to clear.
+const Removable = z.enum(["middleName", "lastName", "contactId"]);
 const ChangeFriend = z.object({
-  name: z.string().trim().min(1).max(60).optional(),
+  firstName: NamePart.optional(),
+  middleName: NamePart.optional(),
+  lastName: NamePart.optional(),
+  contactId: ContactId.optional(),
   rhythm: z.object({ days: z.int().min(1).max(365).optional() }).optional(),
   birthday: BirthdayIn.optional(),
   removeBirthday: z.literal(true).optional(),
+  remove: z.array(Removable).optional(),
 });
 // A break until that day (a day after today); left out is "Until I'm ready".
 const TakeBreak = z.object({ until: z.iso.date().optional() });
@@ -66,12 +84,21 @@ export function realBirthday(birthday: Birthday, now: Date): boolean {
   return exists && (birthday.year === null || birthday.year <= now.getUTCFullYear());
 }
 
+// The list's tie order: first name, then last name (none first).
+const byName = (a: StoredFriend, b: StoredFriend): number =>
+  a.firstName.localeCompare(b.firstName) || (a.lastName ?? "").localeCompare(b.lastName ?? "");
+
 // What the app sees of a friend: everything but the date added, plus the status line for today.
 function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
-  const { id, name, rhythmDays, birthday, pips, lastCaughtUpOn, breakStartedOn, breakUntil } = friend;
+  const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pips } = friend;
+  const { lastCaughtUpOn, breakStartedOn, breakUntil } = friend;
   const onBreak =
     breakStartedOn !== null && onBreakOn(friend, today.date) ? { since: breakStartedOn, until: breakUntil } : null;
-  return { id, name, rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status: standingOf(friend, today).status };
+  const status = standingOf(friend, today).status;
+  return {
+    id, firstName, middleName, lastName, shortName, contactId,
+    rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status,
+  };
 }
 
 // Your friends (spec F2, specs/003-friends "The API"). Someone else's friend id is 404, never 403. Every route needs
@@ -89,7 +116,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
           description:
             "needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest " +
             "first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, " +
-            "shown folded. Ties go by name.",
+            "shown folded. Ties go by first name, then last name.",
           security: [{ bearerAuth: [] }],
           response: { 200: FriendList, 401: Unauthorized, 404: NotFound },
         },
@@ -107,7 +134,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
             group,
             friends: standings
               .filter(({ standing }) => standing.group === group)
-              .sort((a, b) => a.standing.rank - b.standing.rank || a.friend.name.localeCompare(b.friend.name))
+              .sort((a, b) => a.standing.rank - b.standing.rank || byName(a.friend, b.friend))
               .map(({ friend }) => present(friend, today)),
           })),
         };
@@ -121,21 +148,32 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
           operationId: "addFriend",
           summary: "Add a friend",
           description:
-            "Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).",
+            "Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me " +
+            "first).",
           security: [{ bearerAuth: [] }],
           body: AddFriend,
           response: { 201: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
-        const { name } = request.body;
+        const { firstName } = request.body;
+        const middleName = request.body.middleName ?? null;
+        const lastName = request.body.lastName ?? null;
+        const contactId = request.body.contactId ?? null;
         const rhythmDays = request.body.rhythmDays ?? null;
         const sent = request.body.birthday;
         const birthday = sent === undefined ? null : { month: sent.month, day: sent.day, year: sent.year ?? null };
         if (birthday !== null && !realBirthday(birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const friend = await friends.add(request.userId, account.timeZone, { name, rhythmDays, birthday });
+        const friend = await friends.add(request.userId, account.timeZone, {
+          firstName,
+          middleName,
+          lastName,
+          contactId,
+          rhythmDays,
+          birthday,
+        });
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return reply.code(201).send(present(friend, todayIn(account.timeZone, now())));
       },
@@ -167,10 +205,11 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       {
         schema: {
           operationId: "changeFriend",
-          summary: "Change a friend's name, rhythm or birthday",
+          summary: "Change a friend's name, contact, rhythm or birthday",
           description:
             "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm " +
-            "change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that " +
+            "change is kept in the friend's history. removeBirthday true removes the birthday. remove clears " +
+            "middleName, lastName or contactId; sending one and removing it at once is 400. 404 for an id that " +
             "isn't one of your friends.",
           security: [{ bearerAuth: [] }],
           params: FriendId,
@@ -179,11 +218,18 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         },
       },
       async (request, reply) => {
-        const { name, rhythm, birthday: sent, removeBirthday } = request.body;
-        // Setting and removing the birthday at once can't both happen.
-        if (sent !== undefined && removeBirthday === true) return reply.code(400).send({ error: "bad_request" });
+        const { firstName, rhythm, birthday: sent, removeBirthday } = request.body;
+        const remove = new Set(request.body.remove);
+        // Setting and removing the same thing at once can't both happen.
+        const both = Removable.options.some((part) => remove.has(part) && request.body[part] !== undefined);
+        if (both || (sent !== undefined && removeBirthday === true)) return reply.code(400).send({ error: "bad_request" });
         const changes: FriendChanges = {};
-        if (name !== undefined) changes.name = name;
+        if (firstName !== undefined) changes.firstName = firstName;
+        for (const part of Removable.options) {
+          const value = request.body[part];
+          if (remove.has(part)) changes[part] = null;
+          else if (value !== undefined) changes[part] = value;
+        }
         if (rhythm !== undefined) changes.rhythmDays = rhythm.days ?? null;
         if (removeBirthday === true) changes.birthday = null;
         if (sent !== undefined) {

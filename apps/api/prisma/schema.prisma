@@ -29,7 +29,16 @@ model User {
 model Friend {
   id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId         String         @map("user_id") @db.Uuid
+  // The old single name: kept filled with the parts joined while the release before them can still run (migration
+  // 0006, expand then contract). Dropped once nothing reads it.
   name           String
+  // The full name in parts (specs/003-friends, "Names and contact photo"). Never empty: the API requires it, and a
+  // trigger splits it from name when the release before writes name alone (migration 0006).
+  firstName      String?        @map("first_name")
+  middleName     String?        @map("middle_name")
+  lastName       String?        @map("last_name")
+  // The phone's Contacts identifier, so the app reads the photo on the phone. No photo is ever uploaded.
+  contactId      String?        @map("contact_id")
   // Empty means rhythm None: never overdue.
   rhythmDays     Int?           @map("rhythm_days")
   // Your local date. Empty until the first catch-up (F4).

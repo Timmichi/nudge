@@ -1,13 +1,24 @@
 import NudgeUI
 import SwiftUI
 
-/// Adding a friend (spec F2, flow 1; frames Friends/search and Sheet/add-friend · how close): their name, then "How
-/// close are you?", which fills in a rhythm you can change, then an optional birthday. The answer to "How close" isn't
-/// kept; only the rhythm is (specs/003-friends).
+/// Adding a friend (spec F2, flow 1; board "Exploring · adding a friend: names and contact photo"): from Contacts or
+/// by typing a first and last name, then "How close are you?", which fills in a rhythm you can change, then an
+/// optional birthday. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends).
 struct AddFriendSheet: View {
-    let add: (_ name: String, _ rhythmDays: Int?, _ birthday: FriendItem.Birthday?) async -> Bool
+    let photos: ContactPhotos
+    let add: (FriendsStore.NewFriend) async -> Bool
     let close: () -> Void
-    @State private var name: String
+    @State private var firstName: String
+    @State private var middleName = ""
+    /// Set when a contact with a middle name is picked, so the box stays while it's being cleared.
+    @State private var showsMiddle = false
+    /// A picked contact is being read: Next waits, so the name and the link always belong to the same person.
+    @State private var choosing = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lastName: String
+    @State private var picked: PickedContact?
+    /// Whether Nudge can read the picked contact again later; if not, their photo won't show after today.
+    @State private var pickedReadable = true
     @State private var askingCloseness = false
     @State private var closeness: Int?
     @State private var rhythmDays: Int?
@@ -17,15 +28,24 @@ struct AddFriendSheet: View {
     @State private var failed = false
     @FocusState private var nameFocused: Bool
 
+    /// - Parameter name: what was typed in search; "Noah Lee" starts as first name Noah, last name Lee.
     init(
-        name: String, add: @escaping (String, Int?, FriendItem.Birthday?) async -> Bool, close: @escaping () -> Void
+        name: String, photos: ContactPhotos, add: @escaping (FriendsStore.NewFriend) async -> Bool,
+        close: @escaping () -> Void
     ) {
-        _name = State(initialValue: name)
+        let words = name.split(separator: " ", maxSplits: 1).map(String.init)
+        _firstName = State(initialValue: words.first ?? "")
+        _lastName = State(initialValue: words.count > 1 ? words[1] : "")
+        self.photos = photos
         self.add = add
         self.close = close
     }
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var namesFit: Bool { !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 } }
+    /// The contact's photo as it is now: read again after "Add a photo".
+    /// Read from Contacts when Nudge can (so a photo removed there is gone here too); otherwise the one handed over.
+    private var photo: Image? { pickedReadable ? photos.photo(for: picked?.id) : picked?.photo }
 
     var body: some View {
         Group {
@@ -35,24 +55,113 @@ struct AddFriendSheet: View {
     }
 
     private var nameStep: some View {
-        NudgeSheet(eyebrow: "Add a friend") {
-            Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            NudgeField("Name") {
-                TextField("Their name", text: $name).textContentType(.name).submitLabel(.next)
-                    .focused($nameFocused).onSubmit(next)
+        NudgeSheet(eyebrow: picked == nil ? "Add a friend" : "From Contacts") {
+            if let picked {
+                pickedHeader(picked)
+            } else {
+                Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                ChoiceCard("Add from Contacts", subtitle: "Fills in their name, birthday and photo", selected: false) {
+                    Task { await pickContact() }
+                }
+                Text("or type their name").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .frame(maxWidth: .infinity)
             }
-            Text("Just a name for now. They show as a ghost until they join Nudge.")
+            HStack(spacing: NudgeSpace.s) {
+                NudgeField("First name") {
+                    TextField("First name", text: $firstName).textContentType(.givenName).submitLabel(.next)
+                        .focused($nameFocused).onSubmit(next)
+                }
+                if showsMiddle {
+                    NudgeField("Middle") { TextField("Middle", text: $middleName).textContentType(.middleName) }
+                }
+                NudgeField("Last name") {
+                    TextField("Optional", text: $lastName).textContentType(.familyName).onSubmit(next)
+                }
+            }
+            if !first.isEmpty {
+                Text(
+                    picked == nil
+                        ? "Shows as \(first) in Nudge. Add the rest any time."
+                        : "Shows as \(first) in Nudge. The photo stays up to date from Contacts."
+                )
                 .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            }
         } footer: {
-            NudgeButton("Next", action: next).disabled(trimmed.isEmpty || trimmed.count > 60)
-            NudgeButton("Cancel", kind: .quiet, action: close)
+            NudgeButton("Next", action: next).disabled(!namesFit || choosing)
+            if picked == nil {
+                NudgeButton("Cancel", kind: .quiet, action: close)
+            } else {
+                NudgeButton("Pick someone else", kind: .quiet) { Task { await pickContact() } }
+            }
         }
-        .onAppear { nameFocused = name.isEmpty }
+        .onAppear { nameFocused = firstName.isEmpty && picked == nil }
+        // Back from Settings, where Contacts may have been allowed: check the picked contact again.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let id = picked?.id else { return }
+            Task {
+                let readable = await Task.detached { ContactAccess.canRead(id) }.value
+                guard picked?.id == id else { return }
+                pickedReadable = readable
+                await photos.load([id])
+            }
+        }
+    }
+
+    /// The picked contact: their face and full name, then the photo suggestion when there's no photo.
+    @ViewBuilder private func pickedHeader(_ picked: PickedContact) -> some View {
+        HStack(spacing: NudgeSpace.m) {
+            FriendFace(name: "\(picked.firstName) \(picked.lastName)", photo: photo, size: 64)
+            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                Text(
+                    [picked.firstName, picked.middleName, picked.lastName].filter { !$0.isEmpty }.joined(separator: " ")
+                )
+                .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                Text(
+                    birthday.map { "Birthday \(BirthdayField.words($0)) · from Contacts" } ?? "No birthday in Contacts"
+                )
+                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            }
+        }
+        if !pickedReadable {
+            UnreadableContactNote()
+        } else if photo == nil {
+            PhotoSuggestion(
+                firstName: first.isEmpty ? picked.firstName : first,
+                name: "\(picked.firstName) \(picked.lastName)"
+            ) {
+                Task {
+                    await ContactCard.open(picked.id)
+                    await photos.load([picked.id])
+                }
+            }
+        }
+    }
+
+    /// Asks for Contacts once (so photos can be read later), then shows iOS's contact picker and fills in what it
+    /// hands over. Cancelling keeps what was there.
+    private func pickContact() async {
+        // One pick at a time, so an older pick still being read can't replace a newer one.
+        guard !choosing else { return }
+        await ContactAccess.askIfNeeded()
+        guard let contact = await ContactPicker.pick() else { return }
+        // The keyboard goes away so the picked contact and the photo suggestion are in view.
+        nameFocused = false
+        choosing = true
+        let readable = await Task.detached { ContactAccess.canRead(contact.id) }.value
+        if readable { await photos.load([contact.id]) }
+        picked = contact
+        pickedReadable = readable
+        choosing = false
+        firstName = contact.firstName
+        middleName = contact.middleName
+        showsMiddle = !contact.middleName.isEmpty
+        lastName = contact.lastName
+        birthday = contact.birthday
     }
 
     private var closenessStep: some View {
-        NudgeSheet(eyebrow: "Adding \(trimmed)") {
-            Text("How close are you with \(trimmed)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet(eyebrow: "Adding \(first)") {
+            Text("How close are you with \(first)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
             // The answers stay as they were sent while adding, so what's saved is what's shown (from CodeRabbit).
             Group {
                 ForEach(Array(Rhythm.closeness.enumerated()), id: \.offset) { index, answer in
@@ -78,16 +187,19 @@ struct AddFriendSheet: View {
             }
             .disabled(isAdding)
             if failed {
-                Text("Couldn't add \(trimmed). Try again.").font(NudgeFont.textStrong)
+                Text("Couldn't add \(first). Try again.").font(NudgeFont.textStrong)
                     .foregroundStyle(NudgeColor.danger)
             }
         } footer: {
-            NudgeButton("Add \(trimmed)", systemImage: "person.badge.plus", isLoading: isAdding) {
+            NudgeButton("Add \(first)", systemImage: "person.badge.plus", isLoading: isAdding) {
                 guard !isAdding else { return }
                 isAdding = true
                 failed = false
                 Task {
-                    if await add(trimmed, rhythmDays, birthday) { close() } else { failed = true }
+                    let friend = FriendsStore.NewFriend(
+                        firstName: first, middleName: middleName, lastName: lastName, contactId: picked?.id,
+                        rhythmDays: rhythmDays, birthday: birthday)
+                    if await add(friend) { close() } else { failed = true }
                     isAdding = false
                 }
             }
@@ -97,8 +209,17 @@ struct AddFriendSheet: View {
     }
 
     private func next() {
-        guard !trimmed.isEmpty, trimmed.count <= 60 else { return }
+        guard namesFit else { return }
         askingCloseness = true
+    }
+}
+
+/// Under a contact Nudge can't read again (Contacts not allowed, or not shared with Nudge): its photo won't show later.
+struct UnreadableContactNote: View {
+    var body: some View {
+        Text("Nudge can't see this contact, so the photo won't show later. Allow Contacts for Nudge in Settings.")
+            .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+        NudgeButton("Open Settings", kind: .quiet) { ContactAccess.openSettings() }
     }
 }
 
@@ -154,6 +275,12 @@ struct BirthdayField: View {
                     .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
             }
         }
+    }
+
+    /// "Mar 14" or "Mar 14, 1998", for the line under a picked contact.
+    static func words(_ birthday: FriendItem.Birthday) -> String {
+        let month = String(months[birthday.month - 1].prefix(3))
+        return birthday.year.map { "\(month) \(birthday.day), \($0)" } ?? "\(month) \(birthday.day)"
     }
 
     /// Month names from the Gregorian calendar, which is what the server's months are, in the phone's language: a

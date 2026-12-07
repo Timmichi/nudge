@@ -32,12 +32,12 @@ async function signedUp(timeZone: string): Promise<{ id: string; authorization: 
   return account;
 }
 
-async function friend(authorization: string, name: string): Promise<string> {
+async function friend(authorization: string, name: string, lastName?: string): Promise<string> {
   const res = await accounts.app.inject({
     method: "POST",
     url: "/v1/friends",
     headers: { authorization },
-    payload: { name, rhythmDays: 14 },
+    payload: { firstName: name, lastName, rhythmDays: 14 },
   });
   return res.json<{ id: string }>().id;
 }
@@ -194,6 +194,22 @@ describe("GET /v1/today", () => {
       payload: {},
     });
     expect(open((await today(a.authorization)).days[0])).toEqual(["Dinner at the new place"]);
+  });
+
+  // Break: Today reading the old joined name, so the chip says "Sam Kim" where the Friends list says "Sam K."
+  // (specs/003-friends, "Same first name": the short name shows everywhere a friend is named).
+  it("names each friend by their short name, as the Friends list does", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const kim = await friend(a.authorization, "Sam", "Kim");
+    const lee = await friend(a.authorization, "Sam", "Lee");
+    const priya = await friend(a.authorization, "Priya", "Shah");
+    await bubble(a.id, kim, { kind: "promise", text: "Coffee", day: "2026-12-08" });
+    await bubble(a.id, lee, { kind: "promise", text: "Lunch", day: "2026-12-08" });
+    await bubble(a.id, priya, { kind: "promise", text: "Call", day: "2026-12-08" });
+    const day = (await today(a.authorization)).days[0];
+    expect(day?.bubbles.map((b) => b.friend.name).sort()).toEqual(["Priya", "Sam K.", "Sam L."]);
+    expect(day?.friends.map((f) => f.name).sort()).toEqual(["Priya", "Sam K.", "Sam L."]);
   });
 
   // Spec F1: account B can't read account A's data.

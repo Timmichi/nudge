@@ -46,7 +46,7 @@ describe("staging samples", () => {
     staging.clock.now = new Date("2026-12-08T09:00:00Z");
     const authorization = await signedUp(staging);
     for (const name of ["Sam", "Priya"]) {
-      await staging.app.inject({ method: "POST", url: "/v1/friends", headers: { authorization }, payload: { name, rhythmDays: 7 } });
+      await staging.app.inject({ method: "POST", url: "/v1/friends", headers: { authorization }, payload: { firstName: name, rhythmDays: 7 } });
     }
     expect((await samples(staging, authorization)).json()).toEqual({ added: 7 });
     // Twice more at the same moment: one at a time, so still seven. Break: no lock lets both add seven.

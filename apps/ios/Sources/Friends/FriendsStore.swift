@@ -12,7 +12,13 @@ struct FriendItem: Identifiable, Equatable {
     }
 
     let id: String
+    /// The name shown nearly everywhere: the server's short name, "Sam" or "Sam K." when two friends are called Sam.
     let name: String
+    let firstName: String
+    let middleName: String?
+    let lastName: String?
+    /// The phone's Contacts identifier, for their photo; nil when they weren't added from Contacts.
+    let contactId: String?
     /// nil is rhythm None.
     let rhythmDays: Int?
     let birthday: Birthday?
@@ -24,6 +30,14 @@ struct FriendItem: Identifiable, Equatable {
 
     struct Break: Equatable {
         let until: String?
+    }
+
+    /// "Priya Anjali Shah": for their page and for search.
+    var fullName: String { [firstName, middleName, lastName].compactMap { $0 }.joined(separator: " ") }
+    /// "Priya Shah": what the ghost's initials are taken from, the first word of the first name and the last name only
+    /// (Priya Anjali Shah is PS, never PA; Mary Jane Shah is MS).
+    var initialsName: String {
+        [firstName.split(separator: " ").first.map(String.init), lastName].compactMap { $0 }.joined(separator: " ")
     }
 }
 
@@ -90,12 +104,23 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
-    /// Adds a friend with POST /v1/friends. Only the name and rhythm are needed; "How close are you?" isn't sent, it
-    /// only picked the rhythm. Answers whether the server added them.
-    func add(name: String, rhythmDays: Int?, birthday: FriendItem.Birthday?) async -> Bool {
+    /// A friend to add. Only the first name is needed; an empty middle or last name isn't sent.
+    struct NewFriend {
+        var firstName: String
+        var middleName = ""
+        var lastName = ""
+        var contactId: String?
+        var rhythmDays: Int?
+        var birthday: FriendItem.Birthday?
+    }
+
+    /// Adds a friend with POST /v1/friends. "How close are you?" isn't sent; it only picked the rhythm. Answers whether
+    /// the server added them.
+    func add(_ friend: NewFriend) async -> Bool {
         let body = Operations.addFriend.Input.Body.jsonPayload(
-            name: name, rhythmDays: rhythmDays,
-            birthday: birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) })
+            firstName: friend.firstName, middleName: Self.sent(friend.middleName), lastName: Self.sent(friend.lastName),
+            contactId: friend.contactId, rhythmDays: friend.rhythmDays,
+            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) })
         return await answered("POST /v1/friends") {
             if case .created = try await api.addFriend(body: .json(body)) { return true }
             return false
@@ -104,7 +129,12 @@ struct FriendGroup: Identifiable, Equatable {
 
     /// What can change about a friend with PATCH /v1/friends/:id. Only what's set is sent; the rest stays as it is.
     struct Change {
-        var name: String?
+        var firstName: String?
+        /// For each: `.some("")` clears it.
+        var middleName: String?
+        var lastName: String?
+        /// `.some(nil)` unlinks the contact.
+        var contactId: String??
         /// `.some(nil)` is rhythm None.
         var rhythmDays: Int??
         /// `.some(nil)` removes the birthday.
@@ -112,10 +142,18 @@ struct FriendGroup: Identifiable, Equatable {
     }
 
     func change(_ id: String, _ change: Change) async -> Bool {
+        // An emptied name part and an unlinked contact are cleared with `remove`, since requests never send null.
+        var removed: [Operations.changeFriend.Input.Body.jsonPayload.removePayloadPayload] = []
+        if let middle = change.middleName, Self.sent(middle) == nil { removed.append(.middleName) }
+        if let last = change.lastName, Self.sent(last) == nil { removed.append(.lastName) }
+        if case .some(nil) = change.contactId { removed.append(.contactId) }
         let body = Operations.changeFriend.Input.Body.jsonPayload(
-            name: change.name, rhythm: change.rhythmDays.map { .init(days: $0) },
+            firstName: change.firstName, middleName: change.middleName.flatMap(Self.sent),
+            lastName: change.lastName.flatMap(Self.sent), contactId: change.contactId.flatMap { $0 },
+            rhythm: change.rhythmDays.map { .init(days: $0) },
             birthday: change.birthday.flatMap { $0 }.map { .init(month: $0.month, day: $0.day, year: $0.year) },
-            removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil)
+            removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil,
+            remove: removed.isEmpty ? nil : removed)
         return await answered("PATCH /v1/friends/:id") {
             if case .ok = try await api.changeFriend(path: .init(id: id), body: .json(body)) { return true }
             return false
@@ -163,6 +201,12 @@ struct FriendGroup: Identifiable, Equatable {
         return false
     }
 
+    /// A name part as sent: trimmed, and left out when empty.
+    private static func sent(_ part: String) -> String? {
+        let trimmed = part.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     private typealias ListedGroup = Operations.listFriends.Output.Ok.Body.jsonPayload.groupsPayloadPayload
 
     private static func kind(_ group: ListedGroup.groupPayload) -> FriendGroup.Kind {
@@ -176,7 +220,8 @@ struct FriendGroup: Identifiable, Equatable {
 
     private static func item(_ friend: Components.Schemas.Friend) -> FriendItem {
         FriendItem(
-            id: friend.id, name: friend.name, rhythmDays: friend.rhythmDays,
+            id: friend.id, name: friend.shortName, firstName: friend.firstName, middleName: friend.middleName,
+            lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

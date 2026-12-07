@@ -7,9 +7,19 @@ export interface Birthday {
   year: number | null;
 }
 
-export interface Friend {
+// A friend's name in parts (specs/003-friends, "Names and contact photo"): only the first name is needed.
+export interface Names {
+  firstName: string;
+  middleName: string | null;
+  lastName: string | null;
+}
+
+export interface Friend extends Names {
   id: string;
-  name: string;
+  // What the app shows nearly everywhere: the first name, or "Sam K." when it needs telling apart (shortNameOf).
+  shortName: string;
+  // The phone's Contacts identifier, so the app reads the photo on the phone; null when not linked to a contact.
+  contactId: string | null;
   // null is rhythm None: never overdue.
   rhythmDays: number | null;
   birthday: Birthday | null;
@@ -28,13 +38,14 @@ export interface StoredFriend extends Friend {
   breakUntil: string | null;
 }
 
-export interface NewFriend {
-  name: string;
+export interface NewFriend extends Names {
+  contactId: string | null;
   rhythmDays: number | null;
   birthday: Birthday | null;
 }
 
-// A change to a friend: only the fields given change. birthday null removes it; rhythmDays null is rhythm None.
+// A change to a friend: only the fields given change. middleName, lastName, contactId or birthday null removes it;
+// rhythmDays null is rhythm None.
 // onBreak starts a break until that day (null: until you're ready), or ends one today when null.
 export type FriendChanges = Partial<NewFriend> & { onBreak?: { until: string | null } | null };
 
@@ -60,7 +71,12 @@ export interface FriendStore {
 
 interface Row {
   id: string;
-  name: string;
+  first_name: string;
+  middle_name: string | null;
+  last_name: string | null;
+  // Another of your friends has the same first name (shortNameOf).
+  first_name_shared: boolean;
+  contact_id: string | null;
   rhythm_days: number | null;
   birthday_month: number | null;
   birthday_day: number | null;
@@ -73,15 +89,47 @@ interface Row {
 }
 
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
-// your time zone.
-const columns = `id, name, rhythm_days, birthday_month, birthday_day, birthday_year, pips,
+// your time zone. Read from a friends row named f.
+const columns = `id, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
+  rhythm_days, birthday_month, birthday_day, birthday_year, pips,
   last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
 
+// The old single name column, kept filled while the release before the names can still run (expand, then contract;
+// migration 0006): the parts joined with spaces, cut to its 60 characters.
+export function joinedName(names: Names): string {
+  const whole = [names.firstName, names.middleName, names.lastName].filter((part) => part !== null).join(" ");
+  // Cut by characters, as the column's check counts them, never through the middle of one.
+  return Array.from(whole).slice(0, 60).join("").trimEnd();
+}
+
+// SQL: whether another of the same user's friends has this friend's first name (shortNameOf), for a friends row
+// named by `row`. Two first names are the same whatever their case or the spaces around them.
+export function firstNameShared(row: string): string {
+  return `exists (select 1 from friends other where other.user_id = ${row}.user_id and other.id <> ${row}.id
+          and lower(btrim(other.first_name)) = lower(btrim(${row}.first_name)))`;
+}
+
+// Splits text into letters as a reader sees them (a whole accented letter, never half of one).
+const letters = new Intl.Segmenter();
+
+// The name the app shows nearly everywhere (specs/003-friends, "Same first name"): the first name, but when another of
+// your friends has the same first name and this one has a last name, its first letter too ("Sam K."). With no last
+// name to tell them apart it stays "Sam". Worked out on every read, so a second Sam changes the first one's too.
+export function shortNameOf(names: { firstName: string; lastName: string | null }, firstNameShared: boolean): string {
+  const initial = names.lastName === null ? undefined : Array.from(letters.segment(names.lastName))[0]?.segment;
+  return firstNameShared && initial !== undefined ? `${names.firstName} ${initial.toUpperCase()}.` : names.firstName;
+}
+
 export function friendFrom(row: Row): StoredFriend {
+  const names = { firstName: row.first_name, lastName: row.last_name };
   return {
     id: row.id,
-    name: row.name,
+    firstName: row.first_name,
+    middleName: row.middle_name,
+    lastName: row.last_name,
+    shortName: shortNameOf(names, row.first_name_shared),
+    contactId: row.contact_id,
     rhythmDays: row.rhythm_days,
     // The database holds month and day together or neither (friends_birthday check).
     birthday:
@@ -107,22 +155,27 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       // users makes nothing when the account doesn't exist.
       const result = await pool.query<Row>(
         `with friend as (
-           insert into friends (user_id, name, rhythm_days, birthday_month, birthday_day, birthday_year)
-           select id, $3, $4, $5, $6, $7 from users where id = $1
+           insert into friends (user_id, name, first_name, middle_name, last_name, contact_id, rhythm_days,
+                                birthday_month, birthday_day, birthday_year)
+           select id, $11, $3, $4, $5, $6, $7, $8, $9, $10 from users where id = $1
            returning *
          ), first_pips as (
            insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
            select user_id, id, null, pips, 'new_friend' from friend
          )
-         select ${columns} from friend`,
+         select ${columns} from friend f`,
         [
           userId,
           timeZone,
-          friend.name,
+          friend.firstName,
+          friend.middleName,
+          friend.lastName,
+          friend.contactId,
           friend.rhythmDays,
           friend.birthday?.month ?? null,
           friend.birthday?.day ?? null,
           friend.birthday?.year ?? null,
+          joinedName(friend),
         ],
       );
       const row = result.rows[0];
@@ -130,7 +183,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     },
     async find(userId, timeZone, id) {
       if (!isFriendId(id)) return null;
-      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [
+      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
         userId,
         timeZone,
         id,
@@ -139,7 +192,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       return row === undefined ? null : friendFrom(row);
     },
     async list(userId, timeZone) {
-      const result = await pool.query<Row>(`select ${columns} from friends where user_id = $1`, [userId, timeZone]);
+      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1`, [userId, timeZone]);
       return result.rows.map(friendFrom);
     },
     async change(userId, timeZone, today, id, changes) {
@@ -149,11 +202,15 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         await client.query("begin");
         // Locked, so two changes at once each log the rhythm it really changed from.
         const before = await client.query<{
+          first_name: string;
+          middle_name: string | null;
+          last_name: string | null;
           rhythm_days: number | null;
           break_started_on: string | null;
           break_until: string | null;
         }>(
-          `select rhythm_days, break_started_on::text as break_started_on, break_until::text as break_until
+          `select first_name, middle_name, last_name, rhythm_days,
+                  break_started_on::text as break_started_on, break_until::text as break_until
            from friends where user_id = $1 and id = $2 for update`,
           [userId, id],
         );
@@ -170,7 +227,19 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           values.push(value);
           sets.push(`${column} = $${String(values.length)}`);
         };
-        if (changes.name !== undefined) set("name", changes.name);
+        if (changes.firstName !== undefined || changes.middleName !== undefined || changes.lastName !== undefined) {
+          // The parts after this change, so the old single name can be kept to match.
+          const names: Names = {
+            firstName: changes.firstName ?? old.first_name,
+            middleName: changes.middleName === undefined ? old.middle_name : changes.middleName,
+            lastName: changes.lastName === undefined ? old.last_name : changes.lastName,
+          };
+          set("first_name", names.firstName);
+          set("middle_name", names.middleName);
+          set("last_name", names.lastName);
+          set("name", joinedName(names));
+        }
+        if (changes.contactId !== undefined) set("contact_id", changes.contactId);
         if (changes.rhythmDays !== undefined) set("rhythm_days", changes.rhythmDays);
         if (changes.birthday !== undefined) {
           set("birthday_month", changes.birthday?.month ?? null);
@@ -215,7 +284,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
             [userId, id, breakChange.kind, breakChange.from, breakChange.to],
           );
         }
-        const after = await client.query<Row>(`select ${columns} from friends where user_id = $1 and id = $3`, [
+        const after = await client.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
           userId,
           timeZone,
           id,

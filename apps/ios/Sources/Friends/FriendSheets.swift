@@ -88,39 +88,106 @@ struct RhythmSheet: View {
     }
 }
 
+/// Editing a friend: their name parts and birthday. Without a photo it suggests adding one (board "Exploring · adding a
+/// friend: names and contact photo"; the friend's page comes later, so the suggestion lives here for now). A friend
+/// typed in by hand is first linked to their contact.
 struct EditFriendSheet: View {
     let friend: FriendItem
     let store: FriendsStore
+    let photos: ContactPhotos
     let close: () -> Void
-    @State private var name: String
+    @State private var firstName: String
+    @State private var middleName: String
+    @State private var lastName: String
+    @State private var contactId: String?
+    /// The linked contact can't be read (Contacts not allowed, or not shared with Nudge), so its photo won't show.
+    @State private var linkedUnreadable = false
+    /// Add a photo while it runs; stopped when the sheet closes, so no contact card opens behind it.
+    @State private var photoTask: Task<Void, Never>?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var birthday: FriendItem.Birthday?
 
-    init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
+    init(friend: FriendItem, store: FriendsStore, photos: ContactPhotos, close: @escaping () -> Void) {
         self.friend = friend
         self.store = store
+        self.photos = photos
         self.close = close
-        _name = State(initialValue: friend.name)
+        _firstName = State(initialValue: friend.firstName)
+        _middleName = State(initialValue: friend.middleName ?? "")
+        _lastName = State(initialValue: friend.lastName ?? "")
+        _contactId = State(initialValue: friend.contactId)
         _birthday = State(initialValue: friend.birthday)
     }
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Edit · \(friend.name)", title: friend.name, button: "Save",
-            enabled: !trimmed.isEmpty && trimmed.count <= 60, save: save, close: close
+            eyebrow: "Edit · \(friend.name)", title: friend.fullName, button: "Save",
+            enabled: !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 }, save: save,
+            close: close
         ) {
-            NudgeField("Name") { TextField("Their name", text: $name).textContentType(.name) }
+            if linkedUnreadable {
+                UnreadableContactNote()
+            } else if photos.photo(for: contactId) == nil {
+                PhotoSuggestion(firstName: first.isEmpty ? friend.firstName : first, name: "\(first) \(lastName)") {
+                    photoTask = Task { await addPhoto() }
+                }
+            }
+            NudgeField("First name") { TextField("First name", text: $firstName).textContentType(.givenName) }
+            NudgeField("Middle name") { TextField("Optional", text: $middleName).textContentType(.middleName) }
+            NudgeField("Last name") { TextField("Optional", text: $lastName).textContentType(.familyName) }
             BirthdayField(birthday: $birthday)
+        }
+        .task { await checkLink() }
+        .onDisappear { photoTask?.cancel() }
+        // Back from Settings, where Contacts may have been allowed or turned off: check the link again.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await checkLink() } }
         }
     }
 
-    /// Sends only what changed.
+    /// Whether Nudge can read the linked contact, and its photo as it is now in Contacts.
+    private func checkLink() async {
+        guard let id = contactId else { return }
+        let readable = await Task.detached { ContactAccess.canRead(id) }.value
+        guard contactId == id else { return }
+        linkedUnreadable = !readable
+        if readable { await photos.load([id]) }
+    }
+
+    /// Opens their contact card to add a photo. A friend not linked yet is first found in Contacts; if that contact
+    /// already has a photo, linking it is enough.
+    private func addPhoto() async {
+        if let contactId {
+            await ContactCard.open(contactId)
+            await photos.load([contactId])
+            return
+        }
+        await ContactAccess.askIfNeeded()
+        guard let picked = await ContactPicker.pick() else { return }
+        contactId = picked.id
+        await checkLink()
+        if !Task.isCancelled && !linkedUnreadable && photos.photo(for: picked.id) == nil {
+            await ContactCard.open(picked.id)
+            await photos.load([picked.id])
+        }
+    }
+
+    /// Sends only what changed; an emptied middle or last name is cleared.
     private func save() async -> Bool {
         var change = FriendsStore.Change()
-        if trimmed != friend.name { change.name = trimmed }
+        if first != friend.firstName { change.firstName = first }
+        let middle = middleName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if middle != (friend.middleName ?? "") { change.middleName = middle }
+        let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if last != (friend.lastName ?? "") { change.lastName = last }
+        if contactId != friend.contactId { change.contactId = .some(contactId) }
         if birthday != friend.birthday { change.birthday = .some(birthday) }
-        if change.name == nil && change.birthday == nil { return true }
+        let nothing =
+            change.firstName == nil && change.middleName == nil && change.lastName == nil
+            && change.contactId == nil && change.birthday == nil
+        if nothing { return true }
         return await store.change(friend.id, change)
     }
 }

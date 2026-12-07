@@ -1478,7 +1478,7 @@ internal enum Operations {
     }
     /// Your friends, in "Who needs you" order
     ///
-    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by name.
+    /// needs_you: rhythm overdue (longest first), then due today. this_week: due in the next 7 days, soonest first. everyone_else: the rest, longest since caught up first. taking_a_break: friends on a break, shown folded. Ties go by first name, then last name.
     ///
     /// - Remark: HTTP `GET /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/get(listFriends)`.
@@ -1822,7 +1822,7 @@ internal enum Operations {
     }
     /// Add a friend
     ///
-    /// Only a name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -1845,8 +1845,14 @@ internal enum Operations {
             internal enum Body: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json`.
                 internal struct jsonPayload: Codable, Hashable, Sendable {
-                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/name`.
-                    internal var name: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/firstName`.
+                    internal var firstName: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/middleName`.
+                    internal var middleName: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/lastName`.
+                    internal var lastName: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/contactId`.
+                    internal var contactId: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/rhythmDays`.
                     internal var rhythmDays: Swift.Int?
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday`.
@@ -1883,20 +1889,32 @@ internal enum Operations {
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
-                    ///   - name:
+                    ///   - firstName:
+                    ///   - middleName:
+                    ///   - lastName:
+                    ///   - contactId:
                     ///   - rhythmDays:
                     ///   - birthday:
                     internal init(
-                        name: Swift.String,
+                        firstName: Swift.String,
+                        middleName: Swift.String? = nil,
+                        lastName: Swift.String? = nil,
+                        contactId: Swift.String? = nil,
                         rhythmDays: Swift.Int? = nil,
                         birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload? = nil
                     ) {
-                        self.name = name
+                        self.firstName = firstName
+                        self.middleName = middleName
+                        self.lastName = lastName
+                        self.contactId = contactId
                         self.rhythmDays = rhythmDays
                         self.birthday = birthday
                     }
                     internal enum CodingKeys: String, CodingKey {
-                        case name
+                        case firstName
+                        case middleName
+                        case lastName
+                        case contactId
                         case rhythmDays
                         case birthday
                     }
@@ -2533,9 +2551,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change a friend's name, rhythm or birthday
+    /// Change a friend's name, contact, rhythm or birthday
     ///
-    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
@@ -2571,8 +2589,14 @@ internal enum Operations {
             internal enum Body: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json`.
                 internal struct jsonPayload: Codable, Hashable, Sendable {
-                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/name`.
-                    internal var name: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/firstName`.
+                    internal var firstName: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/middleName`.
+                    internal var middleName: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/lastName`.
+                    internal var lastName: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/contactId`.
+                    internal var contactId: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/rhythm`.
                     internal struct rhythmPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/rhythm/days`.
@@ -2623,29 +2647,55 @@ internal enum Operations {
                     internal var birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload?
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/removeBirthday`.
                     internal var removeBirthday: Swift.Bool?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/removePayload`.
+                    internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case middleName = "middleName"
+                        case lastName = "lastName"
+                        case contactId = "contactId"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/remove`.
+                    internal typealias removePayload = [Operations.changeFriend.Input.Body.jsonPayload.removePayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/remove`.
+                    internal var remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
-                    ///   - name:
+                    ///   - firstName:
+                    ///   - middleName:
+                    ///   - lastName:
+                    ///   - contactId:
                     ///   - rhythm:
                     ///   - birthday:
                     ///   - removeBirthday:
+                    ///   - remove:
                     internal init(
-                        name: Swift.String? = nil,
+                        firstName: Swift.String? = nil,
+                        middleName: Swift.String? = nil,
+                        lastName: Swift.String? = nil,
+                        contactId: Swift.String? = nil,
                         rhythm: Operations.changeFriend.Input.Body.jsonPayload.rhythmPayload? = nil,
                         birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
-                        removeBirthday: Swift.Bool? = nil
+                        removeBirthday: Swift.Bool? = nil,
+                        remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload? = nil
                     ) {
-                        self.name = name
+                        self.firstName = firstName
+                        self.middleName = middleName
+                        self.lastName = lastName
+                        self.contactId = contactId
                         self.rhythm = rhythm
                         self.birthday = birthday
                         self.removeBirthday = removeBirthday
+                        self.remove = remove
                     }
                     internal enum CodingKeys: String, CodingKey {
-                        case name
+                        case firstName
+                        case middleName
+                        case lastName
+                        case contactId
                         case rhythm
                         case birthday
                         case removeBirthday
+                        case remove
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/content/application\/json`.
