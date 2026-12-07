@@ -91,7 +91,7 @@ struct FriendsView: View {
         let close = { sheet = nil }
         switch shown {
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
-        case .edit(let friend): EditFriendSheet(friend: friend, store: store, close: close)
+        case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
         case .takeBreak(let friend):
             BreakSheet(friend: friend, store: store, taken: { breakShown = false }, close: close)
