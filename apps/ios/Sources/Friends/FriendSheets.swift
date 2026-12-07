@@ -37,7 +37,8 @@ private struct FriendSheetFrame<Content: View>: View {
     var body: some View {
         NudgeSheet(eyebrow: eyebrow) {
             Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            content()
+            // Locked while saving, so what's saved is what's shown (from CodeRabbit).
+            content().disabled(isSaving)
             if failed {
                 Text("Couldn't save that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
@@ -129,6 +130,8 @@ struct EditFriendSheet: View {
 struct BreakSheet: View {
     let friend: FriendItem
     let store: FriendsStore
+    /// After the server took the break, before the sheet closes.
+    var taken: () -> Void = {}
     let close: () -> Void
     /// Days from today, or nil for "Until I'm ready".
     @State private var length: Int? = 14
@@ -153,12 +156,19 @@ struct BreakSheet: View {
         }
     }
 
-    private func save() async -> Bool { await store.takeBreak(friend.id, until: Self.until(length)) }
+    private func save() async -> Bool {
+        guard await store.takeBreak(friend.id, until: Self.until(length)) else { return false }
+        taken()
+        return true
+    }
 
-    /// The day the break ends, "YYYY-MM-DD" in your calendar, or nil for "Until I'm ready".
+    /// The day the break ends, "YYYY-MM-DD", or nil for "Until I'm ready". Gregorian, like the server's dates, whatever
+    /// calendar the phone uses, in the phone's time zone (from CodeRabbit).
     static func until(_ days: Int?, from today: Date = .now) -> String? {
-        guard let days, let end = Calendar.current.date(byAdding: .day, value: days, to: today) else { return nil }
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: end)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = .current
+        guard let days, let end = gregorian.date(byAdding: .day, value: days, to: today) else { return nil }
+        let parts = gregorian.dateComponents([.year, .month, .day], from: end)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 }

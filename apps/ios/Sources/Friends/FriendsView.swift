@@ -19,6 +19,8 @@ struct FriendsView: View {
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: FriendSheet?
+    /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
+    @State private var problem: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +33,9 @@ struct FriendsView: View {
                             FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
                             FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
                         }
+                    }
+                    if let problem {
+                        Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
                     }
                     content
                 }
@@ -59,10 +64,6 @@ struct FriendsView: View {
         .nudgeSheet(isPresented: sheetShown, detents: sheetDetents) {
             if let sheet { sheetView(sheet) }
         }
-        // However a sheet closed, read the list again: a change can move a friend to another group.
-        .onChange(of: sheet == nil) { _, closed in
-            if closed { Task { await store.load() } }
-        }
     }
 
     private var sheetShown: Binding<Bool> {
@@ -83,7 +84,9 @@ struct FriendsView: View {
         switch shown {
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, close: close)
-        case .takeBreak(let friend): BreakSheet(friend: friend, store: store, close: close)
+        // A new break waits inside a closed fold, like every break (from CodeRabbit).
+        case .takeBreak(let friend):
+            BreakSheet(friend: friend, store: store, taken: { breakShown = false }, close: close)
         case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, close: close)
         }
     }
@@ -193,7 +196,11 @@ struct FriendsView: View {
                     Button("Take a break", systemImage: "moon.zzz") { sheet = .takeBreak(friend) }
                 } else {
                     Button("End break", systemImage: "sun.max") {
-                        Task { if await store.endBreak(friend.id) { await store.load() } }
+                        Task {
+                            problem =
+                                await store.endBreak(friend.id)
+                                ? nil : "Couldn't end the break with \(friend.name). Try again."
+                        }
                     }
                 }
                 Button("Remove \(friend.name)", systemImage: "trash", role: .destructive) { sheet = .remove(friend) }
