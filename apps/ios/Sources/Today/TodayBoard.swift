@@ -52,8 +52,12 @@ struct TodayBoard: Equatable, Sendable {
     /// Today first, then the next 6 days.
     let days: [Day]
 
-    /// Every contact on the board once, to read their photos. Each day's faces include everyone on its bubbles.
-    var contactIds: [String] { Array(Set(days.flatMap { $0.faces.compactMap(\.contactId) })) }
+    /// Every contact on the board once, first seen first, to read their photos. Each day's faces include everyone on
+    /// its bubbles.
+    var contactIds: [String] {
+        var seen = Set<String>()
+        return days.flatMap { $0.faces.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
+    }
 
     enum Result: Equatable, Sendable {
         case loaded(TodayBoard)
