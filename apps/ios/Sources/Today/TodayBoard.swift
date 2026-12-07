@@ -42,6 +42,9 @@ struct TodayBoard: Equatable, Sendable {
 
     /// With no friends Today asks who you want to keep up with; with some and nothing on the board, it's a quiet day.
     let hasFriends: Bool
+
+    /// The empty Today ("Add a friend"): no friends and nothing on any day, so a promise to yourself still shows.
+    var asksForAFriend: Bool { !hasFriends && days.allSatisfy { $0.open.isEmpty } }
     /// Today first, then the next 6 days.
     let days: [Day]
 

@@ -100,4 +100,24 @@ struct TodayBoardTests {
         #expect(TodayScreen.nextSixPM(after: at(8, 10), calendar: calendar) == at(8, 18))
         #expect(TodayScreen.nextSixPM(after: at(8, 19), calendar: calendar) == at(9, 18))
     }
+
+    // A promise to yourself stays on Today after your last friend goes (specs/004-today plan). Break: asking for a
+    // friend on hasFriends alone.
+    @Test func showsAPromiseToYourselfWithNoFriends() async {
+        let lonely = """
+            {"hasFriends":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[
+              \(Self.bubble("y1", kind: "promise", label: "Promise", friend: nil))
+            ],"friends":[],"done":0,"total":1}]}
+            """
+        let empty =
+            #"{"hasFriends":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[],"friends":[],"done":0,"total":0}]}"#
+        guard case .loaded(let withRun) = await load(StubTransport(json: lonely)),
+            case .loaded(let nothing) = await load(StubTransport(json: empty))
+        else {
+            Issue.record("expected boards")
+            return
+        }
+        #expect(!withRun.asksForAFriend)
+        #expect(nothing.asksForAFriend)
+    }
 }

@@ -24,7 +24,7 @@ struct TodayScreen: View {
             case nil:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(NudgeColor.sky.ignoresSafeArea())
-            case .loaded(let board) where !board.hasFriends:
+            case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(board: board, tab: $tab, onSettings: onSettings)
