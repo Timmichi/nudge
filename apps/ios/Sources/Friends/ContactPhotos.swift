@@ -14,9 +14,14 @@ import os
 
     func photo(for contactId: String?) -> Image? { contactId.flatMap { photos[$0] } }
 
-    /// Reads the photos of these contacts again, replacing what was there.
+    /// Reads the photos of these contacts again, replacing what was there. Without access to Contacts (turned off in
+    /// Settings) no photo shows: every friend is the ghost again.
     func load(_ ids: [String]) async {
-        guard ContactAccess.canRead, !ids.isEmpty else { return }
+        guard ContactAccess.canRead else {
+            photos = [:]
+            return
+        }
+        guard !ids.isEmpty else { return }
         let found = await Task.detached { Self.thumbnails(ids) }.value
         for id in ids { photos[id] = found[id].flatMap(UIImage.init(data:)).map(Image.init(uiImage:)) }
     }
@@ -52,8 +57,9 @@ enum ContactAccess {
         _ = try? await CNContactStore().requestAccess(for: .contacts)
     }
 
-    /// Whether this one contact can be read: with "only these contacts", a contact that wasn't shared can't be.
-    static func canRead(_ id: String) -> Bool {
+    /// Whether this one contact can be read: with "only these contacts", a contact that wasn't shared can't be. Reads
+    /// Contacts, so call it off the main actor.
+    nonisolated static func canRead(_ id: String) -> Bool {
         guard canRead else { return false }
         let keys = [CNContactIdentifierKey as CNKeyDescriptor]
         return (try? CNContactStore().unifiedContact(withIdentifier: id, keysToFetch: keys)) != nil
@@ -75,9 +81,18 @@ struct PickedContact: Equatable {
 
     init(_ contact: CNContact) {
         id = contact.identifier
-        firstName = contact.isKeyAvailable(CNContactGivenNameKey) ? contact.givenName : ""
+        let given = contact.isKeyAvailable(CNContactGivenNameKey) ? contact.givenName : ""
+        let family = contact.isKeyAvailable(CNContactFamilyNameKey) ? contact.familyName : ""
+        let company = contact.isKeyAvailable(CNContactOrganizationNameKey) ? contact.organizationName : ""
         middleName = contact.isKeyAvailable(CNContactMiddleNameKey) ? contact.middleName : ""
-        lastName = contact.isKeyAvailable(CNContactFamilyNameKey) ? contact.familyName : ""
+        // A first name is needed: a contact saved with only a last name or a company name starts with that instead.
+        if !given.isEmpty {
+            firstName = given
+            lastName = family
+        } else {
+            firstName = family.isEmpty ? company : family
+            lastName = ""
+        }
         let date = contact.isKeyAvailable(CNContactBirthdayKey) ? contact.birthday : nil
         if let month = date?.month, let day = date?.day, month != NSDateComponentUndefined,
             day != NSDateComponentUndefined
@@ -125,17 +140,17 @@ struct PickedContact: Equatable {
 }
 
 /// A friend's own card from Contacts, opened inside Nudge so a photo can be added there (Edit, then the photo). Answers
-/// once it's closed. Without access to that contact it opens Nudge's page in Settings instead.
+/// once it's closed. Without access to that contact it opens Nudge's page in Settings instead, where access can be
+/// given; a contact that's gone (deleted from Contacts) opens nothing.
 @MainActor final class ContactCard: NSObject, UIAdaptivePresentationControllerDelegate {
     private var continuation: CheckedContinuation<Void, Never>?
     private static var shown: ContactCard?
 
     static func open(_ id: String) async {
         let keys = [CNContactViewController.descriptorForRequiredKeys()]
-        guard shown == nil, let top = UIApplication.topViewController,
-            let contact = try? CNContactStore().unifiedContact(withIdentifier: id, keysToFetch: keys)
-        else {
-            ContactAccess.openSettings()
+        guard shown == nil, let top = UIApplication.topViewController else { return }
+        guard let contact = try? CNContactStore().unifiedContact(withIdentifier: id, keysToFetch: keys) else {
+            if CNContactStore.authorizationStatus(for: .contacts) != .authorized { ContactAccess.openSettings() }
             return
         }
         let card = ContactCard()
@@ -146,7 +161,8 @@ struct PickedContact: Equatable {
             controller.allowsEditing = true
             controller.allowsActions = false
             controller.contactStore = CNContactStore()
-            controller.navigationItem.rightBarButtonItem = UIBarButtonItem(
+            // On the left: the right is the card's own Edit, then Done.
+            controller.navigationItem.leftBarButtonItem = UIBarButtonItem(
                 systemItem: .close, primaryAction: UIAction { _ in top.dismiss(animated: true) { card.finish() } })
             let navigation = UINavigationController(rootViewController: controller)
             navigation.presentationController?.delegate = card
@@ -164,10 +180,13 @@ struct PickedContact: Equatable {
 }
 
 extension UIApplication {
-    /// The screen on top, to show iOS's Contacts screens over it.
+    /// The screen on top, to show iOS's Contacts screens over it. The scene may still be inactive just after iOS's
+    /// Contacts question closes, so an inactive one in front counts too.
     @MainActor static var topViewController: UIViewController? {
-        let scene = shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
+        let scenes = shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene =
+            scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
         var top = scene?.keyWindow?.rootViewController
         while let next = top?.presentedViewController { top = next }
         return top

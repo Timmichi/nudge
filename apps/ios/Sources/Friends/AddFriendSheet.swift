@@ -10,6 +10,8 @@ struct AddFriendSheet: View {
     let close: () -> Void
     @State private var firstName: String
     @State private var middleName = ""
+    /// Set when a contact with a middle name is picked, so the box stays while it's being cleared.
+    @State private var showsMiddle = false
     @State private var lastName: String
     @State private var picked: PickedContact?
     /// Whether Nudge can read the picked contact again later; if not, their photo won't show after today.
@@ -65,7 +67,7 @@ struct AddFriendSheet: View {
                     TextField("First name", text: $firstName).textContentType(.givenName).submitLabel(.next)
                         .focused($nameFocused).onSubmit(next)
                 }
-                if picked != nil && !middleName.isEmpty {
+                if showsMiddle {
                     NudgeField("Middle") { TextField("Middle", text: $middleName).textContentType(.middleName) }
                 }
                 NudgeField("Last name") {
@@ -95,7 +97,7 @@ struct AddFriendSheet: View {
     @ViewBuilder private func pickedHeader(_ picked: PickedContact) -> some View {
         HStack(spacing: NudgeSpace.m) {
             FriendFace(name: "\(picked.firstName) \(picked.lastName)", photo: photo, size: 64)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
                 Text(
                     [picked.firstName, picked.middleName, picked.lastName].filter { !$0.isEmpty }.joined(separator: " ")
                 )
@@ -131,9 +133,10 @@ struct AddFriendSheet: View {
         // The keyboard goes away so the picked contact and the photo suggestion are in view.
         nameFocused = false
         picked = contact
-        pickedReadable = ContactAccess.canRead(contact.id)
+        pickedReadable = await Task.detached { ContactAccess.canRead(contact.id) }.value
         firstName = contact.firstName
         middleName = contact.middleName
+        showsMiddle = !contact.middleName.isEmpty
         lastName = contact.lastName
         birthday = contact.birthday
         await photos.load([contact.id])

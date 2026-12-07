@@ -100,6 +100,8 @@ struct EditFriendSheet: View {
     @State private var middleName: String
     @State private var lastName: String
     @State private var contactId: String?
+    /// The photo of a contact just picked here, shown even when Nudge can't read Contacts later.
+    @State private var pickedPhoto: Image?
     @State private var birthday: FriendItem.Birthday?
 
     init(friend: FriendItem, store: FriendsStore, photos: ContactPhotos, close: @escaping () -> Void) {
@@ -122,7 +124,7 @@ struct EditFriendSheet: View {
             enabled: !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 }, save: save,
             close: close
         ) {
-            if photos.photo(for: contactId) == nil {
+            if photos.photo(for: contactId) ?? pickedPhoto == nil {
                 PhotoSuggestion(firstName: first.isEmpty ? friend.firstName : first, name: "\(first) \(lastName)") {
                     Task { await addPhoto() }
                 }
@@ -145,6 +147,7 @@ struct EditFriendSheet: View {
         await ContactAccess.askIfNeeded()
         guard let picked = await ContactPicker.pick() else { return }
         contactId = picked.id
+        pickedPhoto = picked.photo
         await photos.load([picked.id])
         if photos.photo(for: picked.id) == nil && picked.photo == nil {
             await ContactCard.open(picked.id)
