@@ -25,11 +25,19 @@ const ChangePromise = z.object({
   // The app's id for this action: required with a move; a resend with it changes nothing.
   actionId: z.uuid().optional(),
 });
+const PromiseIt = z.object({
+  day: z.iso.date(),
+  time: Clock.optional(),
+  text: Title.optional(),
+  details: Details.optional(),
+  countsAs: z.enum(countsAsKinds).optional(),
+  place: Place.optional(),
+});
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
 const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open"]) });
 
-// Changing a promise (specs/005-promises, "Editing"). Needs your account; anyone else's bubble
+// Changing a promise and promising a nudge (specs/005-promises, "Editing"). Needs your account; anyone else's bubble
 // is 404.
 export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
@@ -77,6 +85,35 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           return reply.code(400).send({ error: "bad_request" });
         }
         return reply.code(409).send({ error: result.status });
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/promise",
+      {
+        schema: {
+          operationId: "promiseNudge",
+          summary: "Promise a nudge: it becomes the promise, with a day",
+          description:
+            "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. " +
+            "Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was " +
+            "already answered.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: PromiseIt,
+          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: Conflict },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const now = todayIn(account.timeZone, clock());
+        const result = await bubbles.promise(request.userId, now.date, request.params.id, request.body);
+        if (result.status === "promised") return present(result.bubble, now);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
+        if (result.status === "bad_place") return reply.code(400).send({ error: "bad_request" });
+        return reply.code(409).send({ error: "not_open" });
       },
     );
   };

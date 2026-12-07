@@ -102,6 +102,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
     func changePromise(_ input: Operations.changePromise.Input) async throws -> Operations.changePromise.Output
+    /// Promise a nudge: it becomes the promise, with a day
+    ///
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
+    func promiseNudge(_ input: Operations.promiseNudge.Input) async throws -> Operations.promiseNudge.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -303,6 +310,23 @@ extension APIProtocol {
         body: Operations.changePromise.Input.Body
     ) async throws -> Operations.changePromise.Output {
         try await changePromise(Operations.changePromise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Promise a nudge: it becomes the promise, with a day
+    ///
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
+    internal func promiseNudge(
+        path: Operations.promiseNudge.Input.Path,
+        headers: Operations.promiseNudge.Input.Headers = .init(),
+        body: Operations.promiseNudge.Input.Body
+    ) async throws -> Operations.promiseNudge.Output {
+        try await promiseNudge(Operations.promiseNudge.Input(
             path: path,
             headers: headers,
             body: body

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// PATCH /v1/bubbles/:id (specs/005-promises, "Editing", "The API"). Expected answers
+// PATCH /v1/bubbles/:id and POST /v1/bubbles/:id/promise (specs/005-promises, "Editing", "The API"). Expected answers
 // come from the spec: before its day anything changes; on its day not the day and nobody taken off; a move ends the
 // bonus, even moved back; the promised kind follows changes only before its day.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
@@ -105,10 +105,26 @@ describe("PATCH /v1/bubbles/:id", () => {
   });
 });
 
-// Spec F1: two accounts. Break: a change reaching a bubble by id alone.
-it("never lets B change A's promises", async () => {
+describe("POST /v1/bubbles/:id/promise", () => {
+  // Break: the nudge copied instead of becoming the promise, or no first day / promised-on date (no bonus on offer).
+  it("makes the nudge the promise, and answers one already made", async () => {
+    const nudge = await pool.query<{ id: string }>(
+      "insert into bubbles (kind, nudge_type, text, counts_as) values ('nudge', 'rhythm', 'Ask how it went', 'call') returning id",
+    );
+    const id = nudge.rows[0]?.id ?? "";
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);
+    expect((await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-09" })).statusCode).toBe(400);
+    const promised = await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-11", time: "19:00" });
+    expect(promised.json()).toMatchObject({ id, kind: "promise", nudgeType: "rhythm", day: "2026-12-11", firstDay: "2026-12-11", keptYourWord: true });
+    expect((await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-14" })).json()).toEqual(promised.json());
+  });
+});
+
+// Spec F1: two accounts. Break: a change or promise reaching a bubble by id alone.
+it("never lets B change or promise A's bubbles", async () => {
   const b = await signedUp("Europe/Paris");
   expect((await patch(b, basketball, { text: "Mine" })).statusCode).toBe(404);
+  expect((await call(b, "POST", `/v1/bubbles/${basketball}/promise`, { day: "2026-12-14" })).statusCode).toBe(404);
   expect((await patch(b, "not-an-id", { text: "Mine" })).statusCode).toBe(404);
   expect((await patch(a, basketball, {})).json()).toMatchObject({ bubble: { text: "Basketball", day: "2026-12-12" } });
 });

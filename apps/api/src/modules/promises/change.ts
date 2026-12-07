@@ -25,6 +25,9 @@ export type Changed =
   | { status: "changed"; bubble: YourBubble; changeId: string | null }
   | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
 
+// Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
+export type Promised = { status: "promised"; bubble: YourBubble } | { status: "not_found" | "not_open" | "past_day" | "bad_place" };
+
 // One of your bubbles, locked until the transaction ends, so two changes at once take turns; null when it isn't yours
 // or is in Recently deleted.
 export async function lockYours(db: Db, userId: string, id: string): Promise<YourBubble | null> {
@@ -67,11 +70,13 @@ export async function setFriends(db: Db, userId: string, bubble: YourBubble, fri
   );
 }
 
-// Changing your promises (specs/005-promises, "Editing"). `today` is your local date.
+// Changing your promises, and promising a nudge (specs/005-promises, "Editing"). `today` is your local date.
 export interface ChangeStore {
   // Before its day anything changes; on its day not the day, and nobody is taken off. A move is kept in
   // bubble_changes, for Undo and the promise's history; `now` is the moment, for Undo's window.
   change(userId: string, today: string, now: Date, id: string, changes: PromiseChanges): Promise<Changed>;
+  // The nudge becomes a promise; one already a promise is answered as it is.
+  promise(userId: string, today: string, id: string, changes: PromiseChanges & { day: string }): Promise<Promised>;
 }
 
 export function changeStore(pool: pg.Pool): ChangeStore {
@@ -135,6 +140,33 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           [userId, bubble.id, changes.actionId, old, done, now],
         );
         return { status: "changed", bubble: changed, changeId: insertedId(change.rows) };
+      });
+    },
+    promise(userId, today, id, changes) {
+      return inTransaction(pool, async (db) => {
+        const bubble = await lockYours(db, userId, id);
+        if (bubble === null) return { status: "not_found" };
+        if (bubble.kind === "promise") return { status: "promised", bubble };
+        if (bubble.state !== "open") return { status: "not_open" };
+        if (changes.day < today) return { status: "past_day" };
+        const place = placeAfter(bubble, changes);
+        if (place === null) return { status: "bad_place" };
+        const countsAs = changes.countsAs ?? bubble.countsAs;
+        // The nudge becomes the promise (it isn't copied): its day as first set, its kind as promised, each friend
+        // promised today.
+        await writeBubble(db, bubble.id, {
+          kind: "promise",
+          day: changes.day,
+          first_day: changes.day,
+          counts_as: countsAs,
+          promised_counts_as: countsAs,
+          ...place,
+          ...(changes.text === undefined ? {} : { text: changes.text }),
+          ...(changes.details === undefined ? {} : { details: changes.details }),
+          ...(changes.time === undefined ? {} : { time: changes.time }),
+        });
+        await db.query("update bubble_members set promised_on = $3 where bubble_id = $1 and user_id = $2", [bubble.id, userId, today]);
+        return { status: "promised", bubble: await reread(db, userId, bubble.id) };
       });
     },
   };
