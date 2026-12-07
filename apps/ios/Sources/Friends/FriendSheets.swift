@@ -104,6 +104,7 @@ struct EditFriendSheet: View {
     @State private var pickedPhoto: Image?
     /// The contact just linked here can't be read again, so its photo won't show later.
     @State private var linkedUnreadable = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var birthday: FriendItem.Birthday?
 
     init(friend: FriendItem, store: FriendsStore, photos: ContactPhotos, close: @escaping () -> Void) {
@@ -137,6 +138,16 @@ struct EditFriendSheet: View {
             NudgeField("Middle name") { TextField("Optional", text: $middleName).textContentType(.middleName) }
             NudgeField("Last name") { TextField("Optional", text: $lastName).textContentType(.familyName) }
             BirthdayField(birthday: $birthday)
+        }
+        // Back from Settings, where Contacts may have been allowed: check the contact just linked again.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, linkedUnreadable, let id = contactId else { return }
+            Task {
+                let readable = await Task.detached { ContactAccess.canRead(id) }.value
+                guard contactId == id else { return }
+                linkedUnreadable = !readable
+                await photos.load([id])
+            }
         }
     }
 
