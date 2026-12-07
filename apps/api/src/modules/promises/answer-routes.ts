@@ -5,7 +5,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import { todayIn } from "../friends/standing.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
-import { BadRequest, FriendIds, hasDuplicates, NotFound } from "./routes.js";
+import { BadRequest, Clock, FriendIds, hasDuplicates, NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -27,6 +27,9 @@ const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string() });
 const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
+// The new promise's own id (a resend makes one), its day and an optional time.
+const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional() });
+const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "already_made_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
@@ -130,6 +133,39 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
         return present(result.bubble, now);
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/new-day",
+      {
+        schema: {
+          operationId: "pickNewDay",
+          summary: "Pick a new day: a new promise that makes this broken or cancelled one up",
+          description:
+            "For the friends whose part was missed or cancelled by them, with the same words, details, kind and " +
+            "place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The " +
+            "same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, already_made_up " +
+            "(another promise makes it up), id_taken.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: NewDay,
+          response: { 200: BubbleShape, 201: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NoNewDay },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null };
+        const result = await bubbles.newDay(request.userId, now.date, moment, request.params.id, made);
+        if (result.status === "new" || result.status === "again") {
+          return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
+        }
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
+        return reply.code(409).send({ error: result.status });
       },
     );
 

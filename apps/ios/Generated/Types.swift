@@ -130,6 +130,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/friend-cancelled`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/friend-cancelled/post(friendCancelled)`.
     func friendCancelled(_ input: Operations.friendCancelled.Input) async throws -> Operations.friendCancelled.Output
+    /// Pick a new day: a new promise that makes this broken or cancelled one up
+    ///
+    /// For the friends whose part was missed or cancelled by them, with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, already_made_up (another promise makes it up), id_taken.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
+    func pickNewDay(_ input: Operations.pickNewDay.Input) async throws -> Operations.pickNewDay.Output
     /// Undo a move, call-off or done, from the toast
     ///
     /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's answers and catch-ups. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
@@ -406,6 +413,23 @@ extension APIProtocol {
         body: Operations.friendCancelled.Input.Body
     ) async throws -> Operations.friendCancelled.Output {
         try await friendCancelled(Operations.friendCancelled.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Pick a new day: a new promise that makes this broken or cancelled one up
+    ///
+    /// For the friends whose part was missed or cancelled by them, with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, already_made_up (another promise makes it up), id_taken.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
+    internal func pickNewDay(
+        path: Operations.pickNewDay.Input.Path,
+        headers: Operations.pickNewDay.Input.Headers = .init(),
+        body: Operations.pickNewDay.Input.Body
+    ) async throws -> Operations.pickNewDay.Output {
+        try await pickNewDay(Operations.pickNewDay.Input(
             path: path,
             headers: headers,
             body: body
