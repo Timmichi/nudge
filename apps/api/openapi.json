@@ -115,6 +115,159 @@
           "status"
         ]
       },
+      "BubbleInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "nudge",
+              "promise"
+            ]
+          },
+          "nudgeType": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "rhythm",
+              "just_in_time",
+              "birthday"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "countsAs": {
+            "type": "string",
+            "enum": [
+              "text",
+              "call",
+              "think_of_them",
+              "play",
+              "give",
+              "help",
+              "meet_up"
+            ]
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "time": {
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "cancelled",
+              "skipped",
+              "missed",
+              "friend_cancelled",
+              "expired"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "line": {
+            "nullable": true,
+            "type": "string"
+          },
+          "place": {
+            "nullable": true,
+            "type": "string"
+          },
+          "firstDay": {
+            "nullable": true,
+            "type": "string"
+          },
+          "keptYourWord": {
+            "type": "boolean"
+          },
+          "bonusStars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "makesUpForBubbleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "friends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "shortName": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done",
+                    "cancelled",
+                    "skipped",
+                    "missed",
+                    "friend_cancelled",
+                    "expired"
+                  ]
+                },
+                "doneOn": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "shortName",
+                "state",
+                "doneOn"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "nudgeType",
+          "text",
+          "details",
+          "countsAs",
+          "stars",
+          "day",
+          "time",
+          "state",
+          "label",
+          "line",
+          "place",
+          "firstDay",
+          "keptYourWord",
+          "bonusStars",
+          "makesUpForBubbleId",
+          "friends"
+        ]
+      },
       "Friend": {
         "type": "object",
         "properties": {
@@ -217,6 +370,161 @@
           "lastCaughtUpOn",
           "onBreak",
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "Bubble": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "nudge",
+              "promise"
+            ]
+          },
+          "nudgeType": {
+            "nullable": true,
+            "type": "string",
+            "enum": [
+              "rhythm",
+              "just_in_time",
+              "birthday"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "countsAs": {
+            "type": "string",
+            "enum": [
+              "text",
+              "call",
+              "think_of_them",
+              "play",
+              "give",
+              "help",
+              "meet_up"
+            ]
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "time": {
+            "nullable": true,
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "cancelled",
+              "skipped",
+              "missed",
+              "friend_cancelled",
+              "expired"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "line": {
+            "nullable": true,
+            "type": "string"
+          },
+          "place": {
+            "nullable": true,
+            "type": "string"
+          },
+          "firstDay": {
+            "nullable": true,
+            "type": "string"
+          },
+          "keptYourWord": {
+            "type": "boolean"
+          },
+          "bonusStars": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "makesUpForBubbleId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "friends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "shortName": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "done",
+                    "cancelled",
+                    "skipped",
+                    "missed",
+                    "friend_cancelled",
+                    "expired"
+                  ]
+                },
+                "doneOn": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "shortName",
+                "state",
+                "doneOn"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "nudgeType",
+          "text",
+          "details",
+          "countsAs",
+          "stars",
+          "day",
+          "time",
+          "state",
+          "label",
+          "line",
+          "place",
+          "firstDay",
+          "keptYourWord",
+          "bonusStars",
+          "makesUpForBubbleId",
+          "friends"
         ],
         "additionalProperties": false
       }
@@ -1492,6 +1800,7 @@
                                   "enum": [
                                     "open",
                                     "done",
+                                    "cancelled",
                                     "skipped",
                                     "missed",
                                     "friend_cancelled",
@@ -1504,6 +1813,66 @@
                                 "line": {
                                   "nullable": true,
                                   "type": "string"
+                                },
+                                "place": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "firstDay": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "keptYourWord": {
+                                  "type": "boolean"
+                                },
+                                "bonusStars": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "makesUpForBubbleId": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "friends": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "shortName": {
+                                        "type": "string"
+                                      },
+                                      "contactId": {
+                                        "type": "string"
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "enum": [
+                                          "open",
+                                          "done",
+                                          "cancelled",
+                                          "skipped",
+                                          "missed",
+                                          "friend_cancelled",
+                                          "expired"
+                                        ]
+                                      },
+                                      "doneOn": {
+                                        "nullable": true,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "shortName",
+                                      "state",
+                                      "doneOn"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 },
                                 "friend": {
                                   "nullable": true,
@@ -1539,6 +1908,12 @@
                                 "state",
                                 "label",
                                 "line",
+                                "place",
+                                "firstDay",
+                                "keptYourWord",
+                                "bonusStars",
+                                "makesUpForBubbleId",
+                                "friends",
                                 "friend"
                               ],
                               "additionalProperties": false

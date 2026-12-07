@@ -139,6 +139,209 @@ extension Components {
                 case status
             }
         }
+        /// - Remark: Generated from `#/components/schemas/BubbleInput`.
+        internal struct BubbleInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/kind`.
+            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case nudge = "nudge"
+                case promise = "promise"
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/kind`.
+            internal var kind: Components.Schemas.BubbleInput.kindPayload
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/nudgeType`.
+            internal enum nudgeTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case rhythm = "rhythm"
+                case just_in_time = "just_in_time"
+                case birthday = "birthday"
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/nudgeType`.
+            internal var nudgeType: Components.Schemas.BubbleInput.nudgeTypePayload?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/text`.
+            internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/countsAs`.
+            internal var countsAs: Components.Schemas.BubbleInput.countsAsPayload
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/stars`.
+            internal var stars: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/day`.
+            internal var day: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/time`.
+            internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/state`.
+            internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case open = "open"
+                case done = "done"
+                case cancelled = "cancelled"
+                case skipped = "skipped"
+                case missed = "missed"
+                case friend_cancelled = "friend_cancelled"
+                case expired = "expired"
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/state`.
+            internal var state: Components.Schemas.BubbleInput.statePayload
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/label`.
+            internal var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/line`.
+            internal var line: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/place`.
+            internal var place: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/firstDay`.
+            internal var firstDay: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/keptYourWord`.
+            internal var keptYourWord: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/bonusStars`.
+            internal var bonusStars: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/makesUpForBubbleId`.
+            internal var makesUpForBubbleId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload`.
+            internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/id`.
+                internal var id: Swift.String
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/shortName`.
+                internal var shortName: Swift.String
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/contactId`.
+                internal var contactId: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/state`.
+                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case open = "open"
+                    case done = "done"
+                    case cancelled = "cancelled"
+                    case skipped = "skipped"
+                    case missed = "missed"
+                    case friend_cancelled = "friend_cancelled"
+                    case expired = "expired"
+                }
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/state`.
+                internal var state: Components.Schemas.BubbleInput.friendsPayloadPayload.statePayload
+                /// - Remark: Generated from `#/components/schemas/BubbleInput/friendsPayload/doneOn`.
+                internal var doneOn: Swift.String?
+                /// Creates a new `friendsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - shortName:
+                ///   - contactId:
+                ///   - state:
+                ///   - doneOn:
+                internal init(
+                    id: Swift.String,
+                    shortName: Swift.String,
+                    contactId: Swift.String? = nil,
+                    state: Components.Schemas.BubbleInput.friendsPayloadPayload.statePayload,
+                    doneOn: Swift.String? = nil
+                ) {
+                    self.id = id
+                    self.shortName = shortName
+                    self.contactId = contactId
+                    self.state = state
+                    self.doneOn = doneOn
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                    case shortName
+                    case contactId
+                    case state
+                    case doneOn
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/friends`.
+            internal typealias friendsPayload = [Components.Schemas.BubbleInput.friendsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/BubbleInput/friends`.
+            internal var friends: Components.Schemas.BubbleInput.friendsPayload
+            /// Creates a new `BubbleInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - kind:
+            ///   - nudgeType:
+            ///   - text:
+            ///   - details:
+            ///   - countsAs:
+            ///   - stars:
+            ///   - day:
+            ///   - time:
+            ///   - state:
+            ///   - label:
+            ///   - line:
+            ///   - place:
+            ///   - firstDay:
+            ///   - keptYourWord:
+            ///   - bonusStars:
+            ///   - makesUpForBubbleId:
+            ///   - friends:
+            internal init(
+                id: Swift.String,
+                kind: Components.Schemas.BubbleInput.kindPayload,
+                nudgeType: Components.Schemas.BubbleInput.nudgeTypePayload? = nil,
+                text: Swift.String,
+                details: Swift.String,
+                countsAs: Components.Schemas.BubbleInput.countsAsPayload,
+                stars: Swift.Int,
+                day: Swift.String? = nil,
+                time: Swift.String? = nil,
+                state: Components.Schemas.BubbleInput.statePayload,
+                label: Swift.String,
+                line: Swift.String? = nil,
+                place: Swift.String? = nil,
+                firstDay: Swift.String? = nil,
+                keptYourWord: Swift.Bool,
+                bonusStars: Swift.Int,
+                makesUpForBubbleId: Swift.String? = nil,
+                friends: Components.Schemas.BubbleInput.friendsPayload
+            ) {
+                self.id = id
+                self.kind = kind
+                self.nudgeType = nudgeType
+                self.text = text
+                self.details = details
+                self.countsAs = countsAs
+                self.stars = stars
+                self.day = day
+                self.time = time
+                self.state = state
+                self.label = label
+                self.line = line
+                self.place = place
+                self.firstDay = firstDay
+                self.keptYourWord = keptYourWord
+                self.bonusStars = bonusStars
+                self.makesUpForBubbleId = makesUpForBubbleId
+                self.friends = friends
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case nudgeType
+                case text
+                case details
+                case countsAs
+                case stars
+                case day
+                case time
+                case state
+                case label
+                case line
+                case place
+                case firstDay
+                case keptYourWord
+                case bonusStars
+                case makesUpForBubbleId
+                case friends
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Friend`.
         internal struct Friend: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Friend/id`.
@@ -371,6 +574,334 @@ extension Components {
                     "lastCaughtUpOn",
                     "onBreak",
                     "status"
+                ])
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Bubble`.
+        internal struct Bubble: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Bubble/id`.
+            internal var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Bubble/kind`.
+            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case nudge = "nudge"
+                case promise = "promise"
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/kind`.
+            internal var kind: Components.Schemas.Bubble.kindPayload
+            /// - Remark: Generated from `#/components/schemas/Bubble/nudgeType`.
+            internal enum nudgeTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case rhythm = "rhythm"
+                case just_in_time = "just_in_time"
+                case birthday = "birthday"
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/nudgeType`.
+            internal var nudgeType: Components.Schemas.Bubble.nudgeTypePayload?
+            /// - Remark: Generated from `#/components/schemas/Bubble/text`.
+            internal var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Bubble/details`.
+            internal var details: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Bubble/countsAs`.
+            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case text = "text"
+                case call = "call"
+                case think_of_them = "think_of_them"
+                case play = "play"
+                case give = "give"
+                case help = "help"
+                case meet_up = "meet_up"
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/countsAs`.
+            internal var countsAs: Components.Schemas.Bubble.countsAsPayload
+            /// - Remark: Generated from `#/components/schemas/Bubble/stars`.
+            internal var stars: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Bubble/day`.
+            internal var day: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/time`.
+            internal var time: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/state`.
+            internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case open = "open"
+                case done = "done"
+                case cancelled = "cancelled"
+                case skipped = "skipped"
+                case missed = "missed"
+                case friend_cancelled = "friend_cancelled"
+                case expired = "expired"
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/state`.
+            internal var state: Components.Schemas.Bubble.statePayload
+            /// - Remark: Generated from `#/components/schemas/Bubble/label`.
+            internal var label: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Bubble/line`.
+            internal var line: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/place`.
+            internal var place: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/firstDay`.
+            internal var firstDay: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/keptYourWord`.
+            internal var keptYourWord: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Bubble/bonusStars`.
+            internal var bonusStars: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Bubble/makesUpForBubbleId`.
+            internal var makesUpForBubbleId: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload`.
+            internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/id`.
+                internal var id: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/shortName`.
+                internal var shortName: Swift.String
+                /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/contactId`.
+                internal var contactId: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/state`.
+                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case open = "open"
+                    case done = "done"
+                    case cancelled = "cancelled"
+                    case skipped = "skipped"
+                    case missed = "missed"
+                    case friend_cancelled = "friend_cancelled"
+                    case expired = "expired"
+                }
+                /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/state`.
+                internal var state: Components.Schemas.Bubble.friendsPayloadPayload.statePayload
+                /// - Remark: Generated from `#/components/schemas/Bubble/friendsPayload/doneOn`.
+                internal var doneOn: Swift.String?
+                /// Creates a new `friendsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - shortName:
+                ///   - contactId:
+                ///   - state:
+                ///   - doneOn:
+                internal init(
+                    id: Swift.String,
+                    shortName: Swift.String,
+                    contactId: Swift.String? = nil,
+                    state: Components.Schemas.Bubble.friendsPayloadPayload.statePayload,
+                    doneOn: Swift.String? = nil
+                ) {
+                    self.id = id
+                    self.shortName = shortName
+                    self.contactId = contactId
+                    self.state = state
+                    self.doneOn = doneOn
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case id
+                    case shortName
+                    case contactId
+                    case state
+                    case doneOn
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.id = try container.decode(
+                        Swift.String.self,
+                        forKey: .id
+                    )
+                    self.shortName = try container.decode(
+                        Swift.String.self,
+                        forKey: .shortName
+                    )
+                    self.contactId = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .contactId
+                    )
+                    self.state = try container.decode(
+                        Components.Schemas.Bubble.friendsPayloadPayload.statePayload.self,
+                        forKey: .state
+                    )
+                    self.doneOn = try container.decodeIfPresent(
+                        Swift.String.self,
+                        forKey: .doneOn
+                    )
+                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                        "id",
+                        "shortName",
+                        "contactId",
+                        "state",
+                        "doneOn"
+                    ])
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/Bubble/friends`.
+            internal typealias friendsPayload = [Components.Schemas.Bubble.friendsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/Bubble/friends`.
+            internal var friends: Components.Schemas.Bubble.friendsPayload
+            /// Creates a new `Bubble`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - kind:
+            ///   - nudgeType:
+            ///   - text:
+            ///   - details:
+            ///   - countsAs:
+            ///   - stars:
+            ///   - day:
+            ///   - time:
+            ///   - state:
+            ///   - label:
+            ///   - line:
+            ///   - place:
+            ///   - firstDay:
+            ///   - keptYourWord:
+            ///   - bonusStars:
+            ///   - makesUpForBubbleId:
+            ///   - friends:
+            internal init(
+                id: Swift.String,
+                kind: Components.Schemas.Bubble.kindPayload,
+                nudgeType: Components.Schemas.Bubble.nudgeTypePayload? = nil,
+                text: Swift.String,
+                details: Swift.String,
+                countsAs: Components.Schemas.Bubble.countsAsPayload,
+                stars: Swift.Int,
+                day: Swift.String? = nil,
+                time: Swift.String? = nil,
+                state: Components.Schemas.Bubble.statePayload,
+                label: Swift.String,
+                line: Swift.String? = nil,
+                place: Swift.String? = nil,
+                firstDay: Swift.String? = nil,
+                keptYourWord: Swift.Bool,
+                bonusStars: Swift.Int,
+                makesUpForBubbleId: Swift.String? = nil,
+                friends: Components.Schemas.Bubble.friendsPayload
+            ) {
+                self.id = id
+                self.kind = kind
+                self.nudgeType = nudgeType
+                self.text = text
+                self.details = details
+                self.countsAs = countsAs
+                self.stars = stars
+                self.day = day
+                self.time = time
+                self.state = state
+                self.label = label
+                self.line = line
+                self.place = place
+                self.firstDay = firstDay
+                self.keptYourWord = keptYourWord
+                self.bonusStars = bonusStars
+                self.makesUpForBubbleId = makesUpForBubbleId
+                self.friends = friends
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case id
+                case kind
+                case nudgeType
+                case text
+                case details
+                case countsAs
+                case stars
+                case day
+                case time
+                case state
+                case label
+                case line
+                case place
+                case firstDay
+                case keptYourWord
+                case bonusStars
+                case makesUpForBubbleId
+                case friends
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.id = try container.decode(
+                    Swift.String.self,
+                    forKey: .id
+                )
+                self.kind = try container.decode(
+                    Components.Schemas.Bubble.kindPayload.self,
+                    forKey: .kind
+                )
+                self.nudgeType = try container.decodeIfPresent(
+                    Components.Schemas.Bubble.nudgeTypePayload.self,
+                    forKey: .nudgeType
+                )
+                self.text = try container.decode(
+                    Swift.String.self,
+                    forKey: .text
+                )
+                self.details = try container.decode(
+                    Swift.String.self,
+                    forKey: .details
+                )
+                self.countsAs = try container.decode(
+                    Components.Schemas.Bubble.countsAsPayload.self,
+                    forKey: .countsAs
+                )
+                self.stars = try container.decode(
+                    Swift.Int.self,
+                    forKey: .stars
+                )
+                self.day = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .day
+                )
+                self.time = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .time
+                )
+                self.state = try container.decode(
+                    Components.Schemas.Bubble.statePayload.self,
+                    forKey: .state
+                )
+                self.label = try container.decode(
+                    Swift.String.self,
+                    forKey: .label
+                )
+                self.line = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .line
+                )
+                self.place = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .place
+                )
+                self.firstDay = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .firstDay
+                )
+                self.keptYourWord = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .keptYourWord
+                )
+                self.bonusStars = try container.decode(
+                    Swift.Int.self,
+                    forKey: .bonusStars
+                )
+                self.makesUpForBubbleId = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .makesUpForBubbleId
+                )
+                self.friends = try container.decode(
+                    Components.Schemas.Bubble.friendsPayload.self,
+                    forKey: .friends
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "id",
+                    "kind",
+                    "nudgeType",
+                    "text",
+                    "details",
+                    "countsAs",
+                    "stars",
+                    "day",
+                    "time",
+                    "state",
+                    "label",
+                    "line",
+                    "place",
+                    "firstDay",
+                    "keptYourWord",
+                    "bonusStars",
+                    "makesUpForBubbleId",
+                    "friends"
                 ])
             }
         }

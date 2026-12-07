@@ -55,7 +55,7 @@ interface NewBubble {
   at?: number;
 }
 
-async function bubble(userId: string, friendId: string, b: NewBubble): Promise<void> {
+async function bubble(userId: string, friendId: string, b: NewBubble): Promise<string> {
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, time, created_at, first_day, promised_counts_as)
      values ($1, $2, $3, $4, $5, $6, timestamptz '2026-12-01T00:00:00Z' + make_interval(mins => $7),
@@ -66,11 +66,13 @@ async function bubble(userId: string, friendId: string, b: NewBubble): Promise<v
     "insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, $4, $5)",
     [made.rows[0]?.id, userId, friendId, b.state ?? "open", b.doneOn ?? null],
   );
+  return made.rows[0]?.id ?? "";
 }
 
 interface Shown {
   text: string;
   state: string;
+  friends: { id: string; shortName: string; contactId?: string; state: string; doneOn: string | null }[];
   label: string;
   line: string | null;
   stars: number;
@@ -232,6 +234,39 @@ describe("GET /v1/today", () => {
       { id: sam, name: "Sam", contactId: "sam-contact", count: 1 },
       { id: leo, name: "Leo", count: 1 },
     ]);
+  });
+
+  // specs/005-promises, "A promise reads": one bubble with everyone on it, each with their own answer; F3's `friend`
+  // stays as the first of them until the app reads `friends`. Break: one bubble per row (Basketball twice), or a
+  // strip face missing for the second friend.
+  it("shows a promise with several friends once, with each friend's answer", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const priya = await friend(a.authorization, "Priya", undefined, "priya-contact");
+    const basketball = await bubble(a.id, sam, { kind: "promise", text: "Basketball", countsAs: "meet_up", day: "2026-12-08", at: 1 });
+    // Priya was put on it later, so she comes after Sam.
+    await pool.query(
+      "insert into bubble_members (bubble_id, user_id, friend_id, created_at) values ($1, $2, $3, now() + interval '1 second')",
+      [basketball, a.id, priya],
+    );
+    // "Sam cancelled", then "I went anyway": done today, though Sam's answer stays friend_cancelled.
+    const run = await bubble(a.id, sam, { kind: "promise", text: "Go for a run", day: "2026-12-08", at: 2 });
+    await pool.query("update bubble_members set state = 'friend_cancelled', done_on = '2026-12-08' where bubble_id = $1", [run]);
+
+    const day = (await today(a.authorization)).days[0];
+    const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
+    const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
+    const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
+    expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([
+      ["Basketball", "open", "Sam", [samOpen, priyaOpen]],
+      ["Go for a run", "friend_cancelled", "Sam", [samWent]],
+    ]);
+    expect(day?.friends).toEqual([
+      { id: sam, name: "Sam", count: 2 },
+      { id: priya, name: "Priya", contactId: "priya-contact", count: 1 },
+    ]);
+    expect([day?.done, day?.total]).toEqual([1, 2]);
   });
 
   // Spec F1: account B can't read account A's data.
