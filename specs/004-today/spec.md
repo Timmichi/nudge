@@ -56,8 +56,9 @@ the regular it came from (F5, F12), the v1.1 columns in #72.
 - **A bubble goes when its last person goes** (#72), by a database trigger, so deleting a friend or an account never
   leaves a bubble with nobody in it.
 - **The 40 characters** are counted by the API, as a person counts them (`src/rules/title.ts`). Postgres can't count
-  that way, so its check is a backstop of 160 code points (an emoji can be several); the API refuses more than that too,
-  so the database never answers with an error.
+  that way, so its check is a backstop of 160 code points (an emoji can be several). A title is therefore at most 40
+  characters **and** at most 160 code points; only a long run of family or flag emoji reaches the second limit. The API
+  refuses either, so the database never answers with an error.
 - **Indexes:** `bubble_members (user_id, state)` for Today, `(friend_id)` and `(bubble_id, user_id)` unique. Every
   foreign key leads an index; the schema test from F2 checks it, and the timestamps and trigger, on every table.
 
@@ -76,8 +77,8 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
   strip's.
 - A bubble reads `{ id, kind, nudgeType, text, details, countsAs, stars, day, time, state, label, line, friend }`,
   where `friend` is `{ id, name }`, or null for a promise to yourself (B). Such a bubble counts in its day's
-  `done / total` but adds no one to `friends`. `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40;
-  F7's limits and Kept your word come later). `label` and `line` are the words on the bubble, made on the server in
+  `done / total` but adds no one to `friends`. `stars` is its kind's stars (text 5, call 20, think of them 10, play 20, give 20, help 40, meet up 40),
+  and a promise to yourself a flat 5 whatever it counts as (decision B; F7's limits and Kept your word come later). `label` and `line` are the words on the bubble, made on the server in
   your time zone, like F2's status line (decision D): "Promise · 6 PM", "Rhythm · due Fri" with the line "This, or
   any catch-up by Fri", "Rhythm · 3 days overdue", "Birthday · today", "Nudge · today only" (a just-in-time nudge with
   no day of its own, as in the frames), "Nudge · Thu".
@@ -89,8 +90,8 @@ It answers `{ hasFriends, days: [Day ×7] }`, today first:
 Board "Exploring · a promise to yourself" (DECIDED) in `nudge-explore-social.pen`. It changes the approved Bubble, in
 its own NudgeUI pull request.
 
-- **The person chip comes first**, then the label, title and line: a 20 pt photo circle and the first name (DM Sans
-  12.5 bold) on a white pill (corner radius 12, padding 2 / 8 / 2 / 2, a 1 pt stroke of #1C2742 at 10%). Contact
+- **The person chip comes first**, then the label, title and line: a 20 pt photo circle and the short name (DM Sans
+  12.5 bold; "Sam", or "Sam K." when two friends share a first name, which comes with F2's names, #137) on a white pill (corner radius 12, padding 2 / 8 / 2 / 2, a 1 pt stroke of #1C2742 at 10%). Contact
   photos aren't built yet, so the circle shows initials on a grey gradient. A promise to yourself has no chip. No face
   on the bubble's edge.
 - **The kind stamp** sits on the edge, its centre on the circle at 45° top right, half over the edge: the maroon
@@ -123,7 +124,7 @@ Someone else's bubble never appears; the two-account test checks B's board never
 - **A.** Tables as above: a bubble has a list of members; each member's done is their own; deleting your account
   removes only you. Named `bubble_members` ("bubble person" was confusing; #72 matches).
 - **B.** Promises to yourself are allowed (Q39 decided): a bubble's friend is optional in the table, the API and the
-  app. F3 only stores and shows one (no chip) with its 5 stars (Q39); its limits, Kept your word and streak rules
+  app. F3 only stores and shows one (no chip) with a flat 5 stars whatever it counts as (Q39); its limits, Kept your word and streak rules
   are F4's and F7's.
 - **C.** Within a rank, a bubble with a time goes first.
 - **D.** The server writes the label and line ("the backend should hold all that text"). Nudge's own titles never
