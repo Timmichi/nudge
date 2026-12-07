@@ -10,6 +10,7 @@ import {
   lockedOnItsDay,
   promisedKindAfter,
   restoredState,
+  sameWords,
   starsOf,
   starTotal,
   type PromiseFacts,
@@ -63,12 +64,12 @@ describe("Kept your word", () => {
 describe("the star total", () => {
   // Break: promises to yourself with the same words paying twice, or friends' rows being grouped.
   it("pays promises to yourself with the same words on the same day once, and every friend's row", () => {
-    const run = (once: string, keptYourWord: number) => ({ once, kind: 10, keptYourWord });
+    const run = (words: string, day: string, keptYourWord: number) => ({ once: `${sameWords(words)}|${day}`, kind: 10, keptYourWord });
     expect(
       starTotal([
-        run("go for a run|2026-12-12", 0),
-        run("go for a run|2026-12-12", 5),
-        run("go for a run|2026-12-13", 0),
+        run("Go for a run", "2026-12-12", 0),
+        run(" go  for a RUN ", "2026-12-12", 5),
+        run("Go for a run", "2026-12-13", 0),
         { once: null, kind: 80, keptYourWord: 40 },
         { once: null, kind: 80, keptYourWord: 0 },
       ]),
@@ -105,10 +106,12 @@ describe("calling off, deleting, restoring", () => {
     expect(deleteRefusal(firstDay, "2026-12-11", false)).toBe("not_open");
   });
 
-  // Break: restoring after its day bringing back an open promise that then breaks in the check-in.
-  it("restores one whose day passed as called off", () => {
-    expect(restoredState(firstDay, "2026-12-13")).toBe("cancelled");
-    expect(restoredState(firstDay, firstDay)).toBe("open");
+  // Break: restoring after its day bringing back an open promise that then breaks in the check-in, or touching an
+  // answer already given.
+  it("restores an open one whose day passed as called off, and leaves other answers", () => {
+    expect(restoredState("open", firstDay, "2026-12-13")).toBe("cancelled");
+    expect(restoredState("open", firstDay, firstDay)).toBe("open");
+    expect(restoredState("done", firstDay, "2026-12-13")).toBe("done");
   });
 
   // Ahead of and behind UTC (Kiritimati +14, Kolkata +5:30, Los Angeles, Pago Pago -11): a call-off one minute before
@@ -138,10 +141,12 @@ describe("Undo", () => {
 
 describe("a bubble's state", () => {
   // Break: a promise kept with Priya after Sam cancelled reading as cancelled.
-  it("is open while anyone's is, then done, then the first row's", () => {
+  // Break: an answer taken from whichever row comes first, so Sam cancelling hides Priya's broken promise.
+  it("is open while anyone's is, then done, then broken, whatever the order", () => {
     expect(bubbleState(["friend_cancelled", "open"])).toBe("open");
     expect(bubbleState(["friend_cancelled", "done"])).toBe("done");
-    expect(bubbleState(["missed", "missed"])).toBe("missed");
+    expect(bubbleState(["friend_cancelled", "missed"])).toBe("missed");
+    expect(bubbleState(["missed", "friend_cancelled"])).toBe("missed");
   });
 });
 

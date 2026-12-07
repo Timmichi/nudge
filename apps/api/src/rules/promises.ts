@@ -7,7 +7,8 @@ import { starsFor, type CountsAs } from "./stars.js";
 export interface PromiseFacts {
   // Its day as first set; null for a nudge or "We caught up", which never earn the bonus.
   firstDay: string | null;
-  // It was moved at least once (moving back doesn't bring the bonus back; Pick a new day counts as moved).
+  // It was moved at least once (moving back doesn't bring the bonus back). Pick a new day sets moved_at when it makes
+  // the promise, so it counts as moved.
   moved: boolean;
   // What it counted as when promised, and what it counts as now (or when done).
   promisedCountsAs: CountsAs | null;
@@ -28,6 +29,10 @@ export interface Stars {
   // The Kept your word bonus.
   keptYourWord: number;
 }
+
+// Each person's answer on a bubble (bubble_members.state).
+export const memberStates = ["open", "done", "cancelled", "skipped", "missed", "friend_cancelled", "expired"] as const;
+export type MemberState = (typeof memberStates)[number];
 
 // What this row is worth when done: its kind's stars (a flat amount for a promise to yourself).
 const kindStars = (p: PromiseFacts): number => starsFor(p.countsAs, p.forYourself);
@@ -109,28 +114,25 @@ export const promisedKindAfter = (p: { day: string; promisedCountsAs: CountsAs }
 // say so first (countsAsBroken; a free call-off sent at 11:59 PM that arrives at midnight would otherwise break it).
 export const callOffState = (day: string, today: string): "cancelled" | "missed" => (today < day ? "cancelled" : "missed");
 
-// Only an open promise, only before its day, goes to Recently deleted.
+// Only an open promise, only before its day, goes to Recently deleted. "on_its_day" also covers a day already passed
+// (the promise waits for the check-in, F7).
 export function deleteRefusal(day: string, today: string, open: boolean): "not_open" | "on_its_day" | null {
   if (!open) return "not_open";
   return today >= day ? "on_its_day" : null;
 }
 
-// Restoring never breaks a promise: one whose day has passed comes back called off.
-export const restoredState = (day: string, today: string): "open" | "cancelled" => (day < today ? "cancelled" : "open");
+// Restoring never breaks a promise: an open row whose day has passed comes back called off. Any other answer (done,
+// broken, cancelled) stays as it was.
+export const restoredState = (state: MemberState, day: string, today: string): MemberState =>
+  state === "open" && day < today ? "cancelled" : state;
 
 // Undo works for about 10 s, and only on the latest change to that bubble.
 export const UNDO_SECONDS = 10;
 export const canUndo = (madeAt: Date, now: Date, latest: boolean): boolean =>
   latest && now.getTime() - madeAt.getTime() <= UNDO_SECONDS * 1000;
 
-// Each person's answer on a bubble (bubble_members.state).
-export const memberStates = ["open", "done", "cancelled", "skipped", "missed", "friend_cancelled", "expired"] as const;
-export type MemberState = (typeof memberStates)[number];
-
-// A bubble's one state from your rows on it, for the bubble's own `state`: open while anyone's is open, then done if
-// anyone's is done, else the first row's (all called off, all broken, or all cancelled by the friend).
-export function bubbleState(states: MemberState[]): MemberState {
-  if (states.includes("open")) return "open";
-  if (states.includes("done")) return "done";
-  return states[0] ?? "open";
-}
+// A bubble's one state from your rows on it, for the bubble's own `state`, whatever order the rows come in: open while
+// anyone's is open, then done if anyone's is done, then broken before called off before cancelled by the friend.
+const stateOrder: MemberState[] = ["open", "done", "missed", "cancelled", "friend_cancelled", "skipped", "expired"];
+export const bubbleState = (states: MemberState[]): MemberState =>
+  stateOrder.find((state) => states.includes(state)) ?? "open";
