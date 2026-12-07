@@ -53,26 +53,30 @@ struct AddFriendSheet: View {
     private var closenessStep: some View {
         NudgeSheet(eyebrow: "Adding \(trimmed)") {
             Text("How close are you with \(trimmed)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            ForEach(Array(Rhythm.closeness.enumerated()), id: \.offset) { index, answer in
-                ChoiceCard(answer.title, subtitle: answer.subtitle, selected: closeness == index) {
-                    closeness = index
-                    rhythmDays = answer.days
-                }
-            }
-            if closeness != nil {
-                NudgeField("Rhythm") {
-                    HStack {
-                        Text("Catch up: \(Rhythm.words(rhythmDays).lowercased())")
-                        Spacer()
-                        Button(choosingRhythm ? "Done" : "Change") { choosingRhythm.toggle() }
-                            .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
+            // The answers stay as they were sent while adding, so what's saved is what's shown (from CodeRabbit).
+            Group {
+                ForEach(Array(Rhythm.closeness.enumerated()), id: \.offset) { index, answer in
+                    ChoiceCard(answer.title, subtitle: answer.subtitle, selected: closeness == index) {
+                        closeness = index
+                        rhythmDays = answer.days
                     }
                 }
-                if choosingRhythm { RhythmPicker(days: $rhythmDays) }
-                Text("Closeness only suggests a rhythm. Change it here or any time.")
-                    .font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
-                BirthdayField(birthday: $birthday)
+                if closeness != nil {
+                    NudgeField("Rhythm") {
+                        HStack {
+                            Text("Catch up: \(Rhythm.words(rhythmDays).lowercased())")
+                            Spacer()
+                            Button(choosingRhythm ? "Done" : "Change") { choosingRhythm.toggle() }
+                                .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
+                        }
+                    }
+                    if choosingRhythm { RhythmPicker(days: $rhythmDays) }
+                    Text("Closeness only suggests a rhythm. Change it here or any time.")
+                        .font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    BirthdayField(birthday: $birthday)
+                }
             }
+            .disabled(isAdding)
             if failed {
                 Text("Couldn't add \(trimmed). Try again.").font(NudgeFont.textStrong)
                     .foregroundStyle(NudgeColor.danger)
@@ -133,7 +137,7 @@ struct BirthdayField: View {
                 VStack(alignment: .leading, spacing: NudgeSpace.s) {
                     HStack {
                         Picker("Month", selection: part(\.month, birthday)) {
-                            ForEach(1...12, id: \.self) { Text(Calendar.current.monthSymbols[$0 - 1]).tag($0) }
+                            ForEach(1...12, id: \.self) { Text(Self.months[$0 - 1]).tag($0) }
                         }
                         Picker("Day", selection: part(\.day, birthday)) {
                             ForEach(1...Self.days(in: birthday.month), id: \.self) { Text("\($0)").tag($0) }
@@ -151,6 +155,14 @@ struct BirthdayField: View {
             }
         }
     }
+
+    /// Month names from the Gregorian calendar, which is what the server's months are, in the phone's language: a
+    /// phone set to another calendar would otherwise name a different month (from CodeRabbit).
+    private static let months: [String] = {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.locale = .current
+        return gregorian.monthSymbols
+    }()
 
     /// Feb 29 only exists in some years, so February offers it and the server refuses it for a year without one.
     private static func days(in month: Int) -> Int { [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] }

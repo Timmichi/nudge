@@ -63,10 +63,6 @@ struct HomeView: View {
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
                     AddFriendSheet(name: addFriendName, add: friends.add) { addFriendShown = false }
                 }
-                // However the sheet closed, read the list again: the server decides where the new friend goes.
-                .onChange(of: addFriendShown) { _, shown in
-                    if !shown { Task { await friends.load() } }
-                }
             case .unauthorized, .failed, .timeZoneRefused:
                 VStack(spacing: NudgeSpace.m) {
                     Text(message).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
