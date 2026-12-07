@@ -10,13 +10,15 @@ import { BubbleShape, present } from "./shape.js";
 import type { PromiseStore } from "./store.js";
 
 // What a request may say about a promise. Fields left out are left out, never null (the generated Swift client can't
-// send null). Text is 1 to 40 characters as a person counts them, after the spaces around it; a place 1 to 200.
-export const Title = z.string().trim().normalize("NFC").refine(titleFits);
-export const Details = z.string().max(2000);
+// send null). Text is 1 to 40 characters as a person counts them, after the spaces around it; a place 1 to 200. No
+// NUL character, which Postgres can't store.
+const Text = z.string().refine((s) => !s.includes("\u0000"));
+export const Title = Text.trim().normalize("NFC").refine(titleFits);
+export const Details = Text.max(2000);
 export const Clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-export const Place = z.string().trim().min(1).max(200);
-// At most 5 friends on a promise (decision 17).
-export const FriendIds = z.array(z.string()).max(5);
+export const Place = Text.trim().min(1).max(200);
+// At most 5 friends on a promise (decision 17). Lowercase, so the same id twice is seen as twice.
+export const FriendIds = z.array(z.string().toLowerCase()).max(5);
 const MakePromise = z.object({
   id: z.uuid(),
   text: Title,

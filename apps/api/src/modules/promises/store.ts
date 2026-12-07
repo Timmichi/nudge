@@ -45,15 +45,16 @@ export async function inTransaction<T>(pool: pg.Pool, work: (db: pg.PoolClient) 
   }
 }
 
-// Whether every id is one of your friends.
+// Whether every id is one of your friends. Locked until the transaction ends, so a friend deleted meanwhile waits
+// instead of failing the rows written next.
 export async function allYourFriends(db: Db, userId: string, friendIds: string[]): Promise<boolean> {
   if (friendIds.length === 0) return true;
   if (!friendIds.every(isFriendId)) return false;
-  const found = await db.query<{ n: number }>(
-    "select count(*)::int as n from friends where user_id = $1 and id = any($2::uuid[])",
-    [userId, friendIds],
-  );
-  return found.rows[0]?.n === new Set(friendIds).size;
+  const found = await db.query("select id from friends where user_id = $1 and id = any($2::uuid[]) for key share", [
+    userId,
+    friendIds,
+  ]);
+  return found.rowCount === new Set(friendIds).size;
 }
 
 // Puts friends on a promise (or you alone, with no friends), each promised `today`, a millisecond apart in the order
@@ -80,8 +81,9 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
   return {
     make(userId, today, p) {
       return inTransaction(pool, async (db) => {
+        // A resend of this promise; any other bubble of yours with that id (a nudge) isn't one.
         const already = await readBubble(db, userId, p.id);
-        if (already !== null) return { made: "again", bubble: already };
+        if (already !== null) return already.kind === "promise" ? { made: "again", bubble: already } : { made: "id_taken" };
         if (p.day < today) return { made: "past_day" };
         if (!(await allYourFriends(db, userId, p.friendIds))) return { made: "not_your_friend" };
         // A promise's day as first set and what it was promised as start as its day and kind.
@@ -94,7 +96,7 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
         if (inserted.rowCount === 0) {
           // Someone's bubble has that id: a resend of yours that arrived at the same moment, or not yours at all.
           const raced = await readBubble(db, userId, p.id);
-          return raced === null ? { made: "id_taken" } : { made: "again", bubble: raced };
+          return raced?.kind === "promise" ? { made: "again", bubble: raced } : { made: "id_taken" };
         }
         await addRows(db, userId, p.id, p.friendIds, today);
         return { made: "new", bubble: await reread(db, userId, p.id) };
