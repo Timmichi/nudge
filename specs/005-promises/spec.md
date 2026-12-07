@@ -77,9 +77,10 @@ A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` wh
 
 | Column | Change | Why |
 |---|---|---|
-| unique key | `(bubble_id, user_id)` → `(bubble_id, user_id, friend_id)` `NULLS NOT DISTINCT` | Several friends on a promise; still one row for a promise to yourself. Postgres 15+ syntax, written by hand in the migration (Prisma can't say `NULLS NOT DISTINCT`); the old index is dropped after. |
+| unique key | `(bubble_id, user_id)` → `(bubble_id, user_id, friend_id)` `NULLS NOT DISTINCT` | Several friends on a promise; still one row for a promise to yourself. Postgres 15+ syntax, written by hand in the migration (Prisma can't say `NULLS NOT DISTINCT`); the old index is dropped in its own migration (`0008`). |
 | `promised_on` | new: date, or empty | Your local date this friend was promised (the bubble became a promise, or they were added). The API sets it for every promise row. |
 | `state` | adds `cancelled` | Called off before its day: no cost; the friend's history still shows it. |
+| `stars_earned` | new: integer, or empty | What this row earned when done (kind and bonus), fixed then, so a later move or edit of the others' part never changes it. |
 | `done_on` | also set on `friend_cancelled` ("I went anyway") | F3's CHECK becomes: `done` has `done_on`; only `done` and `friend_cancelled` may have one. |
 
 **`bubble_changes`** (new): one row per move, call-off or done, written in the same transaction. Undo reads it, and it
@@ -92,7 +93,7 @@ is a promise's move history.
 | `bubble_id` | → `bubbles.id`, cascade |
 | `kind` | `moved`, `cancelled`, `done` |
 | `action_id` | the app's id for the action; a resend with it changes nothing, so a retry after Undo can't redo it |
-| `old`, `new` | jsonb: the values before and after (day and `moved_at`; your rows' states and `done_on`) |
+| `old`, `new` | jsonb: every value the action changed, before and after (a move with a new title keeps both) |
 | `undone_at` | timestamptz(3), or empty |
 | `created_at`, `updated_at` | timestamps |
 
@@ -123,8 +124,8 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
 - **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
   a promise to yourself 10; the bonus always whole). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
-  spaces) on the same day pay once. Until F7 there are no limits and no star rows: the total is worked out from your
-  done rows and "went anyway" rows, deleted ones included, plus `users.stars_from_wiped`, which a wipe (Delete now or
+  spaces) on the same day pay once. Until F7 there are no limits and no star records: the total is the sum of your rows'
+  `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
 - **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction; Undo
   works it out again from the done rows left, so it never erases a later catch-up. "I went
@@ -134,7 +135,7 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   the day is locked (to change it, call it off, which counts as broken, then Pick a new day). Who: on its day you can
   add a person (promised that day); swapping is "Sam cancelled" plus a new promise.
 - **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows are
-  `missed` or `friend_cancelled` and not yet made up, copying what, details, kind and place; it counts as moved.
+  `missed`, `friend_cancelled` or `cancelled` and not yet made up (a free call-off gets no pip back), copying what, details, kind and place; it counts as moved.
 - **Deleting**: only an open promise, only before its day (on its day: "I can't make it" or call it off). It's hidden
   everywhere, restored from Recently deleted, or wiped by "Delete now" or by a nightly pg-boss job 30 days on.
   Deleting never takes back stars, pips or streak days. A friend's delete hides only their rows, notes and history (a
@@ -157,11 +158,11 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | Call | Body | Answers |
 |---|---|---|
 | `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (`[]` = just you; at most 5, else 400) | 201 the promise. 200 if `id` is already yours (a retry). 400 bad fields or a past day. 404 not your friend. 409 `id_taken`. |
-| `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
+| `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 404 not your friend. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
 | `POST /bubbles/:id/done` | `{ actionId, friendIds? }` | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, streak, changeId }`. On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
-| `POST /bubbles/:id/call-off` | `{ actionId, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
+| `POST /bubbles/:id/call-off` | `{ actionId, friendIds?, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
 | `POST /bubbles/:id/friend-cancelled` | `{ friendId }` | 200 the bubble. 409 `not_its_day`, 409 `no_friend`. |
-| `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed` or `friend_cancelled` and not made up (same `id`: 200). |
+| `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). |
 | `POST /bubbles/:id/promise` | `{ day, time?, text?, details?, countsAs?, place? }` | 200 the bubble, now a promise. Already one: 200. 400 a past day. |
 | `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or a later change). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |

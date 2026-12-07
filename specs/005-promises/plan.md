@@ -8,11 +8,12 @@ of F3's bubble tables and `GET /v1/today`.
 
 1. **Migration `0007_promises`**: the new `bubbles` columns and `caught_up`; `bubble_members.promised_on`,
    `cancelled`, the new `done_on` CHECK and the unique key on `(bubble_id, user_id, friend_id) NULLS NOT DISTINCT`
-   (new index built first, then the old one dropped, both `CONCURRENTLY`); the `bubble_changes` table;
-   `users.stars_from_wiped`. New columns stay optional in 0007, because the running F3 image (and a rollback to it)
-   writes sample promises without them (`specs/001-skeleton/plan.md`, safe migrations); the API fills them from step
-   3, and the "set exactly for a promise" checks come in a later migration, after a backfill, once no rollback target
-   writes promises without them. Tests: a place on a Text promise is refused, two rows for the same friend are
+   (built `CONCURRENTLY`; the old index is dropped `CONCURRENTLY` in its own file, `0008`, since that can't run in a
+   transaction); `bubble_changes`; `bubble_members.stars_earned`; `users.stars_from_wiped`. New columns stay optional,
+   because the running F3 image (and a rollback to it) writes sample promises without them (`specs/001-skeleton/
+   plan.md`, safe migrations): 0007 backfills existing rows from `day` and `counts_as`, the reader reads a missing
+   value the same way, the API fills them from step 3, and the "set exactly for a promise" checks come in a later
+   migration once no rollback target writes promises without them. Tests: a place on a Text promise is refused, two rows for the same friend are
    refused, two promise-to-yourself rows are refused, the schema test passes.
 2. **`src/rules/promises.ts`** (no database): what can change before and on its day, Kept your word per row (with
    the smaller kind), stars per friend at the doubled values (F3's `src/rules/stars.ts` goes from 5 to 40 to 10 to 80), same words pay once for promises to yourself, which call-offs break, the
