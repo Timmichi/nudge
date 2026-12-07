@@ -54,7 +54,8 @@ struct HomeView: View {
                                 onAdd: addFriend)
                         } else {
                             TodayScreen(
-                                api: api, refresh: refresh, tab: shownTab, onSettings: { settingsShown = true },
+                                api: api, photos: photos, refresh: refresh, tab: shownTab,
+                                onSettings: { settingsShown = true },
                                 onAddFriend: {
                                     tab = .friends
                                     addFriend("")
