@@ -186,7 +186,10 @@ struct FriendsView: View {
     /// Tapping a row edits the friend; holding it opens its menu (spec F2, flow 3).
     private func rows(_ friends: [FriendItem], urgent: Bool) -> some View {
         ForEach(friends) { friend in
-            FriendRow(name: friend.name, status: friend.status, urgent: urgent, pips: friend.pips) {
+            FriendRow(
+                name: friend.name, fullName: friend.initialsName, status: friend.status, urgent: urgent,
+                pips: friend.pips
+            ) {
                 sheet = .edit(friend)
             }
             .contextMenu {
@@ -211,7 +214,7 @@ struct FriendsView: View {
     /// Friends whose name has what was typed, then "Add … as a friend".
     @ViewBuilder private var searchResults: some View {
         let typed = search.trimmingCharacters(in: .whitespaces)
-        let matches = store.all.filter { $0.name.localizedStandardContains(typed) }.sorted(by: Self.byName)
+        let matches = store.all.filter { $0.fullName.localizedStandardContains(typed) }.sorted(by: Self.byName)
         VStack(spacing: 0) {
             if !matches.isEmpty {
                 ListHeader("Friends", count: matches.count)

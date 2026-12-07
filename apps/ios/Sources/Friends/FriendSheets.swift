@@ -88,39 +88,54 @@ struct RhythmSheet: View {
     }
 }
 
+/// Editing a friend: their name parts and birthday (specs/003-friends, "Names and contact photo").
 struct EditFriendSheet: View {
     let friend: FriendItem
     let store: FriendsStore
     let close: () -> Void
-    @State private var name: String
+    @State private var firstName: String
+    @State private var middleName: String
+    @State private var lastName: String
     @State private var birthday: FriendItem.Birthday?
 
     init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
         self.friend = friend
         self.store = store
         self.close = close
-        _name = State(initialValue: friend.firstName)
+        _firstName = State(initialValue: friend.firstName)
+        _middleName = State(initialValue: friend.middleName ?? "")
+        _lastName = State(initialValue: friend.lastName ?? "")
         _birthday = State(initialValue: friend.birthday)
     }
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         FriendSheetFrame(
-            eyebrow: "Edit · \(friend.name)", title: friend.name, button: "Save",
-            enabled: !trimmed.isEmpty && trimmed.count <= 60, save: save, close: close
+            eyebrow: "Edit · \(friend.name)", title: friend.fullName, button: "Save",
+            enabled: !first.isEmpty && [firstName, middleName, lastName].allSatisfy { $0.count <= 60 }, save: save,
+            close: close
         ) {
-            NudgeField("Name") { TextField("Their name", text: $name).textContentType(.name) }
+            NudgeField("First name") { TextField("First name", text: $firstName).textContentType(.givenName) }
+            NudgeField("Middle name") { TextField("Optional", text: $middleName).textContentType(.middleName) }
+            NudgeField("Last name") { TextField("Optional", text: $lastName).textContentType(.familyName) }
             BirthdayField(birthday: $birthday)
         }
     }
 
-    /// Sends only what changed.
+    /// Sends only what changed; an emptied middle or last name is cleared.
     private func save() async -> Bool {
         var change = FriendsStore.Change()
-        if trimmed != friend.firstName { change.firstName = trimmed }
+        if first != friend.firstName { change.firstName = first }
+        let middle = middleName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if middle != (friend.middleName ?? "") { change.middleName = middle }
+        let last = lastName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if last != (friend.lastName ?? "") { change.lastName = last }
         if birthday != friend.birthday { change.birthday = .some(birthday) }
-        if change.firstName == nil && change.birthday == nil { return true }
+        let nothing =
+            change.firstName == nil && change.middleName == nil && change.lastName == nil
+            && change.birthday == nil
+        if nothing { return true }
         return await store.change(friend.id, change)
     }
 }

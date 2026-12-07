@@ -55,7 +55,7 @@ import Testing
     // closeness answer would store what the founder decided not to keep.
     @Test func addingWithNoRhythmLeavesItOut() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
-        #expect(await store(transport).add(name: "Noah", rhythmDays: nil, birthday: nil))
+        #expect(await store(transport).add(.init(firstName: "Noah")))
         #expect(transport.requests.first?.method == .post)
         #expect(try sent(transport) == ["firstName": "Noah"])
     }
@@ -63,8 +63,25 @@ import Testing
     @Test func addingSendsTheRhythmAndBirthday() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let birthday = FriendItem.Birthday(month: 3, day: 14, year: nil)
-        #expect(await store(transport).add(name: "Noah", rhythmDays: 14, birthday: birthday))
+        #expect(await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)))
         #expect(try sent(transport) == ["firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
+    }
+
+    // Break: sending an empty middle name is a 400 (a name part is 1 to 60 characters), and dropping the contact link
+    // loses the photo (specs/003-friends, "Names and contact photo").
+    @Test func addingFromContactsSendsTheNamePartsAndTheLink() async throws {
+        let transport = StubTransport(status: .created, json: Self.friend)
+        let friend = FriendsStore.NewFriend(firstName: "Priya", middleName: " ", lastName: " Shah ", contactId: "C1")
+        #expect(await store(transport).add(friend))
+        #expect(try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1"])
+    }
+
+    // Break: sending an empty last name or a null link would be refused, since requests never send null; they're
+    // cleared with remove (specs/003-friends, "The API").
+    @Test func clearingTheLastNameAndTheLinkSaysSo() async throws {
+        let transport = StubTransport(json: Self.friend)
+        #expect(await store(transport).change("f1", .init(lastName: "", contactId: .some(nil))))
+        #expect(try sent(transport) == ["remove": ["lastName", "contactId"]])
     }
 
     // Break: leaving rhythm out for None would change nothing, so a friend could never go back to No rhythm.

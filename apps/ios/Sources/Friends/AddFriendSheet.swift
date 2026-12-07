@@ -1,13 +1,14 @@
 import NudgeUI
 import SwiftUI
 
-/// Adding a friend (spec F2, flow 1; frames Friends/search and Sheet/add-friend · how close): their name, then "How
-/// close are you?", which fills in a rhythm you can change, then an optional birthday. The answer to "How close" isn't
-/// kept; only the rhythm is (specs/003-friends).
+/// Adding a friend (spec F2, flow 1; board "Exploring · adding a friend: names and contact photo"): their first and
+/// last name, then "How close are you?", which fills in a rhythm you can change, then an
+/// optional birthday. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends).
 struct AddFriendSheet: View {
-    let add: (_ name: String, _ rhythmDays: Int?, _ birthday: FriendItem.Birthday?) async -> Bool
+    let add: (FriendsStore.NewFriend) async -> Bool
     let close: () -> Void
-    @State private var name: String
+    @State private var firstName: String
+    @State private var lastName: String
     @State private var askingCloseness = false
     @State private var closeness: Int?
     @State private var rhythmDays: Int?
@@ -17,15 +18,20 @@ struct AddFriendSheet: View {
     @State private var failed = false
     @FocusState private var nameFocused: Bool
 
+    /// - Parameter name: what was typed in search; "Noah Lee" starts as first name Noah, last name Lee.
     init(
-        name: String, add: @escaping (String, Int?, FriendItem.Birthday?) async -> Bool, close: @escaping () -> Void
+        name: String, add: @escaping (FriendsStore.NewFriend) async -> Bool,
+        close: @escaping () -> Void
     ) {
-        _name = State(initialValue: name)
+        let words = name.split(separator: " ", maxSplits: 1).map(String.init)
+        _firstName = State(initialValue: words.first ?? "")
+        _lastName = State(initialValue: words.count > 1 ? words[1] : "")
         self.add = add
         self.close = close
     }
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var first: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var namesFit: Bool { !first.isEmpty && [firstName, lastName].allSatisfy { $0.count <= 60 } }
 
     var body: some View {
         Group {
@@ -37,22 +43,29 @@ struct AddFriendSheet: View {
     private var nameStep: some View {
         NudgeSheet(eyebrow: "Add a friend") {
             Text("Who do you want to keep up with?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            NudgeField("Name") {
-                TextField("Their name", text: $name).textContentType(.name).submitLabel(.next)
-                    .focused($nameFocused).onSubmit(next)
+            HStack(spacing: NudgeSpace.s) {
+                NudgeField("First name") {
+                    TextField("First name", text: $firstName).textContentType(.givenName).submitLabel(.next)
+                        .focused($nameFocused).onSubmit(next)
+                }
+                NudgeField("Last name") {
+                    TextField("Optional", text: $lastName).textContentType(.familyName).onSubmit(next)
+                }
             }
-            Text("Just a name for now. They show as a ghost until they join Nudge.")
-                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            if !first.isEmpty {
+                Text("Shows as \(first) in Nudge. Add the rest any time.")
+                    .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            }
         } footer: {
-            NudgeButton("Next", action: next).disabled(trimmed.isEmpty || trimmed.count > 60)
+            NudgeButton("Next", action: next).disabled(!namesFit)
             NudgeButton("Cancel", kind: .quiet, action: close)
         }
-        .onAppear { nameFocused = name.isEmpty }
+        .onAppear { nameFocused = firstName.isEmpty }
     }
 
     private var closenessStep: some View {
-        NudgeSheet(eyebrow: "Adding \(trimmed)") {
-            Text("How close are you with \(trimmed)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet(eyebrow: "Adding \(first)") {
+            Text("How close are you with \(first)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
             // The answers stay as they were sent while adding, so what's saved is what's shown (from CodeRabbit).
             Group {
                 ForEach(Array(Rhythm.closeness.enumerated()), id: \.offset) { index, answer in
@@ -78,16 +91,18 @@ struct AddFriendSheet: View {
             }
             .disabled(isAdding)
             if failed {
-                Text("Couldn't add \(trimmed). Try again.").font(NudgeFont.textStrong)
+                Text("Couldn't add \(first). Try again.").font(NudgeFont.textStrong)
                     .foregroundStyle(NudgeColor.danger)
             }
         } footer: {
-            NudgeButton("Add \(trimmed)", systemImage: "person.badge.plus", isLoading: isAdding) {
+            NudgeButton("Add \(first)", systemImage: "person.badge.plus", isLoading: isAdding) {
                 guard !isAdding else { return }
                 isAdding = true
                 failed = false
                 Task {
-                    if await add(trimmed, rhythmDays, birthday) { close() } else { failed = true }
+                    let friend = FriendsStore.NewFriend(
+                        firstName: first, lastName: lastName, rhythmDays: rhythmDays, birthday: birthday)
+                    if await add(friend) { close() } else { failed = true }
                     isAdding = false
                 }
             }
@@ -97,7 +112,7 @@ struct AddFriendSheet: View {
     }
 
     private func next() {
-        guard !trimmed.isEmpty, trimmed.count <= 60 else { return }
+        guard namesFit else { return }
         askingCloseness = true
     }
 }
