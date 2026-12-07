@@ -93,7 +93,7 @@ done, promises kept, broken or called off (F4), note lines tagged to the friend 
 
 Broken promises show; nudges you skipped or let pass don't, because they were only suggestions (decision 2026-12-06,
 as in `nudge-rebuild-spec.md` F13). In v1.1 a shared bubble a person sent you and you declined is that person's answer
-(`bubble_person`), not a skipped suggestion, so it shows.
+(`bubble_member`), not a skipped suggestion, so it shows.
 
 ## Taking a break from a friend
 

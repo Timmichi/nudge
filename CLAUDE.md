@@ -34,7 +34,7 @@
 | Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in), stars or not. Every catch-up keeps that friend's rhythm. |
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Day strip | The row of days under the title on Today: today as a wide card, the next days as pills with who is on them. |
-| Coming up | The page for everything after today, opened by tapping the title on Today: two tabs (Promises, Reminders), each with repeating on top, the next 2 weeks by day, then one line per month. |
+| Coming up | A tab of its own (Today · Coming up · Friends · Notes) for everything after today: plans on top (later), then one list by day mixing promises and reminders, then one line per month. |
 | Reminder | Something to remember, for a plan or just for you. No stars, no streak. Lives in the reminders tray, never a bubble. |
 | Ping | One notification a reminder sends. A reminder has one title and any number of pings. |
 | Skip | Answering a nudge with no, for good and at no cost. Also the no on a "Still want to…?" sheet. Not today is only for rhythm nudges, which come back. |
