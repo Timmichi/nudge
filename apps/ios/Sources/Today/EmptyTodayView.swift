@@ -2,13 +2,14 @@ import Combine
 import NudgeUI
 import SwiftUI
 
-/// Today with nothing on it yet (the empty Today in the final designs): no friends, so nothing to do. Adding a friend
-/// comes with F2.
+/// Today with nothing on it yet (the empty Today in the final designs): nothing to do until Today has bubbles (F3).
+/// "Add a friend" opens the Friends tab with the add-a-friend sheet.
 struct EmptyTodayView: View {
     /// Today's date; moves on at midnight while the app stays open.
     @State private var now = Date()
+    @Binding var tab: TabBar.Tab
     var onSettings: () -> Void = {}
-    @State private var tab = TabBar.Tab.today
+    var onAddFriend: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,8 +25,7 @@ struct EmptyTodayView: View {
                     .foregroundStyle(NudgeColor.ink).multilineTextAlignment(.center)
                 Text("Add a friend and Nudge will put a few things to do for them here each day.")
                     .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
-                // Adding a friend is F2; until then the button is shown so the screen matches its frame.
-                NudgeButton("Add a friend", systemImage: "person.badge.plus", kind: .soft) {}
+                NudgeButton("Add a friend", systemImage: "person.badge.plus", kind: .soft, action: onAddFriend)
                     .fixedSize()
                     .padding(.top, NudgeSpace.s)
             }
@@ -53,4 +53,4 @@ struct EmptyTodayView: View {
     }
 }
 
-#Preview("Empty Today") { EmptyTodayView() }
+#Preview("Empty Today") { EmptyTodayView(tab: .constant(.today)) }
