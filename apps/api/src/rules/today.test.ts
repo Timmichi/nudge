@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, boardOrder, isOnBoard, type BoardBubble, type NudgeType } from "./today.js";
 
@@ -248,5 +249,38 @@ describe("dates", () => {
   it("adds days across a month and a year", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
     expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
+  });
+});
+
+// Spec section 9: the order is a rule stated once and checked on many generated boards. Break: a sort that leaves a
+// tie to the order the rows came in (any tie-break dropped).
+describe("the order, on generated boards", () => {
+  const anyBubble = fc.record({
+    kind: fc.constantFrom<"nudge" | "promise">("nudge", "promise"),
+    nudgeType: fc.constantFrom<NudgeType>("rhythm", "just_in_time", "birthday"),
+    day: fc.option(fc.constantFrom(addDays(today, -2), today, addDays(today, 3))),
+    time: fc.option(fc.constantFrom("07:00", "18:00", "18:30")),
+    at: fc.integer({ min: 0, max: 3 }),
+  });
+  const anyBoard = fc.uniqueArray(fc.tuple(fc.uuid(), anyBubble), { selector: ([id]) => id, maxLength: 12 });
+
+  it("is the same however the bubbles arrive", () => {
+    fc.assert(
+      fc.property(anyBoard, fc.func(fc.integer()), (board, shuffleKey) => {
+        const bubbles: BoardBubble[] = board.map(([id, b]) => ({
+          id,
+          kind: b.kind,
+          nudgeType: b.kind === "nudge" ? b.nudgeType : null,
+          day: b.kind === "promise" ? (b.day ?? today) : b.day,
+          time: b.time,
+          createdAt: new Date(Date.UTC(2026, 11, 1) + b.at * 60_000),
+        }));
+        const shuffled = bubbles
+          .map((b, i) => ({ b, key: shuffleKey(b.id, i) }))
+          .sort((x, y) => x.key - y.key)
+          .map(({ b }) => b);
+        expect(boardOrder(shuffled, today).map((b) => b.id)).toEqual(boardOrder(bubbles, today).map((b) => b.id));
+      }),
+    );
   });
 });
