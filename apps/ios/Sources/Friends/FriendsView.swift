@@ -1,3 +1,4 @@
+import Combine
 import NudgeUI
 import SwiftUI
 
@@ -16,6 +17,7 @@ struct FriendsView: View {
     @State private var search = ""
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,6 +47,14 @@ struct FriendsView: View {
         // The keyboard covers the action bar and tabs rather than pushing them up over the list.
         .ignoresSafeArea(.keyboard)
         .task { await store.load() }
+        // Groups and status lines are worked out for a day ("Rhythm due today"), so read them again when the day
+        // changes and when Nudge comes back to the front (from CodeRabbit).
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
+            _ in Task { await store.load() }
+        }
+        .onChange(of: scenePhase) { old, new in
+            if old != .active && new == .active { Task { await store.load() } }
+        }
     }
 
     private var header: some View {
@@ -98,6 +108,12 @@ struct FriendsView: View {
         VStack(spacing: 0) {
             switch order {
             case .whoNeedsYou:
+                // Nobody needs you this week: one line, then everyone (spec F2).
+                if !shown.contains(where: { $0.kind == .needsYou || $0.kind == .thisWeek }) {
+                    Text("You're caught up with everyone.").font(NudgeFont.textStrong)
+                        .foregroundStyle(NudgeColor.sage).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, NudgeSpace.l)
+                }
                 ForEach(shown) { group in
                     ListHeader(
                         group.title, count: group.kind == .everyoneElse ? nil : group.friends.count,
@@ -129,7 +145,8 @@ struct FriendsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(breakShown ? "Shown" : "Folded")
-        if breakShown { rows(friends.sorted(by: Self.byName), urgent: false) }
+        // In the server's order, unless the list is A to Z (from CodeRabbit).
+        if breakShown { rows(order == .aToZ ? friends.sorted(by: Self.byName) : friends, urgent: false) }
     }
 
     private func rows(_ friends: [FriendItem], urgent: Bool) -> some View {
