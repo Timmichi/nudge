@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 
 @testable import Nudge
@@ -97,9 +99,40 @@ import Testing
         #expect(transport.requests.first?.path == "/v1/friends/f1/break")
     }
 
+    // Break: not reading the list again after a change leaves a removed friend on screen (from CodeRabbit).
+    @Test func readsTheListAgainAfterAChange() async {
+        let list = { (friends: String) in
+            #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
+                + #"{"group":"everyone_else","friends":[\#(friends)]},{"group":"taking_a_break","friends":[]}]}"#
+        }
+        let server = ScriptedTransport([(.ok, list(Self.friend)), (.noContent, ""), (.ok, list(""))])
+        let friends = FriendsStore(api: APIClient.make(config: config, transport: server, accessToken: { realToken }))
+        await friends.load()
+        #expect(friends.all.map(\.name) == ["Noah"])
+
+        #expect(await friends.delete("f1"))
+        #expect(friends.all.isEmpty)
+    }
+
     // Break: treating a 404 as deleted would hide a friend the server still has.
     @Test func deletingIsDoneOnlyOn204() async {
         #expect(await store(StubTransport(status: .noContent, json: "")).delete("f1"))
         #expect(await !store(StubTransport(status: .notFound, json: #"{"error":"not_found"}"#)).delete("f1"))
+    }
+}
+
+/// Answers each request with the next of a list of answers, in order. No network.
+final class ScriptedTransport: ClientTransport, @unchecked Sendable {
+    private var answers: [(HTTPResponse.Status, String)]
+
+    init(_ answers: [(HTTPResponse.Status, String)]) { self.answers = answers }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (status, json) = answers.isEmpty ? (.internalServerError, "") : answers.removeFirst()
+        var response = HTTPResponse(status: status)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(json))
     }
 }

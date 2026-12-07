@@ -139,10 +139,15 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
-    /// Runs one call, logging only what failed (never the friend's name), and answers whether it worked.
+    /// Runs one change, logging only what failed (never the friend's name), and answers whether the server made it.
+    /// After a change it reads the list again, so the friend shows where the server now puts them; if that read fails
+    /// the change still counts as made, and the list already showing stays (from CodeRabbit).
     private func answered(_ call: String, _ run: () async throws -> Bool) async -> Bool {
         do {
-            if try await run() { return true }
+            if try await run() {
+                await load()
+                return true
+            }
             Self.log.error("\(call, privacy: .public) was refused")
         } catch {
             Self.log.error("\(call, privacy: .public) failed: \(String(describing: type(of: error)), privacy: .public)")
