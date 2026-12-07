@@ -12,6 +12,8 @@ Status: DECIDED by the founder (2026-12-06; "Decided" below). The behaviour come
    the next 6 days with who's on them (photo circles; initials until contact photos exist). Tapping a day, or swiping 180 pt, shows that day's promises, already loaded.
 3. Tapping today's card opens "Today's people": each friend, their bubbles, open ones first.
 4. When the last bubble of the day is done, the all-clear moment plays once, then the quiet all-clear until midnight.
+   A new bubble for today ends it (main spec, Today): the board shows the new bubble, it counts in today's card and
+   Today's people like any other, and the moment doesn't play again that day.
 
 F3 reads bubbles; it makes none. Promises are made in F4, Nudge's nudges in F5, and the answers (did it, promise,
 skip) come with hold and drop in F6. Until then, a staging-only "Fill Today with samples" row in Settings adds seven
