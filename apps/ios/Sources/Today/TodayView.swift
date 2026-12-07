@@ -5,18 +5,15 @@ import SwiftUI
 /// bar and the tabs. Bubbles come in the server's order (what it costs to leave them): the first gets the biggest spot
 /// top left, the last peeks in off the right edge, and more than five shows "N more".
 struct TodayView: View {
-    struct Entry: Identifiable {
-        let bubble: Bubble
-        /// Whose bubble it is, so the day strip shows each friend once.
-        let friend: String?
-        var id: String { bubble.id }
-    }
-
     let date: String
-    let entries: [Entry]
+    /// The open bubbles, in the server's order.
+    let bubbles: [Bubble]
+    /// Today's card in the strip: everyone on today, done bubbles included, with their counts (the server's).
+    let todayFaces: [StripFace]
     let streak: Int
     let stars: Int
     let done: Int
+    let total: Int
     let days: [StripDay]
     let reminders: (title: String, detail: String)
     /// The tab bar's selection; HomeView's, so tapping Friends switches tabs (a constant in the sample).
@@ -31,18 +28,18 @@ struct TodayView: View {
     private static let board = CGSize(width: 402, height: 478)
 
     var body: some View {
-        let ordered = entries
+        let ordered = bubbles
         let shown = Array(ordered.prefix(Self.spots.count))
         VStack(spacing: 0) {
             TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
-            DayStrip(todayFaces: Self.faces(ordered), done: done, total: ordered.count + done, days: days)
+            DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 ZStack(alignment: .topLeading) {
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, bubble in
                         let spot = Self.spots[index]
-                        BubbleView(entry.bubble, diameter: spot.d * scale)
+                        BubbleView(bubble, diameter: spot.d * scale)
                             .offset(x: spot.x * scale, y: spot.y * scale)
                     }
                 }
@@ -68,21 +65,6 @@ struct TodayView: View {
         }
         .background(NudgeColor.sky.ignoresSafeArea())
     }
-
-    /// One face per friend, in bubble order, with how many bubbles they have today.
-    private static func faces(_ ordered: [Entry]) -> [StripFace] {
-        var seen: [String: Int] = [:]
-        var faces: [StripFace] = []
-        for entry in ordered {
-            if let friend = entry.friend, let index = seen[friend] {
-                faces[index] = StripFace(faces[index].image, count: faces[index].count + 1)
-            } else {
-                if let friend = entry.friend { seen[friend] = faces.count }
-                faces.append(StripFace(entry.bubble.face))
-            }
-        }
-        return faces
-    }
 }
 
 #if DEBUG
@@ -91,40 +73,33 @@ struct TodayView: View {
         static var sample: TodayView {
             let face = SampleFace.named
             // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
-            func entry(_ bubble: Bubble) -> Entry {
-                let friend = ["offer": "priya", "job": "leo", "basketball": "sam", "birthday": "mom", "soup": "noah"][
-                    bubble.id]
-                return Entry(bubble: bubble, friend: friend ?? "sam")
-            }
             return TodayView(
                 date: "Tue, Nov 24",
-                entries: [
-                    entry(
-                        Bubble(
-                            id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball with Sam",
-                            stars: 40, face: face("sam"))),
-                    entry(
-                        Bubble(
-                            id: "soup", kind: .promise, eyebrow: "Promise", title: "Bring Noah some soup", stars: 40,
-                            face: face("noah"))),
-                    entry(
-                        Bubble(
-                            id: "birthday", kind: .birthday, eyebrow: "Birthday · today",
-                            title: "Wish Mom a happy birthday", stars: 5, face: face("mom"))),
-                    entry(
-                        Bubble(
-                            id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask Leo about his new job",
-                            subline: "This, or any catch-up by Fri", stars: 5, face: face("leo"))),
-                    entry(
-                        Bubble(
-                            id: "offer", kind: .justInTime, eyebrow: "Nudge · offer day",
-                            title: "Ask Priya how the offer went", stars: 5, face: face("priya"))),
-                    entry(
-                        Bubble(
-                            id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send Sam the game photos",
-                            stars: 5, face: face("sam"))),
+                bubbles: [
+                    Bubble(
+                        id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball with Sam",
+                        stars: 40, face: face("sam")),
+                    Bubble(
+                        id: "soup", kind: .promise, eyebrow: "Promise", title: "Bring Noah some soup", stars: 40,
+                        face: face("noah")),
+                    Bubble(
+                        id: "birthday", kind: .birthday, eyebrow: "Birthday · today",
+                        title: "Wish Mom a happy birthday", stars: 5, face: face("mom")),
+                    Bubble(
+                        id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask Leo about his new job",
+                        subline: "This, or any catch-up by Fri", stars: 5, face: face("leo")),
+                    Bubble(
+                        id: "offer", kind: .justInTime, eyebrow: "Nudge · offer day",
+                        title: "Ask Priya how the offer went", stars: 5, face: face("priya")),
+                    Bubble(
+                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send Sam the game photos",
+                        stars: 5, face: face("sam")),
                 ],
-                streak: 41, stars: 45, done: 0,
+                todayFaces: [
+                    StripFace(face("sam"), count: 2), StripFace(face("noah")), StripFace(face("mom")),
+                    StripFace(face("leo")), StripFace(face("priya")),
+                ],
+                streak: 41, stars: 45, done: 0, total: 6,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: [StripFace(face("sam"))]),
                     StripDay(id: "thu", name: "Thu", faces: [StripFace(face("priya")), StripFace(face("mom"))]),

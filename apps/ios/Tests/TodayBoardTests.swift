@@ -81,4 +81,16 @@ struct TodayBoardTests {
     @Test func writesTheHeaderDateAsTheDayItIs() {
         #expect(TodayView.headerDate("2026-12-08") == "Tue, Dec 8")
     }
+
+    // Spec F3: the words change at 6 pm, so Today loads again then. Break: reloading at the wrong hour, or never after
+    // 6 pm has passed today.
+    @Test func reloadsAtTheNextSixPM() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        let at = { (day: Int, hour: Int) in
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+        }
+        #expect(TodayScreen.nextSixPM(after: at(8, 10), calendar: calendar) == at(8, 18))
+        #expect(TodayScreen.nextSixPM(after: at(8, 19), calendar: calendar) == at(9, 18))
+    }
 }

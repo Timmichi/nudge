@@ -29,13 +29,17 @@ struct TodayScreen: View {
             case .loaded(let board):
                 TodayView(board: board, tab: $tab, onSettings: onSettings)
             case .failed:
-                // Settings stays reachable, so a board that won't load never blocks signing out or deleting.
+                // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
+                // or Friends.
                 VStack(spacing: NudgeSpace.m) {
+                    Spacer()
                     Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                     NudgeButton("Try again", kind: .outlined) {
                         result = nil
                         attempt += 1
                     }
+                    Spacer()
+                    TabBar(selection: $tab).padding(.horizontal, NudgeSpace.m)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
@@ -53,6 +57,18 @@ struct TodayScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
+        // The server's words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so load again then.
+        .task(id: attempt) {
+            guard let sixPM = Self.nextSixPM(after: .now) else { return }
+            try? await Task.sleep(for: .seconds(sixPM.timeIntervalSinceNow))
+            if !Task.isCancelled { attempt += 1 }
+        }
+    }
+
+    /// The next 6 pm on this phone's clock, today's if it's still ahead.
+    nonisolated static func nextSixPM(after now: Date, calendar: Calendar = .current) -> Date? {
+        calendar.nextDate(
+            after: now, matching: DateComponents(hour: 18, minute: 0, second: 0), matchingPolicy: .nextTime)
     }
 }
 
@@ -63,14 +79,13 @@ extension TodayView {
         let today = board.days.first
         self.init(
             date: Self.headerDate(today?.date ?? ""),
-            entries: (today?.open ?? []).map { item in
-                Entry(
-                    bubble: Bubble(
-                        id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
-                        stars: item.stars, face: nil),
-                    friend: item.friendID)
+            bubbles: (today?.open ?? []).map { item in
+                Bubble(
+                    id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
+                    stars: item.stars, face: nil)
             },
-            streak: 0, stars: 0, done: today?.done ?? 0,
+            todayFaces: (today?.faces ?? []).map { StripFace(nil, count: $0.count) },
+            streak: 0, stars: 0, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map { StripFace(nil, count: $0.count) })
             },
