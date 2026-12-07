@@ -3,6 +3,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { buildApp } from "../src/app.js";
 import type { FriendStore } from "../src/modules/friends/friends.js";
+import type { BubbleStore } from "../src/modules/today/bubbles.js";
 import type { UserStore } from "../src/modules/me/users.js";
 
 // Building the document never reads accounts or friends, so the stores are never called.
@@ -20,9 +21,11 @@ const noFriends: FriendStore = {
   remove: () => Promise.reject(new Error("not used")),
 };
 
+const noBubbles: BubbleStore = { forBoards: () => Promise.reject(new Error("not used")) };
+
 const file = new URL("../openapi.json", import.meta.url);
 // No network is used: building the document never fetches the signing keys.
-const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co", allowTestUsers: false }, users: noUsers, friends: noFriends, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
+const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co", allowTestUsers: false }, users: noUsers, friends: noFriends, bubbles: noBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false });
 await app.ready();
 const json = JSON.stringify(app.swagger(), null, 2) + "\n";
 await app.close();

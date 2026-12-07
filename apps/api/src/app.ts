@@ -12,6 +12,7 @@ import { createTokenVerifier, type AuthConfig } from "./modules/auth/verify.js";
 import { debugRoutes } from "./modules/debug/routes.js";
 import type { FriendStore } from "./modules/friends/friends.js";
 import { friendsRoutes } from "./modules/friends/routes.js";
+import type { BubbleStore } from "./modules/today/bubbles.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes, type AccountDeletion } from "./modules/me/routes.js";
@@ -31,6 +32,9 @@ export interface AppConfig {
   // Your friends (friends and their history tables). The server passes the real store; tests that don't use friends
   // pass one that's never called.
   friends: FriendStore;
+  // Your bubbles (bubbles and bubble_members), for Today. The server passes the real store; tests that don't use
+  // bubbles pass one that's never called.
+  bubbles: BubbleStore;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.

@@ -10,6 +10,7 @@ import { appleKeyFrom, appleSignIn } from "./modules/me/apple.js";
 import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
 import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
+import { createBubbleStore } from "./modules/today/bubbles.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -47,6 +48,7 @@ const app = buildApp(
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool),
     friends: createFriendStore(pool),
+    bubbles: createBubbleStore(pool),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null
