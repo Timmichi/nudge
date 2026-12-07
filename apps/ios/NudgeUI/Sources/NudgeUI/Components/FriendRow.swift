@@ -57,7 +57,7 @@ public struct GhostFace: View {
     }
 
     /// The first letter of the first two words: "Ben Kim" is BK, "Mom" is M.
-    public static func initials(of name: String) -> String {
+    static func initials(of name: String) -> String {
         name.split(separator: " ").prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
     }
 }

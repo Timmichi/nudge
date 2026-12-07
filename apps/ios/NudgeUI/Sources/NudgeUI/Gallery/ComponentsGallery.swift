@@ -108,7 +108,7 @@ extension ComponentsGallery {
                 ListHeader("Everyone else")
                 FriendRow(name: "Ben", fullName: "Ben Kim", status: "No rhythm", pips: 5)
             }
-            PhotoSuggestion(firstName: "Ben", initials: "BK") {}
+            PhotoSuggestion(firstName: "Ben", name: "Ben Kim") {}
             ChoiceCard("Close friends", subtitle: "About 15", selected: sampleRhythm == 14) { sampleRhythm = 14 }
             ChoiceCard("Good friends", subtitle: "About 50", selected: sampleRhythm == 30) { sampleRhythm = 30 }
             HStack {
