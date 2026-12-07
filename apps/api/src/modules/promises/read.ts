@@ -101,6 +101,16 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
   });
 }
 
+// One of yours by id, deleted or not; null when it isn't yours (or isn't an id at all).
+export async function readBubble(db: Db, userId: string, id: string): Promise<YourBubble | null> {
+  if (!isBubbleId(id)) return null;
+  return (await readBubbles(db, userId, "b.id = $2", [id]))[0] ?? null;
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Bubble ids are UUIDs; anything else can't be one of yours, and Postgres would refuse to compare it.
+export const isBubbleId = (id: string): boolean => uuid.test(id);
+
 // What the promise rules need to know about a bubble (rules/promises.ts).
 export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   firstDay: bubble.firstDay,

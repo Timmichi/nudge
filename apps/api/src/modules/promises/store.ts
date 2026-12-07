@@ -1,0 +1,104 @@
+import type pg from "pg";
+import type { CountsAs } from "../../rules/stars.js";
+import { isFriendId } from "../friends/friends.js";
+import { readBubble, type Db, type YourBubble } from "./read.js";
+
+// A new promise (POST /v1/bubbles). Dates are your local dates; time is clock time (HH:MM).
+export interface NewPromise {
+  // The app's own id, so a resend after a dropped connection makes one promise (decision 6).
+  id: string;
+  text: string;
+  details: string;
+  countsAs: CountsAs;
+  day: string;
+  time: string | null;
+  place: string | null;
+  // [] is a promise to yourself.
+  friendIds: string[];
+}
+
+export type Made =
+  | { made: "new" | "again"; bubble: YourBubble }
+  | { made: "past_day" | "not_your_friend" | "id_taken" };
+
+// Your promises (specs/005-promises, "The API"). Every write starts from your own rows or your own friends, so one
+// account can never reach another's.
+export interface PromiseStore {
+  // Makes a promise, promised `today` for every friend on it. Again with the same id: the promise already made, even
+  // after its day has passed.
+  make(userId: string, today: string, promise: NewPromise): Promise<Made>;
+}
+
+// Runs `work` in one transaction: everything it writes is saved together or not at all.
+export async function inTransaction<T>(pool: pg.Pool, work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// Whether every id is one of your friends.
+export async function allYourFriends(db: Db, userId: string, friendIds: string[]): Promise<boolean> {
+  if (friendIds.length === 0) return true;
+  if (!friendIds.every(isFriendId)) return false;
+  const found = await db.query<{ n: number }>(
+    "select count(*)::int as n from friends where user_id = $1 and id = any($2::uuid[])",
+    [userId, friendIds],
+  );
+  return found.rows[0]?.n === new Set(friendIds).size;
+}
+
+// Puts friends on a promise (or you alone, with no friends), each promised `today`, a millisecond apart in the order
+// given (one transaction has one now(), and reads list friends in the order they were put on). A friend already on it
+// is left as they are.
+export async function addRows(db: Db, userId: string, bubbleId: string, friendIds: string[], today: string): Promise<void> {
+  await db.query(
+    `insert into bubble_members (bubble_id, user_id, friend_id, promised_on, created_at)
+     select $1, $2, friend, $4, now() + make_interval(secs => n / 1000.0)
+     from unnest($3::uuid[]) with ordinality as given(friend, n)
+     on conflict (bubble_id, user_id, friend_id) do nothing`,
+    [bubbleId, userId, friendIds.length === 0 ? [null] : friendIds, today],
+  );
+}
+
+// The bubble just written; it's yours, so it's there.
+async function reread(db: Db, userId: string, id: string): Promise<YourBubble> {
+  const bubble = await readBubble(db, userId, id);
+  if (bubble === null) throw new Error(`bubble ${id} vanished inside its own transaction`);
+  return bubble;
+}
+
+export function createPromiseStore(pool: pg.Pool): PromiseStore {
+  return {
+    make(userId, today, p) {
+      return inTransaction(pool, async (db) => {
+        const already = await readBubble(db, userId, p.id);
+        if (already !== null) return { made: "again", bubble: already };
+        if (p.day < today) return { made: "past_day" };
+        if (!(await allYourFriends(db, userId, p.friendIds))) return { made: "not_your_friend" };
+        // A promise's day as first set and what it was promised as start as its day and kind.
+        const inserted = await db.query(
+          `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as)
+           values ($1, 'promise', $2, $3, $4, $5, $6, $7, $5, $4)
+           on conflict (id) do nothing`,
+          [p.id, p.text, p.details, p.countsAs, p.day, p.time, p.place],
+        );
+        if (inserted.rowCount === 0) {
+          // Someone's bubble has that id: a resend of yours that arrived at the same moment, or not yours at all.
+          const raced = await readBubble(db, userId, p.id);
+          return raced === null ? { made: "id_taken" } : { made: "again", bubble: raced };
+        }
+        await addRows(db, userId, p.id, p.friendIds, today);
+        return { made: "new", bubble: await reread(db, userId, p.id) };
+      });
+    },
+  };
+}

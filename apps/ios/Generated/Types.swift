@@ -88,6 +88,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     func getToday(_ input: Operations.getToday.Input) async throws -> Operations.getToday.Output
+    /// Make a promise, for friends or for yourself
+    ///
+    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours; 409 id_taken when the id is someone else's.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
+    func makePromise(_ input: Operations.makePromise.Input) async throws -> Operations.makePromise.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -261,6 +268,21 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     internal func getToday(headers: Operations.getToday.Input.Headers = .init()) async throws -> Operations.getToday.Output {
         try await getToday(Operations.getToday.Input(headers: headers))
+    }
+    /// Make a promise, for friends or for yourself
+    ///
+    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours; 409 id_taken when the id is someone else's.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
+    internal func makePromise(
+        headers: Operations.makePromise.Input.Headers = .init(),
+        body: Operations.makePromise.Input.Body
+    ) async throws -> Operations.makePromise.Output {
+        try await makePromise(Operations.makePromise.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// Staging only: replace your sample bubbles with fresh ones
     ///
