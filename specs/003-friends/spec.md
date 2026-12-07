@@ -97,7 +97,8 @@ Decided 2026-12-06 (see `docs/history.md`).
   added when editing.
 - **Same first name:** when two of your friends share a first name, `shortName` adds the first letter of the last name
   ("Sam K."). With no last name to tell them apart it stays "Sam". Every other friend's `shortName` is the first name.
-  The server works it out, so every screen and every bubble's words say the same thing.
+  The server works it out on every read (nothing is stored), so adding a second Sam changes the first Sam's short
+  name too, and every screen and every bubble's words say the same thing.
 - **Initials:** first letters of the first and last names ("SK"), or of the first name alone.
 - **Add from Contacts:** fills in the names, the birthday and the link to the contact. The name can still be typed.
 - **The photo lives on the phone:** Nudge asks for Contacts access once (full or "only these contacts"), keeps each
@@ -111,8 +112,8 @@ Decided 2026-12-06 (see `docs/history.md`).
   Drive with the other art masters). A friend typed in by hand is first found in Contacts, then linked.
 - **Contacts access:** asked the first time you add from Contacts. If Nudge can't read the picked contact ("only
   these contacts" without it, or access off), the sheet says the photo won't show and links to Settings.
-- **Existing friends:** the migration splits `name` at the first space: first word to `first_name`, the rest to
-  `last_name`.
+- **Existing friends:** the migration splits `name` at the first space: first word to `first_name`, the rest, trimmed,
+  to `last_name` (empty when nothing is left).
 
 ## Friend history
 
@@ -177,6 +178,9 @@ button." Approved the same day with the name "Take a break" and birthday nudges 
   AI job, so it needs its own decision on what is sent to the AI (v1.1).
 
 ## Later
+- Two friends with the same first name and last initial (Sam Kim, Sam Khan) both show "Sam K."; show more of the
+  last name if that ever happens to a tester.
+- A second phone: a contact link is the identifier on the phone that made it, so another phone would show initials.
 - Contact handle; "Goes by" (a nickname shown instead of the first name); the photo-or-initials switch on a
   friend's page (`nudge-rebuild-spec.md` F10); birthday nudges switch (F5b); nudges a day and pause (F5); "We caught up" (F4); the
   friend history screen.
