@@ -100,9 +100,7 @@ struct EditFriendSheet: View {
     @State private var middleName: String
     @State private var lastName: String
     @State private var contactId: String?
-    /// The photo of a contact just picked here, shown even when Nudge can't read Contacts later.
-    @State private var pickedPhoto: Image?
-    /// The contact just linked here can't be read again, so its photo won't show later.
+    /// The linked contact can't be read (Contacts not allowed, or not shared with Nudge), so its photo won't show.
     @State private var linkedUnreadable = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var birthday: FriendItem.Birthday?
@@ -129,7 +127,7 @@ struct EditFriendSheet: View {
         ) {
             if linkedUnreadable {
                 UnreadableContactNote()
-            } else if photos.photo(for: contactId) ?? pickedPhoto == nil {
+            } else if photos.photo(for: contactId) == nil {
                 PhotoSuggestion(firstName: first.isEmpty ? friend.firstName : first, name: "\(first) \(lastName)") {
                     Task { await addPhoto() }
                 }
@@ -139,16 +137,20 @@ struct EditFriendSheet: View {
             NudgeField("Last name") { TextField("Optional", text: $lastName).textContentType(.familyName) }
             BirthdayField(birthday: $birthday)
         }
-        // Back from Settings, where Contacts may have been allowed: check the contact just linked again.
+        .task { await checkLink() }
+        // Back from Settings, where Contacts may have been allowed or turned off: check the link again.
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, linkedUnreadable, let id = contactId else { return }
-            Task {
-                let readable = await Task.detached { ContactAccess.canRead(id) }.value
-                guard contactId == id else { return }
-                linkedUnreadable = !readable
-                await photos.load([id])
-            }
+            if phase == .active { Task { await checkLink() } }
         }
+    }
+
+    /// Whether Nudge can read the linked contact, and its photo as it is now in Contacts.
+    private func checkLink() async {
+        guard let id = contactId else { return }
+        let readable = await Task.detached { ContactAccess.canRead(id) }.value
+        guard contactId == id else { return }
+        linkedUnreadable = !readable
+        if readable { await photos.load([id]) }
     }
 
     /// Opens their contact card to add a photo. A friend not linked yet is first found in Contacts; if that contact
@@ -162,11 +164,8 @@ struct EditFriendSheet: View {
         await ContactAccess.askIfNeeded()
         guard let picked = await ContactPicker.pick() else { return }
         contactId = picked.id
-        pickedPhoto = picked.photo
-        linkedUnreadable = !(await Task.detached { ContactAccess.canRead(picked.id) }.value)
-        if linkedUnreadable { return }
-        await photos.load([picked.id])
-        if photos.photo(for: picked.id) == nil && picked.photo == nil {
+        await checkLink()
+        if !linkedUnreadable && photos.photo(for: picked.id) == nil {
             await ContactCard.open(picked.id)
             await photos.load([picked.id])
         }
