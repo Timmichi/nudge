@@ -84,7 +84,8 @@ public struct BubbleView: View {
         // less room than a full-width one in the middle.
         CircleFit(margin: Self.margin) {
             if let person = bubble.person {
-                PersonChip(name: person.name, photo: person.photo).fixedSize()
+                // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
+                PersonChip(name: person.name, photo: person.photo)
             }
             Text(bubble.eyebrow).eyebrow(.bubble).fixedSize()
                 .foregroundStyle(bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText)
