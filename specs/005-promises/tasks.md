@@ -3,7 +3,6 @@
 Status: DECIDED 2026-12-07. One visible behaviour per task, one small PR each (`plan.md`). **F** marks a step only
 the founder can do.
 
-- [ ] **0. F: confirm the doubled star values** (`spec.md`, decided item 18, inferred from your words).
 - [ ] **1. The promise columns and `bubble_changes`** (`0007_promises`). Shows: tests that the database refuses a
   promise with no first day, a place on a Text promise and a second row for the same friend; the schema test passing.
 - [ ] **2. The promise rules.** Shows: unit tests for the bonus (made ahead, moved, moved back, kept early, made on the

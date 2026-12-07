@@ -1,6 +1,6 @@
 # 005 Promises and Coming up (F4): spec
 
-Status: DECIDED by the founder on 2026-12-07; only calendar import (question b, not needed for F4) is open. The behaviour comes from
+Status: DECIDED by the founder on 2026-12-07. The behaviour comes from
 `nudge-rebuild-spec.md` F4 (and F2, F5, F7, F11, F12 where they touch promises); this file only adds what building
 needs. It builds on F3's `bubbles` and `bubble_members` (`specs/004-today/spec.md`); what it changes there is marked.
 Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
@@ -53,7 +53,7 @@ below is safe to repeat for that reason.
 16. `makes_up_for_bubble_id` names the promise a Pick a new day promise makes up for.
 17. Stars per friend on a promise with several friends; at most 5 friends, checked by the server.
 18. Star values doubled (Text 10 … meet up 80, a promise to yourself 10, 30 a day from yourself, 800 a week): the
-    bonus is always half, no rounding. Inferred from "this is fine for the star stuff", to confirm.
+    bonus is always half, no rounding.
 19. Kept your word is half of the smaller of the promised kind and the kind done.
 20. A promise restored after its day passed comes back `cancelled`, so restoring never breaks a promise.
 
@@ -183,11 +183,6 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
   `POST /friends` with the same contact or name as a recently deleted friend answers 409 `in_recently_deleted` with
   its id (the app asks "Bring back your history with Sam?"; no resends with `startFresh: true`).
 
-## Open question
-
-**b. Calendar import** (tag an event in Google or iCloud Calendar and it becomes a promise, read on the phone through
-EventKit): v1.1 proposed, waiting on Tim. (Questions a, c and d were decided on 2026-12-07: items 18 to 20 above.)
-
 ## Acceptance criteria
 
 - Two accounts: B can't read, change, keep, undo, delete, restore or name A's promises or friends (404, per route).
@@ -207,6 +202,6 @@ EventKit): v1.1 proposed, waiting on Tim. (Questions a, c and d were decided on 
   and the day picker.
 - v1.1: shared promises (`visibility` `shared`, `plan_state`, `made_by`), several days in a row.
 - Smarter matching of the same promise (AI) and the merge flow in the chat (F9).
-- Calendar import (question b).
+- Calendar tagging (v1.1, `nudge-rebuild-spec.md` section 4).
 - At most 5 friends on a promise: raise if testers hit it (dinner parties).
 - `GET /bubbles/:id`, once something opens a card by itself (F11); the phone's time zone with each call (F3).

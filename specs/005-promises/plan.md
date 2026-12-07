@@ -1,6 +1,6 @@
 # 005 Promises and Coming up (F4): plan
 
-Status: DECIDED 2026-12-07 (`spec.md`); calendar import stays open and isn't part of F4. Built as small
+Status: DECIDED 2026-12-07 (`spec.md`). Built as small
 stacked PRs (`gh stack`), at most 400 hand-written lines each (generated OpenAPI and Swift client not counted), on top
 of F3's bubble tables and `GET /v1/today`.
 
