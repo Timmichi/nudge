@@ -37,7 +37,7 @@ async function friend(authorization: string, name: string): Promise<string> {
     method: "POST",
     url: "/v1/friends",
     headers: { authorization },
-    payload: { name, rhythmDays: 14 },
+    payload: { firstName: name, rhythmDays: 14 },
   });
   return res.json<{ id: string }>().id;
 }
