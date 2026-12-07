@@ -1,7 +1,7 @@
 import type pg from "pg";
-import { sameWords, starsOf, starTotal, type Earned, type Stars } from "../../rules/promises.js";
+import { canUndo, sameWords, starsOf, starTotal, type Earned, type Stars } from "../../rules/promises.js";
 import { insertedId, lockYours } from "./change.js";
-import { factsOf, readBubbles, type Db, type YourBubble } from "./read.js";
+import { factsOf, isBubbleId, readBubbles, type Db, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
@@ -37,27 +37,52 @@ async function starsWith(db: Db, userId: string, bubbleId: string): Promise<{ to
   return { total, added: { kind: total.kind - without.kind, keptYourWord: total.keptYourWord - without.keptYourWord } };
 }
 
-// The latest change of this kind on the bubble not undone: a resend answers it, so the app can still offer Undo.
-export async function latestChange(db: Db, bubbleId: string, kind: string): Promise<string | null> {
-  const latest = await db.query<{ id: string }>(
-    "select id from bubble_changes where bubble_id = $1 and kind = $2 and undone_at is null order by created_at desc limit 1",
-    [bubbleId, kind],
+// The bubble's latest change, if it's of this kind and still undoable: a resend answers it, so the app can still offer
+// Undo; later, or after another change, it gets none.
+export async function undoableChange(db: Db, bubbleId: string, kind: string, now: Date): Promise<{ id: string } | null> {
+  const latest = await db.query<{ id: string; kind: string; created_at: Date }>(
+    "select id, kind, created_at from bubble_changes where bubble_id = $1 and undone_at is null order by created_at desc limit 1",
+    [bubbleId],
   );
-  return latest.rows[0]?.id ?? null;
+  const row = latest.rows[0];
+  return row?.kind === kind && canUndo(row.created_at, now, true) ? row : null;
+}
+
+// What the bubble's done change recorded it earned, so a resend answers the same stars whatever was kept since.
+async function recordedStars(db: Db, bubbleId: string): Promise<Stars | null> {
+  const recorded = await db.query<{ stars: Stars | null }>(
+    `select new->'stars' as stars from bubble_changes where bubble_id = $1 and kind = 'done' and undone_at is null
+     order by created_at desc limit 1`,
+    [bubbleId],
+  );
+  return recorded.rows[0]?.stars ?? null;
 }
 
 export function doneStore(pool: pg.Pool): DoneStore {
   return {
     done(userId, today, now, id) {
       return inTransaction(pool, async (db) => {
+        // Its friends first, then the bubble: the order deleting a friend takes them in (friend, then its bubbles),
+        // so the two never wait on each other.
+        await db.query(
+          `select 1 from friends f join bubble_members p on p.friend_id = f.id and p.user_id = f.user_id
+           where p.bubble_id = $2 and p.user_id = $1 for update of f`,
+          [userId, isBubbleId(id) ? id : null],
+        );
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         const open = bubble.rows.filter((r) => r.state === "open");
-        const wentAnyway = bubble.rows.filter((r) => r.state === "friend_cancelled" && r.doneOn === null);
+        // "I went anyway" only when it wasn't kept with anyone: kept with Sam after Priya cancelled is done.
+        const wentAnyway = bubble.doneOn === null ? bubble.rows.filter((r) => r.state === "friend_cancelled") : [];
         let changeId: string | null;
+        let stars: Stars;
+        let total: Stars;
         if (open.length === 0 && wentAnyway.length === 0) {
           if (bubble.doneOn === null) return { status: "not_open" };
-          changeId = await latestChange(db, bubble.id, "done");
+          changeId = (await undoableChange(db, bubble.id, "done", now))?.id ?? null;
+          const worked = await starsWith(db, userId, bubble.id);
+          stars = (await recordedStars(db, bubble.id)) ?? worked.added;
+          total = worked.total;
         } else {
           // An open promise from an earlier day waits for the check-in (F7).
           if (bubble.kind === "promise" && bubble.day !== null && bubble.day < today) return { status: "in_check_in" };
@@ -78,17 +103,17 @@ export function doneStore(pool: pg.Pool): DoneStore {
              where user_id = $1 and id = any($2::uuid[])`,
             [userId, caughtUp, today],
           );
+          ({ added: stars, total } = await starsWith(db, userId, bubble.id));
           const rowsBefore = bubble.rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn }));
           const change = await db.query<{ id: string }>(
             `insert into bubble_changes (user_id, bubble_id, kind, old, new, created_at)
              values ($1, $2, 'done', $3, $4, $5) returning id`,
-            [userId, bubble.id, { rows: rowsBefore, friends: before.rows }, { doneOn: today, friendIds: caughtUp }, now],
+            [userId, bubble.id, { rows: rowsBefore, friends: before.rows }, { doneOn: today, friendIds: caughtUp, stars }, now],
           );
           changeId = insertedId(change.rows);
         }
         const after = await reread(db, userId, bubble.id);
-        const { total, added } = await starsWith(db, userId, bubble.id);
-        return { status: "done", bubble: after, stars: added, starTotal: total.kind + total.keptYourWord, changeId };
+        return { status: "done", bubble: after, stars, starTotal: total.kind + total.keptYourWord, changeId };
       });
     },
   };
