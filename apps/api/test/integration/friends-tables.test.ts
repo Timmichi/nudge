@@ -124,7 +124,7 @@ describe("the names migration", () => {
       )`);
       await client.query(`insert into friends (id, name) values
         (1, 'Sam'), (2, 'Sam Kim'), (3, 'Mary Jane Watson'), (4, 'Ana  Lopez'), (5, 'Jo-Ann O''Neil'),
-        (6, E'Ben\\tLi'), (7, 'Sam  Kim '), (8, 'Jo ')`);
+        (6, E'Ben\\tLi'), (7, 'Sam  Kim '), (8, 'Jo '), (9, E'\\tSam Kim')`);
       await client.query(migration);
       const names = await client.query("select first_name, last_name, middle_name, contact_id from friends order by id");
       expect(names.rows).toEqual([
@@ -136,10 +136,24 @@ describe("the names migration", () => {
         { first_name: "Ben", last_name: "Li", middle_name: null, contact_id: null },
         { first_name: "Sam", last_name: "Kim", middle_name: null, contact_id: null },
         { first_name: "Jo", last_name: null, middle_name: null, contact_id: null },
+        { first_name: "Sam", last_name: "Kim", middle_name: null, contact_id: null },
       ]);
       // The old single name stays as it was, for the release before (expand, then contract).
       const kept = await client.query<{ name: string }>("select name from friends where id = 7");
       expect(kept.rows).toEqual([{ name: "Sam  Kim " }]);
+
+      // Break: the release before adding or renaming a friend through "name" alone leaves the parts empty or stale,
+      // or a write that sets the parts itself (the API's) gets split again, losing a middle name.
+      const parts = async (id: number) =>
+        (await client.query("select first_name, middle_name, last_name from friends where id = $1", [id])).rows[0];
+      await client.query("insert into friends (id, name) values (20, 'Ana Lopez')");
+      expect(await parts(20)).toEqual({ first_name: "Ana", middle_name: null, last_name: "Lopez" });
+      await client.query(
+        "update friends set name = 'Ana Maria Diaz', first_name = 'Ana', middle_name = 'Maria', last_name = 'Diaz' where id = 20",
+      );
+      expect(await parts(20)).toEqual({ first_name: "Ana", middle_name: "Maria", last_name: "Diaz" });
+      await client.query("update friends set name = 'Anna Diaz' where id = 20");
+      expect(await parts(20)).toEqual({ first_name: "Anna", middle_name: null, last_name: "Diaz" });
     } finally {
       await client.query("rollback");
       client.release();
