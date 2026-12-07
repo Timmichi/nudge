@@ -91,7 +91,7 @@ describe("the bubble tables", () => {
     ["an unknown nudge type", "'nudge', 'yours', 'Hi', 'text', null", /bubbles_nudge_type/],
     ["a promise with no day", "'promise', null, 'Hi', 'text', null", /bubbles_promise_day/],
     ["empty text", "'promise', null, '', 'text', '2026-12-08'", /bubbles_text_length/],
-    ["121 characters of text", "'promise', null, repeat('a', 121), 'text', '2026-12-08'", /bubbles_text_length/],
+    ["161 code points of text", "'promise', null, repeat('a', 161), 'text', '2026-12-08'", /bubbles_text_length/],
     ["an unknown counts-as", "'promise', null, 'Hi', 'hug', '2026-12-08'", /bubbles_counts_as/],
   ])("refuse %s", async (_case, values, constraint) => {
     await expect(

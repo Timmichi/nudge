@@ -29,7 +29,9 @@ CREATE TABLE "bubbles" (
     ),
     -- A promise always has a day (spec F4).
     CONSTRAINT "bubbles_promise_day" CHECK ("kind" <> 'promise' OR "day" IS NOT NULL),
-    CONSTRAINT "bubbles_text_length" CHECK (char_length("text") BETWEEN 1 AND 120),
+    -- A title is at most 40 characters as a person counts them, which the API checks (src/rules/title.ts). Postgres
+    -- counts code points, and one emoji can be several, so this is only a backstop the API also holds.
+    CONSTRAINT "bubbles_text_length" CHECK (char_length("text") BETWEEN 1 AND 160),
     CONSTRAINT "bubbles_details_length" CHECK (char_length("details") <= 2000),
     CONSTRAINT "bubbles_counts_as" CHECK (
         "counts_as" IN ('text', 'call', 'think_of_them', 'play', 'give', 'help', 'meet_up')
