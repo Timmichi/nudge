@@ -144,8 +144,10 @@ describe("the names migration", () => {
 
       // Break: the release before adding or renaming a friend through "name" alone leaves the parts empty or stale,
       // or a write that sets the parts itself (the API's) gets split again, losing a middle name.
+      type Parts = { first_name: string; middle_name: string | null; last_name: string | null };
       const parts = async (id: number) =>
-        (await client.query("select first_name, middle_name, last_name from friends where id = $1", [id])).rows[0];
+        (await client.query<Parts>("select first_name, middle_name, last_name from friends where id = $1", [id]))
+          .rows[0];
       await client.query("insert into friends (id, name) values (20, 'Ana Lopez')");
       expect(await parts(20)).toEqual({ first_name: "Ana", middle_name: null, last_name: "Lopez" });
       await client.query(
