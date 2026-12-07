@@ -123,18 +123,18 @@ describe("GET /v1/today", () => {
     const a = await signedUp("Europe/Paris");
     const sam = await friend(a.authorization, "Sam");
     const leo = await friend(a.authorization, "Leo");
-    await bubble(a.id, leo, { kind: "nudge", nudgeType: "rhythm", text: "Ask Leo about his job", day: "2026-12-08", at: 1 });
-    await bubble(a.id, sam, { kind: "promise", text: "Bring Sam soup", countsAs: "give", day: "2026-12-08", at: 2 });
+    await bubble(a.id, leo, { kind: "nudge", nudgeType: "rhythm", text: "Ask about the new job", day: "2026-12-08", at: 1 });
+    await bubble(a.id, sam, { kind: "promise", text: "Bring some soup", countsAs: "give", day: "2026-12-08", at: 2 });
     await bubble(a.id, sam, {
       kind: "promise",
-      text: "Basketball with Sam",
+      text: "Basketball at the park",
       countsAs: "meet_up",
       day: "2026-12-08",
       time: "18:00",
       at: 3,
     });
-    await bubble(a.id, sam, { kind: "promise", text: "Call Sam", countsAs: "call", day: "2026-12-10" });
-    await bubble(a.id, leo, { kind: "promise", text: "Text Leo", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
+    await bubble(a.id, sam, { kind: "promise", text: "Call about the trip", countsAs: "call", day: "2026-12-10" });
+    await bubble(a.id, leo, { kind: "promise", text: "Send a quick text", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
     await bubble(a.id, leo, { kind: "promise", text: "Old one", day: "2026-12-07", state: "done", doneOn: "2026-12-07" });
 
     const { days } = await today(a.authorization);
@@ -143,12 +143,12 @@ describe("GET /v1/today", () => {
     ]);
     const [tue, , thu] = days;
     expect(tue?.bubbles.filter((b) => b.state === "open").map((b) => [b.text, b.label, b.stars])).toEqual([
-      ["Basketball with Sam", "Promise · 6 PM", 40],
-      ["Bring Sam soup", "Promise", 20],
-      ["Ask Leo about his job", "Rhythm · due today", 5],
+      ["Basketball at the park", "Promise · 6 PM", 40],
+      ["Bring some soup", "Promise", 20],
+      ["Ask about the new job", "Rhythm · due today", 5],
     ]);
     expect(tue?.bubbles[2]?.line).toBe("This, or any catch-up today");
-    expect(done(tue)).toEqual(["Text Leo"]);
+    expect(done(tue)).toEqual(["Send a quick text"]);
     expect(tue && { ...tue, bubbles: [] }).toEqual({
       date: "2026-12-08",
       name: "Tue",
@@ -161,7 +161,7 @@ describe("GET /v1/today", () => {
       total: 4,
     });
     // A later day: only its promises, nothing done, and its own faces.
-    expect(open(thu)).toEqual(["Call Sam"]);
+    expect(open(thu)).toEqual(["Call about the trip"]);
     expect(done(thu)).toEqual([]);
     expect(thu?.friends).toEqual([{ id: sam, name: "Sam", count: 1 }]);
     expect(open(days[1])).toEqual([]);
@@ -185,15 +185,15 @@ describe("GET /v1/today", () => {
     accounts.clock.now = new Date("2026-12-08T09:00:00Z");
     const a = await signedUp("Europe/Paris");
     const sam = await friend(a.authorization, "Sam");
-    await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask Sam", day: "2026-12-08" });
-    await bubble(a.id, sam, { kind: "promise", text: "Dinner with Sam", day: "2026-12-08" });
+    await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask how it went", day: "2026-12-08" });
+    await bubble(a.id, sam, { kind: "promise", text: "Dinner at the new place", day: "2026-12-08" });
     await accounts.app.inject({
       method: "PUT",
       url: `/v1/friends/${sam}/break`,
       headers: { authorization: a.authorization },
       payload: {},
     });
-    expect(open((await today(a.authorization)).days[0])).toEqual(["Dinner with Sam"]);
+    expect(open((await today(a.authorization)).days[0])).toEqual(["Dinner at the new place"]);
   });
 
   // Spec F1: account B can't read account A's data.
