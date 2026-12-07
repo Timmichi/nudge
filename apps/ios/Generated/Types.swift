@@ -109,6 +109,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
     func promiseNudge(_ input: Operations.promiseNudge.Input) async throws -> Operations.promiseNudge.Output
+    /// Keep it: done today, on its day or early
+    ///
+    /// Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's "I went anyway": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
+    func keepBubble(_ input: Operations.keepBubble.Input) async throws -> Operations.keepBubble.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -330,6 +337,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Keep it: done today, on its day or early
+    ///
+    /// Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's "I went anyway": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
+    internal func keepBubble(
+        path: Operations.keepBubble.Input.Path,
+        headers: Operations.keepBubble.Input.Headers = .init()
+    ) async throws -> Operations.keepBubble.Output {
+        try await keepBubble(Operations.keepBubble.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Staging only: replace your sample bubbles with fresh ones

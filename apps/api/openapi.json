@@ -2587,6 +2587,146 @@
         }
       }
     },
+    "/v1/bubbles/{id}/done": {
+      "post": {
+        "operationId": "keepBubble",
+        "summary": "Keep it: done today, on its day or early",
+        "description": "Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's \"I went anyway\": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bubble": {
+                      "$ref": "#/components/schemas/Bubble"
+                    },
+                    "stars": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "keptYourWord": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "keptYourWord"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "starTotal": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "changeId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "bubble",
+                    "stars",
+                    "starTotal"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "in_check_in"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/debug/sample-today": {
       "post": {
         "operationId": "addSampleBubbles",
