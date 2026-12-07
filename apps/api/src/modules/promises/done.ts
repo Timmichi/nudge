@@ -1,8 +1,8 @@
 import type pg from "pg";
 import { sameWords, starsOf, starTotal, type Earned, type Stars } from "../../rules/promises.js";
-import { lockYours } from "./change.js";
-import { factsOf, readBubble, readBubbles, type Db, type YourBubble } from "./read.js";
-import { inTransaction } from "./store.js";
+import { insertedId, lockYours } from "./change.js";
+import { factsOf, readBubbles, type Db, type YourBubble } from "./read.js";
+import { inTransaction, reread } from "./store.js";
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
 export type Kept =
@@ -84,10 +84,9 @@ export function doneStore(pool: pg.Pool): DoneStore {
              values ($1, $2, 'done', $3, $4, $5) returning id`,
             [userId, bubble.id, { rows: rowsBefore, friends: before.rows }, { doneOn: today, friendIds: caughtUp }, now],
           );
-          changeId = change.rows[0]?.id ?? null;
+          changeId = insertedId(change.rows);
         }
-        const after = await readBubble(db, userId, bubble.id);
-        if (after === null) return { status: "not_found" };
+        const after = await reread(db, userId, bubble.id);
         const { total, added } = await starsWith(db, userId, bubble.id);
         return { status: "done", bubble: after, stars: added, starTotal: total.kind + total.keptYourWord, changeId };
       });
