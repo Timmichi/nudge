@@ -15,6 +15,12 @@ import type { BubbleStore, PersonBubble } from "./bubbles.js";
 // request (question E). Later days belong to Coming up.
 const DAYS = 7;
 
+// A friend as Today names them. contactId is their iPhone contact, so the phone can show its photo (read there, never
+// uploaded); left out when they have none.
+const Person = z.object({ id: z.string(), name: z.string(), contactId: z.string().optional() });
+// A friend in the strip, with how many of that day's bubbles are theirs.
+const Face = Person.extend({ count: z.int() });
+
 const BubbleShape = z.object({
   id: z.string(),
   kind: z.enum(["nudge", "promise"]),
@@ -34,7 +40,7 @@ const BubbleShape = z.object({
   // The line under the title, or null: "This, or any catch-up by Fri".
   line: z.string().nullable(),
   // Who it's for, or null for a promise to yourself (decision B).
-  friend: z.object({ id: z.string(), name: z.string() }).nullable(),
+  friend: Person.nullable(),
 });
 const Day = z.object({
   date: z.string(),
@@ -44,7 +50,7 @@ const Day = z.object({
   // never sorted (spec F3, "Order comes from the server"). One list, so the app has one bubble type.
   bubbles: z.array(BubbleShape),
   // Who's on that day, first on the board first, with how many bubbles each: the strip's faces.
-  friends: z.array(z.object({ id: z.string(), name: z.string(), count: z.int() })),
+  friends: z.array(Face),
   // The strip's "done / total".
   done: z.int(),
   total: z.int(),
@@ -74,17 +80,22 @@ function present(bubble: PersonBubble, now: Now): z.infer<typeof BubbleShape> {
     time,
     state,
     ...wordsOf(bubble, now),
-    friend: bubble.friend === null ? null : { id: bubble.friend.id, name: bubble.friend.name },
+    friend: bubble.friend === null ? null : personOf(bubble.friend),
   };
 }
 
+// contactId only when they have one: the answer leaves it out rather than sending null.
+function personOf({ id, name, contactId }: NonNullable<PersonBubble["friend"]>): z.infer<typeof Person> {
+  return contactId === null ? { id, name } : { id, name, contactId };
+}
+
 // Each friend once, in the order given, with how many of the bubbles are theirs. A promise to yourself adds no one.
-function faces(bubbles: PersonBubble[]): { id: string; name: string; count: number }[] {
-  const byFriend = new Map<string, { id: string; name: string; count: number }>();
+function faces(bubbles: PersonBubble[]): z.infer<typeof Face>[] {
+  const byFriend = new Map<string, z.infer<typeof Face>>();
   for (const { friend } of bubbles) {
     if (friend === null) continue;
     const face = byFriend.get(friend.id);
-    if (face === undefined) byFriend.set(friend.id, { id: friend.id, name: friend.name, count: 1 });
+    if (face === undefined) byFriend.set(friend.id, { ...personOf(friend), count: 1 });
     else face.count += 1;
   }
   return [...byFriend.values()];

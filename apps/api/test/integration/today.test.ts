@@ -32,12 +32,12 @@ async function signedUp(timeZone: string): Promise<{ id: string; authorization: 
   return account;
 }
 
-async function friend(authorization: string, name: string, lastName?: string): Promise<string> {
+async function friend(authorization: string, name: string, lastName?: string, contactId?: string): Promise<string> {
   const res = await accounts.app.inject({
     method: "POST",
     url: "/v1/friends",
     headers: { authorization },
-    payload: { firstName: name, lastName, rhythmDays: 14 },
+    payload: { firstName: name, lastName, contactId, rhythmDays: 14 },
   });
   return res.json<{ id: string }>().id;
 }
@@ -73,13 +73,13 @@ interface Shown {
   label: string;
   line: string | null;
   stars: number;
-  friend: { name: string };
+  friend: { id: string; name: string; contactId?: string };
 }
 interface Day {
   date: string;
   name: string;
   bubbles: Shown[];
-  friends: { id: string; name: string; count: number }[];
+  friends: { id: string; name: string; contactId?: string; count: number }[];
   done: number;
   total: number;
 }
@@ -210,6 +210,26 @@ describe("GET /v1/today", () => {
     const day = (await today(a.authorization)).days[0];
     expect(day?.bubbles.map((b) => b.friend.name).sort()).toEqual(["Priya", "Sam K.", "Sam L."]);
     expect(day?.friends.map((f) => f.name).sort()).toEqual(["Priya", "Sam K.", "Sam L."]);
+  });
+
+  // Break: Today not reading a friend's contact, so their chip and strip circle show initials although Contacts has
+  // their photo (specs/004-today, "The API": contactId, left out when they have none).
+  it("gives each friend's contact, for their photo, and leaves it out for a friend without one", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam", undefined, "sam-contact");
+    const leo = await friend(a.authorization, "Leo");
+    await bubble(a.id, sam, { kind: "promise", text: "Coffee", day: "2026-12-08", at: 1 });
+    await bubble(a.id, leo, { kind: "promise", text: "Lunch", day: "2026-12-08", at: 2 });
+    const day = (await today(a.authorization)).days[0];
+    expect(day?.bubbles.map((b) => b.friend)).toEqual([
+      { id: sam, name: "Sam", contactId: "sam-contact" },
+      { id: leo, name: "Leo" },
+    ]);
+    expect(day?.friends).toEqual([
+      { id: sam, name: "Sam", contactId: "sam-contact", count: 1 },
+      { id: leo, name: "Leo", count: 1 },
+    ]);
   });
 
   // Spec F1: account B can't read account A's data.
