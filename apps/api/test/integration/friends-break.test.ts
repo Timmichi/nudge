@@ -141,6 +141,20 @@ describe("taking a break", () => {
     expect((await history(a.sam.id)).at(-1)).toEqual({ kind: "break_ended", to_value: "2026-12-05" });
   });
 
+  // Break: moving the end to a day before the stored start, which the database refuses (a 500, break unchanged).
+  it("moves the end of a break after the account moves two days back", async () => {
+    // Monday 7 December in Kiritimati (UTC+14): the break starts on the 7th.
+    accounts.clock.now = new Date("2026-12-06T11:00:00Z");
+    const a = await signedUpWithSam();
+    await pool.query("update users set time_zone = 'Pacific/Kiritimati' where id = (select user_id from friends where id = $1)", [a.sam.id]);
+    await takeBreak(a.authorization, a.sam.id, { until: null });
+    // At UTC-12 it's still Saturday the 5th; back on Sunday the 6th.
+    await pool.query("update users set time_zone = 'Etc/GMT+12' where id = (select user_id from friends where id = $1)", [a.sam.id]);
+    const moved = await takeBreak(a.authorization, a.sam.id, { until: "2026-12-06" });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json()).toMatchObject({ onBreak: { since: "2026-12-05", until: "2026-12-06" } });
+  });
+
   it("does nothing when ending a break that isn't on", async () => {
     const a = await signedUpWithSam();
     expect((await takeBreak(a.authorization, a.sam.id, null)).statusCode).toBe(200);

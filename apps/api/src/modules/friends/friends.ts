@@ -178,6 +178,9 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           set("birthday_year", changes.birthday?.year ?? null);
         }
         const wasOnBreak = onBreakOn({ breakStartedOn: old.break_started_on, breakUntil: old.break_until }, today);
+        // After a move to a time zone up to two days behind, today can be before the day a break started. Changing
+        // that break then moves its start to today, so its end (always today or later) is never before its start.
+        const startsLater = wasOnBreak && old.break_started_on !== null && today < old.break_started_on;
         // A break starting, moving its end, or ending, for the history, so it can always tell when a break ended.
         let breakChange: { kind: string; from: string | null; to: string | null } | null = null;
         if (changes.onBreak !== undefined && changes.onBreak !== null) {
@@ -185,13 +188,13 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
             set("break_started_on", today);
             breakChange = { kind: "break_started", from: null, to: changes.onBreak.until };
           } else if (changes.onBreak.until !== old.break_until) {
+            if (startsLater) set("break_started_on", today);
             breakChange = { kind: "break_moved", from: old.break_until, to: changes.onBreak.until };
           }
           set("break_until", changes.onBreak.until);
         } else if (changes.onBreak === null && wasOnBreak) {
-          // Ends today: the rhythm counts again from today. After a move to a time zone where it's still yesterday,
-          // today can be the day before the start; then the start moves to today too, so the end is never before it.
-          if (old.break_started_on !== null && today < old.break_started_on) set("break_started_on", today);
+          // Ends today: the rhythm counts again from today.
+          if (startsLater) set("break_started_on", today);
           set("break_until", today);
           breakChange = { kind: "break_ended", from: null, to: today };
         }
