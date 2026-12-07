@@ -69,8 +69,9 @@ describe("staging samples", () => {
       "Send that playlist · Priya",
       "Ask how the offer went · Priya",
     ]);
-    // A promise to yourself is a flat 5 stars (Q39), though it counts as play (20). Break: stars by kind alone.
-    expect(days[0]?.bubbles[0]?.stars).toBe(5);
+    // A promise to yourself is a flat 10 stars (Q39, doubled 2026-12-07), though it counts as play (40). Break: stars
+    // by kind alone.
+    expect(days[0]?.bubbles[0]?.stars).toBe(10);
     // A promise to yourself adds no one to the strip.
     expect(days[0]?.friends.map((f) => f.name)).toEqual(["Sam", "Priya"]);
     expect(read(days[2]?.bubbles)).toEqual(["Bring some soup · Priya"]);

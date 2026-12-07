@@ -144,9 +144,10 @@ describe("GET /v1/today", () => {
     ]);
     const [tue, , thu] = days;
     expect(tue?.bubbles.filter((b) => b.state === "open").map((b) => [b.text, b.label, b.stars])).toEqual([
-      ["Basketball at the park", "Promise · 6 PM", 40],
-      ["Bring some soup", "Promise", 20],
-      ["Ask about the new job", "Rhythm · due today", 5],
+      // Doubled star values (2026-12-07): meet up 80, give 40, text 10.
+      ["Basketball at the park", "Promise · 6 PM", 80],
+      ["Bring some soup", "Promise", 40],
+      ["Ask about the new job", "Rhythm · due today", 10],
     ]);
     expect(tue?.bubbles[2]?.line).toBe("This, or any catch-up today");
     expect(done(tue)).toEqual(["Send a quick text"]);
