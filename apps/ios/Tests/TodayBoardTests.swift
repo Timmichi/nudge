@@ -16,14 +16,15 @@ struct TodayBoardTests {
     private static func bubble(
         _ id: String, kind: String, nudgeType: String? = nil, label: String, line: String? = nil,
         state: String = "open",
-        friend: String = "sam"
+        friend: String? = "sam"
     ) -> String {
+        let who = friend.map { #"{"id":"\#($0)","name":"\#($0.capitalized)"}"# } ?? "null"
         let type = nudgeType.map { #""\#($0)""# } ?? "null"
         let under = line.map { #""\#($0)""# } ?? "null"
         return #"""
             {"id":"\#(id)","kind":"\#(kind)","nudgeType":\#(type),"text":"Title \#(id)","details":"","countsAs":"text",
              "stars":5,"day":"2026-12-08","time":null,"state":"\#(state)","label":"\#(label)","line":\#(under),
-             "friend":{"id":"\#(friend)","name":"Sam"}}
+             "friend":\#(who)}
             """#
     }
 
@@ -36,8 +37,9 @@ struct TodayBoardTests {
             \(bubble("p1", kind: "promise", label: "Promise · 6 PM")),
             \(bubble("b1", kind: "nudge", nudgeType: "birthday", label: "Birthday · today", friend: "mom")),
             \(bubble("j1", kind: "nudge", nudgeType: "just_in_time", label: "Nudge · today only")),
+            \(bubble("y1", kind: "promise", label: "Promise", friend: nil)),
             \(bubble("d1", kind: "promise", label: "Promise", state: "done"))
-          ],"friends":[{"id":"sam","name":"Sam","count":4},{"id":"mom","name":"Mom","count":1}],"done":1,"total":5},
+          ],"friends":[{"id":"sam","name":"Sam","count":4},{"id":"mom","name":"Mom","count":1}],"done":1,"total":6},
           {"date":"2026-12-09","name":"Wed","bubbles":[
             \(bubble("w1", kind: "promise", label: "Promise"))
           ],"friends":[{"id":"sam","name":"Sam","count":1}],"done":0,"total":1}
@@ -51,12 +53,17 @@ struct TodayBoardTests {
             return
         }
         let today = board.days.first
-        #expect(today?.open.map(\.id) == ["n1", "p1", "b1", "j1"])
-        #expect(today?.open.map(\.kind) == [.rhythm, .promise, .birthday, .justInTime])
+        #expect(today?.open.map(\.id) == ["n1", "p1", "b1", "j1", "y1"])
+        #expect(today?.open.map(\.kind) == [.rhythm, .promise, .birthday, .justInTime, .promise])
+        // A promise to yourself has no friend, so no chip (decision B). Break: a required friend failing the whole board.
+        #expect(today?.open.map(\.friendName) == ["Sam", "Sam", "Mom", "Sam", nil])
         #expect(today?.open.first?.label == "Rhythm · due today")
         #expect(today?.open.first?.line == "This, or any catch-up today")
         #expect(today?.done == 1)
-        #expect(today?.faces == [.init(friendID: "sam", count: 4), .init(friendID: "mom", count: 1)])
+        #expect(
+            today?.faces == [
+                .init(friendID: "sam", name: "Sam", count: 4), .init(friendID: "mom", name: "Mom", count: 1),
+            ])
         #expect(board.days.map(\.name) == ["Tue", "Wed"])
         #expect(board.days.last?.open.map(\.id) == ["w1"])
     }

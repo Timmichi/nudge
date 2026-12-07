@@ -54,16 +54,23 @@ describe("staging samples", () => {
     expect(twice.map((r) => r.statusCode)).toEqual([201, 201]);
 
     const today = await staging.app.inject({ method: "GET", url: "/v1/today", headers: { authorization } });
-    const { days } = today.json<{ days: { bubbles: { text: string }[] }[] }>();
-    // Six on today's board and the call two days out, not twice as many.
-    expect(days[0]?.bubbles.map((b) => b.text)).toEqual([
-      "Basketball with Sam",
-      "Bring Priya some soup",
-      "Wish Priya a happy birthday",
-      "Ask Sam how the week went",
-      "Send Priya that playlist",
-      "Ask Priya how the offer went",
+    const { days } = today.json<{
+      days: { bubbles: { text: string; friend: { name: string } | null }[]; friends: { name: string }[] }[];
+    }>();
+    const read = (bubbles: { text: string; friend: { name: string } | null }[] = []) =>
+      bubbles.map((b) => `${b.text} · ${b.friend?.name ?? "just you"}`);
+    // Six on today's board and the soup two days out, not twice as many; no title names the friend, and the run is a
+    // promise to yourself. Break: a sample with a name in its title, or one without a friend dropped by the query.
+    expect(read(days[0]?.bubbles)).toEqual([
+      "Go for a run · just you",
+      "Basketball · Sam",
+      "Wish a happy birthday · Priya",
+      "Ask how the week went · Sam",
+      "Send that playlist · Priya",
+      "Ask how the offer went · Priya",
     ]);
-    expect(days[2]?.bubbles.map((b) => b.text)).toEqual(["Call Sam"]);
+    // A promise to yourself adds no one to the strip.
+    expect(days[0]?.friends.map((f) => f.name)).toEqual(["Sam", "Priya"]);
+    expect(read(days[2]?.bubbles)).toEqual(["Bring some soup · Priya"]);
   });
 });

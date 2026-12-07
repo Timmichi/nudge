@@ -33,7 +33,8 @@ const BubbleShape = z.object({
   label: z.string(),
   // The line under the title, or null: "This, or any catch-up by Fri".
   line: z.string().nullable(),
-  friend: z.object({ id: z.string(), name: z.string() }),
+  // Who it's for, or null for a promise to yourself (decision B).
+  friend: z.object({ id: z.string(), name: z.string() }).nullable(),
 });
 const Day = z.object({
   date: z.string(),
@@ -73,14 +74,15 @@ function present(bubble: PersonBubble, now: Now): z.infer<typeof BubbleShape> {
     time,
     state,
     ...wordsOf(bubble, now),
-    friend: { id: bubble.friend.id, name: bubble.friend.name },
+    friend: bubble.friend === null ? null : { id: bubble.friend.id, name: bubble.friend.name },
   };
 }
 
-// Each friend once, in the order given, with how many of the bubbles are theirs.
+// Each friend once, in the order given, with how many of the bubbles are theirs. A promise to yourself adds no one.
 function faces(bubbles: PersonBubble[]): { id: string; name: string; count: number }[] {
   const byFriend = new Map<string, { id: string; name: string; count: number }>();
   for (const { friend } of bubbles) {
+    if (friend === null) continue;
     const face = byFriend.get(friend.id);
     if (face === undefined) byFriend.set(friend.id, { id: friend.id, name: friend.name, count: 1 });
     else face.count += 1;
@@ -122,7 +124,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(
-            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, onBreakOn(b.friend, now.date))),
+            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, b.friend !== null && onBreakOn(b.friend, now.date))),
             date,
           );
           const done = i === 0 ? doneToday : [];

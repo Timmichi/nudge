@@ -1427,6 +1427,7 @@
                                   "type": "string"
                                 },
                                 "friend": {
+                                  "nullable": true,
                                   "type": "object",
                                   "properties": {
                                     "id": {

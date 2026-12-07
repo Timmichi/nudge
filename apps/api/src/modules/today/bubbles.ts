@@ -10,7 +10,8 @@ export interface PersonBubble extends BoardBubble {
   state: "open" | "done" | "skipped" | "missed" | "friend_cancelled" | "expired";
   // Your local date it was done (YYYY-MM-DD), or null.
   doneOn: string | null;
-  friend: { id: string; name: string; breakStartedOn: string | null; breakUntil: string | null };
+  // null for a promise to yourself (specs/004-today, decision B).
+  friend: { id: string; name: string; breakStartedOn: string | null; breakUntil: string | null } | null;
 }
 
 // Your bubbles (specs/004-today). Every query starts from your own rows in bubble_members, so someone else's bubble
@@ -41,8 +42,8 @@ interface Row {
   created_at: Date;
   state: PersonBubble["state"];
   done_on: string | null;
-  friend_id: string;
-  friend_name: string;
+  friend_id: string | null;
+  friend_name: string | null;
   break_started_on: string | null;
   break_until: string | null;
 }
@@ -62,7 +63,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
                 f.break_until::text as break_until
          from bubble_members p
          join bubbles b on b.id = p.bubble_id
-         join friends f on f.id = p.friend_id and f.user_id = p.user_id
+         left join friends f on f.id = p.friend_id and f.user_id = p.user_id
          where p.user_id = $1
            and ((p.state = 'open' and (b.kind = 'nudge' or b.day between $2 and $3))
              or (p.state = 'done' and p.done_on = $2))`,
@@ -80,31 +81,37 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
         createdAt: row.created_at,
         state: row.state,
         doneOn: row.done_on,
-        friend: {
-          id: row.friend_id,
-          name: row.friend_name,
-          breakStartedOn: row.break_started_on,
-          breakUntil: row.break_until,
-        },
+        friend:
+          row.friend_id === null || row.friend_name === null
+            ? null
+            : {
+                id: row.friend_id,
+                name: row.friend_name,
+                breakStartedOn: row.break_started_on,
+                breakUntil: row.break_until,
+              },
       }));
     },
     async replaceSamples(userId, today) {
-      const friends = await pool.query<{ id: string; name: string }>(
-        "select id, name from friends where user_id = $1 order by created_at, id limit 3",
+      const friends = await pool.query<{ id: string }>(
+        "select id from friends where user_id = $1 order by created_at, id limit 3",
         [userId],
       );
       const first = friends.rows[0];
       if (first === undefined) return null;
-      const [a, b = first, c = b] = [first, friends.rows[1], friends.rows[2]];
-      const samples: [string, string | null, string, string, string | null, string | null, string][] = [
+      const a = first.id;
+      const b = friends.rows[1]?.id ?? a;
+      const c = friends.rows[2]?.id ?? b;
+      // No title holds a name: the chip shows who (decision D). The first is a promise to yourself (decision B).
+      const samples: [string, string | null, string, string, string | null, string | null, string | null][] = [
         // kind, nudge type, text, counts as, day, time, friend
-        ["promise", null, `Basketball with ${a.name}`, "meet_up", today, "18:00", a.id],
-        ["promise", null, `Bring ${b.name} some soup`, "give", today, null, b.id],
-        ["nudge", "birthday", `Wish ${c.name} a happy birthday`, "text", today, null, c.id],
-        ["nudge", "rhythm", `Ask ${a.name} how the week went`, "call", today, null, a.id],
-        ["nudge", "rhythm", `Send ${b.name} that playlist`, "text", addDays(today, 3), null, b.id],
-        ["nudge", "just_in_time", `Ask ${c.name} how the offer went`, "text", null, null, c.id],
-        ["promise", null, `Call ${a.name}`, "call", addDays(today, 2), null, a.id],
+        ["promise", null, "Go for a run", "play", today, "07:00", null],
+        ["promise", null, "Basketball", "meet_up", today, "18:00", a],
+        ["nudge", "birthday", "Wish a happy birthday", "text", today, null, c],
+        ["nudge", "rhythm", "Ask how the week went", "call", today, null, a],
+        ["nudge", "rhythm", "Send that playlist", "text", addDays(today, 3), null, b],
+        ["nudge", "just_in_time", "Ask how the offer went", "text", null, null, c],
+        ["promise", null, "Bring some soup", "give", addDays(today, 2), null, b],
       ];
       const client = await pool.connect();
       try {

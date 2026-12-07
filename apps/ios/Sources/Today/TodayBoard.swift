@@ -15,13 +15,16 @@ struct TodayBoard: Equatable, Sendable {
         /// The line under the title ("This, or any catch-up by Fri").
         let line: String?
         let stars: Int
-        let friendID: String
+        /// Who it's for, shown in its chip; nil for a promise to yourself, which has no chip.
+        let friendName: String?
     }
 
     struct Day: Equatable, Sendable {
         /// A friend on that day, with how many bubbles they have.
         struct Face: Equatable, Sendable {
             let friendID: String
+            /// For the initials in the strip's photo circle, until contact photos.
+            let name: String
             let count: Int
         }
 
@@ -62,9 +65,10 @@ struct TodayBoard: Equatable, Sendable {
                             Item(
                                 id: bubble.id, kind: kind(bubble.kind, bubble.nudgeType), label: bubble.label,
                                 title: bubble.text, line: bubble.line, stars: bubble.stars,
-                                friendID: bubble.friend.id)
+                                friendName: bubble.friend?.name)
                         },
-                        faces: day.friends.map { Day.Face(friendID: $0.id, count: $0.count) }, done: day.done,
+                        faces: day.friends.map { Day.Face(friendID: $0.id, name: $0.name, count: $0.count) },
+                        done: day.done,
                         total: day.total)
                 }))
     }

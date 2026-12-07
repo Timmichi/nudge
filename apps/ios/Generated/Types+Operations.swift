@@ -4091,7 +4091,7 @@ internal enum Operations {
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
-                                internal var friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload
+                                internal var friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -4121,7 +4121,7 @@ internal enum Operations {
                                     state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload,
                                     label: Swift.String,
                                     line: Swift.String? = nil,
-                                    friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload
+                                    friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -4202,7 +4202,7 @@ internal enum Operations {
                                         Swift.String.self,
                                         forKey: .line
                                     )
-                                    self.friend = try container.decode(
+                                    self.friend = try container.decodeIfPresent(
                                         Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload.self,
                                         forKey: .friend
                                     )
