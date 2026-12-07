@@ -116,6 +116,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
     func keepBubble(_ input: Operations.keepBubble.Input) async throws -> Operations.keepBubble.Output
+    /// Undo a move, call-off or done, from the toast
+    ///
+    /// Puts it back as it was, the Kept your word bonus and catch-ups included. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
+    func undoChange(_ input: Operations.undoChange.Input) async throws -> Operations.undoChange.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -351,6 +358,23 @@ extension APIProtocol {
         body: Operations.keepBubble.Input.Body
     ) async throws -> Operations.keepBubble.Output {
         try await keepBubble(Operations.keepBubble.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Undo a move, call-off or done, from the toast
+    ///
+    /// Puts it back as it was, the Kept your word bonus and catch-ups included. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
+    internal func undoChange(
+        path: Operations.undoChange.Input.Path,
+        headers: Operations.undoChange.Input.Headers = .init(),
+        body: Operations.undoChange.Input.Body
+    ) async throws -> Operations.undoChange.Output {
+        try await undoChange(Operations.undoChange.Input(
             path: path,
             headers: headers,
             body: body

@@ -20,6 +20,8 @@ const KeptShape = z.object({
 const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
 // The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
 const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() });
+const UndoIt = z.object({ changeId: z.string() });
+const TooLate = z.object({ error: z.literal("too_late") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
 // Every call is safe to repeat: a resend (the same actionId) answers what the first one did.
@@ -58,6 +60,32 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status !== "done") return reply.code(409).send({ error: result.status });
         const { stars, starTotal, changeId } = result;
         return { bubble: present(result.bubble, now), stars, starTotal, changeId };
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/undo",
+      {
+        schema: {
+          operationId: "undoChange",
+          summary: "Undo a move, call-off or done, from the toast",
+          description:
+            "Puts it back as it was, the Kept your word bonus and catch-ups included. Works for about 10 s and only " +
+            "on the bubble's latest change (409 too_late). Already undone: answered as it is.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: UndoIt,
+          response: { 200: BubbleShape, 401: Unauthorized, 404: NotFound, 409: TooLate },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const result = await bubbles.undo(request.userId, moment, request.params.id, request.body.changeId);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
+        return present(result.bubble, todayIn(account.timeZone, moment));
       },
     );
   };
