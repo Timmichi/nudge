@@ -1,0 +1,123 @@
+import Foundation
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// Today reads its 7 days from GET /v1/today (specs/004-today, "The API"; apps/api/openapi.json): the server's order
+/// as given, its words, what was done, and the strip's faces.
+struct TodayBoardTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+
+    private func load(_ transport: StubTransport) async -> TodayBoard.Result {
+        await TodayBoard.load(from: APIClient.make(config: config, transport: transport, accessToken: { realToken }))
+    }
+
+    private static func bubble(
+        _ id: String, kind: String, nudgeType: String? = nil, label: String, line: String? = nil,
+        state: String = "open",
+        friend: String? = "sam"
+    ) -> String {
+        let who = friend.map { #"{"id":"\#($0)","name":"\#($0.capitalized)"}"# } ?? "null"
+        let type = nudgeType.map { #""\#($0)""# } ?? "null"
+        let under = line.map { #""\#($0)""# } ?? "null"
+        return #"""
+            {"id":"\#(id)","kind":"\#(kind)","nudgeType":\#(type),"text":"Title \#(id)","details":"","countsAs":"text",
+             "stars":5,"day":"2026-12-08","time":null,"state":"\#(state)","label":"\#(label)","line":\#(under),
+             "friend":\#(who)}
+            """#
+    }
+
+    // A board whose order isn't any order the phone could work out (a nudge before a promise), so a phone that sorted
+    // would change it; and a later day.
+    private let answer = """
+        {"hasFriends":true,"days":[
+          {"date":"2026-12-08","name":"Tue","bubbles":[
+            \(bubble("n1", kind: "nudge", nudgeType: "rhythm", label: "Rhythm · due today", line: "This, or any catch-up today")),
+            \(bubble("p1", kind: "promise", label: "Promise · 6 PM")),
+            \(bubble("b1", kind: "nudge", nudgeType: "birthday", label: "Birthday · today", friend: "mom")),
+            \(bubble("j1", kind: "nudge", nudgeType: "just_in_time", label: "Nudge · today only")),
+            \(bubble("y1", kind: "promise", label: "Promise", friend: nil)),
+            \(bubble("d1", kind: "promise", label: "Promise", state: "done"))
+          ],"friends":[{"id":"sam","name":"Sam","count":4},{"id":"mom","name":"Mom","count":1}],"done":1,"total":6},
+          {"date":"2026-12-09","name":"Wed","bubbles":[
+            \(bubble("w1", kind: "promise", label: "Promise"))
+          ],"friends":[{"id":"sam","name":"Sam","count":1}],"done":0,"total":1}
+        ]}
+        """
+
+    // Break: sorting on the phone, dropping the server's words, counting done bubbles as open, or losing the later days.
+    @Test func keepsTheServersDaysOrderAndWords() async {
+        guard case .loaded(let board) = await load(StubTransport(json: answer)) else {
+            Issue.record("expected a board")
+            return
+        }
+        let today = board.days.first
+        #expect(today?.open.map(\.id) == ["n1", "p1", "b1", "j1", "y1"])
+        #expect(today?.open.map(\.kind) == [.rhythm, .promise, .birthday, .justInTime, .promise])
+        // A promise to yourself has no friend, so no chip (decision B). Break: a required friend failing the whole board.
+        #expect(today?.open.map(\.friendName) == ["Sam", "Sam", "Mom", "Sam", nil])
+        #expect(today?.open.first?.label == "Rhythm · due today")
+        #expect(today?.open.first?.line == "This, or any catch-up today")
+        #expect(today?.done == 1)
+        #expect(
+            today?.faces == [
+                .init(friendID: "sam", name: "Sam", count: 4), .init(friendID: "mom", name: "Mom", count: 1),
+            ])
+        #expect(board.days.map(\.name) == ["Tue", "Wed"])
+        #expect(board.days.last?.open.map(\.id) == ["w1"])
+    }
+
+    // Break: the wrong path or method.
+    @Test func asksForToday() async {
+        let transport = StubTransport(json: answer)
+        _ = await load(transport)
+        #expect(transport.requests.first?.method == .get)
+        #expect(transport.requests.first?.path == "/v1/today")
+    }
+
+    // Break: showing an empty Today when the server couldn't be reached hides that nothing loaded.
+    @Test func failsOnAnyOtherAnswer() async {
+        #expect(await load(StubTransport(status: .notFound, json: #"{"error":"not_found"}"#)) == .failed)
+        #expect(await load(StubTransport(status: .internalServerError, json: #"{"error":"x"}"#)) == .failed)
+        let offline = APIClient.make(config: config, transport: FailingTransport(), accessToken: { realToken })
+        #expect(await TodayBoard.load(from: offline) == .failed)
+    }
+
+    // Break: a time zone moving the date line to the day before or after.
+    @Test func writesTheHeaderDateAsTheDayItIs() {
+        #expect(TodayView.headerDate("2026-12-08") == "Tue, Dec 8")
+    }
+
+    // Spec F3: the words change at 6 pm, so Today loads again then. Break: reloading at the wrong hour, or never after
+    // 6 pm has passed today.
+    @Test func reloadsAtTheNextSixPM() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+        let at = { (day: Int, hour: Int) in
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))!
+        }
+        #expect(TodayScreen.nextSixPM(after: at(8, 10), calendar: calendar) == at(8, 18))
+        #expect(TodayScreen.nextSixPM(after: at(8, 19), calendar: calendar) == at(9, 18))
+    }
+
+    // A promise to yourself stays on Today after your last friend goes (specs/004-today plan). Break: asking for a
+    // friend on hasFriends alone.
+    @Test func showsAPromiseToYourselfWithNoFriends() async {
+        let lonely = """
+            {"hasFriends":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[
+              \(Self.bubble("y1", kind: "promise", label: "Promise", friend: nil))
+            ],"friends":[],"done":0,"total":1}]}
+            """
+        let empty =
+            #"{"hasFriends":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[],"friends":[],"done":0,"total":0}]}"#
+        guard case .loaded(let withRun) = await load(StubTransport(json: lonely)),
+            case .loaded(let nothing) = await load(StubTransport(json: empty))
+        else {
+            Issue.record("expected boards")
+            return
+        }
+        #expect(!withRun.asksForAFriend)
+        #expect(nothing.asksForAFriend)
+    }
+}

@@ -1,0 +1,63 @@
+// The words on a bubble (spec F3; F5 for the rhythm nudge's label and line; specs/004-today question D), made on the
+// server in your time zone, like the Friends list's status line. Pure: no database and no clock.
+import { dayNumber, type BoardBubble } from "./today.js";
+
+// Your date and hour where you are now.
+export interface Now {
+  date: string;
+  hour: number;
+}
+
+const onDay = (date: string, options: Intl.DateTimeFormatOptions): string =>
+  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+
+// "today", "Fri" within the next 6 days, "Dec 16" otherwise, so "Fri" never means a week from now.
+export function dayWord(date: string, today: string): string {
+  const ahead = dayNumber(date) - dayNumber(today);
+  if (ahead === 0) return "today";
+  if (ahead > 0 && ahead < 7) return onDay(date, { weekday: "short" });
+  return onDay(date, { month: "short", day: "numeric" });
+}
+
+// "18:00" → "6 PM", "18:30" → "6:30 PM".
+export function clockWord(time: string): string {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  const suffix = hours < 12 ? "AM" : "PM";
+  const clock = minutes === 0 ? String(hour12) : `${String(hour12)}:${String(minutes).padStart(2, "0")}`;
+  return `${clock} ${suffix}`;
+}
+
+export interface Words {
+  // The small line on top: "Promise · 6 PM", "Rhythm · due Fri".
+  label: string;
+  // The line under the title, or null: "This, or any catch-up by Fri".
+  line: string | null;
+}
+
+// The words on a bubble, as of your date and hour now.
+export function wordsOf(bubble: BoardBubble, now: Now): Words {
+  if (bubble.kind === "promise") {
+    return { label: bubble.time === null ? "Promise" : `Promise · ${clockWord(bubble.time)}`, line: null };
+  }
+  if (bubble.nudgeType === "birthday") {
+    return { label: bubble.day === null ? "Birthday" : `Birthday · ${dayWord(bubble.day, now.date)}`, line: null };
+  }
+  if (bubble.nudgeType === "rhythm") {
+    if (bubble.day === null) return { label: "Rhythm", line: null };
+    // Spec F5: the label shows the due day; the line says any catch-up by then keeps it.
+    if (bubble.day < now.date) {
+      // "Rhythm 9 days overdue", as everywhere on screen (spec section 3).
+      const late = dayNumber(now.date) - dayNumber(bubble.day);
+      return { label: `Rhythm · ${String(late)} ${late === 1 ? "day" : "days"} overdue`, line: "This, or any catch-up" };
+    }
+    if (bubble.day === now.date) {
+      const label = now.hour >= 18 ? "Rhythm · due tonight" : "Rhythm · due today";
+      return { label, line: "This, or any catch-up today" };
+    }
+    const when = dayWord(bubble.day, now.date);
+    return { label: `Rhythm · due ${when}`, line: `This, or any catch-up by ${when}` };
+  }
+  // A just-in-time nudge with no day of its own is for today only (frame "NUDGE · NOAH · TODAY ONLY").
+  return { label: bubble.day === null ? "Nudge · today only" : `Nudge · ${dayWord(bubble.day, now.date)}`, line: null };
+}

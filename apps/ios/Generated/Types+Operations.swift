@@ -3953,4 +3953,1057 @@ internal enum Operations {
             }
         }
     }
+    /// Today and the next 6 days, in your time zone
+    ///
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
+    ///
+    /// - Remark: HTTP `GET /v1/today`.
+    /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
+    internal enum getToday {
+        internal static let id: Swift.String = "getToday"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/today/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getToday.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getToday.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getToday.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.getToday.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/hasFriends`.
+                        internal var hasFriends: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload`.
+                        internal struct daysPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/date`.
+                            internal var date: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/name`.
+                            internal var name: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload`.
+                            internal struct bubblesPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/id`.
+                                internal var id: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/kind`.
+                                internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case nudge = "nudge"
+                                    case promise = "promise"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/kind`.
+                                internal var kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/nudgeType`.
+                                internal enum nudgeTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case rhythm = "rhythm"
+                                    case just_in_time = "just_in_time"
+                                    case birthday = "birthday"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/nudgeType`.
+                                internal var nudgeType: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.nudgeTypePayload?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/text`.
+                                internal var text: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/details`.
+                                internal var details: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/countsAs`.
+                                internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case text = "text"
+                                    case call = "call"
+                                    case think_of_them = "think_of_them"
+                                    case play = "play"
+                                    case give = "give"
+                                    case help = "help"
+                                    case meet_up = "meet_up"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/countsAs`.
+                                internal var countsAs: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.countsAsPayload
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/stars`.
+                                internal var stars: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/day`.
+                                internal var day: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/time`.
+                                internal var time: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/state`.
+                                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case open = "open"
+                                    case done = "done"
+                                    case skipped = "skipped"
+                                    case missed = "missed"
+                                    case friend_cancelled = "friend_cancelled"
+                                    case expired = "expired"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/state`.
+                                internal var state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/label`.
+                                internal var label: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/line`.
+                                internal var line: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
+                                internal struct friendPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend/id`.
+                                    internal var id: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend/name`.
+                                    internal var name: Swift.String
+                                    /// Creates a new `friendPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - id:
+                                    ///   - name:
+                                    internal init(
+                                        id: Swift.String,
+                                        name: Swift.String
+                                    ) {
+                                        self.id = id
+                                        self.name = name
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case id
+                                        case name
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                                        self.id = try container.decode(
+                                            Swift.String.self,
+                                            forKey: .id
+                                        )
+                                        self.name = try container.decode(
+                                            Swift.String.self,
+                                            forKey: .name
+                                        )
+                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                            "id",
+                                            "name"
+                                        ])
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
+                                internal var friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload?
+                                /// Creates a new `bubblesPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - kind:
+                                ///   - nudgeType:
+                                ///   - text:
+                                ///   - details:
+                                ///   - countsAs:
+                                ///   - stars:
+                                ///   - day:
+                                ///   - time:
+                                ///   - state:
+                                ///   - label:
+                                ///   - line:
+                                ///   - friend:
+                                internal init(
+                                    id: Swift.String,
+                                    kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
+                                    nudgeType: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.nudgeTypePayload? = nil,
+                                    text: Swift.String,
+                                    details: Swift.String,
+                                    countsAs: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.countsAsPayload,
+                                    stars: Swift.Int,
+                                    day: Swift.String? = nil,
+                                    time: Swift.String? = nil,
+                                    state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload,
+                                    label: Swift.String,
+                                    line: Swift.String? = nil,
+                                    friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil
+                                ) {
+                                    self.id = id
+                                    self.kind = kind
+                                    self.nudgeType = nudgeType
+                                    self.text = text
+                                    self.details = details
+                                    self.countsAs = countsAs
+                                    self.stars = stars
+                                    self.day = day
+                                    self.time = time
+                                    self.state = state
+                                    self.label = label
+                                    self.line = line
+                                    self.friend = friend
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case kind
+                                    case nudgeType
+                                    case text
+                                    case details
+                                    case countsAs
+                                    case stars
+                                    case day
+                                    case time
+                                    case state
+                                    case label
+                                    case line
+                                    case friend
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.id = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .id
+                                    )
+                                    self.kind = try container.decode(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload.self,
+                                        forKey: .kind
+                                    )
+                                    self.nudgeType = try container.decodeIfPresent(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.nudgeTypePayload.self,
+                                        forKey: .nudgeType
+                                    )
+                                    self.text = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .text
+                                    )
+                                    self.details = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .details
+                                    )
+                                    self.countsAs = try container.decode(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.countsAsPayload.self,
+                                        forKey: .countsAs
+                                    )
+                                    self.stars = try container.decode(
+                                        Swift.Int.self,
+                                        forKey: .stars
+                                    )
+                                    self.day = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .day
+                                    )
+                                    self.time = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .time
+                                    )
+                                    self.state = try container.decode(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload.self,
+                                        forKey: .state
+                                    )
+                                    self.label = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .label
+                                    )
+                                    self.line = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .line
+                                    )
+                                    self.friend = try container.decodeIfPresent(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload.self,
+                                        forKey: .friend
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "id",
+                                        "kind",
+                                        "nudgeType",
+                                        "text",
+                                        "details",
+                                        "countsAs",
+                                        "stars",
+                                        "day",
+                                        "time",
+                                        "state",
+                                        "label",
+                                        "line",
+                                        "friend"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
+                            internal typealias bubblesPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
+                            internal var bubbles: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload`.
+                            internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/id`.
+                                internal var id: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/name`.
+                                internal var name: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friendsPayload/count`.
+                                internal var count: Swift.Int
+                                /// Creates a new `friendsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - name:
+                                ///   - count:
+                                internal init(
+                                    id: Swift.String,
+                                    name: Swift.String,
+                                    count: Swift.Int
+                                ) {
+                                    self.id = id
+                                    self.name = name
+                                    self.count = count
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case name
+                                    case count
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.id = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .id
+                                    )
+                                    self.name = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .name
+                                    )
+                                    self.count = try container.decode(
+                                        Swift.Int.self,
+                                        forKey: .count
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "id",
+                                        "name",
+                                        "count"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friends`.
+                            internal typealias friendsPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friends`.
+                            internal var friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/done`.
+                            internal var done: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/total`.
+                            internal var total: Swift.Int
+                            /// Creates a new `daysPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - date:
+                            ///   - name:
+                            ///   - bubbles:
+                            ///   - friends:
+                            ///   - done:
+                            ///   - total:
+                            internal init(
+                                date: Swift.String,
+                                name: Swift.String,
+                                bubbles: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload,
+                                friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload,
+                                done: Swift.Int,
+                                total: Swift.Int
+                            ) {
+                                self.date = date
+                                self.name = name
+                                self.bubbles = bubbles
+                                self.friends = friends
+                                self.done = done
+                                self.total = total
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case date
+                                case name
+                                case bubbles
+                                case friends
+                                case done
+                                case total
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.date = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .date
+                                )
+                                self.name = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .name
+                                )
+                                self.bubbles = try container.decode(
+                                    Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload.self,
+                                    forKey: .bubbles
+                                )
+                                self.friends = try container.decode(
+                                    Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload.self,
+                                    forKey: .friends
+                                )
+                                self.done = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .done
+                                )
+                                self.total = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .total
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "date",
+                                    "name",
+                                    "bubbles",
+                                    "friends",
+                                    "done",
+                                    "total"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/days`.
+                        internal typealias daysPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/days`.
+                        internal var days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - hasFriends:
+                        ///   - days:
+                        internal init(
+                            hasFriends: Swift.Bool,
+                            days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload
+                        ) {
+                            self.hasFriends = hasFriends
+                            self.days = days
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case hasFriends
+                            case days
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.hasFriends = try container.decode(
+                                Swift.Bool.self,
+                                forKey: .hasFriends
+                            )
+                            self.days = try container.decode(
+                                Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload.self,
+                                forKey: .days
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "hasFriends",
+                                "days"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/application\/json`.
+                    case json(Operations.getToday.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getToday.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getToday.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getToday.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/today/get(getToday)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getToday.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getToday.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/today/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getToday.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getToday.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getToday.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/401/content/application\/json`.
+                    case json(Operations.getToday.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getToday.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getToday.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getToday.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/today/get(getToday)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getToday.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getToday.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/today/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getToday.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getToday.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getToday.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/404/content/application\/json`.
+                    case json(Operations.getToday.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getToday.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getToday.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getToday.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/today/get(getToday)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getToday.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getToday.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Staging only: replace your sample bubbles with fresh ones
+    ///
+    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/sample-today`.
+    /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
+    internal enum addSampleBubbles {
+        internal static let id: Swift.String = "addSampleBubbles"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.addSampleBubbles.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.addSampleBubbles.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.addSampleBubbles.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.addSampleBubbles.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/201/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/201/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/201/content/json/added`.
+                        internal var added: Swift.Int
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - added:
+                        internal init(added: Swift.Int) {
+                            self.added = added
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case added
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.added = try container.decode(
+                                Swift.Int.self,
+                                forKey: .added
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "added"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/201/content/application\/json`.
+                    case json(Operations.addSampleBubbles.Output.Created.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addSampleBubbles.Output.Created.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addSampleBubbles.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addSampleBubbles.Output.Created.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.addSampleBubbles.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            internal var created: Operations.addSampleBubbles.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/401/content/json/error`.
+                        internal var error: Operations.addSampleBubbles.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addSampleBubbles.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addSampleBubbles.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/401/content/application\/json`.
+                    case json(Operations.addSampleBubbles.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addSampleBubbles.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addSampleBubbles.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addSampleBubbles.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.addSampleBubbles.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.addSampleBubbles.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                            case add_a_friend_first = "add_a_friend_first"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/404/content/json/error`.
+                        internal var error: Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/404/content/application\/json`.
+                    case json(Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addSampleBubbles.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addSampleBubbles.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.addSampleBubbles.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.addSampleBubbles.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                            case add_a_friend_first = "add_a_friend_first"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/409/content/json/error`.
+                        internal var error: Operations.addSampleBubbles.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addSampleBubbles.Output.Conflict.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addSampleBubbles.Output.Conflict.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/409/content/application\/json`.
+                    case json(Operations.addSampleBubbles.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addSampleBubbles.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addSampleBubbles.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addSampleBubbles.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.addSampleBubbles.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.addSampleBubbles.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
 }

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One thing on Today (spec F3; the Bubble card approved 2026-11-28): glass, a small line on top, the title, the
-/// stars, the friend's face on the rim and the stamp that says what kind it is. No rings.
+/// One thing on Today (spec F3; the Bubble card approved 2026-11-28, its new look 2026-12-06): glass, the person chip
+/// first, then a small line, the title and the stars, sized to its words, with the stamp that says what kind it is on
+/// its edge. No rings, and no face on the edge.
 public struct Bubble: Identifiable, Sendable {
     public enum Kind: Sendable, Equatable {
         case promise
@@ -13,19 +14,31 @@ public struct Bubble: Identifiable, Sendable {
         case birthday
     }
 
+    /// Who it's for, shown in the chip.
+    public struct Person: Sendable {
+        public let name: String
+        /// Their contact photo; nil shows their initials (contact photos aren't built yet).
+        public let photo: Image?
+        public init(name: String, photo: Image? = nil) {
+            self.name = name
+            self.photo = photo
+        }
+    }
+
     public let id: String
     public let kind: Kind
-    /// The small line on top ("PROMISE", "RHYTHM · DUE FRI").
+    /// The small line ("Promise · 6 PM", "Rhythm · due Fri").
     public let eyebrow: String
+    /// What to do, never the friend's name: the chip shows who.
     public let title: String
     /// The line under the title, at most 2 lines ("This, or any catch-up by Fri").
     public let subline: String?
     public let stars: Int
-    /// The friend's face; `nil` shows a plain placeholder until friends' faces and ghosts arrive (F2).
-    public let face: Image?
+    /// nil for a promise to yourself, which has no chip.
+    public let person: Person?
 
     public init(
-        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, face: Image?
+        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person?
     ) {
         self.id = id
         self.kind = kind
@@ -33,21 +46,22 @@ public struct Bubble: Identifiable, Sendable {
         self.title = title
         self.subline = subline
         self.stars = stars
-        self.face = face
+        self.person = person
     }
 }
 
-/// Draws a `Bubble` at a diameter. The title scales with the diameter; Today picks diameters big enough for the words
-/// (spec F3: title at most 3 lines, the line under it at most 2). The reported size includes the face and stamp that
-/// stick out past the circle, so layouts can space bubbles without overlap.
+/// Draws a `Bubble` as big as its words need: at least `margin` (26 pt) between every line and the edge, with the
+/// wrapping that gives the smallest circle. The stamp sits on the edge, its centre on
+/// the circle at 45° top right, inside the reported size, so layouts can space bubbles by their frames.
 public struct BubbleView: View {
     let bubble: Bubble
-    let diameter: CGFloat
     @Environment(\.colorScheme) private var scheme
 
-    public init(_ bubble: Bubble, diameter: CGFloat) {
+    /// The least room between the words and the edge.
+    public static let margin: CGFloat = 26
+
+    public init(_ bubble: Bubble) {
         self.bubble = bubble
-        self.diameter = diameter
     }
 
     private var tint: Color {
@@ -58,57 +72,107 @@ public struct BubbleView: View {
         }
     }
 
-    /// What VoiceOver says: everything the bubble shows, including the line under the title.
+    /// What VoiceOver says: everything the bubble shows, the person first.
     private var accessibilityText: String {
+        let person = bubble.person.map { "\($0.name), " } ?? ""
         let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
-        return "\(bubble.eyebrow), \(bubble.title)\(subline), \(bubble.stars) stars"
+        return "\(person)\(bubble.eyebrow), \(bubble.title)\(subline), \(bubble.stars) stars"
     }
 
     public var body: some View {
-        let inset = max(18, diameter * 0.15)  // keeps the text square inside the circle
-        ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(bubble.eyebrow).eyebrow(.bubble).lineLimit(1).minimumScaleFactor(0.7)
-                    .foregroundStyle(bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText)
-                Text(bubble.title).font(NudgeFont.bubbleTitle(max(12, diameter * 0.105)))
-                    .foregroundStyle(NudgeColor.ink).lineLimit(3).layoutPriority(1)
-                if let subline = bubble.subline {
-                    Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2))
-                        .foregroundStyle(NudgeColor.blueText).lineLimit(2)
-                }
-                HStack(spacing: 3) {
-                    Image(systemName: "star.fill").foregroundStyle(NudgeColor.gold)
-                    Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
-                }
-                .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
+        // One child per line, so the circle can fit each line where it sits: short lines near the top and bottom need
+        // less room than a full-width one in the middle.
+        CircleFit(margin: Self.margin) {
+            if let person = bubble.person {
+                // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
+                PersonChip(name: person.name, photo: person.photo)
             }
-            .minimumScaleFactor(0.8)
-            .padding(inset)
-            .frame(width: diameter, height: diameter, alignment: .leading)
-            .background {
-                // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today
-                // in dark.
-                if bubble.kind == .promise && scheme == .dark {
-                    Circle().fill(
-                        LinearGradient(
-                            colors: [.clear, NudgeColor.maroon.opacity(0.22)], startPoint: .center, endPoint: .bottom)
-                    )
-                    .allowsHitTesting(false)
-                }
+            Text(bubble.eyebrow).eyebrow(.bubble).fixedSize()
+                .foregroundStyle(bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText)
+            // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
+            Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
+            if let subline = bubble.subline {
+                Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
+                    .foregroundStyle(NudgeColor.blueText)
             }
-            .nudgeGlass(.bubble, in: Circle())
-
-            Stamp(kind: bubble.kind, tint: tint).offset(x: diameter * 0.76, y: -6)
-            Face(image: bubble.face).offset(x: diameter * 0.7, y: diameter * 0.72)
+            HStack(spacing: 3) {
+                Image(systemName: "star.fill").foregroundStyle(NudgeColor.gold)
+                Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
+            }
+            .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
         }
-        .frame(width: diameter, height: diameter, alignment: .topLeading)
-        // Text grows with Dynamic Type up to a point; beyond it the bubble's size, not its words, would have to grow.
+        .multilineTextAlignment(.center)
+        .background {
+            // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today in
+            // dark.
+            if bubble.kind == .promise && scheme == .dark {
+                Circle().fill(
+                    LinearGradient(
+                        colors: [.clear, NudgeColor.maroon.opacity(0.22)], startPoint: .center, endPoint: .bottom)
+                )
+                .allowsHitTesting(false)
+            }
+        }
+        .nudgeGlass(.bubble, in: Circle())
+        .overlay {
+            GeometryReader { geo in
+                // On the circle at 45° top right: half over the edge.
+                let r = geo.size.width / 2
+                Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
+            }
+        }
+        // Text grows with Dynamic Type up to a point; beyond it the bubble would crowd the board.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.top, 6)
-        .padding(.trailing, max(0, 44 - diameter * 0.3))
-        .padding(.bottom, max(0, 44 - diameter * 0.28))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+}
+
+/// Lays a bubble's lines out in a circle, centred one under the other: tries a few widths for the lines that wrap,
+/// and keeps the one giving the smallest circle that leaves `margin` between every line's corners and the edge.
+struct CircleFit: Layout {
+    let margin: CGFloat
+    var spacing: CGFloat = 4
+    /// Widths the lines may wrap to.
+    private static let widths: [CGFloat] = [96, 112, 128, 144, 160]
+
+    struct Fit {
+        var width: CGFloat = 0
+        var sizes: [CGSize] = []
+        var diameter: CGFloat = 0
+    }
+
+    private func fit(_ lines: Subviews, width: CGFloat) -> Fit {
+        let sizes = lines.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        let height = sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
+        var top = -height / 2
+        var radius: CGFloat = 0
+        for size in sizes {
+            // The line's corner farthest from the centre.
+            let far = max(abs(top), abs(top + size.height))
+            radius = max(radius, (size.width / 2 * size.width / 2 + far * far).squareRoot())
+            top += size.height + spacing
+        }
+        return Fit(width: width, sizes: sizes, diameter: 2 * (radius + margin))
+    }
+
+    func makeCache(subviews: Subviews) -> Fit {
+        Self.widths.map { fit(subviews, width: $0) }.min { $0.diameter < $1.diameter } ?? Fit()
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Fit) -> CGSize {
+        CGSize(width: cache.diameter, height: cache.diameter)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Fit) {
+        let height = cache.sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, cache.sizes.count - 1))
+        var y = bounds.midY - height / 2
+        for (line, size) in zip(subviews, cache.sizes) {
+            line.place(
+                at: CGPoint(x: bounds.midX, y: y), anchor: .top,
+                proposal: ProposedViewSize(width: cache.width, height: nil))
+            y += size.height + spacing
+        }
     }
 }
 
@@ -179,28 +243,30 @@ public enum SampleFace {
 }
 
 #Preview("Bubbles") {
-    let sam = SampleFace.named("sam")
-    HStack(alignment: .top, spacing: 24) {
-        VStack(spacing: 40) {
+    VStack(spacing: 24) {
+        HStack(alignment: .top, spacing: 24) {
             BubbleView(
-                Bubble(id: "1", kind: .promise, eyebrow: "Promise", title: "Basketball with Sam", stars: 40, face: sam),
-                diameter: 168)
+                Bubble(
+                    id: "1", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
+                    person: .init(name: "Sam Lee")))
             BubbleView(
                 Bubble(
                     id: "2", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                    subline: "This, or any catch-up by Fri", stars: 5, face: SampleFace.named("leo")),
-                diameter: 136)
+                    subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")))
+        }
+        HStack(alignment: .top, spacing: 24) {
+            BubbleView(
+                Bubble(
+                    id: "3", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
+                    stars: 5, person: .init(name: "Priya", photo: SampleFace.named("priya"))))
+            BubbleView(
+                Bubble(
+                    id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil))
         }
         BubbleView(
             Bubble(
-                id: "3", kind: .justInTime, eyebrow: "Nudge · offer day", title: "Ask Priya how the offer went",
-                stars: 5, face: nil),
-            diameter: 124)
-        BubbleView(
-            Bubble(
-                id: "4", kind: .birthday, eyebrow: "Birthday · today", title: "Wish Mom a happy birthday", stars: 5,
-                face: SampleFace.named("mom")),
-            diameter: 136)
+                id: "5", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday", stars: 5,
+                person: .init(name: "Mom")))
     }
     .padding(40)
     .background(NudgeColor.sky)

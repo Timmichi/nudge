@@ -1,0 +1,107 @@
+import Combine
+import NudgeUI
+import OpenAPIRuntime
+import SwiftUI
+
+/// Today with your real bubbles (specs/004-today): loads GET /v1/today each time HomeView has sent your time zone (on
+/// opening and on coming to the front: the server's "today" is in that zone) and when the date changes. With no
+/// friends yet it shows the empty Today. A failed reload keeps the board you can see; the next one tries again.
+struct TodayScreen: View {
+    let api: Client
+    /// Bumped by HomeView to load again.
+    let refresh: Int
+    @Binding var tab: TabBar.Tab
+    var onSettings: () -> Void = {}
+    /// The empty Today's "Add a friend".
+    var onAddFriend: () -> Void = {}
+    @State private var result: TodayBoard.Result?
+    /// Bumped here to load again (Try again, a new day).
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            switch result {
+            case nil:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(NudgeColor.sky.ignoresSafeArea())
+            case .loaded(let board) where board.asksForAFriend:
+                EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
+            case .loaded(let board):
+                TodayView(board: board, tab: $tab, onSettings: onSettings)
+            case .failed:
+                // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
+                // or Friends.
+                VStack(spacing: NudgeSpace.m) {
+                    Spacer()
+                    Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                    NudgeButton("Try again", kind: .outlined) {
+                        result = nil
+                        attempt += 1
+                    }
+                    Spacer()
+                    TabBar(selection: $tab).padding(.horizontal, NudgeSpace.m)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    Chip(systemImage: "gearshape", label: "Settings", action: onSettings).padding(NudgeSpace.page)
+                }
+                .background(NudgeColor.sky.ignoresSafeArea())
+            }
+        }
+        .task(id: [attempt, refresh]) {
+            let loaded = await TodayBoard.load(from: api)
+            guard !Task.isCancelled else { return }
+            if case .loaded = result, loaded == .failed { return }
+            result = loaded
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
+            _ in attempt += 1
+        }
+        // The server's words change at 6 pm ("Rhythm · due today" becomes "due tonight"), so load again then.
+        .task(id: attempt) {
+            guard let sixPM = Self.nextSixPM(after: .now) else { return }
+            try? await Task.sleep(for: .seconds(sixPM.timeIntervalSinceNow))
+            if !Task.isCancelled { attempt += 1 }
+        }
+    }
+
+    /// The next 6 pm on this phone's clock, today's if it's still ahead.
+    nonisolated static func nextSixPM(after now: Date, calendar: Calendar = .current) -> Date? {
+        calendar.nextDate(
+            after: now, matching: DateComponents(hour: 18, minute: 0, second: 0), matchingPolicy: .nextTime)
+    }
+}
+
+extension TodayView {
+    /// Today from the server's board. Photo circles show initials until contact photos exist; the streak and
+    /// stars read 0 until F7 counts them (question F: shown, not hidden).
+    init(board: TodayBoard, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void) {
+        let today = board.days.first
+        self.init(
+            date: Self.headerDate(today?.date ?? ""),
+            bubbles: (today?.open ?? []).map { item in
+                Bubble(
+                    id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
+                    stars: item.stars, person: item.friendName.map { Bubble.Person(name: $0) })
+            },
+            todayFaces: (today?.faces ?? []).map { StripFace(name: $0.name, count: $0.count) },
+            streak: 0, stars: 0, done: today?.done ?? 0, total: today?.total ?? 0,
+            days: board.days.dropFirst().map { day in
+                StripDay(
+                    id: day.date, name: day.name, faces: day.faces.map { StripFace(name: $0.name, count: $0.count) })
+            },
+            reminders: ("No reminders today", ""),
+            tab: tab, onSettings: onSettings)
+    }
+
+    /// "2026-12-08" → "Tue, Dec 8", the date line above the title.
+    static func headerDate(_ date: String) -> String {
+        let parsed = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
+        guard let day = try? parsed.parse(date) else { return date }
+        // The date is a calendar day, not a moment: read and written in UTC so no time zone moves it.
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = .gmt
+        style.locale = Locale(identifier: "en_US")
+        return day.formatted(style)
+    }
+}

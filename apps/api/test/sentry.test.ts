@@ -6,7 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { memoryUsers } from "./support/memory-users.js";
 import { unusedFriends } from "./support/unused-friends.js";
-import { stagedErrorRouteAllowed } from "../src/modules/debug/routes.js";
+import { unusedBubbles } from "./support/unused-bubbles.js";
+import { stagingRoutesAllowed } from "../src/modules/debug/routes.js";
 import { initSentry, scrubEvent, StagedError } from "../src/sentry.js";
 
 // Sentry with a transport that records events instead of sending them: no network, no real project.
@@ -47,13 +48,13 @@ beforeEach(() => {
   events.length = 0;
 });
 
-function appWith(stagedErrorRoute: boolean) {
+function appWith(stagingRoutes: boolean) {
   return buildApp({
     auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false },
-    users: memoryUsers(), friends: unusedFriends, now: () => new Date(), deletion: null,
+    users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
-    stagedErrorRoute,
+    stagingRoutes,
   });
 }
 
@@ -121,15 +122,15 @@ describe("Sentry in the API", () => {
   });
 });
 
-describe("stagedErrorRouteAllowed", () => {
+describe("stagingRoutesAllowed", () => {
   it.each([
     { APP_ENV: "staging", allowed: true },
     { APP_ENV: "production", allowed: false },
-    { APP_ENV: "local", allowed: false },
+    { APP_ENV: "local", allowed: true },
     { APP_ENV: undefined, allowed: false },
     { APP_ENV: "Staging", allowed: false },
   ])("APP_ENV=$APP_ENV → $allowed", ({ APP_ENV, allowed }) => {
-    expect(stagedErrorRouteAllowed({ APP_ENV })).toBe(allowed);
+    expect(stagingRoutesAllowed({ APP_ENV })).toBe(allowed);
   });
 });
 

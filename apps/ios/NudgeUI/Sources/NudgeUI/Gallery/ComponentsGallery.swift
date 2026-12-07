@@ -70,17 +70,18 @@ public struct ComponentsGallery: View {
 extension ComponentsGallery {
     /// Header, day strip, reminders tray, action bar and tab bar.
     fileprivate var todayParts: some View {
-        let face: (String) -> StripFace = { StripFace(SampleFace.named($0)) }
+        let face: (String) -> StripFace = { StripFace(name: $0) }
         return VStack(spacing: NudgeSpace.l) {
             TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
             DayStrip(
                 todayFaces: [
-                    StripFace(SampleFace.named("sam"), count: 2), face("noah"), face("priya"), face("leo"), face("mom"),
+                    StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah"), face("Leo"),
+                    StripFace(name: "Mom", photo: SampleFace.named("mom")),
                 ], done: 0, total: 6,
                 days: [
-                    StripDay(id: "wed", name: "Wed", faces: [face("sam")]),
-                    StripDay(id: "thu", name: "Thu", faces: [face("priya"), face("mom")]),
-                    StripDay(id: "fri", name: "Fri", faces: [face("noah"), face("leo"), face("sam"), StripFace(nil)]),
+                    StripDay(id: "wed", name: "Wed", faces: [face("Sam")]),
+                    StripDay(id: "thu", name: "Thu", faces: [face("Priya Shah"), face("Mom")]),
+                    StripDay(id: "fri", name: "Fri", faces: [face("Noah"), face("Leo"), face("Sam"), face("Ben")]),
                 ]
             ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
@@ -118,35 +119,25 @@ extension ComponentsGallery {
         }
     }
 
-    /// Each kind of bubble at the sizes Today uses, and one with no face.
+    /// Each kind of bubble, sized by its words: with a chip (initials, and a photo), and a promise to yourself.
     fileprivate var bubbles: some View {
-        let sample: [(Bubble, CGFloat)] = [
-            (
-                Bubble(
-                    id: "p", kind: .promise, eyebrow: "Promise", title: "Basketball with Sam", stars: 40,
-                    face: SampleFace.named("sam")), 168
-            ),
-            (
-                Bubble(
-                    id: "j", kind: .justInTime, eyebrow: "Nudge · offer day", title: "Ask Priya how the offer went",
-                    stars: 5, face: SampleFace.named("priya")), 124
-            ),
-            (
-                Bubble(
-                    id: "r", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                    subline: "This, or any catch-up by Fri", stars: 5, face: SampleFace.named("leo")), 136
-            ),
-            (
-                Bubble(
-                    id: "b", kind: .birthday, eyebrow: "Birthday · today", title: "Wish Mom a happy birthday",
-                    stars: 5, face: SampleFace.named("mom")), 136
-            ),
-            (Bubble(id: "g", kind: .justInTime, eyebrow: "Nudge", title: "Text Ben", stars: 5, face: nil), 124),
+        let sample: [Bubble] = [
+            Bubble(
+                id: "p", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
+                person: .init(name: "Sam Lee")),
+            Bubble(
+                id: "j", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went", stars: 5,
+                person: .init(name: "Priya", photo: SampleFace.named("priya"))),
+            Bubble(
+                id: "r", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
+                subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
+            Bubble(
+                id: "b", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday", stars: 5,
+                person: .init(name: "Mom")),
+            Bubble(id: "y", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil),
         ]
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: NudgeSpace.l)], spacing: 40) {
-            ForEach(sample, id: \.0.id) { bubble, diameter in
-                BubbleView(bubble, diameter: diameter).frame(width: 180, height: 190)
-            }
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: NudgeSpace.l)], spacing: NudgeSpace.l) {
+            ForEach(sample) { bubble in BubbleView(bubble) }
         }
     }
 }

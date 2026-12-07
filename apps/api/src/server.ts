@@ -3,13 +3,14 @@ import { buildApp, logRedaction } from "./app.js";
 import { createDatabasePool } from "./db.js";
 import { secureSupabaseUrl } from "./modules/auth/supabase-url.js";
 import { testSignInAllowed } from "./modules/auth/verify.js";
-import { stagedErrorRouteAllowed } from "./modules/debug/routes.js";
+import { stagingRoutesAllowed } from "./modules/debug/routes.js";
 import { databaseReadiness } from "./modules/health/readiness.js";
 import { startJobs, type Jobs } from "./modules/jobs/boss.js";
 import { appleKeyFrom, appleSignIn } from "./modules/me/apple.js";
 import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./modules/me/supabase-admin.js";
 import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
+import { createBubbleStore } from "./modules/today/bubbles.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -47,6 +48,7 @@ const app = buildApp(
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool),
     friends: createFriendStore(pool),
+    bubbles: createBubbleStore(pool),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null
@@ -58,7 +60,7 @@ const app = buildApp(
             report: reportProblem,
           },
     commit: buildCommit(process.env),
-    stagedErrorRoute: stagedErrorRouteAllowed(process.env),
+    stagingRoutes: stagingRoutesAllowed(process.env),
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");

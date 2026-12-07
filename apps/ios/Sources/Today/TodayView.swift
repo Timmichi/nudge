@@ -2,47 +2,45 @@ import NudgeUI
 import SwiftUI
 
 /// Today (spec F3): the header, the day strip, the bubbles scattered across the board, the reminders tray, the action
-/// bar and the tabs. Bubbles are placed in order of what it costs to leave them (`TodayOrder`): the first gets the
-/// biggest spot top left, the last peeks in off the right edge, and more than five shows "N more".
+/// bar and the tabs. Bubbles come in the server's order (what it costs to leave them): the first gets the biggest spot
+/// top left, the last peeks in off the right edge, and more than five shows "N more".
 struct TodayView: View {
-    struct Entry: Identifiable {
-        let item: TodayItem
-        let bubble: Bubble
-        /// Whose bubble it is, so the day strip shows each friend once.
-        let friend: String?
-        var id: String { item.id }
-    }
-
     let date: String
-    let entries: [Entry]
+    /// The open bubbles, in the server's order.
+    let bubbles: [Bubble]
+    /// Today's card in the strip: everyone on today, done bubbles included, with their counts (the server's).
+    let todayFaces: [StripFace]
     let streak: Int
     let stars: Int
     let done: Int
+    let total: Int
     let days: [StripDay]
     let reminders: (title: String, detail: String)
-    @State private var tab = TabBar.Tab.today
+    /// The tab bar's selection; HomeView's, so tapping Friends switches tabs (a constant in the sample).
+    var tab: Binding<TabBar.Tab> = .constant(.today)
+    var onSettings: () -> Void = {}
 
-    /// The board's spots, most prominent first: x, y and diameter on a 402 × 478 pt board (the final screens'
-    /// scattered layout; the last one peeks off the right edge).
-    private static let spots: [(x: CGFloat, y: CGFloat, d: CGFloat)] = [
-        (24, 20, 168), (192, 186, 152), (12, 240, 136), (232, 8, 124), (312, 352, 126),
+    /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
+    /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
+    private static let spots: [CGPoint] = [
+        CGPoint(x: 100, y: 100), CGPoint(x: 258, y: 300), CGPoint(x: 88, y: 330), CGPoint(x: 300, y: 104),
+        CGPoint(x: 378, y: 440),
     ]
     private static let board = CGSize(width: 402, height: 478)
 
     var body: some View {
-        let ordered = entries.sorted { TodayOrder.areInOrder($0.item, $1.item) }
+        let ordered = bubbles
         let shown = Array(ordered.prefix(Self.spots.count))
         VStack(spacing: 0) {
-            TodayHeader(date: date, streak: streak, stars: stars).padding(.top, NudgeSpace.s)
-            DayStrip(todayFaces: Self.faces(ordered), done: done, total: ordered.count, days: days)
+            TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
+            DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 ZStack(alignment: .topLeading) {
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, bubble in
                         let spot = Self.spots[index]
-                        BubbleView(entry.bubble, diameter: spot.d * scale)
-                            .offset(x: spot.x * scale, y: spot.y * scale)
+                        BubbleView(bubble).scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -61,26 +59,11 @@ struct TodayView: View {
             VStack(spacing: NudgeSpace.s) {
                 ReminderTray(title: reminders.title, detail: reminders.detail)
                 ActionBar()
-                TabBar(selection: $tab)
+                TabBar(selection: tab)
             }
             .padding(.horizontal, NudgeSpace.m)
         }
         .background(NudgeColor.sky.ignoresSafeArea())
-    }
-
-    /// One face per friend, in bubble order, with how many bubbles they have today.
-    private static func faces(_ ordered: [Entry]) -> [StripFace] {
-        var seen: [String: Int] = [:]
-        var faces: [StripFace] = []
-        for entry in ordered {
-            if let friend = entry.friend, let index = seen[friend] {
-                faces[index] = StripFace(faces[index].image, count: faces[index].count + 1)
-            } else {
-                if let friend = entry.friend { seen[friend] = faces.count }
-                faces.append(StripFace(entry.bubble.face))
-            }
-        }
-        return faces
     }
 }
 
@@ -88,57 +71,39 @@ struct TodayView: View {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            let face = SampleFace.named
-            let now = Date()
-            func entry(_ id: String, _ kind: TodayItem.Kind, _ bubble: Bubble, hour: Int? = nil) -> Entry {
-                let time = hour.flatMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: now) }
-                let friend = ["offer": "priya", "job": "leo", "basketball": "sam", "birthday": "mom", "soup": "noah"][
-                    id]
-                return Entry(
-                    item: TodayItem(id: id, kind: kind, time: time, waitingSince: now), bubble: bubble,
-                    friend: friend ?? "sam")
-            }
+            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
             return TodayView(
                 date: "Tue, Nov 24",
-                entries: [
-                    entry(
-                        "offer", .otherNudge,
-                        Bubble(
-                            id: "offer", kind: .justInTime, eyebrow: "Nudge · offer day",
-                            title: "Ask Priya how the offer went", stars: 5, face: face("priya"))),
-                    entry(
-                        "job", .rhythmDue,
-                        Bubble(
-                            id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask Leo about his new job",
-                            subline: "This, or any catch-up by Fri", stars: 5, face: face("leo"))),
-                    entry(
-                        "basketball", .promise,
-                        Bubble(
-                            id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball with Sam",
-                            stars: 40, face: face("sam")), hour: 18),
-                    entry(
-                        "birthday", .fromSomeone,
-                        Bubble(
-                            id: "birthday", kind: .birthday, eyebrow: "Birthday · today",
-                            title: "Wish Mom a happy birthday", stars: 5, face: face("mom"))),
-                    entry(
-                        "soup", .promise,
-                        Bubble(
-                            id: "soup", kind: .promise, eyebrow: "Promise", title: "Bring Noah some soup", stars: 40,
-                            face: face("noah"))),
-                    entry(
-                        "photos", .otherNudge,
-                        Bubble(
-                            id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send Sam the game photos",
-                            stars: 5, face: face("sam"))),
+                bubbles: [
+                    Bubble(
+                        id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
+                        person: .init(name: "Sam")),
+                    Bubble(
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 5, person: nil),
+                    Bubble(
+                        id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
+                        stars: 5, person: .init(name: "Mom")),
+                    Bubble(
+                        id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
+                        subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
+                    Bubble(
+                        id: "offer", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
+                        stars: 5, person: .init(name: "Priya Shah")),
+                    Bubble(
+                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 5,
+                        person: .init(name: "Sam")),
                 ],
-                streak: 41, stars: 45, done: 0,
+                todayFaces: [
+                    StripFace(name: "Sam", count: 2), StripFace(name: "Mom"), StripFace(name: "Leo"),
+                    StripFace(name: "Priya Shah"),
+                ],
+                streak: 41, stars: 45, done: 0, total: 6,
                 days: [
-                    StripDay(id: "wed", name: "Wed", faces: [StripFace(face("sam"))]),
-                    StripDay(id: "thu", name: "Thu", faces: [StripFace(face("priya")), StripFace(face("mom"))]),
+                    StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Sam")]),
+                    StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya Shah"), StripFace(name: "Mom")]),
                     StripDay(
                         id: "fri", name: "Fri",
-                        faces: [StripFace(face("noah")), StripFace(face("leo")), StripFace(face("sam"))]),
+                        faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
                 ],
                 reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"))
         }

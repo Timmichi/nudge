@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp, logRedaction } from "../src/app.js";
 import { memoryUsers } from "./support/memory-users.js";
 import { unusedFriends } from "./support/unused-friends.js";
+import { unusedBubbles } from "./support/unused-bubbles.js";
 
 describe("logs", () => {
   it("never contain a sign-in token, even when a log line includes the request headers", async () => {
@@ -14,7 +15,7 @@ describe("logs", () => {
       },
     });
     const app = buildApp(
-      { auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false }, users: memoryUsers(), friends: unusedFriends, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagedErrorRoute: false },
+      { auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false }, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagingRoutes: false },
       { logger: { level: "info", redact: logRedaction, stream } },
     );
     // A later feature that logs headers by mistake must still not leak the token.
