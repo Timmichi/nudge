@@ -21,6 +21,12 @@ const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
 // The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
 const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() });
 const UndoIt = z.object({ changeId: z.string() });
+// countsAsBroken: the app has said calling it off now breaks it (on its day).
+const CallOff = z.object({ countsAsBroken: z.boolean().optional() });
+const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
+const NotNow = z.object({ error: z.enum(["not_open", "would_break"]) });
+const SomeoneCancelled = z.object({ friendId: z.string() });
+const NotThem = z.object({ error: z.enum(["not_its_day", "no_friend"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
@@ -60,6 +66,64 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status !== "done") return reply.code(409).send({ error: result.status });
         const { stars, starTotal, changeId } = result;
         return { bubble: present(result.bubble, now), stars, starTotal, changeId };
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/call-off",
+      {
+        schema: {
+          operationId: "callOffPromise",
+          summary: "Call it off: free before its day, broken on it",
+          description:
+            "Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken " +
+            "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM " +
+            "that arrives after midnight asks first). changeId is for Undo. Already called off: answered as it is. " +
+            "409 not_open when it was kept or isn't a promise.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: CallOff,
+          response: { 200: CalledOffShape, 401: Unauthorized, 404: NotFound, 409: NotNow },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const broken = request.body.countsAsBroken === true;
+        const result = await bubbles.callOff(request.userId, now.date, moment, request.params.id, broken);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
+        const answer = { bubble: present(result.bubble, now) };
+        return result.changeId === null ? answer : { ...answer, changeId: result.changeId };
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/friend-cancelled",
+      {
+        schema: {
+          operationId: "friendCancelled",
+          summary: "\"Sam cancelled\": on its day, that friend's part is off at no cost",
+          description:
+            "That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app " +
+            "offers \"I went anyway\" (done) or \"Pick a new day\" (new-day). Already so: answered as it is. 409 " +
+            "not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: SomeoneCancelled,
+          response: { 200: BubbleShape, 401: Unauthorized, 404: NotFound, 409: NotThem },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const now = todayIn(account.timeZone, clock());
+        const result = await bubbles.friendCancelled(request.userId, now.date, request.params.id, request.body.friendId);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
+        return present(result.bubble, now);
       },
     );
 

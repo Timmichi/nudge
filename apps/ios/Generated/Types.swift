@@ -116,6 +116,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
     func keepBubble(_ input: Operations.keepBubble.Input) async throws -> Operations.keepBubble.Output
+    /// Call it off: free before its day, broken on it
+    ///
+    /// Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
+    func callOffPromise(_ input: Operations.callOffPromise.Input) async throws -> Operations.callOffPromise.Output
+    /// "Sam cancelled": on its day, that friend's part is off at no cost
+    ///
+    /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/friend-cancelled`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/friend-cancelled/post(friendCancelled)`.
+    func friendCancelled(_ input: Operations.friendCancelled.Input) async throws -> Operations.friendCancelled.Output
     /// Undo a move, call-off or done, from the toast
     ///
     /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's answers and catch-ups. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
@@ -358,6 +372,40 @@ extension APIProtocol {
         body: Operations.keepBubble.Input.Body
     ) async throws -> Operations.keepBubble.Output {
         try await keepBubble(Operations.keepBubble.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Call it off: free before its day, broken on it
+    ///
+    /// Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept or isn't a promise.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
+    internal func callOffPromise(
+        path: Operations.callOffPromise.Input.Path,
+        headers: Operations.callOffPromise.Input.Headers = .init(),
+        body: Operations.callOffPromise.Input.Body
+    ) async throws -> Operations.callOffPromise.Output {
+        try await callOffPromise(Operations.callOffPromise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// "Sam cancelled": on its day, that friend's part is off at no cost
+    ///
+    /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/friend-cancelled`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/friend-cancelled/post(friendCancelled)`.
+    internal func friendCancelled(
+        path: Operations.friendCancelled.Input.Path,
+        headers: Operations.friendCancelled.Input.Headers = .init(),
+        body: Operations.friendCancelled.Input.Body
+    ) async throws -> Operations.friendCancelled.Output {
+        try await friendCancelled(Operations.friendCancelled.Input(
             path: path,
             headers: headers,
             body: body
