@@ -183,7 +183,8 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 - **A promise reads** as F3's bubble plus `place`, `firstDay`, `keptYourWord` (the bonus is still on offer),
   `bonusStars`, `makesUpForBubbleId`, and `friends: [{ id, shortName, contactId, state, doneOn }]` (`[]` for a promise to
   yourself). On Today it replaces F3's single friend once the app reads it (step 8); until then Today also sends
-  `friend`, the first friend still on it, so the app on phones builds and runs unchanged.
+  `friend`, the first friend still on it, so the app builds unchanged (each merge's Nudge Staging build reads the new
+  fields; an older build can't, as with any added field before launch).
 - **Moving** sets `moved_at` the first time; moving back to `first_day` doesn't bring the bonus back.
   `POST /bubbles/:id/promise` sets `first_day`, `promised_counts_as` and each row's `promised_on`.
 - **`countsAsBroken`** guards midnight: a free call-off sent at 11:59 PM that arrives at 12:00 would break the
