@@ -3356,12 +3356,16 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "changeId": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "bubble",
                     "stars",
-                    "starTotal"
+                    "starTotal",
+                    "changeId"
                   ],
                   "additionalProperties": false
                 }
@@ -3402,12 +3406,16 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "changeId": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "bubble",
                     "stars",
-                    "starTotal"
+                    "starTotal",
+                    "changeId"
                   ],
                   "additionalProperties": false
                 }

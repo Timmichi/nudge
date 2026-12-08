@@ -8798,25 +8798,31 @@ internal enum Operations {
                         internal var stars: Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/starTotal`.
                         internal var starTotal: Swift.Int
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/changeId`.
+                        internal var changeId: Swift.String
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - bubble:
                         ///   - stars:
                         ///   - starTotal:
+                        ///   - changeId:
                         internal init(
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload,
-                            starTotal: Swift.Int
+                            starTotal: Swift.Int,
+                            changeId: Swift.String
                         ) {
                             self.bubble = bubble
                             self.stars = stars
                             self.starTotal = starTotal
+                            self.changeId = changeId
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
                             case stars
                             case starTotal
+                            case changeId
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -8832,10 +8838,15 @@ internal enum Operations {
                                 Swift.Int.self,
                                 forKey: .starTotal
                             )
+                            self.changeId = try container.decode(
+                                Swift.String.self,
+                                forKey: .changeId
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
                                 "bubble",
                                 "stars",
-                                "starTotal"
+                                "starTotal",
+                                "changeId"
                             ])
                         }
                     }
@@ -8936,25 +8947,31 @@ internal enum Operations {
                         internal var stars: Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/starTotal`.
                         internal var starTotal: Swift.Int
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/changeId`.
+                        internal var changeId: Swift.String
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - bubble:
                         ///   - stars:
                         ///   - starTotal:
+                        ///   - changeId:
                         internal init(
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload,
-                            starTotal: Swift.Int
+                            starTotal: Swift.Int,
+                            changeId: Swift.String
                         ) {
                             self.bubble = bubble
                             self.stars = stars
                             self.starTotal = starTotal
+                            self.changeId = changeId
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
                             case stars
                             case starTotal
+                            case changeId
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -8970,10 +8987,15 @@ internal enum Operations {
                                 Swift.Int.self,
                                 forKey: .starTotal
                             )
+                            self.changeId = try container.decode(
+                                Swift.String.self,
+                                forKey: .changeId
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
                                 "bubble",
                                 "stars",
-                                "starTotal"
+                                "starTotal",
+                                "changeId"
                             ])
                         }
                     }

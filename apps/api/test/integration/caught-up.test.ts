@@ -56,6 +56,19 @@ describe("POST /v1/friends/:id/caught-up", () => {
     expect((await caughtUp(a, await friend(a, "Sam"), { id })).json()).toEqual({ error: "id_taken" });
   });
 
+  // Spec: "Undo turns its row cancelled, which hides it, takes back its stars and works out last_caught_up_on again".
+  // Break: no changeId to undo with, or Undo leaving the stars or Leo's catch-up.
+  it("is undone from the done pill", async () => {
+    const id = randomUUID();
+    const made = await caughtUp(a, leo, { id });
+    const undone = await call(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: made.json<{ changeId: string }>().changeId });
+    expect(undone.json()).toMatchObject({ friends: [{ state: "cancelled", doneOn: null }] });
+    expect(await lastCaughtUp(a, leo)).toBeNull();
+    const today = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: unknown[] }[] }>();
+    expect(today.days[0]?.bubbles).toEqual([]);
+    expect((await caughtUp(a, leo, { id })).json()).toMatchObject({ stars: { kind: 0 }, starTotal: 0 });
+  });
+
   // Counted on the day it happened. Break: the rhythm moved to today, or moved back by an older catch-up.
   it("counts a catch-up up to 6 days back on its day", async () => {
     // Sent with its id in capitals, as some phones write UUIDs: the same stars. Break: an id compared as typed.

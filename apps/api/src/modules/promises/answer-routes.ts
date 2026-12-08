@@ -41,7 +41,13 @@ const CaughtUpBody = z.object({
   details: Details.optional(),
   day: z.iso.date().optional(),
 });
-const CaughtUpShape = z.object({ bubble: BubbleShape, stars: z.object({ kind: z.int(), keptYourWord: z.int() }), starTotal: z.int() });
+// What it earned, your total, and the change, for the done pill's Undo.
+const CaughtUpShape = z.object({
+  bubble: BubbleShape,
+  stars: z.object({ kind: z.int(), keptYourWord: z.int() }),
+  starTotal: z.int(),
+  changeId: z.string(),
+});
 const IdTaken = z.object({ error: z.literal("id_taken") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
@@ -201,14 +207,17 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
         const { id, countsAs, text = "Caught up", details = "", day = now.date } = request.body;
-        const result = await bubbles.caughtUp(request.userId, request.params.id, now.date, { id, countsAs, text, details, day });
+        const made = { id, countsAs, text, details, day };
+        const result = await bubbles.caughtUp(request.userId, request.params.id, now.date, moment, made);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "id_taken") return reply.code(409).send({ error: "id_taken" });
-        const { stars, starTotal } = result;
-        return reply.code(result.status === "new" ? 201 : 200).send({ bubble: present(result.bubble, now), stars, starTotal });
+        const { stars, starTotal, changeId } = result;
+        const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId };
+        return reply.code(result.status === "new" ? 201 : 200).send(answer);
       },
     );
 

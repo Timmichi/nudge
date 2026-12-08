@@ -5,7 +5,8 @@ import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { starTotalOf } from "./done.js";
-import { readBubble, type YourBubble } from "./read.js";
+import { knownAction } from "./change.js";
+import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
 // "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
@@ -21,7 +22,7 @@ export interface CatchUp {
 }
 
 export type CaughtUp =
-  | { status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number }
+  | { status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string }
   | { status: "not_found" }
   | { status: "id_taken" }
   | { status: "bad_day" };
@@ -30,12 +31,12 @@ export interface CaughtUpStore {
   // A bubble of kind caught_up, done on its day for that friend, earning its kind's stars; the friend's last catch-up
   // becomes the later of what it was and that day. The same id again: the one already made, even after midnight. A
   // new one's day must be `today` or up to 6 days before (bad_day).
-  caughtUp(userId: string, friendId: string, today: string, catchUp: CatchUp): Promise<CaughtUp>;
+  caughtUp(userId: string, friendId: string, today: string, now: Date, catchUp: CatchUp): Promise<CaughtUp>;
 }
 
 export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
   return {
-    caughtUp(userId, friendId, today, made) {
+    caughtUp(userId, friendId, today, now, made) {
       return inTransaction(pool, async (db) => {
         if (!isFriendId(friendId)) return { status: "not_found" };
         // Ids as Postgres writes them, so an id sent in capitals is the same catch-up.
@@ -70,8 +71,30 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           status = "new";
         }
         const bubble = await reread(db, userId, c.id);
-        const stars = { kind: starsFor(bubble.countsAs), keptYourWord: 0 };
-        return { status, bubble, stars, starTotal: await starTotalOf(db, userId) };
+        // Kept as a change with the catch-up's own id as its action id, so the done pill's Undo can turn its row
+        // cancelled (hidden), take back its stars and work out last_caught_up_on again (undo.ts).
+        if (status === "new") {
+          await db.query(
+            `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
+             values ($1, $2, 'done', $2, $3, $4, $5)`,
+            [
+              userId,
+              c.id,
+              { rows: [{ friendId, state: "cancelled", doneOn: null, starsEarned: null }] },
+              { doneOn: c.day, caughtUp: [friendId], after: fingerprint(bubble) },
+              now,
+            ],
+          );
+        }
+        const change = await knownAction(db, userId, c.id);
+        if (change === null) throw new Error(`catch-up ${c.id} has no change`);
+        // What its row has now (0 once undone), not worked out again.
+        const earned = await db.query<{ stars: number | null }>(
+          "select stars_earned as stars from bubble_members where bubble_id = $1 and user_id = $2",
+          [c.id, userId],
+        );
+        const stars = { kind: earned.rows[0]?.stars ?? 0, keptYourWord: 0 };
+        return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id };
       });
     },
   };
