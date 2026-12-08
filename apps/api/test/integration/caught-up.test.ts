@@ -58,8 +58,13 @@ describe("POST /v1/friends/:id/caught-up", () => {
 
   // Counted on the day it happened. Break: the rhythm moved to today, or moved back by an older catch-up.
   it("counts a catch-up up to 6 days back on its day", async () => {
-    const made = await caughtUp(a, leo, { day: "2026-12-07", countsAs: "meet_up", text: "Dinner" });
-    expect(made.json()).toMatchObject({ bubble: { day: "2026-12-07", text: "Dinner", friends: [{ doneOn: "2026-12-07" }] } });
+    // Sent with its id in capitals, as some phones write UUIDs: the same stars. Break: an id compared as typed.
+    const made = await caughtUp(a, leo, { id: randomUUID().toUpperCase(), day: "2026-12-07", countsAs: "meet_up", text: "Dinner" });
+    expect(made.json()).toMatchObject({
+      bubble: { day: "2026-12-07", text: "Dinner", friends: [{ doneOn: "2026-12-07" }] },
+      stars: { kind: 80, keptYourWord: 0 },
+      starTotal: 80,
+    });
     expect(await lastCaughtUp(a, leo)).toBe("2026-12-07");
     expect((await caughtUp(a, leo, { day: "2026-12-04" })).statusCode).toBe(201);
     expect(await lastCaughtUp(a, leo)).toBe("2026-12-07");

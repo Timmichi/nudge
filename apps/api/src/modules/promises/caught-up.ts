@@ -1,9 +1,10 @@
 import type pg from "pg";
 import type { Stars } from "../../rules/promises.js";
+import { starsFor } from "../../rules/stars.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
-import { starsWith } from "./done.js";
+import { starTotalOf } from "./done.js";
 import { readBubble, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
@@ -34,11 +35,13 @@ export interface CaughtUpStore {
 
 export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
   return {
-    caughtUp(userId, friendId, today, c) {
+    caughtUp(userId, friendId, today, made) {
       return inTransaction(pool, async (db) => {
         if (!isFriendId(friendId)) return { status: "not_found" };
+        // Ids as Postgres writes them, so an id sent in capitals is the same catch-up.
+        const c = { ...made, id: made.id.toLowerCase() };
         // The friend locked first, as every change to their bubbles does (lockYours), so a delete can't cross it.
-        const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 for update", [userId, friendId]);
+        const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 for no key update", [userId, friendId]);
         if (friend.rowCount === 0) return { status: "not_found" };
         let status: "new" | "again" = "again";
         const already = await readBubble(db, userId, c.id);
@@ -53,9 +56,11 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
             [c.id, c.text, c.details, c.countsAs, c.day],
           );
           if (inserted.rowCount === 0) return { status: "id_taken" };
+          // Its kind's stars, kept on the row (no Kept your word: nothing was promised).
           await db.query(
-            `insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, 'done', $4)`,
-            [c.id, userId, friendId, c.day],
+            `insert into bubble_members (bubble_id, user_id, friend_id, state, done_on, stars_earned)
+             values ($1, $2, $3, 'done', $4, $5)`,
+            [c.id, userId, friendId, c.day, starsFor(c.countsAs)],
           );
           await db.query(
             `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
@@ -64,8 +69,9 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           );
           status = "new";
         }
-        const { total, added } = await starsWith(db, userId, c.id);
-        return { status, bubble: await reread(db, userId, c.id), stars: added, starTotal: total.kind + total.keptYourWord };
+        const bubble = await reread(db, userId, c.id);
+        const stars = { kind: starsFor(bubble.countsAs), keptYourWord: 0 };
+        return { status, bubble, stars, starTotal: await starTotalOf(db, userId) };
       });
     },
   };
