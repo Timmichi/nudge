@@ -22,9 +22,9 @@ describe("the job queue", () => {
     await client.connect();
     const schema = await client.query("select 1 from information_schema.schemata where schema_name = 'pgboss'");
     expect(schema.rowCount).toBe(1);
-    // The nightly wipe of Recently deleted is scheduled (spec F4). Break: the schedule left out of startJobs.
+    // The wipe of Recently deleted is scheduled, hourly (spec F4). Break: the schedule left out of startJobs.
     const wipe = await client.query("select cron from pgboss.schedule where name = $1", [WIPE_JOB]);
-    expect(wipe.rows).toEqual([{ cron: "0 4 * * *" }]);
+    expect(wipe.rows).toEqual([{ cron: "0 * * * *" }]);
 
     await jobs.stop();
     expect(jobs.running()).toBe(false);

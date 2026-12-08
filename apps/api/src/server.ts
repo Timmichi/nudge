@@ -93,8 +93,15 @@ queue.jobs = await startJobs(
     app.log.error({ err: error }, "job queue error");
   },
   async () => {
-    const wiped = await wipeRecentlyDeleted(pool, new Date());
-    app.log.info({ wiped }, "wiped promises 30 days in Recently deleted");
+    try {
+      const wiped = await wipeRecentlyDeleted(pool, new Date());
+      app.log.info({ wiped }, "wiped promises 30 days in Recently deleted");
+    } catch (error) {
+      // pg-boss keeps a failed job's error to itself: say so here, then let it retry.
+      app.log.error({ err: error }, "wiping Recently deleted failed");
+      reportProblem("wiping Recently deleted failed", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
   },
 );
 if (sentry.on) {

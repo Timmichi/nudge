@@ -39,6 +39,9 @@ describe("the nightly wipe of Recently deleted", () => {
     const paris = await deletedThursday("Europe/Paris");
     const kiritimati = await deletedThursday("Pacific/Kiritimati");
     const pagoPago = await deletedThursday("Pacific/Pago_Pago");
+    // A zone Node knows and this Postgres doesn't must not stop everyone else's wipe. Break: one bad zone failing it all.
+    const unknown = await deletedThursday("Europe/Paris");
+    await pool.query("update users set time_zone = 'Atlantis/Lost' where id = $1", [unknown.who.id]);
 
     // Jan 9 at 09:00 UTC: day 30 everywhere: Paris (Jan 9), Kiritimati (Jan 9, 11 pm) and Pago Pago (Jan 8, 10 pm,
     // deleted Dec 9).
