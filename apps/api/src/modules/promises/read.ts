@@ -55,6 +55,10 @@ type Row = Omit<YourBubble, "rows" | "state" | "doneOn"> & {
   breakUntil: string | null;
 };
 
+// SQL: a promise's column, or what migration 0007's backfill puts there (a sample from the release before had none).
+const promise = (column: string, fallback: string): string =>
+  `coalesce(${column}, case when b.kind = 'promise' then ${fallback} end)`;
+
 // Your bubbles matching `where`, a condition on your row `p` and its bubble `b`, written in code (never from a
 // request); its values are `params`, numbered from $2 ($1 is you). Every row read is one of yours on bubble_members,
 // so someone else's bubble is never read. Dates and times come as text, so pg never moves them into the server's
@@ -62,15 +66,18 @@ type Row = Omit<YourBubble, "rows" | "state" | "doneOn"> & {
 export async function readBubbles(db: Db, userId: string, where: string, params: unknown[] = []): Promise<YourBubble[]> {
   const result = await db.query<Row>(
     `select b.id, b.kind, b.nudge_type as "nudgeType", b.text, b.details, b.counts_as as "countsAs", b.day::text as day,
-            to_char(b.time, 'HH24:MI') as time, b.created_at as "createdAt", b.place, b.first_day::text as "firstDay",
-            b.moved_at as "movedAt", b.promised_counts_as as "promisedCountsAs",
+            to_char(b.time, 'HH24:MI') as time, b.created_at as "createdAt", b.place,
+            ${promise("b.first_day", "b.day")}::text as "firstDay",
+            b.moved_at as "movedAt", ${promise("b.promised_counts_as", "b.counts_as")} as "promisedCountsAs",
             b.makes_up_for_bubble_id as "makesUpForBubbleId", b.deleted_at as "deletedAt",
-            p.state as "rowState", p.done_on::text as "rowDoneOn", p.promised_on::text as "promisedOn",
+            p.state as "rowState", p.done_on::text as "rowDoneOn",
+            ${promise("p.promised_on", "(b.created_at at time zone u.time_zone)::date")}::text as "promisedOn",
             f.id as "friendId", f.first_name as "firstName", f.last_name as "lastName",
             ${firstNameShared("f")} as "firstNameShared", f.contact_id as "contactId",
             f.break_started_on::text as "breakStartedOn", f.break_until::text as "breakUntil"
      from bubble_members p
      join bubbles b on b.id = p.bubble_id
+     join users u on u.id = p.user_id
      left join friends f on f.id = p.friend_id and f.user_id = p.user_id
      where p.user_id = $1
        and b.id in (select b.id from bubble_members p join bubbles b on b.id = p.bubble_id

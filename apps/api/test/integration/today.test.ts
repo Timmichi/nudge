@@ -74,6 +74,7 @@ interface Shown {
   state: string;
   keptYourWord: boolean;
   bonusStars: number;
+  firstDay: string | null;
   friends: { id: string; shortName: string; contactId?: string; state: string; doneOn: string | null }[];
   label: string;
   line: string | null;
@@ -305,6 +306,13 @@ describe("GET /v1/today", () => {
       ["Dinner", false, 5],
     ]);
     expect(day?.bubbles[0]).toMatchObject({ place: "The park", firstDay: "2026-12-08", makesUpForBubbleId: null });
+    // A sample from the release before has none of F4's fields: read as the migration fills them (made Dec 1 for today,
+    // so promised ahead). Break: a null first day, or no bonus offered on it.
+    const old = await bubble(a.id, sam, { kind: "promise", text: "Old sample", countsAs: "give", day: "2026-12-08", at: 4 });
+    await pool.query("update bubbles set first_day = null, promised_counts_as = null where id = $1", [old]);
+    await pool.query("update bubble_members set promised_on = null where bubble_id = $1", [old]);
+    const sample = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Old sample");
+    expect(sample).toMatchObject({ firstDay: "2026-12-08", keptYourWord: true, bonusStars: 20 });
     // A nudge never earns the bonus. Break: a bonus shown on a nudge.
     await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask how it went", countsAs: "meet_up", day: "2026-12-08" });
     const nudge = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Ask how it went");
