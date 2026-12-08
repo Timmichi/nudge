@@ -2,6 +2,8 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { addDays, boardOrder } from "../../rules/today.js";
+import { onDay } from "../../rules/words.js";
+import type { YourBubble } from "./read.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { todayIn } from "../friends/standing.js";
 import type { UserStore } from "../me/users.js";
@@ -24,15 +26,12 @@ const Month = z.object({
 });
 const ComingUp = z.object({ days: z.array(Day), months: z.array(Month) });
 
-const named = (date: string, options: Intl.DateTimeFormatOptions): string =>
-  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
-
 // A month's name: "January", or "January 2028" when it's 12 months or more after today's month.
 function monthName(month: string, today: string): string {
   const [year = 0, number = 0] = month.split("-").map(Number);
   const [thisYear = 0, thisMonth = 0] = today.split("-").map(Number);
   const ahead = (year - thisYear) * 12 + (number - thisMonth);
-  return named(`${month}-01`, ahead >= 12 ? { month: "long", year: "numeric" } : { month: "long" });
+  return onDay(`${month}-01`, ahead >= 12 ? { month: "long", year: "numeric" } : { month: "long" });
 }
 
 // Coming up (specs/005-promises, "Coming up"; decision 5): everything ahead in one answer, so the app filters,
@@ -57,15 +56,16 @@ export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: ()
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayIn(account.timeZone, clock());
-        const ahead = (await bubbles.ahead(request.userId, now.date)).filter((b) => b.state === "open");
-        const dates = [...new Set(ahead.flatMap((b) => (b.day === null ? [] : [b.day])))].sort();
+        // Each day's promises, grouped once.
+        const byDay = new Map<string, YourBubble[]>();
+        for (const b of await bubbles.ahead(request.userId, now.date)) {
+          if (b.state === "open" && b.day !== null) byDay.set(b.day, [...(byDay.get(b.day) ?? []), b]);
+        }
+        const dates = [...byDay.keys()].sort();
         const dayOf = (date: string) => ({
           date,
-          name: named(date, { weekday: "short" }),
-          items: boardOrder(
-            ahead.filter((b) => b.day === date),
-            date,
-          ).map((b) => ({ type: "promise" as const, promise: present(b, now) })),
+          name: onDay(date, { weekday: "short" }),
+          items: boardOrder(byDay.get(date) ?? [], date).map((b) => ({ type: "promise" as const, promise: present(b, now) })),
         });
         const last = addDays(now.date, DAYS);
         const later = dates.filter((date) => date > last);

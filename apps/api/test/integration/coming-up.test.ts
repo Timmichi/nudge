@@ -63,11 +63,15 @@ describe("GET /v1/coming-up", () => {
     const a = await signedUp("America/Los_Angeles");
     const b = await signedUp("America/Los_Angeles");
     const sam = await friend(a, "Sam");
-    const id = async (text: string) => (await make(a, { text, day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
+    const id = async (text: string) => {
+      const made = await make(a, { text, day: "2026-12-12", friendIds: [sam] });
+      expect(made.statusCode).toBe(201);
+      return made.json<{ id: string }>().id;
+    };
     await id("Stays");
-    await call(a, "DELETE", `/v1/bubbles/${await id("Deleted")}`);
-    await call(a, "POST", `/v1/bubbles/${await id("Kept early")}/done`);
-    await call(a, "POST", `/v1/bubbles/${await id("Called off")}/call-off`, {});
+    expect((await call(a, "DELETE", `/v1/bubbles/${await id("Deleted")}`)).statusCode).toBe(204);
+    expect((await call(a, "POST", `/v1/bubbles/${await id("Kept early")}/done`)).statusCode).toBe(200);
+    expect((await call(a, "POST", `/v1/bubbles/${await id("Called off")}/call-off`, {})).statusCode).toBe(200);
     const nudge = await pool.query<{ id: string }>(
       "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'rhythm', 'A nudge', 'text', '2026-12-12') returning id",
     );

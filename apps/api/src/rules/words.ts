@@ -8,7 +8,8 @@ export interface Now {
   hour: number;
 }
 
-const onDay = (date: string, options: Intl.DateTimeFormatOptions): string =>
+// A local date in words: { weekday: "short" } is "Fri", { month: "long" } is "January".
+export const onDay = (date: string, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 // "today", "Fri" within the next 6 days, "Dec 16" otherwise, so "Fri" never means a week from now.
