@@ -24,8 +24,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    "Another date…", and a quiet "Went anyway? Mark it done" ("I went anyway"). A promise to yourself gets the same sheets, without the pip line or
    "… cancelled".
 6. **Undo** a move, a call-off or a done for 6 s, from the toast under the strip (F7's toast).
-7. **"We caught up"** from a friend's menu: pick what you did, the date (today, or "Earlier?" for the last 7 days
-   as tiles), an optional "Anything to remember about Leo?".
+7. **"We caught up"** from a friend's menu: pick what you did, the date (today, or "Earlier?" for the six days
+   before as tiles), an optional "Anything to remember about Leo?".
 8. **Delete** a promise before its day; it waits 30 days in Settings → Recently deleted, where it can be restored or
    deleted now.
 9. **Coming up**: All · Promises · Reminders, the next 14 days, then one line per later month; search on the phone.
@@ -146,9 +146,9 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   Deleting never takes back stars, pips or streak days. A friend's delete hides only their rows, notes and history (a
   promise also with Leo stays for Leo). A row restored after its day passed, open when hidden, comes back `cancelled`,
   so restoring never breaks a promise.
-- **"We caught up"**: a bubble of kind `caught_up`, already `done`, on the date picked (today unless changed; one
-  of the last 7 days, never ahead): its `day` and `done_on` are that date, and it counts there (rhythm: the later of
-  `last_caught_up_on` and that date; pip progress; stars within that day's per-friend limit and that week's 800). A
+- **"We caught up"**: a bubble of kind `caught_up`, already `done`, on the date picked (today unless changed; at
+  most six days back, never ahead): its `day` and `done_on` are that date, and it counts there (rhythm: the later of
+  `last_caught_up_on` and that date; pip progress; its stars count on that day, under F7's limits once they exist). A
   day already settled keeps its streak: a backdated catch-up never repairs a missed day; title "Caught up" unless typed; counts as is
   required and sets the stars; the "Anything to remember" line goes in `details` until notes exist (F8).
 - **Day and time** follow F3: local dates from the time zone on `users`; a time is clock time.
@@ -174,7 +174,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or the bubble changed since, by any edit or action). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
 | `POST /bubbles/:id/restore` | | 200 the promise. Not deleted: 200. |
-| `POST /friends/:id/caught-up` | `{ id, countsAs, day?, text?, details? }` (`day` today − 6 to today, else 400) | 201 `{ bubble, stars, starTotal, streak }`. Same `id` again: 200. |
+| `POST /friends/:id/caught-up` | `{ id, countsAs, day?, text?, details? }` (`day` today − 6 to today, else 400) | 201 `{ bubble, stars, starTotal, streak, changeId }`. Same `id` again: 200, as it is. Undo turns its row `cancelled`, which hides it, takes back its stars and works out `last_caught_up_on` again. |
 | `GET /recently-deleted` | | 200 `{ friends, promises }`, each with `deletedAt` and `wipedOn`. |
 | `DELETE /recently-deleted/bubbles/:id` | | 204, gone for good. 404 if not in Recently deleted. |
 | `GET /coming-up` | | 200 `{ days: [{ date, name, items }], months: [{ month, name, count, days }] }`: everything ahead. |

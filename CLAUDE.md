@@ -81,7 +81,7 @@ What each stage adds: spec section 9, "Testing by stage".
 
 - Screens are built only from NudgeUI components and its tokens (colours, type, spacing, radii, glass, motion). No one-off colours, fonts or sizes in a screen.
 - NudgeUI stays small (about a dozen components). A new component, or a change to how one looks, goes in its own pull request with the code, a preview of every state, screenshots, and the matching component on the board's Components page. Tim approves it before anything uses it.
-- Colour carries meaning (2026-12-07): maroon only for promise things and the one main button; blue only for nudges; text links and controls in ink soft at medium weight; labels on promise sheets in ink soft. Whether every label moves from blue to ink soft is still open (Tim is choosing on the board).
+- Colour carries meaning (2026-12-07): maroon only for promise things and the one main button; blue only for nudges (apart from the spec's named exceptions: the streak flame's colours and the Text draft, drawn as the blue message bubble it becomes); text links and controls in ink soft at medium weight; labels on promise sheets in ink soft. Whether every label moves from blue to ink soft is still open (Tim is choosing on the board).
 - Snapshot tests lock each approved component. A failing snapshot is a design change: it needs the same approval, never a re-record to get green.
 
 ## Pull requests (the founder reviews and merges)
