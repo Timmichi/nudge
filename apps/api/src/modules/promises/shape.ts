@@ -20,7 +20,8 @@ const FriendOnShape = z.object({
 export const BubbleShape = z
   .object({
     id: z.string(),
-    kind: z.enum(["nudge", "promise"]),
+    // caught_up: "We caught up", made already done.
+    kind: z.enum(["nudge", "promise", "caught_up"]),
     nudgeType: z.enum(["rhythm", "just_in_time", "birthday"]).nullable(),
     // 1 to 40 characters as a person counts them (PR #127).
     text: z.string().refine(titleFits),

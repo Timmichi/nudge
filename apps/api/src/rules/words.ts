@@ -37,6 +37,7 @@ export interface Words {
 
 // The words on a bubble, as of your date and hour now.
 export function wordsOf(bubble: BoardBubble, now: Now): Words {
+  if (bubble.kind === "caught_up") return { label: "We caught up", line: null };
   if (bubble.kind === "promise") {
     return { label: bubble.time === null ? "Promise" : `Promise · ${clockWord(bubble.time)}`, line: null };
   }

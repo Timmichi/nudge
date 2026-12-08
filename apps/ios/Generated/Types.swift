@@ -137,6 +137,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
     func pickNewDay(_ input: Operations.pickNewDay.Input) async throws -> Operations.pickNewDay.Output
+    /// We caught up: something you did with a friend, already done
+    ///
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    ///
+    /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
+    func caughtUp(_ input: Operations.caughtUp.Input) async throws -> Operations.caughtUp.Output
     /// Undo a move, call-off or done, from the toast
     ///
     /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's answers and catch-ups. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
@@ -430,6 +437,23 @@ extension APIProtocol {
         body: Operations.pickNewDay.Input.Body
     ) async throws -> Operations.pickNewDay.Output {
         try await pickNewDay(Operations.pickNewDay.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// We caught up: something you did with a friend, already done
+    ///
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    ///
+    /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
+    internal func caughtUp(
+        path: Operations.caughtUp.Input.Path,
+        headers: Operations.caughtUp.Input.Headers = .init(),
+        body: Operations.caughtUp.Input.Body
+    ) async throws -> Operations.caughtUp.Output {
+        try await caughtUp(Operations.caughtUp.Input(
             path: path,
             headers: headers,
             body: body

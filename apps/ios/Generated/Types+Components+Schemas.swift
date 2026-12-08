@@ -147,6 +147,7 @@ extension Components {
             internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case nudge = "nudge"
                 case promise = "promise"
+                case caught_up = "caught_up"
             }
             /// - Remark: Generated from `#/components/schemas/BubbleInput/kind`.
             internal var kind: Components.Schemas.BubbleInput.kindPayload
@@ -585,6 +586,7 @@ extension Components {
             internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case nudge = "nudge"
                 case promise = "promise"
+                case caught_up = "caught_up"
             }
             /// - Remark: Generated from `#/components/schemas/Bubble/kind`.
             internal var kind: Components.Schemas.Bubble.kindPayload

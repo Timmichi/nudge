@@ -98,6 +98,8 @@ struct TodayBoard: Equatable, Sendable {
         case (.nudge, .birthday): .birthday
         case (.nudge, .rhythm): .rhythm
         case (.nudge, .just_in_time), (.nudge, nil): .justInTime
+        // "We caught up" is made already done, so it's never among the open bubbles this maps.
+        case (.caught_up, _): .promise
         }
     }
 }

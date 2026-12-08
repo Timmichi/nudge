@@ -1,0 +1,64 @@
+import type pg from "pg";
+import type { Stars } from "../../rules/promises.js";
+import type { CountsAs } from "../../rules/stars.js";
+import { isFriendId } from "../friends/friends.js";
+import { starsWith } from "./done.js";
+import { readBubble, type YourBubble } from "./read.js";
+import { inTransaction, reread } from "./store.js";
+
+// "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
+export interface CatchUp {
+  // The app's own id, so a resend makes one.
+  id: string;
+  countsAs: CountsAs;
+  text: string;
+  // "Anything to remember about Leo?" until notes exist (F8).
+  details: string;
+  // The day it happened: today or up to 6 days back.
+  day: string;
+}
+
+export type CaughtUp =
+  | { status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number }
+  | { status: "not_found" }
+  | { status: "id_taken" };
+
+export interface CaughtUpStore {
+  // A bubble of kind caught_up, done on its day for that friend, earning its kind's stars; the friend's last catch-up
+  // becomes the later of what it was and that day. The same id again: the one already made.
+  caughtUp(userId: string, friendId: string, catchUp: CatchUp): Promise<CaughtUp>;
+}
+
+export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
+  return {
+    caughtUp(userId, friendId, c) {
+      return inTransaction(pool, async (db) => {
+        if (!isFriendId(friendId)) return { status: "not_found" };
+        // The friend locked first, as every change to their bubbles does (lockYours), so a delete can't cross it.
+        const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 for update", [userId, friendId]);
+        if (friend.rowCount === 0) return { status: "not_found" };
+        let status: "new" | "again" = "again";
+        if ((await readBubble(db, userId, c.id))?.kind !== "caught_up") {
+          const inserted = await db.query(
+            `insert into bubbles (id, kind, text, details, counts_as, day) values ($1, 'caught_up', $2, $3, $4, $5)
+             on conflict (id) do nothing`,
+            [c.id, c.text, c.details, c.countsAs, c.day],
+          );
+          if (inserted.rowCount === 0) return { status: "id_taken" };
+          await db.query(
+            `insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, 'done', $4)`,
+            [c.id, userId, friendId, c.day],
+          );
+          await db.query(
+            `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
+             where user_id = $1 and id = $2`,
+            [userId, friendId, c.day],
+          );
+          status = "new";
+        }
+        const { total, added } = await starsWith(db, userId, c.id);
+        return { status, bubble: await reread(db, userId, c.id), stars: added, starTotal: total.kind + total.keptYourWord };
+      });
+    },
+  };
+}

@@ -2,7 +2,8 @@
 // in, plain values out, no database and no clock. Days are local dates (YYYY-MM-DD) in your time zone; times are clock
 // times (HH:MM).
 
-export type Kind = "nudge" | "promise";
+// caught_up: "We caught up", made already done (F4), so it's only ever on a board as done.
+export type Kind = "nudge" | "promise" | "caught_up";
 export type NudgeType = "rhythm" | "just_in_time" | "birthday";
 
 export interface BoardBubble {
