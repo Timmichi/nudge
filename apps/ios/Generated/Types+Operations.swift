@@ -7095,7 +7095,7 @@ internal enum Operations {
     }
     /// Call it off: free before its day, broken on it
     ///
-    /// Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept, every friend on it cancelled, or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -7131,16 +7131,30 @@ internal enum Operations {
             internal enum Body: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json`.
                 internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json/actionId`.
+                    internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json/friendIds`.
+                    internal var friendIds: [Swift.String]?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/requestBody/json/countsAsBroken`.
                     internal var countsAsBroken: Swift.Bool?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
+                    ///   - actionId:
+                    ///   - friendIds:
                     ///   - countsAsBroken:
-                    internal init(countsAsBroken: Swift.Bool? = nil) {
+                    internal init(
+                        actionId: Swift.String,
+                        friendIds: [Swift.String]? = nil,
+                        countsAsBroken: Swift.Bool? = nil
+                    ) {
+                        self.actionId = actionId
+                        self.friendIds = friendIds
                         self.countsAsBroken = countsAsBroken
                     }
                     internal enum CodingKeys: String, CodingKey {
+                        case actionId
+                        case friendIds
                         case countsAsBroken
                     }
                 }
@@ -7173,7 +7187,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/bubble`.
                         internal var bubble: Components.Schemas.Bubble
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/changeId`.
-                        internal var changeId: Swift.String?
+                        internal var changeId: Swift.String
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -7181,7 +7195,7 @@ internal enum Operations {
                         ///   - changeId:
                         internal init(
                             bubble: Components.Schemas.Bubble,
-                            changeId: Swift.String? = nil
+                            changeId: Swift.String
                         ) {
                             self.bubble = bubble
                             self.changeId = changeId
@@ -7196,7 +7210,7 @@ internal enum Operations {
                                 Components.Schemas.Bubble.self,
                                 forKey: .bubble
                             )
-                            self.changeId = try container.decodeIfPresent(
+                            self.changeId = try container.decode(
                                 Swift.String.self,
                                 forKey: .changeId
                             )
@@ -7249,6 +7263,87 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case past_day = "past_day"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/400/content/json/error`.
+                        internal var error: Operations.callOffPromise.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.callOffPromise.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.callOffPromise.Output.BadRequest.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/400/content/application\/json`.
+                    case json(Operations.callOffPromise.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.callOffPromise.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.callOffPromise.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.callOffPromise.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.callOffPromise.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.callOffPromise.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
                             response: self
                         )
                     }

@@ -22,8 +22,8 @@ const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
 const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() });
 const UndoIt = z.object({ changeId: z.string() });
 // countsAsBroken: the app has said calling it off now breaks it (on its day).
-const CallOff = z.object({ countsAsBroken: z.boolean().optional() });
-const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
+const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
+const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string() });
 const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
@@ -76,15 +76,16 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           operationId: "callOffPromise",
           summary: "Call it off: free before its day, broken on it",
           description:
-            "Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken " +
+            "Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken " +
             "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM " +
             "that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). " +
-            "changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept, every friend " +
-            "on it cancelled, or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).",
+            "friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes " +
+            "nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
+            "promise; 409 in_check_in for a promise from an earlier day (F7).",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: CallOff,
-          response: { 200: CalledOffShape, 401: Unauthorized, 404: NotFound, 409: NotNow },
+          response: { 200: CalledOffShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotNow },
         },
       },
       async (request, reply) => {
@@ -92,12 +93,14 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayIn(account.timeZone, moment);
-        const broken = request.body.countsAsBroken === true;
-        const result = await bubbles.callOff(request.userId, now.date, moment, request.params.id, broken);
+        const { actionId, friendIds, countsAsBroken } = request.body;
+        if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
+        const result = await bubbles.callOff(
+          request.userId, now.date, moment, request.params.id, actionId, countsAsBroken === true, friendIds,
+        );
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
-        const answer = { bubble: present(result.bubble, now) };
-        return result.changeId === null ? answer : { ...answer, changeId: result.changeId };
+        return { bubble: present(result.bubble, now), changeId: result.changeId };
       },
     );
 
@@ -121,9 +124,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const moment = clock();
-        const now = todayIn(account.timeZone, moment);
-        const result = await bubbles.friendCancelled(request.userId, now.date, moment, request.params.id, request.body.friendId);
+        const now = todayIn(account.timeZone, clock());
+        const result = await bubbles.friendCancelled(request.userId, now.date, request.params.id, request.body.friendId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
         return present(result.bubble, now);

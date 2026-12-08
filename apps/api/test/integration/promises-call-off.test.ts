@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -9,7 +10,9 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
-const callOff = (who: Signed, id: string, body: object = {}) => call(who, "POST", `/v1/bubbles/${id}/call-off`, body);
+// A call-off with a fresh action id unless the body gives one (a resend).
+const callOff = (who: Signed, id: string, body: object = {}) =>
+  call(who, "POST", `/v1/bubbles/${id}/call-off`, { actionId: randomUUID(), ...body });
 const cancelledBy = (who: Signed, id: string, friendId: string) =>
   call(who, "POST", `/v1/bubbles/${id}/friend-cancelled`, { friendId });
 
@@ -40,9 +43,10 @@ afterAll(async () => {
 describe("POST /v1/bubbles/:id/call-off", () => {
   // Break: a call-off before its day that breaks the promise, no changeId, a resend doing anything, or Undo missing it.
   it("is free before its day, the same when resent, and undoable", async () => {
-    const off = await callOff(a, basketball);
+    const actionId = randomUUID();
+    const off = await callOff(a, basketball, { actionId });
     expect(off.json()).toMatchObject({ bubble: { state: "cancelled", friends: [{ state: "cancelled" }, { state: "cancelled" }] } });
-    expect((await callOff(a, basketball)).json()).toEqual(off.json());
+    expect((await callOff(a, basketball, { actionId })).json()).toEqual(off.json());
     const changeId = off.json<{ changeId: string }>().changeId;
     const undone = await call(a, "POST", `/v1/bubbles/${basketball}/undo`, { changeId });
     expect(undone.json()).toMatchObject({ state: "open", friends: [{ state: "open" }, { state: "open" }] });
@@ -61,7 +65,7 @@ describe("POST /v1/bubbles/:id/call-off", () => {
   // Break: keeping a kept promise off, or breaking one from an earlier day before the check-in asks about it.
   it("refuses one already kept, and one from an earlier day", async () => {
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${basketball}/done`);
+    await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
     expect((await callOff(a, basketball)).json()).toEqual({ error: "not_open" });
     accounts.clock.now = la("2026-12-12T00:00:30");
     expect((await callOff(a, coffee, { countsAsBroken: true })).json()).toEqual({ error: "in_check_in" });
@@ -83,15 +87,25 @@ describe("POST /v1/bubbles/:id/friend-cancelled", () => {
     expect((await cancelledBy(a, basketball, someoneElse)).json()).toEqual({ error: "no_friend" });
   });
 
-  // Break: "Sam cancelled" left out of the bubble's changes, so Undo of an earlier move jumps over it.
-  it("stops an earlier move being undone over it", async () => {
+  // Break: "Sam cancelled" not seen as a change, so Undo of an earlier move jumps over it; or a resend after midnight
+  // refused.
+  it("stops an earlier move being undone over it, and answers a resend after midnight", async () => {
     accounts.clock.now = la("2026-12-11T23:59:58");
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
-    const moved = (await call(a, "PATCH", `/v1/bubbles/${coffee}`, { day: "2026-12-12" })).json<{ changeId: string }>().changeId;
+    const moved = (await call(a, "PATCH", `/v1/bubbles/${coffee}`, { day: "2026-12-12", actionId: randomUUID() })).json<{ changeId: string }>().changeId;
     accounts.clock.now = la("2026-12-12T00:00:02");
     await cancelledBy(a, coffee, sam);
     accounts.clock.now = la("2026-12-12T00:00:06");
     expect((await call(a, "POST", `/v1/bubbles/${coffee}/undo`, { changeId: moved })).json()).toEqual({ error: "too_late" });
+    accounts.clock.now = la("2026-12-13T00:00:01");
+    expect((await cancelledBy(a, coffee, sam)).json()).toMatchObject({ friends: [{ state: "friend_cancelled" }] });
+  });
+
+  // Spec: "Done and call-off change all your open rows, or only friendIds when sent".
+  it("calls off only the friends named", async () => {
+    expect((await callOff(a, basketball, { friendIds: [priya] })).json()).toMatchObject({
+      bubble: { state: "open", friends: [{ id: sam, state: "open" }, { id: priya, state: "cancelled" }] },
+    });
   });
 
   it("has no friend to cancel on a promise to yourself", async () => {
