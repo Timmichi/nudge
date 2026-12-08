@@ -22,6 +22,8 @@ const ChangePromise = z.object({
   place: Place.optional(),
   friendIds: FriendIds.optional(),
   remove: z.array(Removable).optional(),
+  // The app's id for this action: required with a move; a resend with it changes nothing.
+  actionId: z.uuid().optional(),
 });
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
@@ -43,7 +45,8 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "Only the fields sent change; remove clears time or place. Before its day anything changes; on its day " +
             "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A " +
             "move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with " +
-            "help or meet_up; another kind empties it. 409 not_open when it isn't an open promise.",
+            "help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known " +
+            "actionId changes nothing and answers the same changeId. 409 not_open when it isn't an open promise.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: ChangePromise,
@@ -70,7 +73,9 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
-        if (result.status === "bad_place") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "bad_place" || result.status === "bad_request") {
+          return reply.code(400).send({ error: "bad_request" });
+        }
         return reply.code(409).send({ error: result.status });
       },
     );

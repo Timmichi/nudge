@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -37,15 +38,16 @@ afterAll(async () => {
 describe("PATCH /v1/bubbles/:id", () => {
   // Break: moving back bringing the bonus back, the first day changing, no changeId, or a resend making a second move.
   it("moves it before its day, ending the bonus for good", async () => {
-    const moved = await patch(a, basketball, { day: "2026-12-13" });
+    const actionId = randomUUID();
+    expect((await patch(a, basketball, { day: "2026-12-13" })).statusCode).toBe(400);
+    const moved = await patch(a, basketball, { day: "2026-12-13", actionId });
     expect(moved.json()).toMatchObject({ bubble: { day: "2026-12-13", firstDay: "2026-12-12", keptYourWord: false } });
-    const changeId = moved.json<{ changeId: string }>().changeId;
-    expect((await patch(a, basketball, { day: "2026-12-13" })).json()).toMatchObject({ changeId });
-    const back = await patch(a, basketball, { day: "2026-12-12" });
+    const back = await patch(a, basketball, { day: "2026-12-12", actionId: randomUUID() });
     expect(back.json()).toMatchObject({ bubble: { day: "2026-12-12", keptYourWord: false } });
-    expect(back.json<{ changeId: string }>().changeId).not.toBe(changeId);
-    // A later edit that sends the same day isn't a move: no Undo offered for it.
-    accounts.clock.now = new Date(thursday.getTime() + 11_000);
+    // The first move resent: nothing new (the day stays where the second move put it), the same change.
+    const resent = await patch(a, basketball, { day: "2026-12-13", actionId });
+    expect(resent.json()).toMatchObject({ bubble: { day: "2026-12-12" }, changeId: moved.json<{ changeId: string }>().changeId });
+    // An edit that sends the same day isn't a move: no Undo offered for it.
     expect((await patch(a, basketball, { day: "2026-12-12", text: "Hoops" })).json()).not.toHaveProperty("changeId");
   });
 
@@ -53,7 +55,7 @@ describe("PATCH /v1/bubbles/:id", () => {
   it("locks the day and taking someone off on its day, and nothing else", async () => {
     accounts.clock.now = saturday;
     const priya = await friend(a, "Priya");
-    expect((await patch(a, basketball, { day: "2026-12-13" })).json()).toEqual({ error: "locked_on_its_day" });
+    expect((await patch(a, basketball, { day: "2026-12-13", actionId: randomUUID() })).json()).toEqual({ error: "locked_on_its_day" });
     const added = await patch(a, basketball, { friendIds: [sam, priya], text: "Basketball at noon", time: "12:00" });
     expect(added.json()).toMatchObject({ bubble: { text: "Basketball at noon", time: "12:00", friends: [{ id: sam }, { id: priya }] } });
     expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "locked_on_its_day" });
@@ -89,7 +91,7 @@ describe("PATCH /v1/bubbles/:id", () => {
 
   // Break: a move into the past, or editing a promise already kept.
   it("refuses a past day, and a promise that isn't open", async () => {
-    expect((await patch(a, basketball, { day: "2026-12-09" })).json()).toEqual({ error: "past_day" });
+    expect((await patch(a, basketball, { day: "2026-12-09", actionId: randomUUID() })).json()).toEqual({ error: "past_day" });
     await pool.query("update bubble_members set state = 'done', done_on = '2026-12-10' where bubble_id = $1", [basketball]);
     expect((await patch(a, basketball, { text: "Late" })).json()).toEqual({ error: "not_open" });
   });

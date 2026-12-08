@@ -111,6 +111,14 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Bubble ids are UUIDs; anything else can't be one of yours, and Postgres would refuse to compare it.
 export const isBubbleId = (id: string): boolean => uuid.test(id);
 
+// Everything about a bubble an edit or answer can change, as one string: a change row keeps it, so Undo can tell
+// whether anything changed the bubble since (spec: "409 too_late ... or the bubble changed since").
+export const fingerprint = (b: YourBubble): string =>
+  JSON.stringify([
+    b.text, b.details, b.countsAs, b.promisedCountsAs, b.day, b.time, b.place, b.movedAt?.toISOString() ?? null,
+    b.deletedAt !== null, b.rows.map((r) => [r.friend?.id ?? null, r.state, r.doneOn]),
+  ]);
+
 // What the promise rules need to know about a bubble (rules/promises.ts).
 export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   firstDay: bubble.firstDay,

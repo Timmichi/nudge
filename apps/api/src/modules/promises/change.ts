@@ -1,7 +1,7 @@
 import type pg from "pg";
-import { canUndo, lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
+import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
 import { addRows, allYourFriends, inTransaction, reread } from "./store.js";
 
@@ -16,12 +16,14 @@ export interface PromiseChanges {
   place?: string | null | undefined;
   // Everyone on it after the change; [] is just you.
   friendIds?: string[] | undefined;
+  // The app's id for this action; a move needs one, and a resend with it changes nothing.
+  actionId?: string | undefined;
 }
 
 // The answer to a change, or why there's none. changeId: the move, for Undo.
 export type Changed =
   | { status: "changed"; bubble: YourBubble; changeId: string | null }
-  | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" };
+  | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
 
 // One of your bubbles, locked until the transaction ends, so two changes at once take turns; null when it isn't yours
 // or is in Recently deleted.
@@ -44,7 +46,7 @@ function placeAfter(bubble: YourBubble, changes: PromiseChanges): { place: strin
 }
 
 // Writes the bubble's own fields (column names from this code only, values as parameters).
-async function writeBubble(db: Db, id: string, fields: Record<string, unknown>): Promise<void> {
+export async function writeBubble(db: Db, id: string, fields: Record<string, unknown>): Promise<void> {
   const columns = Object.keys(fields);
   if (columns.length === 0) return;
   const sets = columns.map((column, i) => `${column} = $${String(i + 2)}`).join(", ");
@@ -56,7 +58,7 @@ const onIt = (friendIds: string[]): string[] => (friendIds.length === 0 ? [""] :
 
 // Everyone on it becomes `friendIds` ([] is just you): new rows first, so the bubble is never left with nobody in it
 // (the delete_empty_bubble trigger), then the rows of those taken off.
-async function setFriends(db: Db, userId: string, bubble: YourBubble, friendIds: string[], today: string): Promise<void> {
+export async function setFriends(db: Db, userId: string, bubble: YourBubble, friendIds: string[], today: string): Promise<void> {
   await addRows(db, userId, bubble.id, friendIds, today);
   await db.query(
     `delete from bubble_members where bubble_id = $1 and user_id = $2
@@ -76,9 +78,17 @@ export function changeStore(pool: pg.Pool): ChangeStore {
   return {
     change(userId, today, now, id, changes) {
       return inTransaction(pool, async (db) => {
+        // A resend of an action already done: nothing new, the same change.
+        const known = changes.actionId === undefined ? null : await knownAction(db, userId, changes.actionId);
+        if (known !== null) {
+          const again = known.bubbleId === id.toLowerCase() ? await readBubble(db, userId, known.bubbleId) : null;
+          return again === null ? { status: "bad_request" } : { status: "changed", bubble: again, changeId: known.id };
+        }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         if (bubble.kind !== "promise" || bubble.state !== "open" || bubble.day === null) return { status: "not_open" };
+        const moves = changes.day !== undefined && changes.day !== bubble.day;
+        if (moves && changes.actionId === undefined) return { status: "bad_request" };
         if (changes.friendIds !== undefined && !(await allYourFriends(db, userId, changes.friendIds))) {
           return { status: "not_found" };
         }
@@ -88,7 +98,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend })) {
           return { status: "locked_on_its_day" };
         }
-        if (changes.day !== undefined && changes.day !== bubble.day && changes.day < today) return { status: "past_day" };
+        if (moves && changes.day !== undefined && changes.day < today) return { status: "past_day" };
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const fields: Record<string, unknown> = { ...place };
@@ -99,38 +109,52 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           fields.counts_as = changes.countsAs;
           fields.promised_counts_as = promisedKindAfter({ day: bubble.day, promisedCountsAs: bubble.promisedCountsAs }, changes.countsAs, today);
         }
-        let changeId: string | null = null;
-        if (changes.day !== undefined && changes.day !== bubble.day) {
-          // The first move is when the bonus goes; moving back to its first day doesn't bring it back.
-          const movedAt = bubble.movedAt ?? new Date();
-          Object.assign(fields, { day: changes.day, moved_at: movedAt });
-          const change = await db.query<{ id: string }>(
-            `insert into bubble_changes (user_id, bubble_id, kind, old, new, created_at)
-             values ($1, $2, 'moved', $3, $4, $5) returning id`,
-            [userId, bubble.id, { day: bubble.day, movedAt: bubble.movedAt }, { day: changes.day, movedAt }, now],
-          );
-          changeId = insertedId(change.rows);
-        } else if (changes.day !== undefined) {
-          changeId = await latestMoveTo(db, bubble.id, changes.day, now);
-        }
+        // The first move is when the bonus goes; moving back to its first day doesn't bring it back.
+        if (moves) Object.assign(fields, { day: changes.day, moved_at: bubble.movedAt ?? now });
         await writeBubble(db, bubble.id, fields);
         if (changes.friendIds !== undefined) await setFriends(db, userId, bubble, changes.friendIds, today);
-        return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId };
+        const changed = await reread(db, userId, bubble.id);
+        if (!moves) return { status: "changed", bubble: changed, changeId: null };
+        // A move is kept, with every value this change touched before and after, so Undo can put all of it back.
+        const before = valuesOf(bubble);
+        const old: Record<string, unknown> = Object.fromEntries(Object.keys(fields).map((column) => [column, before[column]]));
+        const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
+        if (changes.friendIds !== undefined) {
+          old.friendIds = bubble.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
+          done.friendIds = changes.friendIds;
+        }
+        const change = await db.query<{ id: string }>(
+          `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
+           values ($1, $2, 'moved', $3, $4, $5, $6) returning id`,
+          [userId, bubble.id, changes.actionId, old, done, now],
+        );
+        return { status: "changed", bubble: changed, changeId: insertedId(change.rows) };
       });
     },
   };
 }
 
-// A resent move finds the day already moved: within Undo's window it answers the same change, so the app can still
-// offer Undo; an edit sent later with the same day gets none.
-async function latestMoveTo(db: Db, bubbleId: string, day: string, now: Date): Promise<string | null> {
-  const latest = await db.query<{ id: string; kind: string; day: string | null; created_at: Date }>(
-    `select id, kind, new->>'day' as day, created_at from bubble_changes where bubble_id = $1 and undone_at is null
-     order by created_at desc limit 1`,
-    [bubbleId],
+// A bubble's own values, by column, as a change row keeps them.
+export const valuesOf = (b: YourBubble): Record<string, unknown> => ({
+  text: b.text,
+  details: b.details,
+  counts_as: b.countsAs,
+  promised_counts_as: b.promisedCountsAs,
+  day: b.day,
+  time: b.time,
+  place: b.place,
+  moved_at: b.movedAt,
+});
+
+// The change an action of yours made, if it was already done (bubble_changes.action_id is unique per account).
+export async function knownAction(db: Db, userId: string, actionId: string): Promise<{ id: string; bubbleId: string } | null> {
+  if (!isBubbleId(actionId)) return null;
+  const found = await db.query<{ id: string; bubble_id: string }>(
+    "select id, bubble_id from bubble_changes where user_id = $1 and action_id = $2",
+    [userId, actionId],
   );
-  const row = latest.rows[0];
-  return row?.kind === "moved" && row.day === day && canUndo(row.created_at, now, true) ? row.id : null;
+  const row = found.rows[0];
+  return row === undefined ? null : { id: row.id, bubbleId: row.bubble_id };
 }
 
 // The id of a row just inserted with `returning id`.

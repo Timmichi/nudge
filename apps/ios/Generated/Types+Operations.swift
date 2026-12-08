@@ -5415,7 +5415,7 @@ internal enum Operations {
     }
     /// Change a promise: words, details, kind, day, time, place or who's on it
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. 409 not_open when it isn't an open promise.
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. 409 not_open when it isn't an open promise.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -5484,6 +5484,8 @@ internal enum Operations {
                     internal typealias removePayload = [Operations.changePromise.Input.Body.jsonPayload.removePayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/remove`.
                     internal var remove: Operations.changePromise.Input.Body.jsonPayload.removePayload?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/actionId`.
+                    internal var actionId: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -5495,6 +5497,7 @@ internal enum Operations {
                     ///   - place:
                     ///   - friendIds:
                     ///   - remove:
+                    ///   - actionId:
                     internal init(
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
@@ -5503,7 +5506,8 @@ internal enum Operations {
                         time: Swift.String? = nil,
                         place: Swift.String? = nil,
                         friendIds: [Swift.String]? = nil,
-                        remove: Operations.changePromise.Input.Body.jsonPayload.removePayload? = nil
+                        remove: Operations.changePromise.Input.Body.jsonPayload.removePayload? = nil,
+                        actionId: Swift.String? = nil
                     ) {
                         self.text = text
                         self.details = details
@@ -5513,6 +5517,7 @@ internal enum Operations {
                         self.place = place
                         self.friendIds = friendIds
                         self.remove = remove
+                        self.actionId = actionId
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case text
@@ -5523,6 +5528,7 @@ internal enum Operations {
                         case place
                         case friendIds
                         case remove
+                        case actionId
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/content/application\/json`.
