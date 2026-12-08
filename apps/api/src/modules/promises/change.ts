@@ -36,10 +36,11 @@ export type Promised = { status: "promised"; bubble: YourBubble } | { status: "n
 export async function lockYours(db: Db, userId: string, id: string): Promise<YourBubble | null> {
   if (!isBubbleId(id)) return null;
   // Its friends first, then the bubble: the order deleting a friend takes them in (the friend, then its bubbles), so
-  // a change and a friend's delete at the same moment never wait on each other.
+  // a change and a friend's delete at the same moment never wait on each other. "No key update" still makes a delete
+  // wait, but not an edit that only checks the friend is there ("key share"), so two edits never wait on each other.
   await db.query(
     `select 1 from friends f join bubble_members p on p.friend_id = f.id and p.user_id = f.user_id
-     where p.bubble_id = $2 and p.user_id = $1 for update of f`,
+     where p.bubble_id = $2 and p.user_id = $1 for no key update of f`,
     [userId, id],
   );
   await db.query(

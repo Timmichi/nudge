@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { LightMyRequestResponse } from "fastify";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -11,6 +12,10 @@ let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const undo = (who: Signed, id: string, changeId: string) => call(who, "POST", `/v1/bubbles/${id}/undo`, { changeId });
 const changeOf = (res: LightMyRequestResponse) => res.json<{ changeId: string }>().changeId;
+// A move and a keep as the app sends them, each with its own action id unless one is given (a resend).
+const move = (who: Signed, id: string, day: string, actionId: string = randomUUID()) =>
+  call(who, "PATCH", `/v1/bubbles/${id}`, { day, actionId });
+const keep = (who: Signed, id: string, actionId: string = randomUUID()) => call(who, "POST", `/v1/bubbles/${id}/done`, { actionId });
 
 // Thursday 10 December 2026, 10 am in Paris; Basketball with Sam is on Saturday the 12th, promised today.
 const thursday = new Date("2026-12-10T09:00:00Z");
@@ -38,7 +43,7 @@ afterAll(async () => {
 describe("POST /v1/bubbles/:id/undo", () => {
   // Break: the day or the first move not put back, so the bonus stays lost; or a second Undo doing anything.
   it("puts a move back, the bonus included, and answers a second Undo the same", async () => {
-    const moved = changeOf(await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-13" }));
+    const moved = changeOf(await move(a, basketball, "2026-12-13"));
     accounts.clock.now = later(9);
     const undone = await undo(a, basketball, moved);
     expect(undone.json()).toMatchObject({ day: "2026-12-12", keptYourWord: true });
@@ -47,38 +52,67 @@ describe("POST /v1/bubbles/:id/undo", () => {
 
   // Break: the answers, the catch-up or the stars not put back.
   it("puts a done back: open again, Sam's catch-up gone, the stars with it", async () => {
-    const kept = changeOf(await call(a, "POST", `/v1/bubbles/${basketball}/done`));
+    const kept = changeOf(await keep(a, basketball));
     expect((await undo(a, basketball, kept)).json()).toMatchObject({ state: "open", friends: [{ state: "open", doneOn: null }] });
     expect((await call(a, "GET", `/v1/friends/${sam}`)).json()).toMatchObject({ lastCaughtUpOn: null });
     accounts.clock.now = later(20);
-    expect((await call(a, "POST", `/v1/bubbles/${basketball}/done`)).json()).toMatchObject({ starTotal: 120 });
+    expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 120 });
   });
 
-  // Break: Undo clearing Sam's catch-up though Coffee with Sam, kept the same day, still stands.
-  it("keeps Sam caught up when something else kept with him that day still stands", async () => {
+  // Break: Undo clearing Sam's catch-up though Coffee with Sam still stands, or leaving it once neither does.
+  it("works Sam's catch-up out again from what's still kept", async () => {
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
-    const kept = changeOf(await call(a, "POST", `/v1/bubbles/${basketball}/done`));
+    const kept = changeOf(await keep(a, basketball));
     accounts.clock.now = later(1);
-    await call(a, "POST", `/v1/bubbles/${coffee}/done`);
+    const keptCoffee = changeOf(await keep(a, coffee));
     await undo(a, basketball, kept);
     expect((await call(a, "GET", `/v1/friends/${sam}`)).json()).toMatchObject({ lastCaughtUpOn: "2026-12-10" });
+    await undo(a, coffee, keptCoffee);
+    expect((await call(a, "GET", `/v1/friends/${sam}`)).json()).toMatchObject({ lastCaughtUpOn: null });
+  });
+
+  // Spec: a resend with the action id after Undo changes nothing ("a retry after Undo can't redo it").
+  it("doesn't let a resent keep redo what Undo put back", async () => {
+    const actionId = randomUUID();
+    const kept = changeOf(await keep(a, basketball, actionId));
+    await undo(a, basketball, kept);
+    expect((await keep(a, basketball, actionId)).json()).toMatchObject({ bubble: { state: "open" }, changeId: kept });
+  });
+
+  // "Undo on the paid one gives the next one kept its own award" (spec, Stars). Break: the second run left at 0.
+  it("passes a promise to yourself's award on to the next with the same words", async () => {
+    const run = (await make(a, { text: "Go for a run", countsAs: "play", day: "2026-12-11", friendIds: [] })).json<{ id: string }>().id;
+    const again = (await make(a, { text: "go for a run", countsAs: "play", day: "2026-12-10", friendIds: [] })).json<{ id: string }>().id;
+    const paid = changeOf(await keep(a, run));
+    expect((await keep(a, again)).json()).toMatchObject({ stars: { kind: 0, keptYourWord: 0 }, starTotal: 15 });
+    await undo(a, run, paid);
+    // The second was made on its day, so its own award is 10, no bonus.
+    accounts.clock.now = later(20);
+    expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 10 + 120 });
+  });
+
+  // Break: Undo of a move putting the day back over an edit made since (Sam taken off).
+  it("is too late once anything has changed the promise since", async () => {
+    const moved = changeOf(await move(a, basketball, "2026-12-13"));
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { text: "Hoops" });
+    expect((await undo(a, basketball, moved)).json()).toEqual({ error: "too_late" });
   });
 
   // Break: a window longer than about 10 s, or undoing a change a later one replaced.
   it("is too late after 10 s, or after a later change", async () => {
-    const first = changeOf(await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-13" }));
+    const first = changeOf(await move(a, basketball, "2026-12-13"));
     accounts.clock.now = later(11);
     expect((await undo(a, basketball, first)).json()).toEqual({ error: "too_late" });
-    const second = changeOf(await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-14" }));
+    const second = changeOf(await move(a, basketball, "2026-12-14"));
     accounts.clock.now = later(12);
-    const third = changeOf(await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-15" }));
+    const third = changeOf(await move(a, basketball, "2026-12-15"));
     expect((await undo(a, basketball, second)).json()).toEqual({ error: "too_late" });
     expect((await undo(a, basketball, third)).json()).toMatchObject({ day: "2026-12-14" });
   });
 
   // Spec F1: two accounts. Break: an Undo reaching a bubble or change by id alone.
   it("never lets B undo A's change", async () => {
-    const moved = changeOf(await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-13" }));
+    const moved = changeOf(await move(a, basketball, "2026-12-13"));
     const b = await signedUp("Europe/Paris");
     expect((await undo(b, basketball, moved)).statusCode).toBe(404);
     expect((await undo(a, basketball, "not-an-id")).statusCode).toBe(404);
