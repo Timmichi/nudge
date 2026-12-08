@@ -17,6 +17,8 @@ export interface BubbleStore
   // What a board from `today` to `last` can hold: your open nudges, your open promises for those days, and what you
   // did on `today`, none of them deleted. Dates are your local dates.
   forBoards(userId: string, today: string, last: string): Promise<YourBubble[]>;
+  // Your open promises after `today`, none deleted, for Coming up.
+  ahead(userId: string, today: string): Promise<YourBubble[]>;
   // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
   hasFriends(userId: string): Promise<boolean>;
   // Staging only (POST /v1/debug/sample-today): replaces your open sample bubbles with seven new ones for your first
@@ -40,6 +42,9 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 limit 1", [userId]);
       return result.rowCount === 1;
+    },
+    ahead(userId, today) {
+      return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day > $2", [today]);
     },
     forBoards(userId, today, last) {
       const onBoards = "(p.state = 'open' and (b.kind = 'nudge' or b.day between $2 and $3)) or p.done_on = $2";

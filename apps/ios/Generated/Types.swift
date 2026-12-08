@@ -179,6 +179,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/recently-deleted/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)`.
     func deletePromiseNow(_ input: Operations.deletePromiseNow.Input) async throws -> Operations.deletePromiseNow.Output
+    /// Coming up: your open promises after today
+    ///
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
+    ///
+    /// - Remark: HTTP `GET /v1/coming-up`.
+    /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
+    func getComingUp(_ input: Operations.getComingUp.Input) async throws -> Operations.getComingUp.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -557,6 +564,15 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// Coming up: your open promises after today
+    ///
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
+    ///
+    /// - Remark: HTTP `GET /v1/coming-up`.
+    /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
+    internal func getComingUp(headers: Operations.getComingUp.Input.Headers = .init()) async throws -> Operations.getComingUp.Output {
+        try await getComingUp(Operations.getComingUp.Input(headers: headers))
     }
     /// Staging only: replace your sample bubbles with fresh ones
     ///

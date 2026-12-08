@@ -18,6 +18,7 @@ import { promiseRoutes } from "./modules/promises/routes.js";
 import { changeRoutes } from "./modules/promises/change-routes.js";
 import { answerRoutes } from "./modules/promises/answer-routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
+import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
@@ -95,6 +96,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       changeRoutes(config.bubbles, config.users, config.now)(signedIn);
       answerRoutes(config.bubbles, config.users, config.now)(signedIn);
       deletedRoutes(config.bubbles, config.users, config.now)(signedIn);
+      comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
     }),
   );

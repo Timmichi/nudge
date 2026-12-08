@@ -11444,6 +11444,568 @@ internal enum Operations {
             }
         }
     }
+    /// Coming up: your open promises after today
+    ///
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
+    ///
+    /// - Remark: HTTP `GET /v1/coming-up`.
+    /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
+    internal enum getComingUp {
+        internal static let id: Swift.String = "getComingUp"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/coming-up/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getComingUp.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getComingUp.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getComingUp.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.getComingUp.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload`.
+                        internal struct daysPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/date`.
+                            internal var date: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/name`.
+                            internal var name: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload`.
+                            internal struct itemsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/type`.
+                                internal enum _typePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case promise = "promise"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/type`.
+                                internal var _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._typePayload
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/itemsPayload/promise`.
+                                internal var promise: Components.Schemas.Bubble
+                                /// Creates a new `itemsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - _type:
+                                ///   - promise:
+                                internal init(
+                                    _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._typePayload,
+                                    promise: Components.Schemas.Bubble
+                                ) {
+                                    self._type = _type
+                                    self.promise = promise
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case _type = "type"
+                                    case promise
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self._type = try container.decode(
+                                        Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._typePayload.self,
+                                        forKey: ._type
+                                    )
+                                    self.promise = try container.decode(
+                                        Components.Schemas.Bubble.self,
+                                        forKey: .promise
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "type",
+                                        "promise"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/items`.
+                            internal typealias itemsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/items`.
+                            internal var items: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayload
+                            /// Creates a new `daysPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - date:
+                            ///   - name:
+                            ///   - items:
+                            internal init(
+                                date: Swift.String,
+                                name: Swift.String,
+                                items: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayload
+                            ) {
+                                self.date = date
+                                self.name = name
+                                self.items = items
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case date
+                                case name
+                                case items
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.date = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .date
+                                )
+                                self.name = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .name
+                                )
+                                self.items = try container.decode(
+                                    Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayload.self,
+                                    forKey: .items
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "date",
+                                    "name",
+                                    "items"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/days`.
+                        internal typealias daysPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/days`.
+                        internal var days: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayload
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload`.
+                        internal struct monthsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/month`.
+                            internal var month: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/name`.
+                            internal var name: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/count`.
+                            internal var count: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload`.
+                            internal struct daysPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/date`.
+                                internal var date: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/name`.
+                                internal var name: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload`.
+                                internal struct itemsPayloadPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/type`.
+                                    internal enum _typePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                        case promise = "promise"
+                                    }
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/type`.
+                                    internal var _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._typePayload
+                                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/itemsPayload/promise`.
+                                    internal var promise: Components.Schemas.Bubble
+                                    /// Creates a new `itemsPayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - _type:
+                                    ///   - promise:
+                                    internal init(
+                                        _type: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._typePayload,
+                                        promise: Components.Schemas.Bubble
+                                    ) {
+                                        self._type = _type
+                                        self.promise = promise
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case _type = "type"
+                                        case promise
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                                        self._type = try container.decode(
+                                            Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._typePayload.self,
+                                            forKey: ._type
+                                        )
+                                        self.promise = try container.decode(
+                                            Components.Schemas.Bubble.self,
+                                            forKey: .promise
+                                        )
+                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                            "type",
+                                            "promise"
+                                        ])
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/items`.
+                                internal typealias itemsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/items`.
+                                internal var items: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayload
+                                /// Creates a new `daysPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - date:
+                                ///   - name:
+                                ///   - items:
+                                internal init(
+                                    date: Swift.String,
+                                    name: Swift.String,
+                                    items: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayload
+                                ) {
+                                    self.date = date
+                                    self.name = name
+                                    self.items = items
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case date
+                                    case name
+                                    case items
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.date = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .date
+                                    )
+                                    self.name = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .name
+                                    )
+                                    self.items = try container.decode(
+                                        Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayload.self,
+                                        forKey: .items
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "date",
+                                        "name",
+                                        "items"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/days`.
+                            internal typealias daysPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/days`.
+                            internal var days: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayload
+                            /// Creates a new `monthsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - month:
+                            ///   - name:
+                            ///   - count:
+                            ///   - days:
+                            internal init(
+                                month: Swift.String,
+                                name: Swift.String,
+                                count: Swift.Int,
+                                days: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayload
+                            ) {
+                                self.month = month
+                                self.name = name
+                                self.count = count
+                                self.days = days
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case month
+                                case name
+                                case count
+                                case days
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.month = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .month
+                                )
+                                self.name = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .name
+                                )
+                                self.count = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .count
+                                )
+                                self.days = try container.decode(
+                                    Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayload.self,
+                                    forKey: .days
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "month",
+                                    "name",
+                                    "count",
+                                    "days"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/months`.
+                        internal typealias monthsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/months`.
+                        internal var months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - days:
+                        ///   - months:
+                        internal init(
+                            days: Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayload,
+                            months: Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload
+                        ) {
+                            self.days = days
+                            self.months = months
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case days
+                            case months
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.days = try container.decode(
+                                Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayload.self,
+                                forKey: .days
+                            )
+                            self.months = try container.decode(
+                                Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload.self,
+                                forKey: .months
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "days",
+                                "months"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/application\/json`.
+                    case json(Operations.getComingUp.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getComingUp.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getComingUp.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getComingUp.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getComingUp.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getComingUp.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getComingUp.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getComingUp.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getComingUp.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/401/content/application\/json`.
+                    case json(Operations.getComingUp.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getComingUp.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getComingUp.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getComingUp.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getComingUp.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getComingUp.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getComingUp.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getComingUp.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getComingUp.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/404/content/application\/json`.
+                    case json(Operations.getComingUp.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getComingUp.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getComingUp.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getComingUp.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getComingUp.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getComingUp.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
