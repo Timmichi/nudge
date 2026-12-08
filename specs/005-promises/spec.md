@@ -174,7 +174,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or the bubble changed since, by any edit or action). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
 | `POST /bubbles/:id/restore` | | 200 the promise. Not deleted: 200. |
-| `POST /friends/:id/caught-up` | `{ id, countsAs, day?, text?, details? }` (`day` today − 6 to today, else 400) | 201 `{ bubble, stars, starTotal, streak, changeId }`. Same `id` again: 200, as it is. Undo turns its row `cancelled`, which hides it, takes back its stars and works out `last_caught_up_on` again. |
+| `POST /friends/:id/caught-up` | `{ id, countsAs, day?, text?, details? }` (`day` today − 6 to today, else 400) | 201 `{ bubble, stars, starTotal, streak, changeId }`. Same `id` again: 200, as it is, checked before the date, so a retry after midnight still finds it. Undo turns its row `cancelled`, which hides it, takes back its stars and works out `last_caught_up_on` again. |
 | `GET /recently-deleted` | | 200 `{ friends, promises }`, each with `deletedAt` and `wipedOn`. |
 | `DELETE /recently-deleted/bubbles/:id` | | 204, gone for good. 404 if not in Recently deleted. |
 | `GET /coming-up` | | 200 `{ days: [{ date, name, items }], months: [{ month, name, count, days }] }`: everything ahead. |
