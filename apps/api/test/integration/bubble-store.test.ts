@@ -23,7 +23,10 @@ async function userWithFriend(): Promise<{ userId: string; friendId: string }> {
 
 async function bubble(userId: string, friendId: string, text: string, values: string): Promise<void> {
   const made = await pool.query<{ id: string }>(
-    `insert into bubbles (kind, nudge_type, text, counts_as, day) values (${values}) returning id`,
+    // A promise's first day and promised kind are its day and kind (specs/005-promises).
+    `insert into bubbles (kind, nudge_type, text, counts_as, day, first_day, promised_counts_as)
+     select k, n, t, c, d::date, case when k = 'promise' then d::date end, case when k = 'promise' then c end
+     from (values (${values})) v(k, n, t, c, d) returning id`,
   );
   const [state, doneOn] = text.startsWith("done") ? ["done", text.slice(5)] : ["open", null];
   await pool.query(

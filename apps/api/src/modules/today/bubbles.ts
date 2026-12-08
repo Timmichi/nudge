@@ -141,15 +141,19 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
            where p.bubble_id = b.id and p.user_id = $1 and p.state = 'open' and b.details = $2`,
           [userId, SAMPLE_DETAILS],
         );
-        // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival.
+        // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
+        // promise is promised today, on its day as first set, as what it counts as (specs/005-promises).
         for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId]] of samples.entries()) {
           await client.query(
             `with bubble as (
-               insert into bubbles (kind, nudge_type, text, details, counts_as, day, time, created_at)
-               values ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $10::int / 1000.0)) returning id
+               insert into bubbles (kind, nudge_type, text, details, counts_as, day, time, created_at,
+                                    first_day, promised_counts_as)
+               values ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $10::int / 1000.0),
+                       case when $1 = 'promise' then $6::date end, case when $1 = 'promise' then $5 end) returning id
              )
-             insert into bubble_members (bubble_id, user_id, friend_id) select id, $8, $9 from bubble`,
-            [kind, nudgeType, text, SAMPLE_DETAILS, countsAs, day, time, userId, friendId, index],
+             insert into bubble_members (bubble_id, user_id, friend_id, promised_on)
+             select id, $8, $9, case when $1 = 'promise' then $11::date end from bubble`,
+            [kind, nudgeType, text, SAMPLE_DETAILS, countsAs, day, time, userId, friendId, index, today],
           );
         }
         await client.query("commit");
