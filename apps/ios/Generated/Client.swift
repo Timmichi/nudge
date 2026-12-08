@@ -2126,7 +2126,7 @@ internal struct Client: APIProtocol {
     }
     /// Call it off: free before its day, broken on it
     ///
-    /// Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept or isn't a promise.
+    /// Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept, every friend on it cancelled, or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -2265,7 +2265,7 @@ internal struct Client: APIProtocol {
     }
     /// "Sam cancelled": on its day, that friend's part is off at no cost
     ///
-    /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered.
+    /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered; 409 not_open on a nudge.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/friend-cancelled`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/friend-cancelled/post(friendCancelled)`.

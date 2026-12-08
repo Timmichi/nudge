@@ -2782,7 +2782,7 @@
       "post": {
         "operationId": "callOffPromise",
         "summary": "Call it off: free before its day, broken on it",
-        "description": "Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept or isn't a promise.",
+        "description": "Every open answer on it: before its day cancelled, at no cost; on its day (or later) missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). changeId is for Undo. Already called off: answered as it is. 409 not_open when it was kept, every friend on it cancelled, or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).",
         "requestBody": {
           "required": true,
           "content": {
@@ -2891,7 +2891,8 @@
                       "type": "string",
                       "enum": [
                         "not_open",
-                        "would_break"
+                        "would_break",
+                        "in_check_in"
                       ]
                     }
                   },
@@ -2910,7 +2911,7 @@
       "post": {
         "operationId": "friendCancelled",
         "summary": "\"Sam cancelled\": on its day, that friend's part is off at no cost",
-        "description": "That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers \"I went anyway\" (done) or \"Pick a new day\" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered.",
+        "description": "That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers \"I went anyway\" (done) or \"Pick a new day\" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered; 409 not_open on a nudge.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3009,6 +3010,7 @@
                     "error": {
                       "type": "string",
                       "enum": [
+                        "not_open",
                         "not_its_day",
                         "no_friend"
                       ]

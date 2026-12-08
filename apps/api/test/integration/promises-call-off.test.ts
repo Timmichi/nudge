@@ -58,9 +58,13 @@ describe("POST /v1/bubbles/:id/call-off", () => {
     expect((await callOff(a, basketball, { countsAsBroken: true })).json()).toMatchObject({ bubble: { state: "missed" } });
   });
 
-  it("refuses one already kept", async () => {
+  // Break: keeping a kept promise off, or breaking one from an earlier day before the check-in asks about it.
+  it("refuses one already kept, and one from an earlier day", async () => {
+    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     await call(a, "POST", `/v1/bubbles/${basketball}/done`);
     expect((await callOff(a, basketball)).json()).toEqual({ error: "not_open" });
+    accounts.clock.now = la("2026-12-12T00:00:30");
+    expect((await callOff(a, coffee, { countsAsBroken: true })).json()).toEqual({ error: "in_check_in" });
   });
 });
 
@@ -77,6 +81,17 @@ describe("POST /v1/bubbles/:id/friend-cancelled", () => {
     expect((await cancelledBy(a, basketball, sam.toUpperCase())).json()).toEqual(cancelled.json());
     const someoneElse = await friend(a, "Leo");
     expect((await cancelledBy(a, basketball, someoneElse)).json()).toEqual({ error: "no_friend" });
+  });
+
+  // Break: "Sam cancelled" left out of the bubble's changes, so Undo of an earlier move jumps over it.
+  it("stops an earlier move being undone over it", async () => {
+    accounts.clock.now = la("2026-12-11T23:59:58");
+    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
+    const moved = (await call(a, "PATCH", `/v1/bubbles/${coffee}`, { day: "2026-12-12" })).json<{ changeId: string }>().changeId;
+    accounts.clock.now = la("2026-12-12T00:00:02");
+    await cancelledBy(a, coffee, sam);
+    accounts.clock.now = la("2026-12-12T00:00:06");
+    expect((await call(a, "POST", `/v1/bubbles/${coffee}/undo`, { changeId: moved })).json()).toEqual({ error: "too_late" });
   });
 
   it("has no friend to cancel on a promise to yourself", async () => {
