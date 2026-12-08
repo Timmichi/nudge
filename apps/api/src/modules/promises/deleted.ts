@@ -79,6 +79,9 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
     deleteNow(userId, id) {
       return inTransaction(pool, async (db) => {
         if (!isBubbleId(id)) return false;
+        // After any keep or call-off of yours still saving (they take this lock first), so a resent one finishes
+        // before the promise is gone for good.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         await lockWithFriends(db, userId, id);
         // Whatever its rows earned is kept first, so deleting never takes back stars.
         await db.query(
