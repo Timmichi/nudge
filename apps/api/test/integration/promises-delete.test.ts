@@ -57,7 +57,7 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
   // Break: deleting on its day (which would dodge a broken promise) or deleting one already kept.
   it("refuses one on its day, and one already kept", async () => {
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${coffee}/done`);
+    await call(a, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() });
     expect((await remove(a, coffee)).json()).toEqual({ error: "not_open" });
     accounts.clock.now = at("2026-12-12");
     expect((await remove(a, basketball)).json()).toEqual({ error: "on_its_day" });
@@ -77,6 +77,18 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     expect(await recentlyDeleted(a)).toEqual([]);
   });
 
+  // Spec: a wipe adds the rows' stars to users.stars_from_wiped first. Break: Delete now taking Sam's early keep back.
+  it("keeps the stars of a part already kept when it's deleted now", async () => {
+    const priya = await friend(a, "Priya");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
+    const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
+    expect(kept.json()).toMatchObject({ starTotal: 120 });
+    await remove(a, lunch);
+    await call(a, "DELETE", `/v1/recently-deleted/bubbles/${lunch}`);
+    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
+    expect((await call(a, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 130 });
+  });
+
   // Break: Delete now leaving it, or deleting one not in Recently deleted.
   it("deletes it now, for good, only from Recently deleted", async () => {
     expect((await call(a, "DELETE", `/v1/recently-deleted/bubbles/${basketball}`)).statusCode).toBe(404);
@@ -89,14 +101,14 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
   // Deleting never takes back stars, and a deleted make-up lets the broken promise be made up again.
   it("leaves stars alone, and frees a broken promise its deleted make-up made up", async () => {
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${coffee}/done`);
+    await call(a, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() });
     await remove(a, basketball);
     accounts.clock.now = at("2026-12-11");
     const tea = (await make(a, { text: "Tea", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     // Coffee kept a day early (10 + 5) and Tea (10): Basketball's delete took nothing.
-    expect((await call(a, "POST", `/v1/bubbles/${tea}/done`)).json()).toMatchObject({ starTotal: 15 + 10 });
+    expect((await call(a, "POST", `/v1/bubbles/${tea}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 15 + 10 });
     const lunch = (await make(a, { text: "Lunch", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${lunch}/call-off`, { countsAsBroken: true });
+    await call(a, "POST", `/v1/bubbles/${lunch}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
     const madeUp = randomUUID();
     await call(a, "POST", `/v1/bubbles/${lunch}/new-day`, { id: madeUp, day: "2026-12-14" });
     expect((await remove(a, madeUp)).statusCode).toBe(204);

@@ -80,6 +80,13 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
       return inTransaction(pool, async (db) => {
         if (!isBubbleId(id)) return false;
         await lockWithFriends(db, userId, id);
+        // Whatever its rows earned is kept first, so deleting never takes back stars.
+        await db.query(
+          `update users set stars_from_wiped = stars_from_wiped + (select coalesce(sum(p.stars_earned), 0) from bubble_members p
+             join bubbles b on b.id = p.bubble_id where p.bubble_id = $2 and p.user_id = $1 and b.deleted_at is not null)
+           where id = $1`,
+          [userId, id],
+        );
         // Deleting the bubble takes its rows and changes with it (cascade).
         const result = await db.query(
           `delete from bubbles b using bubble_members p
