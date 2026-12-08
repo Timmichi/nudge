@@ -20,6 +20,9 @@ export interface PromiseChanges {
   actionId?: string | undefined;
 }
 
+// What promising a nudge may set: its day, and any of the card's fields (not who's on it).
+export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs" | "time" | "place"> & { day: string };
+
 // The answer to a change, or why there's none. changeId: the move, for Undo.
 export type Changed =
   | { status: "changed"; bubble: YourBubble; changeId: string | null }
@@ -76,7 +79,7 @@ export interface ChangeStore {
   // bubble_changes, for Undo and the promise's history; `now` is the moment, for Undo's window.
   change(userId: string, today: string, now: Date, id: string, changes: PromiseChanges): Promise<Changed>;
   // The nudge becomes a promise; one already a promise is answered as it is.
-  promise(userId: string, today: string, id: string, changes: PromiseChanges & { day: string }): Promise<Promised>;
+  promise(userId: string, today: string, id: string, changes: NudgePromised): Promise<Promised>;
 }
 
 export function changeStore(pool: pg.Pool): ChangeStore {
