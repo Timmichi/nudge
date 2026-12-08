@@ -11,16 +11,18 @@ datasource db {
 // set by us. Every later table's user_id references it with ON DELETE CASCADE, so deleting this row deletes
 // everything of yours.
 model User {
-  id            String         @id @db.Uuid
+  id             String         @id @db.Uuid
   // A time zone name as Node writes it (e.g. America/Los_Angeles), never an offset like +05:30.
-  timeZone      String         @map("time_zone")
-  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
-  friends       Friend[]
-  pipChanges    PipChange[]
-  friendChanges FriendChange[]
-  bubbleMembers BubbleMember[]
-  bubbleChanges BubbleChange[]
+  timeZone       String         @map("time_zone")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  friends        Friend[]
+  pipChanges     PipChange[]
+  friendChanges  FriendChange[]
+  bubbleMembers  BubbleMember[]
+  bubbleChanges  BubbleChange[]
+  // Stars of rows wiped for good (Delete now, the 30-day job), so the worked-out total never drops (until F7).
+  starsFromWiped Int            @default(0) @map("stars_from_wiped")
 
   @@map("users")
 }
@@ -130,14 +132,14 @@ model Bubble {
   time               DateTime?      @db.Time(0)
   // Help and Meet up only, 1 to 200 characters (F4).
   place              String?
-  // A promise's day as first set; never changes. Set exactly for a promise.
+  // A promise's day as first set; never changes. Empty on staging's older samples: read as its day.
   firstDay           DateTime?      @map("first_day") @db.Date
   // When it was first moved; empty = never moved.
   movedAt            DateTime?      @map("moved_at") @db.Timestamptz(3)
-  // What it counted as when promised; set exactly for a promise.
+  // What it counted as when promised. Empty on staging's older samples: read as its kind.
   promisedCountsAs   String?        @map("promised_counts_as")
-  // The broken or friend-cancelled promise this one makes up for (Pick a new day). Unique: made up once.
-  makesUpForBubbleId String?        @unique @map("makes_up_for_bubble_id") @db.Uuid
+  // The broken or friend-cancelled promise this one makes up for (Pick a new day); each friend's part once.
+  makesUpForBubbleId String?        @map("makes_up_for_bubble_id") @db.Uuid
   // private in v1; v1.1 adds shared.
   visibility         String         @default("private")
   // In Recently deleted since then (30 days).
@@ -147,31 +149,34 @@ model Bubble {
   people             BubbleMember[]
   changes            BubbleChange[]
   makesUpFor         Bubble?        @relation("MakesUp", fields: [makesUpForBubbleId], references: [id], onDelete: SetNull)
-  madeUpBy           Bubble?        @relation("MakesUp")
+  madeUpBy           Bubble[]       @relation("MakesUp")
 
+  @@index([makesUpForBubbleId])
   @@map("bubbles")
 }
 
 // Who is in a bubble and their answer. In v1 every row is yours: one per friend on it, or one with no friend. A trigger deletes the bubble when its
 // last row goes, so deleting a friend or an account leaves no bubble with nobody in it.
 model BubbleMember {
-  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  bubbleId   String    @map("bubble_id") @db.Uuid
-  userId     String    @map("user_id") @db.Uuid
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bubbleId    String    @map("bubble_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
   // Which of your friends it's for; (friend, you) must be one of your own friends. Empty for a promise to yourself
   // (specs/004-today, decision B).
-  friendId   String?   @map("friend_id") @db.Uuid
+  friendId    String?   @map("friend_id") @db.Uuid
   // open, done, cancelled (called off before its day), skipped, missed, friend_cancelled or expired.
-  state      String    @default("open")
+  state       String    @default("open")
   // Your local date it was done: always on done, also on friend_cancelled for "I went anyway" (F4).
-  doneOn     DateTime? @map("done_on") @db.Date
+  doneOn      DateTime? @map("done_on") @db.Date
   // Your local date this friend was promised (F4); the API sets it on every promise row.
-  promisedOn DateTime? @map("promised_on") @db.Date
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
-  bubble     Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  friend     Friend?   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  promisedOn  DateTime? @map("promised_on") @db.Date
+  // What this row earned when done (kind and bonus), fixed then (F4, until F7\'s star records).
+  starsEarned Int?      @map("stars_earned")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  bubble      Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend      Friend?   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
 
   // NULLS NOT DISTINCT in the migration (Prisma can't say it): still one row with no friend.
   @@unique([bubbleId, userId, friendId])
@@ -188,6 +193,8 @@ model BubbleChange {
   bubbleId  String    @map("bubble_id") @db.Uuid
   // moved, cancelled or done.
   kind      String
+  // The app's id for the action: a resend with it changes nothing.
+  actionId  String?   @map("action_id") @db.Uuid
   // The values before and after (day and moved_at; your rows' states and done_on; friends' last_caught_up_on).
   old       Json
   new       Json
@@ -197,7 +204,7 @@ model BubbleChange {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   bubble    Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, actionId])
   @@index([bubbleId, createdAt])
-  @@index([userId])
   @@map("bubble_changes")
 }

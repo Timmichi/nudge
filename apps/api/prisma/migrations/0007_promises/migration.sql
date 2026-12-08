@@ -5,7 +5,10 @@
 -- check is added NOT VALID and then validated, and every index is built CONCURRENTLY, so the tables are never locked
 -- against writes for long.
 
--- AlterTable: all nullable or with a constant default, so existing rows need nothing yet.
+-- AlterTable: all nullable or with a constant default, so existing rows need nothing. They stay optional: the running
+-- F3 release (and a rollback to it) writes sample promises without them (specs/005-promises/plan.md, step 1). Readers
+-- read a missing one as the backfill below fills it; the "set exactly for a promise" checks come in a later migration,
+-- once no rollback target writes promises without them.
 -- Only for Help and Meet up (bubbles_place, below).
 ALTER TABLE "bubbles" ADD COLUMN "place" TEXT;
 -- A promise's day as first set; never changes.
@@ -22,22 +25,19 @@ ALTER TABLE "bubbles" ADD COLUMN "visibility" TEXT NOT NULL DEFAULT 'private';
 ALTER TABLE "bubbles" ADD COLUMN "deleted_at" TIMESTAMPTZ(3);
 -- Your local date this friend was promised (the bubble became a promise, or they were added).
 ALTER TABLE "bubble_members" ADD COLUMN "promised_on" DATE;
-
--- A promise, and only a promise, has a first day and a promised kind. Added before the backfill below: NOT VALID still
--- checks every new row, so a promise the release before writes meanwhile (a staging sample) is refused rather than
--- slipping in unfilled and failing the VALIDATE further down, which would leave this migration half applied.
-ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_promise_fields" CHECK (
-    ("kind" = 'promise') = ("first_day" IS NOT NULL)
-    AND ("kind" = 'promise') = ("promised_counts_as" IS NOT NULL)
-    AND ("promised_counts_as" IS NULL
-        OR "promised_counts_as" IN ('text', 'call', 'think_of_them', 'play', 'give', 'help', 'meet_up'))
-) NOT VALID;
+-- What this row earned when done (kind and bonus), fixed then (until F7's star records). At most 120 a row, and a
+-- total of millions a person would take thousands of years, so 32-bit is plenty for both.
+-- squawk-ignore prefer-bigint-over-int
+ALTER TABLE "bubble_members" ADD COLUMN "stars_earned" INTEGER;
+-- Stars of rows wiped for good (Delete now, the 30-day job), added before they go, so the total never drops.
+-- squawk-ignore prefer-bigint-over-int
+ALTER TABLE "users" ADD COLUMN "stars_from_wiped" INTEGER NOT NULL DEFAULT 0;
 
 -- Promises already there (staging's samples) get what they'd have had: their day as the first day, their kind as the
--- promised kind, and the local date they were made (never after their day) as the day they were promised.
+-- promised kind, and the local date they were made as the day they were promised.
 UPDATE "bubbles" SET "first_day" = "day", "promised_counts_as" = "counts_as"
 WHERE "kind" = 'promise' AND "first_day" IS NULL;
-UPDATE "bubble_members" p SET "promised_on" = least(b."day", (b."created_at" AT TIME ZONE u."time_zone")::date)
+UPDATE "bubble_members" p SET "promised_on" = (b."created_at" AT TIME ZONE u."time_zone")::date
 FROM "bubbles" b, "users" u
 WHERE b."id" = p."bubble_id" AND u."id" = p."user_id" AND b."kind" = 'promise' AND p."promised_on" IS NULL;
 
@@ -54,9 +54,6 @@ ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_place" CHECK (
 ) NOT VALID;
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_place";
 
--- Every promise has been filled in by now (above).
-ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_promise_fields";
-
 ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_visibility" CHECK ("visibility" = 'private') NOT VALID;
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_visibility";
 
@@ -66,9 +63,10 @@ ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_makes_up_for_itself";
 ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_makes_up_for_bubble_id_fkey" FOREIGN KEY ("makes_up_for_bubble_id")
     REFERENCES "bubbles"("id") ON DELETE SET NULL ON UPDATE CASCADE NOT VALID;
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_makes_up_for_bubble_id_fkey";
--- A broken promise is made up at most once. Also the index for that foreign key.
+-- The index for that foreign key. Not unique: each friend's part is made up once, so Sam's and later Priya's make-ups
+-- can both point at the same promise.
 -- CreateIndex
-CREATE UNIQUE INDEX CONCURRENTLY "bubbles_makes_up_for_bubble_id_key" ON "bubbles"("makes_up_for_bubble_id");
+CREATE INDEX CONCURRENTLY "bubbles_makes_up_for_bubble_id_idx" ON "bubbles"("makes_up_for_bubble_id");
 
 -- cancelled: called off before its day, at no cost.
 -- squawk-ignore ban-drop-constraint
@@ -100,7 +98,9 @@ CREATE TABLE "bubble_changes" (
     "user_id" UUID NOT NULL,
     "bubble_id" UUID NOT NULL,
     "kind" TEXT NOT NULL,
-    -- The values before and after: the day and moved_at; your rows' states and done_on; friends' last_caught_up_on.
+    -- The app's id for the action: a resend with it changes nothing, so a retry after Undo can't redo it.
+    "action_id" UUID,
+    -- Every value the action changed, before and after (a move with a new title keeps both).
     "old" JSONB NOT NULL,
     "new" JSONB NOT NULL,
     "undone_at" TIMESTAMPTZ(3),
@@ -113,11 +113,12 @@ CREATE TABLE "bubble_changes" (
     CONSTRAINT "bubble_changes_kind" CHECK ("kind" IN ('moved', 'cancelled', 'done'))
 );
 
--- A bubble's changes, newest last (Undo, the move history); deleting an account finds yours.
+-- A bubble's changes, newest last (Undo, the move history).
 -- CreateIndex
 CREATE INDEX CONCURRENTLY "bubble_changes_bubble_id_created_at_idx" ON "bubble_changes"("bubble_id", "created_at");
+-- One change per action of yours; it leads with user_id, so it's also the index for that foreign key.
 -- CreateIndex
-CREATE INDEX CONCURRENTLY "bubble_changes_user_id_idx" ON "bubble_changes"("user_id");
+CREATE UNIQUE INDEX CONCURRENTLY "bubble_changes_user_id_action_id_key" ON "bubble_changes"("user_id", "action_id");
 
 -- OLD.* and NEW.*, not OLD and NEW as on the other tables: this table has columns called old and new.
 CREATE TRIGGER "bubble_changes_set_updated_at" BEFORE UPDATE ON "bubble_changes"

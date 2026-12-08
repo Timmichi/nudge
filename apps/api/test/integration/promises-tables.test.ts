@@ -65,11 +65,8 @@ describe("the promise tables", () => {
     await expect(member(bubbleId, userId, null)).rejects.toThrow(/bubble_members_bubble_id_user_id_friend_id_key/);
   });
 
-  // Break: a check missing or too loose (a place allowed on any kind, a promise saved without its first day).
+  // Break: the place check missing or too loose (a place allowed on any kind, or empty).
   it.each([
-    ["a promise with no first day", "'promise', 'meet_up', null, 'meet_up', null", /bubbles_promise_fields/],
-    ["a promise with no promised kind", "'promise', 'meet_up', '2026-12-08', null, null", /bubbles_promise_fields/],
-    ["a first day on a nudge", "'nudge', 'meet_up', '2026-12-08', null, null", /bubbles_promise_fields/],
     ["a place on a Text promise", "'promise', 'text', '2026-12-08', 'text', 'The park'", /bubbles_place/],
     ["an empty place", "'promise', 'meet_up', '2026-12-08', 'meet_up', ''", /bubbles_place/],
     ["a place over 200 characters", "'promise', 'help', '2026-12-08', 'help', repeat('a', 201)", /bubbles_place/],
@@ -117,14 +114,17 @@ describe("the promise tables", () => {
     await expect(member(bubbleId, userId, priya, "cancelled")).resolves.toBeDefined();
   });
 
-  // Break: a broken promise made up twice, which would give its pip back twice (F7).
-  it("refuse two promises making up for the same one", async () => {
-    const broken = await promise();
-    const first = await promise();
-    const second = await promise();
-    await pool.query("update bubbles set makes_up_for_bubble_id = $1 where id = $2", [broken, first]);
-    await expect(
-      pool.query("update bubbles set makes_up_for_bubble_id = $1 where id = $2", [broken, second]),
-    ).rejects.toThrow(/bubbles_makes_up_for_bubble_id_key/);
+  // Break: the action id not unique per account, so a resent keep could be recorded (and undone) twice.
+  it("refuse a second change with the same action id", async () => {
+    const { userId } = await userWithFriends();
+    const bubbleId = await promise();
+    const actionId = randomUUID();
+    const change = () =>
+      pool.query(
+        "insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new) values ($1, $2, 'done', $3, '{}', '{}')",
+        [userId, bubbleId, actionId],
+      );
+    await change();
+    await expect(change()).rejects.toThrow(/bubble_changes_user_id_action_id_key/);
   });
 });
