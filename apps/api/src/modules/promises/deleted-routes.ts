@@ -66,7 +66,7 @@ export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () 
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayIn(account.timeZone, clock());
-        const bubble = await bubbles.restore(request.userId, now.date, request.params.id);
+        const bubble = await bubbles.restore(request.userId, account.timeZone, now.date, request.params.id);
         if (bubble === null) return reply.code(404).send({ error: "not_found" });
         return present(bubble, now);
       },

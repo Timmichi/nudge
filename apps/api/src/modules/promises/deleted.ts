@@ -3,7 +3,7 @@ import { deleteRefusal, restoredState } from "../../rules/promises.js";
 import { addDays } from "../../rules/today.js";
 import { todayIn } from "../friends/standing.js";
 import { lockWithFriends, lockYours } from "./change.js";
-import { isBubbleId, readBubble, readBubbles, type Db, type YourBubble } from "./read.js";
+import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
 // Recently deleted keeps a promise this many days; the hourly job wipes it the day after (wipedOn).
@@ -23,7 +23,7 @@ export interface DeletedStore {
   remove(userId: string, today: string, now: Date, id: string): Promise<Deleted>;
   // Brings it back; one whose day has passed comes back called off, so restoring never breaks a promise. Not
   // deleted: answered as it is.
-  restore(userId: string, today: string, id: string): Promise<YourBubble | null>;
+  restore(userId: string, timeZone: string, today: string, id: string): Promise<YourBubble | null>;
   // Your promises in Recently deleted, newest first, with the day each was deleted in `timeZone`; none past its wipe day
   // (`today`), whether or not the job has run yet.
   recentlyDeleted(userId: string, timeZone: string, today: string): Promise<DeletedPromise[]>;
@@ -50,14 +50,15 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         return { status: "deleted" };
       });
     },
-    restore(userId, today, id) {
+    restore(userId, timeZone, today, id) {
       return inTransaction(pool, async (db) => {
         if (!isBubbleId(id)) return null;
         await lockWithFriends(db, userId, id);
         const bubble = await readBubble(db, userId, id);
         if (bubble === null || bubble.deletedAt === null || bubble.day === null) return bubble;
         // From its wipe day on it's gone, whether or not the job has run yet.
-        if (today >= wipedOn(todayIn(await timeZoneOf(db, userId), bubble.deletedAt).date)) return null;
+        // (In the same time zone `today` was worked out in.)
+        if (today >= wipedOn(todayIn(timeZone, bubble.deletedAt).date)) return null;
         await db.query("update bubbles set deleted_at = null where id = $1", [bubble.id]);
         for (const state of new Set(bubble.rows.map((r) => r.state))) {
           const after = restoredState(state, bubble.day, today);
@@ -104,11 +105,4 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
       });
     },
   };
-}
-
-async function timeZoneOf(db: Db, userId: string): Promise<string> {
-  const found = await db.query<{ time_zone: string }>("select time_zone from users where id = $1", [userId]);
-  const zone = found.rows[0]?.time_zone;
-  if (zone === undefined) throw new Error(`no account ${userId}`);
-  return zone;
 }
