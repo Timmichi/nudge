@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -9,7 +10,9 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
-const done = (who: Signed, id: string) => call(who, "POST", `/v1/bubbles/${id}/done`);
+// A keep, with a fresh action id unless one is given (a resend), and only some friends' parts if named.
+const done = (who: Signed, id: string, actionId: string = randomUUID(), friendIds?: string[]) =>
+  call(who, "POST", `/v1/bubbles/${id}/done`, { actionId, ...(friendIds ? { friendIds } : {}) });
 const caughtUp = async (who: Signed, id: string) => (await call(who, "GET", `/v1/friends/${id}`)).json<{ lastCaughtUpOn: string | null }>().lastCaughtUpOn;
 
 // Thursday 10 December 2026, 10 am in Paris; Saturday the 12th is the day.
@@ -42,28 +45,31 @@ describe("POST /v1/bubbles/:id/done", () => {
   it("pays each friend, with Kept your word, catches them up, and pays once", async () => {
     const basketball = await madeThursday();
     accounts.clock.now = at("2026-12-12");
-    const kept = await done(a, basketball);
+    const actionId = randomUUID();
+    const kept = await done(a, basketball, actionId);
     expect(kept.json()).toMatchObject({
       bubble: { state: "done", friends: [{ id: sam, state: "done", doneOn: "2026-12-12" }, { id: priya, state: "done" }] },
       stars: { kind: 160, keptYourWord: 80 },
       starTotal: 240,
     });
     expect([await caughtUp(a, sam), await caughtUp(a, priya)]).toEqual(["2026-12-12", "2026-12-12"]);
-    const again = await done(a, basketball);
-    expect(again.json()).toEqual(kept.json());
-    // Much later, the same answer but no Undo: its window has closed.
-    accounts.clock.now = new Date(at("2026-12-12").getTime() + 60_000);
-    expect((await done(a, basketball)).json()).toEqual({ ...kept.json<object>(), changeId: undefined });
+    expect((await done(a, basketball, actionId)).json()).toEqual(kept.json());
+    // A new keep of it finds nothing open.
+    expect((await done(a, basketball)).json()).toEqual({ error: "not_open" });
   });
 
-  // Break: a resend taking "Priya cancelled" for "I went anyway" and paying a second time.
-  it("answers a resend the same after Priya cancelled and it was kept with Sam", async () => {
+  // Break: keeping Priya's cancelled part along with Sam's, or "I went anyway" not paying as if for her.
+  it("keeps the open parts only, and Priya's part when she's named after she cancelled", async () => {
     const basketball = await madeThursday();
     accounts.clock.now = at("2026-12-12");
     await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1 and friend_id = $2", [basketball, priya]);
-    const kept = await done(a, basketball);
-    expect(kept.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 }, starTotal: 120 });
-    expect((await done(a, basketball)).json()).toEqual(kept.json());
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 }, starTotal: 120 });
+    expect((await done(a, basketball, randomUUID(), [priya])).json()).toMatchObject({
+      bubble: { friends: [{ state: "done" }, { state: "friend_cancelled", doneOn: "2026-12-12" }] },
+      stars: { kind: 80, keptYourWord: 40 },
+      starTotal: 240,
+    });
+    expect(await caughtUp(a, priya)).toBeNull();
   });
 
   // Spec F4: done early counts on the day it was done, bonus included.
@@ -88,19 +94,21 @@ describe("POST /v1/bubbles/:id/done", () => {
   it("pays promises to yourself with the same words on the same day once", async () => {
     const run = await madeThursday({ text: "Go for a run", countsAs: "play", friendIds: [] });
     accounts.clock.now = at("2026-12-12");
-    expect((await done(a, run)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
+    const first = randomUUID();
+    expect((await done(a, run, first)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
     const again = (await make(a, { text: " go  for a RUN", countsAs: "play", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
     expect((await done(a, again)).json()).toMatchObject({ stars: { kind: 0, keptYourWord: 0 }, starTotal: 15 });
     // A resend of the first still answers what it earned. Break: working it out again, now that the second is done.
-    expect((await done(a, run)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
+    expect((await done(a, run, first)).json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
   });
 
-  // Decision 13: "I went anyway" earns as if for Sam, bonus included, but isn't a catch-up with him.
+  // Decision 13: "I went anyway" (the follow-up names Sam) earns as if for Sam, bonus included, but isn't a catch-up.
   it("counts I went anyway: stars and its day, no catch-up", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-12");
     await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1", [basketball]);
-    const went = await done(a, basketball);
+    expect((await done(a, basketball)).json()).toEqual({ error: "not_open" });
+    const went = await done(a, basketball, randomUUID(), [sam]);
     expect(went.json()).toMatchObject({
       bubble: { state: "friend_cancelled", friends: [{ state: "friend_cancelled", doneOn: "2026-12-12" }] },
       stars: { kind: 80, keptYourWord: 40 },

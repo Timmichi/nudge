@@ -111,7 +111,7 @@ internal protocol APIProtocol: Sendable {
     func promiseNudge(_ input: Operations.promiseNudge.Input) async throws -> Operations.promiseNudge.Output
     /// Keep it: done today, on its day or early
     ///
-    /// Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's "I went anyway": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -341,17 +341,19 @@ extension APIProtocol {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's "I went anyway": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
     internal func keepBubble(
         path: Operations.keepBubble.Input.Path,
-        headers: Operations.keepBubble.Input.Headers = .init()
+        headers: Operations.keepBubble.Input.Headers = .init(),
+        body: Operations.keepBubble.Input.Body
     ) async throws -> Operations.keepBubble.Output {
         try await keepBubble(Operations.keepBubble.Input(
             path: path,
-            headers: headers
+            headers: headers,
+            body: body
         ))
     }
     /// Staging only: replace your sample bubbles with fresh ones

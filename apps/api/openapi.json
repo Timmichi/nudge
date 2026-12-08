@@ -2591,7 +2591,34 @@
       "post": {
         "operationId": "keepBubble",
         "summary": "Keep it: done today, on its day or early",
-        "description": "Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's \"I went anyway\": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).",
+        "description": "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "friendIds": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "actionId"
+                ]
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -2650,7 +2677,31 @@
                   "required": [
                     "bubble",
                     "stars",
-                    "starTotal"
+                    "starTotal",
+                    "changeId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request",
+                        "past_day"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
                   ],
                   "additionalProperties": false
                 }

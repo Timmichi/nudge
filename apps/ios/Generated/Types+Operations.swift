@@ -6513,7 +6513,7 @@ internal enum Operations {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Every open answer on it becomes done today and each of those friends is caught up today. With none open but a friend who cancelled, it's "I went anyway": stars as if for them, no catch-up. Stars once: already done answers the same, nothing new. stars is what this bubble earned; starTotal is your total. 409 not_open when called off or broken; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -6545,17 +6545,49 @@ internal enum Operations {
                 }
             }
             internal var headers: Operations.keepBubble.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/actionId`.
+                    internal var actionId: Swift.String
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/json/friendIds`.
+                    internal var friendIds: [Swift.String]?
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - actionId:
+                    ///   - friendIds:
+                    internal init(
+                        actionId: Swift.String,
+                        friendIds: [Swift.String]? = nil
+                    ) {
+                        self.actionId = actionId
+                        self.friendIds = friendIds
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case actionId
+                        case friendIds
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/requestBody/content/application\/json`.
+                case json(Operations.keepBubble.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.keepBubble.Input.Body
             /// Creates a new `Input`.
             ///
             /// - Parameters:
             ///   - path:
             ///   - headers:
+            ///   - body:
             internal init(
                 path: Operations.keepBubble.Input.Path,
-                headers: Operations.keepBubble.Input.Headers = .init()
+                headers: Operations.keepBubble.Input.Headers = .init(),
+                body: Operations.keepBubble.Input.Body
             ) {
                 self.path = path
                 self.headers = headers
+                self.body = body
             }
         }
         internal enum Output: Sendable, Hashable {
@@ -6609,7 +6641,7 @@ internal enum Operations {
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/starTotal`.
                         internal var starTotal: Swift.Int
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/changeId`.
-                        internal var changeId: Swift.String?
+                        internal var changeId: Swift.String
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -6621,7 +6653,7 @@ internal enum Operations {
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload,
                             starTotal: Swift.Int,
-                            changeId: Swift.String? = nil
+                            changeId: Swift.String
                         ) {
                             self.bubble = bubble
                             self.stars = stars
@@ -6648,7 +6680,7 @@ internal enum Operations {
                                 Swift.Int.self,
                                 forKey: .starTotal
                             )
-                            self.changeId = try container.decodeIfPresent(
+                            self.changeId = try container.decode(
                                 Swift.String.self,
                                 forKey: .changeId
                             )
@@ -6703,6 +6735,87 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case past_day = "past_day"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/400/content/json/error`.
+                        internal var error: Operations.keepBubble.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.keepBubble.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.keepBubble.Output.BadRequest.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/400/content/application\/json`.
+                    case json(Operations.keepBubble.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.keepBubble.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.keepBubble.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.keepBubble.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.keepBubble.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.keepBubble.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
                             response: self
                         )
                     }
