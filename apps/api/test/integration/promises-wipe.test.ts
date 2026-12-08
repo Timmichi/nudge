@@ -1,0 +1,61 @@
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { wipeRecentlyDeleted } from "../../src/modules/promises/wipe.js";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// The nightly wipe (specs/005-promises, "Deleting"): a promise waits 30 days in Recently deleted, so one deleted on
+// Dec 10 can still be restored on Jan 9 (day 30) and is gone on Jan 10 (day 31), by your own date.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+const { call, signedUp, make } = promiseHelpers(() => accounts);
+const deletedIds = async (who: Signed) =>
+  (await call(who, "GET", "/v1/recently-deleted")).json<{ promises: { id: string }[] }>().promises.map((p) => p.id);
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+// Deleted on Thursday Dec 10 at 09:00 UTC: 10 am in Paris, 11 pm in Kiritimati (UTC+14), 10 pm the night before in
+// Pago Pago (UTC-11, Dec 9).
+async function deletedThursday(timeZone: string): Promise<{ who: Signed; deleted: string; kept: string }> {
+  accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+  const who = await signedUp(timeZone);
+  const deleted = (await make(who, { day: "2026-12-20", friendIds: [] })).json<{ id: string }>().id;
+  const kept = (await make(who, { day: "2026-12-21", friendIds: [] })).json<{ id: string }>().id;
+  accounts.clock.now = new Date("2026-12-10T09:00:00Z");
+  await call(who, "DELETE", `/v1/bubbles/${deleted}`);
+  return { who, deleted, kept };
+}
+
+describe("the nightly wipe of Recently deleted", () => {
+  // Break: wiping on day 30 (a day early), keeping past day 31, using UTC dates, or wiping promises not deleted.
+  it("wipes on day 31 and not day 30, by each person's date", async () => {
+    const paris = await deletedThursday("Europe/Paris");
+    const kiritimati = await deletedThursday("Pacific/Kiritimati");
+    const pagoPago = await deletedThursday("Pacific/Pago_Pago");
+
+    // Jan 9 at 09:00 UTC: day 30 everywhere: Paris (Jan 9), Kiritimati (Jan 9, 11 pm) and Pago Pago (Jan 8, 10 pm,
+    // deleted Dec 9).
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T09:00:00Z"));
+    expect(await deletedIds(paris.who)).toEqual([paris.deleted]);
+    expect(await deletedIds(kiritimati.who)).toEqual([kiritimati.deleted]);
+    expect(await deletedIds(pagoPago.who)).toEqual([pagoPago.deleted]);
+
+    // 10:30 UTC: Jan 10 has begun in Kiritimati (00:30), day 31 there; still Jan 9 in Paris.
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T10:30:00Z"));
+    expect(await deletedIds(kiritimati.who)).toEqual([]);
+    expect(await deletedIds(paris.who)).toEqual([paris.deleted]);
+
+    // Jan 10 at 09:00 UTC: day 31 in Paris (Jan 10) and Pago Pago (Jan 9, 10 pm).
+    await wipeRecentlyDeleted(pool, new Date("2027-01-10T09:00:00Z"));
+    expect([await deletedIds(paris.who), await deletedIds(pagoPago.who)]).toEqual([[], []]);
+    // A promise never deleted stays.
+    expect((await call(paris.who, "PATCH", `/v1/bubbles/${paris.kept}`, {})).statusCode).toBe(200);
+  });
+});

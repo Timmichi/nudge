@@ -11,6 +11,7 @@ import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./mod
 import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
 import { createBubbleStore } from "./modules/today/bubbles.js";
+import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -86,9 +87,16 @@ app.addHook("onClose", async () => {
 });
 
 // Start the job queue before taking traffic; if it can't start, the process exits and the deploy fails.
-queue.jobs = await startJobs(databaseUrl, (error) => {
-  app.log.error({ err: error }, "job queue error");
-});
+queue.jobs = await startJobs(
+  databaseUrl,
+  (error) => {
+    app.log.error({ err: error }, "job queue error");
+  },
+  async () => {
+    const wiped = await wipeRecentlyDeleted(pool, new Date());
+    app.log.info({ wiped }, "wiped promises 30 days in Recently deleted");
+  },
+);
 if (sentry.on) {
   app.log.info({ environment: sentry.environment, release: sentry.release }, "Sentry is on");
 } else {
