@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { wipeRecentlyDeleted } from "../../src/modules/promises/wipe.js";
@@ -8,7 +9,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // Dec 10 can still be restored on Jan 9 (day 30) and is gone on Jan 10 (day 31), by your own date.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
-const { call, signedUp, make } = promiseHelpers(() => accounts);
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const deletedIds = async (who: Signed) =>
   (await call(who, "GET", "/v1/recently-deleted")).json<{ promises: { id: string }[] }>().promises.map((p) => p.id);
 
@@ -34,6 +35,19 @@ async function deletedThursday(timeZone: string): Promise<{ who: Signed; deleted
 }
 
 describe("the nightly wipe of Recently deleted", () => {
+  // Spec: a wipe adds the rows' stars to users.stars_from_wiped first. Break: the wipe taking Sam's kept part away.
+  it("keeps the stars of what it wipes", async () => {
+    accounts.clock.now = new Date("2026-12-10T09:00:00Z");
+    const who = await signedUp("Europe/Paris");
+    const [sam, priya] = [await friend(who, "Sam"), await friend(who, "Priya")];
+    const lunch = (await make(who, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
+    await call(who, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
+    await call(who, "DELETE", `/v1/bubbles/${lunch}`);
+    await wipeRecentlyDeleted(pool, new Date("2027-01-11T09:00:00Z"));
+    const coffee = (await make(who, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
+    expect((await call(who, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 130 });
+  });
+
   // Break: wiping on day 30 (a day early), keeping past day 31, using UTC dates, or wiping promises not deleted.
   it("wipes on day 31 and not day 30, by each person's date", async () => {
     const paris = await deletedThursday("Europe/Paris");
