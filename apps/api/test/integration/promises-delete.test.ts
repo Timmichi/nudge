@@ -49,6 +49,9 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
       expect.objectContaining({ id: basketball, deletedAt: "2026-12-10T09:00:00.000Z", wipedOn: "2027-01-10" }),
     ]);
     expect((await remove(a, basketball)).statusCode).toBe(204);
+    // A resend of the make that made it doesn't bring it back as if live. Break: answering 200 with it.
+    const resent = await call(a, "POST", "/v1/bubbles", { id: basketball, text: "Basketball", countsAs: "meet_up", day: "2026-12-12", friendIds: [sam] });
+    expect(resent.statusCode).toBe(404);
   });
 
   // Break: deleting on its day (which would dodge a broken promise) or deleting one already kept.
@@ -58,6 +61,8 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     expect((await remove(a, coffee)).json()).toEqual({ error: "not_open" });
     accounts.clock.now = at("2026-12-12");
     expect((await remove(a, basketball)).json()).toEqual({ error: "on_its_day" });
+    accounts.clock.now = at("2026-12-13");
+    expect((await remove(a, basketball)).json()).toEqual({ error: "in_check_in" });
   });
 
   // Break: not brought back, or brought back open after its day (it would break in the check-in).

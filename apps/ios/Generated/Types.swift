@@ -104,7 +104,7 @@ internal protocol APIProtocol: Sendable {
     func changePromise(_ input: Operations.changePromise.Input) async throws -> Operations.changePromise.Output
     /// Delete a promise: it waits 30 days in Recently deleted
     ///
-    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
     ///
     /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
@@ -387,7 +387,7 @@ extension APIProtocol {
     }
     /// Delete a promise: it waits 30 days in Recently deleted
     ///
-    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
     ///
     /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.

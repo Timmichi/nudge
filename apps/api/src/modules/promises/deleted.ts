@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { deleteRefusal, restoredState } from "../../rules/promises.js";
 import { addDays } from "../../rules/today.js";
-import { lockYours } from "./change.js";
+import { lockWithFriends, lockYours } from "./change.js";
 import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
@@ -15,7 +15,7 @@ export interface DeletedPromise {
   deletedOn: string;
 }
 
-export type Deleted = { status: "deleted" } | { status: "not_found" } | { status: "not_open" | "on_its_day" };
+export type Deleted = { status: "deleted" } | { status: "not_found" } | { status: "not_open" | "on_its_day" | "in_check_in" };
 
 export interface DeletedStore {
   // Moves an open promise, before its day, to Recently deleted. Already there: nothing new.
@@ -39,6 +39,8 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return (await readBubble(db, userId, id))?.deletedAt ? { status: "deleted" } : { status: "not_found" };
         if (bubble.kind !== "promise" || bubble.day === null) return { status: "not_open" };
+        // An open promise from an earlier day waits for the check-in (F7).
+        if (bubble.state === "open" && bubble.day < today) return { status: "in_check_in" };
         const refusal = deleteRefusal(bubble.day, today, bubble.state === "open");
         if (refusal !== null) return { status: refusal };
         // A make-up that's deleted no longer makes its promise up, so that one can be made up again.
@@ -49,10 +51,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
     restore(userId, today, id) {
       return inTransaction(pool, async (db) => {
         if (!isBubbleId(id)) return null;
-        await db.query(
-          "select 1 from bubbles b join bubble_members p on p.bubble_id = b.id where b.id = $2 and p.user_id = $1 for update of b",
-          [userId, id],
-        );
+        await lockWithFriends(db, userId, id);
         const bubble = await readBubble(db, userId, id);
         if (bubble === null || bubble.deletedAt === null || bubble.day === null) return bubble;
         await db.query("update bubbles set deleted_at = null where id = $1", [bubble.id]);
@@ -77,15 +76,18 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime())
         .map(({ bubble, deletedAt }) => ({ bubble, deletedAt, deletedOn: day.format(deletedAt) }));
     },
-    async deleteNow(userId, id) {
-      if (!isBubbleId(id)) return false;
-      // Deleting the bubble takes its rows and changes with it (cascade).
-      const result = await pool.query(
-        `delete from bubbles b using bubble_members p
-         where p.bubble_id = b.id and p.user_id = $1 and b.id = $2 and b.deleted_at is not null`,
-        [userId, id],
-      );
-      return (result.rowCount ?? 0) > 0;
+    deleteNow(userId, id) {
+      return inTransaction(pool, async (db) => {
+        if (!isBubbleId(id)) return false;
+        await lockWithFriends(db, userId, id);
+        // Deleting the bubble takes its rows and changes with it (cascade).
+        const result = await db.query(
+          `delete from bubbles b using bubble_members p
+           where p.bubble_id = b.id and p.user_id = $1 and b.id = $2 and b.deleted_at is not null`,
+          [userId, id],
+        );
+        return (result.rowCount ?? 0) > 0;
+      });
     },
   };
 }

@@ -10,7 +10,7 @@ import { NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
-const CantDelete = z.object({ error: z.enum(["not_open", "on_its_day"]) });
+const CantDelete = z.object({ error: z.enum(["not_open", "on_its_day", "in_check_in"]) });
 // A promise in Recently deleted: when it was deleted, and the day it's wiped for good (your local date).
 const DeletedPromise = BubbleShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
 const RecentlyDeleted = z.object({ promises: z.array(DeletedPromise) });
@@ -29,7 +29,8 @@ export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () 
           summary: "Delete a promise: it waits 30 days in Recently deleted",
           description:
             "Only an open promise, only before its day (409 on_its_day: on its day it's \"I can't make it\" or call " +
-            "it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already " +
+            "it off; 409 not_open; 409 in_check_in for one from an earlier day). Hidden everywhere until restored, " +
+            "deleted now, or wiped 30 days on. Already " +
             "deleted: 204.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,

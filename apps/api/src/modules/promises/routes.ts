@@ -80,6 +80,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         }
         if (result.made === "past_day") return reply.code(400).send({ error: "past_day" });
         if (result.made === "id_taken") return reply.code(409).send({ error: "id_taken" });
+        // A resend of a promise since deleted: it's in Recently deleted, hidden everywhere.
         return reply.code(404).send({ error: "not_found" });
       },
     );

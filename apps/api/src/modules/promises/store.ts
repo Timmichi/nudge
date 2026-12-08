@@ -19,7 +19,7 @@ export interface NewPromise {
 
 export type Made =
   | { made: "new" | "again"; bubble: YourBubble }
-  | { made: "past_day" | "not_your_friend" | "id_taken" };
+  | { made: "past_day" | "not_your_friend" | "id_taken" | "deleted" };
 
 // Your promises (specs/005-promises, "The API"). Every write starts from your own rows or your own friends, so one
 // account can never reach another's.
@@ -83,6 +83,7 @@ export function createPromiseStore(pool: pg.Pool): PromiseStore {
       return inTransaction(pool, async (db) => {
         // A resend of this promise; any other bubble of yours with that id (a nudge) isn't one.
         const already = await readBubble(db, userId, p.id);
+        if (already?.deletedAt) return { made: "deleted" };
         if (already !== null) return already.kind === "promise" ? { made: "again", bubble: already } : { made: "id_taken" };
         if (p.day < today) return { made: "past_day" };
         if (!(await allYourFriends(db, userId, p.friendIds))) return { made: "not_your_friend" };
