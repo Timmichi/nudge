@@ -21,7 +21,7 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
                 if let eyebrow {
-                    Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+                    Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 }
                 content
             }
@@ -53,7 +53,7 @@ public struct NudgeField<Value: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-            Text(label).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+            Text(label).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
             value.font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

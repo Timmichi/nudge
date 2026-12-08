@@ -176,7 +176,7 @@ struct AddFriendSheet: View {
                             Text("Catch up: \(Rhythm.words(rhythmDays).lowercased())")
                             Spacer()
                             Button(choosingRhythm ? "Done" : "Change") { choosingRhythm.toggle() }
-                                .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
+                                .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
                         }
                     }
                     if choosingRhythm { RhythmPicker(days: $rhythmDays) }
@@ -268,11 +268,11 @@ struct BirthdayField: View {
                     TextField("Year, if you know it", value: year(birthday), format: .number.grouping(.never))
                         .keyboardType(.numberPad)
                     Button("Remove birthday") { self.birthday = nil }
-                        .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
+                        .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
                 }
             } else {
                 Button("Add a birthday") { birthday = .init(month: 1, day: 1, year: nil) }
-                    .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
+                    .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
             }
         }
     }

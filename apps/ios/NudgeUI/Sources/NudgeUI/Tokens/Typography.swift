@@ -18,6 +18,8 @@ public enum NudgeFont {
     public static let textStrong = body(15, .heavy, relativeTo: .body)
     /// A row's title ("2 reminders today", "1 more").
     public static let label = body(13.5, .heavy, relativeTo: .subheadline)
+    /// A text link or control outside a nudge ("Change", "Add a birthday"): in `NudgeColor.inkSoft`, never blue.
+    public static let link = body(13.5, .medium, relativeTo: .subheadline)
     /// The line under a title.
     public static let caption = body(11.5, .semibold, relativeTo: .caption)
     /// Chip numbers (streak, stars).

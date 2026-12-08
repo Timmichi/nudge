@@ -102,7 +102,7 @@ struct FriendsView: View {
     private var header: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(countLine).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+                Text(countLine).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 Text("Friends").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
                     .accessibilityAddTraits(.isHeader)
             }
