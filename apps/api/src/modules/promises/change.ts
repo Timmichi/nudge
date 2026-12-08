@@ -143,6 +143,8 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
         if (changes.friendIds !== undefined) {
           old.friendIds = bubble.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
+          // When each was promised, so Undo brings someone taken off back as they were (bonus included).
+          old.promisedOn = Object.fromEntries(bubble.rows.map((r) => [r.friend?.id ?? "", r.promisedOn]));
           done.friendIds = changes.friendIds;
         }
         const change = await db.query<{ id: string }>(

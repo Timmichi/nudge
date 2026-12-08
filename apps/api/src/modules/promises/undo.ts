@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { canUndo, sameWords, starsOf, type MemberState, type Stars } from "../../rules/promises.js";
+import { canUndo, sameWords, starsOf, type MemberState } from "../../rules/promises.js";
 import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
 import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { allYourFriends, inTransaction, reread } from "./store.js";
@@ -16,12 +16,12 @@ export interface UndoStore {
 // rows' answers before; after it, the friends it caught up and the bubble's fingerprint.
 interface Before extends Record<string, unknown> {
   friendIds?: string[];
+  promisedOn?: Record<string, string | null>;
   rows?: { friendId: string | null; state: MemberState; doneOn: string | null; starsEarned: number | null }[];
 }
 interface After {
   after?: string;
   caughtUp?: string[];
-  stars?: Stars;
 }
 
 // A friend's last catch-up, worked out again from the done rows left, so Undo never erases a later catch-up.
@@ -92,8 +92,23 @@ export function undoStore(pool: pg.Pool): UndoStore {
         // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
         const known = Object.keys(valuesOf(bubble));
         await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
-        // Promised on its first day, so their part earns no bonus.
-        if (friendIds !== undefined && bubble.firstDay !== null) await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
+        if (friendIds !== undefined && bubble.firstDay !== null) {
+          await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
+          // Each back as they were promised, so the Kept your word bonus comes back with them.
+          for (const [friendId, promisedOn] of Object.entries(change.old.promisedOn ?? {})) {
+            await db.query(
+              `update bubble_members set promised_on = $4
+               where bubble_id = $1 and user_id = $2 and friend_id is not distinct from nullif($3, '')::uuid`,
+              [bubble.id, userId, friendId, promisedOn],
+            );
+          }
+        }
+        // Whether a promise to yourself being undone holds its words' award now (kept paid, or passed on to it).
+        const held = await db.query<{ stars: number | null }>(
+          "select stars_earned as stars from bubble_members where bubble_id = $1 and user_id = $2 and friend_id is null",
+          [bubble.id, userId],
+        );
+        const heldAward = (held.rows[0]?.stars ?? 0) > 0;
         for (const row of rows ?? []) {
           await db.query(
             `update bubble_members set state = $4, done_on = $5, stars_earned = $6
@@ -104,8 +119,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
         await recatchUp(db, userId, change.new.caughtUp ?? []);
         // A paid promise to yourself undone: the next one with its words that day gets its award.
         const self = bubble.rows.find((r) => r.friend === null && r.doneOn !== null);
-        const wasPaid = (change.new.stars?.kind ?? 0) + (change.new.stars?.keptYourWord ?? 0) > 0;
-        if (change.kind === "done" && wasPaid && self?.doneOn) await passOnAward(db, userId, bubble, self.doneOn);
+        if (change.kind === "done" && heldAward && self?.doneOn) await passOnAward(db, userId, bubble, self.doneOn);
         await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);
         return { status: "undone", bubble: await reread(db, userId, bubble.id) };
       });

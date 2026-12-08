@@ -110,6 +110,32 @@ describe("POST /v1/bubbles/:id/undo", () => {
     expect((await undo(a, lunch, moved)).json()).toEqual({ error: "too_late" });
   });
 
+  // Break: Undo bringing back someone a move took off as promised on its day, so their bonus is gone.
+  it("brings back someone the move took off as they were promised, bonus and all", async () => {
+    const priya = await friend(a, "Priya");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
+    const moved = changeOf(await call(a, "PATCH", `/v1/bubbles/${lunch}`, { day: "2026-12-13", friendIds: [sam], actionId: randomUUID() }));
+    expect((await undo(a, lunch, moved)).json()).toMatchObject({ day: "2026-12-12", keptYourWord: true, friends: [{ id: sam }, { id: priya }] });
+    accounts.clock.now = later(20);
+    expect((await keep(a, lunch)).json()).toMatchObject({ stars: { kind: 160, keptYourWord: 80 } });
+  });
+
+  // Break: the award lost when the promise it was passed on to is undone too (A paid, then B, then C).
+  it("passes the award on again when the one it went to is undone", async () => {
+    const run = (day: string) => make(a, { text: "Run", countsAs: "play", day, friendIds: [] }).then((r) => r.json<{ id: string }>().id);
+    const [first, second, third] = [await run("2026-12-11"), await run("2026-12-10"), await run("2026-12-10")];
+    const paid = changeOf(await keep(a, first));
+    accounts.clock.now = later(1);
+    const secondKept = changeOf(await keep(a, second));
+    accounts.clock.now = later(2);
+    await keep(a, third);
+    await undo(a, first, paid);
+    await undo(a, second, secondKept);
+    // Only the third is kept now, paid its own 10 (made on its day, no bonus).
+    accounts.clock.now = later(20);
+    expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 10 + 120 });
+  });
+
   // Break: Undo of a move putting the day back over an edit made since (Sam taken off).
   it("is too late once anything has changed the promise since", async () => {
     const moved = changeOf(await move(a, basketball, "2026-12-13"));
