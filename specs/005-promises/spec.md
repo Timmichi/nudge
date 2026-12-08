@@ -125,7 +125,7 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   a promise to yourself 10; the bonus always whole). They show on the bubble and in the done pill only, never while
   choosing (counts as, "We caught up", sheets, menus; F7). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
-  spaces) on the same day pay once. Until F7 there are no limits and no star records: the total is the sum of your rows'
+  spaces) on the same day pay once (Undo on the paid one moves its award to the next one kept). Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
 - **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction; Undo
@@ -165,7 +165,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `POST /bubbles/:id/friend-cancelled` | `{ friendId }` | 200 the bubble. 409 `not_its_day`, 409 `no_friend`. |
 | `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). |
 | `POST /bubbles/:id/promise` | `{ day, time?, text?, details?, countsAs?, place? }` | 200 the bubble, now a promise. Already one: 200. 400 a past day. |
-| `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or a later change). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
+| `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or the bubble changed since, by any edit or action). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
 | `POST /bubbles/:id/restore` | | 200 the promise. Not deleted: 200. |
 | `POST /friends/:id/caught-up` | `{ id, countsAs, text?, details? }` | 201 `{ bubble, stars, starTotal, streak }`. Same `id` again: 200. |
