@@ -26,7 +26,8 @@ struct TodayBoardTests {
         return #"""
             {"id":"\#(id)","kind":"\#(kind)","nudgeType":\#(type),"text":"Title \#(id)","details":"","countsAs":"text",
              "stars":5,"day":"2026-12-08","time":null,"state":"\#(state)","label":"\#(label)","line":\#(under),
-             "friend":\#(who)}
+             "place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,
+             "friends":[],"friend":\#(who)}
             """#
     }
 

@@ -55,7 +55,7 @@ interface NewBubble {
   at?: number;
 }
 
-async function bubble(userId: string, friendId: string, b: NewBubble): Promise<void> {
+async function bubble(userId: string, friendId: string, b: NewBubble): Promise<string> {
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, time, created_at, first_day, promised_counts_as)
      values ($1, $2, $3, $4, $5, $6, timestamptz '2026-12-01T00:00:00Z' + make_interval(mins => $7),
@@ -66,11 +66,16 @@ async function bubble(userId: string, friendId: string, b: NewBubble): Promise<v
     "insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, $4, $5)",
     [made.rows[0]?.id, userId, friendId, b.state ?? "open", b.doneOn ?? null],
   );
+  return made.rows[0]?.id ?? "";
 }
 
 interface Shown {
   text: string;
   state: string;
+  keptYourWord: boolean;
+  bonusStars: number;
+  firstDay: string | null;
+  friends: { id: string; shortName: string; contactId?: string; state: string; doneOn: string | null }[];
   label: string;
   line: string | null;
   stars: number;
@@ -144,9 +149,10 @@ describe("GET /v1/today", () => {
     ]);
     const [tue, , thu] = days;
     expect(tue?.bubbles.filter((b) => b.state === "open").map((b) => [b.text, b.label, b.stars])).toEqual([
-      ["Basketball at the park", "Promise · 6 PM", 40],
-      ["Bring some soup", "Promise", 20],
-      ["Ask about the new job", "Rhythm · due today", 5],
+      // Doubled star values (2026-12-07): meet up 80, give 40, text 10.
+      ["Basketball at the park", "Promise · 6 PM", 80],
+      ["Bring some soup", "Promise", 40],
+      ["Ask about the new job", "Rhythm · due today", 10],
     ]);
     expect(tue?.bubbles[2]?.line).toBe("This, or any catch-up today");
     expect(done(tue)).toEqual(["Send a quick text"]);
@@ -231,6 +237,86 @@ describe("GET /v1/today", () => {
       { id: sam, name: "Sam", contactId: "sam-contact", count: 1 },
       { id: leo, name: "Leo", count: 1 },
     ]);
+  });
+
+  // specs/005-promises, "A promise reads": one bubble with everyone on it, each with their own answer; F3's `friend`
+  // stays as the first still on it until the app reads `friends`. Break: one bubble per row (Basketball twice), a
+  // strip face missing for the second friend, or one shown for a friend who cancelled.
+  it("shows a promise with several friends once, with each friend's answer", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const priya = await friend(a.authorization, "Priya", undefined, "priya-contact");
+    const basketball = await bubble(a.id, sam, { kind: "promise", text: "Basketball", countsAs: "meet_up", day: "2026-12-08", at: 1 });
+    await pool.query(
+      "insert into bubble_members (bubble_id, user_id, friend_id, created_at) values ($1, $2, $3, now() + interval '1 second')",
+      [basketball, a.id, priya],
+    );
+    // "Sam cancelled", then "I went anyway": done today, though Sam's answer stays friend_cancelled.
+    const run = await bubble(a.id, sam, { kind: "promise", text: "Go for a run", day: "2026-12-08", at: 2 });
+    await pool.query("update bubble_members set state = 'friend_cancelled', done_on = '2026-12-08' where bubble_id = $1", [run]);
+    // Sam cancelled Dinner; Priya's still coming (put on a second later, like Priya on Basketball).
+    const dinner = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", at: 3 });
+    await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1", [dinner]);
+    await pool.query(
+      "insert into bubble_members (bubble_id, user_id, friend_id, created_at) values ($1, $2, $3, now() + interval '1 second')",
+      [dinner, a.id, priya],
+    );
+
+    const day = (await today(a.authorization)).days[0];
+    const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
+    const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
+    const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
+    const samCancelled = { ...samOpen, state: "friend_cancelled" };
+    expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([
+      ["Basketball", "open", "Sam", [samOpen, priyaOpen]],
+      ["Dinner", "open", "Priya", [samCancelled, priyaOpen]],
+      ["Go for a run", "friend_cancelled", "Sam", [samWent]],
+    ]);
+    expect(day?.friends).toEqual([
+      { id: sam, name: "Sam", count: 2 },
+      { id: priya, name: "Priya", contactId: "priya-contact", count: 2 },
+    ]);
+    expect([day?.done, day?.total]).toEqual([1, 3]);
+  });
+
+  // specs/005-promises, "A promise reads". Break: the bonus offered on a moved promise, on one made on its day, or on a
+  // settled answer (Priya's broken part of a promise Sam's part kept), or the promise's own fields not read.
+  it("says whether keeping each promise would still earn Kept your word", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const priya = await friend(a.authorization, "Priya");
+    const ahead = await bubble(a.id, sam, { kind: "promise", text: "Basketball", countsAs: "meet_up", day: "2026-12-08", at: 1 });
+    const moved = await bubble(a.id, sam, { kind: "promise", text: "Coffee", day: "2026-12-08", at: 2 });
+    await bubble(a.id, sam, { kind: "promise", text: "Lunch", day: "2026-12-08", at: 3 });
+    const kept = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, state) values ($1, $2, $3, 'missed')", [kept, a.id, priya]);
+    // Promised two days ahead, except Lunch (promised today, its day); Coffee was moved and moved back.
+    await pool.query("update bubble_members set promised_on = '2026-12-06' where bubble_id = any($1)", [[ahead, moved, kept]]);
+    await pool.query("update bubble_members set promised_on = '2026-12-08' where promised_on is null and user_id = $1", [a.id]);
+    await pool.query("update bubbles set moved_at = now() where id = $1", [moved]);
+    await pool.query("update bubbles set place = 'The park' where id = $1", [ahead]);
+
+    const day = (await today(a.authorization)).days[0];
+    expect(day?.bubbles.map((b) => [b.text, b.keptYourWord, b.bonusStars])).toEqual([
+      ["Basketball", true, 40],
+      ["Coffee", false, 5],
+      ["Lunch", false, 5],
+      ["Dinner", false, 5],
+    ]);
+    expect(day?.bubbles[0]).toMatchObject({ place: "The park", firstDay: "2026-12-08", makesUpForBubbleId: null });
+    // A sample from the release before has none of F4's fields: read as the migration fills them (made Dec 1 for today,
+    // so promised ahead). Break: a null first day, or no bonus offered on it.
+    const old = await bubble(a.id, sam, { kind: "promise", text: "Old sample", countsAs: "give", day: "2026-12-08", at: 4 });
+    await pool.query("update bubbles set first_day = null, promised_counts_as = null where id = $1", [old]);
+    await pool.query("update bubble_members set promised_on = null where bubble_id = $1", [old]);
+    const sample = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Old sample");
+    expect(sample).toMatchObject({ firstDay: "2026-12-08", keptYourWord: true, bonusStars: 20 });
+    // A nudge never earns the bonus. Break: a bonus shown on a nudge.
+    await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask how it went", countsAs: "meet_up", day: "2026-12-08" });
+    const nudge = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Ask how it went");
+    expect([nudge?.keptYourWord, nudge?.bonusStars]).toEqual([false, 0]);
   });
 
   // Spec F1: account B can't read account A's data.

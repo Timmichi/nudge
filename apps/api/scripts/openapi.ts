@@ -21,11 +21,9 @@ const noFriends: FriendStore = {
   remove: () => Promise.reject(new Error("not used")),
 };
 
-const noBubbles: BubbleStore = {
-  forBoards: () => Promise.reject(new Error("not used")),
-  hasFriends: () => Promise.reject(new Error("not used")),
-  replaceSamples: () => Promise.reject(new Error("not used")),
-};
+const noBubbles = new Proxy({} as BubbleStore, {
+  get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
+});
 
 const file = new URL("../openapi.json", import.meta.url);
 // No network is used: building the document never fetches the signing keys.

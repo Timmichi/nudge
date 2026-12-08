@@ -51,6 +51,9 @@ describe("the bubble store", () => {
     const read = await store.forBoards(a.userId, "2026-12-08", "2026-12-14");
     expect(read.map((x) => x.text).sort()).toEqual(["done today", "nudge", "promise in 6 days", "promise today"]);
     expect(read.find((x) => x.text === "done today")).toMatchObject({ state: "done", doneOn: "2026-12-08" });
-    expect(read.find((x) => x.text === "promise today")).toMatchObject({ day: "2026-12-08", friend: { name: "Sam" } });
+    expect(read.find((x) => x.text === "promise today")).toMatchObject({
+      day: "2026-12-08",
+      rows: [{ friend: { shortName: "Sam" } }],
+    });
   });
 });

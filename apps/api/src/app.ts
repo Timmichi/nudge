@@ -14,6 +14,9 @@ import type { FriendStore } from "./modules/friends/friends.js";
 import { friendsRoutes } from "./modules/friends/routes.js";
 import type { BubbleStore } from "./modules/today/bubbles.js";
 import { todayRoutes } from "./modules/today/routes.js";
+import { promiseRoutes } from "./modules/promises/routes.js";
+import { changeRoutes } from "./modules/promises/change-routes.js";
+import { answerRoutes } from "./modules/promises/answer-routes.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
@@ -34,8 +37,8 @@ export interface AppConfig {
   // Your friends (friends and their history tables). The server passes the real store; tests that don't use friends
   // pass one that's never called.
   friends: FriendStore;
-  // Your bubbles (bubbles and bubble_members), for Today. The server passes the real store; tests that don't use
-  // bubbles pass one that's never called.
+  // Your bubbles (bubbles, bubble_members, bubble_changes), for Today and promises. The server passes the real store;
+  // tests that don't use bubbles pass one that's never called.
   bubbles: BubbleStore;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
@@ -87,6 +90,9 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       meRoutes(config.users, config.deletion)(signedIn);
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now)(signedIn);
+      promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
+      changeRoutes(config.bubbles, config.users, config.now)(signedIn);
+      answerRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
     }),
   );

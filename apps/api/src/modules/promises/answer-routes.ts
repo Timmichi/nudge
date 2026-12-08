@@ -1,0 +1,199 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import { todayIn } from "../friends/standing.js";
+import type { UserStore } from "../me/users.js";
+import type { BubbleStore } from "../today/bubbles.js";
+import { BadRequest, Clock, FriendIds, hasDuplicates, NotFound } from "./routes.js";
+import { BubbleShape, present } from "./shape.js";
+
+const BubbleId = z.object({ id: z.string() });
+// What keeping it earned (the kind's stars and the Kept your word bonus, for every friend on it), your total now,
+// and the change, for Undo.
+const KeptShape = z.object({
+  bubble: BubbleShape,
+  stars: z.object({ kind: z.int(), keptYourWord: z.int() }),
+  starTotal: z.int(),
+  changeId: z.string(),
+});
+const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
+// The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
+const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() });
+const UndoIt = z.object({ changeId: z.string() });
+// countsAsBroken: the app has said calling it off now breaks it (on its day).
+const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
+const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string() });
+const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
+const SomeoneCancelled = z.object({ friendId: z.string() });
+const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
+// The new promise's own id (a resend makes one), its day and an optional time.
+const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional() });
+const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
+const TooLate = z.object({ error: z.literal("too_late") });
+
+// Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
+// Every call is safe to repeat: a resend (the same actionId) answers what the first one did.
+export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.post(
+      "/v1/bubbles/:id/done",
+      {
+        schema: {
+          operationId: "keepBubble",
+          summary: "Keep it: done today, on its day or early",
+          description:
+            "Your open answers on it (or only friendIds') become done today, each earning its stars, and each of " +
+            "those friends is caught up today. A friend in friendIds who cancelled is \"I went anyway\": stars as if " +
+            "for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is " +
+            "what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 " +
+            "in_check_in for a promise from an earlier day (F7).",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: Answer,
+          response: { 200: KeptShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: Conflict },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const { actionId, friendIds } = request.body;
+        if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
+        const result = await bubbles.done(request.userId, now.date, moment, request.params.id, actionId, friendIds);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status !== "done") return reply.code(409).send({ error: result.status });
+        const { stars, starTotal, changeId } = result;
+        return { bubble: present(result.bubble, now), stars, starTotal, changeId };
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/call-off",
+      {
+        schema: {
+          operationId: "callOffPromise",
+          summary: "Call it off: free before its day, broken on it",
+          description:
+            "Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken " +
+            "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM " +
+            "that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). " +
+            "friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes " +
+            "nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
+            "promise; 409 in_check_in for a promise from an earlier day (F7).",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: CallOff,
+          response: { 200: CalledOffShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotNow },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const { actionId, friendIds, countsAsBroken } = request.body;
+        if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
+        const result = await bubbles.callOff(
+          request.userId, now.date, moment, request.params.id, actionId, countsAsBroken === true, friendIds,
+        );
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
+        return { bubble: present(result.bubble, now), changeId: result.changeId };
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/friend-cancelled",
+      {
+        schema: {
+          operationId: "friendCancelled",
+          summary: "\"Sam cancelled\": on its day, that friend's part is off at no cost",
+          description:
+            "That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app " +
+            "offers \"I went anyway\" (done) or \"Pick a new day\" (new-day). Already so: answered as it is. 409 " +
+            "not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered; 409 " +
+            "not_open on a nudge.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: SomeoneCancelled,
+          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotThem },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const now = todayIn(account.timeZone, clock());
+        const result = await bubbles.friendCancelled(request.userId, now.date, request.params.id, request.body.friendId);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
+        return present(result.bubble, now);
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/new-day",
+      {
+        schema: {
+          operationId: "pickNewDay",
+          summary: "Pick a new day: a new promise that makes this broken or cancelled one up",
+          description:
+            "For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each " +
+            "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
+            "bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). " +
+            "400 past_day; 409 nothing_to_make_up, id_taken.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: NewDay,
+          response: { 200: BubbleShape, 201: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NoNewDay },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null };
+        const result = await bubbles.newDay(request.userId, now.date, moment, request.params.id, made);
+        if (result.status === "new" || result.status === "again") {
+          return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
+        }
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
+        return reply.code(409).send({ error: result.status });
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/undo",
+      {
+        schema: {
+          operationId: "undoChange",
+          summary: "Undo a move, call-off or done, from the toast",
+          description:
+            "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's " +
+            "answers and catch-ups. Works for about 10 s and only " +
+            "on the bubble's latest change (409 too_late). Already undone: answered as it is.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: UndoIt,
+          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: TooLate },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const result = await bubbles.undo(request.userId, moment, request.params.id, request.body.changeId);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
+        return present(result.bubble, todayIn(account.timeZone, moment));
+      },
+    );
+  };
+}

@@ -88,6 +88,62 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     func getToday(_ input: Operations.getToday.Input) async throws -> Operations.getToday.Output
+    /// Make a promise, for friends or for yourself
+    ///
+    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours; 409 id_taken when the id is someone else's.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
+    func makePromise(_ input: Operations.makePromise.Input) async throws -> Operations.makePromise.Output
+    /// Change a promise: words, details, kind, day, time, place or who's on it
+    ///
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. 409 not_open when it isn't an open promise.
+    ///
+    /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
+    func changePromise(_ input: Operations.changePromise.Input) async throws -> Operations.changePromise.Output
+    /// Promise a nudge: it becomes the promise, with a day
+    ///
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
+    func promiseNudge(_ input: Operations.promiseNudge.Input) async throws -> Operations.promiseNudge.Output
+    /// Keep it: done today, on its day or early
+    ///
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
+    func keepBubble(_ input: Operations.keepBubble.Input) async throws -> Operations.keepBubble.Output
+    /// Call it off: free before its day, broken on it
+    ///
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
+    func callOffPromise(_ input: Operations.callOffPromise.Input) async throws -> Operations.callOffPromise.Output
+    /// "Sam cancelled": on its day, that friend's part is off at no cost
+    ///
+    /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered; 409 not_open on a nudge.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/friend-cancelled`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/friend-cancelled/post(friendCancelled)`.
+    func friendCancelled(_ input: Operations.friendCancelled.Input) async throws -> Operations.friendCancelled.Output
+    /// Pick a new day: a new promise that makes this broken or cancelled one up
+    ///
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
+    func pickNewDay(_ input: Operations.pickNewDay.Input) async throws -> Operations.pickNewDay.Output
+    /// Undo a move, call-off or done, from the toast
+    ///
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's answers and catch-ups. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
+    func undoChange(_ input: Operations.undoChange.Input) async throws -> Operations.undoChange.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -261,6 +317,140 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
     internal func getToday(headers: Operations.getToday.Input.Headers = .init()) async throws -> Operations.getToday.Output {
         try await getToday(Operations.getToday.Input(headers: headers))
+    }
+    /// Make a promise, for friends or for yourself
+    ///
+    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours; 409 id_taken when the id is someone else's.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
+    internal func makePromise(
+        headers: Operations.makePromise.Input.Headers = .init(),
+        body: Operations.makePromise.Input.Body
+    ) async throws -> Operations.makePromise.Output {
+        try await makePromise(Operations.makePromise.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Change a promise: words, details, kind, day, time, place or who's on it
+    ///
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. 409 not_open when it isn't an open promise.
+    ///
+    /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
+    internal func changePromise(
+        path: Operations.changePromise.Input.Path,
+        headers: Operations.changePromise.Input.Headers = .init(),
+        body: Operations.changePromise.Input.Body
+    ) async throws -> Operations.changePromise.Output {
+        try await changePromise(Operations.changePromise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Promise a nudge: it becomes the promise, with a day
+    ///
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
+    internal func promiseNudge(
+        path: Operations.promiseNudge.Input.Path,
+        headers: Operations.promiseNudge.Input.Headers = .init(),
+        body: Operations.promiseNudge.Input.Body
+    ) async throws -> Operations.promiseNudge.Output {
+        try await promiseNudge(Operations.promiseNudge.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Keep it: done today, on its day or early
+    ///
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
+    internal func keepBubble(
+        path: Operations.keepBubble.Input.Path,
+        headers: Operations.keepBubble.Input.Headers = .init(),
+        body: Operations.keepBubble.Input.Body
+    ) async throws -> Operations.keepBubble.Output {
+        try await keepBubble(Operations.keepBubble.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Call it off: free before its day, broken on it
+    ///
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
+    internal func callOffPromise(
+        path: Operations.callOffPromise.Input.Path,
+        headers: Operations.callOffPromise.Input.Headers = .init(),
+        body: Operations.callOffPromise.Input.Body
+    ) async throws -> Operations.callOffPromise.Output {
+        try await callOffPromise(Operations.callOffPromise.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// "Sam cancelled": on its day, that friend's part is off at no cost
+    ///
+    /// That friend's answer becomes friend_cancelled: no pip, and the bubble counts as answered. Then the app offers "I went anyway" (done) or "Pick a new day" (new-day). Already so: answered as it is. 409 not_its_day except on its day; 409 no_friend when that friend isn't on it or already answered; 409 not_open on a nudge.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/friend-cancelled`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/friend-cancelled/post(friendCancelled)`.
+    internal func friendCancelled(
+        path: Operations.friendCancelled.Input.Path,
+        headers: Operations.friendCancelled.Input.Headers = .init(),
+        body: Operations.friendCancelled.Input.Body
+    ) async throws -> Operations.friendCancelled.Output {
+        try await friendCancelled(Operations.friendCancelled.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Pick a new day: a new promise that makes this broken or cancelled one up
+    ///
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
+    internal func pickNewDay(
+        path: Operations.pickNewDay.Input.Path,
+        headers: Operations.pickNewDay.Input.Headers = .init(),
+        body: Operations.pickNewDay.Input.Body
+    ) async throws -> Operations.pickNewDay.Output {
+        try await pickNewDay(Operations.pickNewDay.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Undo a move, call-off or done, from the toast
+    ///
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's answers and catch-ups. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
+    internal func undoChange(
+        path: Operations.undoChange.Input.Path,
+        headers: Operations.undoChange.Input.Headers = .init(),
+        body: Operations.undoChange.Input.Body
+    ) async throws -> Operations.undoChange.Output {
+        try await undoChange(Operations.undoChange.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
     }
     /// Staging only: replace your sample bubbles with fresh ones
     ///

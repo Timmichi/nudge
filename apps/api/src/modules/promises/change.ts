@@ -1,0 +1,224 @@
+import type pg from "pg";
+import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
+import type { CountsAs } from "../../rules/stars.js";
+import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { placeAllowed, placeFits } from "./routes.js";
+import { addRows, allYourFriends, inTransaction, reread } from "./store.js";
+
+// A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time or place null removes it.
+// (`| undefined`: a field left out of a request reads as undefined.)
+export interface PromiseChanges {
+  text?: string | undefined;
+  details?: string | undefined;
+  countsAs?: CountsAs | undefined;
+  day?: string | undefined;
+  time?: string | null | undefined;
+  place?: string | null | undefined;
+  // Everyone on it after the change; [] is just you.
+  friendIds?: string[] | undefined;
+  // The app's id for this action; a move needs one, and a resend with it changes nothing.
+  actionId?: string | undefined;
+}
+
+// What promising a nudge may set: its day, and any of the card's fields (not who's on it).
+export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs" | "time" | "place"> & { day: string };
+
+// The answer to a change, or why there's none. changeId: the move, for Undo.
+export type Changed =
+  | { status: "changed"; bubble: YourBubble; changeId: string | null }
+  | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
+
+// Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
+export type Promised = { status: "promised"; bubble: YourBubble } | { status: "not_found" | "not_open" | "past_day" | "bad_place" };
+
+// One of your bubbles, locked with its friends until the transaction ends, so two changes at once take turns; null
+// when it isn't yours or is in Recently deleted.
+export async function lockYours(db: Db, userId: string, id: string): Promise<YourBubble | null> {
+  if (!isBubbleId(id)) return null;
+  // Its friends first (in id order, so two changes sharing friends take them in the same order), then the bubble: the
+  // order deleting a friend takes them in (the friend, then its bubbles), so neither can deadlock the other. "No key
+  // update" makes a friend's delete wait, but not an edit that only checks a friend is there ("key share").
+  await db.query(
+    `select 1 from friends f join bubble_members p on p.friend_id = f.id and p.user_id = f.user_id
+     where p.bubble_id = $2 and p.user_id = $1 order by f.id for no key update of f`,
+    [userId, id],
+  );
+  await db.query(
+    "select 1 from bubbles b join bubble_members p on p.bubble_id = b.id where b.id = $2 and p.user_id = $1 for update of b",
+    [userId, id],
+  );
+  const bubble = await readBubble(db, userId, id);
+  return bubble === null || bubble.deletedAt !== null ? null : bubble;
+}
+
+// A place stays only on Help and Meet up: changing the kind to another one empties it; sending one with another
+// kind is refused.
+function placeAfter(bubble: YourBubble, changes: PromiseChanges): { place: string | null } | null {
+  const countsAs = changes.countsAs ?? bubble.countsAs;
+  if (!placeFits(countsAs, changes.place ?? null)) return null;
+  return { place: placeAllowed(countsAs) ? (changes.place === undefined ? bubble.place : changes.place) : null };
+}
+
+// Writes the bubble's own fields (column names from this code only, values as parameters).
+export async function writeBubble(db: Db, id: string, fields: Record<string, unknown>): Promise<void> {
+  const columns = Object.keys(fields);
+  if (columns.length === 0) return;
+  const sets = columns.map((column, i) => `${column} = $${String(i + 2)}`).join(", ");
+  await db.query(`update bubbles set ${sets} where id = $1`, [id, ...Object.values(fields)]);
+}
+
+// Who's on it, as setFriends compares them: a friend's id, or "" for you alone.
+const onIt = (friendIds: string[]): string[] => (friendIds.length === 0 ? [""] : friendIds);
+
+// Everyone on it becomes `friendIds` ([] is just you): new rows first, so the bubble is never left with nobody in it
+// (the delete_empty_bubble trigger), then the rows of those taken off.
+export async function setFriends(db: Db, userId: string, bubble: YourBubble, friendIds: string[], today: string): Promise<void> {
+  await addRows(db, userId, bubble.id, friendIds, today);
+  await db.query(
+    `delete from bubble_members where bubble_id = $1 and user_id = $2
+     and not (coalesce(friend_id::text, '') = any($3::text[]))`,
+    [bubble.id, userId, onIt(friendIds)],
+  );
+}
+
+// Changing your promises, and promising a nudge (specs/005-promises, "Editing"). `today` is your local date.
+export interface ChangeStore {
+  // Before its day anything changes; on its day not the day, and nobody is taken off. A move is kept in
+  // bubble_changes, for Undo and the promise's history; `now` is the moment, for Undo's window.
+  change(userId: string, today: string, now: Date, id: string, changes: PromiseChanges): Promise<Changed>;
+  // The nudge becomes a promise; one already a promise is answered as it is.
+  promise(userId: string, today: string, id: string, changes: NudgePromised): Promise<Promised>;
+}
+
+export function changeStore(pool: pg.Pool): ChangeStore {
+  return {
+    change(userId, today, now, id, changes) {
+      return inTransaction(pool, async (db) => {
+        // One action at a time for you, so a resend that arrives while the first is still saving waits and finds it.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        // A resend of a move already made: nothing new, the same change.
+        const known = changes.actionId === undefined ? null : await knownAction(db, userId, changes.actionId);
+        if (known !== null) {
+          if (known.kind !== "moved" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
+          const again = await readBubble(db, userId, known.bubbleId);
+          return again === null || again.deletedAt !== null ? { status: "not_found" } : { status: "changed", bubble: again, changeId: known.id };
+        }
+        const bubble = await lockYours(db, userId, id);
+        if (bubble === null) return { status: "not_found" };
+        if (bubble.kind !== "promise" || bubble.state !== "open" || bubble.day === null) return { status: "not_open" };
+        const moves = changes.day !== undefined && changes.day !== bubble.day;
+        if (moves && changes.actionId === undefined) return { status: "bad_request" };
+        if (changes.friendIds !== undefined && !(await allYourFriends(db, userId, changes.friendIds))) {
+          return { status: "not_found" };
+        }
+        // Taking someone off, you alone included: "Just you" swapped for Sam is a swap too.
+        const after = changes.friendIds === undefined ? null : onIt(changes.friendIds);
+        const removed = after === null ? [] : bubble.rows.filter((r) => !after.includes(r.friend?.id ?? ""));
+        const removesFriend = removed.length > 0;
+        // Only someone whose part is still open can be taken off: a part kept or called off stays, stars and all.
+        if (removed.some((r) => r.state !== "open")) return { status: "not_open" };
+        if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend })) {
+          return { status: "locked_on_its_day" };
+        }
+        if (moves && changes.day !== undefined && changes.day < today) return { status: "past_day" };
+        const place = placeAfter(bubble, changes);
+        if (place === null) return { status: "bad_place" };
+        const fields: Record<string, unknown> = { ...place };
+        if (changes.text !== undefined) fields.text = changes.text;
+        if (changes.details !== undefined) fields.details = changes.details;
+        if (changes.time !== undefined) fields.time = changes.time;
+        if (changes.countsAs !== undefined && bubble.promisedCountsAs !== null) {
+          fields.counts_as = changes.countsAs;
+          fields.promised_counts_as = promisedKindAfter({ day: bubble.day, promisedCountsAs: bubble.promisedCountsAs }, changes.countsAs, today);
+        }
+        // The first move is when the bonus goes; moving back to its first day doesn't bring it back.
+        if (moves) Object.assign(fields, { day: changes.day, moved_at: bubble.movedAt ?? now });
+        await writeBubble(db, bubble.id, fields);
+        if (changes.friendIds !== undefined) await setFriends(db, userId, bubble, changes.friendIds, today);
+        const changed = await reread(db, userId, bubble.id);
+        if (!moves) return { status: "changed", bubble: changed, changeId: null };
+        // A move is kept, with every value this change touched before and after, so Undo can put all of it back.
+        const before = valuesOf(bubble);
+        const old: Record<string, unknown> = Object.fromEntries(Object.keys(fields).map((column) => [column, before[column]]));
+        const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
+        if (changes.friendIds !== undefined) {
+          old.friendIds = bubble.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
+          // When each was promised, so Undo brings someone taken off back as they were (bonus included).
+          old.promisedOn = Object.fromEntries(bubble.rows.map((r) => [r.friend?.id ?? "", r.promisedOn]));
+          done.friendIds = changes.friendIds;
+        }
+        const change = await db.query<{ id: string }>(
+          `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
+           values ($1, $2, 'moved', $3, $4, $5, $6) returning id`,
+          [userId, bubble.id, changes.actionId, old, done, now],
+        );
+        return { status: "changed", bubble: changed, changeId: insertedId(change.rows) };
+      });
+    },
+    promise(userId, today, id, changes) {
+      return inTransaction(pool, async (db) => {
+        const bubble = await lockYours(db, userId, id);
+        if (bubble === null) return { status: "not_found" };
+        if (bubble.kind === "promise") return { status: "promised", bubble };
+        if (bubble.state !== "open") return { status: "not_open" };
+        if (changes.day < today) return { status: "past_day" };
+        const place = placeAfter(bubble, changes);
+        if (place === null) return { status: "bad_place" };
+        const countsAs = changes.countsAs ?? bubble.countsAs;
+        // The nudge becomes the promise (it isn't copied): its day as first set, its kind as promised, each friend
+        // promised today.
+        await writeBubble(db, bubble.id, {
+          kind: "promise",
+          day: changes.day,
+          first_day: changes.day,
+          counts_as: countsAs,
+          promised_counts_as: countsAs,
+          ...place,
+          ...(changes.text === undefined ? {} : { text: changes.text }),
+          ...(changes.details === undefined ? {} : { details: changes.details }),
+          ...(changes.time === undefined ? {} : { time: changes.time }),
+        });
+        await db.query("update bubble_members set promised_on = $3 where bubble_id = $1 and user_id = $2 and state = 'open'", [
+          bubble.id,
+          userId,
+          today,
+        ]);
+        return { status: "promised", bubble: await reread(db, userId, bubble.id) };
+      });
+    },
+  };
+}
+
+// A bubble's own values, by column, as a change row keeps them.
+export const valuesOf = (b: YourBubble): Record<string, unknown> => ({
+  text: b.text,
+  details: b.details,
+  counts_as: b.countsAs,
+  promised_counts_as: b.promisedCountsAs,
+  day: b.day,
+  time: b.time,
+  place: b.place,
+  moved_at: b.movedAt,
+});
+
+// The change an action of yours made, if it was already done (bubble_changes.action_id is unique per account).
+export async function knownAction(
+  db: Db,
+  userId: string,
+  actionId: string,
+): Promise<{ id: string; bubbleId: string; kind: string } | null> {
+  if (!isBubbleId(actionId)) return null;
+  const found = await db.query<{ id: string; bubble_id: string; kind: string }>(
+    "select id, bubble_id, kind from bubble_changes where user_id = $1 and action_id = $2",
+    [userId, actionId],
+  );
+  const row = found.rows[0];
+  return row === undefined ? null : { id: row.id, bubbleId: row.bubble_id, kind: row.kind };
+}
+
+// The id of a row just inserted with `returning id`.
+export function insertedId(rows: { id: string }[]): string {
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error("an insert returned no id");
+  return id;
+}
