@@ -84,6 +84,14 @@ describe("PATCH /v1/bubbles/:id", () => {
   });
 
   // Break: a promise to yourself left with a friend's row, or its flat 10 stars not applied.
+  // Break: Sam's part (called off, or kept with its stars) deleted by taking him off.
+  it("takes off only someone whose part is still open", async () => {
+    const priya = await friend(a, "Priya");
+    await patch(a, basketball, { friendIds: [sam, priya] });
+    await pool.query("update bubble_members set state = 'cancelled' where bubble_id = $1 and friend_id = $2", [basketball, sam]);
+    expect((await patch(a, basketball, { friendIds: [priya] })).json()).toEqual({ error: "not_open" });
+  });
+
   it("turns it into a promise to yourself and back", async () => {
     expect((await patch(a, basketball, { friendIds: [] })).json()).toMatchObject({ bubble: { friends: [], stars: 10 } });
     expect((await patch(a, basketball, { friendIds: [sam] })).json()).toMatchObject({ bubble: { friends: [{ id: sam }] } });

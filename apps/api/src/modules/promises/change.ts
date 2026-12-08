@@ -78,11 +78,14 @@ export function changeStore(pool: pg.Pool): ChangeStore {
   return {
     change(userId, today, now, id, changes) {
       return inTransaction(pool, async (db) => {
-        // A resend of an action already done: nothing new, the same change.
+        // One action at a time for you, so a resend that arrives while the first is still saving waits and finds it.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        // A resend of a move already made: nothing new, the same change.
         const known = changes.actionId === undefined ? null : await knownAction(db, userId, changes.actionId);
         if (known !== null) {
-          const again = known.bubbleId === id.toLowerCase() ? await readBubble(db, userId, known.bubbleId) : null;
-          return again === null ? { status: "bad_request" } : { status: "changed", bubble: again, changeId: known.id };
+          if (known.kind !== "moved" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
+          const again = await readBubble(db, userId, known.bubbleId);
+          return again === null || again.deletedAt !== null ? { status: "not_found" } : { status: "changed", bubble: again, changeId: known.id };
         }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
@@ -94,7 +97,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         }
         // Taking someone off, you alone included: "Just you" swapped for Sam is a swap too.
         const after = changes.friendIds === undefined ? null : onIt(changes.friendIds);
-        const removesFriend = after !== null && bubble.rows.some((r) => !after.includes(r.friend?.id ?? ""));
+        const removed = after === null ? [] : bubble.rows.filter((r) => !after.includes(r.friend?.id ?? ""));
+        const removesFriend = removed.length > 0;
+        // Only someone whose part is still open can be taken off: a part kept or called off stays, stars and all.
+        if (removed.some((r) => r.state !== "open")) return { status: "not_open" };
         if (lockedOnItsDay(bubble.day, today, { ...(changes.day ? { day: changes.day } : {}), removesFriend })) {
           return { status: "locked_on_its_day" };
         }
@@ -147,14 +153,18 @@ export const valuesOf = (b: YourBubble): Record<string, unknown> => ({
 });
 
 // The change an action of yours made, if it was already done (bubble_changes.action_id is unique per account).
-export async function knownAction(db: Db, userId: string, actionId: string): Promise<{ id: string; bubbleId: string } | null> {
+export async function knownAction(
+  db: Db,
+  userId: string,
+  actionId: string,
+): Promise<{ id: string; bubbleId: string; kind: string } | null> {
   if (!isBubbleId(actionId)) return null;
-  const found = await db.query<{ id: string; bubble_id: string }>(
-    "select id, bubble_id from bubble_changes where user_id = $1 and action_id = $2",
+  const found = await db.query<{ id: string; bubble_id: string; kind: string }>(
+    "select id, bubble_id, kind from bubble_changes where user_id = $1 and action_id = $2",
     [userId, actionId],
   );
   const row = found.rows[0];
-  return row === undefined ? null : { id: row.id, bubbleId: row.bubble_id };
+  return row === undefined ? null : { id: row.id, bubbleId: row.bubble_id, kind: row.kind };
 }
 
 // The id of a row just inserted with `returning id`.
