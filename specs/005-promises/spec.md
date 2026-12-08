@@ -125,7 +125,7 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   a promise to yourself 10; the bonus always whole). They show on the bubble and in the done pill only, never while
   choosing (counts as, "We caught up", sheets, menus; F7). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
-  spaces) on the same day pay once (Undo on the paid one moves its award to the next one kept). Until F7 there are no limits and no star records: the total is the sum of your rows'
+  spaces) on the same day pay once (Undo on the paid one gives the next one kept its own award, bonus only if it earned one). Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
   the 30-day job) adds their stars to first, so deleting never takes back stars. F7 turns it into one star record.
 - **Catch-ups**: keeping a promise sets each friend's `friends.last_caught_up_on` in the same transaction; Undo
