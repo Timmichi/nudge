@@ -2417,6 +2417,98 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deletePromise",
+        "summary": "Delete a promise: it waits 30 days in Recently deleted",
+        "description": "Only an open promise, only before its day (409 on_its_day: on its day it's \"I can't make it\" or call it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "on_its_day"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/bubbles/{id}/promise": {
@@ -3641,6 +3733,398 @@
                       "type": "string",
                       "enum": [
                         "too_late"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bubbles/{id}/restore": {
+      "post": {
+        "operationId": "restorePromise",
+        "summary": "Bring a promise back from Recently deleted",
+        "description": "One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bubble"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recently-deleted": {
+      "get": {
+        "operationId": "getRecentlyDeleted",
+        "summary": "Settings → Recently deleted: what can still be restored",
+        "description": "Your deleted promises, newest first, each with when it was deleted and the day it's wiped.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "promises": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "nudge",
+                              "promise",
+                              "caught_up"
+                            ]
+                          },
+                          "nudgeType": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "rhythm",
+                              "just_in_time",
+                              "birthday"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "details": {
+                            "type": "string"
+                          },
+                          "countsAs": {
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "call",
+                              "think_of_them",
+                              "play",
+                              "give",
+                              "help",
+                              "meet_up"
+                            ]
+                          },
+                          "stars": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "day": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "time": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "done",
+                              "cancelled",
+                              "skipped",
+                              "missed",
+                              "friend_cancelled",
+                              "expired"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "place": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "firstDay": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "keptYourWord": {
+                            "type": "boolean"
+                          },
+                          "bonusStars": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "makesUpForBubbleId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "friends": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "shortName": {
+                                  "type": "string"
+                                },
+                                "contactId": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "open",
+                                    "done",
+                                    "cancelled",
+                                    "skipped",
+                                    "missed",
+                                    "friend_cancelled",
+                                    "expired"
+                                  ]
+                                },
+                                "doneOn": {
+                                  "nullable": true,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "shortName",
+                                "state",
+                                "doneOn"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "deletedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "wipedOn": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "nudgeType",
+                          "text",
+                          "details",
+                          "countsAs",
+                          "stars",
+                          "day",
+                          "time",
+                          "state",
+                          "label",
+                          "line",
+                          "place",
+                          "firstDay",
+                          "keptYourWord",
+                          "bonusStars",
+                          "makesUpForBubbleId",
+                          "friends",
+                          "deletedAt",
+                          "wipedOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "promises"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recently-deleted/bubbles/{id}": {
+      "delete": {
+        "operationId": "deletePromiseNow",
+        "summary": "Delete now: a promise in Recently deleted, gone for good",
+        "description": "404 when it isn't yours or isn't in Recently deleted.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
                       ]
                     }
                   },

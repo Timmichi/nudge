@@ -5995,6 +5995,361 @@ internal enum Operations {
             }
         }
     }
+    /// Delete a promise: it waits 30 days in Recently deleted
+    ///
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    ///
+    /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
+    internal enum deletePromise {
+        internal static let id: Swift.String = "deletePromise"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.deletePromise.Input.Path
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deletePromise.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deletePromise.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.deletePromise.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.deletePromise.Input.Path,
+                headers: Operations.deletePromise.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deletePromise.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.deletePromise.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/401/content/json/error`.
+                        internal var error: Operations.deletePromise.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deletePromise.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deletePromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/401/content/application\/json`.
+                    case json(Operations.deletePromise.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deletePromise.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deletePromise.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deletePromise.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deletePromise.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.deletePromise.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/404/content/json/error`.
+                        internal var error: Operations.deletePromise.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deletePromise.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deletePromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/404/content/application\/json`.
+                    case json(Operations.deletePromise.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deletePromise.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deletePromise.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deletePromise.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deletePromise.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.deletePromise.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_open = "not_open"
+                            case on_its_day = "on_its_day"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/409/content/json/error`.
+                        internal var error: Operations.deletePromise.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deletePromise.Output.Conflict.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deletePromise.Output.Conflict.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/409/content/application\/json`.
+                    case json(Operations.deletePromise.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deletePromise.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deletePromise.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deletePromise.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.deletePromise.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.deletePromise.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Promise a nudge: it becomes the promise, with a day
     ///
     /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
@@ -9838,6 +10193,1220 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Bring a promise back from Recently deleted
+    ///
+    /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/restore/post(restorePromise)`.
+    internal enum restorePromise {
+        internal static let id: Swift.String = "restorePromise"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.restorePromise.Input.Path
+            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.restorePromise.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.restorePromise.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.restorePromise.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.restorePromise.Input.Path,
+                headers: Operations.restorePromise.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.Bubble)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.Bubble {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.restorePromise.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.restorePromise.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/restore/post(restorePromise)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.restorePromise.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.restorePromise.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/401/content/json/error`.
+                        internal var error: Operations.restorePromise.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.restorePromise.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.restorePromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/401/content/application\/json`.
+                    case json(Operations.restorePromise.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.restorePromise.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.restorePromise.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.restorePromise.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/restore/post(restorePromise)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.restorePromise.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.restorePromise.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/404/content/json/error`.
+                        internal var error: Operations.restorePromise.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.restorePromise.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.restorePromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/404/content/application\/json`.
+                    case json(Operations.restorePromise.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.restorePromise.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.restorePromise.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.restorePromise.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/bubbles/{id}/restore/post(restorePromise)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.restorePromise.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.restorePromise.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Settings → Recently deleted: what can still be restored
+    ///
+    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    ///
+    /// - Remark: HTTP `GET /v1/recently-deleted`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
+    internal enum getRecentlyDeleted {
+        internal static let id: Swift.String = "getRecentlyDeleted"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getRecentlyDeleted.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getRecentlyDeleted.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getRecentlyDeleted.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.getRecentlyDeleted.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload`.
+                        internal struct promisesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/kind`.
+                            internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case nudge = "nudge"
+                                case promise = "promise"
+                                case caught_up = "caught_up"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/kind`.
+                            internal var kind: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.kindPayload
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/nudgeType`.
+                            internal enum nudgeTypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case rhythm = "rhythm"
+                                case just_in_time = "just_in_time"
+                                case birthday = "birthday"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/nudgeType`.
+                            internal var nudgeType: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.nudgeTypePayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/details`.
+                            internal var details: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/countsAs`.
+                            internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case text = "text"
+                                case call = "call"
+                                case think_of_them = "think_of_them"
+                                case play = "play"
+                                case give = "give"
+                                case help = "help"
+                                case meet_up = "meet_up"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/countsAs`.
+                            internal var countsAs: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.countsAsPayload
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/stars`.
+                            internal var stars: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/day`.
+                            internal var day: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/time`.
+                            internal var time: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/state`.
+                            internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case open = "open"
+                                case done = "done"
+                                case cancelled = "cancelled"
+                                case skipped = "skipped"
+                                case missed = "missed"
+                                case friend_cancelled = "friend_cancelled"
+                                case expired = "expired"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/state`.
+                            internal var state: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.statePayload
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/label`.
+                            internal var label: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/line`.
+                            internal var line: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/place`.
+                            internal var place: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/firstDay`.
+                            internal var firstDay: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/keptYourWord`.
+                            internal var keptYourWord: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/bonusStars`.
+                            internal var bonusStars: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/makesUpForBubbleId`.
+                            internal var makesUpForBubbleId: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload`.
+                            internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload/id`.
+                                internal var id: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload/shortName`.
+                                internal var shortName: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload/contactId`.
+                                internal var contactId: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload/state`.
+                                internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case open = "open"
+                                    case done = "done"
+                                    case cancelled = "cancelled"
+                                    case skipped = "skipped"
+                                    case missed = "missed"
+                                    case friend_cancelled = "friend_cancelled"
+                                    case expired = "expired"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload/state`.
+                                internal var state: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload.statePayload
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friendsPayload/doneOn`.
+                                internal var doneOn: Swift.String?
+                                /// Creates a new `friendsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - shortName:
+                                ///   - contactId:
+                                ///   - state:
+                                ///   - doneOn:
+                                internal init(
+                                    id: Swift.String,
+                                    shortName: Swift.String,
+                                    contactId: Swift.String? = nil,
+                                    state: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload.statePayload,
+                                    doneOn: Swift.String? = nil
+                                ) {
+                                    self.id = id
+                                    self.shortName = shortName
+                                    self.contactId = contactId
+                                    self.state = state
+                                    self.doneOn = doneOn
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case shortName
+                                    case contactId
+                                    case state
+                                    case doneOn
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.id = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .id
+                                    )
+                                    self.shortName = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .shortName
+                                    )
+                                    self.contactId = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .contactId
+                                    )
+                                    self.state = try container.decode(
+                                        Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload.statePayload.self,
+                                        forKey: .state
+                                    )
+                                    self.doneOn = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .doneOn
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "id",
+                                        "shortName",
+                                        "contactId",
+                                        "state",
+                                        "doneOn"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friends`.
+                            internal typealias friendsPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friends`.
+                            internal var friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/deletedAt`.
+                            internal var deletedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/wipedOn`.
+                            internal var wipedOn: Swift.String
+                            /// Creates a new `promisesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - kind:
+                            ///   - nudgeType:
+                            ///   - text:
+                            ///   - details:
+                            ///   - countsAs:
+                            ///   - stars:
+                            ///   - day:
+                            ///   - time:
+                            ///   - state:
+                            ///   - label:
+                            ///   - line:
+                            ///   - place:
+                            ///   - firstDay:
+                            ///   - keptYourWord:
+                            ///   - bonusStars:
+                            ///   - makesUpForBubbleId:
+                            ///   - friends:
+                            ///   - deletedAt:
+                            ///   - wipedOn:
+                            internal init(
+                                id: Swift.String,
+                                kind: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.kindPayload,
+                                nudgeType: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.nudgeTypePayload? = nil,
+                                text: Swift.String,
+                                details: Swift.String,
+                                countsAs: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.countsAsPayload,
+                                stars: Swift.Int,
+                                day: Swift.String? = nil,
+                                time: Swift.String? = nil,
+                                state: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.statePayload,
+                                label: Swift.String,
+                                line: Swift.String? = nil,
+                                place: Swift.String? = nil,
+                                firstDay: Swift.String? = nil,
+                                keptYourWord: Swift.Bool,
+                                bonusStars: Swift.Int,
+                                makesUpForBubbleId: Swift.String? = nil,
+                                friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload,
+                                deletedAt: Foundation.Date,
+                                wipedOn: Swift.String
+                            ) {
+                                self.id = id
+                                self.kind = kind
+                                self.nudgeType = nudgeType
+                                self.text = text
+                                self.details = details
+                                self.countsAs = countsAs
+                                self.stars = stars
+                                self.day = day
+                                self.time = time
+                                self.state = state
+                                self.label = label
+                                self.line = line
+                                self.place = place
+                                self.firstDay = firstDay
+                                self.keptYourWord = keptYourWord
+                                self.bonusStars = bonusStars
+                                self.makesUpForBubbleId = makesUpForBubbleId
+                                self.friends = friends
+                                self.deletedAt = deletedAt
+                                self.wipedOn = wipedOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case kind
+                                case nudgeType
+                                case text
+                                case details
+                                case countsAs
+                                case stars
+                                case day
+                                case time
+                                case state
+                                case label
+                                case line
+                                case place
+                                case firstDay
+                                case keptYourWord
+                                case bonusStars
+                                case makesUpForBubbleId
+                                case friends
+                                case deletedAt
+                                case wipedOn
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.id = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .id
+                                )
+                                self.kind = try container.decode(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.kindPayload.self,
+                                    forKey: .kind
+                                )
+                                self.nudgeType = try container.decodeIfPresent(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.nudgeTypePayload.self,
+                                    forKey: .nudgeType
+                                )
+                                self.text = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .text
+                                )
+                                self.details = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .details
+                                )
+                                self.countsAs = try container.decode(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.countsAsPayload.self,
+                                    forKey: .countsAs
+                                )
+                                self.stars = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .stars
+                                )
+                                self.day = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .day
+                                )
+                                self.time = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .time
+                                )
+                                self.state = try container.decode(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.statePayload.self,
+                                    forKey: .state
+                                )
+                                self.label = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .label
+                                )
+                                self.line = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .line
+                                )
+                                self.place = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .place
+                                )
+                                self.firstDay = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .firstDay
+                                )
+                                self.keptYourWord = try container.decode(
+                                    Swift.Bool.self,
+                                    forKey: .keptYourWord
+                                )
+                                self.bonusStars = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .bonusStars
+                                )
+                                self.makesUpForBubbleId = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .makesUpForBubbleId
+                                )
+                                self.friends = try container.decode(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload.self,
+                                    forKey: .friends
+                                )
+                                self.deletedAt = try container.decode(
+                                    Foundation.Date.self,
+                                    forKey: .deletedAt
+                                )
+                                self.wipedOn = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .wipedOn
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "id",
+                                    "kind",
+                                    "nudgeType",
+                                    "text",
+                                    "details",
+                                    "countsAs",
+                                    "stars",
+                                    "day",
+                                    "time",
+                                    "state",
+                                    "label",
+                                    "line",
+                                    "place",
+                                    "firstDay",
+                                    "keptYourWord",
+                                    "bonusStars",
+                                    "makesUpForBubbleId",
+                                    "friends",
+                                    "deletedAt",
+                                    "wipedOn"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promises`.
+                        internal typealias promisesPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promises`.
+                        internal var promises: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - promises:
+                        internal init(promises: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload) {
+                            self.promises = promises
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case promises
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.promises = try container.decode(
+                                Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload.self,
+                                forKey: .promises
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "promises"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/application\/json`.
+                    case json(Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getRecentlyDeleted.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getRecentlyDeleted.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getRecentlyDeleted.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getRecentlyDeleted.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/401/content/application\/json`.
+                    case json(Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getRecentlyDeleted.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getRecentlyDeleted.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getRecentlyDeleted.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getRecentlyDeleted.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getRecentlyDeleted.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getRecentlyDeleted.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getRecentlyDeleted.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/404/content/application\/json`.
+                    case json(Operations.getRecentlyDeleted.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getRecentlyDeleted.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getRecentlyDeleted.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getRecentlyDeleted.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getRecentlyDeleted.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getRecentlyDeleted.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Delete now: a promise in Recently deleted, gone for good
+    ///
+    /// 404 when it isn't yours or isn't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)`.
+    internal enum deletePromiseNow {
+        internal static let id: Swift.String = "deletePromiseNow"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.deletePromiseNow.Input.Path
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deletePromiseNow.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deletePromiseNow.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.deletePromiseNow.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.deletePromiseNow.Input.Path,
+                headers: Operations.deletePromiseNow.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deletePromiseNow.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.deletePromiseNow.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/401/content/json/error`.
+                        internal var error: Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/401/content/application\/json`.
+                    case json(Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deletePromiseNow.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deletePromiseNow.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deletePromiseNow.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.deletePromiseNow.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/404/content/json/error`.
+                        internal var error: Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/404/content/application\/json`.
+                    case json(Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deletePromiseNow.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deletePromiseNow.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deletePromiseNow.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.deletePromiseNow.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }

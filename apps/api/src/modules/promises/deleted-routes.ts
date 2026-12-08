@@ -1,0 +1,118 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import { todayIn } from "../friends/standing.js";
+import type { UserStore } from "../me/users.js";
+import type { BubbleStore } from "../today/bubbles.js";
+import { wipedOn } from "./deleted.js";
+import { NotFound } from "./routes.js";
+import { BubbleShape, present } from "./shape.js";
+
+const BubbleId = z.object({ id: z.string() });
+const CantDelete = z.object({ error: z.enum(["not_open", "on_its_day"]) });
+// A promise in Recently deleted: when it was deleted, and the day it's wiped for good (your local date).
+const DeletedPromise = BubbleShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
+const RecentlyDeleted = z.object({ promises: z.array(DeletedPromise) });
+
+// Deleting and Recently deleted (specs/005-promises, "Deleting"; decisions 4 and 20). Needs your account; anyone
+// else's bubble is 404. Deleting never takes back stars, pips or streak days.
+export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.delete(
+      "/v1/bubbles/:id",
+      {
+        schema: {
+          operationId: "deletePromise",
+          summary: "Delete a promise: it waits 30 days in Recently deleted",
+          description:
+            "Only an open promise, only before its day (409 on_its_day: on its day it's \"I can't make it\" or call " +
+            "it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already " +
+            "deleted: 204.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound, 409: CantDelete },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const result = await bubbles.remove(request.userId, todayIn(account.timeZone, moment).date, moment, request.params.id);
+        if (result.status === "deleted") return reply.code(204).send(null);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        return reply.code(409).send({ error: result.status });
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/restore",
+      {
+        schema: {
+          operationId: "restorePromise",
+          summary: "Bring a promise back from Recently deleted",
+          description:
+            "One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not " +
+            "deleted: answered as it is.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          response: { 200: BubbleShape, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const now = todayIn(account.timeZone, clock());
+        const bubble = await bubbles.restore(request.userId, now.date, request.params.id);
+        if (bubble === null) return reply.code(404).send({ error: "not_found" });
+        return present(bubble, now);
+      },
+    );
+
+    routes.get(
+      "/v1/recently-deleted",
+      {
+        schema: {
+          operationId: "getRecentlyDeleted",
+          summary: "Settings → Recently deleted: what can still be restored",
+          description: "Your deleted promises, newest first, each with when it was deleted and the day it's wiped.",
+          security: [{ bearerAuth: [] }],
+          response: { 200: RecentlyDeleted, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const now = todayIn(account.timeZone, clock());
+        const deleted = await bubbles.recentlyDeleted(request.userId, account.timeZone);
+        return {
+          promises: deleted.map(({ bubble, deletedAt, deletedOn }) => ({
+            ...present(bubble, now),
+            deletedAt: deletedAt.toISOString(),
+            wipedOn: wipedOn(deletedOn),
+          })),
+        };
+      },
+    );
+
+    routes.delete(
+      "/v1/recently-deleted/bubbles/:id",
+      {
+        schema: {
+          operationId: "deletePromiseNow",
+          summary: "Delete now: a promise in Recently deleted, gone for good",
+          description: "404 when it isn't yours or isn't in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        if (!(await bubbles.deleteNow(request.userId, request.params.id))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+  };
+}

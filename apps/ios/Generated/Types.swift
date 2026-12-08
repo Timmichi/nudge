@@ -102,6 +102,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
     func changePromise(_ input: Operations.changePromise.Input) async throws -> Operations.changePromise.Output
+    /// Delete a promise: it waits 30 days in Recently deleted
+    ///
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    ///
+    /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
+    func deletePromise(_ input: Operations.deletePromise.Input) async throws -> Operations.deletePromise.Output
     /// Promise a nudge: it becomes the promise, with a day
     ///
     /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
@@ -151,6 +158,27 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
     func undoChange(_ input: Operations.undoChange.Input) async throws -> Operations.undoChange.Output
+    /// Bring a promise back from Recently deleted
+    ///
+    /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/restore/post(restorePromise)`.
+    func restorePromise(_ input: Operations.restorePromise.Input) async throws -> Operations.restorePromise.Output
+    /// Settings → Recently deleted: what can still be restored
+    ///
+    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    ///
+    /// - Remark: HTTP `GET /v1/recently-deleted`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
+    func getRecentlyDeleted(_ input: Operations.getRecentlyDeleted.Input) async throws -> Operations.getRecentlyDeleted.Output
+    /// Delete now: a promise in Recently deleted, gone for good
+    ///
+    /// 404 when it isn't yours or isn't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)`.
+    func deletePromiseNow(_ input: Operations.deletePromiseNow.Input) async throws -> Operations.deletePromiseNow.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
@@ -357,6 +385,21 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Delete a promise: it waits 30 days in Recently deleted
+    ///
+    /// Only an open promise, only before its day (409 on_its_day: on its day it's "I can't make it" or call it off; 409 not_open). Hidden everywhere until restored, deleted now, or wiped 30 days on. Already deleted: 204.
+    ///
+    /// - Remark: HTTP `DELETE /v1/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/delete(deletePromise)`.
+    internal func deletePromise(
+        path: Operations.deletePromise.Input.Path,
+        headers: Operations.deletePromise.Input.Headers = .init()
+    ) async throws -> Operations.deletePromise.Output {
+        try await deletePromise(Operations.deletePromise.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Promise a nudge: it becomes the promise, with a day
     ///
     /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
@@ -474,6 +517,45 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Bring a promise back from Recently deleted
+    ///
+    /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/restore/post(restorePromise)`.
+    internal func restorePromise(
+        path: Operations.restorePromise.Input.Path,
+        headers: Operations.restorePromise.Input.Headers = .init()
+    ) async throws -> Operations.restorePromise.Output {
+        try await restorePromise(Operations.restorePromise.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Settings → Recently deleted: what can still be restored
+    ///
+    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    ///
+    /// - Remark: HTTP `GET /v1/recently-deleted`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
+    internal func getRecentlyDeleted(headers: Operations.getRecentlyDeleted.Input.Headers = .init()) async throws -> Operations.getRecentlyDeleted.Output {
+        try await getRecentlyDeleted(Operations.getRecentlyDeleted.Input(headers: headers))
+    }
+    /// Delete now: a promise in Recently deleted, gone for good
+    ///
+    /// 404 when it isn't yours or isn't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/bubbles/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)`.
+    internal func deletePromiseNow(
+        path: Operations.deletePromiseNow.Input.Path,
+        headers: Operations.deletePromiseNow.Input.Headers = .init()
+    ) async throws -> Operations.deletePromiseNow.Output {
+        try await deletePromiseNow(Operations.deletePromiseNow.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Staging only: replace your sample bubbles with fresh ones
