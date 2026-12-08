@@ -72,6 +72,17 @@ describe("POST /v1/bubbles/:id/call-off", () => {
   });
 });
 
+describe("POST /v1/bubbles/:id/call-off with friendIds", () => {
+  // Spec: "Done and call-off change all your open rows, or only friendIds when sent". Break: friendIds ignored (both
+  // called off), or a friend not on it answered 409 instead of 404.
+  it("calls off only the friends named", async () => {
+    expect((await callOff(a, basketball, { friendIds: [await friend(a, "Leo")] })).statusCode).toBe(404);
+    expect((await callOff(a, basketball, { friendIds: [priya] })).json()).toMatchObject({
+      bubble: { state: "open", friends: [{ id: sam, state: "open" }, { id: priya, state: "cancelled" }] },
+    });
+  });
+});
+
 describe("POST /v1/bubbles/:id/friend-cancelled", () => {
   // Break: Sam cancelling taking Priya's part too, working before its day, or counting against you.
   it("takes only Sam's part, only on its day", async () => {
@@ -101,13 +112,8 @@ describe("POST /v1/bubbles/:id/friend-cancelled", () => {
     expect((await cancelledBy(a, coffee, sam)).json()).toMatchObject({ friends: [{ state: "friend_cancelled" }] });
   });
 
-  // Spec: "Done and call-off change all your open rows, or only friendIds when sent".
-  it("calls off only the friends named", async () => {
-    expect((await callOff(a, basketball, { friendIds: [priya] })).json()).toMatchObject({
-      bubble: { state: "open", friends: [{ id: sam, state: "open" }, { id: priya, state: "cancelled" }] },
-    });
-  });
 
+  // Break: "… cancelled" offered on a promise to yourself, which has no friend (spec F4).
   it("has no friend to cancel on a promise to yourself", async () => {
     accounts.clock.now = la("2026-12-12T09:00:00");
     const run = (await make(a, { text: "Run", countsAs: "play", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;

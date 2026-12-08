@@ -99,6 +99,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           request.userId, now.date, moment, request.params.id, actionId, countsAsBroken === true, friendIds,
         );
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
         return { bubble: present(result.bubble, now), changeId: result.changeId };
       },
@@ -118,7 +119,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: SomeoneCancelled,
-          response: { 200: BubbleShape, 401: Unauthorized, 404: NotFound, 409: NotThem },
+          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotThem },
         },
       },
       async (request, reply) => {
@@ -145,7 +146,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: UndoIt,
-          response: { 200: BubbleShape, 401: Unauthorized, 404: NotFound, 409: TooLate },
+          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: TooLate },
         },
       },
       async (request, reply) => {

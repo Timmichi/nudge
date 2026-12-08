@@ -7,7 +7,7 @@ import { inTransaction, reread } from "./store.js";
 export type CalledOff =
   | { status: "called_off"; bubble: YourBubble; changeId: string }
   | { status: "not_found" }
-  | { status: "not_open" | "would_break" | "in_check_in" };
+  | { status: "not_open" | "would_break" | "in_check_in" | "bad_request" };
 
 export type FriendCancelled =
   | { status: "cancelled"; bubble: YourBubble }
@@ -37,16 +37,20 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
   return {
     callOff(userId, today, now, id, actionId, countsAsBroken, friendIds) {
       return inTransaction(pool, async (db) => {
+        // One action at a time for you, so a resend that arrives while the first is still saving waits and finds it.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // A resend of a call-off already made: nothing new, the same change.
         const known = await knownAction(db, userId, actionId);
         if (known !== null) {
-          if (known.bubbleId !== id.toLowerCase()) return { status: "not_open" };
+          if (known.kind !== "cancelled" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
           return { status: "called_off", bubble: await reread(db, userId, known.bubbleId), changeId: known.id };
         }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         if (bubble.kind !== "promise" || bubble.day === null) return { status: "not_open" };
         const named = friendIds?.map((f) => f.toLowerCase());
+        // A friend named who isn't on it (or isn't yours) is 404, as for keeping it.
+        if (named?.some((f) => !bubble.rows.some((r) => r.friend?.id === f))) return { status: "not_found" };
         const rows = bubble.rows.filter((r) => r.state === "open" && (named === undefined || named.includes(r.friend?.id ?? "")));
         if (rows.length === 0 || (named !== undefined && rows.length !== named.length)) return { status: "not_open" };
         // An open promise from an earlier day waits for the check-in (F7), where Did it another day and the rest are.
