@@ -56,7 +56,8 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
           description:
             "friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend " +
             "is promised today. Sending the same id again answers the promise already made (200), so a resend after " +
-            "a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours; 409 " +
+            "a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours, or for " +
+            "a resend of a promise since deleted; 409 " +
             "id_taken when the id is someone else's.",
           security: [{ bearerAuth: [] }],
           body: MakePromise,
@@ -80,7 +81,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         }
         if (result.made === "past_day") return reply.code(400).send({ error: "past_day" });
         if (result.made === "id_taken") return reply.code(409).send({ error: "id_taken" });
-        // A resend of a promise since deleted: it's in Recently deleted, hidden everywhere.
+        // A friend who isn't yours, or a resend of a promise since deleted (in Recently deleted, hidden everywhere).
         return reply.code(404).send({ error: "not_found" });
       },
     );

@@ -25,6 +25,8 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         if (broken === null) return { status: "not_found" };
         // A resend: this promise's make-up with that id.
         const resent = await readBubble(db, userId, made.id);
+        // A make-up deleted since is in Recently deleted, hidden everywhere (deleting it also cleared its link).
+        if (resent?.deletedAt) return { status: "not_found" };
         if (resent !== null) return resent.makesUpForBubbleId === broken.id ? { status: "again", bubble: resent } : { status: "id_taken" };
         const madeUp = await madeUpParts(db, userId, broken.id);
         // The parts that didn't happen and aren't made up yet: broken, cancelled by them (and not gone to anyway), or

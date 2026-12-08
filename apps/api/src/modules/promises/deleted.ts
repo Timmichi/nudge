@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { deleteRefusal, restoredState } from "../../rules/promises.js";
 import { addDays } from "../../rules/today.js";
+import { todayIn } from "../friends/standing.js";
 import { lockWithFriends, lockYours } from "./change.js";
 import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
@@ -70,11 +71,10 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
     },
     async recentlyDeleted(userId, timeZone) {
       const bubbles = await readBubbles(pool, userId, "b.deleted_at is not null");
-      const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
       return bubbles
         .flatMap((bubble) => (bubble.deletedAt === null ? [] : [{ bubble, deletedAt: bubble.deletedAt }]))
         .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime())
-        .map(({ bubble, deletedAt }) => ({ bubble, deletedAt, deletedOn: day.format(deletedAt) }));
+        .map(({ bubble, deletedAt }) => ({ bubble, deletedAt, deletedOn: todayIn(timeZone, deletedAt).date }));
     },
     deleteNow(userId, id) {
       return inTransaction(pool, async (db) => {
