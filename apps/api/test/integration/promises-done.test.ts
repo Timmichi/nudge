@@ -132,6 +132,8 @@ describe("POST /v1/bubbles/:id/done", () => {
     const b = await signedUp("Europe/Paris");
     expect((await done(b, basketball)).statusCode).toBe(404);
     expect((await done(b, "not-an-id")).statusCode).toBe(404);
+    // Naming someone not on it, or B's own friend, is 404 too.
+    expect((await done(a, basketball, randomUUID(), [await friend(b, "Leo")])).statusCode).toBe(404);
     expect(await caughtUp(a, sam)).toBeNull();
   });
 });

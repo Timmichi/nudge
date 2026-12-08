@@ -65,6 +65,8 @@ export function doneStore(pool: pg.Pool): DoneStore {
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         const named = friendIds?.map((f) => f.toLowerCase());
+        // A friend named who isn't on it (or isn't yours) is 404, like any id that isn't yours.
+        if (named?.some((f) => !bubble.rows.some((r) => r.friend?.id === f))) return { status: "not_found" };
         // The rows to keep: your open ones, or only those named, open or cancelled by that friend ("I went anyway").
         const rows = bubble.rows.filter((r) =>
           named === undefined
