@@ -94,8 +94,10 @@ queue.jobs = await startJobs(
   },
   async () => {
     try {
-      const wiped = await wipeRecentlyDeleted(pool, new Date());
+      const { wiped, skipped } = await wipeRecentlyDeleted(pool, new Date());
       app.log.info({ wiped }, "wiped promises 30 days in Recently deleted");
+      // Someone's time zone that Postgres doesn't know: their Recently deleted is never wiped until it's fixed.
+      if (skipped > 0) reportProblem("Recently deleted not wiped: unknown time zones", `${String(skipped)} promises skipped`);
     } catch (error) {
       // pg-boss keeps a failed job's error to itself: say so here, then let it retry.
       app.log.error({ err: error }, "wiping Recently deleted failed");

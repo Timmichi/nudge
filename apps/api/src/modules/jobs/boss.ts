@@ -10,7 +10,8 @@ export interface Jobs {
 export const WIPE_JOB = "wipe-recently-deleted";
 
 // pg-boss runs in the same Postgres as the app (spec section 5), keeping its tables in its own "pgboss" schema. Its
-// one job so far is the nightly wipe (`wipe`); daily nudge generation and reminders add theirs later.
+// one job so far is the hourly wipe (`wipe`); a run that fails is tried again by the next hour's. Daily nudge
+// generation and reminders add theirs later.
 export async function startJobs(
   connectionString: string,
   onError: (error: Error) => void,
@@ -30,8 +31,9 @@ export async function startJobs(
       await wipe();
     });
   } catch (error) {
-    // A queue that half started isn't left polling the database.
-    await boss.stop();
+    // A queue that half started isn't left polling the database; if stopping fails too, that's reported and the
+    // first error is the one thrown.
+    await boss.stop().catch(onError);
     throw error;
   }
   running = true;

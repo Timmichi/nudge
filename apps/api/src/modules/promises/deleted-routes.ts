@@ -87,7 +87,7 @@ export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () 
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayIn(account.timeZone, clock());
-        const deleted = await bubbles.recentlyDeleted(request.userId, account.timeZone);
+        const deleted = await bubbles.recentlyDeleted(request.userId, account.timeZone, now.date);
         return {
           promises: deleted.map(({ bubble, deletedAt, deletedOn }) => ({
             ...present(bubble, now),
