@@ -256,7 +256,10 @@ describe("GET /v1/today", () => {
     // Sam cancelled Dinner; Priya's still coming, so Dinner shows Priya, and Sam isn't counted for it in the strip.
     const dinner = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", at: 3 });
     await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1", [dinner]);
-    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [dinner, a.id, priya]);
+    await pool.query(
+      "insert into bubble_members (bubble_id, user_id, friend_id, created_at) values ($1, $2, $3, now() + interval '1 second')",
+      [dinner, a.id, priya],
+    );
 
     const day = (await today(a.authorization)).days[0];
     const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
