@@ -2572,7 +2572,6 @@
                     "error": {
                       "type": "string",
                       "enum": [
-                        "locked_on_its_day",
                         "not_open"
                       ]
                     }

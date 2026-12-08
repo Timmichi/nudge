@@ -6407,7 +6407,6 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/409/content/json/error`.
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case locked_on_its_day = "locked_on_its_day"
                             case not_open = "not_open"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/409/content/json/error`.

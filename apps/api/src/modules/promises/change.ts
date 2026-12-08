@@ -165,7 +165,11 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           ...(changes.details === undefined ? {} : { details: changes.details }),
           ...(changes.time === undefined ? {} : { time: changes.time }),
         });
-        await db.query("update bubble_members set promised_on = $3 where bubble_id = $1 and user_id = $2", [bubble.id, userId, today]);
+        await db.query("update bubble_members set promised_on = $3 where bubble_id = $1 and user_id = $2 and state = 'open'", [
+          bubble.id,
+          userId,
+          today,
+        ]);
         return { status: "promised", bubble: await reread(db, userId, bubble.id) };
       });
     },

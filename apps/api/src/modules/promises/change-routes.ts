@@ -36,6 +36,7 @@ const PromiseIt = z.object({
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
 const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open"]) });
+const NotOpen = z.object({ error: z.literal("not_open") });
 
 // Changing a promise and promising a nudge (specs/005-promises, "Editing"). Needs your account; anyone else's bubble
 // is 404.
@@ -101,7 +102,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: PromiseIt,
-          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: Conflict },
+          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotOpen },
         },
       },
       async (request, reply) => {

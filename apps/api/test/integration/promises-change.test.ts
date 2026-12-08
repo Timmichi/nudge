@@ -117,6 +117,21 @@ describe("POST /v1/bubbles/:id/promise", () => {
     const promised = await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-11", time: "19:00" });
     expect(promised.json()).toMatchObject({ id, kind: "promise", nudgeType: "rhythm", day: "2026-12-11", firstDay: "2026-12-11", keptYourWord: true });
     expect((await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-14" })).json()).toEqual(promised.json());
+    // Spec F1, two accounts: B can't promise A's nudge. Break: finding the nudge by id alone.
+    const b = await signedUp("Europe/Paris");
+    expect((await call(b, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-14" })).statusCode).toBe(404);
+  });
+
+  // Break: promising a nudge already answered, or a place on a kind that can't have one.
+  it("refuses an answered nudge, and a place on a Call", async () => {
+    const nudge = await pool.query<{ id: string }>(
+      "insert into bubbles (kind, nudge_type, text, counts_as) values ('nudge', 'rhythm', 'Call Sam', 'call') returning id",
+    );
+    const id = nudge.rows[0]?.id ?? "";
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);
+    expect((await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-11", place: "Home" })).statusCode).toBe(400);
+    await pool.query("update bubble_members set state = 'skipped' where bubble_id = $1", [id]);
+    expect((await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-11" })).json()).toEqual({ error: "not_open" });
   });
 });
 
