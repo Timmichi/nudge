@@ -245,7 +245,6 @@ describe("GET /v1/today", () => {
     const sam = await friend(a.authorization, "Sam");
     const priya = await friend(a.authorization, "Priya", undefined, "priya-contact");
     const basketball = await bubble(a.id, sam, { kind: "promise", text: "Basketball", countsAs: "meet_up", day: "2026-12-08", at: 1 });
-    // Priya was put on it later, so she comes after Sam.
     await pool.query(
       "insert into bubble_members (bubble_id, user_id, friend_id, created_at) values ($1, $2, $3, now() + interval '1 second')",
       [basketball, a.id, priya],
@@ -253,7 +252,7 @@ describe("GET /v1/today", () => {
     // "Sam cancelled", then "I went anyway": done today, though Sam's answer stays friend_cancelled.
     const run = await bubble(a.id, sam, { kind: "promise", text: "Go for a run", day: "2026-12-08", at: 2 });
     await pool.query("update bubble_members set state = 'friend_cancelled', done_on = '2026-12-08' where bubble_id = $1", [run]);
-    // Sam cancelled Dinner; Priya's still coming, so Dinner shows Priya, and Sam isn't counted for it in the strip.
+    // Sam cancelled Dinner; Priya's still coming (put on a second later, like Priya on Basketball).
     const dinner = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", at: 3 });
     await pool.query("update bubble_members set state = 'friend_cancelled' where bubble_id = $1", [dinner]);
     await pool.query(

@@ -48,8 +48,8 @@ const NotFound = z.object({ error: z.literal("not_found") });
 const dayName = (date: string): string =>
   new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
-// The friends a bubble on the board is still with: on an open one, those whose answer is open (not Sam, who cancelled);
-// on a done one, those it was done for.
+// Who a bubble on the board is still with: an open one, those still open (not Sam, who cancelled); a done one, those
+// it was done for.
 const friendsOn = (b: YourBubble): FriendOn[] =>
   b.rows.flatMap((r) => ((b.state === "open" ? r.state === "open" : r.doneOn !== null) && r.friend !== null ? [r.friend] : []));
 const firstFriend = (bubble: YourBubble): FriendOn | null => friendsOn(bubble)[0] ?? null;

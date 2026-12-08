@@ -4,15 +4,12 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { BoardBubble } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 
-// A pool or a client inside a transaction.
-export type Db = Pick<pg.Pool, "query">;
+export type Db = Pick<pg.Pool, "query">; // a pool, or a client inside a transaction
 
-// One of your friends on a bubble, as everything that names them needs it.
+// One of your friends on a bubble: "Sam" (or "Sam K." next to another Sam), and their iPhone contact for the photo.
 export interface FriendOn {
   id: string;
-  // "Sam", or "Sam K." next to another Sam.
   shortName: string;
-  // Their iPhone contact, for the photo (read on the phone, never uploaded).
   contactId: string | null;
   breakStartedOn: string | null;
   breakUntil: string | null;
@@ -27,8 +24,7 @@ export interface YourRow {
   promisedOn: string | null;
 }
 
-// A bubble as you see it: the bubble and your rows on it, in the order the friends were put on it (by name when put
-// on together).
+// A bubble as you see it, with your rows on it in the order the friends were put on (by name when put on together).
 export interface YourBubble extends BoardBubble {
   text: string;
   details: string;
