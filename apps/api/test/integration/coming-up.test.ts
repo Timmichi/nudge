@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -70,8 +71,8 @@ describe("GET /v1/coming-up", () => {
     };
     await id("Stays");
     expect((await call(a, "DELETE", `/v1/bubbles/${await id("Deleted")}`)).statusCode).toBe(204);
-    expect((await call(a, "POST", `/v1/bubbles/${await id("Kept early")}/done`)).statusCode).toBe(200);
-    expect((await call(a, "POST", `/v1/bubbles/${await id("Called off")}/call-off`, {})).statusCode).toBe(200);
+    expect((await call(a, "POST", `/v1/bubbles/${await id("Kept early")}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
+    expect((await call(a, "POST", `/v1/bubbles/${await id("Called off")}/call-off`, { actionId: randomUUID() })).statusCode).toBe(200);
     const nudge = await pool.query<{ id: string }>(
       "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'rhythm', 'A nudge', 'text', '2026-12-12') returning id",
     );
