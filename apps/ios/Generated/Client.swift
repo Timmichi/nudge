@@ -2448,7 +2448,7 @@ internal struct Client: APIProtocol {
     }
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed or cancelled by them, with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, already_made_up (another promise makes it up), id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.

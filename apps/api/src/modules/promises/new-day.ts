@@ -1,18 +1,19 @@
 import type pg from "pg";
 import { lockYours } from "./change.js";
-import { readBubble, type YourBubble } from "./read.js";
+import { readBubble, type Db, type YourBubble } from "./read.js";
 import { addRows, inTransaction, reread } from "./store.js";
 
 export type MadeUp =
   | { status: "new" | "again"; bubble: YourBubble }
   | { status: "not_found" }
   | { status: "past_day" }
-  | { status: "nothing_to_make_up" | "already_made_up" | "id_taken" };
+  | { status: "nothing_to_make_up" | "id_taken" };
 
 export interface NewDayStore {
-  // Pick a new day: a new promise (the app's id) that makes up for this broken or friend-cancelled one, for the
-  // friends whose part didn't happen, with the same words, details, kind and place. It counts as moved, so it earns
-  // no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move).
+  // Pick a new day: a new promise (the app's id) that makes up this one for the friends whose part didn't happen
+  // (missed, cancelled by them, or called off) and isn't made up yet, with the same words, details, kind and place.
+  // Each friend's part is made up once, so Sam's and later Priya's make-ups can both point at it. It counts as moved,
+  // so no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move).
   newDay(userId: string, today: string, now: Date, id: string, made: { id: string; day: string; time: string | null }): Promise<MadeUp>;
 }
 
@@ -22,14 +23,17 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
       return inTransaction(pool, async (db) => {
         const broken = await lockYours(db, userId, id);
         if (broken === null) return { status: "not_found" };
-        const already = await db.query<{ id: string }>("select id from bubbles where makes_up_for_bubble_id = $1", [broken.id]);
-        const madeUp = already.rows[0]?.id;
-        if (madeUp !== undefined) {
-          const resent = madeUp === made.id.toLowerCase() ? await readBubble(db, userId, madeUp) : null;
-          return resent === null ? { status: "already_made_up" } : { status: "again", bubble: resent };
-        }
-        // The friends whose part didn't happen: broken, or cancelled by them and not gone to anyway.
-        const missed = broken.rows.filter((r) => r.state === "missed" || (r.state === "friend_cancelled" && r.doneOn === null));
+        // A resend: this promise's make-up with that id.
+        const resent = await readBubble(db, userId, made.id);
+        if (resent !== null) return resent.makesUpForBubbleId === broken.id ? { status: "again", bubble: resent } : { status: "id_taken" };
+        const madeUp = await madeUpParts(db, userId, broken.id);
+        // The parts that didn't happen and aren't made up yet: broken, cancelled by them (and not gone to anyway), or
+        // called off ("" is you, on a promise to yourself).
+        const missed = broken.rows.filter(
+          (r) =>
+            (r.state === "missed" || r.state === "cancelled" || (r.state === "friend_cancelled" && r.doneOn === null)) &&
+            !madeUp.includes(r.friend?.id ?? ""),
+        );
         if (broken.kind !== "promise" || missed.length === 0) return { status: "nothing_to_make_up" };
         if (made.day < today) return { status: "past_day" };
         const inserted = await db.query(
@@ -45,4 +49,15 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
       });
     },
   };
+}
+
+// Whose parts of a promise are made up already: the friends on its make-ups not in Recently deleted ("" for you, on a
+// promise to yourself).
+export async function madeUpParts(db: Db, userId: string, bubbleId: string): Promise<string[]> {
+  const parts = await db.query<{ friend: string }>(
+    `select coalesce(p.friend_id::text, '') as friend from bubbles b join bubble_members p on p.bubble_id = b.id
+     where b.makes_up_for_bubble_id = $2 and p.user_id = $1 and b.deleted_at is null`,
+    [userId, bubbleId],
+  );
+  return parts.rows.map((r) => r.friend);
 }

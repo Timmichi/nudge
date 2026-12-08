@@ -2,6 +2,7 @@ import type pg from "pg";
 import { canUndo, sameWords, starsOf, type MemberState } from "../../rules/promises.js";
 import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
 import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { madeUpParts } from "./new-day.js";
 import { allYourFriends, inTransaction, reread } from "./store.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
@@ -86,6 +87,11 @@ export function undoStore(pool: pg.Pool): UndoStore {
         // (A later change counts even if the bubble looks as it did: moved to Sunday, back, and to Sunday again.)
         const unchanged = change.new.after === fingerprint(bubble) && !change.later;
         if (!canUndo(change.created_at, now, unchanged)) return { status: "too_late" };
+        // A call-off whose part Pick a new day has made up stands: undoing it would leave both counting.
+        const madeUp = await madeUpParts(db, userId, bubble.id);
+        if (change.kind === "cancelled" && (change.old.rows ?? []).some((r) => madeUp.includes(r.friendId ?? ""))) {
+          return { status: "too_late" };
+        }
         const { rows, friendIds } = change.old;
         // Anyone the move took off comes back; if one of them was deleted since, there's nobody to bring back.
         if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };

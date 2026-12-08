@@ -29,7 +29,7 @@ const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
 const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional() });
-const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "already_made_up", "id_taken"]) });
+const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
@@ -143,10 +143,10 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           operationId: "pickNewDay",
           summary: "Pick a new day: a new promise that makes this broken or cancelled one up",
           description:
-            "For the friends whose part was missed or cancelled by them, with the same words, details, kind and " +
-            "place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The " +
-            "same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, already_made_up " +
-            "(another promise makes it up), id_taken.",
+            "For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each " +
+            "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
+            "bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). " +
+            "400 past_day; 409 nothing_to_make_up, id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: NewDay,

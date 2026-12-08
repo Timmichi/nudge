@@ -2,6 +2,7 @@ import type pg from "pg";
 import { sameWords, starsOf, type Stars } from "../../rules/promises.js";
 import { fingerprint, factsOf, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
+import { madeUpParts } from "./new-day.js";
 import { inTransaction, reread } from "./store.js";
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
@@ -74,6 +75,9 @@ export function doneStore(pool: pg.Pool): DoneStore {
             : r.friend !== null && named.includes(r.friend.id) && (r.state === "open" || (r.state === "friend_cancelled" && r.doneOn === null)),
         );
         if (rows.length === 0 || (named !== undefined && rows.length !== named.length)) return { status: "not_open" };
+        // "I went anyway" isn't for a part Pick a new day made up: the make-up is the one to keep.
+        const madeUp = await madeUpParts(db, userId, bubble.id);
+        if (rows.some((r) => r.state === "friend_cancelled" && madeUp.includes(r.friend?.id ?? ""))) return { status: "not_open" };
         // An open promise from an earlier day waits for the check-in (F7).
         if (bubble.kind === "promise" && bubble.day !== null && bubble.day < today) return { status: "in_check_in" };
         const stars: Stars = { kind: 0, keptYourWord: 0 };
