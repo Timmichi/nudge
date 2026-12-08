@@ -54,6 +54,13 @@ ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_place" CHECK (
 ) NOT VALID;
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_place";
 
+-- The promised kind is one of the seven, like counts_as.
+ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_promised_counts_as" CHECK (
+    "promised_counts_as" IS NULL
+    OR "promised_counts_as" IN ('text', 'call', 'think_of_them', 'play', 'give', 'help', 'meet_up')
+) NOT VALID;
+ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_promised_counts_as";
+
 ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_visibility" CHECK ("visibility" = 'private') NOT VALID;
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_visibility";
 
@@ -98,8 +105,9 @@ CREATE TABLE "bubble_changes" (
     "user_id" UUID NOT NULL,
     "bubble_id" UUID NOT NULL,
     "kind" TEXT NOT NULL,
-    -- The app's id for the action: a resend with it changes nothing, so a retry after Undo can't redo it.
-    "action_id" UUID,
+    -- The app's id for the action: a resend with it changes nothing, so a retry after Undo can't redo it. Required, so
+    -- a write that forgot it can't slip past the unique key below (empty ids never clash).
+    "action_id" UUID NOT NULL,
     -- Every value the action changed, before and after (a move with a new title keeps both).
     "old" JSONB NOT NULL,
     "new" JSONB NOT NULL,

@@ -65,11 +65,12 @@ describe("the promise tables", () => {
     await expect(member(bubbleId, userId, null)).rejects.toThrow(/bubble_members_bubble_id_user_id_friend_id_key/);
   });
 
-  // Break: the place check missing or too loose (a place allowed on any kind, or empty).
+  // Break: the place check missing or too loose (a place allowed on any kind, or empty), or any promised kind let in.
   it.each([
     ["a place on a Text promise", "'promise', 'text', '2026-12-08', 'text', 'The park'", /bubbles_place/],
     ["an empty place", "'promise', 'meet_up', '2026-12-08', 'meet_up', ''", /bubbles_place/],
     ["a place over 200 characters", "'promise', 'help', '2026-12-08', 'help', repeat('a', 201)", /bubbles_place/],
+    ["a promised kind that isn't one", "'promise', 'text', '2026-12-08', 'hug', null", /bubbles_promised_counts_as/],
   ])("refuse %s", async (_case, values, constraint) => {
     await expect(
       pool.query(

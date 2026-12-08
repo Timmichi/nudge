@@ -170,7 +170,7 @@ model BubbleMember {
   doneOn      DateTime? @map("done_on") @db.Date
   // Your local date this friend was promised (F4); the API sets it on every promise row.
   promisedOn  DateTime? @map("promised_on") @db.Date
-  // What this row earned when done (kind and bonus), fixed then (F4, until F7\'s star records).
+  // What this row earned when done (kind and bonus), fixed then (F4, until F7's star records).
   starsEarned Int?      @map("stars_earned")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
@@ -194,7 +194,7 @@ model BubbleChange {
   // moved, cancelled or done.
   kind      String
   // The app's id for the action: a resend with it changes nothing.
-  actionId  String?   @map("action_id") @db.Uuid
+  actionId  String    @map("action_id") @db.Uuid
   // The values before and after (day and moved_at; your rows' states and done_on; friends' last_caught_up_on).
   old       Json
   new       Json
