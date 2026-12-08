@@ -91,6 +91,25 @@ describe("POST /v1/bubbles/:id/undo", () => {
     expect((await keep(a, basketball)).json()).toMatchObject({ starTotal: 10 + 120 });
   });
 
+  // Break: Undo of the first of three moves passing because the third put the promise back as the first left it.
+  it("is too late after later moves, even ones that land where it left the promise", async () => {
+    const first = changeOf(await move(a, basketball, "2026-12-13"));
+    accounts.clock.now = later(1);
+    await move(a, basketball, "2026-12-12");
+    accounts.clock.now = later(2);
+    await move(a, basketball, "2026-12-13");
+    expect((await undo(a, basketball, first)).json()).toEqual({ error: "too_late" });
+  });
+
+  // Break: Undo bringing back a friend deleted since (a 500), instead of answering too late.
+  it("is too late when someone the move took off has been deleted since", async () => {
+    const priya = await friend(a, "Priya");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] })).json<{ id: string }>().id;
+    const moved = changeOf(await call(a, "PATCH", `/v1/bubbles/${lunch}`, { day: "2026-12-13", friendIds: [sam], actionId: randomUUID() }));
+    await call(a, "DELETE", `/v1/friends/${priya}`);
+    expect((await undo(a, lunch, moved)).json()).toEqual({ error: "too_late" });
+  });
+
   // Break: Undo of a move putting the day back over an edit made since (Sam taken off).
   it("is too late once anything has changed the promise since", async () => {
     const moved = changeOf(await move(a, basketball, "2026-12-13"));

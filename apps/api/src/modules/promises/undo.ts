@@ -1,8 +1,8 @@
 import type pg from "pg";
 import { canUndo, sameWords, starsOf, type MemberState, type Stars } from "../../rules/promises.js";
-import { lockYours, setFriends, writeBubble } from "./change.js";
-import { factsOf, fingerprint, isBubbleId, readBubbles, type Db, type YourBubble } from "./read.js";
-import { inTransaction, reread } from "./store.js";
+import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
+import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { allYourFriends, inTransaction, reread } from "./store.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
@@ -37,17 +37,18 @@ async function recatchUp(db: Db, userId: string, friendIds: string[]): Promise<v
 // When a promise to yourself that was paid is undone, the next one with the same words kept that day (paid nothing)
 // gets its own award, bonus only if it earned one.
 async function passOnAward(db: Db, userId: string, undone: YourBubble, doneOn: string): Promise<void> {
-  const others = await readBubbles(
-    db,
-    userId,
-    "p.friend_id is null and p.done_on = $2 and p.stars_earned = 0 and b.id <> $3",
-    [doneOn, undone.id],
+  // The one kept first after it (its done row written first), not in Recently deleted.
+  const others = await db.query<{ id: string; text: string }>(
+    `select b.id, b.text from bubble_members p join bubbles b on b.id = p.bubble_id
+     where p.user_id = $1 and p.friend_id is null and p.done_on = $2 and p.stars_earned = 0 and b.id <> $3
+       and b.deleted_at is null
+     order by p.updated_at, b.id`,
+    [userId, doneOn, undone.id],
   );
-  const next = others
-    .filter((b) => sameWords(b.text) === sameWords(undone.text))
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+  const nextId = others.rows.find((b) => sameWords(b.text) === sameWords(undone.text))?.id;
+  const next = nextId === undefined ? null : await readBubble(db, userId, nextId);
   const row = next?.rows[0];
-  if (next === undefined || row === undefined) return;
+  if (next === null || row === undefined) return;
   const earned = starsOf(factsOf(next), row);
   await db.query("update bubble_members set stars_earned = $3 where bubble_id = $1 and user_id = $2", [
     next.id,
@@ -60,21 +61,38 @@ export function undoStore(pool: pg.Pool): UndoStore {
   return {
     undo(userId, now, id, changeId) {
       return inTransaction(pool, async (db) => {
+        // One keep or Undo at a time for you, as keeping takes it, so a pay-once award is never lost between them.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const bubble = await lockYours(db, userId, id);
         if (bubble === null || !isBubbleId(changeId)) return { status: "not_found" };
-        const found = await db.query<{ kind: string; old: Before; new: After; created_at: Date; undone_at: Date | null }>(
-          "select kind, old, new, created_at, undone_at from bubble_changes where id = $1 and bubble_id = $2 and user_id = $3",
+        const found = await db.query<{
+          kind: string;
+          old: Before;
+          new: After;
+          created_at: Date;
+          undone_at: Date | null;
+          later: boolean;
+        }>(
+          `select kind, old, new, created_at, undone_at,
+                  exists (select 1 from bubble_changes l where l.bubble_id = c.bubble_id and l.undone_at is null
+                          and l.created_at > c.created_at) as later
+           from bubble_changes c where c.id = $1 and c.bubble_id = $2 and c.user_id = $3`,
           [changeId, bubble.id, userId],
         );
         const change = found.rows[0];
         if (change === undefined) return { status: "not_found" };
         if (change.undone_at !== null) return { status: "undone", bubble };
         // Too late after about 10 s, or once anything (an edit, another answer) has changed the bubble since.
-        const unchanged = change.new.after === fingerprint(bubble);
+        // (A later change counts even if the bubble looks as it did: moved to Sunday, back, and to Sunday again.)
+        const unchanged = change.new.after === fingerprint(bubble) && !change.later;
         if (!canUndo(change.created_at, now, unchanged)) return { status: "too_late" };
-        const { rows, friendIds, ...columns } = change.old;
-        await writeBubble(db, bubble.id, columns);
-        // Anyone the move took off comes back, promised on its first day (their part earns no bonus).
+        const { rows, friendIds } = change.old;
+        // Anyone the move took off comes back; if one of them was deleted since, there's nobody to bring back.
+        if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };
+        // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
+        const known = Object.keys(valuesOf(bubble));
+        await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
+        // Promised on its first day, so their part earns no bonus.
         if (friendIds !== undefined && bubble.firstDay !== null) await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
         for (const row of rows ?? []) {
           await db.query(
