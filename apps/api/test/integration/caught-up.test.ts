@@ -21,10 +21,10 @@ let leo: string;
 
 beforeAll(async () => {
   accounts = await testAccounts(pool);
-  accounts.clock.now = new Date("2026-12-10T09:00:00Z");
 });
 
 beforeEach(async () => {
+  accounts.clock.now = new Date("2026-12-10T09:00:00Z");
   a = await signedUp("Europe/Paris");
   leo = await friend(a, "Leo");
 });
@@ -54,7 +54,6 @@ describe("POST /v1/friends/:id/caught-up", () => {
     accounts.clock.now = new Date("2026-12-17T09:00:00Z");
     expect((await caughtUp(a, leo, { id, day: "2026-12-10" })).statusCode).toBe(200);
     expect((await caughtUp(a, await friend(a, "Sam"), { id })).json()).toEqual({ error: "id_taken" });
-    accounts.clock.now = new Date("2026-12-10T09:00:00Z");
   });
 
   // Counted on the day it happened. Break: the rhythm moved to today, or moved back by an older catch-up.
