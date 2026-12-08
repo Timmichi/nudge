@@ -56,6 +56,14 @@ describe("POST /v1/friends/:id/caught-up", () => {
     expect((await caughtUp(a, await friend(a, "Sam"), { id })).json()).toEqual({ error: "id_taken" });
   });
 
+  // Break: a catch-up whose id is already the action id of a keep failing to save (the unique action id).
+  it("saves a catch-up whose id was an earlier action's id", async () => {
+    const lunch = (await call(a, "POST", "/v1/bubbles", { id: randomUUID(), text: "Lunch", countsAs: "meet_up", day: "2026-12-10", friendIds: [leo] })).json<{ id: string }>().id;
+    const actionId = randomUUID();
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId });
+    expect((await caughtUp(a, leo, { id: actionId })).statusCode).toBe(201);
+  });
+
   // Spec: "Undo turns its row cancelled, which hides it, takes back its stars and works out last_caught_up_on again".
   // Break: no changeId to undo with, or Undo leaving the stars or Leo's catch-up.
   it("is undone from the done pill", async () => {

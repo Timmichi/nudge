@@ -5,7 +5,6 @@ import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { starTotalOf } from "./done.js";
-import { knownAction } from "./change.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
@@ -71,12 +70,13 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           status = "new";
         }
         const bubble = await reread(db, userId, c.id);
-        // Kept as a change with the catch-up's own id as its action id, so the done pill's Undo can turn its row
-        // cancelled (hidden), take back its stars and work out last_caught_up_on again (undo.ts).
+        // Kept as a change, so the done pill's Undo can turn its row cancelled (hidden), take back its stars and work
+        // out last_caught_up_on again (undo.ts). Its action id is a fresh one: the catch-up's own id may already be the
+        // action id of something else you did, and the catch-up is found by its bubble.
         if (status === "new") {
           await db.query(
             `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
-             values ($1, $2, 'done', $2, $3, $4, $5)`,
+             values ($1, $2, 'done', gen_random_uuid(), $3, $4, $5)`,
             [
               userId,
               c.id,
@@ -86,15 +86,19 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
             ],
           );
         }
-        const change = await knownAction(db, userId, c.id);
-        if (change === null) throw new Error(`catch-up ${c.id} has no change`);
+        const change = await db.query<{ id: string }>(
+          "select id from bubble_changes where bubble_id = $1 and user_id = $2 and kind = 'done' order by created_at limit 1",
+          [c.id, userId],
+        );
+        const changeId = change.rows[0]?.id;
+        if (changeId === undefined) throw new Error(`catch-up ${c.id} has no change`);
         // What its row has now (0 once undone), not worked out again.
         const earned = await db.query<{ stars: number | null }>(
           "select stars_earned as stars from bubble_members where bubble_id = $1 and user_id = $2",
           [c.id, userId],
         );
         const stars = { kind: earned.rows[0]?.stars ?? 0, keptYourWord: 0 };
-        return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id };
+        return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId };
       });
     },
   };
