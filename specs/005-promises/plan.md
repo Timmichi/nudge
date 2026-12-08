@@ -21,12 +21,13 @@ of F3's bubble tables and `GET /v1/today`.
    undo window. Each case from the spec as a unit test; dates in time zones ahead of and behind UTC with fast-check.
 3. **Making and changing**: `POST /bubbles` (`friendIds`, the app's id), `PATCH /bubbles/:id` (moves write a
    `bubble_changes` row, on-its-day locks), `POST /bubbles/:id/promise`. Promise reads carry `friends: [...]`, and
-   `GET /v1/today` switches to it. OpenAPI and the Swift client regenerated.
+   `GET /v1/today` switches to it (keeping F3's `friend` until step 8 reads `friends`). OpenAPI and the Swift client
+   regenerated.
 4. **Answering**: `done` (with "I went anyway", `last_caught_up_on`, `starTotal`), `call-off` with its midnight guard,
    `friend-cancelled`, `new-day`, `undo`, and `POST /friends/:id/caught-up`. Tests for each row of the state table,
    undo within and after 10 s, and that every retry gives the same answer.
 5. **Deleting**: `DELETE /bubbles/:id`, `restore`, `GET /recently-deleted`, `DELETE /recently-deleted/bubbles/:id`,
-   every read hiding deleted promises, and the nightly pg-boss job wiping what is 30 days old. Tests: hidden from
+   every read hiding deleted promises, and the pg-boss job (hourly) wiping what is 30 days old. Tests: hidden from
    Today, restored, wiped on day 31 and not day 30, stars unchanged by a delete.
 6. **`GET /coming-up`**: everything ahead in one answer. Tests: the 14 days start tomorrow, months hold only what's
    after them, no nudges, no deleted promises, no one else's, order within a day.

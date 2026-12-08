@@ -142,7 +142,8 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
 - **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows are
   `missed`, `friend_cancelled` or `cancelled` and not yet made up (a free call-off gets no pip back), copying what, details, kind and place; it counts as moved.
 - **Deleting**: only an open promise, only before its day (on its day: "I can't make it" or call it off). It's hidden
-  everywhere, restored from Recently deleted, or wiped by "Delete now" or by a nightly pg-boss job 30 days on.
+  everywhere, restored from Recently deleted, or wiped by "Delete now" or by a pg-boss job 30 days on (it runs
+  hourly, so day 31 is day 31 in every time zone).
   Deleting never takes back stars, pips or streak days. A friend's delete hides only their rows, notes and history (a
   promise also with Leo stays for Leo). A row restored after its day passed, open when hidden, comes back `cancelled`,
   so restoring never breaks a promise.
@@ -166,7 +167,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 |---|---|---|
 | `POST /bubbles` | `{ id, text, details?, countsAs, day, time?, place?, friendIds }` (`[]` = just you; at most 5, else 400) | 201 the promise. 200 if `id` is already yours (a retry). 400 bad fields or a past day. 404 not your friend. 409 `id_taken`. |
 | `PATCH /bubbles/:id` | `actionId` with a move; any of `text`, `details`, `countsAs`, `day`, `time`, `place`, `friendIds`, `remove: ["time" \| "place"]` | 200 the promise and, for a move, `changeId`. 404 not your friend. 409 `locked_on_its_day` (the day, or a friend removed, on its day), 409 `not_open`. |
-| `POST /bubbles/:id/done` | `{ actionId, friendIds? }` | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, streak, changeId }`. On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
+| `POST /bubbles/:id/done` | `{ actionId, friendIds? }` | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, changeId }` (`streak` joins in F7, which builds it). On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
 | `POST /bubbles/:id/call-off` | `{ actionId, friendIds?, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
 | `POST /bubbles/:id/friend-cancelled` | `{ friendId }` | 200 the bubble. 409 `not_its_day`, 409 `no_friend`. |
 | `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). |
@@ -174,14 +175,15 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or the bubble changed since, by any edit or action). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
 | `POST /bubbles/:id/restore` | | 200 the promise. Not deleted: 200. |
-| `POST /friends/:id/caught-up` | `{ id, countsAs, day?, text?, details? }` (`day` today − 6 to today, else 400) | 201 `{ bubble, stars, starTotal, streak, changeId }`. Same `id` again: 200, as it is, checked before the date, so a retry after midnight still finds it. Undo turns its row `cancelled`, which hides it, takes back its stars and works out `last_caught_up_on` again. |
-| `GET /recently-deleted` | | 200 `{ friends, promises }`, each with `deletedAt` and `wipedOn`. |
+| `POST /friends/:id/caught-up` | `{ id, countsAs, day?, text?, details? }` (`day` today − 6 to today, else 400) | 201 `{ bubble, stars, starTotal, changeId }` (`streak` in F7). Same `id` again: 200, as it is, checked before the date, so a retry after midnight still finds it. Undo turns its row `cancelled`, which hides it, takes back its stars and works out `last_caught_up_on` again. |
+| `GET /recently-deleted` | | 200 `{ promises }`, each with `deletedAt` and `wipedOn`; `friends` joins with the F2 follow-up's soft delete. |
 | `DELETE /recently-deleted/bubbles/:id` | | 204, gone for good. 404 if not in Recently deleted. |
 | `GET /coming-up` | | 200 `{ days: [{ date, name, items }], months: [{ month, name, count, days }] }`: everything ahead. |
 
 - **A promise reads** as F3's bubble plus `place`, `firstDay`, `keptYourWord` (the bonus is still on offer),
   `bonusStars`, `makesUpForBubbleId`, and `friends: [{ id, shortName, contactId, state, doneOn }]` (`[]` for a promise to
-  yourself). This replaces F3's single friend on Today too.
+  yourself). On Today it replaces F3's single friend once the app reads it (step 8); until then Today also sends
+  `friend`, the first friend still on it, so the app on phones builds and runs unchanged.
 - **Moving** sets `moved_at` the first time; moving back to `first_day` doesn't bring the bonus back.
   `POST /bubbles/:id/promise` sets `first_day`, `promised_counts_as` and each row's `promised_on`.
 - **`countsAsBroken`** guards midnight: a free call-off sent at 11:59 PM that arrives at 12:00 would break the
