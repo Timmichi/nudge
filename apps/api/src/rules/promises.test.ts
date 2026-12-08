@@ -12,7 +12,6 @@ import {
   restoredState,
   sameWords,
   starsOf,
-  starTotal,
   type PromiseFacts,
 } from "./promises.js";
 import { starsFor } from "./stars.js";
@@ -61,19 +60,11 @@ describe("Kept your word", () => {
   });
 });
 
-describe("the star total", () => {
-  // Break: promises to yourself with the same words paying twice, or friends' rows being grouped.
-  it("pays promises to yourself with the same words on the same day once, and every friend's row", () => {
-    const run = (words: string, day: string, keptYourWord: number) => ({ once: `${sameWords(words)}|${day}`, kind: 10, keptYourWord });
-    expect(
-      starTotal([
-        run("Go for a run", "2026-12-12", 0),
-        run(" go  for a RUN ", "2026-12-12", 5),
-        run("Go for a run", "2026-12-13", 0),
-        { once: null, kind: 80, keptYourWord: 40 },
-        { once: null, kind: 80, keptYourWord: 0 },
-      ]),
-    ).toEqual({ kind: 10 + 10 + 80 + 80, keptYourWord: 5 + 40 });
+describe("the same words", () => {
+  // Break: "Go  for a RUN" and "go for a run" treated as different, so a promise to yourself pays twice in a day.
+  it("ignore capitals and extra spaces", () => {
+    expect(sameWords(" Go  for a RUN ")).toBe(sameWords("go for a run"));
+    expect(sameWords("Go for a walk")).not.toBe(sameWords("go for a run"));
   });
 });
 

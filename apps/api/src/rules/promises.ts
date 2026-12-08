@@ -57,7 +57,8 @@ export const keptYourWord = (p: PromiseFacts, row: Row): boolean =>
 export const bonusOnOffer = (p: PromiseFacts, row: Row, today: string): boolean =>
   madeAhead(p, row) && row.doneOn === null && p.firstDay !== null && today <= p.firstDay;
 
-// What one done row earns, before the "same words pay once" rule for promises to yourself (starTotal).
+// What one done row earns. Promises to yourself with the same words on the same day pay once; the keep works that out
+// from the rows already paid (`sameWords`).
 export const starsOf = (p: PromiseFacts, row: Row): Stars => ({
   kind: kindStars(p),
   keptYourWord: keptYourWord(p, row) ? bonusStars(p) : 0,
@@ -65,33 +66,6 @@ export const starsOf = (p: PromiseFacts, row: Row): Stars => ({
 
 // The same words, ignoring capitals and extra spaces ("Go  for a Run" is "go for a run").
 export const sameWords = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase();
-
-// A done row towards the total. `once` groups rows that pay once: a promise to yourself's words and day done; null for
-// a friend's row, which always pays.
-export interface Earned extends Stars {
-  once: string | null;
-}
-
-// Your stars, worked out from your done rows (no star table until F7). Promises to yourself with the same words done
-// the same day pay once: the group earns its biggest kind's stars and its biggest bonus.
-export function starTotal(rows: Earned[]): Stars {
-  const groups = new Map<string, Stars>();
-  const total: Stars = { kind: 0, keptYourWord: 0 };
-  for (const row of rows) {
-    if (row.once === null) {
-      total.kind += row.kind;
-      total.keptYourWord += row.keptYourWord;
-      continue;
-    }
-    const group = groups.get(row.once) ?? { kind: 0, keptYourWord: 0 };
-    groups.set(row.once, { kind: Math.max(group.kind, row.kind), keptYourWord: Math.max(group.keptYourWord, row.keptYourWord) });
-  }
-  for (const group of groups.values()) {
-    total.kind += group.kind;
-    total.keptYourWord += group.keptYourWord;
-  }
-  return total;
-}
 
 // What a change asks for, as the on-its-day lock needs it.
 export interface Change {
