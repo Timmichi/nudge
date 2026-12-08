@@ -25,7 +25,7 @@ public struct TodayHeader: View {
     public var body: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(date).eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+                Text(date).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 Button(action: onTitle) {
                     Text("Today").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
                 }

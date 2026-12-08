@@ -23,9 +23,11 @@ public enum NudgeColor {
     /// The fill behind white words or icons (the main button, count badges): a deeper berry in dark, so white on it
     /// stays readable.
     public static let maroonFill = Color(light: 0xB3264F, dark: 0xD63A68)
-    /// Nudges: their stamps and labels. Obsidian has no blue: nudges are a soft grey there and only promises get colour.
+    /// Nudges: their stamps. Obsidian has no blue: nudges are a soft grey there and only promises get colour.
     public static let blue = Color(light: 0x3D6FC4, dark: 0xAEB6C8)
-    /// Words in nudge blue on glass (a little darker, to stay readable). In dark, the same soft grey as `blue`.
+    /// Words on a nudge only (its eyebrow and line), in nudge blue a little darker to stay readable on glass. Labels,
+    /// links and controls are `inkSoft`: blue means "this is a nudge" (decided 2026-12-07). In dark, the same soft
+    /// grey as `blue`.
     public static let blueText = Color(light: 0x2F5FB3, dark: 0xAEB6C8)
     /// Done and kept.
     public static let sage = Color(light: 0x5E9A72, dark: 0x5CC98A)

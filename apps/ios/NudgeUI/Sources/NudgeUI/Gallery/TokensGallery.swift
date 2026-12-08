@@ -22,7 +22,7 @@ public struct TokensGallery: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
-                Text("Tue, Nov 24").eyebrow(.page).foregroundStyle(NudgeColor.blueText)
+                Text("Tue, Nov 24").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 Text("Tokens").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
 
                 section("Glass") {
@@ -62,6 +62,7 @@ public struct TokensGallery: View {
                         Text("by Sat 28").font(NudgeFont.textStrong)
                         Text("Saturday morning. Bring the car.").font(NudgeFont.text)
                         Text("2 reminders today").font(NudgeFont.label)
+                        Text("Change").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
                         Text("Delete account").font(NudgeFont.settingsTitle)
                         Text("Everything goes. Asks you first.").font(NudgeFont.settingsSubtitle)
                         Text("8 PM · 6 PM").font(NudgeFont.settingsValue)
