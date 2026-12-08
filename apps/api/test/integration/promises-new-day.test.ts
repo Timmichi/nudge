@@ -61,6 +61,17 @@ describe("POST /v1/bubbles/:id/new-day", () => {
     expect((await newDay(a, basketball, { id: randomUUID(), day: "2026-12-15" })).json()).toEqual({ error: "already_made_up" });
   });
 
+  // Break: undoing the call-off, or "I went anyway", after the make-up, so both the promise and its make-up count.
+  it("leaves the call-off and Sam's cancelling standing once made up", async () => {
+    const off = (await call(a, "POST", `/v1/bubbles/${basketball}/call-off`, { countsAsBroken: true })).json<{ changeId: string }>();
+    await newDay(a, basketball, { id: randomUUID(), day: "2026-12-14" });
+    expect((await call(a, "POST", `/v1/bubbles/${basketball}/undo`, { changeId: off.changeId })).json()).toEqual({ error: "too_late" });
+    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${coffee}/friend-cancelled`, { friendId: sam });
+    await newDay(a, coffee, { id: randomUUID(), day: "2026-12-14" });
+    expect((await call(a, "POST", `/v1/bubbles/${coffee}/done`)).json()).toEqual({ error: "not_open" });
+  });
+
   // "Pick a new day with Sam": only Sam, whose part didn't happen.
   it("makes up only the part that didn't happen", async () => {
     await call(a, "POST", `/v1/bubbles/${basketball}/friend-cancelled`, { friendId: sam });
