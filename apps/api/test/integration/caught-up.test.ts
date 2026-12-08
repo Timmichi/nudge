@@ -50,6 +50,11 @@ describe("POST /v1/friends/:id/caught-up", () => {
     expect([today.days[0]?.bubbles.map((b) => [b.id, b.label]), today.days[0]?.done]).toEqual([[[id, "We caught up"]], 1]);
     const again = await caughtUp(a, leo, { id, details: "New job at the bakery" });
     expect([again.statusCode, again.json()]).toEqual([200, made.json()]);
+    // Resent after a week, its day out of reach now: still the one made. With another friend: not a resend.
+    accounts.clock.now = new Date("2026-12-17T09:00:00Z");
+    expect((await caughtUp(a, leo, { id, day: "2026-12-10" })).statusCode).toBe(200);
+    expect((await caughtUp(a, await friend(a, "Sam"), { id })).json()).toEqual({ error: "id_taken" });
+    accounts.clock.now = new Date("2026-12-10T09:00:00Z");
   });
 
   // Counted on the day it happened. Break: the rhythm moved to today, or moved back by an older catch-up.

@@ -1,6 +1,7 @@
 import type pg from "pg";
 import type { Stars } from "../../rules/promises.js";
 import type { CountsAs } from "../../rules/stars.js";
+import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { starsWith } from "./done.js";
 import { readBubble, type YourBubble } from "./read.js";
@@ -21,24 +22,31 @@ export interface CatchUp {
 export type CaughtUp =
   | { status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number }
   | { status: "not_found" }
-  | { status: "id_taken" };
+  | { status: "id_taken" }
+  | { status: "bad_day" };
 
 export interface CaughtUpStore {
   // A bubble of kind caught_up, done on its day for that friend, earning its kind's stars; the friend's last catch-up
-  // becomes the later of what it was and that day. The same id again: the one already made.
-  caughtUp(userId: string, friendId: string, catchUp: CatchUp): Promise<CaughtUp>;
+  // becomes the later of what it was and that day. The same id again: the one already made, even after midnight. A
+  // new one's day must be `today` or up to 6 days before (bad_day).
+  caughtUp(userId: string, friendId: string, today: string, catchUp: CatchUp): Promise<CaughtUp>;
 }
 
 export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
   return {
-    caughtUp(userId, friendId, c) {
+    caughtUp(userId, friendId, today, c) {
       return inTransaction(pool, async (db) => {
         if (!isFriendId(friendId)) return { status: "not_found" };
         // The friend locked first, as every change to their bubbles does (lockYours), so a delete can't cross it.
         const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 for update", [userId, friendId]);
         if (friend.rowCount === 0) return { status: "not_found" };
         let status: "new" | "again" = "again";
-        if ((await readBubble(db, userId, c.id))?.kind !== "caught_up") {
+        const already = await readBubble(db, userId, c.id);
+        if (already !== null) {
+          // A resend: the same catch-up with the same friend; any other bubble of yours with that id isn't one.
+          if (already.kind !== "caught_up" || already.rows[0]?.friend?.id !== friendId.toLowerCase()) return { status: "id_taken" };
+        } else {
+          if (c.day > today || c.day < addDays(today, -6)) return { status: "bad_day" };
           const inserted = await db.query(
             `insert into bubbles (id, kind, text, details, counts_as, day) values ($1, 'caught_up', $2, $3, $4, $5)
              on conflict (id) do nothing`,
