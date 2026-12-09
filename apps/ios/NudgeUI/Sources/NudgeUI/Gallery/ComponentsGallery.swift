@@ -20,6 +20,8 @@ public struct ComponentsGallery: View {
                 bubbles
                 Text("Person chip").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PersonChipStates()
+                Text("What field").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                WhatFieldStates()
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
