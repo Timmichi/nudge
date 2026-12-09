@@ -28,6 +28,10 @@ public enum NudgeFont {
     public static let personChip = body(12.5, .bold, relativeTo: .caption)
     /// The names in the person chip on a promise card ("Sam & Priya").
     public static let personChipCard = body(15, .bold, relativeTo: .body)
+    /// A pill's title ("Met up with Sam ★ +80") and its Undo.
+    public static let pill = body(13, .heavy, relativeTo: .footnote)
+    /// A pill's quieter second line ("Noah's stars already earned today").
+    public static let pillDetail = body(12, .semibold, relativeTo: .caption)
     /// A settings row's title.
     public static let settingsTitle = body(17, .medium, relativeTo: .body)
     /// The line under a settings row's title ("Everything goes. Asks you first.").

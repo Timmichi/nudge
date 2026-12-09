@@ -1,0 +1,237 @@
+import SwiftUI
+
+/// A pill under the day strip (the Toast card, approved 2026-11-28; one format for every pill, board "Exploring · F4
+/// promises", d, picked 2026-12-07): a title, or a title and a quieter line under it; stars only in the done moment,
+/// right after the title; at most one action, Undo, with a ring that runs down for 6 s. Ink for what you did or
+/// changed, gold only for Kept your word. As wide as its words, 370 pt at most; longer words wrap. The screen places
+/// it centred under the strip and takes it away when `NudgeMotion.undoWindow` ends.
+public struct Toast: View {
+    public enum Style: Sendable {
+        /// What you did or changed: white words on ink.
+        case ink
+        /// Kept your word: brown words on gold.
+        case gold
+    }
+
+    let title: String
+    let detail: String?
+    let systemImage: String?
+    let stars: Int?
+    let style: Style
+    let undo: (() -> Void)?
+
+    /// The widest a pill gets: the screen less 16 pt each side on the smallest iPhone the app is drawn for.
+    public static let maxWidth: CGFloat = 370
+
+    /// - Parameters:
+    ///   - detail: a quieter second line, only to say why no stars were added ("Full week of stars"), or what was
+    ///     changed ("Basketball with Sam").
+    ///   - stars: the stars just earned, shown after the title; nil for none.
+    ///   - undo: puts it back; nil for a pill with nothing to undo ("Reminders are coming soon").
+    public init(
+        _ title: String, detail: String? = nil, systemImage: String? = nil, stars: Int? = nil, style: Style = .ink,
+        undo: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.detail = detail
+        self.systemImage = systemImage
+        self.stars = stars
+        self.style = style
+        self.undo = undo
+    }
+
+    private var words: Color { style == .ink ? .white : NudgeColor.goldInk }
+
+    /// The title, then a star and "+80", as one text so it wraps as one line of words.
+    private var titleLine: Text {
+        guard let stars else { return Text(title) }
+        let tint = style == .ink ? NudgeColor.gold : words
+        let earned = Text("\(Image(systemName: "star.fill")) +\(stars)").foregroundStyle(tint)
+        return Text("\(title)  \(earned)")
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
+        HStack(spacing: 10) {
+            if let systemImage {
+                Image(systemName: systemImage).font(NudgeFont.pill).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                titleLine.font(NudgeFont.pill)
+                if let detail {
+                    Text(detail).font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                [title, stars.map { "\($0) stars" }, detail].compactMap(\.self).joined(separator: ", "))
+            if let undo { UndoButton(action: undo) }
+        }
+        .foregroundStyle(words)
+        .padding(.leading, style == .ink ? 14 : NudgeSpace.l)
+        .padding(.trailing, undo == nil ? (style == .ink ? 14 : NudgeSpace.l) : 5)
+        .padding(.vertical, detail == nil ? 5 : 6)
+        .frame(minHeight: 34)
+        .background {
+            switch style {
+            case .ink: shape.fill(NudgeColor.toast)
+            case .gold:
+                shape.fill(
+                    LinearGradient(
+                        colors: [NudgeColor.gold, NudgeColor.goldLight], startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .overlay(shape.strokeBorder(style == .ink ? NudgeColor.toastEdge : .white, lineWidth: 1))
+        .shadow(
+            color: style == .ink ? NudgeColor.softShadow : NudgeColor.goldShadow, radius: style == .ink ? 8 : 10,
+            y: style == .ink ? 6 : 8
+        )
+        .frame(maxWidth: Self.maxWidth)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Undo on a pill: white, with a thin ring round it that runs down while Undo is still possible.
+private struct UndoButton: View {
+    let action: () -> Void
+    @State private var left = 1.0
+
+    var body: some View {
+        Button(action: action) {
+            Text("Undo").font(NudgeFont.pill).foregroundStyle(NudgeColor.toastActionInk)
+                .padding(.horizontal, NudgeSpace.m).frame(minHeight: 24)
+                .background(.white, in: Capsule())
+                .overlay {
+                    Capsule().inset(by: -3).trim(from: 0, to: left)
+                        .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                }
+                // Drawn 24 pt tall; the tap area is the full 44.
+                .frame(minHeight: 44).contentShape(Rectangle()).padding(.vertical, -10)
+        }
+        .buttonStyle(.plain)
+        .onAppear {
+            withAnimation(.linear(duration: Double(NudgeMotion.undoWindow.components.seconds))) { left = 0 }
+        }
+    }
+}
+
+/// What a bubble counts as: the seven kinds, with the icon and the done words each shows. The raw values are the
+/// API's.
+public enum CountsAs: String, CaseIterable, Sendable {
+    case text, call
+    case thinkOfThem = "think_of_them"
+    case play, give, help
+    case meetUp = "meet_up"
+
+    public var systemImage: String {
+        switch self {
+        case .text: "message"
+        case .call: "phone"
+        case .thinkOfThem: "heart"
+        case .play: "gamecontroller"
+        case .give: "gift"
+        case .help: "hand.raised"
+        case .meetUp: "cup.and.saucer"
+        }
+    }
+
+    /// What the done pill says you did: "Met up with Sam".
+    public func done(with name: String) -> String {
+        switch self {
+        case .text: "Texted \(name)"
+        case .call: "Called \(name)"
+        case .thinkOfThem: "Thought of \(name)"
+        case .play: "Played with \(name)"
+        case .give: "Gave to \(name)"
+        case .help: "Helped \(name)"
+        case .meetUp: "Met up with \(name)"
+        }
+    }
+}
+
+/// The done moment (spec F7, the done pills, 2026-12-07): the first pill says what you did, with its stars and Undo
+/// ("Met up with Sam ★ +80"; a promise to yourself, "Go for a run · done ★ +10"). When Kept your word is earned, a gold
+/// pill slides in 8 pt under it 0.4 s later ("Kept your word ★ +40"). When no stars were added the first pill says why
+/// on a second line, never a bare zero.
+public struct DoneToast: View {
+    /// What was done.
+    public enum Done: Sendable {
+        /// For a friend: the kind and the friend's short name.
+        case friend(CountsAs, String)
+        /// A promise to yourself: its own words.
+        case yourself(String)
+    }
+
+    let done: Done
+    let stars: Int?
+    let noStarsBecause: String?
+    let keptYourWord: Int?
+    let undo: () -> Void
+    @State private var bonusShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// - Parameters:
+    ///   - stars: the stars it earned; nil when none were added, with `noStarsBecause` saying why.
+    ///   - keptYourWord: the bonus, only when earned.
+    public init(
+        _ done: Done, stars: Int?, noStarsBecause: String? = nil, keptYourWord: Int? = nil,
+        undo: @escaping () -> Void
+    ) {
+        self.done = done
+        self.stars = stars
+        self.noStarsBecause = noStarsBecause
+        self.keptYourWord = keptYourWord
+        self.undo = undo
+    }
+
+    public var body: some View {
+        VStack(spacing: NudgeSpace.s) {
+            switch done {
+            case .friend(let kind, let name):
+                Toast(
+                    kind.done(with: name), detail: noStarsBecause, systemImage: kind.systemImage, stars: stars,
+                    undo: undo)
+            case .yourself(let title):
+                Toast("\(title) · done", detail: noStarsBecause, systemImage: "person", stars: stars, undo: undo)
+            }
+            if bonusShown, let keptYourWord {
+                Toast("Kept your word", stars: keptYourWord, style: .gold)
+                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .task(id: keptYourWord) {
+            guard keptYourWord != nil else { return }
+            try? await Task.sleep(for: NudgeMotion.bonusDelay)
+            withAnimation(NudgeMotion.settle) { bonusShown = true }
+        }
+    }
+}
+
+/// Every pill, for previews and the gallery: the done cases from the board, then the other pills.
+struct ToastStates: View {
+    var body: some View {
+        VStack(spacing: NudgeSpace.m) {
+            DoneToast(.friend(.meetUp, "Sam"), stars: 80, keptYourWord: 40) {}
+            DoneToast(.friend(.meetUp, "Sam"), stars: 80, keptYourWord: 5) {}
+            DoneToast(.friend(.text, "Priya"), stars: 10) {}
+            DoneToast(.friend(.call, "Leo"), stars: 40) {}
+            DoneToast(.yourself("Go for a run"), stars: 10) {}
+            DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Noah's stars already earned today") {}
+            DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Full week of stars") {}
+            Toast("Moved to Sat", detail: "No Kept your word bonus") {}
+            Toast("Called off", detail: "Basketball with Sam") {}
+            Toast("Reminders are coming soon")
+            Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+#Preview("Toasts") {
+    ToastStates().padding(NudgeSpace.l).background(NudgeColor.sky)
+}
+
+#Preview("Toasts, dark") {
+    ToastStates().padding(NudgeSpace.l).background(NudgeColor.sky).preferredColorScheme(.dark)
+}

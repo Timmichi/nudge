@@ -71,6 +71,17 @@ public enum NudgeColor {
     /// The soft shadow under a face (board "Circle, medium, soft shadow", picked 2026-12-07) and under a pill.
     public static let softShadow = Color(light: 0x1C2742, lightAlpha: 0.25, dark: 0x000000, darkAlpha: 0.6)
 
+    /// A pill under the day strip (the toast): ink with white words, and a white edge; in dark a lifted grey with a
+    /// hairline.
+    public static let toast = Color(light: 0x1C2742, dark: 0x2A2D38)
+    public static let toastEdge = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.12)
+    /// The words on a toast's white Undo, ink in both modes.
+    public static let toastActionInk = Color(hex: 0x1C2742)
+    /// The gold "Kept your word" pill: its lighter end, its brown words and its warm shadow.
+    public static let goldLight = Color(hex: 0xF7D774)
+    public static let goldInk = Color(hex: 0x5A3B00)
+    public static let goldShadow = Color(light: 0xB8860B, lightAlpha: 0.33, dark: 0x000000, darkAlpha: 0.6)
+
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(
         stops: [

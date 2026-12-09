@@ -17,6 +17,7 @@ public struct TokensGallery: View {
         ("settingsCardEdge", NudgeColor.settingsCardEdge), ("settingsDivider", NudgeColor.settingsDivider),
         ("choiceTrack", NudgeColor.choiceTrack), ("choiceThumb", NudgeColor.choiceThumb),
         ("danger", NudgeColor.danger), ("dangerFill", NudgeColor.dangerFill),
+        ("toast", NudgeColor.toast), ("goldLight", NudgeColor.goldLight), ("goldInk", NudgeColor.goldInk),
     ]
 
     public var body: some View {
