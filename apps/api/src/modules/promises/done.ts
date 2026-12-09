@@ -3,7 +3,8 @@ import { sameWords, starsOf, type Stars } from "../../rules/promises.js";
 import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
-import { inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
 export type Kept =

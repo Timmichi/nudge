@@ -4,7 +4,8 @@ import { wipedOn } from "../../rules/recently-deleted.js";
 import { todayIn } from "../friends/standing.js";
 import { lockWithFriends, lockYours } from "./change.js";
 import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
-import { inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 // A promise in Recently deleted, with the local day it was deleted.
 export interface DeletedPromise {

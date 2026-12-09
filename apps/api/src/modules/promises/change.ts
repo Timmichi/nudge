@@ -3,7 +3,8 @@ import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
-import { addRows, allYourFriends, inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { addRows, allYourFriends, reread } from "./store.js";
 
 // A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time or place null removes it.
 // (`| undefined`: a field left out of a request reads as undefined.)

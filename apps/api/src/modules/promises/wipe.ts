@@ -2,7 +2,7 @@ import type pg from "pg";
 import { KEPT_DAYS } from "../../rules/recently-deleted.js";
 import { wipeFriend } from "../friends/friends.js";
 import { lockWithFriends } from "./change.js";
-import { inTransaction } from "./store.js";
+import { inTransaction } from "../../db.js";
 
 // SQL: `deletedAt` (a promise's or a friend's deleted_at), owned by user `u`, is 31 or more of u's local days before
 // the moment $1.
@@ -62,12 +62,11 @@ export async function wipeRecentlyDeleted(
   let wipedFriends = 0;
   for (const { user_id: userId, friend_id: friendId } of friends.rows) {
     wipedFriends += await inTransaction(pool, async (db) => {
-      // Locked before checking, so a restore at the same moment either comes first (and they stay) or waits.
-      await db.query("select 1 from friends where id = $1 for update", [friendId]);
-      const still = await db.query(`select 1 from friends f join users u on u.id = f.user_id where f.id = $2 and ${due("f.deleted_at")}`, [
-        now,
-        friendId,
-      ]);
+      // Locked as it's checked: a restore at the same moment either comes first (and they stay) or waits.
+      const still = await db.query(
+        `select 1 from friends f join users u on u.id = f.user_id where f.id = $2 and ${due("f.deleted_at")} for update of f`,
+        [now, friendId],
+      );
       if (still.rowCount === 0) return 0;
       return (await wipeFriend(db, userId, friendId)) ? 1 : 0;
     });

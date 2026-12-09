@@ -30,9 +30,6 @@ export interface PromiseStore {
   make(userId: string, today: string, promise: NewPromise): Promise<Made>;
 }
 
-// (Kept here too for the promise modules that import it from here.)
-export { inTransaction };
-
 // Whether every id is one of your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks
 // them) until the transaction ends, so a friend deleted meanwhile waits instead of hiding the rows written next.
 export async function allYourFriends(db: Db, userId: string, friendIds: string[]): Promise<boolean> {

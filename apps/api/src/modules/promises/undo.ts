@@ -3,7 +3,8 @@ import { canUndo, sameWords, starsOf, type MemberState } from "../../rules/promi
 import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
 import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { madeUpParts } from "./new-day.js";
-import { allYourFriends, inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { allYourFriends, reread } from "./store.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 

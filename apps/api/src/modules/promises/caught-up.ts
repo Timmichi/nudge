@@ -6,7 +6,8 @@ import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { starTotalOf } from "./done.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
-import { inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 // "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
 export interface CatchUp {

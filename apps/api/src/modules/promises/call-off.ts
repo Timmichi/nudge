@@ -2,7 +2,8 @@ import type pg from "pg";
 import { callOffState } from "../../rules/promises.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
-import { inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 export type CalledOff =
   | { status: "called_off"; bubble: YourBubble; changeId: string }
