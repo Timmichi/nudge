@@ -10812,7 +10812,7 @@ internal enum Operations {
     }
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    /// Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -11200,15 +11200,282 @@ internal enum Operations {
                         internal typealias promisesPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promises`.
                         internal var promises: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload`.
+                        internal struct friendsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/firstName`.
+                            internal var firstName: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/middleName`.
+                            internal var middleName: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/lastName`.
+                            internal var lastName: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/shortName`.
+                            internal var shortName: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/contactId`.
+                            internal var contactId: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/rhythmDays`.
+                            internal var rhythmDays: Swift.Int?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday`.
+                            internal struct birthdayPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday/month`.
+                                internal var month: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday/day`.
+                                internal var day: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday/year`.
+                                internal var year: Swift.Int?
+                                /// Creates a new `birthdayPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - month:
+                                ///   - day:
+                                ///   - year:
+                                internal init(
+                                    month: Swift.Int,
+                                    day: Swift.Int,
+                                    year: Swift.Int? = nil
+                                ) {
+                                    self.month = month
+                                    self.day = day
+                                    self.year = year
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case month
+                                    case day
+                                    case year
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.month = try container.decode(
+                                        Swift.Int.self,
+                                        forKey: .month
+                                    )
+                                    self.day = try container.decode(
+                                        Swift.Int.self,
+                                        forKey: .day
+                                    )
+                                    self.year = try container.decodeIfPresent(
+                                        Swift.Int.self,
+                                        forKey: .year
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "month",
+                                        "day",
+                                        "year"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday`.
+                            internal var birthday: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/pips`.
+                            internal var pips: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/lastCaughtUpOn`.
+                            internal var lastCaughtUpOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onBreak`.
+                            internal struct onBreakPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onBreak/since`.
+                                internal var since: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onBreak/until`.
+                                internal var until: Swift.String?
+                                /// Creates a new `onBreakPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - since:
+                                ///   - until:
+                                internal init(
+                                    since: Swift.String,
+                                    until: Swift.String? = nil
+                                ) {
+                                    self.since = since
+                                    self.until = until
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case since
+                                    case until
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                                    self.since = try container.decode(
+                                        Swift.String.self,
+                                        forKey: .since
+                                    )
+                                    self.until = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .until
+                                    )
+                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                        "since",
+                                        "until"
+                                    ])
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onBreak`.
+                            internal var onBreak: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/status`.
+                            internal var status: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/deletedAt`.
+                            internal var deletedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/wipedOn`.
+                            internal var wipedOn: Swift.String
+                            /// Creates a new `friendsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - firstName:
+                            ///   - middleName:
+                            ///   - lastName:
+                            ///   - shortName:
+                            ///   - contactId:
+                            ///   - rhythmDays:
+                            ///   - birthday:
+                            ///   - pips:
+                            ///   - lastCaughtUpOn:
+                            ///   - onBreak:
+                            ///   - status:
+                            ///   - deletedAt:
+                            ///   - wipedOn:
+                            internal init(
+                                id: Swift.String,
+                                firstName: Swift.String,
+                                middleName: Swift.String? = nil,
+                                lastName: Swift.String? = nil,
+                                shortName: Swift.String,
+                                contactId: Swift.String? = nil,
+                                rhythmDays: Swift.Int? = nil,
+                                birthday: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload? = nil,
+                                pips: Swift.Int,
+                                lastCaughtUpOn: Swift.String? = nil,
+                                onBreak: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload? = nil,
+                                status: Swift.String,
+                                deletedAt: Foundation.Date,
+                                wipedOn: Swift.String
+                            ) {
+                                self.id = id
+                                self.firstName = firstName
+                                self.middleName = middleName
+                                self.lastName = lastName
+                                self.shortName = shortName
+                                self.contactId = contactId
+                                self.rhythmDays = rhythmDays
+                                self.birthday = birthday
+                                self.pips = pips
+                                self.lastCaughtUpOn = lastCaughtUpOn
+                                self.onBreak = onBreak
+                                self.status = status
+                                self.deletedAt = deletedAt
+                                self.wipedOn = wipedOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case firstName
+                                case middleName
+                                case lastName
+                                case shortName
+                                case contactId
+                                case rhythmDays
+                                case birthday
+                                case pips
+                                case lastCaughtUpOn
+                                case onBreak
+                                case status
+                                case deletedAt
+                                case wipedOn
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.id = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .id
+                                )
+                                self.firstName = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .firstName
+                                )
+                                self.middleName = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .middleName
+                                )
+                                self.lastName = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .lastName
+                                )
+                                self.shortName = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .shortName
+                                )
+                                self.contactId = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .contactId
+                                )
+                                self.rhythmDays = try container.decodeIfPresent(
+                                    Swift.Int.self,
+                                    forKey: .rhythmDays
+                                )
+                                self.birthday = try container.decodeIfPresent(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload.self,
+                                    forKey: .birthday
+                                )
+                                self.pips = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .pips
+                                )
+                                self.lastCaughtUpOn = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .lastCaughtUpOn
+                                )
+                                self.onBreak = try container.decodeIfPresent(
+                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload.self,
+                                    forKey: .onBreak
+                                )
+                                self.status = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .status
+                                )
+                                self.deletedAt = try container.decode(
+                                    Foundation.Date.self,
+                                    forKey: .deletedAt
+                                )
+                                self.wipedOn = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .wipedOn
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "id",
+                                    "firstName",
+                                    "middleName",
+                                    "lastName",
+                                    "shortName",
+                                    "contactId",
+                                    "rhythmDays",
+                                    "birthday",
+                                    "pips",
+                                    "lastCaughtUpOn",
+                                    "onBreak",
+                                    "status",
+                                    "deletedAt",
+                                    "wipedOn"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friends`.
+                        internal typealias friendsPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friends`.
+                        internal var friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayload
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - promises:
-                        internal init(promises: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload) {
+                        ///   - friends:
+                        internal init(
+                            promises: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload,
+                            friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayload
+                        ) {
                             self.promises = promises
+                            self.friends = friends
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case promises
+                            case friends
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -11216,8 +11483,13 @@ internal enum Operations {
                                 Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload.self,
                                 forKey: .promises
                             )
+                            self.friends = try container.decode(
+                                Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayload.self,
+                                forKey: .friends
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "promises"
+                                "promises",
+                                "friends"
                             ])
                         }
                     }
@@ -11691,6 +11963,280 @@ internal enum Operations {
             /// - Throws: An error if `self` is not `.notFound`.
             /// - SeeAlso: `.notFound`.
             internal var notFound: Operations.deletePromiseNow.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Delete now: a friend in Recently deleted, gone for good with your history together
+    ///
+    /// Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
+    internal enum deleteFriendNow {
+        internal static let id: Swift.String = "deleteFriendNow"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.deleteFriendNow.Input.Path
+            /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteFriendNow.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.deleteFriendNow.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.deleteFriendNow.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.deleteFriendNow.Input.Path,
+                headers: Operations.deleteFriendNow.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                internal init() {}
+            }
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.deleteFriendNow.Output.NoContent)
+            /// No content
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            internal static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            internal var noContent: Operations.deleteFriendNow.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/401/content/json/error`.
+                        internal var error: Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/401/content/application\/json`.
+                    case json(Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteFriendNow.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteFriendNow.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.deleteFriendNow.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.deleteFriendNow.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/404/content/json/error`.
+                        internal var error: Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/404/content/application\/json`.
+                    case json(Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.deleteFriendNow.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.deleteFriendNow.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.deleteFriendNow.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.deleteFriendNow.Output.NotFound {
                 get throws {
                     switch self {
                     case let .notFound(response):

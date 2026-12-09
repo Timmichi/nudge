@@ -3301,7 +3301,7 @@ internal struct Client: APIProtocol {
     }
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    /// Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -3472,6 +3472,94 @@ internal struct Client: APIProtocol {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
                             Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
+    /// Delete now: a friend in Recently deleted, gone for good with your history together
+    ///
+    /// Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
+    internal func deleteFriendNow(_ input: Operations.deleteFriendNow.Input) async throws -> Operations.deleteFriendNow.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.deleteFriendNow.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/recently-deleted/friends/{}",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .delete
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 204:
+                    return .noContent(.init())
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.deleteFriendNow.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.deleteFriendNow.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)

@@ -89,7 +89,7 @@ const byName = (a: StoredFriend, b: StoredFriend): number =>
   a.firstName.localeCompare(b.firstName) || (a.lastName ?? "").localeCompare(b.lastName ?? "");
 
 // What the app sees of a friend: everything but the date added, plus the status line for today.
-function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
+export function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
   const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pips } = friend;
   const { lastCaughtUpOn, breakStartedOn, breakUntil } = friend;
   const onBreak =

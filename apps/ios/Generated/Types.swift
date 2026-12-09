@@ -174,7 +174,7 @@ internal protocol APIProtocol: Sendable {
     func restorePromise(_ input: Operations.restorePromise.Input) async throws -> Operations.restorePromise.Output
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    /// Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -186,6 +186,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/recently-deleted/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)`.
     func deletePromiseNow(_ input: Operations.deletePromiseNow.Input) async throws -> Operations.deletePromiseNow.Output
+    /// Delete now: a friend in Recently deleted, gone for good with your history together
+    ///
+    /// Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
+    func deleteFriendNow(_ input: Operations.deleteFriendNow.Input) async throws -> Operations.deleteFriendNow.Output
     /// Coming up: your open promises after today
     ///
     /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
@@ -565,7 +572,7 @@ extension APIProtocol {
     }
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    /// Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -583,6 +590,21 @@ extension APIProtocol {
         headers: Operations.deletePromiseNow.Input.Headers = .init()
     ) async throws -> Operations.deletePromiseNow.Output {
         try await deletePromiseNow(Operations.deletePromiseNow.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Delete now: a friend in Recently deleted, gone for good with your history together
+    ///
+    /// Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
+    internal func deleteFriendNow(
+        path: Operations.deleteFriendNow.Input.Path,
+        headers: Operations.deleteFriendNow.Input.Headers = .init()
+    ) async throws -> Operations.deleteFriendNow.Output {
+        try await deleteFriendNow(Operations.deleteFriendNow.Input(
             path: path,
             headers: headers
         ))

@@ -8,4 +8,6 @@ export const unusedFriends: FriendStore = {
   change: () => Promise.reject(new Error("friends are not used here")),
   remove: () => Promise.reject(new Error("friends are not used here")),
   restore: () => Promise.reject(new Error("friends are not used here")),
+  recentlyDeleted: () => Promise.reject(new Error("friends are not used here")),
+  deleteNow: () => Promise.reject(new Error("friends are not used here")),
 };

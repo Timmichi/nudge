@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { inTransaction } from "../../db.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { isFriendId } from "../friends/friends.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
@@ -29,21 +30,8 @@ export interface PromiseStore {
   make(userId: string, today: string, promise: NewPromise): Promise<Made>;
 }
 
-// Runs `work` in one transaction: everything it writes is saved together or not at all.
-export async function inTransaction<T>(pool: pg.Pool, work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
-    const result = await work(client);
-    await client.query("commit");
-    return result;
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
+// (Kept here too for the promise modules that import it from here.)
+export { inTransaction };
 
 // Whether every id is one of your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks
 // them) until the transaction ends, so a friend deleted meanwhile waits instead of hiding the rows written next.

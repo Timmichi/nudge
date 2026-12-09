@@ -95,7 +95,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now)(signedIn);
       answerRoutes(config.bubbles, config.users, config.now)(signedIn);
-      deletedRoutes(config.bubbles, config.users, config.now)(signedIn);
+      deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
     }),

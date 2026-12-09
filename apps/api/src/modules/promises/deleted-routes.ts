@@ -2,6 +2,8 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
+import type { FriendStore } from "../friends/friends.js";
+import { FriendShape, present as presentFriend } from "../friends/routes.js";
 import { todayIn } from "../friends/standing.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
@@ -13,11 +15,15 @@ const BubbleId = z.object({ id: z.string() });
 const CantDelete = z.object({ error: z.enum(["not_open", "on_its_day", "in_check_in"]) });
 // A promise in Recently deleted: when it was deleted, and the day it's wiped for good (your local date).
 const DeletedPromise = BubbleShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
-const RecentlyDeleted = z.object({ promises: z.array(DeletedPromise) });
+// A friend in Recently deleted, the same way.
+const DeletedFriend = FriendShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
+const RecentlyDeleted = z.object({ promises: z.array(DeletedPromise), friends: z.array(DeletedFriend) });
+const FriendId = z.object({ id: z.string() });
 
-// Deleting and Recently deleted (specs/005-promises, "Deleting"; decisions 4 and 20). Needs your account; anyone
-// else's bubble is 404. Deleting never takes back stars, pips or streak days.
-export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+// Deleting and Recently deleted (specs/005-promises, "Deleting"; decisions 4 and 20), with deleted friends (F2
+// follow-up). Needs your account; anyone else's bubble or friend is 404. Deleting never takes back stars, pips or
+// streak days.
+export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users: UserStore, clock: () => Date) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -78,7 +84,8 @@ export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () 
         schema: {
           operationId: "getRecentlyDeleted",
           summary: "Settings → Recently deleted: what can still be restored",
-          description: "Your deleted promises, newest first, each with when it was deleted and the day it's wiped.",
+          description:
+            "Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.",
           security: [{ bearerAuth: [] }],
           response: { 200: RecentlyDeleted, 401: Unauthorized, 404: NotFound },
         },
@@ -87,10 +94,18 @@ export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () 
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const now = todayIn(account.timeZone, clock());
-        const deleted = await bubbles.recentlyDeleted(request.userId, account.timeZone, now.date);
+        const [deleted, deletedFriends] = await Promise.all([
+          bubbles.recentlyDeleted(request.userId, account.timeZone, now.date),
+          friends.recentlyDeleted(request.userId, account.timeZone, now.date),
+        ]);
         return {
           promises: deleted.map(({ bubble, deletedAt, deletedOn }) => ({
             ...present(bubble, now),
+            deletedAt: deletedAt.toISOString(),
+            wipedOn: wipedOn(deletedOn),
+          })),
+          friends: deletedFriends.map(({ friend, deletedAt, deletedOn }) => ({
+            ...presentFriend(friend, now),
             deletedAt: deletedAt.toISOString(),
             wipedOn: wipedOn(deletedOn),
           })),
@@ -112,6 +127,26 @@ export function deletedRoutes(bubbles: BubbleStore, users: UserStore, clock: () 
       },
       async (request, reply) => {
         if (!(await bubbles.deleteNow(request.userId, request.params.id))) return reply.code(404).send({ error: "not_found" });
+        return reply.code(204).send(null);
+      },
+    );
+
+    routes.delete(
+      "/v1/recently-deleted/friends/:id",
+      {
+        schema: {
+          operationId: "deleteFriendNow",
+          summary: "Delete now: a friend in Recently deleted, gone for good with your history together",
+          description:
+            "Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or " +
+            "aren't in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        if (!(await friends.deleteNow(request.userId, request.params.id))) return reply.code(404).send({ error: "not_found" });
         return reply.code(204).send(null);
       },
     );
