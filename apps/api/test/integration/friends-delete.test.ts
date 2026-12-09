@@ -108,15 +108,28 @@ describe("restoring a friend", () => {
   });
 
   // Spec: "A row restored after its day passed, open when hidden, comes back cancelled, so restoring never breaks a
-  // promise." Break: their part left open, to count as broken.
-  it("brings back their part of a promise whose day passed as called off, and leaves the rest", async () => {
-    const friday = (await make(a, { text: "Friday", day: "2026-12-11", friendIds: [sam, leo] })).json<{ id: string }>().id;
+  // promise." Break: their part left open to count as broken, or a delete and restore excusing one already overdue.
+  it("brings back their part of a promise whose day passed meanwhile as called off, and leaves the rest", async () => {
+    const thursday = (await make(a, { text: "Thursday", day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
+    const friday = (await make(a, { text: "Friday", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
     const later = (await make(a, { text: "Later", day: "2026-12-20", friendIds: [sam] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-11T09:00:00Z"); // Thursday is overdue, waiting for the check-in
     await remove(a, sam);
     accounts.clock.now = at("2026-12-15T09:00:00Z");
     await restore(a, sam);
+    expect(await promiseNow(a, thursday)).toMatchObject({ friends: [{ id: sam, state: "open" }] });
     expect(await promiseNow(a, friday)).toMatchObject({ friends: [{ id: sam, state: "cancelled" }, { id: leo, state: "open" }] });
     expect(await promiseNow(a, later)).toMatchObject({ state: "open", friends: [{ id: sam, state: "open" }] });
+  });
+
+  // Decided while building: a promise you answered with Leo while Sam was away stays answered. Break: Sam's part
+  // reopening Lunch you called off.
+  it("leaves a promise called off while they were away called off", async () => {
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-20", friendIds: [sam, leo] })).json<{ id: string }>().id;
+    await remove(a, sam);
+    await call(a, "POST", `/v1/bubbles/${lunch}/call-off`, { actionId: randomUUID() });
+    await restore(a, sam);
+    expect(await promiseNow(a, lunch)).toMatchObject({ state: "cancelled", friends: [{ state: "cancelled" }, { state: "cancelled" }] });
   });
 
   // Kept 30 days: deleted Dec 10, restorable through Jan 9, gone on Jan 10 in Paris (before the wipe has run).

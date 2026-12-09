@@ -45,15 +45,15 @@ export async function inTransaction<T>(pool: pg.Pool, work: (db: pg.PoolClient) 
   }
 }
 
-// Whether every id is one of your friends, none in Recently deleted. Locked until the transaction ends, so a friend
-// wiped meanwhile waits instead of failing the rows written next.
+// Whether every id is one of your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks
+// them) until the transaction ends, so a friend deleted meanwhile waits instead of hiding the rows written next.
 export async function allYourFriends(db: Db, userId: string, friendIds: string[]): Promise<boolean> {
   if (friendIds.length === 0) return true;
   if (!friendIds.every(isFriendId)) return false;
-  const found = await db.query("select id from friends where user_id = $1 and id = any($2::uuid[]) and deleted_at is null for key share", [
-    userId,
-    friendIds,
-  ]);
+  const found = await db.query(
+    "select id from friends where user_id = $1 and id = any($2::uuid[]) and deleted_at is null order by id for share",
+    [userId, friendIds],
+  );
   return found.rowCount === new Set(friendIds).size;
 }
 

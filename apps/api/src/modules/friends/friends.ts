@@ -336,13 +336,19 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         }
         if (deletedAt !== null) {
           await client.query("update friends set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
-          // Their part of a promise whose day passed while hidden, still open, comes back called off
-          // (rules/promises.ts restoredState).
+          // Their open part of a promise comes back called off, so restoring never breaks a promise or reopens one:
+          // when its day passed while they were hidden (rules/promises.ts restoredState; one already overdue when
+          // they were deleted waits for the check-in), or when your other parts were all answered meanwhile (Lunch
+          // called off or kept with Leo while Sam was away).
           await client.query(
             `update bubble_members p set state = 'cancelled' from bubbles b
-             where b.id = p.bubble_id and p.user_id = $1 and p.friend_id = $2 and p.state = 'open'
-               and b.kind = 'promise' and b.day < $3`,
-            [userId, id, today],
+             where b.id = p.bubble_id and p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'promise'
+               and ((b.day > $5 and b.day < $3)
+                 or (not exists (select 1 from bubble_members o where o.bubble_id = b.id and o.user_id = $1
+                                 and o.id <> p.id and o.state = 'open')
+                     and exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.user_id = $1
+                                 and c.kind in ('done', 'cancelled') and c.undone_at is null and c.created_at >= $4)))`,
+            [userId, id, today, deletedAt, todayIn(timeZone, deletedAt).date],
           );
         }
         const after = await client.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
