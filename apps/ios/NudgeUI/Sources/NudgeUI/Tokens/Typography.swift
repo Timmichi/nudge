@@ -26,6 +26,8 @@ public enum NudgeFont {
     public static let chip = body(16, .bold, relativeTo: .callout)
     /// The first name in a bubble's person chip.
     public static let personChip = body(12.5, .bold, relativeTo: .caption)
+    /// The names in the person chip on a promise card ("Sam & Priya").
+    public static let personChipCard = body(15, .bold, relativeTo: .body)
     /// A settings row's title.
     public static let settingsTitle = body(17, .medium, relativeTo: .body)
     /// The line under a settings row's title ("Everything goes. Asks you first.").
