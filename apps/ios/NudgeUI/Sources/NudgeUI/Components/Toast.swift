@@ -4,7 +4,8 @@ import SwiftUI
 /// promises", d, picked 2026-12-07): a title, or a title and a quieter line under it; stars only in the done moment,
 /// right after the title; at most one action, Undo, with a ring that runs down for 6 s. Ink for what you did or
 /// changed, gold only for Kept your word. As wide as its words, 370 pt at most; longer words wrap. The screen places
-/// it centred under the strip and takes it away when `NudgeMotion.undoWindow` ends.
+/// it centred under the strip, gives each one its own `.id` (the change's id) so a new toast starts its ring afresh,
+/// and takes it away when `NudgeMotion.undoWindow` ends.
 public struct Toast: View {
     public enum Style: Sendable {
         /// What you did or changed: white words on ink.
@@ -44,7 +45,7 @@ public struct Toast: View {
 
     /// The title, then a star and "+80", as one text so it wraps as one line of words.
     private var titleLine: Text {
-        guard let stars else { return Text(title) }
+        guard let stars, stars > 0 else { return Text(title) }
         let tint = style == .ink ? NudgeColor.gold : words
         let earned = Text("\(Image(systemName: "star.fill")) +\(stars)").foregroundStyle(tint)
         return Text("\(title)  \(earned)")
@@ -65,7 +66,8 @@ public struct Toast: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                [title, stars.map { "\($0) stars" }, detail].compactMap(\.self).joined(separator: ", "))
+                [title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, detail].compactMap(\.self).joined(
+                    separator: ", "))
             if let undo { UndoButton(action: undo) }
         }
         .foregroundStyle(words)
@@ -111,7 +113,7 @@ private struct UndoButton: View {
         }
         .buttonStyle(.plain)
         .onAppear {
-            withAnimation(.linear(duration: Double(NudgeMotion.undoWindow.components.seconds))) { left = 0 }
+            withAnimation(.linear(duration: NudgeMotion.undoWindow / .seconds(1))) { left = 0 }
         }
     }
 }
@@ -153,7 +155,7 @@ public enum CountsAs: String, CaseIterable, Sendable {
 /// The done moment (spec F7, the done pills, 2026-12-07): the first pill says what you did, with its stars and Undo
 /// ("Met up with Sam ★ +80"; a promise to yourself, "Go for a run · done ★ +10"). When Kept your word is earned, a gold
 /// pill slides in 8 pt under it 0.4 s later ("Kept your word ★ +40"). When no stars were added the first pill says why
-/// on a second line, never a bare zero.
+/// on a second line, never a bare zero. Like `Toast`, the screen gives each one its own `.id`.
 public struct DoneToast: View {
     /// What was done.
     public enum Done: Sendable {
