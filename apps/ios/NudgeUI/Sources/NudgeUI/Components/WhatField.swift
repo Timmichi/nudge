@@ -10,12 +10,12 @@ public struct WhatField: View {
     let placeholder: String
 
     /// The most characters What can have, as the server checks it.
-    public static let limit = 40
+    public nonisolated static let limit = 40
     /// The counter shows from this many characters on.
-    static let counterFrom = 30
+    nonisolated static let counterFrom = 30
 
     /// - Parameters:
-    ///   - names: the names of the friends on the chip ("Sam Lee"); their first names are looked for in the words.
+    ///   - names: the first names of the friends on the chip ("Sam", "Mary Jane"), as they'd be typed.
     public init(text: Binding<String>, names: [String] = [], placeholder: String = "What will you do?") {
         _text = text
         self.names = names
@@ -29,12 +29,12 @@ public struct WhatField: View {
                 Spacer()
                 if let counter = Self.counter(for: text) {
                     Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
-                        .accessibilityLabel("\(Self.limit - text.count) characters left")
+                        .accessibilityLabel("\(max(0, Self.limit - text.count)) characters left")
                 }
             }
             TextField("What", text: $text, prompt: Text(placeholder).foregroundStyle(NudgeColor.quiet))
                 .font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
-                .onChange(of: text) { _, typed in
+                .onChange(of: text, initial: true) { _, typed in
                     let fitted = Self.fitted(typed)
                     if fitted != typed { text = fitted }
                 }
@@ -59,17 +59,20 @@ public struct WhatField: View {
     }
 
     /// "9 left" from 30 characters on, nil before.
-    public static func counter(for text: String) -> String? {
-        text.count >= counterFrom ? "\(limit - text.count) left" : nil
+    public nonisolated static func counter(for text: String) -> String? {
+        text.count >= counterFrom ? "\(max(0, limit - text.count)) left" : nil
     }
 
-    /// The words cut to the limit, so typing or pasting past it stops there.
-    public static func fitted(_ text: String) -> String {
-        text.count > limit ? String(text.prefix(limit)) : text
+    /// The words cut to the limit, so typing or pasting past it stops there. The server also refuses more than 160
+    /// code points (40 family emoji are 280), so those are cut too.
+    public nonisolated static func fitted(_ text: String) -> String {
+        var fitted = text.count > limit ? String(text.prefix(limit)) : text
+        while fitted.unicodeScalars.count > 160 { fitted.removeLast() }
+        return fitted
     }
 
-    /// Whether any of the friends' first names is in the words, as a whole word, ignoring capitals.
-    public static func namesFound(in text: String, names: [String]) -> Bool {
+    /// Whether any of the friends' first names is in the words, as whole words, ignoring capitals.
+    public nonisolated static func namesFound(in text: String, names: [String]) -> Bool {
         names.contains { name in
             guard let pattern = namePattern(name) else { return false }
             return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
@@ -77,15 +80,16 @@ public struct WhatField: View {
     }
 
     /// The words without the friends' first names: "Basketball with Sam" is "Basketball", "Bring Noah some soup" is
-    /// "Bring some soup". A "with", "for", "to", "and" or "&" just before a name goes with it, and so does a "'s"
-    /// after it.
-    public static func removingNames(_ names: [String], from text: String) -> String {
+    /// "Bring some soup", "Sam's birthday" is "Birthday". A "with", "for", "to", "at", "from", "and" or "&" just before
+    /// a name goes with it.
+    public nonisolated static func removingNames(_ names: [String], from text: String) -> String {
         var result = text
         for name in names {
             guard let pattern = namePattern(name) else { continue }
-            result = result.replacingOccurrences(
-                of: #"(?:\b(?:with|for|to|and)\s+|&\s*)?"# + pattern, with: "",
-                options: [.regularExpression, .caseInsensitive])
+            for remove in [pattern + #"['’]s\b"#, #"(?:\b(?:with|for|to|at|from|and)\s+|&\s*)?"# + pattern] {
+                result = result.replacingOccurrences(
+                    of: remove, with: "", options: [.regularExpression, .caseInsensitive])
+            }
         }
         result = result.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
@@ -96,10 +100,12 @@ public struct WhatField: View {
         return result
     }
 
-    /// A name's first word as a whole word, with an optional "'s".
-    private static func namePattern(_ name: String) -> String? {
-        guard let first = name.split(separator: " ").first else { return nil }
-        return #"\b"# + NSRegularExpression.escapedPattern(for: String(first)) + #"(?:['’]s)?\b"#
+    /// A first name ("Mary Jane") as whole words.
+    private nonisolated static func namePattern(_ name: String) -> String? {
+        let words = name.split(whereSeparator: \.isWhitespace).map {
+            NSRegularExpression.escapedPattern(for: String($0))
+        }
+        return words.isEmpty ? nil : #"\b"# + words.joined(separator: #"\s+"#) + #"\b"#
     }
 }
 
@@ -117,7 +123,7 @@ struct WhatFieldStates: View {
             WhatField(text: $short)
             WhatField(text: $nearLimit)
             WhatField(text: $full)
-            WhatField(text: $named, names: ["Sam Lee", "Priya Shah"])
+            WhatField(text: $named, names: ["Sam", "Priya"])
         }
     }
 }
