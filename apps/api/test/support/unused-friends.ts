@@ -7,4 +7,5 @@ export const unusedFriends: FriendStore = {
   list: () => Promise.reject(new Error("friends are not used here")),
   change: () => Promise.reject(new Error("friends are not used here")),
   remove: () => Promise.reject(new Error("friends are not used here")),
+  restore: () => Promise.reject(new Error("friends are not used here")),
 };

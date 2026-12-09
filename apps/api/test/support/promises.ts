@@ -10,7 +10,7 @@ export interface Signed {
 }
 
 export function promiseHelpers(accounts: () => TestAccounts) {
-  const call = (who: Signed, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
+  const call = (who: Signed, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object) =>
     accounts().app.inject({ method, url, headers: { authorization: who.authorization }, ...(payload ? { payload } : {}) });
   return {
     call,

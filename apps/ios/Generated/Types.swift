@@ -60,9 +60,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
     func changeFriend(_ input: Operations.changeFriend.Input) async throws -> Operations.changeFriend.Output
-    /// Delete a friend and your whole history with them
+    /// Delete a friend: they wait 30 days in Recently deleted
     ///
-    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    /// Hidden everywhere with their promises, nudges and history (a promise also with Leo stays for Leo), until restored, deleted now, or wiped 30 days on. Deleting never takes back stars. Already deleted: 204. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `DELETE /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
@@ -81,6 +81,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
     func endBreak(_ input: Operations.endBreak.Input) async throws -> Operations.endBreak.Output
+    /// Bring a friend back from Recently deleted, with everything of theirs
+    ///
+    /// Their part of a promise whose day passed meanwhile comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as they are. 404 for an id that isn't one of your friends, or once their wipe day has come.
+    ///
+    /// - Remark: HTTP `POST /v1/friends/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/restore/post(restoreFriend)`.
+    func restoreFriend(_ input: Operations.restoreFriend.Input) async throws -> Operations.restoreFriend.Output
     /// Today and the next 6 days, in your time zone
     ///
     /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
@@ -304,9 +311,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Delete a friend and your whole history with them
+    /// Delete a friend: they wait 30 days in Recently deleted
     ///
-    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    /// Hidden everywhere with their promises, nudges and history (a promise also with Leo stays for Leo), until restored, deleted now, or wiped 30 days on. Deleting never takes back stars. Already deleted: 204. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `DELETE /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
@@ -347,6 +354,21 @@ extension APIProtocol {
         headers: Operations.endBreak.Input.Headers = .init()
     ) async throws -> Operations.endBreak.Output {
         try await endBreak(Operations.endBreak.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Bring a friend back from Recently deleted, with everything of theirs
+    ///
+    /// Their part of a promise whose day passed meanwhile comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as they are. 404 for an id that isn't one of your friends, or once their wipe day has come.
+    ///
+    /// - Remark: HTTP `POST /v1/friends/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/restore/post(restoreFriend)`.
+    internal func restoreFriend(
+        path: Operations.restoreFriend.Input.Path,
+        headers: Operations.restoreFriend.Input.Headers = .init()
+    ) async throws -> Operations.restoreFriend.Output {
+        try await restoreFriend(Operations.restoreFriend.Input(
             path: path,
             headers: headers
         ))

@@ -19,6 +19,7 @@ const noFriends: FriendStore = {
   list: () => Promise.reject(new Error("not used")),
   change: () => Promise.reject(new Error("not used")),
   remove: () => Promise.reject(new Error("not used")),
+  restore: () => Promise.reject(new Error("not used")),
 };
 
 const noBubbles = new Proxy({} as BubbleStore, {

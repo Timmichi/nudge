@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { sameWords, starsOf, type Stars } from "../../rules/promises.js";
-import { fingerprint, factsOf, type Db, type YourBubble, type YourRow } from "./read.js";
+import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction, reread } from "./store.js";
@@ -51,9 +51,9 @@ async function again(db: Db, userId: string, change: { id: string; bubbleId: str
   ]);
   const stars = recorded.rows[0]?.stars;
   if (stars === undefined || stars === null) return { status: "bad_request" };
-  const bubble = await reread(db, userId, change.bubbleId);
-  // Deleted since: it's in Recently deleted, hidden everywhere.
-  if (bubble.deletedAt !== null) return { status: "not_found" };
+  const bubble = await readBubble(db, userId, change.bubbleId);
+  // Deleted since (it, or the only friend on it): it's in Recently deleted, hidden everywhere.
+  if (bubble === null || bubble.deletedAt !== null) return { status: "not_found" };
   return { status: "done", bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id };
 }
 

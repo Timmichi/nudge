@@ -5,7 +5,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import { todayIn } from "../friends/standing.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
-import { wipedOn } from "./deleted.js";
+import { wipedOn } from "../../rules/recently-deleted.js";
 import { NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 

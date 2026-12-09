@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { lockWithFriends } from "./change.js";
-import { KEPT_DAYS } from "./deleted.js";
+import { KEPT_DAYS } from "../../rules/recently-deleted.js";
 import { inTransaction } from "./store.js";
 
 // SQL: bubble `b`, owned by user `u`, was deleted 31 or more of u's local days before the moment $1.

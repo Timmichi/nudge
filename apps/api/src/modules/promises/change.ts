@@ -76,12 +76,14 @@ export async function writeBubble(db: Db, id: string, fields: Record<string, unk
 const onIt = (friendIds: string[]): string[] => (friendIds.length === 0 ? [""] : friendIds);
 
 // Everyone on it becomes `friendIds` ([] is just you): new rows first, so the bubble is never left with nobody in it
-// (the delete_empty_bubble trigger), then the rows of those taken off.
+// (the delete_empty_bubble trigger), then the rows of those taken off. A friend in Recently deleted keeps their hidden
+// row, so restoring them brings their part back.
 export async function setFriends(db: Db, userId: string, bubble: YourBubble, friendIds: string[], today: string): Promise<void> {
   await addRows(db, userId, bubble.id, friendIds, today);
   await db.query(
-    `delete from bubble_members where bubble_id = $1 and user_id = $2
-     and not (coalesce(friend_id::text, '') = any($3::text[]))`,
+    `delete from bubble_members p where bubble_id = $1 and user_id = $2
+     and not (coalesce(friend_id::text, '') = any($3::text[]))
+     and not exists (select 1 from friends f where f.id = p.friend_id and f.user_id = p.user_id and f.deleted_at is not null)`,
     [bubble.id, userId, onIt(friendIds)],
   );
 }

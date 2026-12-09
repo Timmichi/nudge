@@ -40,7 +40,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     ...caughtUpStore(pool),
     ...deletedStore(pool),
     async hasFriends(userId) {
-      const result = await pool.query("select 1 from friends where user_id = $1 limit 1", [userId]);
+      const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;
     },
     ahead(userId, today) {
@@ -52,7 +52,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     },
     async replaceSamples(userId, today) {
       const friends = await pool.query<{ id: string }>(
-        "select id from friends where user_id = $1 order by created_at, id limit 3",
+        "select id from friends where user_id = $1 and deleted_at is null order by created_at, id limit 3",
         [userId],
       );
       const first = friends.rows[0];

@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { callOffState } from "../../rules/promises.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
-import { fingerprint, type YourBubble } from "./read.js";
+import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction, reread } from "./store.js";
 
 export type CalledOff =
@@ -43,9 +43,11 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         const known = await knownAction(db, userId, actionId);
         if (known !== null) {
           if (known.kind !== "cancelled" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
-          const again = await reread(db, userId, known.bubbleId);
-          // Deleted since: it's in Recently deleted, hidden everywhere.
-          return again.deletedAt !== null ? { status: "not_found" } : { status: "called_off", bubble: again, changeId: known.id };
+          const again = await readBubble(db, userId, known.bubbleId);
+          // Deleted since (it, or the only friend on it): it's in Recently deleted, hidden everywhere.
+          return again === null || again.deletedAt !== null
+            ? { status: "not_found" }
+            : { status: "called_off", bubble: again, changeId: known.id };
         }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };

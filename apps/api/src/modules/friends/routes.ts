@@ -311,18 +311,45 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       {
         schema: {
           operationId: "deleteFriend",
-          summary: "Delete a friend and your whole history with them",
+          summary: "Delete a friend: they wait 30 days in Recently deleted",
           description:
-            "For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.",
+            "Hidden everywhere with their promises, nudges and history (a promise also with Leo stays for Leo), until " +
+            "restored, deleted now, or wiped 30 days on. Deleting never takes back stars. Already deleted: 204. 404 " +
+            "for an id that isn't one of your friends.",
           security: [{ bearerAuth: [] }],
           params: FriendId,
           response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
         },
       },
       async (request, reply) => {
-        const removed = await friends.remove(request.userId, request.params.id);
-        if (!removed) return reply.code(404).send({ error: "not_found" });
+        const result = await friends.remove(request.userId, now(), request.params.id);
+        if (result === "not_found") return reply.code(404).send({ error: "not_found" });
         return reply.code(204).send(null);
+      },
+    );
+
+    routes.post(
+      "/v1/friends/:id/restore",
+      {
+        schema: {
+          operationId: "restoreFriend",
+          summary: "Bring a friend back from Recently deleted, with everything of theirs",
+          description:
+            "Their part of a promise whose day passed meanwhile comes back called off (cancelled), so restoring never " +
+            "breaks a promise. Not deleted: answered as they are. 404 for an id that isn't one of your friends, or " +
+            "once their wipe day has come.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 200: FriendShape, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const today = todayIn(account.timeZone, now());
+        const friend = await friends.restore(request.userId, account.timeZone, today.date, request.params.id);
+        if (friend === null) return reply.code(404).send({ error: "not_found" });
+        return present(friend, today);
       },
     );
   };
