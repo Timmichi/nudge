@@ -3,7 +3,14 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
-import { onBreakOn, type Birthday, type FriendChanges, type FriendStore, type StoredFriend } from "./friends.js";
+import {
+  onBreakOn,
+  type Birthday,
+  type FriendChanges,
+  type FriendStore,
+  type NewFriend,
+  type StoredFriend,
+} from "./friends.js";
 import { groups, standingOf, todayIn, type Today } from "./standing.js";
 
 const BirthdayShape = z.object({
@@ -53,6 +60,8 @@ const AddFriend = z.object({
   // Left out is rhythm None. The app fills it in from "How close are you?" (7, 14, 30 or 90); any 1 to 365 is fine.
   rhythmDays: z.int().min(1).max(365).optional(),
   birthday: BirthdayIn.optional(),
+  // true after "Bring back your history with Sam?" → No: added as someone new, the one deleted left as they are.
+  startFresh: z.literal(true).optional(),
 });
 // Only the fields sent change. Clearing is said with a value, never null (the generated Swift client can't send
 // null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday; remove lists the
@@ -72,6 +81,9 @@ const ChangeFriend = z.object({
 const TakeBreak = z.object({ until: z.iso.date().optional() });
 const FriendId = z.object({ id: z.string() });
 const NotFound = z.object({ error: z.literal("not_found") });
+// The same contact or name as a friend in Recently deleted: id is theirs, for "Bring back your history with Sam?" (yes:
+// POST /v1/friends/:id/restore; no: send it again with startFresh).
+const InRecentlyDeleted = z.object({ error: z.literal("in_recently_deleted"), id: z.string() });
 // bad_birthday: a date that doesn't exist (Feb 30, or Feb 29 in a year that had none) or a year still to come.
 // bad_break: a break that would end today or earlier.
 const BadRequest = z.object({ error: z.enum(["bad_request", "bad_birthday", "bad_break"]) });
@@ -83,6 +95,12 @@ export function realBirthday(birthday: Birthday, now: Date): boolean {
   const exists = date.getUTCMonth() === birthday.month - 1 && date.getUTCDate() === birthday.day;
   return exists && (birthday.year === null || birthday.year <= now.getUTCFullYear());
 }
+
+// The same person as one in Recently deleted: the same contact, or the same whole name whatever the capitals.
+const lower = (part: string | null): string | null => part?.toLowerCase() ?? null;
+const samePerson = (deleted: StoredFriend, added: NewFriend): boolean =>
+  (added.contactId !== null && deleted.contactId === added.contactId) ||
+  (["firstName", "middleName", "lastName"] as const).every((part) => lower(deleted[part]) === lower(added[part]));
 
 // The list's tie order: first name, then last name (none first).
 const byName = (a: StoredFriend, b: StoredFriend): number =>
@@ -148,11 +166,12 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
           operationId: "addFriend",
           summary: "Add a friend",
           description:
-            "Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me " +
-            "first).",
+            "Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for " +
+            "the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 " +
+            "when you have no account yet (PUT /v1/me first).",
           security: [{ bearerAuth: [] }],
           body: AddFriend,
-          response: { 201: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+          response: { 201: FriendShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: InRecentlyDeleted },
         },
       },
       async (request, reply) => {
@@ -166,16 +185,17 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         if (birthday !== null && !realBirthday(birthday, now())) return reply.code(400).send({ error: "bad_birthday" });
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const friend = await friends.add(request.userId, account.timeZone, {
-          firstName,
-          middleName,
-          lastName,
-          contactId,
-          rhythmDays,
-          birthday,
-        });
+        const added: NewFriend = { firstName, middleName, lastName, contactId, rhythmDays, birthday };
+        const today = todayIn(account.timeZone, now());
+        if (request.body.startFresh !== true) {
+          const deleted = await friends.recentlyDeleted(request.userId, account.timeZone, today.date);
+          // Newest first, so the one deleted last is offered.
+          const match = deleted.find(({ friend }) => samePerson(friend, added));
+          if (match !== undefined) return reply.code(409).send({ error: "in_recently_deleted", id: match.friend.id });
+        }
+        const friend = await friends.add(request.userId, account.timeZone, added);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return reply.code(201).send(present(friend, todayIn(account.timeZone, now())));
+        return reply.code(201).send(present(friend, today));
       },
     );
 

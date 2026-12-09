@@ -1822,7 +1822,7 @@ internal enum Operations {
     }
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -1886,6 +1886,8 @@ internal enum Operations {
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/birthday`.
                     internal var birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload?
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/json/startFresh`.
+                    internal var startFresh: Swift.Bool?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -1895,13 +1897,15 @@ internal enum Operations {
                     ///   - contactId:
                     ///   - rhythmDays:
                     ///   - birthday:
+                    ///   - startFresh:
                     internal init(
                         firstName: Swift.String,
                         middleName: Swift.String? = nil,
                         lastName: Swift.String? = nil,
                         contactId: Swift.String? = nil,
                         rhythmDays: Swift.Int? = nil,
-                        birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload? = nil
+                        birthday: Operations.addFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
+                        startFresh: Swift.Bool? = nil
                     ) {
                         self.firstName = firstName
                         self.middleName = middleName
@@ -1909,6 +1913,7 @@ internal enum Operations {
                         self.contactId = contactId
                         self.rhythmDays = rhythmDays
                         self.birthday = birthday
+                        self.startFresh = startFresh
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case firstName
@@ -1917,6 +1922,7 @@ internal enum Operations {
                         case contactId
                         case rhythmDays
                         case birthday
+                        case startFresh
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/friends/POST/requestBody/content/application\/json`.
@@ -2225,6 +2231,99 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case in_recently_deleted = "in_recently_deleted"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content/json/error`.
+                        internal var error: Operations.addFriend.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content/json/id`.
+                        internal var id: Swift.String
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        ///   - id:
+                        internal init(
+                            error: Operations.addFriend.Output.Conflict.Body.jsonPayload.errorPayload,
+                            id: Swift.String
+                        ) {
+                            self.error = error
+                            self.id = id
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                            case id
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.addFriend.Output.Conflict.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            self.id = try container.decode(
+                                Swift.String.self,
+                                forKey: .id
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error",
+                                "id"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content/application\/json`.
+                    case json(Operations.addFriend.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addFriend.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addFriend.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addFriend.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.addFriend.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.addFriend.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
                             response: self
                         )
                     }

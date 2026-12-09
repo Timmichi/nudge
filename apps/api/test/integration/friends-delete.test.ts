@@ -162,3 +162,40 @@ describe("another account", () => {
     expect((await call(a, "GET", `/v1/friends/${sam}`)).statusCode).toBe(404);
   });
 });
+
+describe("adding them again", () => {
+  const add = (who: Signed, body: object) => call(who, "POST", "/v1/friends", body);
+  const contact = "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson";
+
+  // Spec: the same contact or name within 30 days answers 409 in_recently_deleted with its id, and the app offers
+  // "Bring back your history with Sam?". Break: no check, a check that minds capitals, or one that ignores the contact.
+  it("asks to bring back the one deleted, by the same name or the same contact, and restores them", async () => {
+    const kim = (await add(a, { firstName: "Sam", lastName: "Kim", contactId: contact })).json<{ id: string }>().id;
+    await make(a, { text: "Lunch", day: "2026-12-20", friendIds: [sam] });
+    await remove(a, sam);
+    await remove(a, kim);
+    expect((await add(a, { firstName: "sam" })).json()).toEqual({ error: "in_recently_deleted", id: sam });
+    expect((await add(a, { firstName: "Samuel", contactId: contact })).json()).toEqual({ error: "in_recently_deleted", id: kim });
+    expect((await add(a, { firstName: "Sam" })).statusCode).toBe(409);
+    expect((await restore(a, sam)).statusCode).toBe(200);
+    expect(await comingUp(a)).toEqual({ Lunch: [sam] });
+  });
+
+  // Break: startFresh ignored, or wiping the one deleted instead of leaving them in Recently deleted.
+  it("adds someone new with startFresh, and leaves the one deleted where they are", async () => {
+    await remove(a, sam);
+    const res = await add(a, { firstName: "Sam", startFresh: true });
+    expect(res.statusCode).toBe(201);
+    expect(res.json<{ id: string }>().id).not.toBe(sam);
+    expect((await restore(a, sam)).statusCode).toBe(200);
+  });
+
+  // Break: matching a different whole name, another account's friends, or someone past their wipe day.
+  it("adds them as usual when nobody in Recently deleted matches", async () => {
+    await remove(a, sam);
+    expect((await add(a, { firstName: "Sam", lastName: "Kim" })).statusCode).toBe(201);
+    expect((await add(await signedUp("Europe/Paris"), { firstName: "Sam" })).statusCode).toBe(201);
+    accounts.clock.now = at("2027-01-09T23:30:00Z"); // Jan 10 in Paris: Sam's wipe day
+    expect((await add(a, { firstName: "Sam" })).statusCode).toBe(201);
+  });
+});
