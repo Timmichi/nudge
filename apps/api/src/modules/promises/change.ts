@@ -35,9 +35,16 @@ export type Promised = { status: "promised"; bubble: YourBubble } | { status: "n
 // when it isn't yours or is in Recently deleted.
 export async function lockYours(db: Db, userId: string, id: string): Promise<YourBubble | null> {
   if (!isBubbleId(id)) return null;
-  // Its friends first (in id order, so two changes sharing friends take them in the same order), then the bubble: the
-  // order deleting a friend takes them in (the friend, then its bubbles), so neither can deadlock the other. "No key
-  // update" makes a friend's delete wait, but not an edit that only checks a friend is there ("key share").
+  await lockWithFriends(db, userId, id);
+  const bubble = await readBubble(db, userId, id);
+  return bubble === null || bubble.deletedAt !== null ? null : bubble;
+}
+
+// Locks one of your bubbles (an id already checked), deleted or not: its friends first (in id order, so two changes
+// sharing friends take them in the same order), then the bubble: the order deleting a friend takes them in (the
+// friend, then its bubbles), so neither can deadlock the other. "No key update" makes a friend's delete wait, but not
+// an edit that only checks a friend is there ("key share").
+export async function lockWithFriends(db: Db, userId: string, id: string): Promise<void> {
   await db.query(
     `select 1 from friends f join bubble_members p on p.friend_id = f.id and p.user_id = f.user_id
      where p.bubble_id = $2 and p.user_id = $1 order by f.id for no key update of f`,
@@ -47,8 +54,6 @@ export async function lockYours(db: Db, userId: string, id: string): Promise<You
     "select 1 from bubbles b join bubble_members p on p.bubble_id = b.id where b.id = $2 and p.user_id = $1 for update of b",
     [userId, id],
   );
-  const bubble = await readBubble(db, userId, id);
-  return bubble === null || bubble.deletedAt !== null ? null : bubble;
 }
 
 // A place stays only on Help and Meet up: changing the kind to another one empties it; sending one with another

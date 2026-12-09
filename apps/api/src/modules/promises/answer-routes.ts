@@ -5,7 +5,8 @@ import { Unauthorized } from "../auth/plugin.js";
 import { todayIn } from "../friends/standing.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
-import { BadRequest, Clock, FriendIds, hasDuplicates, NotFound } from "./routes.js";
+import { countsAsKinds } from "../../rules/stars.js";
+import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -31,6 +32,23 @@ const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"
 const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional() });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
+// "We caught up": what you did (it sets the stars), optional words and "Anything to remember", and the day it happened
+// (today if left out; up to 6 days back).
+const CaughtUpBody = z.object({
+  id: z.uuid(),
+  countsAs: z.enum(countsAsKinds),
+  text: Title.optional(),
+  details: Details.optional(),
+  day: z.iso.date().optional(),
+});
+// What it earned, your total, and the change, for the done pill's Undo.
+const CaughtUpShape = z.object({
+  bubble: BubbleShape,
+  stars: z.object({ kind: z.int(), keptYourWord: z.int() }),
+  starTotal: z.int(),
+  changeId: z.string(),
+});
+const IdTaken = z.object({ error: z.literal("id_taken") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
 // Every call is safe to repeat: a resend (the same actionId) answers what the first one did.
@@ -166,6 +184,40 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
         return reply.code(409).send({ error: result.status });
+      },
+    );
+
+    routes.post(
+      "/v1/friends/:id/caught-up",
+      {
+        schema: {
+          operationId: "caughtUp",
+          summary: "We caught up: something you did with a friend, already done",
+          description:
+            "A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 " +
+            "otherwise), titled \"Caught up\" unless text is sent. It earns countsAs's stars and makes the friend's " +
+            "last catch-up the later of what it was and that day. The same id again: the one already made (200). " +
+            "404 for an id that isn't one of your friends; 409 id_taken.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: CaughtUpBody,
+          response: { 200: CaughtUpShape, 201: CaughtUpShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: IdTaken },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayIn(account.timeZone, moment);
+        const { id, countsAs, text = "Caught up", details = "", day = now.date } = request.body;
+        const made = { id, countsAs, text, details, day };
+        const result = await bubbles.caughtUp(request.userId, request.params.id, now.date, moment, made);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "id_taken") return reply.code(409).send({ error: "id_taken" });
+        const { stars, starTotal, changeId } = result;
+        const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId };
+        return reply.code(result.status === "new" ? 201 : 200).send(answer);
       },
     );
 

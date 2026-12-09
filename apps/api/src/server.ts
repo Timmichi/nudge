@@ -11,6 +11,7 @@ import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./mod
 import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
 import { createBubbleStore } from "./modules/today/bubbles.js";
+import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -86,9 +87,25 @@ app.addHook("onClose", async () => {
 });
 
 // Start the job queue before taking traffic; if it can't start, the process exits and the deploy fails.
-queue.jobs = await startJobs(databaseUrl, (error) => {
-  app.log.error({ err: error }, "job queue error");
-});
+queue.jobs = await startJobs(
+  databaseUrl,
+  (error) => {
+    app.log.error({ err: error }, "job queue error");
+  },
+  async () => {
+    try {
+      const { wiped, skipped } = await wipeRecentlyDeleted(pool, new Date());
+      app.log.info({ wiped }, "wiped promises 30 days in Recently deleted");
+      // Someone's time zone that Postgres doesn't know: their Recently deleted is never wiped until it's fixed.
+      if (skipped > 0) reportProblem("Recently deleted not wiped: unknown time zones", `${String(skipped)} promises skipped`);
+    } catch (error) {
+      // pg-boss keeps a failed job's error to itself: say so here, then let it retry.
+      app.log.error({ err: error }, "wiping Recently deleted failed");
+      reportProblem("wiping Recently deleted failed", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  },
+);
 if (sentry.on) {
   app.log.info({ environment: sentry.environment, release: sentry.release }, "Sentry is on");
 } else {

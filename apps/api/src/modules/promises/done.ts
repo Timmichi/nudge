@@ -52,6 +52,8 @@ async function again(db: Db, userId: string, change: { id: string; bubbleId: str
   const stars = recorded.rows[0]?.stars;
   if (stars === undefined || stars === null) return { status: "bad_request" };
   const bubble = await reread(db, userId, change.bubbleId);
+  // Deleted since: it's in Recently deleted, hidden everywhere.
+  if (bubble.deletedAt !== null) return { status: "not_found" };
   return { status: "done", bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id };
 }
 

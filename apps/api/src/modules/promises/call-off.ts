@@ -43,7 +43,9 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         const known = await knownAction(db, userId, actionId);
         if (known !== null) {
           if (known.kind !== "cancelled" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
-          return { status: "called_off", bubble: await reread(db, userId, known.bubbleId), changeId: known.id };
+          const again = await reread(db, userId, known.bubbleId);
+          // Deleted since: it's in Recently deleted, hidden everywhere.
+          return again.deletedAt !== null ? { status: "not_found" } : { status: "called_off", bubble: again, changeId: known.id };
         }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
