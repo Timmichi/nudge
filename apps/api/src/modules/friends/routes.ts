@@ -61,7 +61,8 @@ const AddFriend = z.object({
   rhythmDays: z.int().min(1).max(365).optional(),
   birthday: BirthdayIn.optional(),
   // true after "Bring back your history with Sam?" → No: added as someone new, the one deleted left as they are.
-  startFresh: z.literal(true).optional(),
+  // A boolean (false is the same as leaving it out), as the generated Swift client sends one.
+  startFresh: z.boolean().optional(),
 });
 // Only the fields sent change. Clearing is said with a value, never null (the generated Swift client can't send
 // null): rhythm {} is rhythm None, rhythm { days } sets it; removeBirthday true removes the birthday; remove lists the
@@ -96,10 +97,13 @@ export function realBirthday(birthday: Birthday, now: Date): boolean {
   return exists && (birthday.year === null || birthday.year <= now.getUTCFullYear());
 }
 
-// The same person as one in Recently deleted: the same contact, or the same whole name whatever the capitals.
+// The same person as one in Recently deleted: the same contact, or the same whole name whatever the capitals unless
+// both are linked to different contacts (two people called Sam Kim).
 const lower = (part: string | null): string | null => part?.toLowerCase() ?? null;
-const samePerson = (deleted: StoredFriend, added: NewFriend): boolean =>
-  (added.contactId !== null && deleted.contactId === added.contactId) ||
+const sameContact = (deleted: StoredFriend, added: NewFriend): boolean =>
+  added.contactId !== null && deleted.contactId === added.contactId;
+const sameName = (deleted: StoredFriend, added: NewFriend): boolean =>
+  (deleted.contactId === null || added.contactId === null || deleted.contactId === added.contactId) &&
   (["firstName", "middleName", "lastName"] as const).every((part) => lower(deleted[part]) === lower(added[part]));
 
 // The list's tie order: first name, then last name (none first).
@@ -189,8 +193,9 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const today = todayIn(account.timeZone, now());
         if (request.body.startFresh !== true) {
           const deleted = await friends.recentlyDeleted(request.userId, account.timeZone, today.date);
-          // Newest first, so the one deleted last is offered.
-          const match = deleted.find(({ friend }) => samePerson(friend, added));
+          // The same contact first, then the same name; each newest first, so the one deleted last is offered.
+          const match =
+            deleted.find(({ friend }) => sameContact(friend, added)) ?? deleted.find(({ friend }) => sameName(friend, added));
           if (match !== undefined) return reply.code(409).send({ error: "in_recently_deleted", id: match.friend.id });
         }
         const friend = await friends.add(request.userId, account.timeZone, added);

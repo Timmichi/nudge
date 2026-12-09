@@ -1091,10 +1091,7 @@
                     ]
                   },
                   "startFresh": {
-                    "type": "boolean",
-                    "enum": [
-                      true
-                    ]
+                    "type": "boolean"
                   }
                 },
                 "required": [

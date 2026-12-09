@@ -176,7 +176,7 @@ describe("adding them again", () => {
     await remove(a, kim);
     expect((await add(a, { firstName: "sam" })).json()).toEqual({ error: "in_recently_deleted", id: sam });
     expect((await add(a, { firstName: "Samuel", contactId: contact })).json()).toEqual({ error: "in_recently_deleted", id: kim });
-    expect((await add(a, { firstName: "Sam" })).statusCode).toBe(409);
+    expect((await add(a, { firstName: "Sam", startFresh: false })).statusCode).toBe(409);
     expect((await restore(a, sam)).statusCode).toBe(200);
     expect(await comingUp(a)).toEqual({ Lunch: [sam] });
   });
@@ -190,10 +190,14 @@ describe("adding them again", () => {
     expect((await restore(a, sam)).statusCode).toBe(200);
   });
 
-  // Break: matching a different whole name, another account's friends, or someone past their wipe day.
+  // Break: matching a different whole name, another contact with the same name, another account's friends, or someone
+  // past their wipe day.
   it("adds them as usual when nobody in Recently deleted matches", async () => {
+    const kim = (await add(a, { firstName: "Sam", lastName: "Kim", contactId: contact })).json<{ id: string }>().id;
     await remove(a, sam);
-    expect((await add(a, { firstName: "Sam", lastName: "Kim" })).statusCode).toBe(201);
+    await remove(a, kim);
+    expect((await add(a, { firstName: "Sam", lastName: "Kim", contactId: "another contact" })).statusCode).toBe(201);
+    expect((await add(a, { firstName: "Sam", lastName: "Lee" })).statusCode).toBe(201);
     expect((await add(await signedUp("Europe/Paris"), { firstName: "Sam" })).statusCode).toBe(201);
     accounts.clock.now = at("2027-01-09T23:30:00Z"); // Jan 10 in Paris: Sam's wipe day
     expect((await add(a, { firstName: "Sam" })).statusCode).toBe(201);
