@@ -24,7 +24,7 @@ const comingUp = async (who: Signed) =>
   );
 // A promise as it is now: restoring one that isn't deleted answers it as it is.
 const promiseNow = async (who: Signed, id: string) =>
-  (await call(who, "POST", `/v1/bubbles/${id}/restore`)).json<{ state: string; friends: { id: string; state: string }[] }>();
+  (await call(who, "POST", `/v1/bubbles/${id}/restore`)).json<{ state: string; stars: number; friends: { id: string; state: string }[] }>();
 
 // Thursday 10 December 2026, 10 am in Paris.
 const at = (moment: string) => new Date(moment);
@@ -164,15 +164,33 @@ describe("another account", () => {
 });
 
 describe("a promise made Just you while they were away", () => {
-  // Break: your own part paid at the friend rate because Sam's kept part came back next to it.
-  it("pays your own part as a promise to yourself after they're restored", async () => {
+  const madeJustYou = async () => {
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
     await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // 80 + 40 early
     await remove(a, sam);
     await call(a, "PATCH", `/v1/bubbles/${lunch}`, { friendIds: [] });
     await restore(a, sam);
+    return lunch;
+  };
+
+  // Break: your own part shown or paid at the friend rate because Sam's kept part came back next to it.
+  it("shows and pays your own part as a promise to yourself after they're restored", async () => {
+    const lunch = await madeJustYou();
+    expect(await promiseNow(a, lunch)).toMatchObject({ stars: 10 });
     const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() });
     expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 135 });
+  });
+
+  // Same words pay once; Undo on the paid one passes the award on. Break: passing it on at the friend rate, or over
+  // Sam's 120.
+  it("passes an award on to your own part only", async () => {
+    const lunch = await madeJustYou();
+    const alone = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
+    const paid = (await call(a, "POST", `/v1/bubbles/${alone}/done`, { actionId: randomUUID() })).json<{ changeId: string }>();
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() }); // the same words: nothing more
+    await call(a, "POST", `/v1/bubbles/${alone}/undo`, { changeId: paid.changeId });
+    const text = await call(a, "POST", `/v1/friends/${leo}/caught-up`, { id: randomUUID(), countsAs: "text" });
+    expect(text.json()).toMatchObject({ starTotal: 120 + 15 + 10 });
   });
 });
 

@@ -49,10 +49,11 @@ async function passOnAward(db: Db, userId: string, undone: YourBubble, doneOn: s
   );
   const nextId = others.rows.find((b) => sameWords(b.text) === sameWords(undone.text))?.id;
   const next = nextId === undefined ? null : await readBubble(db, userId, nextId);
-  const row = next?.rows[0];
+  // Your own row only: a restored friend's part beside it keeps what it earned.
+  const row = next?.rows.find((r) => r.friend === null);
   if (next === null || row === undefined) return;
   const earned = starsOf(factsOf(next), row);
-  await db.query("update bubble_members set stars_earned = $3 where bubble_id = $1 and user_id = $2", [
+  await db.query("update bubble_members set stars_earned = $3 where bubble_id = $1 and user_id = $2 and friend_id is null", [
     next.id,
     userId,
     earned.kind + earned.keptYourWord,

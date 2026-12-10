@@ -128,5 +128,7 @@ export const factsOf = (bubble: YourBubble): PromiseFacts => ({
   moved: bubble.movedAt !== null,
   promisedCountsAs: bubble.promisedCountsAs,
   countsAs: bubble.countsAs,
-  forYourself: bubble.rows.every((r) => r.friend === null),
+  // Your own row is on it: a promise to yourself, perhaps beside a friend's part answered before they were deleted
+  // and brought back after it became "Just you" (promises/change.ts setFriends).
+  forYourself: bubble.rows.some((r) => r.friend === null),
 });
