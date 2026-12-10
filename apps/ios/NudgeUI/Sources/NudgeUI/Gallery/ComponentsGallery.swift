@@ -134,6 +134,9 @@ extension ComponentsGallery {
                 id: "p", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                 person: .init(name: "Sam Lee")),
             Bubble(
+                id: "p2", kind: .promise, eyebrow: "Promise", title: "Dinner", stars: 80,
+                people: [.init(name: "Sam Lee"), .init(name: "Priya", photo: SampleFace.named("priya"))]),
+            Bubble(
                 id: "j", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went", stars: 5,
                 person: .init(name: "Priya", photo: SampleFace.named("priya"))),
             Bubble(
