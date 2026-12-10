@@ -28,32 +28,39 @@ public struct FieldRow: View {
         self.trailing = trailing
     }
 
+    /// What the right side says, for VoiceOver too.
+    private var trailingWords: String? {
+        switch trailing {
+        case .link(let words): words
+        case .locked: "Locked on its day"
+        case .none: nil
+        }
+    }
+
     public var body: some View {
         HStack(spacing: NudgeSpace.s) {
             Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 .frame(width: 22).accessibilityHidden(true)
-            if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
-            Text(value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(1)
+            if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).lineLimit(1) }
+            // The value keeps its room first; the quiet words around it give way.
+            Text(value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(1).layoutPriority(1)
             Spacer(minLength: NudgeSpace.s)
-            switch trailing {
-            case .link(let words):
-                Text(words).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
-                Image(systemName: "chevron.right").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
-                    .accessibilityHidden(true)
-            case .locked:
-                Text("Locked on its day").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
-                Image(systemName: "lock").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
-                    .accessibilityHidden(true)
-            case .none:
-                EmptyView()
+            if let trailingWords {
+                Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+                Image(systemName: trailing == .locked ? "lock" : "chevron.right").font(NudgeFont.caption)
+                    .foregroundStyle(NudgeColor.inkSoft).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, NudgeSpace.l)
         .frame(minHeight: 50)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
+        // VoiceOver: "Counts as Meet up", then what tapping does ("Change"), or that it's locked.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([label, value].compactMap(\.self).joined(separator: " "))
+        .accessibilityValue(trailing == .locked ? "Locked on its day" : "")
+        .accessibilityHint(trailing == .locked ? "" : trailingWords ?? "")
     }
 }
 
@@ -81,7 +88,8 @@ public struct PlanLine: View {
 
 /// "You already have it on that day" (board "Exploring · F4 promises", b, option C, picked 2026-12-07): when What
 /// matches a promise already on the day picked, the card shows that one in a dashed maroon box, with "Add Sam to it?"
-/// and "Open it". Without friends on the new card only "Open it" shows.
+/// and "Open it". Without friends on the new card only "Open it" shows. The board fills "Add Sam to it?" in maroon; it's
+/// outlined so the card keeps one main button.
 public struct AlreadyOnDay: View {
     let day: String
     let plan: PlanLine
@@ -102,13 +110,21 @@ public struct AlreadyOnDay: View {
         self.open = open
     }
 
+    /// Outlined, not filled: the card's one main button stays "Promise it" (maroon only for one main button,
+    /// 2026-12-07).
+    @ViewBuilder private var buttons: some View {
+        if let addTitle { NudgeButton(addTitle, kind: .outlined, action: add).fixedSize() }
+        NudgeButton("Open it", kind: .quiet, action: open).fixedSize()
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             Text("Already on \(day)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
             plan
-            HStack(spacing: NudgeSpace.s) {
-                if let addTitle { NudgeButton(addTitle, action: add).fixedSize() }
-                NudgeButton("Open it", kind: .outlined, action: open).fixedSize()
+            // Side by side when they fit; one under the other with large text or a long "Add Priya & Sam to it?".
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NudgeSpace.s) { buttons }
+                VStack(alignment: .leading, spacing: NudgeSpace.s) { buttons }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,10 +171,11 @@ public struct FriendPickRow: View {
             .padding(.horizontal, NudgeSpace.l).padding(.vertical, 10)
             .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
             .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
             .opacity(isEnabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(picked ? "On the promise" : "")
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 }
