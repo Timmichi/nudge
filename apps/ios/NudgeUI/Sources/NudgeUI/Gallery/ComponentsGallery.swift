@@ -28,6 +28,10 @@ public struct ComponentsGallery: View {
                 PromiseCardStates()
                 Text("Day picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 DayPickerStates()
+                Text("Counts as").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                CountsAsChipsStates()
+                Text("Coming up").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ComingUpRowsStates()
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
