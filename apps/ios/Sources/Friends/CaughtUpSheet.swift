@@ -1,0 +1,124 @@
+import NudgeUI
+import SwiftUI
+
+/// "We caught up" from a friend's menu (spec F4, "What you can do" 7; board "Exploring · F4 promises", Round 2 e,
+/// option B): what you did, anything to remember, and when (today, or "Earlier?" for the six days before). No stars
+/// while choosing; they show in the done pill once it's saved.
+struct CaughtUpSheet: View {
+    let friend: FriendItem
+    let photo: Image?
+    let store: FriendsStore
+    /// What was saved, before the sheet closes: the Friends list shows its done pill.
+    let saved: (FriendsStore.CaughtUp, CountsAs) -> Void
+    let close: () -> Void
+    /// Made once per sheet, so Save after a failed try sends the same id and never makes a second catch-up.
+    @State private var id = UUID()
+    @State private var kind: CountsAs?
+    @State private var remember = ""
+    /// The day it happened, "YYYY-MM-DD"; nil is today.
+    @State private var day: String?
+    @State private var earlierShown = false
+    @State private var isSaving = false
+    @State private var failed = false
+
+    /// The server keeps at most 2,000 characters of details.
+    private static let rememberLimit = 2000
+
+    var body: some View {
+        NudgeSheet(eyebrow: "We caught up") {
+            PersonChip(
+                [Bubble.Person(name: friend.initialsName, shortName: friend.name, photo: photo)], size: .card)
+            Text("What did you do?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+            Group {
+                CountsAsChips(selection: $kind)
+                NudgeField("Anything to remember about \(friend.name)?") {
+                    TextField("Optional", text: $remember).submitLabel(.done)
+                }
+                when
+            }
+            // Locked while saving, so what's saved is what's shown.
+            .disabled(isSaving)
+            if failed {
+                Text("Couldn't save that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+            }
+        } footer: {
+            NudgeButton(
+                kind == nil ? "Pick what you did" : "Save", systemImage: kind == nil ? nil : "checkmark",
+                isLoading: isSaving, action: save
+            )
+            .disabled(kind == nil)
+            NudgeButton("Cancel", kind: .quiet, action: close).disabled(isSaving)
+        }
+        .interactiveDismissDisabled(isSaving)
+        .onChange(of: remember) { _, typed in
+            if typed.count > Self.rememberLimit { remember = String(typed.prefix(Self.rememberLimit)) }
+        }
+    }
+
+    /// Today, until "Earlier?" opens the week as tiles.
+    @ViewBuilder private var when: some View {
+        if earlierShown {
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                Text("When").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: NudgeSpace.s), count: 3),
+                    spacing: NudgeSpace.s
+                ) {
+                    ForEach(Self.days(), id: \.words) { option in
+                        ChoicePill(option.words, selected: day == option.sent) { day = option.sent }
+                    }
+                }
+            }
+        } else {
+            NudgeField("When") {
+                HStack {
+                    Text("Today")
+                    Spacer(minLength: NudgeSpace.s)
+                    NudgeButton("Earlier?", kind: .quiet) { earlierShown = true }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        guard let kind, !isSaving else { return }
+        isSaving = true
+        failed = false
+        Task {
+            if let made = await store.caughtUp(friend.id, id: id, countsAs: kind, remember: remember, day: day) {
+                saved(made, kind)
+                close()
+            } else {
+                failed = true
+            }
+            isSaving = false
+        }
+    }
+
+    /// A day you can pick: its words on the tile and what's sent (nil for today, which the server fills in).
+    struct Day: Equatable {
+        let words: String
+        let sent: String?
+    }
+
+    /// Today and the six days before ("Today", "Yesterday", "Mon 7" …), newest first. `earliest` ("YYYY-MM-DD", the
+    /// day the friend was added) leaves out the days before it; the API doesn't send that day yet, so it's nil for now.
+    /// Gregorian, in the phone's time zone, like the server's dates.
+    static func days(from today: Date = .now, earliest: String? = nil) -> [Day] {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = .current
+        let short = DateFormatter()
+        short.calendar = gregorian
+        short.timeZone = .current
+        short.locale = Locale(identifier: "en_US_POSIX")
+        short.dateFormat = "EEE d"
+        return (0...6).compactMap { back in
+            guard let date = gregorian.date(byAdding: .day, value: -back, to: today),
+                let sent = BreakSheet.until(-back, from: today)
+            else { return nil }
+            if let earliest, sent < earliest { return nil }
+            let words = back == 0 ? "Today" : back == 1 ? "Yesterday" : short.string(from: date)
+            return Day(words: words, sent: back == 0 ? nil : sent)
+        }
+    }
+}

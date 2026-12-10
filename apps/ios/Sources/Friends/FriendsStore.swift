@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 import OpenAPIRuntime
 import os
@@ -182,6 +183,51 @@ struct FriendGroup: Identifiable, Equatable {
     func delete(_ id: String) async -> Bool {
         await answered("DELETE /v1/friends/:id") {
             if case .noContent = try await api.deleteFriend(path: .init(id: id)) { return true }
+            return false
+        }
+    }
+
+    /// What "We caught up" made: the done bubble and its change, for Undo, and the stars it earned.
+    struct CaughtUp: Equatable {
+        let bubbleId: String
+        let changeId: String
+        let stars: Int
+    }
+
+    /// "We caught up" with POST /v1/friends/:id/caught-up: a done bubble of `countsAs` on `day` ("YYYY-MM-DD"; nil is
+    /// today), with what to remember in its details. `id` is the bubble's, made once per sheet, so a retry never makes
+    /// a second one. nil when it wasn't saved.
+    func caughtUp(_ friendId: String, id: UUID, countsAs: CountsAs, remember: String, day: String?) async -> CaughtUp? {
+        guard let kind = Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload(rawValue: countsAs.rawValue) else {
+            return nil
+        }
+        let body = Operations.caughtUp.Input.Body.jsonPayload(
+            id: id.uuidString.lowercased(), countsAs: kind, details: Self.sent(remember), day: day)
+        var made: CaughtUp?
+        _ = await answered("POST /v1/friends/:id/caught-up") {
+            // 201 made now; 200 made by an earlier try of this same sheet.
+            switch try await api.caughtUp(path: .init(id: friendId), body: .json(body)) {
+            case .created(let created):
+                let answer = try created.body.json
+                made = CaughtUp(bubbleId: answer.bubble.id, changeId: answer.changeId, stars: answer.stars.kind)
+            case .ok(let ok):
+                let answer = try ok.body.json
+                made = CaughtUp(bubbleId: answer.bubble.id, changeId: answer.changeId, stars: answer.stars.kind)
+            default:
+                return false
+            }
+            return true
+        }
+        return made
+    }
+
+    /// Undo from the done pill (POST /v1/bubbles/:id/undo): takes the catch-up back. False when it's too late (over
+    /// 10 s) or didn't go through.
+    func undo(_ done: CaughtUp) async -> Bool {
+        await answered("POST /v1/bubbles/:id/undo") {
+            let answer = try await api.undoChange(
+                path: .init(id: done.bubbleId), body: .json(.init(changeId: done.changeId)))
+            if case .ok = answer { return true }
             return false
         }
     }
