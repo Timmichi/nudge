@@ -6,7 +6,7 @@ public struct SettingsRow: View {
     public enum Style: Sendable {
         /// Opens something: ink, with a chevron.
         case normal
-        /// Signs you out: maroon, no chevron.
+        /// Signs you out: ink like any row, no chevron (maroon is only for promise things, 2026-12-07).
         case signOut
         /// Can't be undone: red, no chevron.
         case danger
@@ -52,7 +52,7 @@ public struct SettingsRow: View {
     private var tint: Color {
         switch style {
         case .normal: NudgeColor.ink
-        case .signOut: NudgeColor.maroon
+        case .signOut: NudgeColor.ink
         case .danger: NudgeColor.danger
         }
     }
