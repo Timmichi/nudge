@@ -49,11 +49,12 @@ afterAll(async () => {
 });
 
 describe("deleting a friend", () => {
-  // Break: any read or write of friends or bubbles that forgets friends.deleted_at.
+  // Break: any read or write of friends or bubbles that forgets friends.deleted_at, or a second delete answering 404.
   it("hides them everywhere, with their part of every promise, and leaves Leo's part", async () => {
     await make(a, { text: "Basketball", day: "2026-12-12", friendIds: [sam] });
     await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, leo] });
     expect((await remove(a, sam)).statusCode).toBe(204);
+    expect((await remove(a, sam)).statusCode).toBe(204); // safe to repeat (specs/005-promises)
 
     expect(await listed(a)).toEqual([leo]);
     expect((await call(a, "GET", `/v1/friends/${sam}`)).statusCode).toBe(404);
@@ -82,12 +83,6 @@ describe("deleting a friend", () => {
     expect(await shortName()).toBe("Sam");
     await restore(a, sam);
     expect(await shortName()).toBe("Sam K.");
-  });
-
-  // Every call is safe to repeat (specs/005-promises). Break: a second delete answering 404.
-  it("is safe to repeat", async () => {
-    expect((await remove(a, sam)).statusCode).toBe(204);
-    expect((await remove(a, sam)).statusCode).toBe(204);
   });
 });
 
@@ -122,14 +117,19 @@ describe("restoring a friend", () => {
     expect(await promiseNow(a, later)).toMatchObject({ state: "open", friends: [{ id: sam, state: "open" }] });
   });
 
-  // Decided while building: a promise you answered with Leo while Sam was away stays answered. Break: Sam's part
-  // reopening Lunch you called off.
-  it("leaves a promise called off while they were away called off", async () => {
-    const lunch = (await make(a, { text: "Lunch", day: "2026-12-20", friendIds: [sam, leo] })).json<{ id: string }>().id;
+  // Decided while building: a promise you answered with Leo, or made "Just you", while Sam was away stays so. Break:
+  // Sam's part reopening Lunch you called off (also when Priya's hidden part is open), or joining "Just you".
+  it("leaves a promise called off or made Just you while they were away as it is", async () => {
+    const priya = await friend(a, "Priya");
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-20", friendIds: [sam, leo, priya] })).json<{ id: string }>().id;
+    const run = (await make(a, { text: "Run", day: "2026-12-21", friendIds: [sam, leo] })).json<{ id: string }>().id;
     await remove(a, sam);
+    await call(a, "PATCH", `/v1/bubbles/${run}`, { friendIds: [] });
+    await remove(a, priya);
     await call(a, "POST", `/v1/bubbles/${lunch}/call-off`, { actionId: randomUUID() });
     await restore(a, sam);
     expect(await promiseNow(a, lunch)).toMatchObject({ state: "cancelled", friends: [{ state: "cancelled" }, { state: "cancelled" }] });
+    expect(await comingUp(a)).toEqual({ Run: [] });
   });
 
   // Kept 30 days: deleted Dec 10, restorable through Jan 9, gone on Jan 10 in Paris (before the wipe has run).

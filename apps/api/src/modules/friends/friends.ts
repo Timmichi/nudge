@@ -344,8 +344,9 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
             `update bubble_members p set state = 'cancelled' from bubbles b
              where b.id = p.bubble_id and p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'promise'
                and ((b.day > $5 and b.day < $3)
-                 or (not exists (select 1 from bubble_members o where o.bubble_id = b.id and o.user_id = $1
-                                 and o.id <> p.id and o.state = 'open')
+                 or (not exists (select 1 from bubble_members o left join friends other on other.id = o.friend_id
+                                 where o.bubble_id = b.id and o.user_id = $1 and o.id <> p.id and o.state = 'open'
+                                   and other.deleted_at is null)
                      and exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.user_id = $1
                                  and c.kind in ('done', 'cancelled') and c.undone_at is null and c.created_at >= $4)))`,
             [userId, id, today, deletedAt, todayIn(timeZone, deletedAt).date],
