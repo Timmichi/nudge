@@ -24,7 +24,7 @@ struct WhatFieldTests {
 
     /// Worked examples: the chip already says who, so the words keep only what to do. Break: leaving the "with" before
     /// the name gives "Basketball with"; removing only the first name leaves "& Priya"; matching only a name's first
-    /// word leaves "Lunch Jane".
+    /// word, or "Mary" before "Mary Jane", leaves "Lunch Jane"; taking "Sam's" alone leaves "Dinner at".
     @Test func removingTheNameKeepsWhatToDo() {
         #expect(WhatField.removingNames(["Sam"], from: "Basketball with Sam") == "Basketball")
         #expect(WhatField.removingNames(["Noah"], from: "Bring Noah some soup") == "Bring some soup")
@@ -33,5 +33,7 @@ struct WhatFieldTests {
         #expect(WhatField.removingNames(["Sam"], from: "Samantha's party") == "Samantha's party")
         #expect(WhatField.removingNames(["Sam"], from: "Pick up a gift from Sam") == "Pick up a gift")
         #expect(WhatField.removingNames(["Mary Jane"], from: "Lunch with Mary Jane") == "Lunch")
+        #expect(WhatField.removingNames(["Mary", "Mary Jane"], from: "Lunch with Mary Jane") == "Lunch")
+        #expect(WhatField.removingNames(["Sam"], from: "Dinner at Sam's") == "Dinner")
     }
 }

@@ -80,16 +80,16 @@ public struct WhatField: View {
     }
 
     /// The words without the friends' first names: "Basketball with Sam" is "Basketball", "Bring Noah some soup" is
-    /// "Bring some soup", "Sam's birthday" is "Birthday". A "with", "for", "to", "at", "from", "and" or "&" just before
-    /// a name goes with it.
+    /// "Bring some soup", "Sam's birthday" is "Birthday", "Dinner at Sam's" is "Dinner". A "with", "for", "to", "at",
+    /// "from", "and" or "&" just before a name goes with it, and so does a "'s" after it.
     public nonisolated static func removingNames(_ names: [String], from text: String) -> String {
         var result = text
-        for name in names {
+        // Longest first, so "Mary Jane" goes whole before "Mary" is looked for.
+        for name in names.sorted(by: { $0.count > $1.count }) {
             guard let pattern = namePattern(name) else { continue }
-            for remove in [pattern + #"['’]s\b"#, #"(?:\b(?:with|for|to|at|from|and)\s+|&\s*)?"# + pattern] {
-                result = result.replacingOccurrences(
-                    of: remove, with: "", options: [.regularExpression, .caseInsensitive])
-            }
+            result = result.replacingOccurrences(
+                of: #"(?:\b(?:with|for|to|at|from|and)\s+|&\s*)?"# + pattern + #"(?:['’]s\b)?"#, with: "",
+                options: [.regularExpression, .caseInsensitive])
         }
         result = result.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
