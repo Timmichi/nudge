@@ -66,10 +66,21 @@ public enum NudgeColor {
     public static let ghost = Color(light: 0xDCE7F5, dark: 0x1B1D25)
     public static let ghostInitials = Color(light: 0x4A5570, dark: 0xAEB6C8)
     public static let field = Color(light: 0xF1F3F7, dark: 0xFFFFFF, darkAlpha: 0.06)
-    /// A person chip's edge (#1C27421A), and a photo circle's grey gradient behind white initials (4.5:1 or more).
+    /// A person chip's edge (#1C27421A), also the hairline round a face with no photo.
     public static let chipEdge = Color(light: 0x1C2742, lightAlpha: 0.10, dark: 0xFFFFFF, darkAlpha: 0.12)
-    public static let photoTop = Color(light: 0x6B768C, dark: 0x4A4E5C)
-    public static let photoBottom = Color(light: 0x4F5A73, dark: 0x2C2F38)
+    /// The soft shadow under a face (board "Circle, medium, soft shadow", picked 2026-12-07) and under a pill.
+    public static let softShadow = Color(light: 0x1C2742, lightAlpha: 0.25, dark: 0x000000, darkAlpha: 0.6)
+
+    /// A pill under the day strip (the toast): ink with white words, and a white edge; in dark a lifted grey with a
+    /// hairline.
+    public static let toast = Color(light: 0x1C2742, dark: 0x2A2D38)
+    public static let toastEdge = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.12)
+    /// The words on a toast's white Undo, ink in both modes.
+    public static let toastActionInk = Color(hex: 0x1C2742)
+    /// The gold "Kept your word" pill: its lighter end, its brown words and its warm shadow.
+    public static let goldLight = Color(hex: 0xF7D774)
+    public static let goldInk = Color(hex: 0x5A3B00)
+    public static let goldShadow = Color(light: 0xB8860B, lightAlpha: 0.33, dark: 0x000000, darkAlpha: 0.6)
 
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(

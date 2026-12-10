@@ -16,13 +16,21 @@ public struct Bubble: Identifiable, Sendable {
 
     /// Who it's for, shown in the chip.
     public struct Person: Sendable {
+        /// First and last name ("Sam Kim"), for the initials when there's no photo.
         public let name: String
-        /// Their contact photo; nil shows their initials (contact photos aren't built yet).
+        /// What the chip calls them: the friend's short name ("Sam", or "Sam K." when two share a first name). When
+        /// nil, the first word of `name`.
+        public let shortName: String?
+        /// Their contact photo; nil shows their initials.
         public let photo: Image?
-        public init(name: String, photo: Image? = nil) {
+        public init(name: String, shortName: String? = nil, photo: Image? = nil) {
             self.name = name
+            self.shortName = shortName
             self.photo = photo
         }
+
+        /// "Sam Lee" is Sam, unless a short name is given.
+        var calledBy: String { shortName ?? name.split(separator: " ").first.map(String.init) ?? name }
     }
 
     public let id: String
@@ -85,7 +93,7 @@ public struct BubbleView: View {
         CircleFit(margin: Self.margin) {
             if let person = bubble.person {
                 // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
-                PersonChip(name: person.name, photo: person.photo)
+                PersonChip([person])
             }
             Text(bubble.eyebrow).eyebrow(.bubble).fixedSize()
                 .foregroundStyle(bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText)
