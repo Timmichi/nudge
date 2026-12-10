@@ -12,14 +12,8 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
-interface Deleted {
-  id: string;
-  firstName: string;
-  deletedAt: string;
-  wipedOn: string;
-}
 const deletedFriends = async (who: Signed) =>
-  (await call(who, "GET", "/v1/recently-deleted")).json<{ friends: Deleted[] }>().friends;
+  (await call(who, "GET", "/v1/recently-deleted")).json<{ friends: { id: string }[] }>().friends;
 const deleteNow = (who: Signed, id: string) => call(who, "DELETE", `/v1/recently-deleted/friends/${id}`);
 const textWith = (who: Signed, id: string) => call(who, "POST", `/v1/friends/${id}/caught-up`, { id: randomUUID(), countsAs: "text" });
 

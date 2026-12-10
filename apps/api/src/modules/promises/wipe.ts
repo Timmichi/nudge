@@ -62,7 +62,9 @@ export async function wipeRecentlyDeleted(
   let wipedFriends = 0;
   for (const { user_id: userId, friend_id: friendId } of friends.rows) {
     wipedFriends += await inTransaction(pool, async (db) => {
-      // Locked as it's checked: a restore at the same moment either comes first (and they stay) or waits.
+      // Locked as it's checked (after wipeFriend's lock for your actions, taken in the same order), so a restore at
+      // the same moment either comes first (and they stay) or waits.
+      await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
       const still = await db.query(
         `select 1 from friends f join users u on u.id = f.user_id where f.id = $2 and ${due("f.deleted_at")} for update of f`,
         [now, friendId],

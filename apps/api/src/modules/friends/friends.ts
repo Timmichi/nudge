@@ -171,9 +171,11 @@ export function friendFrom(row: Row): StoredFriend {
 // users.stars_from_wiped first, so the star total never drops; then the friend goes, with their history and their
 // rows (cascade), and any bubble left with nobody on it (the delete_empty_bubble trigger). The friend is locked first,
 // as every change to their bubbles locks them (promises/change.ts lockWithFriends), then their bubbles in id order, so
-// two wipes sharing bubbles take them in the same order instead of the trigger's. false when they aren't yours or
-// aren't in Recently deleted.
+// two wipes sharing bubbles take them in the same order instead of the trigger's. One action at a time for you first
+// (as keeping and "Delete now" for a promise take it), so two wipes of yours never cross through a make-up link. false
+// when they aren't yours or aren't in Recently deleted.
 export async function wipeFriend(db: pg.ClientBase, userId: string, id: string): Promise<boolean> {
+  await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
   const found = await db.query("select 1 from friends where user_id = $1 and id = $2 and deleted_at is not null for update", [
     userId,
     id,
