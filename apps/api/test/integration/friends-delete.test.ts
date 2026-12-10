@@ -163,6 +163,19 @@ describe("another account", () => {
   });
 });
 
+describe("a promise made Just you while they were away", () => {
+  // Break: your own part paid at the friend rate because Sam's kept part came back next to it.
+  it("pays your own part as a promise to yourself after they're restored", async () => {
+    const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // 80 + 40 early
+    await remove(a, sam);
+    await call(a, "PATCH", `/v1/bubbles/${lunch}`, { friendIds: [] });
+    await restore(a, sam);
+    const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() });
+    expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 135 });
+  });
+});
+
 describe("adding them again", () => {
   const add = (who: Signed, body: object) => call(who, "POST", "/v1/friends", body);
   const contact = "410FE041-5C4E-48DA-B4DE-04C15EA3DBAC:ABPerson";

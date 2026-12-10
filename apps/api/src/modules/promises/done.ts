@@ -31,9 +31,10 @@ export async function starTotalOf(db: Db, userId: string): Promise<number> {
 }
 
 // What a row kept today earns: its kind's stars and Kept your word; a promise to yourself whose words were already paid
-// for that day (another bubble's row) earns nothing.
+// for that day (another bubble's row) earns nothing. Your own row is paid as one, even next to a friend's part kept
+// before they were deleted and brought back after the promise became "Just you".
 async function award(db: Db, userId: string, bubble: YourBubble, row: YourRow, today: string): Promise<Stars> {
-  const facts = factsOf(bubble);
+  const facts = { ...factsOf(bubble), forYourself: row.friend === null };
   if (facts.forYourself) {
     const paid = await db.query<{ text: string }>(
       `select b.text from bubble_members p join bubbles b on b.id = p.bubble_id
