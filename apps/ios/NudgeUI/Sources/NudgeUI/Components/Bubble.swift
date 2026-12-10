@@ -80,6 +80,9 @@ public struct BubbleView: View {
         }
     }
 
+    /// The small line on top and the line under the title: maroon on a promise, blue only on a nudge (2026-12-07).
+    private var lines: Color { bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText }
+
     /// What VoiceOver says: everything the bubble shows, the person first.
     private var accessibilityText: String {
         let person = bubble.person.map { "\($0.name), " } ?? ""
@@ -95,13 +98,12 @@ public struct BubbleView: View {
                 // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
                 PersonChip([person])
             }
-            Text(bubble.eyebrow).eyebrow(.bubble).fixedSize()
-                .foregroundStyle(bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText)
+            Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
             if let subline = bubble.subline {
                 Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
-                    .foregroundStyle(NudgeColor.blueText)
+                    .foregroundStyle(lines)
             }
             HStack(spacing: 3) {
                 Image(systemName: "star.fill").foregroundStyle(NudgeColor.gold)

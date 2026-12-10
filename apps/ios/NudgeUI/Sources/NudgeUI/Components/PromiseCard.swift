@@ -1,0 +1,197 @@
+import SwiftUI
+
+/// A row on a promise's card that opens something (the final Sheet/new-promise and Sheet/details · promise; board
+/// "Exploring · F4 promises", g option 3, picked 2026-12-07): an icon, what it is ("Tue, Dec 8", "Counts as · Meet up"),
+/// and on the right either a "Change ›" link or "Locked on its day" with a lock. Drawn only: the screen wraps it in a
+/// `Button` or a `Menu`, so one look serves both. The link is ink soft like every control (2026-12-07), not maroon.
+public struct FieldRow: View {
+    public enum Trailing: Sendable, Equatable {
+        /// A link that says what tapping does ("Change", "Move").
+        case link(String)
+        /// On its day: the day can't change.
+        case locked
+        case none
+    }
+
+    let systemImage: String
+    let label: String?
+    let value: String
+    let trailing: Trailing
+
+    /// - Parameters:
+    ///   - label: a quiet word before the value ("Counts as"); nil for none.
+    ///   - value: what's set, in strong ink ("Tue, Dec 8", "Meet up").
+    public init(systemImage: String, label: String? = nil, value: String, trailing: Trailing = .link("Change")) {
+        self.systemImage = systemImage
+        self.label = label
+        self.value = value
+        self.trailing = trailing
+    }
+
+    public var body: some View {
+        HStack(spacing: NudgeSpace.s) {
+            Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                .frame(width: 22).accessibilityHidden(true)
+            if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
+            Text(value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(1)
+            Spacer(minLength: NudgeSpace.s)
+            switch trailing {
+            case .link(let words):
+                Text(words).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                Image(systemName: "chevron.right").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .accessibilityHidden(true)
+            case .locked:
+                Text("Locked on its day").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                Image(systemName: "lock").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .accessibilityHidden(true)
+            case .none:
+                EmptyView()
+            }
+        }
+        .padding(.horizontal, NudgeSpace.l)
+        .frame(minHeight: 50)
+        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One plan already on a day: who it's with, then what and when ("Sam · Holiday party · 8 PM"). A promise to yourself
+/// has no chip. Used under the day picker and in "Already on Tue".
+public struct PlanLine: View {
+    let people: [Bubble.Person]
+    let title: String
+
+    /// - Parameter title: what and when, as the screen words it ("Go for a run · 7 AM").
+    public init(people: [Bubble.Person], title: String) {
+        self.people = people
+        self.title = title
+    }
+
+    public var body: some View {
+        HStack(spacing: NudgeSpace.s) {
+            PersonChip(people).fixedSize()
+            Text(title).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "You already have it on that day" (board "Exploring · F4 promises", b, option C, picked 2026-12-07): when What
+/// matches a promise already on the day picked, the card shows that one in a dashed maroon box, with "Add Sam to it?"
+/// and "Open it". Without friends on the new card only "Open it" shows.
+public struct AlreadyOnDay: View {
+    let day: String
+    let plan: PlanLine
+    let addTitle: String?
+    let add: () -> Void
+    let open: () -> Void
+
+    /// - Parameters:
+    ///   - day: the short day name ("Tue").
+    ///   - addTitle: "Add Sam to it?", or nil when there's nobody to add.
+    public init(
+        day: String, plan: PlanLine, addTitle: String?, add: @escaping () -> Void, open: @escaping () -> Void
+    ) {
+        self.day = day
+        self.plan = plan
+        self.addTitle = addTitle
+        self.add = add
+        self.open = open
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            Text("Already on \(day)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+            plan
+            HStack(spacing: NudgeSpace.s) {
+                if let addTitle { NudgeButton(addTitle, action: add).fixedSize() }
+                NudgeButton("Open it", kind: .outlined, action: open).fixedSize()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(NudgeSpace.m)
+        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .overlay(
+            RoundedRectangle(cornerRadius: NudgeRadius.field)
+                .strokeBorder(NudgeColor.maroon.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        )
+    }
+}
+
+/// A friend in the list the card's + opens (board "Exploring · F4 promises", a, round 2 option 3): their photo, full
+/// name, and a round check, maroon when they're on the promise. A friend that can't be added (five are on it already)
+/// is faded.
+public struct FriendPickRow: View {
+    let person: Bubble.Person
+    let picked: Bool
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    public init(_ person: Bubble.Person, picked: Bool, action: @escaping () -> Void) {
+        self.person = person
+        self.picked = picked
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: NudgeSpace.m) {
+                PersonPhoto(name: person.name, photo: person.photo, size: 36)
+                Text(person.name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink).lineLimit(1)
+                Spacer(minLength: NudgeSpace.s)
+                Group {
+                    if picked {
+                        Image(systemName: "checkmark").font(NudgeFont.caption).foregroundStyle(.white)
+                            .frame(width: 26, height: 26).background(NudgeColor.maroonFill, in: Circle())
+                    } else {
+                        Circle().strokeBorder(NudgeColor.quiet, lineWidth: 1.5).frame(width: 26, height: 26)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            .padding(.horizontal, NudgeSpace.l).padding(.vertical, 10)
+            .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+            .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+}
+
+/// Every state of the card's parts, for previews and the gallery.
+struct PromiseCardStates: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            FieldRow(systemImage: "calendar", value: "Tue, Dec 8")
+            FieldRow(systemImage: "calendar", value: "by Sat 28", trailing: .link("Move"))
+            FieldRow(systemImage: "calendar", value: "Today", trailing: .locked)
+            FieldRow(systemImage: "cup.and.saucer", label: "Counts as", value: "Meet up")
+            FieldRow(systemImage: "clock", value: "Add a time", trailing: .link("Optional"))
+            PlanLine(people: [.sam], title: "Holiday party · 8 PM")
+            PlanLine(people: [.priya, .leo], title: "Ice skating · 2 PM")
+            PlanLine(people: [], title: "Go for a run · 7 AM")
+            AlreadyOnDay(
+                day: "Tue", plan: PlanLine(people: [.priya], title: "Go for a run · 7 AM"), addTitle: "Add Sam to it?",
+                add: {}, open: {})
+            AlreadyOnDay(
+                day: "Tue", plan: PlanLine(people: [], title: "Go for a run"), addTitle: nil, add: {}, open: {})
+            FriendPickRow(.sam, picked: true) {}
+            FriendPickRow(.priya, picked: false) {}
+            FriendPickRow(.leo, picked: false) {}.disabled(true)
+        }
+    }
+}
+
+#Preview("Card parts") {
+    ScrollView { PromiseCardStates().padding(NudgeSpace.page) }.background(NudgeColor.background)
+}
+
+#Preview("Card parts, dark") {
+    ScrollView { PromiseCardStates().padding(NudgeSpace.page) }.background(NudgeColor.background)
+        .preferredColorScheme(.dark)
+}
