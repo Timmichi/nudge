@@ -1,4 +1,7 @@
 import type pg from "pg";
+import { inTransaction } from "../../db.js";
+import { wipedOn } from "../../rules/recently-deleted.js";
+import { todayIn } from "./standing.js";
 
 export interface Birthday {
   month: number;
@@ -44,6 +47,13 @@ export interface NewFriend extends Names {
   birthday: Birthday | null;
 }
 
+// A friend in Recently deleted, with the local day they were deleted.
+export interface DeletedFriend {
+  friend: StoredFriend;
+  deletedAt: Date;
+  deletedOn: string;
+}
+
 // A change to a friend: only the fields given change. middleName, lastName, contactId or birthday null removes it;
 // rhythmDays null is rhythm None.
 // onBreak starts a break until that day (null: until you're ready), or ends one today when null.
@@ -65,12 +75,24 @@ export interface FriendStore {
   // the same transaction, so the friend's history keeps it. today is your local date. null when they aren't your
   // friend.
   change(userId: string, timeZone: string, today: string, id: string, changes: FriendChanges): Promise<StoredFriend | null>;
-  // Deletes a friend and their whole history (hard delete, question H). false when they aren't your friend.
-  remove(userId: string, id: string): Promise<boolean>;
+  // Moves a friend to Recently deleted at `now` (question H): hidden everywhere with their part of every bubble, history
+  // kept. Already there: "deleted" again. "not_found" when they aren't your friend.
+  remove(userId: string, now: Date, id: string): Promise<"deleted" | "not_found">;
+  // Brings a friend back from Recently deleted with everything of theirs; a part of a promise whose day passed while
+  // they were hidden comes back called off, so restoring never breaks a promise. Not deleted: answered as they are.
+  // null when they aren't your friend or their wipe day (in `timeZone`, on `today`) has come.
+  restore(userId: string, timeZone: string, today: string, id: string): Promise<StoredFriend | null>;
+  // Your friends in Recently deleted, newest first, with the day each was deleted in `timeZone`; none past their wipe
+  // day (`today`), whether or not the job has run yet.
+  recentlyDeleted(userId: string, timeZone: string, today: string): Promise<DeletedFriend[]>;
+  // Gone for good ("Delete now"), their stars kept (wipeFriend); false when they aren't yours or aren't in Recently
+  // deleted.
+  deleteNow(userId: string, id: string): Promise<boolean>;
 }
 
 interface Row {
   id: string;
+  deleted_at: Date | null;
   first_name: string;
   middle_name: string | null;
   last_name: string | null;
@@ -89,8 +111,9 @@ interface Row {
 }
 
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
-// your time zone. Read from a friends row named f.
-const columns = `id, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
+// your time zone. Read from a friends row named f. Every read of your friends adds `f.deleted_at is null`: one in
+// Recently deleted is hidden everywhere.
+const columns = `id, deleted_at, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
   rhythm_days, birthday_month, birthday_day, birthday_year, pips,
   last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
@@ -107,14 +130,14 @@ export function joinedName(names: Names): string {
 // named by `row`. Two first names are the same whatever their case or the spaces around them.
 export function firstNameShared(row: string): string {
   return `exists (select 1 from friends other where other.user_id = ${row}.user_id and other.id <> ${row}.id
-          and lower(btrim(other.first_name)) = lower(btrim(${row}.first_name)))`;
+          and other.deleted_at is null and lower(btrim(other.first_name)) = lower(btrim(${row}.first_name)))`;
 }
 
 // Splits text into letters as a reader sees them (a whole accented letter, never half of one).
 const letters = new Intl.Segmenter();
 
 // The name the app shows nearly everywhere (specs/003-friends, "Same first name"): the first name, but when another of
-// your friends has the same first name and this one has a last name, its first letter too ("Sam K."). With no last
+// your friends (not in Recently deleted) has the same first name and this one has a last name, its first letter too ("Sam K."). With no last
 // name to tell them apart it stays "Sam". Worked out on every read, so a second Sam changes the first one's too.
 export function shortNameOf(names: { firstName: string; lastName: string | null }, firstNameShared: boolean): string {
   const initial = names.lastName === null ? undefined : Array.from(letters.segment(names.lastName))[0]?.segment;
@@ -142,6 +165,35 @@ export function friendFrom(row: Row): StoredFriend {
     breakStartedOn: row.break_started_on,
     breakUntil: row.break_until,
   };
+}
+
+// Wipes a friend in Recently deleted for good, inside the caller's transaction: what their rows earned is added to
+// users.stars_from_wiped first, so the star total never drops; then the friend goes, with their history and their
+// rows (cascade), and any bubble left with nobody on it (the delete_empty_bubble trigger). The friend is locked first,
+// as every change to their bubbles locks them (promises/change.ts lockWithFriends), then their bubbles in id order, so
+// two wipes sharing bubbles take them in the same order instead of the trigger's. One action at a time for you first
+// (as keeping and "Delete now" for a promise take it), so two wipes of yours never cross through a make-up link. false
+// when they aren't yours or aren't in Recently deleted.
+export async function wipeFriend(db: pg.ClientBase, userId: string, id: string): Promise<boolean> {
+  await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+  const found = await db.query("select 1 from friends where user_id = $1 and id = $2 and deleted_at is not null for update", [
+    userId,
+    id,
+  ]);
+  if (found.rowCount === 0) return false;
+  await db.query(
+    `select 1 from bubbles b join bubble_members p on p.bubble_id = b.id
+     where p.user_id = $1 and p.friend_id = $2 order by b.id for update of b`,
+    [userId, id],
+  );
+  await db.query(
+    `update users set stars_from_wiped = stars_from_wiped
+       + (select coalesce(sum(stars_earned), 0) from bubble_members where user_id = $1 and friend_id = $2)
+     where id = $1`,
+    [userId, id],
+  );
+  await db.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
+  return true;
 }
 
 // Friend ids are UUIDs; anything else can't be one of yours, and Postgres would refuse to compare it.
@@ -183,16 +235,18 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     },
     async find(userId, timeZone, id) {
       if (!isFriendId(id)) return null;
-      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
-        userId,
-        timeZone,
-        id,
-      ]);
+      const result = await pool.query<Row>(
+        `select ${columns} from friends f where user_id = $1 and id = $3 and deleted_at is null`,
+        [userId, timeZone, id],
+      );
       const row = result.rows[0];
       return row === undefined ? null : friendFrom(row);
     },
     async list(userId, timeZone) {
-      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1`, [userId, timeZone]);
+      const result = await pool.query<Row>(`select ${columns} from friends f where user_id = $1 and deleted_at is null`, [
+        userId,
+        timeZone,
+      ]);
       return result.rows.map(friendFrom);
     },
     async change(userId, timeZone, today, id, changes) {
@@ -211,7 +265,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         }>(
           `select first_name, middle_name, last_name, rhythm_days,
                   break_started_on::text as break_started_on, break_until::text as break_until
-           from friends where user_id = $1 and id = $2 for update`,
+           from friends where user_id = $1 and id = $2 and deleted_at is null for update`,
           [userId, id],
         );
         const old = before.rows[0];
@@ -299,10 +353,68 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         client.release();
       }
     },
-    async remove(userId, id) {
+    async recentlyDeleted(userId, timeZone, today) {
+      const result = await pool.query<Row>(
+        `select ${columns} from friends f where user_id = $1 and deleted_at is not null order by deleted_at desc, id`,
+        [userId, timeZone],
+      );
+      return result.rows
+        .flatMap((row) => (row.deleted_at === null ? [] : [{ friend: friendFrom(row), deletedAt: row.deleted_at }]))
+        .map(({ friend, deletedAt }) => ({ friend, deletedAt, deletedOn: todayIn(timeZone, deletedAt).date }))
+        .filter(({ deletedOn }) => wipedOn(deletedOn) > today);
+    },
+    async deleteNow(userId, id) {
       if (!isFriendId(id)) return false;
-      const result = await pool.query("delete from friends where user_id = $1 and id = $2", [userId, id]);
-      return result.rowCount === 1;
+      return inTransaction(pool, (db) => wipeFriend(db, userId, id));
+    },
+    async remove(userId, now, id) {
+      if (!isFriendId(id)) return "not_found";
+      // Only the friend changes: their bubbles' rows stay as they are, hidden with them (promises/read.ts).
+      const result = await pool.query(
+        "update friends set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2",
+        [userId, id, now],
+      );
+      return result.rowCount === 1 ? "deleted" : "not_found";
+    },
+    restore(userId, timeZone, today, id) {
+      if (!isFriendId(id)) return Promise.resolve(null);
+      return inTransaction(pool, async (db) => {
+        // Locked, so the wipe or "Delete now" at the same moment either finds them back or wipes them first.
+        const found = await db.query<{ deleted_at: Date | null }>(
+          "select deleted_at from friends where user_id = $1 and id = $2 for update",
+          [userId, id],
+        );
+        const deletedAt = found.rows[0]?.deleted_at;
+        // From their wipe day on they're gone, whether or not the job has run yet.
+        if (deletedAt === undefined || (deletedAt !== null && today >= wipedOn(todayIn(timeZone, deletedAt).date))) {
+          return null;
+        }
+        if (deletedAt !== null) {
+          await db.query("update friends set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+          // Their open part of a promise comes back called off, so restoring never breaks a promise or reopens one:
+          // when its day passed while they were hidden (rules/promises.ts restoredState; one already overdue when
+          // they were deleted waits for the check-in), or when your other parts were all answered meanwhile (Lunch
+          // called off or kept with Leo while Sam was away).
+          await db.query(
+            `update bubble_members p set state = 'cancelled' from bubbles b
+             where b.id = p.bubble_id and p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'promise'
+               and ((b.day > $5 and b.day < $3)
+                 or (not exists (select 1 from bubble_members o left join friends other on other.id = o.friend_id
+                                 where o.bubble_id = b.id and o.user_id = $1 and o.id <> p.id and o.state = 'open'
+                                   and other.deleted_at is null)
+                     and exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.user_id = $1
+                                 and c.kind in ('done', 'cancelled') and c.undone_at is null and c.created_at >= $4)))`,
+            [userId, id, today, deletedAt, todayIn(timeZone, deletedAt).date],
+          );
+        }
+        const after = await db.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [
+          userId,
+          timeZone,
+          id,
+        ]);
+        const row = after.rows[0];
+        return row === undefined ? null : friendFrom(row);
+      });
     },
   };
 }

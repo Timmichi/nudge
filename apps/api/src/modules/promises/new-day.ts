@@ -1,7 +1,8 @@
 import type pg from "pg";
 import { lockYours } from "./change.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
-import { addRows, inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { addRows, reread } from "./store.js";
 
 export type MadeUp =
   | { status: "new" | "again"; bubble: YourBubble }

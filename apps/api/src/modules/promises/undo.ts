@@ -3,7 +3,8 @@ import { canUndo, sameWords, starsOf, type MemberState } from "../../rules/promi
 import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
 import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { madeUpParts } from "./new-day.js";
-import { allYourFriends, inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { allYourFriends, reread } from "./store.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
@@ -48,10 +49,11 @@ async function passOnAward(db: Db, userId: string, undone: YourBubble, doneOn: s
   );
   const nextId = others.rows.find((b) => sameWords(b.text) === sameWords(undone.text))?.id;
   const next = nextId === undefined ? null : await readBubble(db, userId, nextId);
-  const row = next?.rows[0];
+  // Your own row only: a restored friend's part beside it keeps what it earned.
+  const row = next?.rows.find((r) => r.friend === null);
   if (next === null || row === undefined) return;
   const earned = starsOf(factsOf(next), row);
-  await db.query("update bubble_members set stars_earned = $3 where bubble_id = $1 and user_id = $2", [
+  await db.query("update bubble_members set stars_earned = $3 where bubble_id = $1 and user_id = $2 and friend_id is null", [
     next.id,
     userId,
     earned.kind + earned.keptYourWord,

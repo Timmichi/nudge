@@ -1,9 +1,10 @@
 import type pg from "pg";
 import { sameWords, starsOf, type Stars } from "../../rules/promises.js";
-import { fingerprint, factsOf, type Db, type YourBubble, type YourRow } from "./read.js";
+import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
-import { inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
 export type Kept =
@@ -30,9 +31,10 @@ export async function starTotalOf(db: Db, userId: string): Promise<number> {
 }
 
 // What a row kept today earns: its kind's stars and Kept your word; a promise to yourself whose words were already paid
-// for that day (another bubble's row) earns nothing.
+// for that day (another bubble's row) earns nothing. Your own row is paid as one, even next to a friend's part kept
+// before they were deleted and brought back after the promise became "Just you".
 async function award(db: Db, userId: string, bubble: YourBubble, row: YourRow, today: string): Promise<Stars> {
-  const facts = factsOf(bubble);
+  const facts = { ...factsOf(bubble), forYourself: row.friend === null };
   if (facts.forYourself) {
     const paid = await db.query<{ text: string }>(
       `select b.text from bubble_members p join bubbles b on b.id = p.bubble_id
@@ -51,9 +53,9 @@ async function again(db: Db, userId: string, change: { id: string; bubbleId: str
   ]);
   const stars = recorded.rows[0]?.stars;
   if (stars === undefined || stars === null) return { status: "bad_request" };
-  const bubble = await reread(db, userId, change.bubbleId);
-  // Deleted since: it's in Recently deleted, hidden everywhere.
-  if (bubble.deletedAt !== null) return { status: "not_found" };
+  const bubble = await readBubble(db, userId, change.bubbleId);
+  // Deleted since (it, or the only friend on it): it's in Recently deleted, hidden everywhere.
+  if (bubble === null || bubble.deletedAt !== null) return { status: "not_found" };
   return { status: "done", bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id };
 }
 

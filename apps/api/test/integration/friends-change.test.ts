@@ -136,19 +136,3 @@ describe("changing a friend", () => {
     expect((await get(a.authorization, a.sam.id)).json()).toEqual(a.sam);
   });
 });
-
-describe("deleting a friend", () => {
-  it("deletes them and their whole history, for good", async () => {
-    const a = await signedUpWithSam();
-    await change(a.authorization, a.sam.id, { rhythm: { days: 7 } });
-    expect((await remove(a.authorization, a.sam.id)).statusCode).toBe(204);
-    expect((await get(a.authorization, a.sam.id)).statusCode).toBe(404);
-    const left = await pool.query(
-      `select (select count(*)::int from pip_changes where friend_id = $1) as pips,
-              (select count(*)::int from friend_changes where friend_id = $1) as changes`,
-      [a.sam.id],
-    );
-    expect(left.rows).toEqual([{ pips: 0, changes: 0 }]);
-    expect((await remove(a.authorization, a.sam.id)).statusCode).toBe(404);
-  });
-});

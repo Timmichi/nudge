@@ -41,7 +41,7 @@ internal protocol APIProtocol: Sendable {
     func listFriends(_ input: Operations.listFriends.Input) async throws -> Operations.listFriends.Output
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -60,9 +60,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
     func changeFriend(_ input: Operations.changeFriend.Input) async throws -> Operations.changeFriend.Output
-    /// Delete a friend and your whole history with them
+    /// Delete a friend: they wait 30 days in Recently deleted
     ///
-    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    /// Hidden everywhere with their promises, nudges and history (a promise also with Leo stays for Leo), until restored, deleted now, or wiped 30 days on. Deleting never takes back stars. Already deleted: 204. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `DELETE /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
@@ -81,6 +81,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/friends/{id}/break`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/break/delete(endBreak)`.
     func endBreak(_ input: Operations.endBreak.Input) async throws -> Operations.endBreak.Output
+    /// Bring a friend back from Recently deleted, with everything of theirs
+    ///
+    /// Their part of a promise whose day passed meanwhile comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as they are. 404 for an id that isn't one of your friends, or once their wipe day has come.
+    ///
+    /// - Remark: HTTP `POST /v1/friends/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/restore/post(restoreFriend)`.
+    func restoreFriend(_ input: Operations.restoreFriend.Input) async throws -> Operations.restoreFriend.Output
     /// Today and the next 6 days, in your time zone
     ///
     /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
@@ -167,7 +174,7 @@ internal protocol APIProtocol: Sendable {
     func restorePromise(_ input: Operations.restorePromise.Input) async throws -> Operations.restorePromise.Output
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    /// Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -179,6 +186,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/recently-deleted/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/bubbles/{id}/delete(deletePromiseNow)`.
     func deletePromiseNow(_ input: Operations.deletePromiseNow.Input) async throws -> Operations.deletePromiseNow.Output
+    /// Delete now: a friend in Recently deleted, gone for good with your history together
+    ///
+    /// Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
+    func deleteFriendNow(_ input: Operations.deleteFriendNow.Input) async throws -> Operations.deleteFriendNow.Output
     /// Coming up: your open promises after today
     ///
     /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
@@ -259,7 +273,7 @@ extension APIProtocol {
     }
     /// Add a friend
     ///
-    /// Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).
+    /// Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).
     ///
     /// - Remark: HTTP `POST /v1/friends`.
     /// - Remark: Generated from `#/paths//v1/friends/post(addFriend)`.
@@ -304,9 +318,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Delete a friend and your whole history with them
+    /// Delete a friend: they wait 30 days in Recently deleted
     ///
-    /// For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.
+    /// Hidden everywhere with their promises, nudges and history (a promise also with Leo stays for Leo), until restored, deleted now, or wiped 30 days on. Deleting never takes back stars. Already deleted: 204. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `DELETE /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
@@ -347,6 +361,21 @@ extension APIProtocol {
         headers: Operations.endBreak.Input.Headers = .init()
     ) async throws -> Operations.endBreak.Output {
         try await endBreak(Operations.endBreak.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Bring a friend back from Recently deleted, with everything of theirs
+    ///
+    /// Their part of a promise whose day passed meanwhile comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as they are. 404 for an id that isn't one of your friends, or once their wipe day has come.
+    ///
+    /// - Remark: HTTP `POST /v1/friends/{id}/restore`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/restore/post(restoreFriend)`.
+    internal func restoreFriend(
+        path: Operations.restoreFriend.Input.Path,
+        headers: Operations.restoreFriend.Input.Headers = .init()
+    ) async throws -> Operations.restoreFriend.Output {
+        try await restoreFriend(Operations.restoreFriend.Input(
             path: path,
             headers: headers
         ))
@@ -543,7 +572,7 @@ extension APIProtocol {
     }
     /// Settings → Recently deleted: what can still be restored
     ///
-    /// Your deleted promises, newest first, each with when it was deleted and the day it's wiped.
+    /// Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.
     ///
     /// - Remark: HTTP `GET /v1/recently-deleted`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/get(getRecentlyDeleted)`.
@@ -561,6 +590,21 @@ extension APIProtocol {
         headers: Operations.deletePromiseNow.Input.Headers = .init()
     ) async throws -> Operations.deletePromiseNow.Output {
         try await deletePromiseNow(Operations.deletePromiseNow.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Delete now: a friend in Recently deleted, gone for good with your history together
+    ///
+    /// Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.
+    ///
+    /// - Remark: HTTP `DELETE /v1/recently-deleted/friends/{id}`.
+    /// - Remark: Generated from `#/paths//v1/recently-deleted/friends/{id}/delete(deleteFriendNow)`.
+    internal func deleteFriendNow(
+        path: Operations.deleteFriendNow.Input.Path,
+        headers: Operations.deleteFriendNow.Input.Headers = .init()
+    ) async throws -> Operations.deleteFriendNow.Output {
+        try await deleteFriendNow(Operations.deleteFriendNow.Input(
             path: path,
             headers: headers
         ))

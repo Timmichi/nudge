@@ -115,12 +115,13 @@ struct FriendGroup: Identifiable, Equatable {
     }
 
     /// Adds a friend with POST /v1/friends. "How close are you?" isn't sent; it only picked the rhythm. Answers whether
-    /// the server added them.
+    /// the server added them. Always someone new (startFresh) until the add sheet asks "Bring back your history with
+    /// Sam?" (F4 iOS): a friend in Recently deleted with the same name or contact stays there, restorable.
     func add(_ friend: NewFriend) async -> Bool {
         let body = Operations.addFriend.Input.Body.jsonPayload(
             firstName: friend.firstName, middleName: Self.sent(friend.middleName), lastName: Self.sent(friend.lastName),
             contactId: friend.contactId, rhythmDays: friend.rhythmDays,
-            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) })
+            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, startFresh: true)
         return await answered("POST /v1/friends") {
             if case .created = try await api.addFriend(body: .json(body)) { return true }
             return false

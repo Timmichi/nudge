@@ -76,14 +76,17 @@ import Testing
         let transport = StubTransport(status: .created, json: Self.friend)
         #expect(await store(transport).add(.init(firstName: "Noah")))
         #expect(transport.requests.first?.method == .post)
-        #expect(try sent(transport) == ["firstName": "Noah"])
+        #expect(try sent(transport) == ["firstName": "Noah", "startFresh": true])
     }
 
     @Test func addingSendsTheRhythmAndBirthday() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let birthday = FriendItem.Birthday(month: 3, day: 14, year: nil)
         #expect(await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)))
-        #expect(try sent(transport) == ["firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
+        #expect(
+            try sent(transport) == [
+                "firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14], "startFresh": true,
+            ])
     }
 
     // Break: sending an empty middle name is a 400 (a name part is 1 to 60 characters), and dropping the contact link
@@ -92,7 +95,8 @@ import Testing
         let transport = StubTransport(status: .created, json: Self.friend)
         let friend = FriendsStore.NewFriend(firstName: "Priya", middleName: " ", lastName: " Shah ", contactId: "C1")
         #expect(await store(transport).add(friend))
-        #expect(try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1"])
+        #expect(
+            try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1", "startFresh": true])
     }
 
     // Break: sending an empty last name or a null link would be refused, since requests never send null; they're

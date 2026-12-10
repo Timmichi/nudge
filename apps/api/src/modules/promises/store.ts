@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { inTransaction } from "../../db.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { isFriendId } from "../friends/friends.js";
 import { readBubble, type Db, type YourBubble } from "./read.js";
@@ -29,31 +30,15 @@ export interface PromiseStore {
   make(userId: string, today: string, promise: NewPromise): Promise<Made>;
 }
 
-// Runs `work` in one transaction: everything it writes is saved together or not at all.
-export async function inTransaction<T>(pool: pg.Pool, work: (db: pg.PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
-    const result = await work(client);
-    await client.query("commit");
-    return result;
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-// Whether every id is one of your friends. Locked until the transaction ends, so a friend deleted meanwhile waits
-// instead of failing the rows written next.
+// Whether every id is one of your friends, none in Recently deleted. Locked (in id order, as lockWithFriends locks
+// them) until the transaction ends, so a friend deleted meanwhile waits instead of hiding the rows written next.
 export async function allYourFriends(db: Db, userId: string, friendIds: string[]): Promise<boolean> {
   if (friendIds.length === 0) return true;
   if (!friendIds.every(isFriendId)) return false;
-  const found = await db.query("select id from friends where user_id = $1 and id = any($2::uuid[]) for key share", [
-    userId,
-    friendIds,
-  ]);
+  const found = await db.query(
+    "select id from friends where user_id = $1 and id = any($2::uuid[]) and deleted_at is null order by id for share",
+    [userId, friendIds],
+  );
   return found.rowCount === new Set(friendIds).size;
 }
 

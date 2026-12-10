@@ -1,13 +1,11 @@
 import type pg from "pg";
 import { deleteRefusal, restoredState } from "../../rules/promises.js";
-import { addDays } from "../../rules/today.js";
+import { wipedOn } from "../../rules/recently-deleted.js";
 import { todayIn } from "../friends/standing.js";
 import { lockWithFriends, lockYours } from "./change.js";
 import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
-import { inTransaction, reread } from "./store.js";
-
-// Recently deleted keeps a promise this many days; the hourly job wipes it the day after (wipedOn).
-export const KEPT_DAYS = 30;
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 // A promise in Recently deleted, with the local day it was deleted.
 export interface DeletedPromise {
@@ -30,9 +28,6 @@ export interface DeletedStore {
   // Gone for good ("Delete now"); false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
 }
-
-// The day a promise deleted on `deletedOn` is wiped: kept 30 days, gone on the 31st.
-export const wipedOn = (deletedOn: string): string => addDays(deletedOn, KEPT_DAYS + 1);
 
 export function deletedStore(pool: pg.Pool): DeletedStore {
   return {

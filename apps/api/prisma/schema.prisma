@@ -56,6 +56,8 @@ model Friend {
   // with breakStartedOn set is "Until I'm ready". Kept after the break: the rhythm counts again from breakUntil.
   breakStartedOn DateTime?      @map("break_started_on") @db.Date
   breakUntil     DateTime?      @map("break_until") @db.Date
+  // In Recently deleted since then (specs/003-friends, question H): hidden everywhere, wiped 30 days on.
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(3)
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -65,6 +67,7 @@ model Friend {
 
   @@unique([id, userId])
   @@index([userId])
+  @@index([deletedAt])
   @@map("friends")
 }
 

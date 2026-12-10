@@ -6,7 +6,8 @@ import { addDays } from "../../rules/today.js";
 import { isFriendId } from "../friends/friends.js";
 import { starTotalOf } from "./done.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
-import { inTransaction, reread } from "./store.js";
+import { inTransaction } from "../../db.js";
+import { reread } from "./store.js";
 
 // "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
 export interface CatchUp {
@@ -41,7 +42,7 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
         // Ids as Postgres writes them, so an id sent in capitals is the same catch-up.
         const c = { ...made, id: made.id.toLowerCase() };
         // The friend locked first, as every change to their bubbles does (lockYours), so a delete can't cross it.
-        const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 for no key update", [userId, friendId]);
+        const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 and deleted_at is null for no key update", [userId, friendId]);
         if (friend.rowCount === 0) return { status: "not_found" };
         let status: "new" | "again" = "again";
         const already = await readBubble(db, userId, c.id);

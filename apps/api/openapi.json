@@ -1033,7 +1033,7 @@
       "post": {
         "operationId": "addFriend",
         "summary": "Add a friend",
-        "description": "Only a first name is needed. A new friend starts at 3 pips. 404 when you have no account yet (PUT /v1/me first).",
+        "description": "Only a first name is needed. A new friend starts at 3 pips. 409 in_recently_deleted, with their id, for the same contact or the same whole name as a friend in Recently deleted, unless startFresh is true. 404 when you have no account yet (PUT /v1/me first).",
         "requestBody": {
           "required": true,
           "content": {
@@ -1089,6 +1089,9 @@
                       "month",
                       "day"
                     ]
+                  },
+                  "startFresh": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1176,6 +1179,32 @@
                   },
                   "required": [
                     "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "in_recently_deleted"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "id"
                   ],
                   "additionalProperties": false
                 }
@@ -1447,8 +1476,8 @@
       },
       "delete": {
         "operationId": "deleteFriend",
-        "summary": "Delete a friend and your whole history with them",
-        "description": "For good: the app asks for a confirmation that says so first. 404 for an id that isn't one of your friends.",
+        "summary": "Delete a friend: they wait 30 days in Recently deleted",
+        "description": "Hidden everywhere with their promises, nudges and history (a promise also with Leo stays for Leo), until restored, deleted now, or wiped 30 days on. Deleting never takes back stars. Already deleted: 204. 404 for an id that isn't one of your friends.",
         "parameters": [
           {
             "schema": {
@@ -1637,6 +1666,84 @@
         "operationId": "endBreak",
         "summary": "End a break today",
         "description": "The rhythm counts again from today. Kept in the friend's history. Not on a break: changes nothing. 404 for an id that isn't one of your friends.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Friend"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/restore": {
+      "post": {
+        "operationId": "restoreFriend",
+        "summary": "Bring a friend back from Recently deleted, with everything of theirs",
+        "description": "Their part of a promise whose day passed meanwhile comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as they are. 404 for an id that isn't one of your friends, or once their wipe day has come.",
         "parameters": [
           {
             "schema": {
@@ -3830,7 +3937,7 @@
       "get": {
         "operationId": "getRecentlyDeleted",
         "summary": "Settings → Recently deleted: what can still be restored",
-        "description": "Your deleted promises, newest first, each with when it was deleted and the day it's wiped.",
+        "description": "Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.",
         "security": [
           {
             "bearerAuth": []
@@ -4012,10 +4119,129 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "friends": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "firstName": {
+                            "type": "string"
+                          },
+                          "middleName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "contactId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "rhythmDays": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "birthday": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "month": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12
+                              },
+                              "day": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 31
+                              },
+                              "year": {
+                                "nullable": true,
+                                "type": "integer",
+                                "minimum": 1900,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "month",
+                              "day",
+                              "year"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "pips": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "lastCaughtUpOn": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "onBreak": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "since": {
+                                "type": "string"
+                              },
+                              "until": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "since",
+                              "until"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "deletedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "wipedOn": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "firstName",
+                          "middleName",
+                          "lastName",
+                          "shortName",
+                          "contactId",
+                          "rhythmDays",
+                          "birthday",
+                          "pips",
+                          "lastCaughtUpOn",
+                          "onBreak",
+                          "status",
+                          "deletedAt",
+                          "wipedOn"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
-                    "promises"
+                    "promises",
+                    "friends"
                   ],
                   "additionalProperties": false
                 }
@@ -4074,6 +4300,77 @@
         "operationId": "deletePromiseNow",
         "summary": "Delete now: a promise in Recently deleted, gone for good",
         "description": "404 when it isn't yours or isn't in Recently deleted.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recently-deleted/friends/{id}": {
+      "delete": {
+        "operationId": "deleteFriendNow",
+        "summary": "Delete now: a friend in Recently deleted, gone for good with your history together",
+        "description": "Their stars stay in your total. A promise also with Leo stays for Leo. 404 when they aren't yours or aren't in Recently deleted.",
         "parameters": [
           {
             "schema": {
