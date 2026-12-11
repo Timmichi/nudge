@@ -94,7 +94,7 @@ public struct MonthRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
-        .accessibilityValue("\(count), \(isOpen ? "open" : "closed")")
+        .accessibilityValue("\(count) ahead, \(isOpen ? "expanded" : "collapsed")")
     }
 }
 
