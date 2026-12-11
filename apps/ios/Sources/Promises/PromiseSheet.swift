@@ -1,0 +1,357 @@
+import NudgeUI
+import SwiftUI
+
+/// The promise card (specs/005-promises, step 8; the final Sheet/new-promise and Sheet/details · promise, with the
+/// board "Exploring · F4 promises" picks): one sheet to make a promise and to see, change or answer one. Who it's with,
+/// What, Details, the day on the month calendar, an optional time, Counts as, and a place for Help and Meet up. A
+/// change shows Save; with none, the answers show. On its day only the day is locked.
+struct PromiseSheet: View {
+    enum Mode {
+        /// A new promise, with these friends on it (none is just you).
+        case new([PromiseItem.Friend])
+        case edit(PromiseItem)
+
+        /// Tells one card from another, so opening another starts afresh.
+        var id: String {
+            switch self {
+            case .new: "new"
+            case .edit(let promise): promise.id
+            }
+        }
+    }
+
+    let mode: Mode
+    let store: TodayStore
+    let photos: ContactPhotos
+    let close: () -> Void
+    /// The server's today.
+    private let today: String
+    private let original: PromiseCalls.Fields
+    @State private var draft: PromiseCalls.Fields
+    @State private var friends: [PromiseItem.Friend]
+    @State private var pickingDay = false
+    @State private var pickedDay: String
+    @State private var timeShown = false
+    @State private var saving = false
+    /// Why the last save didn't go through, shown on the card.
+    @State private var problem: String?
+    /// What the first save that got no answer sent: the server may have it.
+    @State private var sent: PromiseCalls.Fields?
+    /// The ids a resend uses, so a retry never makes a second promise or a second move. A new promise keeps its id for
+    /// good; a change gets a new action id once what's sent changes.
+    @State private var newId = UUID().uuidString
+    @State private var actionId = UUID().uuidString
+
+    init(_ mode: Mode, store: TodayStore, photos: ContactPhotos, close: @escaping () -> Void) {
+        self.mode = mode
+        self.store = store
+        self.photos = photos
+        self.close = close
+        // The server's today; before Today has loaded, the phone's.
+        let today =
+            store.board?.days.first?.date
+            ?? Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        self.today = today
+        let fields: PromiseCalls.Fields
+        let people: [PromiseItem.Friend]
+        switch mode {
+        case .new(let friends):
+            people = friends
+            fields = .init(
+                text: "", details: "", countsAs: .meetUp, day: today, time: nil, place: "", friendIds: friends.map(\.id)
+            )
+        case .edit(let promise):
+            people = promise.friends
+            fields = .init(
+                text: promise.text, details: promise.details, countsAs: promise.countsAs, day: promise.day,
+                time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
+        }
+        original = fields
+        _draft = State(initialValue: fields)
+        _friends = State(initialValue: people)
+        _pickedDay = State(initialValue: fields.day)
+    }
+
+    private var promise: PromiseItem? {
+        if case .edit(let promise) = mode { promise } else { nil }
+    }
+    private var onItsDay: Bool { promise?.day == today }
+    private var changed: Bool { draft != original }
+    private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        if pickingDay { dayPage } else { card }
+    }
+
+    private var card: some View {
+        NudgeSheet(eyebrow: eyebrow) {
+            who
+            WhatField(text: $draft.text, names: friends.map { Self.firstName($0.shortName) })
+            NudgeField("Details") {
+                TextField("Details", text: $draft.details, prompt: Text("Optional"), axis: .vertical)
+            }
+            Button {
+                pickedDay = draft.day
+                pickingDay = true
+            } label: {
+                FieldRow(
+                    systemImage: "calendar", value: dayWords(draft.day),
+                    trailing: onItsDay ? .locked : .link(promise == nil ? "Change" : "Move"))
+            }
+            .buttonStyle(.plain)
+            .disabled(onItsDay)
+            .accessibilityIdentifier("promise-day")
+            if let promise, promise.keptYourWord, draft.day != promise.day {
+                // Spec F4: the move sheet says it before you confirm.
+                Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
+                    .foregroundStyle(NudgeColor.inkSoft)
+            }
+            time
+            if !friends.isEmpty { countsAs }
+            if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
+                NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
+            }
+            if let problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+            }
+        } footer: {
+            footer
+        }
+        .disabled(saving)
+        .interactiveDismissDisabled(saving || changed)
+    }
+
+    /// "New promise", or "Promise · Sam · Sat 28".
+    private var eyebrow: String {
+        guard let promise else { return "New promise" }
+        return (["Promise"] + promise.friends.map(\.shortName).prefix(1) + [dayWords(promise.day)])
+            .joined(separator: " · ")
+    }
+
+    /// The person chip: the friends on it, or "Just you" with "Stars for you" under it.
+    @ViewBuilder private var who: some View {
+        if friends.isEmpty {
+            PersonChip(justYou: Bubble.Person(name: ""))
+            Text("Stars for you. The streak is for friends.").font(NudgeFont.rowStatus)
+                .foregroundStyle(NudgeColor.inkSoft)
+        } else {
+            PersonChip(
+                friends.map {
+                    Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
+                }, size: .card)
+            Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
+                .foregroundStyle(NudgeColor.inkSoft)
+        }
+    }
+
+    /// An optional time: tap to set it on a wheel; "Remove the time" takes it off.
+    @ViewBuilder private var time: some View {
+        // Opening the wheel changes nothing until it's turned.
+        Button {
+            timeShown.toggle()
+        } label: {
+            FieldRow(
+                systemImage: "clock", value: draft.time.map(PromiseItem.clock) ?? "Add a time",
+                trailing: .link(draft.time == nil ? "Optional" : "Change"))
+        }
+        .buttonStyle(.plain)
+        if timeShown {
+            DatePicker("Time", selection: timeBinding, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
+            if draft.time != nil {
+                NudgeButton("Remove the time", kind: .quiet) {
+                    draft.time = nil
+                    timeShown = false
+                }
+            }
+        }
+    }
+
+    /// Counts as, changed right on the card (board g, option 3): the seven kinds, words only, no stars (F7).
+    private var countsAs: some View {
+        Menu {
+            ForEach(CountsAs.allCases, id: \.self) { kind in
+                Button(kind.title, systemImage: kind.systemImage) { draft.countsAs = kind }
+            }
+        } label: {
+            FieldRow(systemImage: draft.countsAs.systemImage, label: "Counts as", value: draft.countsAs.title)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var footer: some View {
+        if promise == nil {
+            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
+                .disabled(!hasWords)
+            NudgeButton("Cancel", kind: .quiet, action: close)
+        } else if changed {
+            NudgeButton("Save", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
+                .disabled(!hasWords)
+            NudgeButton("Cancel, keep it as it was", kind: .quiet) {
+                draft = original
+                problem = nil
+            }
+        } else if let promise {
+            NudgeButton("Already showed up", systemImage: "checkmark") {
+                close()
+                Task { await store.keep(promise) }
+            }
+            if !onItsDay {
+                // Until F11 it only says reminders are coming (spec F4, board h option 1).
+                NudgeButton("Make it a reminder instead · Soon", kind: .quiet) {
+                    close()
+                    store.show(.soon)
+                }
+            }
+        }
+    }
+
+    /// The day picker, in place of the card.
+    private var dayPage: some View {
+        NudgeSheet(eyebrow: "Pick a day · \(hasWords ? draft.text : "your promise")") {
+            DayPicker(selection: $pickedDay, today: today, plans: plans)
+        } footer: {
+            NudgeButton("Pick \(LocalDay.words(pickedDay, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
+            {
+                draft.day = pickedDay
+                pickingDay = false
+            }
+            NudgeButton("Cancel", kind: .quiet) { pickingDay = false }
+        }
+    }
+
+    /// What's already on each day that Today knows (the next 7 days), this promise left out.
+    private var plans: [String: [DayPicker.Plan]] {
+        var plans: [String: [DayPicker.Plan]] = [:]
+        for day in store.board?.days ?? [] {
+            plans[day.date] = day.open.compactMap(\.promise).filter { $0.id != promise?.id }.map { item in
+                DayPicker.Plan(
+                    id: item.id,
+                    people: item.openFriends.map {
+                        Bubble.Person(
+                            name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
+                    }, title: item.titleWithTime)
+            }
+        }
+        return plans
+    }
+
+    /// Saves a new promise, or what changed. Once saved the card closes and Today reads again; a move shows its pill
+    /// with Undo. If it can't be saved the card stays as you left it, with "Couldn't save · Try again".
+    private func save() async {
+        saving = true
+        problem = nil
+        draft.friendIds = friends.map(\.id)
+        // What the server may have now: the card as opened, or as an earlier unanswered try left it.
+        let base = base()
+        if let sent, sent != draft { actionId = UUID().uuidString }
+        if sent == nil { sent = draft }
+        let answer: Saving.Answer<String?>
+        if let promise {
+            answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
+                [api = store.api, actionId, draft] in
+                await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: base, to: draft)
+            }
+        } else {
+            let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
+                [api = store.api, newId, draft] in
+                await PromiseCalls.make(api, id: newId, draft)
+            }
+            if case .saved(false) = made, let first = sent, first != draft {
+                // An earlier try had made it with what it sent then: change it to what the card says now.
+                answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
+                    [api = store.api, newId, actionId, draft] in
+                    await PromiseCalls.change(api, id: newId, actionId: actionId, from: first, to: draft)
+                }
+                .map { _ -> String? in nil }
+            } else {
+                answer = made.map { _ -> String? in nil }
+            }
+        }
+        saving = false
+        switch answer {
+        case .saved(let changeId):
+            sent = nil
+            close()
+            if let promise, let changeId {
+                store.show(
+                    .note(
+                        "Moved to \(dayWords(draft.day))",
+                        detail: promise.keptYourWord ? "No Kept your word bonus" : nil),
+                    undo: TodayStore.Undo(bubbleId: promise.id, changeId: changeId))
+            }
+            await store.load()
+        case .refused(Saving.unreadable):
+            // An answer that couldn't be read may well have saved: Today, read again, shows which.
+            close()
+            await store.load()
+        case .refused(let reason):
+            // This try saved nothing, but an earlier unanswered one still may have: keep what it sent.
+            problem = Self.why(reason)
+            await store.load()
+        case .failed:
+            problem = "Couldn't save · Try again"
+        }
+    }
+
+    /// The card as opened, with whatever an earlier unanswered try changed and the card has since put back: the server
+    /// may have that try's value, so it's sent again.
+    private func base() -> PromiseCalls.Fields {
+        guard let sent else { return original }
+        var base = original
+        if sent.text != original.text, draft.text == original.text { base.text = sent.text }
+        if sent.details != original.details, draft.details == original.details { base.details = sent.details }
+        if sent.countsAs != original.countsAs, draft.countsAs == original.countsAs { base.countsAs = sent.countsAs }
+        if sent.day != original.day, draft.day == original.day { base.day = sent.day }
+        if sent.time != original.time, draft.time == original.time { base.time = sent.time }
+        if sent.place != original.place, draft.place == original.place { base.place = sent.place }
+        if sent.friendIds != original.friendIds, draft.friendIds == original.friendIds {
+            base.friendIds = sent.friendIds
+        }
+        return base
+    }
+
+    /// The server's no, in words; trying again won't change it.
+    private static func why(_ reason: String) -> String {
+        switch reason {
+        case "locked_on_its_day": "It's its day now, so the day can't change."
+        case "past_day": "That day has passed. Pick another."
+        case "not_open": "It was already answered."
+        default: "Couldn't save that."
+        }
+    }
+
+    /// "Today", "Sat 28" within the next week, "Sat, Dec 19" after.
+    private func dayWords(_ day: String) -> String {
+        if day == today { return "Today" }
+        if day <= LocalDay.adding(6, to: today) { return LocalDay.words(day, .dateTime.weekday(.abbreviated).day()) }
+        return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// "Sam K." is typed as "Sam".
+    private static func firstName(_ shortName: String) -> String {
+        shortName.split(separator: " ").first.map(String.init) ?? shortName
+    }
+
+    private var timeBinding: Binding<Date> {
+        Binding {
+            var parts = (draft.time ?? "18:00").split(separator: ":").compactMap { Int($0) }
+            if parts.count != 2 { parts = [18, 0] }
+            return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: .now) ?? .now
+        } set: { date in
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+            draft.time = String(format: "%02d:%02d", parts.hour ?? 18, parts.minute ?? 0)
+        }
+    }
+}
+
+extension Saving.Answer {
+    /// The same answer with its value changed.
+    func map<Other: Sendable>(_ change: (Value) -> Other) -> Saving.Answer<Other> {
+        switch self {
+        case .saved(let value): .saved(change(value))
+        case .refused(let reason): .refused(reason)
+        case .failed: .failed
+        }
+    }
+}

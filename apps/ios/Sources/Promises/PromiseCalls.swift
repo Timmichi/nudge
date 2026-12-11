@@ -68,8 +68,9 @@ enum PromiseCalls {
         }
     }
 
-    /// POST /bubbles with the app's id, so a resend answers with the promise already made.
-    static func make(_ api: Client, id: String, _ fields: Fields) async -> Saving.Answer<Saving.Saved> {
+    /// POST /bubbles with the app's id, so a resend answers with the promise already made. Answers whether this call
+    /// made it (201), or found it made by an earlier try (200), maybe with that try's fields.
+    static func make(_ api: Client, id: String, _ fields: Fields) async -> Saving.Answer<Bool> {
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
         guard
@@ -83,7 +84,8 @@ enum PromiseCalls {
                         details: details.isEmpty ? nil : details, countsAs: kind,
                         day: fields.day, time: fields.time, place: fields.sentPlace, friendIds: fields.friendIds)))
             {
-            case .ok, .created: return .saved(.init())
+            case .created: return .saved(true)
+            case .ok: return .saved(false)
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
