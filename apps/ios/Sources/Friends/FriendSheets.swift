@@ -253,8 +253,8 @@ struct RemoveFriendSheet: View {
             kind: .danger, cancel: "Cancel, keep \(friend.name)", save: remove, close: close
         ) {
             Text(
-                "\(friend.name) and your history together (stars, catch-ups, past promises and tagged note lines) go "
-                    + "to Settings → Recently deleted for 30 days. You can bring them back from there."
+                "\(friend.name) and your history together (catch-ups, past promises and tagged note lines) go to "
+                    + "Settings → Recently deleted for 30 days, and you can bring them back from there. Your stars stay."
             )
             .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
         }

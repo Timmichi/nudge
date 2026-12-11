@@ -53,13 +53,21 @@ struct DeletedThing: Identifiable, Equatable {
 
     private(set) var state = State.loading
     private let api: Client
+    /// Reads started, and the latest one showing, so a read that finishes late (from opening the screen) never puts
+    /// back what was just restored or deleted.
+    private var readsStarted = 0
+    private var readShown = 0
     private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
 
     init(api: Client) { self.api = api }
 
     func load() async {
+        readsStarted += 1
+        let read = readsStarted
         do {
             let body = try await api.getRecentlyDeleted().ok.body.json
+            guard read > readShown else { return }
+            readShown = read
             state = .loaded(
                 promises: body.promises.map { promise in
                     let item = ComingUpItem(
@@ -78,6 +86,7 @@ struct DeletedThing: Identifiable, Equatable {
                         wipedOn: friend.wipedOn)
                 })
         } catch {
+            guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/recently-deleted failed: \(String(describing: type(of: error)), privacy: .public)")
             if case .loaded = state { return }
             state = .failed
@@ -110,7 +119,8 @@ struct DeletedThing: Identifiable, Equatable {
         }
     }
 
-    /// Runs one change, logging only what failed (never the name), then reads the list again.
+    /// Runs one change, logging only what failed (never the name), then reads the list again, also after a refusal:
+    /// a 404 means it's already gone (the 30 days ran out, or another phone got there first).
     private func answered(_ what: String, _ run: () async throws -> Bool) async -> Bool {
         do {
             if try await run() {
@@ -118,6 +128,7 @@ struct DeletedThing: Identifiable, Equatable {
                 return true
             }
             Self.log.error("Recently deleted: \(what, privacy: .public) was refused")
+            await load()
         } catch {
             Self.log.error(
                 "Recently deleted: \(what, privacy: .public) failed: \(String(describing: type(of: error)), privacy: .public)"

@@ -73,8 +73,14 @@ private struct RestoreSheet: View {
     let thing: DeletedThing
     let store: RecentlyDeletedStore
     let close: () -> Void
-    @State private var busy = false
+    enum Action {
+        case restore, deleteNow
+    }
+
+    /// The action under way, whose button spins; nil when none is.
+    @State private var running: Action?
     @State private var failed = false
+    private var busy: Bool { running != nil }
 
     var body: some View {
         NudgeSheet(eyebrow: "Recently deleted") {
@@ -84,11 +90,14 @@ private struct RestoreSheet: View {
                 Text("Couldn't do that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } footer: {
-            NudgeButton("Restore", systemImage: "arrow.uturn.backward", isLoading: busy) {
-                run { await store.restore(thing) }
+            NudgeButton("Restore", systemImage: "arrow.uturn.backward", isLoading: running == .restore) {
+                run(.restore) { await store.restore(thing) }
             }
-            NudgeButton("Delete now", systemImage: "trash", kind: .danger) { run { await store.deleteNow(thing) } }
-                .disabled(busy)
+            .disabled(running == .deleteNow)
+            NudgeButton("Delete now", systemImage: "trash", kind: .danger, isLoading: running == .deleteNow) {
+                run(.deleteNow) { await store.deleteNow(thing) }
+            }
+            .disabled(running == .restore)
             NudgeButton("Cancel", kind: .quiet, action: close).disabled(busy)
         }
         .interactiveDismissDisabled(busy)
@@ -105,13 +114,13 @@ private struct RestoreSheet: View {
         }
     }
 
-    private func run(_ change: @escaping () async -> Bool) {
+    private func run(_ action: Action, _ change: @escaping () async -> Bool) {
         guard !busy else { return }
-        busy = true
+        running = action
         failed = false
         Task {
             if await change() { close() } else { failed = true }
-            busy = false
+            running = nil
         }
     }
 }
