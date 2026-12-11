@@ -43,6 +43,7 @@ final class FakeSupabase: Sendable {
         }
         if holdsFirstAnswer, isFirst {
             for await _ in firstAnswer.stream {}
+            try Task.checkCancellation()  // as URLSession does when the sign-in is called off
         }
         let now = Date().timeIntervalSince1970
         let body = """
@@ -207,11 +208,12 @@ struct SessionStoreTests {
 
     // Break: dropping the isSigningIn check lets a second tap, made while Supabase is still answering the first,
     // make a second test user.
-    @Test func aSecondTapDoesNotMakeASecondTestUser() async {
+    // The limit only matters if a change breaks the sign-in: the test then fails instead of holding up the whole run.
+    @Test(.timeLimit(.minutes(1))) func aSecondTapDoesNotMakeASecondTestUser() async {
         let supabase = FakeSupabase(holdsFirstAnswer: true)
         let store = makeStore(supabase)
         let firstTap = Task { await store.signInAsTestUser() }
-        while supabase.requests.isEmpty { await Task.yield() }
+        while supabase.requests.isEmpty, !Task.isCancelled { await Task.yield() }
 
         // The first sign-up is with Supabase and not yet answered: the second tap lands now, not some time later.
         await store.signInAsTestUser()

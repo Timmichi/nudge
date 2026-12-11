@@ -176,6 +176,9 @@ jobs:
             -onlyUsePackageVersionsFromResolvedFile -derivedDataPath "$RUNNER_TEMP/dd"
       - name: Build and run the unit tests
         id: unit-tests
+        # Usually 6 to 9 minutes. A limit on the step, not only the job, makes a hung run count as failed, so the
+        # step below still keeps its results.
+        timeout-minutes: 30
         working-directory: apps/ios
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
