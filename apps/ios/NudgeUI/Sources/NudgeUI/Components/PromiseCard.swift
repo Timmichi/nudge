@@ -112,8 +112,11 @@ public struct AlreadyOnDay: View {
 
     /// Outlined, not filled: the card's one main button stays "Promise it" (maroon only for one main button,
     /// 2026-12-07).
-    @ViewBuilder private var buttons: some View {
-        if let addTitle { NudgeButton(addTitle, kind: .outlined, action: add).fixedSize() }
+    /// - Parameter wrap: one under the other, a long label wraps inside the card instead of running past it.
+    @ViewBuilder private func buttons(wrap: Bool) -> some View {
+        if let addTitle {
+            NudgeButton(addTitle, kind: .outlined, action: add).fixedSize(horizontal: !wrap, vertical: true)
+        }
         NudgeButton("Open it", kind: .quiet, action: open).fixedSize()
     }
 
@@ -123,8 +126,8 @@ public struct AlreadyOnDay: View {
             plan
             // Side by side when they fit; one under the other with large text or a long "Add Priya & Sam to it?".
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: NudgeSpace.s) { buttons }
-                VStack(alignment: .leading, spacing: NudgeSpace.s) { buttons }
+                HStack(spacing: NudgeSpace.s) { buttons(wrap: false) }
+                VStack(alignment: .leading, spacing: NudgeSpace.s) { buttons(wrap: true) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
