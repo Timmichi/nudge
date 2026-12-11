@@ -71,7 +71,9 @@ struct PromiseCallsTests {
         var renamed = Self.basketball
         renamed.text = "Basketball at the park"
         renamed.countsAs = .play
-        _ = await PromiseCalls.change(api(transport), id: "p1", actionId: "x", from: Self.basketball, to: renamed)
+        _ = await PromiseCalls.change(
+            api(transport), id: "p1", actionId: "33333333-3333-4333-8333-333333333333", from: Self.basketball,
+            to: renamed)
         // Play has no place, so the park goes too.
         #expect(Set(try body(transport).keys) == ["text", "countsAs", "remove"])
         #expect(try body(transport)["remove"] as? [String] == ["place"])
@@ -83,7 +85,8 @@ struct PromiseCallsTests {
         var moved = Self.basketball
         moved.day = "2026-12-13"
         let answer = await PromiseCalls.change(
-            api(transport), id: "p1", actionId: "x", from: Self.basketball, to: moved)
+            api(transport), id: "p1", actionId: "33333333-3333-4333-8333-333333333333", from: Self.basketball, to: moved
+        )
         guard case .refused(let reason) = answer else {
             Issue.record("expected a refusal, got \(answer)")
             return

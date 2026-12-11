@@ -100,10 +100,16 @@ enum PromiseCalls {
     ) async -> Saving.Answer<String?> {
         typealias Body = Operations.changePromise.Input.Body.jsonPayload
         var body = Body()
-        let text = after.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text != before.text { body.text = text }
-        if after.details != before.details { body.details = after.details }
-        if after.countsAs != before.countsAs { body.countsAs = .init(rawValue: after.countsAs.rawValue) }
+        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if trim(after.text) != trim(before.text) { body.text = trim(after.text) }
+        if trim(after.details) != trim(before.details) { body.details = trim(after.details) }
+        if after.countsAs != before.countsAs {
+            // The API's kinds are the same seven words as CountsAs's.
+            guard let kind = Body.countsAsPayload(rawValue: after.countsAs.rawValue) else {
+                return .refused("bad_request")
+            }
+            body.countsAs = kind
+        }
         if after.day != before.day {
             body.day = after.day
             body.actionId = actionId
