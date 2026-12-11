@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import OpenAPIRuntime
 
 /// The answering calls (specs/005-promises, "The API"), each read into `Saving.Answer`: the server's answer, its
@@ -8,6 +9,8 @@ enum PromiseCalls {
     struct Kept: Sendable {
         let stars: Int
         let keptYourWord: Int
+        /// All your stars now.
+        let starTotal: Int
         let changeId: String
     }
 
@@ -20,7 +23,9 @@ enum PromiseCalls {
             case .ok(let ok):
                 let body = try ok.body.json
                 return .saved(
-                    Kept(stars: body.stars.kind, keptYourWord: body.stars.keptYourWord, changeId: body.changeId))
+                    Kept(
+                        stars: body.stars.kind, keptYourWord: body.stars.keptYourWord, starTotal: body.starTotal,
+                        changeId: body.changeId))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
@@ -35,6 +40,92 @@ enum PromiseCalls {
         do {
             switch try await api.undoChange(path: .init(id: id), body: .json(.init(changeId: changeId))) {
             case .ok: return .saved(.init())
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// A promise as the card sends it.
+    struct Fields: Equatable, Sendable {
+        var text: String
+        var details: String
+        var countsAs: CountsAs
+        var day: String
+        /// "18:00", or nil for none.
+        var time: String?
+        /// Only kept for Help and Meet up; empty is none.
+        var place: String
+        var friendIds: [String]
+
+        /// The place to send: only for Help and Meet up, and only when there is one.
+        var sentPlace: String? {
+            let trimmed = place.trimmingCharacters(in: .whitespacesAndNewlines)
+            return [.help, .meetUp].contains(countsAs) && !trimmed.isEmpty ? trimmed : nil
+        }
+    }
+
+    /// POST /bubbles with the app's id, so a resend answers with the promise already made.
+    static func make(_ api: Client, id: String, _ fields: Fields) async -> Saving.Answer<Saving.Saved> {
+        let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The API's kinds are the same seven words as CountsAs's.
+        guard
+            let kind = Operations.makePromise.Input.Body.jsonPayload.countsAsPayload(rawValue: fields.countsAs.rawValue)
+        else { return .refused("bad_request") }
+        do {
+            switch try await api.makePromise(
+                body: .json(
+                    .init(
+                        id: id, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        details: details.isEmpty ? nil : details, countsAs: kind,
+                        day: fields.day, time: fields.time, place: fields.sentPlace, friendIds: fields.friendIds)))
+            {
+            case .ok, .created: return .saved(.init())
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// PATCH /bubbles/:id with only what changed from `before`; a new day goes with an action id, and answers the
+    /// change Undo takes back (nil for an edit that isn't a move).
+    static func change(
+        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
+    ) async -> Saving.Answer<String?> {
+        typealias Body = Operations.changePromise.Input.Body.jsonPayload
+        var body = Body()
+        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if trim(after.text) != trim(before.text) { body.text = trim(after.text) }
+        if trim(after.details) != trim(before.details) { body.details = trim(after.details) }
+        if after.countsAs != before.countsAs {
+            // The API's kinds are the same seven words as CountsAs's.
+            guard let kind = Body.countsAsPayload(rawValue: after.countsAs.rawValue) else {
+                return .refused("bad_request")
+            }
+            body.countsAs = kind
+        }
+        if after.day != before.day {
+            body.day = after.day
+            body.actionId = actionId
+        }
+        var remove: [Body.removePayloadPayload] = []
+        if after.time != before.time {
+            if let time = after.time { body.time = time } else { remove.append(.time) }
+        }
+        if after.sentPlace != before.sentPlace {
+            if let place = after.sentPlace { body.place = place } else { remove.append(.place) }
+        }
+        if !remove.isEmpty { body.remove = remove }
+        if after.friendIds != before.friendIds { body.friendIds = after.friendIds }
+        do {
+            switch try await api.changePromise(path: .init(id: id), body: .json(body)) {
+            case .ok(let ok): return .saved(try ok.body.json.changeId)
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")

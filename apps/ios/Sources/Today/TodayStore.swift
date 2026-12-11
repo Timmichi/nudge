@@ -30,10 +30,16 @@ import Observation
     struct Undo: Equatable {
         let bubbleId: String
         let changeId: String
+        /// The stars it earned, which Undo takes back (0 for a change that earned none).
+        var stars = 0
     }
 
     private(set) var result: TodayBoard.Result?
     private(set) var pill: Pill?
+    /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
+    private(set) var starTotal: Int?
+    /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
+    private var starMoves = 0
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
@@ -105,7 +111,14 @@ import Observation
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map(\.shortName)
         let names = named.isEmpty ? promise.friends.map(\.shortName) : named
-        await save("Keep", hiding: promise.id) { [api] in
+        // The header's stars move at once by what the bubble shows (when the total is known); the answer then says the
+        // real total.
+        let shown = board?.days.first?.open.first(where: { $0.id == promise.id })?.stars ?? 0
+        starMoves += 1
+        let move = starMoves
+        // The server allows Undo for 10 s from the keep itself; one saved later on Try again shows no Undo it would refuse.
+        let started = ContinuousClock.now
+        await save("Keep", hiding: promise.id, stars: starTotal == nil ? 0 : shown) { [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
             guard let self else { return }
@@ -114,14 +127,22 @@ import Observation
                 ? .done(nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord)
                 : .done(
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
-            self.show(done, undo: Undo(bubbleId: promise.id, changeId: kept.changeId))
+            // Only the newest save's total counts: answers can arrive out of order.
+            if move == self.starMoves { self.starTotal = kept.starTotal }
+            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
+            self.show(
+                done,
+                undo: undoable
+                    ? Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord) : nil)
         }
     }
 
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
-        await save("Undo", hiding: nil, bubble: change.bubbleId) { [api] in
+        starMoves += 1
+        // The stars it earned go back at once, and come back if the undo can't be saved.
+        await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
             await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
         } then: { _ in
         }
@@ -142,15 +163,18 @@ import Observation
     /// and the pill says why. If it never answers, the bubble comes back, with "Couldn't save · Try again", which
     /// resends the very same save. Saves can overlap: each puts back only its own bubble, and a newer answer for a
     /// bubble drops an older one still waiting for Try again.
+    /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
+    /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     @discardableResult
     private func save<Value: Sendable>(
-        _ name: String, hiding: String?, bubble: String? = nil,
+        _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         if let hiding {
             saving.insert(hiding)
             redraw()
         }
+        moveStars(by: stars)
         pill = nil
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
         if let hiding { saving.remove(hiding) }
@@ -163,21 +187,30 @@ import Observation
             await load()
             return true
         case .refused(let reason):
+            if reason != Saving.unreadable { moveStars(by: -stars) }
             redraw()
             await load()
             // An answer the phone couldn't read may well have saved: Today, read again, shows which.
             if reason != Saving.unreadable { show(.note("Couldn't save that", detail: Self.why(reason))) }
             return false
         case .failed:
+            moveStars(by: -stars)
             redraw()
             retries.append(
                 (
                     bubble ?? hiding,
-                    { [weak self] in await self?.save(name, hiding: hiding, bubble: bubble, attempt, then: then) }
+                    { [weak self] in
+                        await self?.save(name, hiding: hiding, bubble: bubble, stars: stars, attempt, then: then)
+                    }
                 ))
             show(.couldntSave)
             return false
         }
+    }
+
+    /// Moves the header's stars, when the total is known.
+    private func moveStars(by stars: Int) {
+        if stars != 0, let total = starTotal { starTotal = max(0, total + stars) }
     }
 
     /// The server's reason, in words.

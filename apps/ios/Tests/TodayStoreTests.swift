@@ -82,7 +82,7 @@ import Testing
         await store.keep(try basketball(store))
 
         #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
-        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-1"))
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-1", stars: 120))
         #expect(store.board?.days.first?.open.isEmpty == true)
         await clock.waitForSleepers()
         clock.advance(by: .milliseconds(5900))
@@ -156,6 +156,40 @@ import Testing
         #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
     }
 
+    // The header's stars move with the done pill (the answer's starTotal), and Undo takes them back at once; a keep
+    // that can't be saved puts them back too. Break: the chip staying at 0 after "Met up with Sam ★ +80", or keeping
+    // stars that Undo or a failed save took back.
+    @Test func theStarsMoveWithTheDonePillAndBackOnUndo() async throws {
+        let (store, transport) = await store(then: [Self.kept, Self.today([])])
+        let promise = try basketball(store)
+        await store.keep(promise)
+        #expect(store.starTotal == 120)
+        // The pill's own Undo, which carries what the keep earned.
+        let undo = try #require(store.pill?.undo)
+        transport.answers = [.offline, .offline, .offline]
+        let undoing = Task { await store.undo(undo) }
+        for _ in 0..<2 {
+            await clock.waitForSleepers(2)
+            clock.advance(by: .seconds(1))
+        }
+        await undoing.value
+        // Couldn't be undone: the stars are back, and Try again takes them off once it's saved.
+        #expect(store.starTotal == 120)
+        transport.answers = [.json(.ok, Self.bubbleJSON), Self.today()]
+        await store.tryAgain()
+        #expect(store.starTotal == 0)
+        // The done pill's 6 s run out first, so the only sleeps left are the retries'.
+        clock.advance(by: .seconds(6))
+        transport.answers = [.offline, .offline, .offline]
+        let keeping = Task { await store.keep(promise) }
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        await keeping.value
+        #expect(store.starTotal == 0)
+    }
+
     // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.
     @Test func wentAnywayNamesTheFriend() async throws {
         let (store, transport) = await store(then: [Self.kept, Self.today([])])
@@ -166,7 +200,7 @@ import Testing
     // Undo sends the change's id. Break: undoing by the bubble alone, which could take back a later change.
     @Test func undoSendsTheChange() async throws {
         let (store, transport) = await store(then: [.json(.ok, Self.bubbleJSON), Self.today()])
-        await store.undo(TodayStore.Undo(bubbleId: "p1", changeId: "change-1"))
+        await store.undo(TodayStore.Undo(bubbleId: "p1", changeId: "change-1", stars: 120))
         #expect(sent(transport, to: "/v1/bubbles/p1/undo").first?["changeId"] as? String == "change-1")
         #expect(store.board?.days.first?.open.map(\.id) == ["p1"])
     }
