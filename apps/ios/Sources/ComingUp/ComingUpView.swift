@@ -153,7 +153,9 @@ struct ComingUpView: View {
         ForEach(day.items) { item in
             PromiseRow(
                 title: item.title, detail: item.detail,
-                people: item.friends.map { Bubble.Person(name: $0.name, photo: photos.photo(for: $0.contactId)) })
+                people: item.friends.map {
+                    Bubble.Person(name: $0.name, shortName: $0.name, photo: photos.photo(for: $0.contactId))
+                })
         }
     }
 
