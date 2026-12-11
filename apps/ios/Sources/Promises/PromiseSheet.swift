@@ -33,7 +33,10 @@ struct PromiseSheet: View {
     @State private var pickedDay: String
     @State private var timeShown = false
     @State private var saving = false
-    @State private var failed = false
+    /// Why the last save didn't go through, shown on the card.
+    @State private var problem: String?
+    /// What the ids were last sent with: changed since, it's a new save with new ids.
+    @State private var sent: PromiseCalls.Fields?
     /// The ids a resend uses, so a retry never makes a second promise or a second move.
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
@@ -107,8 +110,8 @@ struct PromiseSheet: View {
             if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
                 NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
             }
-            if failed {
-                Text("Couldn't save · Try again").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+            if let problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } footer: {
             footer
@@ -142,8 +145,8 @@ struct PromiseSheet: View {
 
     /// An optional time: tap to set it on a wheel; "Remove the time" takes it off.
     @ViewBuilder private var time: some View {
+        // Opening the wheel changes nothing until it's turned.
         Button {
-            if draft.time == nil { draft.time = "18:00" }
             timeShown.toggle()
         } label: {
             FieldRow(
@@ -151,12 +154,14 @@ struct PromiseSheet: View {
                 trailing: .link(draft.time == nil ? "Optional" : "Change"))
         }
         .buttonStyle(.plain)
-        if timeShown, draft.time != nil {
+        if timeShown {
             DatePicker("Time", selection: timeBinding, displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
-            NudgeButton("Remove the time", kind: .quiet) {
-                draft.time = nil
-                timeShown = false
+            if draft.time != nil {
+                NudgeButton("Remove the time", kind: .quiet) {
+                    draft.time = nil
+                    timeShown = false
+                }
             }
         }
     }
@@ -183,7 +188,7 @@ struct PromiseSheet: View {
                 .disabled(!hasWords)
             NudgeButton("Cancel, keep it as it was", kind: .quiet) {
                 draft = original
-                failed = false
+                problem = nil
             }
         } else if let promise {
             NudgeButton("Already showed up", systemImage: "checkmark") {
@@ -234,8 +239,14 @@ struct PromiseSheet: View {
     /// with Undo. If it can't be saved the card stays as you left it, with "Couldn't save · Try again".
     private func save() async {
         saving = true
-        failed = false
+        problem = nil
         draft.friendIds = friends.map(\.id)
+        // A resend of the very same card keeps its ids, so it can't save twice; a changed card is a new save.
+        if let sent, sent != draft {
+            newId = UUID().uuidString
+            actionId = UUID().uuidString
+        }
+        sent = draft
         let answer: Saving.Answer<String?>
         if let promise {
             answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
@@ -261,8 +272,25 @@ struct PromiseSheet: View {
                     undo: TodayStore.Undo(bubbleId: promise.id, changeId: changeId))
             }
             await store.load()
-        case .refused, .failed:
-            failed = true
+        case .refused(Saving.unreadable):
+            // An answer that couldn't be read may well have saved: Today, read again, shows which.
+            close()
+            await store.load()
+        case .refused(let reason):
+            problem = Self.why(reason)
+            await store.load()
+        case .failed:
+            problem = "Couldn't save · Try again"
+        }
+    }
+
+    /// The server's no, in words; trying again won't change it.
+    private static func why(_ reason: String) -> String {
+        switch reason {
+        case "locked_on_its_day": "It's its day now, so the day can't change."
+        case "past_day": "That day has passed. Pick another."
+        case "not_open": "It was already answered."
+        default: "Couldn't save that."
         }
     }
 
@@ -280,9 +308,9 @@ struct PromiseSheet: View {
 
     private var timeBinding: Binding<Date> {
         Binding {
-            let parts = (draft.time ?? "18:00").split(separator: ":").compactMap { Int($0) }
-            return Calendar.current.date(
-                bySettingHour: parts.first ?? 18, minute: parts.last ?? 0, second: 0, of: .now) ?? .now
+            var parts = (draft.time ?? "18:00").split(separator: ":").compactMap { Int($0) }
+            if parts.count != 2 { parts = [18, 0] }
+            return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: .now) ?? .now
         } set: { date in
             let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
             draft.time = String(format: "%02d:%02d", parts.hour ?? 18, parts.minute ?? 0)

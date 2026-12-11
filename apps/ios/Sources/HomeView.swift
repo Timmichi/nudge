@@ -104,6 +104,8 @@ struct HomeView: View {
                         PromiseSheet(card, store: today, photos: photos) { today.card = nil }.id(card.id)
                     }
                 }
+                // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
+                .onChange(of: today.card == nil) { _, closed in if closed { Task { await friends.load() } } }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)
