@@ -33,13 +33,21 @@ import Testing
         await settle()
         #expect(store.pill?.kind == .note("Moved to Sat", detail: nil))
         clock.advance(by: .seconds(6))
-        await settle()
-        #expect(store.pill == nil)
+        #expect(await eventually { store.pill == nil })
     }
 
-    /// Lets the main actor run what a clock tick woke.
+    /// Gives what a clock tick woke 50 ms of real time to run, before checking that something didn't change.
     private func settle() async {
-        for _ in 0..<20 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+
+    /// Whether `condition` comes true within 5 s (real time), checked every millisecond.
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<5000 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+        return condition()
     }
 }
 
