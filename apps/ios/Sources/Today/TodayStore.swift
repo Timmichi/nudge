@@ -123,7 +123,9 @@ import SwiftUI
         let started = ContinuousClock.now
         // The bubble leaves Today unless friends not in `friendIds` are still on it ("I went anyway" keeps Priya's part).
         let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
-        await save("Keep", hiding: leaves ? promise.id : nil, bubble: promise.id, stars: starTotal == nil ? 0 : shown) {
+        // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
+        let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
+        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: starTotal == nil ? 0 : shown) {
             [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
