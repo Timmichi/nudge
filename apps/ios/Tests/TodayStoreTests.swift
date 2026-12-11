@@ -198,6 +198,8 @@ import Testing
         let promise = try basketball(store)
         #expect(await store.callOff(promise, onItsDay: true))
         #expect(store.pill?.kind == .note("Called off", detail: "Basketball with Sam"))
+        // Saved, so "Still want to?" opens (also when it's saved on a later Try again).
+        #expect(store.sheet?.id == "still-p1")
         #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-2"))
         await store.callOff(promise, onItsDay: false)
         #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
@@ -212,12 +214,13 @@ import Testing
         let promise = try basketball(store)
         let sam = try #require(promise.friends.first)
         #expect(await store.friendCancelled(promise, friend: sam))
+        #expect(store.sheet?.id == "new-day-p1")
         await store.newDay(promise, day: "2026-12-11")
         #expect(sent(transport, to: "/v1/bubbles/p1/friend-cancelled").first?["friendId"] as? String == "sam")
         let newDay = try #require(sent(transport, to: "/v1/bubbles/p1/new-day").first)
         #expect(newDay["day"] as? String == "2026-12-11")
         #expect(UUID(uuidString: newDay["id"] as? String ?? "") != nil)
-        #expect(store.pill?.kind == .note("Promised for Fri, Dec 11", detail: "Basketball with Sam"))
+        #expect(store.pill?.kind == .note("Promised for Fri, Dec 11", detail: "Basketball"))
     }
 
     // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.

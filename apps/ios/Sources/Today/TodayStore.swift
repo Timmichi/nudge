@@ -145,12 +145,18 @@ import SwiftUI
     @discardableResult
     func callOff(_ promise: PromiseItem, onItsDay: Bool) async -> Bool {
         let actionId = UUID().uuidString
+        let started = ContinuousClock.now
         return await save("Call off", hiding: promise.id) { [api] in
             await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
         } then: { [weak self] changeId in
             guard let self else { return }
+            // No Undo the server would refuse (10 s from the call-off itself, which a late Try again is past).
+            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
             self.show(
-                .note("Called off", detail: promise.withWhom), undo: Undo(bubbleId: promise.id, changeId: changeId))
+                .note("Called off", detail: promise.withWhom),
+                undo: undoable ? Undo(bubbleId: promise.id, changeId: changeId) : nil)
+            // Saved, even on a later Try again: "Still want to?".
+            self.sheet = .stillWant(promise)
         }
     }
 
@@ -159,9 +165,11 @@ import SwiftUI
     func friendCancelled(_ promise: PromiseItem, friend: PromiseItem.Friend) async -> Bool {
         // The bubble leaves Today only when Sam was the last one still on it.
         let last = promise.openFriends.map(\.id) == [friend.id]
-        return await save("Friend cancelled", hiding: last ? promise.id : nil) { [api] in
+        return await save("Friend cancelled", hiding: last ? promise.id : nil, bubble: promise.id) { [api] in
             await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
-        } then: { _ in
+        } then: { [weak self] _ in
+            // Saved, even on a later Try again: "Sam can't make it. Another day?".
+            self?.sheet = .newDay(promise, cancelled: friend)
         }
     }
 
@@ -173,7 +181,8 @@ import SwiftUI
         } then: { [weak self] _ in
             guard let self else { return }
             let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
-            self.show(.note("Promised for \(when)", detail: promise.withWhom))
+            // The new promise is for the friends whose part didn't happen, not always all of them: its words only.
+            self.show(.note("Promised for \(when)", detail: promise.text))
         }
     }
 

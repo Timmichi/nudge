@@ -202,7 +202,7 @@ struct PromiseSheet: View {
                     store.sheet = .cantMakeIt(promise)
                 } else {
                     store.sheet = nil
-                    Task { if await store.callOff(promise, onItsDay: false) { store.sheet = .stillWant(promise) } }
+                    Task { await store.callOff(promise, onItsDay: false) }
                 }
             }
             if !onItsDay {
