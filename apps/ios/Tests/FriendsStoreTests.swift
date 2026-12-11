@@ -88,6 +88,17 @@ import Testing
         #expect(try sent(transport) == ["firstName": "Sam"])
     }
 
+    // Break: Bring back dropping the contact just picked, so a friend once typed in by hand comes back with no photo
+    // (review of #177).
+    @Test func bringingBackLinksThePickedContact() async throws {
+        let transport = StubTransport(json: Self.friend)
+        #expect(await store(transport).restore("f1", contactId: "C9"))
+        #expect(
+            transport.requests.filter { $0.method != .get }.map(\.path) == ["/v1/friends/f1/restore", "/v1/friends/f1"])
+        let body = try #require(transport.bodies.first?.data(using: .utf8))
+        #expect(try JSONSerialization.jsonObject(with: body) as? [String: String] == ["contactId": "C9"])
+    }
+
     // Break: "Start fresh" not saying so, which the server answers with the same 409, so it could never be chosen.
     @Test func startingFreshSaysSo() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)

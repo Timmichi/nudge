@@ -9,8 +9,8 @@ struct AddFriendSheet: View {
     let photos: ContactPhotos
     /// Adds them; `true` adds them as someone new even if they match a friend in Recently deleted.
     let add: (FriendsStore.NewFriend, Bool) async -> FriendsStore.Added
-    /// Brings a friend back from Recently deleted.
-    let restore: (String) async -> Bool
+    /// Brings a friend back from Recently deleted, linking the contact picked here if they have none.
+    let restore: (String, String?) async -> Bool
     let close: () -> Void
     @State private var firstName: String
     @State private var middleName = ""
@@ -38,7 +38,7 @@ struct AddFriendSheet: View {
     init(
         name: String, photos: ContactPhotos,
         add: @escaping (FriendsStore.NewFriend, Bool) async -> FriendsStore.Added,
-        restore: @escaping (String) async -> Bool, close: @escaping () -> Void
+        restore: @escaping (String, String?) async -> Bool, close: @escaping () -> Void
     ) {
         let words = name.split(separator: " ", maxSplits: 1).map(String.init)
         _firstName = State(initialValue: words.first ?? "")
@@ -235,8 +235,8 @@ struct AddFriendSheet: View {
         NudgeSheet(eyebrow: "Adding \(first)") {
             Text("Bring back your history with \(first)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
             Text(
-                "\(first) is in Recently deleted, with your catch-ups, stars and promises together. Bring them back as "
-                    + "they were, or start fresh as someone new."
+                "\(first) is in Recently deleted, with your catch-ups, promises and notes together. Bring them back as "
+                    + "they were, rhythm and birthday too, or start fresh as someone new."
             )
             .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
             if failed {
@@ -244,10 +244,11 @@ struct AddFriendSheet: View {
             }
         } footer: {
             NudgeButton("Bring back \(first)", systemImage: "arrow.uturn.backward", isLoading: isAdding) {
-                answer { await restore(id) }
+                answer { await restore(id, picked?.id) }
             }
             NudgeButton("Start fresh", kind: .outlined) { answer { await add(newFriend, true) == .added } }
                 .disabled(isAdding)
+            NudgeButton("Back", kind: .quiet) { deletedMatch = nil }.disabled(isAdding)
         }
     }
 

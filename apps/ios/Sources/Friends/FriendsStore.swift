@@ -141,8 +141,9 @@ struct FriendGroup: Identifiable, Equatable {
                 added = .added
                 return true
             case .conflict(let conflict):
+                // Not a failure: the sheet asks about them. (True only keeps it out of the error log.)
                 added = .inRecentlyDeleted(id: try conflict.body.json.id)
-                return false
+                return true
             default:
                 return false
             }
@@ -150,12 +151,19 @@ struct FriendGroup: Identifiable, Equatable {
         return added
     }
 
-    /// Brings a friend back from Recently deleted with everything of theirs (POST /v1/friends/:id/restore).
-    func restore(_ id: String) async -> Bool {
-        await answered("POST /v1/friends/:id/restore") {
-            if case .ok = try await api.restoreFriend(path: .init(id: id)) { return true }
-            return false
+    /// Brings a friend back from Recently deleted with everything of theirs (POST /v1/friends/:id/restore). A contact
+    /// picked while adding them again is linked when the restored friend has none, so their photo shows.
+    func restore(_ id: String, contactId: String? = nil) async -> Bool {
+        var unlinked = false
+        let restored = await answered("POST /v1/friends/:id/restore") {
+            guard case .ok(let ok) = try await api.restoreFriend(path: .init(id: id)) else { return false }
+            unlinked = try ok.body.json.contactId == nil
+            return true
         }
+        guard restored, unlinked, let contactId else { return restored }
+        // Restored either way; a failed link only means no photo until it's linked from Edit.
+        _ = await change(id, .init(contactId: .some(contactId)))
+        return true
     }
 
     /// What can change about a friend with PATCH /v1/friends/:id. Only what's set is sent; the rest stays as it is.
