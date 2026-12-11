@@ -236,6 +236,8 @@ struct PromiseSheet: View {
                 .disabled(!hasWords)
             NudgeButton("Cancel, keep it as it was", kind: .quiet) {
                 draft = original
+                // The friends picked go back too, or the next save would add them.
+                if let promise { friends = promise.friends }
                 problem = nil
             }
         } else if let promise {
