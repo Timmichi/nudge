@@ -286,8 +286,7 @@ struct PromiseSheet: View {
             close()
             await store.load()
         case .refused(let reason):
-            // A refusal saved nothing.
-            sent = nil
+            // This try saved nothing, but an earlier unanswered one still may have: keep what it sent.
             problem = Self.why(reason)
             await store.load()
         case .failed:
