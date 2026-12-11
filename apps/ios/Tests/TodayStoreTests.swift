@@ -164,8 +164,19 @@ import Testing
         let promise = try basketball(store)
         await store.keep(promise)
         #expect(store.starTotal == 120)
+        // The pill's own Undo, which carries what the keep earned.
+        let undo = try #require(store.pill?.undo)
+        transport.answers = [.offline, .offline, .offline]
+        let undoing = Task { await store.undo(undo) }
+        for _ in 0..<2 {
+            await clock.waitForSleepers(2)
+            clock.advance(by: .seconds(1))
+        }
+        await undoing.value
+        // Couldn't be undone: the stars are back, and Try again takes them off once it's saved.
+        #expect(store.starTotal == 120)
         transport.answers = [.json(.ok, Self.bubbleJSON), Self.today()]
-        await store.undo(TodayStore.Undo(bubbleId: "p1", changeId: "change-1", stars: 120))
+        await store.tryAgain()
         #expect(store.starTotal == 0)
         // The done pill's 6 s run out first, so the only sleeps left are the retries'.
         clock.advance(by: .seconds(6))
