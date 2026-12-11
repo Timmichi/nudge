@@ -302,6 +302,7 @@ import SwiftUI
         case "not_its_day": "That's only for its day."
         case "would_break": "It's its day now, so calling it off would break it."
         case "nothing_to_make_up": "There's nothing to make up for."
+        case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
         default: nil
         }
     }

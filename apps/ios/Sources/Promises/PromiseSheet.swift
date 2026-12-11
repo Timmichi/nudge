@@ -94,11 +94,14 @@ struct PromiseSheet: View {
             } else if pickingFriends {
                 FriendPicker(
                     friends: friendList, photos: photos, chosen: friends,
-                    // On its day a person can be added, not taken off.
-                    locked: onItsDay ? Set(promise?.friends.map(\.id) ?? []) : []
+                    // On its day a person can be added, not taken off; any day, someone whose part is answered stays.
+                    locked: Set(
+                        promise?.friends.filter { onItsDay || $0.state != "open" }.map(\.id) ?? [])
                 ) { chosen in
                     friends = chosen
                     draft.friendIds = chosen.map(\.id)
+                    // Just you has no place (it's only for Help and Meet up with someone).
+                    if chosen.isEmpty { draft.place = "" }
                     pickingFriends = false
                 } cancel: {
                     pickingFriends = false
@@ -142,7 +145,7 @@ struct PromiseSheet: View {
                 AlreadyOnDay(
                     day: LocalDay.words(match.day, .dateTime.weekday(.abbreviated)),
                     plan: PlanLine(people: people(match.openFriends), title: match.titleWithTime),
-                    addTitle: friends.isEmpty ? nil : "Add \(PromiseItem.joined(friends.map(\.shortName))) to it?"
+                    addTitle: addTitle(to: match)
                 ) {
                     close()
                     Task { await store.add(friends.map(\.id), to: match) }
@@ -172,7 +175,8 @@ struct PromiseSheet: View {
         if friends.isEmpty {
             HStack(spacing: NudgeSpace.s) {
                 PersonChip(justYou: Bubble.Person(name: ""))
-                AddFriendButton(showsLabel: true) { pickingFriends = true }
+                // On its day a promise to yourself stays one: adding someone would swap Just you for them.
+                if !onItsDay { AddFriendButton(showsLabel: true) { pickingFriends = true } }
             }
             Text("Stars for you. The streak is for friends.").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
@@ -247,7 +251,7 @@ struct PromiseSheet: View {
                     Task { await store.callOff(promise, onItsDay: false) }
                 }
             }
-            if !onItsDay {
+            if promise.day > today {
                 HStack(spacing: NudgeSpace.xl) {
                     // Until F11 it only says reminders are coming (spec F4, board h option 1).
                     NudgeButton("Make it a reminder instead · Soon", kind: .quiet) {
@@ -278,10 +282,11 @@ struct PromiseSheet: View {
         }
     }
 
-    /// What's already on each day: today's from Today, the rest from Coming up; this promise left out.
+    /// What's already on each day: this week's from Today (there even when Coming up can't be read), the rest from
+    /// Coming up; this promise left out.
     private var allPlans: [String: [PromiseItem]] {
         var plans = comingUp
-        if let today = store.board?.days.first { plans[today.date] = today.open.compactMap(\.promise) }
+        for day in store.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
         return plans.mapValues { $0.filter { $0.id != promise?.id } }
     }
 
@@ -298,6 +303,14 @@ struct PromiseSheet: View {
             text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
         return allPlans[draft.day]?.first { words($0.text) == words(draft.text) }
+    }
+
+    /// "Add Sam & Leo to it?", for the friends on this card not on it yet; nil when there's nobody to add, or when it's
+    /// today's promise to yourself (adding someone on its day would swap Just you for them).
+    private func addTitle(to match: PromiseItem) -> String? {
+        let new = friends.filter { friend in !match.friends.contains { $0.id == friend.id } }
+        guard !new.isEmpty, !(match.day == today && match.friends.isEmpty) else { return nil }
+        return "Add \(PromiseItem.joined(new.map(\.shortName))) to it?"
     }
 
     private func people(_ friends: [PromiseItem.Friend]) -> [Bubble.Person] {
