@@ -194,6 +194,28 @@ import SwiftUI
         }
     }
 
+    /// Delete, before its day: to Settings → Recently deleted, where it can be restored for 30 days.
+    func delete(_ promise: PromiseItem) async {
+        await save("Delete", hiding: promise.id) { [api] in
+            await PromiseCalls.delete(api, id: promise.id)
+        } then: { [weak self] _ in
+            self?.show(.note("Deleted", detail: "In Settings → Recently deleted for 30 days"))
+        }
+    }
+
+    /// "Add Sam to it?": the friends on this card join the promise already on that day.
+    func add(_ friendIds: [String], to promise: PromiseItem) async {
+        let actionId = UUID().uuidString
+        let before = PromiseCalls.Fields(promise)
+        var after = before
+        after.friendIds = Array((before.friendIds + friendIds.filter { !before.friendIds.contains($0) }).prefix(5))
+        await save("Add to it", hiding: nil, bubble: promise.id) { [api, after] in
+            await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: before, to: after)
+        } then: { [weak self] _ in
+            self?.show(.note("Added to ‘\(promise.text)’", detail: nil))
+        }
+    }
+
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil

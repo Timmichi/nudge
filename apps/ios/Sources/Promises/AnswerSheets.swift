@@ -6,11 +6,12 @@ struct TodaySheetView: View {
     let sheet: TodaySheet
     let store: TodayStore
     let photos: ContactPhotos
+    let friends: FriendsStore
 
     var body: some View {
         switch sheet {
         case .card(let mode):
-            PromiseSheet(mode, store: store, photos: photos) { store.sheet = nil }
+            PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
         case .cantMakeIt(let promise):
             CantMakeItSheet(promise: promise, store: store)
         case .stillWant(let promise):

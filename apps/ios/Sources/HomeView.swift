@@ -105,7 +105,7 @@ struct HomeView: View {
                     detents: today.sheet?.detents ?? sheetDetents
                 ) {
                     if let sheet = today.sheet {
-                        TodaySheetView(sheet: sheet, store: today, photos: photos).id(sheet.id)
+                        TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)
                     }
                 }
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.

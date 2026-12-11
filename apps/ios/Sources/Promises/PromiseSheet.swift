@@ -23,6 +23,8 @@ struct PromiseSheet: View {
     let mode: Mode
     let store: TodayStore
     let photos: ContactPhotos
+    /// Your friends, for the + beside the chip.
+    let friendList: FriendsStore
     let close: () -> Void
     /// The server's today.
     private let today: String
@@ -30,6 +32,9 @@ struct PromiseSheet: View {
     @State private var draft: PromiseCalls.Fields
     @State private var friends: [PromiseItem.Friend]
     @State private var pickingDay = false
+    @State private var pickingFriends = false
+    /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
+    @State private var comingUp: [String: [PromiseItem]] = [:]
     @State private var pickedDay: String
     @State private var timeShown = false
     @State private var saving = false
@@ -42,10 +47,13 @@ struct PromiseSheet: View {
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
 
-    init(_ mode: Mode, store: TodayStore, photos: ContactPhotos, close: @escaping () -> Void) {
+    init(
+        _ mode: Mode, store: TodayStore, photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
+    ) {
         self.mode = mode
         self.store = store
         self.photos = photos
+        self.friendList = friends
         self.close = close
         // The server's today; before Today has loaded, the phone's.
         let today =
@@ -80,7 +88,26 @@ struct PromiseSheet: View {
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        if pickingDay { dayPage } else { card }
+        Group {
+            if pickingDay {
+                dayPage
+            } else if pickingFriends {
+                FriendPicker(
+                    friends: friendList, photos: photos, chosen: friends,
+                    // On its day a person can be added, not taken off.
+                    locked: onItsDay ? Set(promise?.friends.map(\.id) ?? []) : []
+                ) { chosen in
+                    friends = chosen
+                    draft.friendIds = chosen.map(\.id)
+                    pickingFriends = false
+                } cancel: {
+                    pickingFriends = false
+                }
+            } else {
+                card
+            }
+        }
+        .task { comingUp = await PromiseCalls.comingUp(store.api) }
     }
 
     private var card: some View {
@@ -111,6 +138,18 @@ struct PromiseSheet: View {
             if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
                 NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
             }
+            if let match {
+                AlreadyOnDay(
+                    day: LocalDay.words(match.day, .dateTime.weekday(.abbreviated)),
+                    plan: PlanLine(people: people(match.openFriends), title: match.titleWithTime),
+                    addTitle: friends.isEmpty ? nil : "Add \(PromiseItem.joined(friends.map(\.shortName))) to it?"
+                ) {
+                    close()
+                    Task { await store.add(friends.map(\.id), to: match) }
+                } open: {
+                    store.sheet = .card(.edit(match))
+                }
+            }
             if let problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
@@ -131,14 +170,17 @@ struct PromiseSheet: View {
     /// The person chip: the friends on it, or "Just you" with "Stars for you" under it.
     @ViewBuilder private var who: some View {
         if friends.isEmpty {
-            PersonChip(justYou: Bubble.Person(name: ""))
+            HStack(spacing: NudgeSpace.s) {
+                PersonChip(justYou: Bubble.Person(name: ""))
+                AddFriendButton(showsLabel: true) { pickingFriends = true }
+            }
             Text("Stars for you. The streak is for friends.").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
         } else {
-            PersonChip(
-                friends.map {
-                    Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
-                }, size: .card)
+            HStack(spacing: NudgeSpace.s) {
+                PersonChip(people(friends), size: .card)
+                AddFriendButton { pickingFriends = true }
+            }
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
         }
@@ -206,10 +248,17 @@ struct PromiseSheet: View {
                 }
             }
             if !onItsDay {
-                // Until F11 it only says reminders are coming (spec F4, board h option 1).
-                NudgeButton("Make it a reminder instead · Soon", kind: .quiet) {
-                    close()
-                    store.show(.soon)
+                HStack(spacing: NudgeSpace.xl) {
+                    // Until F11 it only says reminders are coming (spec F4, board h option 1).
+                    NudgeButton("Make it a reminder instead · Soon", kind: .quiet) {
+                        close()
+                        store.show(.soon)
+                    }
+                    // Only before its day: it waits 30 days in Settings → Recently deleted.
+                    NudgeButton("Delete", kind: .quiet) {
+                        close()
+                        Task { await store.delete(promise) }
+                    }
                 }
             }
         }
@@ -229,20 +278,32 @@ struct PromiseSheet: View {
         }
     }
 
-    /// What's already on each day that Today knows (the next 7 days), this promise left out.
+    /// What's already on each day: today's from Today, the rest from Coming up; this promise left out.
+    private var allPlans: [String: [PromiseItem]] {
+        var plans = comingUp
+        if let today = store.board?.days.first { plans[today.date] = today.open.compactMap(\.promise) }
+        return plans.mapValues { $0.filter { $0.id != promise?.id } }
+    }
+
     private var plans: [String: [DayPicker.Plan]] {
-        var plans: [String: [DayPicker.Plan]] = [:]
-        for day in store.board?.days ?? [] {
-            plans[day.date] = day.open.compactMap(\.promise).filter { $0.id != promise?.id }.map { item in
-                DayPicker.Plan(
-                    id: item.id,
-                    people: item.openFriends.map {
-                        Bubble.Person(
-                            name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
-                    }, title: item.titleWithTime)
-            }
+        allPlans.mapValues { day in
+            day.map { DayPicker.Plan(id: $0.id, people: people($0.openFriends), title: $0.titleWithTime) }
         }
-        return plans
+    }
+
+    /// A new promise whose words are already on that day (ignoring capitals and extra spaces): "Add Sam to it?".
+    private var match: PromiseItem? {
+        guard promise == nil, hasWords else { return nil }
+        let words = { (text: String) in
+            text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        return allPlans[draft.day]?.first { words($0.text) == words(draft.text) }
+    }
+
+    private func people(_ friends: [PromiseItem.Friend]) -> [Bubble.Person] {
+        friends.map {
+            Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
+        }
     }
 
     /// Saves a new promise, or what changed. Once saved the card closes and Today reads again; a move shows its pill

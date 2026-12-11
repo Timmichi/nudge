@@ -181,4 +181,39 @@ enum PromiseCalls {
             }
         } catch { return Saving.thrown(error) }
     }
+
+    /// DELETE /bubbles/:id: before its day, to Recently deleted for 30 days. Already deleted: the same answer.
+    static func delete(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
+        do {
+            switch try await api.deletePromise(path: .init(id: id)) {
+            case .noContent: return .saved(.init())
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// Every promise after today from GET /coming-up, by day, for the day picker and "Already on Tue". Empty when it
+    /// can't be read: the picker then shows only what Today knows.
+    static func comingUp(_ api: Client) async -> [String: [PromiseItem]] {
+        guard let body = try? await api.getComingUp().ok.body.json else { return [:] }
+        var plans: [String: [PromiseItem]] = [:]
+        // The next 14 days, then the months after them: the same items in two shapes.
+        for day in body.days { plans[day.date, default: []] += day.items.compactMap { PromiseItem($0.promise) } }
+        for day in body.months.flatMap(\.days) {
+            plans[day.date, default: []] += day.items.compactMap { PromiseItem($0.promise) }
+        }
+        return plans
+    }
+}
+
+extension PromiseCalls.Fields {
+    /// A promise's fields as they are, to change from.
+    init(_ promise: PromiseItem) {
+        self.init(
+            text: promise.text, details: promise.details, countsAs: promise.countsAs, day: promise.day,
+            time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
+    }
 }
