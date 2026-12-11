@@ -1,6 +1,7 @@
 import Foundation
 import NudgeUI
 import Observation
+import SwiftUI
 
 /// Today's board and what you do on it (specs/004-today; specs/005-promises steps 9 and 13): it reads GET /v1/today,
 /// answers promises, and shows the pill under the day strip. An answer shows at once: the bubble leaves the board
@@ -40,8 +41,8 @@ import Observation
     private(set) var starTotal: Int?
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
-    /// The promise card that's open, from Today or a friend's menu; HomeView shows it over either tab.
-    var card: PromiseSheet.Mode?
+    /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
+    var sheet: TodaySheet?
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
@@ -139,6 +140,43 @@ import Observation
         }
     }
 
+    /// Call it off: free before its day, broken on it (the sheet asked first). Answers whether it was saved, so the
+    /// screen can ask "Still want to…?".
+    @discardableResult
+    func callOff(_ promise: PromiseItem, onItsDay: Bool) async -> Bool {
+        let actionId = UUID().uuidString
+        return await save("Call off", hiding: promise.id) { [api] in
+            await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
+        } then: { [weak self] changeId in
+            guard let self else { return }
+            self.show(
+                .note("Called off", detail: promise.withWhom), undo: Undo(bubbleId: promise.id, changeId: changeId))
+        }
+    }
+
+    /// "Sam cancelled", on its day: no cost. Answers whether it was saved, so the screen can offer another day.
+    @discardableResult
+    func friendCancelled(_ promise: PromiseItem, friend: PromiseItem.Friend) async -> Bool {
+        // The bubble leaves Today only when Sam was the last one still on it.
+        let last = promise.openFriends.map(\.id) == [friend.id]
+        return await save("Friend cancelled", hiding: last ? promise.id : nil) { [api] in
+            await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
+        } then: { _ in
+        }
+    }
+
+    /// Pick a new day: a new promise that makes up for this one.
+    func newDay(_ promise: PromiseItem, day: String) async {
+        let newId = UUID().uuidString
+        await save("New day", hiding: nil) { [api] in
+            await PromiseCalls.newDay(api, id: promise.id, newId: newId, day: day)
+        } then: { [weak self] _ in
+            guard let self else { return }
+            let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            self.show(.note("Promised for \(when)", detail: promise.withWhom))
+        }
+    }
+
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
@@ -222,6 +260,35 @@ import Observation
         case "too_late": "Too late to undo."
         case "not_its_day": "That's only for its day."
         default: nil
+        }
+    }
+}
+
+/// The sheets HomeView shows for Today's store, one at a time; setting another swaps it in place.
+enum TodaySheet {
+    case card(PromiseSheet.Mode)
+    /// On its day: calling it off counts as broken, so it asks first.
+    case cantMakeIt(PromiseItem)
+    /// Right after a call-off: Pick a new day, Remind me or Skip.
+    case stillWant(PromiseItem)
+    /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
+    case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
+
+    /// How tall: the card and the day picker need the whole height; a question needs half.
+    var detents: Set<PresentationDetent> {
+        switch self {
+        case .card, .newDay: [.large]
+        case .cantMakeIt, .stillWant: [.medium]
+        }
+    }
+
+    /// Tells one sheet from another, so a new one starts afresh.
+    var id: String {
+        switch self {
+        case .card(let mode): "card-\(mode.id)"
+        case .cantMakeIt(let promise): "cant-\(promise.id)"
+        case .stillWant(let promise): "still-\(promise.id)"
+        case .newDay(let promise, _): "new-day-\(promise.id)"
         }
     }
 }

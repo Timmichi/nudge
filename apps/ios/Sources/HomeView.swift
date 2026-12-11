@@ -62,11 +62,12 @@ struct HomeView: View {
                                 store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
                                 onAdd: addFriend,
                                 onPromise: { friend in
-                                    today.card = .new([
-                                        .init(
-                                            id: friend.id, shortName: friend.name, contactId: friend.contactId,
-                                            state: "open")
-                                    ])
+                                    today.sheet = .card(
+                                        .new([
+                                            .init(
+                                                id: friend.id, shortName: friend.name, contactId: friend.contactId,
+                                                state: "open")
+                                        ]))
                                 })
                         } else {
                             TodayScreen(
@@ -95,13 +96,14 @@ struct HomeView: View {
                 }
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.card != nil
+                        today.sheet != nil
                     } set: {
-                        if !$0 { today.card = nil }
-                    }, detents: [.large]
+                        if !$0 { today.sheet = nil }
+                    },
+                    detents: today.sheet?.detents ?? [.medium]
                 ) {
-                    if let card = today.card {
-                        PromiseSheet(card, store: today, photos: photos) { today.card = nil }.id(card.id)
+                    if let sheet = today.sheet {
+                        TodaySheetView(sheet: sheet, store: today, photos: photos).id(sheet.id)
                     }
                 }
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.

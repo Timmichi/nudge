@@ -190,6 +190,36 @@ import Testing
         #expect(store.starTotal == 0)
     }
 
+    // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
+    // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
+    @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {
+        let calledOff = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"changeId":"change-2"}"#)
+        let (store, transport) = await store(then: [calledOff, Self.today([]), calledOff, Self.today()])
+        let promise = try basketball(store)
+        #expect(await store.callOff(promise, onItsDay: true))
+        #expect(store.pill?.kind == .note("Called off", detail: "Basketball with Sam"))
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-2"))
+        await store.callOff(promise, onItsDay: false)
+        #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
+    }
+
+    // Spec "The API": "Sam cancelled" names Sam; Pick a new day sends the app's id for the new promise and the day.
+    // Break: the wrong friend's part answered, or a new id on a retry (a second promise).
+    @Test func samCancelledThenANewDay() async throws {
+        let (store, transport) = await store(then: [
+            .json(.ok, Self.bubbleJSON), Self.today([]), .json(.created, Self.bubbleJSON), Self.today([]),
+        ])
+        let promise = try basketball(store)
+        let sam = try #require(promise.friends.first)
+        #expect(await store.friendCancelled(promise, friend: sam))
+        await store.newDay(promise, day: "2026-12-11")
+        #expect(sent(transport, to: "/v1/bubbles/p1/friend-cancelled").first?["friendId"] as? String == "sam")
+        let newDay = try #require(sent(transport, to: "/v1/bubbles/p1/new-day").first)
+        #expect(newDay["day"] as? String == "2026-12-11")
+        #expect(UUID(uuidString: newDay["id"] as? String ?? "") != nil)
+        #expect(store.pill?.kind == .note("Promised for Fri, Dec 11", detail: "Basketball with Sam"))
+    }
+
     // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.
     @Test func wentAnywayNamesTheFriend() async throws {
         let (store, transport) = await store(then: [Self.kept, Self.today([])])
