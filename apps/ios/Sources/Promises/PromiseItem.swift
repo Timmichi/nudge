@@ -1,0 +1,83 @@
+import Foundation
+import NudgeUI
+
+/// A promise as its card shows it, from any answer that carries one: Today, Coming up, or a change just saved
+/// (specs/005-promises, "A promise reads").
+struct PromiseItem: Equatable, Sendable, Identifiable {
+    /// A friend on the promise, with where their part stands.
+    struct Friend: Equatable, Sendable {
+        let id: String
+        /// "Sam", or "Sam K." when two friends are called Sam.
+        let shortName: String
+        let contactId: String?
+        /// `open`, `done`, `cancelled`, `missed`, `friend_cancelled`…, the API's words.
+        let state: String
+    }
+
+    let id: String
+    let text: String
+    let details: String
+    let countsAs: CountsAs
+    /// "2026-12-19".
+    let day: String
+    /// Clock time, "18:00"; nil when it has none.
+    let time: String?
+    let place: String?
+    /// The Kept your word bonus is still on offer (never moved, kept on or before its day).
+    let keptYourWord: Bool
+    let state: String
+    /// In the order they were put on; none for a promise to yourself.
+    let friends: [Friend]
+
+    var isForYourself: Bool { friends.isEmpty }
+    /// Friends whose part is still open: the ones it can be kept or called off for.
+    var openFriends: [Friend] { friends.filter { $0.state == "open" } }
+
+    /// "Basketball with Sam", "Dinner with Sam & Priya", "Go for a run": a sheet's small line.
+    var withWhom: String {
+        let names = openFriends.isEmpty ? friends.map(\.shortName) : openFriends.map(\.shortName)
+        return names.isEmpty ? text : "\(text) with \(Self.joined(names))"
+    }
+
+    /// "Sam", "Sam & Priya", "Sam, Priya & Leo".
+    static func joined(_ names: [String]) -> String {
+        guard let last = names.last else { return "" }
+        return names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " & " + last
+    }
+
+    /// "Go for a run · 7 AM": what and when, under the day picker and in "Already on Tue".
+    var titleWithTime: String { time.map { "\(text) · \(Self.clock($0))" } ?? text }
+
+    /// "18:00" → "6 PM", "18:30" → "6:30 PM", as the server words a bubble's time.
+    static func clock(_ time: String) -> String {
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return time }
+        let hour = parts[0] % 12 == 0 ? 12 : parts[0] % 12
+        let minutes = parts[1] == 0 ? "" : String(format: ":%02d", parts[1])
+        return "\(hour)\(minutes) \(parts[0] < 12 ? "AM" : "PM")"
+    }
+}
+
+extension PromiseItem {
+    /// nil for anything but a promise with a day (a nudge, "We caught up").
+    init?(
+        id: String, isPromise: Bool, text: String, details: String, countsAs: String, day: String?, time: String?,
+        place: String?, keptYourWord: Bool, state: String, friends: [Friend]
+    ) {
+        guard isPromise, let day, let kind = CountsAs(rawValue: countsAs) else { return nil }
+        self.init(
+            id: id, text: text, details: details, countsAs: kind, day: day, time: time, place: place,
+            keptYourWord: keptYourWord, state: state, friends: friends)
+    }
+
+    /// From an answer's `Bubble` (Coming up, a change, a keep).
+    init?(_ bubble: Components.Schemas.Bubble) {
+        self.init(
+            id: bubble.id, isPromise: bubble.kind == .promise, text: bubble.text, details: bubble.details,
+            countsAs: bubble.countsAs.rawValue, day: bubble.day, time: bubble.time, place: bubble.place,
+            keptYourWord: bubble.keptYourWord, state: bubble.state.rawValue,
+            friends: bubble.friends.map {
+                Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: $0.state.rawValue)
+            })
+    }
+}

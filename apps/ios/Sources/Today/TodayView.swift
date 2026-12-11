@@ -19,6 +19,10 @@ struct TodayView: View {
     /// The tab bar's selection; HomeView's, so tapping Friends switches tabs (a constant in the sample).
     var tab: Binding<TabBar.Tab> = .constant(.today)
     var onSettings: () -> Void = {}
+    /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
+    var onOpen: ((String) -> Void)?
+    /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
+    var pill: (id: String, view: AnyView)?
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
     /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
@@ -40,10 +44,31 @@ struct TodayView: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, bubble in
                         let spot = Self.spots[index]
-                        BubbleView(bubble).scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
+                        Group {
+                            if let onOpen {
+                                Button {
+                                    onOpen(bubble.id)
+                                } label: {
+                                    BubbleView(bubble)
+                                }.buttonStyle(.plain)
+                            } else {
+                                BubbleView(bubble)
+                            }
+                        }
+                        .scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                // Centred under the strip, over the bubbles (the final frames' toast).
+                .overlay(alignment: .top) {
+                    if let pill {
+                        pill.view.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                            .id(pill.id)
+                    }
+                }
+                // Only the pill moves; the board updates as it is.
+                .animation(NudgeMotion.settle, value: pill?.id)
                 .overlay(alignment: .bottomLeading) {
                     if ordered.count > shown.count {
                         // In the gap under the third spot, clear of the bubbles.
@@ -71,26 +96,27 @@ struct TodayView: View {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
+            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges. Stars at
+            // the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40, a promise to yourself 10.
             return TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
                     Bubble(
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
-                        person: .init(name: "Sam")),
+                        people: [.init(name: "Sam"), .init(name: "Priya Shah")]),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 5, person: nil),
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 10, person: nil),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
-                        stars: 5, person: .init(name: "Mom")),
+                        stars: 10, person: .init(name: "Mom")),
                     Bubble(
                         id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                        subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
+                        subline: "This, or any catch-up by Fri", stars: 40, person: .init(name: "Leo")),
                     Bubble(
                         id: "offer", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
-                        stars: 5, person: .init(name: "Priya Shah")),
+                        stars: 10, person: .init(name: "Priya Shah")),
                     Bubble(
-                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 5,
+                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 10,
                         person: .init(name: "Sam")),
                 ],
                 todayFaces: [

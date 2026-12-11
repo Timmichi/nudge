@@ -15,10 +15,20 @@ struct TodayBoard: Equatable, Sendable {
         /// The line under the title ("This, or any catch-up by Fri").
         let line: String?
         let stars: Int
-        /// Who it's for, shown in its chip; nil for a promise to yourself, which has no chip.
-        let friendName: String?
+        /// Who it's for, in the promise's order, shown in its chip; none for a promise to yourself, which has no chip.
+        /// Only those still on it: not Sam once he cancelled.
+        let friends: [Friend]
+        /// Everything its card shows, for a promise; nil for a nudge.
+        let promise: PromiseItem?
+    }
+
+    /// A friend on a bubble.
+    struct Friend: Equatable, Sendable {
+        let id: String
+        /// "Sam", or "Sam K." when two friends are called Sam: the chip's words.
+        let shortName: String
         /// Their iPhone contact, for the chip's photo; nil when they have none (initials show).
-        let friendContactId: String?
+        let contactId: String?
     }
 
     struct Day: Equatable, Sendable {
@@ -79,7 +89,19 @@ struct TodayBoard: Equatable, Sendable {
                             Item(
                                 id: bubble.id, kind: kind(bubble.kind, bubble.nudgeType), label: bubble.label,
                                 title: bubble.text, line: bubble.line, stars: bubble.stars,
-                                friendName: bubble.friend?.name, friendContactId: bubble.friend?.contactId)
+                                friends: bubble.friends.filter { $0.state == .open }.map {
+                                    Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId)
+                                },
+                                promise: PromiseItem(
+                                    id: bubble.id, isPromise: bubble.kind == .promise, text: bubble.text,
+                                    details: bubble.details, countsAs: bubble.countsAs.rawValue, day: bubble.day,
+                                    time: bubble.time, place: bubble.place, keptYourWord: bubble.keptYourWord,
+                                    state: bubble.state.rawValue,
+                                    friends: bubble.friends.map {
+                                        PromiseItem.Friend(
+                                            id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
+                                            state: $0.state.rawValue)
+                                    }))
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)

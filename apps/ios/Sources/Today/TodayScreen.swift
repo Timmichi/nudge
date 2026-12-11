@@ -7,7 +7,8 @@ import SwiftUI
 /// opening and on coming to the front: the server's "today" is in that zone) and when the date changes. With no
 /// friends yet it shows the empty Today. A failed reload keeps the board you can see; the next one tries again.
 struct TodayScreen: View {
-    let api: Client
+    /// The board and its answers, HomeView's one copy.
+    let store: TodayStore
     /// Friends' contact photos, HomeView's one copy (shared with Friends).
     let photos: ContactPhotos
     /// Bumped by HomeView to load again.
@@ -16,20 +17,19 @@ struct TodayScreen: View {
     var onSettings: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
-    @State private var result: TodayBoard.Result?
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
 
     var body: some View {
         Group {
-            switch result {
+            switch store.result {
             case nil:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(NudgeColor.sky.ignoresSafeArea())
             case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
             case .loaded(let board):
-                TodayView(board: board, photos: photos, tab: $tab, onSettings: onSettings)
+                TodayView(board: board, photos: photos, tab: $tab, onSettings: onSettings, pill: pill)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
                 // or Friends.
@@ -37,7 +37,7 @@ struct TodayScreen: View {
                     Spacer()
                     Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                     NudgeButton("Try again", kind: .outlined) {
-                        result = nil
+                        store.forget()
                         attempt += 1
                     }
                     Spacer()
@@ -51,12 +51,10 @@ struct TodayScreen: View {
             }
         }
         .task(id: [attempt, refresh]) {
-            let loaded = await TodayBoard.load(from: api)
+            await store.load()
             guard !Task.isCancelled else { return }
-            if case .loaded = result, loaded == .failed { return }
-            result = loaded
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
-            if case .loaded(let board) = loaded { await photos.load(board.contactIds) }
+            if let board = store.board { await photos.load(board.contactIds) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
@@ -69,6 +67,40 @@ struct TodayScreen: View {
         }
     }
 
+    /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
+    /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
+    private var pill: (id: String, view: AnyView)? {
+        guard let pill = store.pill else { return nil }
+        let undo = pill.undo.map { change -> () -> Void in { Task { await store.undo(change) } } }
+        return (
+            pill.id,
+            AnyView(
+                Group {
+                    switch pill.kind {
+                    case .done(let kind, let words, let stars, let bonus):
+                        DoneToast(
+                            kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
+                            // Until F7's limits, no stars means a promise to yourself with the same words was paid
+                            // today.
+                            noStarsBecause: stars == 0 && kind == nil ? "Stars already earned for this today" : nil,
+                            keptYourWord: bonus > 0 ? bonus : nil, undo: undo ?? {})
+                    case .note(let title, let detail):
+                        Toast(title, detail: detail, undo: undo)
+                    case .soon:
+                        Toast("Reminders are coming soon")
+                    case .couldntSave:
+                        Button {
+                            Task { await store.tryAgain() }
+                        } label: {
+                            Toast("Couldn't save · Try again", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            )
+        )
+    }
+
     /// The next 6 pm on this phone's clock, today's if it's still ahead.
     nonisolated static func nextSixPM(after now: Date, calendar: Calendar = .current) -> Date? {
         calendar.nextDate(
@@ -79,7 +111,10 @@ struct TodayScreen: View {
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
     /// the streak and stars read 0 until F7 counts them (question F: shown, not hidden).
-    init(board: TodayBoard, photos: ContactPhotos, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void) {
+    init(
+        board: TodayBoard, photos: ContactPhotos, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void,
+        onOpen: ((String) -> Void)? = nil, pill: (id: String, view: AnyView)?
+    ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
         }
@@ -90,8 +125,10 @@ extension TodayView {
                 Bubble(
                     id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
                     stars: item.stars,
-                    person: item.friendName.map {
-                        Bubble.Person(name: $0, photo: photos.photo(for: item.friendContactId))
+                    // The API sends a friend's short name only, so it also gives the initials.
+                    people: item.friends.map {
+                        Bubble.Person(
+                            name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                     })
             },
             todayFaces: (today?.faces ?? []).map(face),
@@ -100,7 +137,7 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             reminders: ("No reminders today", ""),
-            tab: tab, onSettings: onSettings)
+            tab: tab, onSettings: onSettings, onOpen: onOpen, pill: pill)
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title.

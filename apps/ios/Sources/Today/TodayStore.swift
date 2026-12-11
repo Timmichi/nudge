@@ -1,0 +1,205 @@
+import Foundation
+import NudgeUI
+import Observation
+
+/// Today's board and what you do on it (specs/004-today; specs/005-promises steps 9 and 13): it reads GET /v1/today,
+/// answers promises, and shows the pill under the day strip. An answer shows at once: the bubble leaves the board
+/// before the server has answered. If the save can't get through, it's tried twice more quietly; if it still can't,
+/// the board is put back as it was and the pill says "Couldn't save · Try again" (spec F3, decided 2026-12-06).
+@MainActor @Observable final class TodayStore {
+    /// The pill under the day strip (the toast; board "Exploring · F4 promises", d).
+    struct Pill: Identifiable, Equatable {
+        enum Kind: Equatable {
+            /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words.
+            case done(CountsAs?, String, stars: Int, keptYourWord: Int)
+            /// What you changed: "Called off" over "Basketball with Sam".
+            case note(String, detail: String?)
+            /// "Reminders are coming soon", until F11.
+            case soon
+            /// A save that didn't get through; tapping it tries again.
+            case couldntSave
+        }
+
+        let id: String
+        let kind: Kind
+        /// What Undo takes back; nil when there's nothing to undo.
+        let undo: Undo?
+    }
+
+    /// A change Undo can take back for 6 s (the server allows 10).
+    struct Undo: Equatable {
+        let bubbleId: String
+        let changeId: String
+    }
+
+    private(set) var result: TodayBoard.Result?
+    private(set) var pill: Pill?
+    let api: Client
+    private let clock: any Clock<Duration>
+    private let retryPause: Duration
+    /// The saves behind "Couldn't save · Try again", each sent again with the same ids.
+    private var retries: [(bubble: String?, send: () async -> Void)] = []
+    /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored.
+    private var readsStarted = 0
+    private var readShown = 0
+    /// Today as the server last sent it. What shows is this less the bubbles answered since: those still being saved,
+    /// and those saved but not yet on a board read since.
+    private var serverBoard: TodayBoard?
+    private var saving: Set<String> = []
+    private var saved: Set<String> = []
+
+    /// - Parameters:
+    ///   - clock: what times the pill and the pauses between retries (a fake one in tests).
+    init(api: Client, clock: any Clock<Duration> = ContinuousClock(), retryPause: Duration = .milliseconds(700)) {
+        self.api = api
+        self.clock = clock
+        self.retryPause = retryPause
+    }
+
+    var board: TodayBoard? {
+        guard case .loaded(let board) = result else { return nil }
+        return board
+    }
+
+    /// Reads Today. A failed read keeps the board already showing; the next one tries again.
+    func load() async {
+        let settled = saved
+        readsStarted += 1
+        let read = readsStarted
+        let loaded = await TodayBoard.load(from: api)
+        // A newer load replaced this one (Try again, back from Settings, a new day, a save's own read): its answer is
+        // the one that counts.
+        guard !Task.isCancelled, read > readShown else { return }
+        readShown = read
+        if case .loaded = result, loaded == .failed { return }
+        guard case .loaded(let board) = loaded else {
+            result = loaded
+            return
+        }
+        // Saved before this read began, so this board already has them answered.
+        saved.subtract(settled)
+        serverBoard = board
+        redraw()
+    }
+
+    /// Shows the server's board less the bubbles answered since.
+    private func redraw() {
+        if let serverBoard { result = .loaded(serverBoard.hiding(saving.union(saved))) }
+    }
+
+    /// Forgets the board, so the screen shows it loading again (Try again).
+    func forget() { result = nil }
+
+    /// Shows a pill, which goes by itself when Undo's 6 s are up (or when another takes its place).
+    func show(_ kind: Pill.Kind, undo: Undo? = nil) {
+        let shown = Pill(id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo)
+        pill = shown
+        Task {
+            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            if pill?.id == shown.id { pill = nil }
+        }
+    }
+
+    /// Already showed up: stars, the bonus if earned, and Undo. "I went anyway" sends only Sam's id.
+    func keep(_ promise: PromiseItem, friendIds: [String]? = nil) async {
+        let actionId = UUID().uuidString
+        let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map(\.shortName)
+        let names = named.isEmpty ? promise.friends.map(\.shortName) : named
+        await save("Keep", hiding: promise.id) { [api] in
+            await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
+        } then: { [weak self] kept in
+            guard let self else { return }
+            let done: Pill.Kind =
+                promise.isForYourself
+                ? .done(nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord)
+                : .done(
+                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
+            self.show(done, undo: Undo(bubbleId: promise.id, changeId: kept.changeId))
+        }
+    }
+
+    /// Undo on the pill.
+    func undo(_ change: Undo) async {
+        pill = nil
+        await save("Undo", hiding: nil, bubble: change.bubbleId) { [api] in
+            await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
+        } then: { _ in
+        }
+    }
+
+    /// "Couldn't save · Try again": every save that didn't get through, sent again.
+    func tryAgain() async {
+        let waiting = retries
+        retries = []
+        pill = nil
+        for retry in waiting { await retry.send() }
+        // Some still couldn't get through: Try again stays on offer.
+        if !retries.isEmpty { show(.couldntSave) }
+    }
+
+    /// Sends one save for `bubble` (the one `hiding`, unless said). The bubble `hiding` leaves Today at once; once
+    /// saved, `then` shows its pill and Today is read again. If the server says no, Today is read again (it knows best)
+    /// and the pill says why. If it never answers, the bubble comes back, with "Couldn't save · Try again", which
+    /// resends the very same save. Saves can overlap: each puts back only its own bubble, and a newer answer for a
+    /// bubble drops an older one still waiting for Try again.
+    @discardableResult
+    private func save<Value: Sendable>(
+        _ name: String, hiding: String?, bubble: String? = nil,
+        _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
+    ) async -> Bool {
+        if let hiding {
+            saving.insert(hiding)
+            redraw()
+        }
+        pill = nil
+        let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
+        if let hiding { saving.remove(hiding) }
+        switch answer {
+        case .saved(let value):
+            if let hiding { saved.insert(hiding) }
+            // A newer answer for the same bubble has gone through: an older one waiting for Try again is stale.
+            if let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
+            then(value)
+            await load()
+            return true
+        case .refused(let reason):
+            redraw()
+            await load()
+            // An answer the phone couldn't read may well have saved: Today, read again, shows which.
+            if reason != Saving.unreadable { show(.note("Couldn't save that", detail: Self.why(reason))) }
+            return false
+        case .failed:
+            redraw()
+            retries.append(
+                (
+                    bubble ?? hiding,
+                    { [weak self] in await self?.save(name, hiding: hiding, bubble: bubble, attempt, then: then) }
+                ))
+            show(.couldntSave)
+            return false
+        }
+    }
+
+    /// The server's reason, in words.
+    private static func why(_ reason: String) -> String? {
+        switch reason {
+        case "not_open": "It was already answered."
+        case "too_late": "Too late to undo."
+        case "not_its_day": "That's only for its day."
+        default: nil
+        }
+    }
+}
+
+extension TodayBoard {
+    /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
+    func hiding(_ ids: Set<String>) -> TodayBoard {
+        TodayBoard(
+            hasFriends: hasFriends,
+            days: days.map { day in
+                Day(
+                    date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
+                    done: day.done, total: day.total)
+            })
+    }
+}
