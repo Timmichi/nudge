@@ -26,6 +26,7 @@ struct ComingUpView: View {
     @State private var filter = Filter.all
     /// The later months opened, by "YYYY-MM".
     @State private var openMonths: Set<String> = []
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,6 +60,10 @@ struct ComingUpView: View {
         }
         // Read from Contacts whenever what's ahead changes, so a new photo there shows up here.
         .task(id: store.contactIds) { await photos.load(store.contactIds) }
+        // Back to Nudge, a photo may have changed in Contacts (as on Friends).
+        .onChange(of: scenePhase) { old, new in
+            if old != .active && new == .active { Task { await photos.load(store.contactIds) } }
+        }
     }
 
     private var header: some View {
