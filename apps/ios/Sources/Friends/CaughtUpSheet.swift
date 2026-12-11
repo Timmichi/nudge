@@ -1,3 +1,4 @@
+import Combine
 import NudgeUI
 import SwiftUI
 
@@ -20,6 +21,8 @@ struct CaughtUpSheet: View {
     /// The week as tiles, worked out when "Earlier?" opens; nil until then.
     @State private var week: [Day]?
     @State private var isSaving = false
+    /// A try went out and its answer didn't come back. It may have been saved, so what was sent stays as it was and
+    /// Save sends the same again.
     @State private var failed = false
 
     /// The server keeps at most 2,000 UTF-16 units of details (a JavaScript string's length).
@@ -38,7 +41,7 @@ struct CaughtUpSheet: View {
                 when
             }
             // Locked while saving, so what's saved is what's shown.
-            .disabled(isSaving)
+            .disabled(isSaving || failed)
             if failed {
                 Text("Couldn't save that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
@@ -51,6 +54,14 @@ struct CaughtUpSheet: View {
             NudgeButton("Cancel", kind: .quiet, action: close).disabled(isSaving)
         }
         .interactiveDismissDisabled(isSaving)
+        // After midnight "Yesterday" is another day: work the week out again, keeping a choice still in it.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
+            _ in
+            guard week != nil, !failed else { return }
+            let fresh = Self.days()
+            week = fresh
+            if !fresh.contains(where: { $0.sent == day }) { day = nil }
+        }
         .onChange(of: remember) { _, typed in
             guard typed.utf16.count > Self.rememberLimit else { return }
             var cut = typed

@@ -93,8 +93,17 @@ struct FriendsView: View {
     /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
     @ViewBuilder private var donePill: some View {
         if let done {
-            DoneToast(.friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil) {
-                undo(done)
+            Group {
+                if done.made.earlier {
+                    // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
+                    Toast(
+                        done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage,
+                        stars: done.made.stars > 0 ? done.made.stars : nil)
+                } else {
+                    DoneToast(.friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil) {
+                        undo(done)
+                    }
+                }
             }
             .id(done.made.changeId)
             .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)

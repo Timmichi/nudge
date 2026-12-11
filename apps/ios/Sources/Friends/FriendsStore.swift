@@ -194,6 +194,8 @@ struct FriendGroup: Identifiable, Equatable {
         let changeId: String
         let kind: CountsAs
         let stars: Int
+        /// Made by an earlier try whose answer was lost (200): its 10 s of Undo started then, so none is offered now.
+        var earlier = false
     }
 
     /// "We caught up" with POST /v1/friends/:id/caught-up: a done bubble of `countsAs` on `day` ("YYYY-MM-DD"; nil is
@@ -216,7 +218,9 @@ struct FriendGroup: Identifiable, Equatable {
                 made = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
             case .ok(let ok):
                 let answer = try ok.body.json
-                made = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
+                var earlier = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
+                earlier.earlier = true
+                made = earlier
             default:
                 Self.log.error("POST /v1/friends/:id/caught-up was refused")
                 return nil

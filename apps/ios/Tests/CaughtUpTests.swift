@@ -54,6 +54,8 @@ import Testing
         let made = await store(transport).caughtUp("f1", id: Self.id, countsAs: .call, remember: "", day: nil)
         #expect(made?.changeId == "c1")
         #expect(made?.kind == .meetUp)
+        // Its 10 s of Undo started with the first try, so no Undo is offered.
+        #expect(made?.earlier == true)
     }
 
     // Break: an off-by-one offering a seventh day back (the server answers 400), or a day before the friend was added.
