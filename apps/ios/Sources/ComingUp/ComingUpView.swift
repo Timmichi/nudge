@@ -72,6 +72,14 @@ struct ComingUpView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if filter == .reminders {
+            quiet("Reminders are coming soon.")
+        } else {
+            promises
+        }
+    }
+
+    @ViewBuilder private var promises: some View {
         switch store.state {
         case .loading:
             ProgressView().frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
@@ -81,8 +89,6 @@ struct ComingUpView: View {
                 NudgeButton("Try again", kind: .outlined) { Task { await store.load() } }.fixedSize()
             }
             .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
-        case .loaded where filter == .reminders:
-            quiet("Reminders are coming soon.")
         case .loaded(let days, let months):
             let typed = search.trimmingCharacters(in: .whitespaces)
             if !typed.isEmpty {
@@ -102,7 +108,8 @@ struct ComingUpView: View {
                 ForEach(days) { dayRows($0) }
             }
             if !months.isEmpty {
-                ListHeader("Later")
+                // The frame says "Later", a retired word (CLAUDE.md, Words).
+                ListHeader("Further ahead")
                 ForEach(months) { month in
                     let open = openMonths.contains(month.month)
                     MonthRow(name: month.name, count: month.count, isOpen: open) {

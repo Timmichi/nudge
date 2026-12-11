@@ -101,6 +101,8 @@ struct ComingUpMonth: Identifiable, Equatable {
                         month: month.month, name: month.name, count: month.count, days: month.days.map(Self.day))
                 })
         } catch {
+            // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
+            guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/coming-up failed: \(String(describing: type(of: error)), privacy: .public)")
             if case .loaded = state { return }
             state = .failed

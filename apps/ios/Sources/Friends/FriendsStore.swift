@@ -99,6 +99,8 @@ struct FriendGroup: Identifiable, Equatable {
             readShown = read
             state = .loaded(groups)
         } catch {
+            // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
+            guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
             if case .loaded = state { return }
             state = .failed
