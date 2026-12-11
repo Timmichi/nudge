@@ -90,8 +90,9 @@ extension TodayView {
                 Bubble(
                     id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
                     stars: item.stars,
-                    person: item.friendName.map {
-                        Bubble.Person(name: $0, photo: photos.photo(for: item.friendContactId))
+                    people: item.friends.map {
+                        Bubble.Person(
+                            name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                     })
             },
             todayFaces: (today?.faces ?? []).map(face),

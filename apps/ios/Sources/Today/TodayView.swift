@@ -71,7 +71,8 @@ struct TodayView: View {
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
-            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges.
+            // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges. Stars at
+            // the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40, a promise to yourself 10.
             return TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
@@ -79,18 +80,18 @@ struct TodayView: View {
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                         person: .init(name: "Sam")),
                     Bubble(
-                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 5, person: nil),
+                        id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 10, person: nil),
                     Bubble(
                         id: "birthday", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday",
-                        stars: 5, person: .init(name: "Mom")),
+                        stars: 10, person: .init(name: "Mom")),
                     Bubble(
                         id: "job", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
-                        subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
+                        subline: "This, or any catch-up by Fri", stars: 40, person: .init(name: "Leo")),
                     Bubble(
                         id: "offer", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went",
-                        stars: 5, person: .init(name: "Priya Shah")),
+                        stars: 10, person: .init(name: "Priya Shah")),
                     Bubble(
-                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 5,
+                        id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 10,
                         person: .init(name: "Sam")),
                 ],
                 todayFaces: [
