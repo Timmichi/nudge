@@ -30,7 +30,6 @@ struct TodayScreen: View {
                 EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(board: board, photos: photos, tab: $tab, onSettings: onSettings, pill: pill)
-                    .animation(NudgeMotion.settle, value: store.pill)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
                 // or Friends.
@@ -69,16 +68,19 @@ struct TodayScreen: View {
     }
 
     /// The pill under the strip. Each pill gets its own id, so a new one starts afresh.
-    private var pill: AnyView? {
+    private var pill: (id: String, view: AnyView)? {
         guard let pill = store.pill else { return nil }
-        return AnyView(
-            Group {
-                switch pill.kind {
-                case .note(let title, let detail): Toast(title, detail: detail)
-                case .soon: Toast("Reminders are coming soon")
+        return (
+            pill.id,
+            AnyView(
+                Group {
+                    switch pill.kind {
+                    case .note(let title, let detail): Toast(title, detail: detail)
+                    case .soon: Toast("Reminders are coming soon")
+                    }
                 }
-            }
-            .id(pill.id))
+            )
+        )
     }
 
     /// The next 6 pm on this phone's clock, today's if it's still ahead.
@@ -93,7 +95,7 @@ extension TodayView {
     /// the streak and stars read 0 until F7 counts them (question F: shown, not hidden).
     init(
         board: TodayBoard, photos: ContactPhotos, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void,
-        onOpen: @escaping (String) -> Void = { _ in }, pill: AnyView?
+        onOpen: ((String) -> Void)? = nil, pill: (id: String, view: AnyView)?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)

@@ -26,7 +26,7 @@ import Testing
         await settle()
         #expect(store.pill?.kind == .soon)
         store.show(.note("Moved to Sat", detail: nil))
-        await settle()
+        await clock.waitForSleepers(2)
         clock.advance(by: .milliseconds(100))
         await settle()
         #expect(store.pill?.kind == .note("Moved to Sat", detail: nil))
@@ -79,8 +79,8 @@ final class ManualClock: Clock, @unchecked Sendable {
         for wake in due { wake.resume() }
     }
 
-    /// Waits until something is asleep on this clock.
-    func waitForSleepers() async {
-        for _ in 0..<1000 where lock.withLock({ sleepers.isEmpty }) { await Task.yield() }
+    /// Waits until `count` sleeps are waiting on this clock.
+    func waitForSleepers(_ count: Int = 1) async {
+        for _ in 0..<1000 where lock.withLock({ sleepers.count < count }) { await Task.yield() }
     }
 }

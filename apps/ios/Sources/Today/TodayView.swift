@@ -19,10 +19,10 @@ struct TodayView: View {
     /// The tab bar's selection; HomeView's, so tapping Friends switches tabs (a constant in the sample).
     var tab: Binding<TabBar.Tab> = .constant(.today)
     var onSettings: () -> Void = {}
-    /// Tapping a bubble, by its id.
-    var onOpen: (String) -> Void = { _ in }
-    /// The pill under the day strip, if one is showing.
-    var pill: AnyView?
+    /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
+    var onOpen: ((String) -> Void)?
+    /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
+    var pill: (id: String, view: AnyView)?
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
     /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
@@ -44,22 +44,31 @@ struct TodayView: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(shown.enumerated()), id: \.element.id) { index, bubble in
                         let spot = Self.spots[index]
-                        Button {
-                            onOpen(bubble.id)
-                        } label: {
-                            BubbleView(bubble)
-                        }.buttonStyle(.plain)
-                            .scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
+                        Group {
+                            if let onOpen {
+                                Button {
+                                    onOpen(bubble.id)
+                                } label: {
+                                    BubbleView(bubble)
+                                }.buttonStyle(.plain)
+                            } else {
+                                BubbleView(bubble)
+                            }
+                        }
+                        .scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 // Centred under the strip, over the bubbles (the final frames' toast).
                 .overlay(alignment: .top) {
                     if let pill {
-                        pill.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
+                        pill.view.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
                             .transition(.move(edge: .top).combined(with: .opacity))
+                            .id(pill.id)
                     }
                 }
+                // Only the pill moves; the board updates as it is.
+                .animation(NudgeMotion.settle, value: pill?.id)
                 .overlay(alignment: .bottomLeading) {
                     if ordered.count > shown.count {
                         // In the gap under the third spot, clear of the bubbles.

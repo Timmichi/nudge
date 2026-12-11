@@ -37,6 +37,8 @@ import Observation
     /// Reads Today. A failed read keeps the board already showing; the next one tries again.
     func load() async {
         let loaded = await TodayBoard.load(from: api)
+        // A newer load replaced this one (Try again, back from Settings, a new day): its answer is the one that counts.
+        guard !Task.isCancelled else { return }
         if case .loaded = result, loaded == .failed { return }
         result = loaded
     }
