@@ -116,6 +116,8 @@ import Observation
         let shown = board?.days.first?.open.first(where: { $0.id == promise.id })?.stars ?? 0
         starMoves += 1
         let move = starMoves
+        // The server allows Undo for 10 s from the keep itself; one saved later on Try again shows no Undo it would refuse.
+        let started = ContinuousClock.now
         await save("Keep", hiding: promise.id, stars: starTotal == nil ? 0 : shown) { [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
@@ -127,9 +129,11 @@ import Observation
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
             // Only the newest save's total counts: answers can arrive out of order.
             if move == self.starMoves { self.starTotal = kept.starTotal }
+            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
             self.show(
                 done,
-                undo: Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord))
+                undo: undoable
+                    ? Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord) : nil)
         }
     }
 
