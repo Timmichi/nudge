@@ -95,6 +95,12 @@ public struct DayPicker: View {
         _month = State(initialValue: LocalDay.startOfMonth(selection.wrappedValue))
     }
 
+    /// For previews: starts with the list open and the month folded to its week.
+    init(selection: Binding<String>, today: String, plans: [String: [Plan]], listOpen: Bool) {
+        self.init(selection: selection, today: today, plans: plans)
+        _listOpen = State(initialValue: listOpen)
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             header
@@ -116,7 +122,13 @@ public struct DayPicker: View {
             list
         }
         .animation(NudgeMotion.settle, value: listOpen)
-        .onChange(of: selection) { _, day in month = LocalDay.startOfMonth(day) }
+        // A new day shows its month again, with its list folded.
+        .onChange(of: selection) { _, day in
+            month = LocalDay.startOfMonth(day)
+            listOpen = false
+        }
+        // Past this, seven days no longer fit across the phone.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var rows: [[String?]] { listOpen ? [LocalDay.week(selection)] : LocalDay.monthGrid(month) }
@@ -129,22 +141,26 @@ public struct DayPicker: View {
             if listOpen {
                 link("Show month", systemImage: "chevron.down") { listOpen = false }
             } else {
+                let first = month <= LocalDay.startOfMonth(today)
                 Group {
                     Button {
                         month = LocalDay.startOfMonth(LocalDay.adding(-1, to: month))
                     } label: {
+                        // Quiet when there's no earlier month to go to.
                         Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                            .foregroundStyle(first ? NudgeColor.quiet.opacity(0.5) : NudgeColor.inkSoft)
                     }
-                    .disabled(month <= LocalDay.startOfMonth(today))
+                    .disabled(first)
                     .accessibilityLabel("Previous month")
                     Button {
                         month = LocalDay.startOfMonth(LocalDay.adding(31, to: month))
                     } label: {
                         Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                            .foregroundStyle(NudgeColor.inkSoft)
                     }
                     .accessibilityLabel("Next month")
                 }
-                .font(NudgeFont.textStrong).foregroundStyle(NudgeColor.inkSoft).buttonStyle(.plain)
+                .font(NudgeFont.link).buttonStyle(.plain)
             }
         }
     }
@@ -292,6 +308,7 @@ public struct DayTiles: View {
 /// The day picker and tiles with the board's Christmas month, for previews and the gallery.
 struct DayPickerStates: View {
     @State private var day = "2026-12-19"
+    @State private var folded = "2026-12-19"
     @State private var tile: String? = "2026-12-11"
     private static let plans: [String: [DayPicker.Plan]] = [
         "2026-12-08": [.init(id: "a", people: [.sam], title: "Basketball · 7 PM")],
@@ -313,6 +330,8 @@ struct DayPickerStates: View {
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
             DayPicker(selection: $day, today: "2026-12-07", plans: Self.plans)
+            // After "Show all 5": the month folds to the week, "Show month" on the right.
+            DayPicker(selection: $folded, today: "2026-12-07", plans: Self.plans, listOpen: true)
             DayTiles(selection: $tile, days: DayTiles.week(after: "2026-12-07"))
         }
     }
