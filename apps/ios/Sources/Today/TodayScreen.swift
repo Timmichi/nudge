@@ -90,6 +90,7 @@ extension TodayView {
                 Bubble(
                     id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
                     stars: item.stars,
+                    // The API sends a friend's short name only, so it also gives the initials.
                     people: item.friends.map {
                         Bubble.Person(
                             name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
