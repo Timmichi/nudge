@@ -35,9 +35,10 @@ struct PromiseSheet: View {
     @State private var saving = false
     /// Why the last save didn't go through, shown on the card.
     @State private var problem: String?
-    /// What the ids were last sent with: changed since, it's a new save with new ids.
+    /// What the first save that got no answer sent: the server may have it.
     @State private var sent: PromiseCalls.Fields?
-    /// The ids a resend uses, so a retry never makes a second promise or a second move.
+    /// The ids a resend uses, so a retry never makes a second promise or a second move. A new promise keeps its id for
+    /// good; a change gets a new action id once what's sent changes.
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
 
@@ -241,28 +242,36 @@ struct PromiseSheet: View {
         saving = true
         problem = nil
         draft.friendIds = friends.map(\.id)
-        // A resend of the very same card keeps its ids, so it can't save twice; a changed card is a new save.
-        if let sent, sent != draft {
-            newId = UUID().uuidString
-            actionId = UUID().uuidString
-        }
-        sent = draft
+        // What the server may have now: the card as opened, or as an earlier unanswered try left it.
+        let base = base()
+        if let sent, sent != draft { actionId = UUID().uuidString }
+        if sent == nil { sent = draft }
         let answer: Saving.Answer<String?>
         if let promise {
             answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
-                [api = store.api, actionId, original, draft] in
-                await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: original, to: draft)
+                [api = store.api, actionId, draft] in
+                await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: base, to: draft)
             }
         } else {
             let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
                 [api = store.api, newId, draft] in
                 await PromiseCalls.make(api, id: newId, draft)
             }
-            answer = made.map { _ -> String? in nil }
+            if case .saved(false) = made, let first = sent, first != draft {
+                // An earlier try had made it with what it sent then: change it to what the card says now.
+                answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
+                    [api = store.api, newId, actionId, draft] in
+                    await PromiseCalls.change(api, id: newId, actionId: actionId, from: first, to: draft)
+                }
+                .map { _ -> String? in nil }
+            } else {
+                answer = made.map { _ -> String? in nil }
+            }
         }
         saving = false
         switch answer {
         case .saved(let changeId):
+            sent = nil
             close()
             if let promise, let changeId {
                 store.show(
@@ -277,11 +286,30 @@ struct PromiseSheet: View {
             close()
             await store.load()
         case .refused(let reason):
+            // A refusal saved nothing.
+            sent = nil
             problem = Self.why(reason)
             await store.load()
         case .failed:
             problem = "Couldn't save · Try again"
         }
+    }
+
+    /// The card as opened, with whatever an earlier unanswered try changed and the card has since put back: the server
+    /// may have that try's value, so it's sent again.
+    private func base() -> PromiseCalls.Fields {
+        guard let sent else { return original }
+        var base = original
+        if sent.text != original.text, draft.text == original.text { base.text = sent.text }
+        if sent.details != original.details, draft.details == original.details { base.details = sent.details }
+        if sent.countsAs != original.countsAs, draft.countsAs == original.countsAs { base.countsAs = sent.countsAs }
+        if sent.day != original.day, draft.day == original.day { base.day = sent.day }
+        if sent.time != original.time, draft.time == original.time { base.time = sent.time }
+        if sent.place != original.place, draft.place == original.place { base.place = sent.place }
+        if sent.friendIds != original.friendIds, draft.friendIds == original.friendIds {
+            base.friendIds = sent.friendIds
+        }
+        return base
     }
 
     /// The server's no, in words; trying again won't change it.
