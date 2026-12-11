@@ -1,4 +1,5 @@
 import Foundation
+import HTTPTypes
 import OpenAPIRuntime
 import Testing
 
@@ -68,5 +69,12 @@ struct SavingTests {
                     ClientError(
                         operationID: "x", operationInput: "", causeDescription: "",
                         underlyingError: DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: ""))))))
+        // An answer in a type the client doesn't read (not JSON): it came, so it's final too.
+        #expect(
+            !failed(
+                Saving.thrown(
+                    ClientError(
+                        operationID: "x", operationInput: "", response: HTTPResponse(status: .ok), causeDescription: "",
+                        underlyingError: CocoaError(.coderReadCorrupt)))))
     }
 }

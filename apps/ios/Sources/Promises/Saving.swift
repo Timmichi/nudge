@@ -52,6 +52,8 @@ enum Saving {
     /// anything else (offline, the server unreachable, a sign-in token that couldn't be refreshed) got no answer and is
     /// worth trying again.
     static func thrown<Value>(_ error: any Error) -> Answer<Value> {
+        // The server answered (a response came) but it couldn't be read, whatever the reason.
+        if let client = error as? ClientError, client.response != nil { return .refused(unreadable) }
         let cause = (error as? ClientError)?.underlyingError ?? error
         return cause is DecodingError ? .refused(unreadable) : .failed
     }
