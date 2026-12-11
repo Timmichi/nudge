@@ -268,7 +268,8 @@ import SwiftUI
             if let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
             then(value)
             await load()
-            await afterSave?()
+            // Not waited for, so a slow Coming up read never holds back the next save on Try again.
+            if let afterSave { Task { await afterSave() } }
             return true
         case .refused(let reason):
             if reason != Saving.unreadable { moveStars(by: -stars) }
