@@ -43,7 +43,10 @@ public struct PromiseRow: View {
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
         .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.row))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(detail)")
+        // Every name, since the title shortens several to "Sam +2".
+        .accessibilityLabel(
+            [title, detail, people.count > 1 ? PersonChip(people).spokenNames : nil].compactMap(\.self).joined(
+                separator: ", "))
     }
 
     @ViewBuilder private var faces: some View {
