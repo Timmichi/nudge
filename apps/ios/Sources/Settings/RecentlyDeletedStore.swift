@@ -95,7 +95,7 @@ struct DeletedThing: Identifiable, Equatable {
 
     /// Brings it back as it was (a promise whose day passed meanwhile comes back called off). Answers whether it did.
     func restore(_ thing: DeletedThing) async -> Bool {
-        await answered("restore") {
+        await answered("restore", thing) {
             switch thing.kind {
             case .promise:
                 if case .ok = try await api.restorePromise(path: .init(id: thing.thingId)) { return true }
@@ -108,7 +108,7 @@ struct DeletedThing: Identifiable, Equatable {
 
     /// Deletes it for good, now. Its stars stay in your total.
     func deleteNow(_ thing: DeletedThing) async -> Bool {
-        await answered("delete now") {
+        await answered("delete now", thing) {
             switch thing.kind {
             case .promise:
                 if case .noContent = try await api.deletePromiseNow(path: .init(id: thing.thingId)) { return true }
@@ -121,9 +121,14 @@ struct DeletedThing: Identifiable, Equatable {
 
     /// Runs one change, logging only what failed (never the name), then reads the list again, also after a refusal:
     /// a 404 means it's already gone (the 30 days ran out, or another phone got there first).
-    private func answered(_ what: String, _ run: () async throws -> Bool) async -> Bool {
+    private func answered(_ what: String, _ thing: DeletedThing, _ run: () async throws -> Bool) async -> Bool {
         do {
             if try await run() {
+                // Gone from here whatever the read after says, so a failed read can't leave it to be tapped again.
+                if case .loaded(let promises, let friends) = state {
+                    state = .loaded(
+                        promises: promises.filter { $0.id != thing.id }, friends: friends.filter { $0.id != thing.id })
+                }
                 await load()
                 return true
             }
