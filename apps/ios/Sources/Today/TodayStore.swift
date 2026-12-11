@@ -121,7 +121,10 @@ import SwiftUI
         let move = starMoves
         // The server allows Undo for 10 s from the keep itself; one saved later on Try again shows no Undo it would refuse.
         let started = ContinuousClock.now
-        await save("Keep", hiding: promise.id, stars: starTotal == nil ? 0 : shown) { [api] in
+        // The bubble leaves Today unless friends not in `friendIds` are still on it ("I went anyway" keeps Priya's part).
+        let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
+        await save("Keep", hiding: leaves ? promise.id : nil, bubble: promise.id, stars: starTotal == nil ? 0 : shown) {
+            [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
             guard let self else { return }
@@ -156,7 +159,8 @@ import SwiftUI
                 .note("Called off", detail: promise.withWhom),
                 undo: undoable ? Undo(bubbleId: promise.id, changeId: changeId) : nil)
             // Saved, even on a later Try again: "Still want to?".
-            self.sheet = .stillWant(promise)
+            // Only if nothing else has opened since: a slow save never replaces a card being edited.
+            if self.sheet == nil { self.sheet = .stillWant(promise) }
         }
     }
 
@@ -165,11 +169,13 @@ import SwiftUI
     func friendCancelled(_ promise: PromiseItem, friend: PromiseItem.Friend) async -> Bool {
         // The bubble leaves Today only when Sam was the last one still on it.
         let last = promise.openFriends.map(\.id) == [friend.id]
-        return await save("Friend cancelled", hiding: last ? promise.id : nil, bubble: promise.id) { [api] in
+        // Each friend's part is its own save: Priya's going through doesn't drop Sam's waiting for Try again.
+        return await save("Friend cancelled", hiding: last ? promise.id : nil, bubble: "\(promise.id)/\(friend.id)") {
+            [api] in
             await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
         } then: { [weak self] _ in
             // Saved, even on a later Try again: "Sam can't make it. Another day?".
-            self?.sheet = .newDay(promise, cancelled: friend)
+            if let self, self.sheet == nil { self.sheet = .newDay(promise, cancelled: friend) }
         }
     }
 
