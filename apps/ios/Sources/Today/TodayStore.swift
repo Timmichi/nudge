@@ -38,7 +38,10 @@ import Observation
     private let clock: any Clock<Duration>
     private let retryPause: Duration
     /// The saves behind "Couldn't save · Try again", each sent again with the same ids.
-    private var retries: [() async -> Void] = []
+    private var retries: [(bubble: String?, send: () async -> Void)] = []
+    /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored.
+    private var readsStarted = 0
+    private var readShown = 0
     /// Today as the server last sent it. What shows is this less the bubbles answered since: those still being saved,
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
@@ -61,9 +64,13 @@ import Observation
     /// Reads Today. A failed read keeps the board already showing; the next one tries again.
     func load() async {
         let settled = saved
+        readsStarted += 1
+        let read = readsStarted
         let loaded = await TodayBoard.load(from: api)
-        // A newer load replaced this one (Try again, back from Settings, a new day): its answer is the one that counts.
-        guard !Task.isCancelled else { return }
+        // A newer load replaced this one (Try again, back from Settings, a new day, a save's own read): its answer is
+        // the one that counts.
+        guard !Task.isCancelled, read > readShown else { return }
+        readShown = read
         if case .loaded = result, loaded == .failed { return }
         guard case .loaded(let board) = loaded else {
             result = loaded
@@ -114,7 +121,7 @@ import Observation
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
-        await save("Undo", hiding: nil) { [api] in
+        await save("Undo", hiding: nil, bubble: change.bubbleId) { [api] in
             await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
         } then: { _ in
         }
@@ -125,17 +132,20 @@ import Observation
         let waiting = retries
         retries = []
         pill = nil
-        for retry in waiting { await retry() }
+        for retry in waiting { await retry.send() }
+        // Some still couldn't get through: Try again stays on offer.
+        if !retries.isEmpty { show(.couldntSave) }
     }
 
-    /// Sends one save. The bubble `hiding` leaves Today at once; once saved, `then` shows its pill and Today is read
-    /// again. If the server says no, Today is read again (it knows best) and the pill says why. If it never answers,
-    /// the bubble comes back, with "Couldn't save · Try again", which resends the very same save. Saves can overlap:
-    /// each puts back only its own bubble.
+    /// Sends one save for `bubble` (the one `hiding`, unless said). The bubble `hiding` leaves Today at once; once
+    /// saved, `then` shows its pill and Today is read again. If the server says no, Today is read again (it knows best)
+    /// and the pill says why. If it never answers, the bubble comes back, with "Couldn't save · Try again", which
+    /// resends the very same save. Saves can overlap: each puts back only its own bubble, and a newer answer for a
+    /// bubble drops an older one still waiting for Try again.
     @discardableResult
     private func save<Value: Sendable>(
-        _ name: String, hiding: String?, _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>,
-        then: @escaping (Value) -> Void
+        _ name: String, hiding: String?, bubble: String? = nil,
+        _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         if let hiding {
             saving.insert(hiding)
@@ -147,6 +157,8 @@ import Observation
         switch answer {
         case .saved(let value):
             if let hiding { saved.insert(hiding) }
+            // A newer answer for the same bubble has gone through: an older one waiting for Try again is stale.
+            if let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
             then(value)
             await load()
             return true
@@ -158,9 +170,11 @@ import Observation
             return false
         case .failed:
             redraw()
-            retries.append { [weak self] in
-                await self?.save(name, hiding: hiding, attempt, then: then)
-            }
+            retries.append(
+                (
+                    bubble ?? hiding,
+                    { [weak self] in await self?.save(name, hiding: hiding, bubble: bubble, attempt, then: then) }
+                ))
             show(.couldntSave)
             return false
         }

@@ -89,8 +89,7 @@ import Testing
         await settle()
         #expect(store.pill != nil)
         clock.advance(by: .milliseconds(100))
-        await settle()
-        #expect(store.pill == nil)
+        #expect(await eventually { store.pill == nil })
     }
 
     // Spec F3 "An action that can't be saved" and plan step 13: tried twice more quietly, then the bubble comes back
