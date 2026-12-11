@@ -184,7 +184,8 @@ jobs:
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [^(]+' | sed 's/ *$//')
           echo "Simulator: $device"
           xcodebuild test -project Nudge.xcodeproj -scheme "Nudge Staging" \
-            -destination "platform=iOS Simulator,name=$device" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO
+            -destination "platform=iOS Simulator,name=$device" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO \
+            -resultBundlePath "$RUNNER_TEMP/unit-tests.xcresult"
       - name: Keep the test results when the unit tests fail
         # When the simulator loses the test run ("Restarting after unexpected exit, crash, or test timeout"), the
         # crash report is only in here; the job log doesn't have it. Open the .xcresult in Xcode.
@@ -192,7 +193,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-test-results
-          path: ${{ runner.temp }}/dd/Logs/Test/*.xcresult
+          # Its own path: the build folder comes back from the cache, with results from older runs.
+          path: ${{ runner.temp }}/unit-tests.xcresult
           retention-days: 7
       - name: The journey UI tests compile (they run by hand against staging, scheme "Nudge Journeys")
         working-directory: apps/ios
