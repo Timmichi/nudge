@@ -31,7 +31,8 @@ enum Saving {
         var tries = 0
         while case .failed = answer, tries < retries, !Task.isCancelled {
             tries += 1
-            try? await clock.sleep(for: pause)
+            // Left the screen while waiting: no more tries.
+            do { try await clock.sleep(for: pause) } catch { break }
             answer = await attempt()
         }
         if case .failed = answer { log.error("\(name, privacy: .public) couldn't be saved") }
@@ -47,10 +48,11 @@ enum Saving {
         status >= 500 || status == 408 || status == 429 ? .failed : .refused("http_\(status)")
     }
 
-    /// A call that threw: with no answer at all (offline, the server unreachable) it's worth trying again; an answer
-    /// that couldn't be read is final, since trying again would read the same.
+    /// A call that threw. An answer that came but couldn't be read is final, since trying again would read the same;
+    /// anything else (offline, the server unreachable, a sign-in token that couldn't be refreshed) got no answer and is
+    /// worth trying again.
     static func thrown<Value>(_ error: any Error) -> Answer<Value> {
         let cause = (error as? ClientError)?.underlyingError ?? error
-        return cause is URLError ? .failed : .refused(unreadable)
+        return cause is DecodingError ? .refused(unreadable) : .failed
     }
 }
