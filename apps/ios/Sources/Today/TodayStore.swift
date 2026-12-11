@@ -41,6 +41,8 @@ import SwiftUI
     private(set) var starTotal: Int?
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
+    /// Runs after every save that went through, once Today has been read again: Coming up reads again too.
+    var afterSave: (() async -> Void)?
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
     var sheet: TodaySheet?
     let api: Client
@@ -266,6 +268,7 @@ import SwiftUI
             if let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
             then(value)
             await load()
+            await afterSave?()
             return true
         case .refused(let reason):
             if reason != Saving.unreadable { moveStars(by: -stars) }

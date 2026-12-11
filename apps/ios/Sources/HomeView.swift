@@ -59,7 +59,17 @@ struct HomeView: View {
                         if tab == .comingUp {
                             ComingUpView(
                                 store: comingUp, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
-                                onOpen: { today.sheet = .card(.edit($0)) })
+                                onOpen: { today.sheet = .card(.edit($0)) }
+                            )
+                            // A card opened here says what happened (Deleted, Moved to Sat · Undo, Couldn't save) here.
+                            .overlay(alignment: .top) {
+                                if let pill = today.pill {
+                                    TodayPill(pill: pill, store: today).id(pill.id)
+                                        .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
+                                        .transition(.move(edge: .top).combined(with: .opacity))
+                                }
+                            }
+                            .animation(NudgeMotion.settle, value: today.pill?.id)
                         } else if tab == .friends {
                             FriendsView(
                                 store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
@@ -109,15 +119,10 @@ struct HomeView: View {
                         TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)
                     }
                 }
-                // A promise made, moved or deleted changes a friend's line ("Promise Thu") and Coming up, so both read again.
-                .onChange(of: today.sheet == nil) { _, closed in
-                    guard closed else { return }
-                    Task {
-                        async let friendsRead: Void = friends.load()
-                        async let comingUpRead: Void = comingUp.load()
-                        _ = await (friendsRead, comingUpRead)
-                    }
-                }
+                // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
+                .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
+                // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
+                .task { today.afterSave = { [comingUp] in await comingUp.load() } }
                 .onChange(of: today.sheet?.id) { if let detents = today.sheet?.detents { sheetDetents = detents } }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
                     AddFriendSheet(
