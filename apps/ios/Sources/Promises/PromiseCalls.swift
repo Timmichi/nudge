@@ -90,7 +90,7 @@ enum PromiseCalls {
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
-        } catch { return .failed }
+        } catch { return Saving.thrown(error) }
     }
 
     /// PATCH /bubbles/:id with only what changed from `before`; a new day goes with an action id, and answers the
@@ -132,6 +132,6 @@ enum PromiseCalls {
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
-        } catch { return .failed }
+        } catch { return Saving.thrown(error) }
     }
 }
