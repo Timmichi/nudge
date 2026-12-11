@@ -35,6 +35,8 @@ public enum LocalDay {
         var style = style
         style.timeZone = .gmt
         style.locale = Locale(identifier: "en_US")
+        // The grid's calendar, so a phone set to another calendar names the same day the grid picks.
+        style.calendar = calendar
         return date.formatted(style)
     }
 
