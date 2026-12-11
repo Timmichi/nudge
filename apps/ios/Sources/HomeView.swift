@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
     @State private var recentlyDeleted: RecentlyDeletedStore
+    /// The open sheet's heights, kept while it closes so it doesn't change size on the way out.
+    @State private var sheetDetents: Set<PresentationDetent> = [.medium]
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
@@ -62,11 +64,12 @@ struct HomeView: View {
                                 store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
                                 onAdd: addFriend,
                                 onPromise: { friend in
-                                    today.card = .new([
-                                        .init(
-                                            id: friend.id, shortName: friend.name, contactId: friend.contactId,
-                                            state: "open")
-                                    ])
+                                    today.sheet = .card(
+                                        .new([
+                                            .init(
+                                                id: friend.id, shortName: friend.name, contactId: friend.contactId,
+                                                state: "open")
+                                        ]))
                                 })
                         } else {
                             TodayScreen(
@@ -95,17 +98,19 @@ struct HomeView: View {
                 }
                 .nudgeSheet(
                     isPresented: Binding {
-                        today.card != nil
+                        today.sheet != nil
                     } set: {
-                        if !$0 { today.card = nil }
-                    }, detents: [.large]
+                        if !$0 { today.sheet = nil }
+                    },
+                    detents: today.sheet?.detents ?? sheetDetents
                 ) {
-                    if let card = today.card {
-                        PromiseSheet(card, store: today, photos: photos) { today.card = nil }.id(card.id)
+                    if let sheet = today.sheet {
+                        TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)
                     }
                 }
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
-                .onChange(of: today.card == nil) { _, closed in if closed { Task { await friends.load() } } }
+                .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
+                .onChange(of: today.sheet?.id) { if let detents = today.sheet?.detents { sheetDetents = detents } }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)

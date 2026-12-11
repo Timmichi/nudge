@@ -1,6 +1,7 @@
 import Foundation
 import NudgeUI
 import Observation
+import SwiftUI
 
 /// Today's board and what you do on it (specs/004-today; specs/005-promises steps 9 and 13): it reads GET /v1/today,
 /// answers promises, and shows the pill under the day strip. An answer shows at once: the bubble leaves the board
@@ -40,8 +41,8 @@ import Observation
     private(set) var starTotal: Int?
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
-    /// The promise card that's open, from Today or a friend's menu; HomeView shows it over either tab.
-    var card: PromiseSheet.Mode?
+    /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
+    var sheet: TodaySheet?
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
@@ -120,7 +121,12 @@ import Observation
         let move = starMoves
         // The server allows Undo for 10 s from the keep itself; one saved later on Try again shows no Undo it would refuse.
         let started = ContinuousClock.now
-        await save("Keep", hiding: promise.id, stars: starTotal == nil ? 0 : shown) { [api] in
+        // The bubble leaves Today unless friends not in `friendIds` are still on it ("I went anyway" keeps Priya's part).
+        let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
+        // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
+        let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
+        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: starTotal == nil ? 0 : shown) {
+            [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
             guard let self else { return }
@@ -139,6 +145,77 @@ import Observation
         }
     }
 
+    /// Call it off: free before its day, broken on it (the sheet asked first). Answers whether it was saved, so the
+    /// screen can ask "Still want to…?".
+    @discardableResult
+    func callOff(_ promise: PromiseItem, onItsDay: Bool) async -> Bool {
+        let actionId = UUID().uuidString
+        let started = ContinuousClock.now
+        return await save("Call off", hiding: promise.id) { [api] in
+            await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
+        } then: { [weak self] changeId in
+            guard let self else { return }
+            // No Undo the server would refuse (10 s from the call-off itself, which a late Try again is past).
+            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
+            self.show(
+                .note("Called off", detail: promise.withWhom),
+                undo: undoable ? Undo(bubbleId: promise.id, changeId: changeId) : nil)
+            // Saved, even on a later Try again: "Still want to?".
+            // Only if nothing else has opened since: a slow save never replaces a card being edited.
+            if self.sheet == nil { self.sheet = .stillWant(promise) }
+        }
+    }
+
+    /// "Sam cancelled", on its day: no cost. Answers whether it was saved, so the screen can offer another day.
+    @discardableResult
+    func friendCancelled(_ promise: PromiseItem, friend: PromiseItem.Friend) async -> Bool {
+        // The bubble leaves Today only when Sam was the last one still on it.
+        let last = promise.openFriends.map(\.id) == [friend.id]
+        // Each friend's part is its own save: Priya's going through doesn't drop Sam's waiting for Try again.
+        return await save("Friend cancelled", hiding: last ? promise.id : nil, bubble: "\(promise.id)/\(friend.id)") {
+            [api] in
+            await PromiseCalls.friendCancelled(api, id: promise.id, friendId: friend.id)
+        } then: { [weak self] _ in
+            // Saved, even on a later Try again: "Sam can't make it. Another day?".
+            if let self, self.sheet == nil { self.sheet = .newDay(promise, cancelled: friend) }
+        }
+    }
+
+    /// Pick a new day: a new promise that makes up for this one.
+    func newDay(_ promise: PromiseItem, day: String) async {
+        let newId = UUID().uuidString
+        await save("New day", hiding: nil) { [api] in
+            await PromiseCalls.newDay(api, id: promise.id, newId: newId, day: day)
+        } then: { [weak self] _ in
+            guard let self else { return }
+            let when = LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+            // The new promise is for the friends whose part didn't happen, not always all of them: its words only.
+            self.show(.note("Promised for \(when)", detail: promise.text))
+        }
+    }
+
+    /// Delete, before its day: to Settings → Recently deleted, where it can be restored for 30 days.
+    func delete(_ promise: PromiseItem) async {
+        await save("Delete", hiding: promise.id) { [api] in
+            await PromiseCalls.delete(api, id: promise.id)
+        } then: { [weak self] _ in
+            self?.show(.note("Deleted", detail: "In Settings → Recently deleted for 30 days"))
+        }
+    }
+
+    /// "Add Sam to it?": the friends on this card join the promise already on that day.
+    func add(_ friendIds: [String], to promise: PromiseItem) async {
+        let actionId = UUID().uuidString
+        let before = PromiseCalls.Fields(promise)
+        var after = before
+        after.friendIds = Array((before.friendIds + friendIds.filter { !before.friendIds.contains($0) }).prefix(5))
+        await save("Add to it", hiding: nil, bubble: promise.id) { [api, after] in
+            await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: before, to: after)
+        } then: { [weak self] _ in
+            self?.show(.note("Added to ‘\(promise.text)’", detail: nil))
+        }
+    }
+
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
@@ -146,7 +223,9 @@ import Observation
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
             await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
-        } then: { _ in
+        } then: { [weak self] _ in
+            // Undone, a call-off's "Still want to?" or new day no longer applies.
+            if let self, self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
         }
     }
 
@@ -177,7 +256,7 @@ import Observation
             redraw()
         }
         moveStars(by: stars)
-        pill = nil
+        // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
         if let hiding { saving.remove(hiding) }
         switch answer {
@@ -221,7 +300,47 @@ import Observation
         case "not_open": "It was already answered."
         case "too_late": "Too late to undo."
         case "not_its_day": "That's only for its day."
+        case "would_break": "It's its day now, so calling it off would break it."
+        case "nothing_to_make_up": "There's nothing to make up for."
+        case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
         default: nil
+        }
+    }
+}
+
+/// The sheets HomeView shows for Today's store, one at a time; setting another swaps it in place.
+enum TodaySheet {
+    case card(PromiseSheet.Mode)
+    /// On its day: calling it off counts as broken, so it asks first.
+    case cantMakeIt(PromiseItem)
+    /// Right after a call-off: Pick a new day, Remind me or Skip.
+    case stillWant(PromiseItem)
+    /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
+    case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
+
+    /// How tall: the card and the day picker need the whole height; a question needs half.
+    var detents: Set<PresentationDetent> {
+        switch self {
+        case .card, .newDay: [.large]
+        case .cantMakeIt, .stillWant: [.medium]
+        }
+    }
+
+    /// The promise a question after an answer is about; nil for the card.
+    var promiseId: String? {
+        switch self {
+        case .card: nil
+        case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
+        }
+    }
+
+    /// Tells one sheet from another, so a new one starts afresh.
+    var id: String {
+        switch self {
+        case .card(let mode): "card-\(mode.id)"
+        case .cantMakeIt(let promise): "cant-\(promise.id)"
+        case .stillWant(let promise): "still-\(promise.id)"
+        case .newDay(let promise, _): "new-day-\(promise.id)"
         }
     }
 }

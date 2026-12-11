@@ -190,6 +190,55 @@ import Testing
         #expect(store.starTotal == 0)
     }
 
+    // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
+    // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
+    @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {
+        let calledOff = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubbleJSON),"changeId":"change-2"}"#)
+        let (store, transport) = await store(then: [calledOff, Self.today([]), calledOff, Self.today()])
+        let promise = try basketball(store)
+        #expect(await store.callOff(promise, onItsDay: true))
+        #expect(store.pill?.kind == .note("Called off", detail: "Basketball with Sam"))
+        // Saved, so "Still want to?" opens (also when it's saved on a later Try again).
+        #expect(store.sheet?.id == "still-p1")
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-2"))
+        await store.callOff(promise, onItsDay: false)
+        #expect(sent(transport, to: "/v1/bubbles/p1/call-off").map { $0["countsAsBroken"] as? Bool } == [true, nil])
+    }
+
+    // Spec "The API": "Sam cancelled" names Sam; Pick a new day sends the app's id for the new promise and the day.
+    // Break: the wrong friend's part answered, or a new promise sent without the app's id (a retry would make two).
+    @Test func samCancelledThenANewDay() async throws {
+        let (store, transport) = await store(then: [
+            .json(.ok, Self.bubbleJSON), Self.today([]), .json(.created, Self.bubbleJSON), Self.today([]),
+        ])
+        let promise = try basketball(store)
+        let sam = try #require(promise.friends.first)
+        #expect(await store.friendCancelled(promise, friend: sam))
+        #expect(store.sheet?.id == "new-day-p1")
+        await store.newDay(promise, day: "2026-12-11")
+        #expect(sent(transport, to: "/v1/bubbles/p1/friend-cancelled").first?["friendId"] as? String == "sam")
+        let newDay = try #require(sent(transport, to: "/v1/bubbles/p1/new-day").first)
+        #expect(newDay["day"] as? String == "2026-12-11")
+        #expect(UUID(uuidString: newDay["id"] as? String ?? "") != nil)
+        #expect(store.pill?.kind == .note("Promised for Fri, Dec 11", detail: "Basketball"))
+    }
+
+    // Spec F4 8 and 1: Delete before its day goes to Recently deleted; "Add Sam to it?" sends the promise's friends
+    // with the new ones after them, at most 5. Break: deleting another promise, dropping a friend already on it, or
+    // sending more than the server's 5.
+    @Test func deleteAndAddToIt() async throws {
+        let (store, transport) = await store(then: [
+            .json(.noContent, ""), Self.today([]), .json(.ok, #"{"bubble":\#(Self.bubbleJSON)}"#), Self.today([]),
+        ])
+        let promise = try basketball(store)
+        await store.delete(promise)
+        #expect(transport.requests.contains { $0.method == .delete && $0.path == "/v1/bubbles/p1" })
+        #expect(store.pill?.kind == .note("Deleted", detail: "In Settings → Recently deleted for 30 days"))
+        await store.add(["priya", "sam", "leo", "noah", "mom", "ben"], to: promise)
+        let sent = try #require(sent(transport, to: "/v1/bubbles/p1").first)
+        #expect(sent["friendIds"] as? [String] == ["sam", "priya", "leo", "noah", "mom"])
+    }
+
     // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.
     @Test func wentAnywayNamesTheFriend() async throws {
         let (store, transport) = await store(then: [Self.kept, Self.today([])])

@@ -34,7 +34,7 @@ struct TodayScreen: View {
                     // A promise opens its card; a nudge's sheet comes with F5 and F6.
                     onOpen: { id in
                         if let promise = board.days.first?.open.first(where: { $0.id == id })?.promise {
-                            store.card = .edit(promise)
+                            store.sheet = .card(.edit(promise))
                         }
                     },
                     pill: pill)
