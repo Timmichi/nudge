@@ -43,6 +43,9 @@ import Testing
         #expect(days.first?.items.first?.title == "Dinner with Noah")
         #expect(months.map(\.name) == ["January"])
         #expect(months.first?.days.first?.items.map(\.text) == ["Ski trip"])
+        // Each row carries its promise, so tapping it opens the card. Break: a row with nothing to open.
+        #expect(days.first?.items.first?.promise?.id == "a")
+        #expect(months.first?.days.first?.items.first?.promise?.day == "2026-12-12")
     }
 
     // Break: a failed read showing an empty Coming up would look like every promise was gone.

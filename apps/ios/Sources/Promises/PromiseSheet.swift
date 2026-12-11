@@ -369,10 +369,13 @@ struct PromiseSheet: View {
                     undo: TodayStore.Undo(bubbleId: promise.id, changeId: changeId))
             }
             await store.load()
+            // A made or moved promise shows in Coming up too.
+            if let afterSave = store.afterSave { Task { await afterSave() } }
         case .refused(Saving.unreadable):
-            // An answer that couldn't be read may well have saved: Today, read again, shows which.
+            // An answer that couldn't be read may well have saved: Today and Coming up, read again, show which.
             close()
             await store.load()
+            if let afterSave = store.afterSave { Task { await afterSave() } }
         case .refused(let reason):
             // This try saved nothing, but an earlier unanswered one still may have: keep what it sent.
             problem = Self.why(reason)

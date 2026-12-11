@@ -22,6 +22,8 @@ struct ComingUpView: View {
     let photos: ContactPhotos
     @Binding var tab: TabBar.Tab
     var onSettings: () -> Void = {}
+    /// Tapping a promise opens its card.
+    var onOpen: (PromiseItem) -> Void = { _ in }
     @State private var search = ""
     @State private var filter = Filter.all
     /// The later months opened, by "YYYY-MM".
@@ -155,7 +157,7 @@ struct ComingUpView: View {
                 title: item.title, detail: item.detail,
                 people: item.friends.map {
                     Bubble.Person(name: $0.name, shortName: $0.name, photo: photos.photo(for: $0.contactId))
-                })
+                }, action: item.promise.map { promise in { onOpen(promise) } })
         }
     }
 

@@ -20,6 +20,8 @@ struct ComingUpItem: Identifiable, Equatable {
     let label: String
     /// Everyone on it, in order; empty for a promise to yourself.
     let friends: [Friend]
+    /// Everything its card shows, to open it.
+    var promise: PromiseItem? = nil
 
     /// "Dinner with Noah", "Basketball with Sam & Priya", "Ski trip with Sam +2"; a promise to yourself is its words.
     var title: String {
@@ -125,6 +127,7 @@ struct ComingUpMonth: Identifiable, Equatable {
         ComingUpItem(
             id: promise.id, text: promise.text, details: promise.details,
             countsAs: CountsAs(rawValue: promise.countsAs.rawValue), label: promise.label,
-            friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) })
+            friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) },
+            promise: PromiseItem(promise))
     }
 }
