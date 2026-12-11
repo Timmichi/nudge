@@ -1,0 +1,98 @@
+import Foundation
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// What the promise card sends (specs/005-promises, "The API"): POST /bubbles and PATCH /bubbles/:id.
+struct PromiseCallsTests {
+    private let api = { (transport: StubTransport) in
+        APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
+            accessToken: {
+                realToken
+            })
+    }
+
+    private static let basketball = PromiseCalls.Fields(
+        text: "Basketball", details: "", countsAs: .meetUp, day: "2026-12-12", time: "18:00", place: "The park",
+        friendIds: ["sam"])
+
+    private func body(_ transport: StubTransport) throws -> [String: AnyHashable] {
+        let data = try #require(transport.bodies.first?.data(using: .utf8))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: AnyHashable])
+    }
+
+    // Spec "The API": the app's id (so a retry answers with the same promise), friendIds, and no null for a field left
+    // out; a place only for Help and Meet up (the database refuses one on a Text). Break: a new id per try, sending
+    // an empty details, or a place on a Text promise.
+    @Test func makingSendsTheAppsIdAndOnlyWhatsThere() async throws {
+        let transport = StubTransport(status: .created, json: "{}")
+        var text = Self.basketball
+        text.countsAs = .text
+        text.text = "  Basketball  "
+        _ = await PromiseCalls.make(api(transport), id: "11111111-1111-4111-8111-111111111111", text)
+        let sent = try body(transport)
+        #expect(transport.requests.first?.path == "/v1/bubbles")
+        #expect(sent["id"] as? String == "11111111-1111-4111-8111-111111111111")
+        #expect(sent["text"] as? String == "Basketball")
+        #expect(sent["friendIds"] as? [String] == ["sam"])
+        #expect(sent["time"] as? String == "18:00")
+        #expect(sent["details"] == nil)
+        #expect(sent["place"] == nil)
+    }
+
+    // Spec "Moving": a new day goes with an action id (the server's change, which Undo takes back); a change sends only
+    // what changed, and clearing the time is `remove: ["time"]`, never null (#126). Break: resending every field
+    // (which on its day would trip `locked_on_its_day` for the unchanged day), or a move without its action id.
+    @Test func changingSendsOnlyWhatChanged() async throws {
+        let transport = StubTransport(json: #"{"bubble":\#(Self.bubble),"changeId":"change-1"}"#)
+        var moved = Self.basketball
+        moved.day = "2026-12-13"
+        moved.time = nil
+        let answer = await PromiseCalls.change(
+            api(transport), id: "p1", actionId: "22222222-2222-4222-8222-222222222222", from: Self.basketball, to: moved
+        )
+        let sent = try body(transport)
+        #expect(transport.requests.first?.method == .patch)
+        #expect(Set(sent.keys) == ["day", "actionId", "remove"])
+        #expect(sent["remove"] as? [String] == ["time"])
+        guard case .saved(let changeId) = answer else {
+            Issue.record("expected it saved, got \(answer)")
+            return
+        }
+        #expect(changeId == "change-1")
+    }
+
+    // Spec "Editing": on its day what can change is sent without the day, so it isn't refused as locked. Break: an
+    // edit of the words sending the day or an action id.
+    @Test func changingTheWordsSendsNoDay() async throws {
+        let transport = StubTransport(json: #"{"bubble":\#(Self.bubble)}"#)
+        var renamed = Self.basketball
+        renamed.text = "Basketball at the park"
+        renamed.countsAs = .play
+        _ = await PromiseCalls.change(api(transport), id: "p1", actionId: "x", from: Self.basketball, to: renamed)
+        // Play has no place, so the park goes too.
+        #expect(Set(try body(transport).keys) == ["text", "countsAs", "remove"])
+        #expect(try body(transport)["remove"] as? [String] == ["place"])
+    }
+
+    // A refusal is the server's answer, not something to retry. Break: retrying a 409 forever.
+    @Test func aConflictIsAnAnswer() async {
+        let transport = StubTransport(status: .conflict, json: #"{"error":"locked_on_its_day"}"#)
+        var moved = Self.basketball
+        moved.day = "2026-12-13"
+        let answer = await PromiseCalls.change(
+            api(transport), id: "p1", actionId: "x", from: Self.basketball, to: moved)
+        guard case .refused(let reason) = answer else {
+            Issue.record("expected a refusal, got \(answer)")
+            return
+        }
+        #expect(reason == "locked_on_its_day")
+    }
+
+    private static let bubble =
+        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up","#
+        + #""stars":80,"day":"2026-12-13","time":null,"state":"open","label":"Promise","line":null,"place":null,"#
+        + #""firstDay":"2026-12-12","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"friends":[]}"#
+}
