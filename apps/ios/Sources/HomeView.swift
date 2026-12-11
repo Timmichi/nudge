@@ -19,6 +19,7 @@ struct HomeView: View {
     @State private var tab = TabBar.Tab.today
     @State private var friends: FriendsStore
     @State private var today: TodayStore
+    @State private var comingUp: ComingUpStore
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
@@ -39,6 +40,7 @@ struct HomeView: View {
         self.signOut = signOut
         _friends = State(initialValue: FriendsStore(api: api))
         _today = State(initialValue: TodayStore(api: api))
+        _comingUp = State(initialValue: ComingUpStore(api: api))
     }
 
     var body: some View {
@@ -50,7 +52,10 @@ struct HomeView: View {
             case .ready:
                 NavigationStack {
                     Group {
-                        if tab == .friends {
+                        if tab == .comingUp {
+                            ComingUpView(
+                                store: comingUp, photos: photos, tab: shownTab, onSettings: { settingsShown = true })
+                        } else if tab == .friends {
                             FriendsView(
                                 store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
                                 onAdd: addFriend)
@@ -66,6 +71,13 @@ struct HomeView: View {
                     }
                     // Back from Settings (samples may have been added there): load Today again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
+                    // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
+                    // tabs open on what's there (specs/005-promises, decision 5).
+                    .task(id: refresh) {
+                        async let friendsRead: Void = friends.load()
+                        async let comingUpRead: Void = comingUp.load()
+                        _ = await (friendsRead, comingUpRead)
+                    }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples)
                     }
@@ -152,12 +164,12 @@ struct HomeView: View {
         addFriendShown = true
     }
 
-    /// Today and Friends are built; Coming up and Notes come with their features, so their tabs don't move yet.
+    /// Today, Coming up and Friends are built; Notes comes with its feature, so its tab doesn't move yet.
     private var shownTab: Binding<TabBar.Tab> {
         Binding {
             tab
         } set: {
-            if $0 == .today || $0 == .friends { tab = $0 }
+            if $0 != .notes { tab = $0 }
         }
     }
 

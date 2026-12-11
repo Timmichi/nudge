@@ -1,0 +1,149 @@
+import Combine
+import NudgeUI
+import SwiftUI
+
+/// The Coming up tab (spec F4, "What you can do" 9; frame `ComingUp/promises`, laid out as the spec says): All ·
+/// Promises · Reminders, the next 14 days with something on them, then one line per later month that opens to its
+/// days. Search covers friends' names, what and details, everything ahead included. Reminders come with F11.
+struct ComingUpView: View {
+    enum Filter: CaseIterable {
+        case all, promises, reminders
+
+        var title: String {
+            switch self {
+            case .all: "All"
+            case .promises: "Promises"
+            case .reminders: "Reminders"
+            }
+        }
+    }
+
+    let store: ComingUpStore
+    let photos: ContactPhotos
+    @Binding var tab: TabBar.Tab
+    var onSettings: () -> Void = {}
+    @State private var search = ""
+    @State private var filter = Filter.all
+    /// The later months opened, by "YYYY-MM".
+    @State private var openMonths: Set<String> = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                    SearchField("Search coming up", text: $search)
+                    HStack(spacing: NudgeSpace.s) {
+                        ForEach(Filter.allCases, id: \.self) { option in
+                            FilterChip(option.title, selected: filter == option) { filter = option }
+                        }
+                    }
+                    content
+                }
+                .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s).padding(.bottom, NudgeSpace.xxl)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            .refreshable { await store.load() }
+            VStack(spacing: NudgeSpace.s) {
+                ActionBar()
+                TabBar(selection: $tab)
+            }
+            .padding(.horizontal, NudgeSpace.m)
+        }
+        .background(NudgeColor.sky.ignoresSafeArea())
+        .ignoresSafeArea(.keyboard)
+        // Read again on opening the tab and when the day changes: tomorrow's promises move to Today.
+        .task { await store.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
+            _ in Task { await store.load() }
+        }
+        // Read from Contacts whenever what's ahead changes, so a new photo there shows up here.
+        .task(id: store.contactIds) { await photos.load(store.contactIds) }
+    }
+
+    private var header: some View {
+        HStack(alignment: .bottom) {
+            Text("Coming up").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: NudgeSpace.s)
+            Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
+        }
+        .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)
+    }
+
+    @ViewBuilder private var content: some View {
+        switch store.state {
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
+        case .failed:
+            VStack(spacing: NudgeSpace.m) {
+                Text("Couldn't load what's coming up.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                NudgeButton("Try again", kind: .outlined) { Task { await store.load() } }.fixedSize()
+            }
+            .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl)
+        case .loaded where filter == .reminders:
+            quiet("Reminders are coming soon.")
+        case .loaded(let days, let months):
+            let typed = search.trimmingCharacters(in: .whitespaces)
+            if !typed.isEmpty {
+                found(typed, in: days + months.flatMap(\.days))
+            } else if days.isEmpty && months.isEmpty {
+                quiet("Nothing coming up yet. Promises you make show here, by day.")
+            } else {
+                list(days, months)
+            }
+        }
+    }
+
+    @ViewBuilder private func list(_ days: [ComingUpDay], _ months: [ComingUpMonth]) -> some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            if !days.isEmpty {
+                ListHeader("Next 2 weeks")
+                ForEach(days) { dayRows($0) }
+            }
+            if !months.isEmpty {
+                ListHeader("Later")
+                ForEach(months) { month in
+                    let open = openMonths.contains(month.month)
+                    MonthRow(name: month.name, count: month.count, isOpen: open) {
+                        withAnimation(NudgeMotion.settle) {
+                            if open { openMonths.remove(month.month) } else { openMonths.insert(month.month) }
+                        }
+                    }
+                    if open { ForEach(month.days) { dayRows($0) } }
+                }
+            }
+        }
+    }
+
+    /// Search: the days with a match, each with only its matches.
+    @ViewBuilder private func found(_ typed: String, in days: [ComingUpDay]) -> some View {
+        let matching = days.compactMap { day in
+            let items = day.items.filter { $0.matches(typed) }
+            return items.isEmpty ? nil : ComingUpDay(date: day.date, items: items)
+        }
+        if matching.isEmpty {
+            quiet("Nothing ahead matches “\(typed)”.")
+        } else {
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                ForEach(matching) { dayRows($0) }
+            }
+        }
+    }
+
+    /// "Thu, Dec 3", then its promises.
+    @ViewBuilder private func dayRows(_ day: ComingUpDay) -> some View {
+        Text(TodayView.headerDate(day.date)).font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
+            .padding(.top, NudgeSpace.xs).accessibilityAddTraits(.isHeader)
+        ForEach(day.items) { item in
+            PromiseRow(
+                title: item.title, detail: item.detail,
+                people: item.friends.map { Bubble.Person(name: $0.name, photo: photos.photo(for: $0.contactId)) })
+        }
+    }
+
+    private func quiet(_ words: String) -> some View {
+        Text(words).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.top, NudgeSpace.xxl).padding(.horizontal, NudgeSpace.l)
+    }
+}
