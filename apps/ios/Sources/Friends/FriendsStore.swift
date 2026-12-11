@@ -181,7 +181,7 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
-    /// Deletes a friend and your whole history with them, for good (DELETE /v1/friends/:id).
+    /// Moves a friend and your whole history with them to Recently deleted for 30 days (DELETE /v1/friends/:id).
     func delete(_ id: String) async -> Bool {
         await answered("DELETE /v1/friends/:id") {
             if case .noContent = try await api.deleteFriend(path: .init(id: id)) { return true }

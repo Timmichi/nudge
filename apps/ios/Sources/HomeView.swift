@@ -20,6 +20,7 @@ struct HomeView: View {
     @State private var friends: FriendsStore
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
+    @State private var recentlyDeleted: RecentlyDeletedStore
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
@@ -41,6 +42,7 @@ struct HomeView: View {
         _friends = State(initialValue: FriendsStore(api: api))
         _today = State(initialValue: TodayStore(api: api))
         _comingUp = State(initialValue: ComingUpStore(api: api))
+        _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
     }
 
     var body: some View {
@@ -79,7 +81,9 @@ struct HomeView: View {
                         _ = await (friendsRead, comingUpRead)
                     }
                     .navigationDestination(isPresented: $settingsShown) {
-                        SettingsView(signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples)
+                        SettingsView(
+                            signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples,
+                            recentlyDeleted: recentlyDeleted)
                     }
                 }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {

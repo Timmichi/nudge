@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, then Sign out and Delete
-/// account, and the app version. The other rows in the frame come with their features (spec F1).
+/// Settings (frame `Settings/default`, option B: rounded groups): who you are, Appearance, Recently deleted, then Sign
+/// out and Delete account, and the app version. The other rows in the frame come with their features (spec F1).
 struct SettingsView: View {
     let signOut: () async -> Void
     /// Confirms with Apple, then deletes the account; `nil` when you closed Apple's sheet, so nothing happened.
@@ -10,6 +10,9 @@ struct SettingsView: View {
     var showDeleteSheet = false
     /// Staging and Debug builds only: fills Today with sample bubbles and says how it went.
     var addSamples: (@MainActor () async -> String)?
+    /// Recently deleted's friends and promises; nil in the -settings preview, which has no server.
+    var recentlyDeleted: RecentlyDeletedStore?
+    @State private var recentlyDeletedShown = false
     @State private var samplesResult: String?
     /// One fill at a time: further taps wait for the answer.
     @State private var filling = false
@@ -35,6 +38,13 @@ struct SettingsView: View {
                     SettingsChoiceRow(
                         "Appearance", subtitle: "Dark is Obsidian. Changes right away.",
                         options: Appearance.allCases.map { ($0, $0.label) }, selection: $appearance)
+                }
+                if recentlyDeleted != nil {
+                    SettingsGroup {
+                        SettingsRow("Recently deleted", subtitle: "Friends and promises, for 30 days") {
+                            recentlyDeletedShown = true
+                        }
+                    }
                 }
                 #if NUDGE_TEST_ERROR_BUTTON
                     if let addSamples {
@@ -73,6 +83,9 @@ struct SettingsView: View {
         .settingsBackground()
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { deleteSheetShown = showDeleteSheet }
+        .navigationDestination(isPresented: $recentlyDeletedShown) {
+            if let recentlyDeleted { RecentlyDeletedView(store: recentlyDeleted) }
+        }
         .nudgeSheet(isPresented: $deleteSheetShown) {
             DeleteAccountSheet(delete: deleteAccount, signOut: signOut) { deleteSheetShown = false }
         }
