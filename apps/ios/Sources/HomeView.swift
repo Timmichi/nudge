@@ -61,15 +61,6 @@ struct HomeView: View {
                                 store: comingUp, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
                                 onOpen: { today.sheet = .card(.edit($0)) }
                             )
-                            // A card opened here says what happened (Deleted, Moved to Sat · Undo, Couldn't save) here.
-                            .overlay(alignment: .top) {
-                                if let pill = today.pill {
-                                    TodayPill(pill: pill, store: today).id(pill.id)
-                                        .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
-                                        .transition(.move(edge: .top).combined(with: .opacity))
-                                }
-                            }
-                            .animation(NudgeMotion.settle, value: today.pill?.id)
                         } else if tab == .friends {
                             FriendsView(
                                 store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
@@ -92,6 +83,16 @@ struct HomeView: View {
                                 })
                         }
                     }
+                    // Today draws its own pill under the strip. A card opened on Coming up or Friends says what
+                    // happened (Deleted, Moved to Sat · Undo, Couldn't save · Try again) on that tab too.
+                    .overlay(alignment: .top) {
+                        if tab != .today, let pill = today.pill {
+                            TodayPill(pill: pill, store: today).id(pill.id)
+                                .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                    }
+                    .animation(NudgeMotion.settle, value: today.pill?.id)
                     // Back from Settings (samples may have been added there): load Today again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
