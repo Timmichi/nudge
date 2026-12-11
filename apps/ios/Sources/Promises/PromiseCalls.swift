@@ -27,7 +27,7 @@ enum PromiseCalls {
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
-        } catch { return .failed }
+        } catch { return Saving.thrown(error) }
     }
 
     /// POST /bubbles/:id/undo with the change's id.
@@ -41,6 +41,6 @@ enum PromiseCalls {
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
-        } catch { return .failed }
+        } catch { return Saving.thrown(error) }
     }
 }

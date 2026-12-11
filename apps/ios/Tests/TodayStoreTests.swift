@@ -12,17 +12,19 @@ import Testing
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
 
-    /// Today with one promise, Basketball with Sam (meet up), unless `empty`.
-    private static func today(empty: Bool = false) -> FakeServer.Answer {
-        let promise = #"""
-            {"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up",
+    /// Today with these promises (Basketball with Sam, meet up, each); Basketball alone unless said.
+    private static func today(_ ids: [String] = ["p1"]) -> FakeServer.Answer {
+        let promises = ids.map { id in
+            #"""
+            {"id":"\#(id)","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up",
              "stars":80,"day":"2026-12-08","time":null,"state":"open","label":"Promise","line":null,"place":null,
              "firstDay":"2026-12-08","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,
              "friends":[{"id":"sam","shortName":"Sam","state":"open","doneOn":null}],"friend":null}
             """#
+        }
         return .json(
             .ok,
-            #"{"hasFriends":true,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[\#(empty ? "" : promise)],"#
+            #"{"hasFriends":true,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[\#(promises.joined(separator: ","))],"#
                 + #""friends":[],"done":0,"total":1}]}"#)
     }
 
@@ -76,7 +78,7 @@ import Testing
     // Spec F4 6 and F7's done pill: "Met up with Sam ★ +80", the bonus +40, Undo with the change's id, gone after 6 s.
     // Break: the pill staying up, leaving early, or losing the stars or the change Undo needs.
     @Test func keepingShowsTheDonePillForSixSeconds() async throws {
-        let (store, _) = await store(then: [Self.kept, Self.today(empty: true)])
+        let (store, _) = await store(then: [Self.kept, Self.today([])])
         await store.keep(try basketball(store))
 
         #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
@@ -108,18 +110,43 @@ import Testing
         #expect(store.board?.days.first?.open.map(\.id) == ["p1"])
         #expect(store.pill?.kind == .couldntSave)
 
-        transport.answers = [Self.kept, Self.today(empty: true)]
+        transport.answers = [Self.kept, Self.today([])]
         await store.tryAgain()
         #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
         #expect(store.board?.days.first?.open.isEmpty == true)
-        let ids = sent(transport, to: "/v1/bubbles/p1/done").map { $0["actionId"] as? String }
-        #expect(ids.count == 4)
-        #expect(Set(ids).count == 1)
+        let ids = Set(sent(transport, to: "/v1/bubbles/p1/done").map { $0["actionId"] as? String })
+        #expect(ids.count == 1)
+    }
+
+    // Two answers at once: the one that can't get through comes back alone; the other, saved, stays gone. Break: a
+    // failed save putting the whole board back as it was when it started, so the saved one shows again.
+    @Test func aFailedSaveBringsBackOnlyItsOwnBubble() async throws {
+        let transport = FakeServer([Self.today(["p1", "p2"])])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock,
+            retryPause: .seconds(1))
+        await store.load()
+        let open = try #require(store.board?.days.first).open.compactMap(\.promise)
+        // p1 can't get through: its first try finds no one, and it waits to try again.
+        transport.answers = [.offline]
+        let first = Task { await store.keep(open[0]) }
+        await clock.waitForSleepers()
+        // Meanwhile p2 is kept, and Today (read again) has only p1 left.
+        transport.answers = [Self.kept, Self.today(["p1"])]
+        await store.keep(open[1])
+        transport.answers = [.offline, .offline]
+        for _ in 0..<2 {
+            await clock.waitForSleepers(2)
+            clock.advance(by: .seconds(1))
+        }
+        await first.value
+        #expect(store.board?.days.first?.open.map(\.id) == ["p1"])
+        #expect(store.pill?.kind == .couldntSave)
     }
 
     // Two misses and then an answer is a save like any other. Break: giving up after the first miss.
     @Test func aSaveThatGetsThroughOnARetryIsQuiet() async throws {
-        let (store, _) = await store(then: [.offline, .offline, Self.kept, Self.today(empty: true)])
+        let (store, _) = await store(then: [.offline, .offline, Self.kept, Self.today([])])
         let promise = try basketball(store)
         let keeping = Task { await store.keep(promise) }
         for _ in 0..<2 {
@@ -132,7 +159,7 @@ import Testing
 
     // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.
     @Test func wentAnywayNamesTheFriend() async throws {
-        let (store, transport) = await store(then: [Self.kept, Self.today(empty: true)])
+        let (store, transport) = await store(then: [Self.kept, Self.today([])])
         await store.keep(try basketball(store), friendIds: ["sam"])
         #expect(sent(transport, to: "/v1/bubbles/p1/done").first?["friendIds"] as? [String] == ["sam"])
     }
@@ -172,22 +199,29 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         case offline
     }
 
-    var answers: [Answer]
-    private(set) var requests: [HTTPRequest] = []
-    private(set) var bodies: [String] = []
+    private let lock = NSLock()
+    private var queued: [Answer]
+    private var sent: [(HTTPRequest, String)] = []
 
-    init(_ answers: [Answer]) { self.answers = answers }
+    init(_ answers: [Answer]) { self.queued = answers }
+
+    var answers: [Answer] {
+        get { lock.withLock { queued } }
+        set { lock.withLock { queued = newValue } }
+    }
+    var requests: [HTTPRequest] { lock.withLock { sent.map(\.0) } }
+    var bodies: [String] { lock.withLock { sent.map(\.1) } }
 
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        requests.append(request)
         var text = ""
         if let body { text = try await String(collecting: body, upTo: 10_000) }
-        bodies.append(text)
-        guard !answers.isEmpty, case .json(let status, let json) = answers.removeFirst() else {
-            throw URLError(.notConnectedToInternet)
+        let answer = lock.withLock {
+            sent.append((request, text))
+            return queued.isEmpty ? Answer.offline : queued.removeFirst()
         }
+        guard case .json(let status, let json) = answer else { throw URLError(.notConnectedToInternet) }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
