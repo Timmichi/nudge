@@ -6,22 +6,59 @@ import Testing
 
 @testable import Nudge
 
-/// Today's store (specs/005-promises): the pill under the day strip and its 6 s.
+/// Answering on Today (specs/005-promises, steps 9 and 13): what's sent, the pill and its 6 s, and a save that can't
+/// get through being tried twice more, then undone on screen with "Couldn't save · Try again".
 @MainActor struct TodayStoreTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
 
-    private func store() -> TodayStore {
-        TodayStore(
-            api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer([]),
-                accessToken: { realToken }),
-            clock: clock)
+    /// Today with one promise, Basketball with Sam (meet up), unless `empty`.
+    private static func today(empty: Bool = false) -> FakeServer.Answer {
+        let promise = #"""
+            {"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up",
+             "stars":80,"day":"2026-12-08","time":null,"state":"open","label":"Promise","line":null,"place":null,
+             "firstDay":"2026-12-08","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,
+             "friends":[{"id":"sam","shortName":"Sam","state":"open","doneOn":null}],"friend":null}
+            """#
+        return .json(
+            .ok,
+            #"{"hasFriends":true,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[\#(empty ? "" : promise)],"#
+                + #""friends":[],"done":0,"total":1}]}"#)
+    }
+
+    private static let kept = FakeServer.Answer.json(
+        .ok,
+        #"{"bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up","#
+            + #""stars":80,"day":"2026-12-08","time":null,"state":"done","label":"Promise","line":null,"place":null,"#
+            + #""firstDay":"2026-12-08","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"friends":[]},"#
+            + #""stars":{"kind":80,"keptYourWord":40},"starTotal":120,"changeId":"change-1"}"#)
+
+    /// A store showing Today with Basketball on it, then answering with `answers`.
+    private func store(then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
+        let transport = FakeServer([Self.today()] + answers)
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock,
+            retryPause: .seconds(1))
+        await store.load()
+        return (store, transport)
+    }
+
+    private func basketball(_ store: TodayStore) throws -> PromiseItem {
+        try #require(store.board?.days.first?.open.first?.promise)
+    }
+
+    /// The JSON of each request sent to `path`.
+    private func sent(_ transport: FakeServer, to path: String) -> [[String: AnyHashable]] {
+        zip(transport.requests, transport.bodies).compactMap { request, body in
+            guard request.path == path, let data = body.data(using: .utf8) else { return nil }
+            return try? JSONSerialization.jsonObject(with: data) as? [String: AnyHashable]
+        }
     }
 
     // Spec F4 6: a pill under the strip goes after 6 s (NudgeMotion.undoWindow), and a newer pill isn't cut short by
     // an older one's time. Break: a pill that stays, leaves early, or takes the next one with it.
     @Test func aPillGoesAfterSixSeconds() async {
-        let store = store()
+        let (store, _) = await store(then: [])
         store.show(.soon)
         await clock.waitForSleepers()
         clock.advance(by: .milliseconds(5900))
@@ -35,6 +72,83 @@ import Testing
         clock.advance(by: .seconds(6))
         #expect(await eventually { store.pill == nil })
     }
+
+    // Spec F4 6 and F7's done pill: "Met up with Sam ★ +80", the bonus +40, Undo with the change's id, gone after 6 s.
+    // Break: the pill staying up, leaving early, or losing the stars or the change Undo needs.
+    @Test func keepingShowsTheDonePillForSixSeconds() async throws {
+        let (store, _) = await store(then: [Self.kept, Self.today(empty: true)])
+        await store.keep(try basketball(store))
+
+        #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "p1", changeId: "change-1"))
+        #expect(store.board?.days.first?.open.isEmpty == true)
+        await clock.waitForSleepers()
+        clock.advance(by: .milliseconds(5900))
+        await settle()
+        #expect(store.pill != nil)
+        clock.advance(by: .milliseconds(100))
+        await settle()
+        #expect(store.pill == nil)
+    }
+
+    // Spec F3 "An action that can't be saved" and plan step 13: tried twice more quietly, then the bubble comes back
+    // and the pill says "Couldn't save · Try again"; Try again sends the same action id, so the server can't count it
+    // twice. Break: no retries, a board left without the bubble, or a new id on Try again.
+    @Test func aSaveThatCantGetThroughPutsTheBoardBack() async throws {
+        let (store, transport) = await store(then: [.offline, .json(.serviceUnavailable, "{}"), .offline])
+        let promise = try basketball(store)
+        let keeping = Task { await store.keep(promise) }
+        // The quiet retries wait a second each.
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        await keeping.value
+
+        #expect(store.board?.days.first?.open.map(\.id) == ["p1"])
+        #expect(store.pill?.kind == .couldntSave)
+
+        transport.answers = [Self.kept, Self.today(empty: true)]
+        await store.tryAgain()
+        #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
+        #expect(store.board?.days.first?.open.isEmpty == true)
+        let ids = sent(transport, to: "/v1/bubbles/p1/done").map { $0["actionId"] as? String }
+        #expect(ids.count == 4)
+        #expect(Set(ids).count == 1)
+    }
+
+    // Two misses and then an answer is a save like any other. Break: giving up after the first miss.
+    @Test func aSaveThatGetsThroughOnARetryIsQuiet() async throws {
+        let (store, _) = await store(then: [.offline, .offline, Self.kept, Self.today(empty: true)])
+        let promise = try basketball(store)
+        let keeping = Task { await store.keep(promise) }
+        for _ in 0..<2 {
+            await clock.waitForSleepers()
+            clock.advance(by: .seconds(1))
+        }
+        await keeping.value
+        #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
+    }
+
+    // Spec F4 5: "I went anyway" names Sam, so only his cancelled part is kept. Break: keeping every friend's part.
+    @Test func wentAnywayNamesTheFriend() async throws {
+        let (store, transport) = await store(then: [Self.kept, Self.today(empty: true)])
+        await store.keep(try basketball(store), friendIds: ["sam"])
+        #expect(sent(transport, to: "/v1/bubbles/p1/done").first?["friendIds"] as? [String] == ["sam"])
+    }
+
+    // Undo sends the change's id. Break: undoing by the bubble alone, which could take back a later change.
+    @Test func undoSendsTheChange() async throws {
+        let (store, transport) = await store(then: [.json(.ok, Self.bubbleJSON), Self.today()])
+        await store.undo(TodayStore.Undo(bubbleId: "p1", changeId: "change-1"))
+        #expect(sent(transport, to: "/v1/bubbles/p1/undo").first?["changeId"] as? String == "change-1")
+        #expect(store.board?.days.first?.open.map(\.id) == ["p1"])
+    }
+
+    private static let bubbleJSON =
+        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up","#
+        + #""stars":80,"day":"2026-12-08","time":null,"state":"open","label":"Promise","line":null,"place":null,"#
+        + #""firstDay":"2026-12-08","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#
 
     /// Gives what a clock tick woke 50 ms of real time to run, before checking that something didn't change.
     private func settle() async {
@@ -58,29 +172,22 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
         case offline
     }
 
-    private let lock = NSLock()
-    private var queued: [Answer]
-    private var sent: [(HTTPRequest, String)] = []
+    var answers: [Answer]
+    private(set) var requests: [HTTPRequest] = []
+    private(set) var bodies: [String] = []
 
-    init(_ answers: [Answer]) { self.queued = answers }
-
-    var answers: [Answer] {
-        get { lock.withLock { queued } }
-        set { lock.withLock { queued = newValue } }
-    }
-    var requests: [HTTPRequest] { lock.withLock { sent.map(\.0) } }
-    var bodies: [String] { lock.withLock { sent.map(\.1) } }
+    init(_ answers: [Answer]) { self.answers = answers }
 
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
+        requests.append(request)
         var text = ""
         if let body { text = try await String(collecting: body, upTo: 10_000) }
-        let answer = lock.withLock {
-            sent.append((request, text))
-            return queued.isEmpty ? Answer.offline : queued.removeFirst()
+        bodies.append(text)
+        guard !answers.isEmpty, case .json(let status, let json) = answers.removeFirst() else {
+            throw URLError(.notConnectedToInternet)
         }
-        guard case .json(let status, let json) = answer else { throw URLError(.notConnectedToInternet) }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))

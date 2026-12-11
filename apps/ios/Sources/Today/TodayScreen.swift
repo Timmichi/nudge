@@ -67,16 +67,34 @@ struct TodayScreen: View {
         }
     }
 
-    /// The pill under the strip. Each pill gets its own id, so a new one starts afresh.
+    /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
+    /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
     private var pill: (id: String, view: AnyView)? {
         guard let pill = store.pill else { return nil }
+        let undo = pill.undo.map { change -> () -> Void in { Task { await store.undo(change) } } }
         return (
             pill.id,
             AnyView(
                 Group {
                     switch pill.kind {
-                    case .note(let title, let detail): Toast(title, detail: detail)
-                    case .soon: Toast("Reminders are coming soon")
+                    case .done(let kind, let words, let stars, let bonus):
+                        DoneToast(
+                            kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
+                            // Until F7's limits, no stars means a promise to yourself with the same words was paid
+                            // today.
+                            noStarsBecause: stars == 0 && kind == nil ? "Stars already earned for this today" : nil,
+                            keptYourWord: bonus > 0 ? bonus : nil, undo: undo ?? {})
+                    case .note(let title, let detail):
+                        Toast(title, detail: detail, undo: undo)
+                    case .soon:
+                        Toast("Reminders are coming soon")
+                    case .couldntSave:
+                        Button {
+                            Task { await store.tryAgain() }
+                        } label: {
+                            Toast("Couldn't save · Try again", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             )
