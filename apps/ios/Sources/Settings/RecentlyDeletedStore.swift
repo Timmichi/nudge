@@ -128,6 +128,8 @@ struct DeletedThing: Identifiable, Equatable {
                 if case .loaded(let promises, let friends) = state {
                     state = .loaded(
                         promises: promises.filter { $0.id != thing.id }, friends: friends.filter { $0.id != thing.id })
+                    // A read already on its way may still hold it: only reads started from now on may show.
+                    readShown = readsStarted
                 }
                 await load()
                 return true
