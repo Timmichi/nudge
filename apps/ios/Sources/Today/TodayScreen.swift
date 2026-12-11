@@ -31,6 +31,12 @@ struct TodayScreen: View {
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, tab: $tab, onSettings: onSettings,
+                    // A promise opens its card; a nudge's sheet comes with F5 and F6.
+                    onOpen: { id in
+                        if let promise = board.days.first?.open.first(where: { $0.id == id })?.promise {
+                            store.card = .edit(promise)
+                        }
+                    },
                     pill: pill)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting

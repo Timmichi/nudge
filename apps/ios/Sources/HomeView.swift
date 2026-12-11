@@ -60,7 +60,14 @@ struct HomeView: View {
                         } else if tab == .friends {
                             FriendsView(
                                 store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
-                                onAdd: addFriend)
+                                onAdd: addFriend,
+                                onPromise: { friend in
+                                    today.card = .new([
+                                        .init(
+                                            id: friend.id, shortName: friend.name, contactId: friend.contactId,
+                                            state: "open")
+                                    ])
+                                })
                         } else {
                             TodayScreen(
                                 store: today, photos: photos, refresh: refresh, tab: shownTab,
@@ -84,6 +91,17 @@ struct HomeView: View {
                         SettingsView(
                             signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples,
                             recentlyDeleted: recentlyDeleted)
+                    }
+                }
+                .nudgeSheet(
+                    isPresented: Binding {
+                        today.card != nil
+                    } set: {
+                        if !$0 { today.card = nil }
+                    }, detents: [.large]
+                ) {
+                    if let card = today.card {
+                        PromiseSheet(card, store: today, photos: photos) { today.card = nil }.id(card.id)
                     }
                 }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {

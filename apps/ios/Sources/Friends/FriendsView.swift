@@ -15,6 +15,8 @@ struct FriendsView: View {
     var onSettings: () -> Void = {}
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
+    /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
+    var onPromise: (FriendItem) -> Void = { _ in }
     @State private var search = ""
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
@@ -250,6 +252,7 @@ struct FriendsView: View {
                 sheet = .edit(friend)
             }
             .contextMenu {
+                Button("Make a promise", systemImage: "calendar.badge.plus") { onPromise(friend) }
                 Button("We caught up", systemImage: "checkmark") { sheet = .caughtUp(friend) }
                 Button("Change rhythm", systemImage: "arrow.triangle.2.circlepath") { sheet = .rhythm(friend) }
                 Button("Edit", systemImage: "pencil") { sheet = .edit(friend) }

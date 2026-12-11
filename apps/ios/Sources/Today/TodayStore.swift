@@ -40,6 +40,8 @@ import Observation
     private(set) var starTotal: Int?
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
+    /// The promise card that's open, from Today or a friend's menu; HomeView shows it over either tab.
+    var card: PromiseSheet.Mode?
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
