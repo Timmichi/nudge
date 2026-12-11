@@ -30,10 +30,14 @@ import Observation
     struct Undo: Equatable {
         let bubbleId: String
         let changeId: String
+        /// The stars it earned, which Undo takes back (0 for a change that earned none).
+        var stars = 0
     }
 
     private(set) var result: TodayBoard.Result?
     private(set) var pill: Pill?
+    /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
+    private(set) var starTotal: Int?
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
@@ -105,7 +109,12 @@ import Observation
         let actionId = UUID().uuidString
         let named = promise.friends.filter { friendIds?.contains($0.id) ?? ($0.state == "open") }.map(\.shortName)
         let names = named.isEmpty ? promise.friends.map(\.shortName) : named
-        await save("Keep", hiding: promise.id) { [api] in
+        // The header's stars move at once by what the bubble shows; the answer then says the real total.
+        let before = starTotal
+        if let total = starTotal, let stars = board?.days.first?.open.first(where: { $0.id == promise.id })?.stars {
+            starTotal = total + stars
+        }
+        let saved = await save("Keep", hiding: promise.id) { [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
             guard let self else { return }
@@ -114,17 +123,25 @@ import Observation
                 ? .done(nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord)
                 : .done(
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
-            self.show(done, undo: Undo(bubbleId: promise.id, changeId: kept.changeId))
+            self.starTotal = kept.starTotal
+            self.show(
+                done,
+                undo: Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord))
         }
+        if !saved { starTotal = before }
     }
 
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
-        await save("Undo", hiding: nil, bubble: change.bubbleId) { [api] in
+        // The stars it earned go back at once, and come back if the undo can't be saved.
+        let before = starTotal
+        starTotal = starTotal.map { max(0, $0 - change.stars) }
+        let undone = await save("Undo", hiding: nil, bubble: change.bubbleId) { [api] in
             await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
         } then: { _ in
         }
+        if !undone { starTotal = before }
     }
 
     /// "Couldn't save · Try again": every save that didn't get through, sent again.

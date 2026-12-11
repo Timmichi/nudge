@@ -8,6 +8,8 @@ enum PromiseCalls {
     struct Kept: Sendable {
         let stars: Int
         let keptYourWord: Int
+        /// All your stars now.
+        let starTotal: Int
         let changeId: String
     }
 
@@ -20,7 +22,9 @@ enum PromiseCalls {
             case .ok(let ok):
                 let body = try ok.body.json
                 return .saved(
-                    Kept(stars: body.stars.kind, keptYourWord: body.stars.keptYourWord, changeId: body.changeId))
+                    Kept(
+                        stars: body.stars.kind, keptYourWord: body.stars.keptYourWord, starTotal: body.starTotal,
+                        changeId: body.changeId))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")

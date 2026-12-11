@@ -29,7 +29,9 @@ struct TodayScreen: View {
             case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
             case .loaded(let board):
-                TodayView(board: board, photos: photos, tab: $tab, onSettings: onSettings, pill: pill)
+                TodayView(
+                    board: board, photos: photos, stars: store.starTotal ?? 0, tab: $tab, onSettings: onSettings,
+                    pill: pill)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
                 // or Friends.
@@ -110,9 +112,11 @@ struct TodayScreen: View {
 
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
-    /// the streak and stars read 0 until F7 counts them (question F: shown, not hidden).
+    /// the streak reads 0 until F7 counts it (question F: shown, not hidden); the stars are the total the last keep
+    /// answered with, 0 until one has (Today doesn't send it yet).
     init(
-        board: TodayBoard, photos: ContactPhotos, tab: Binding<TabBar.Tab>, onSettings: @escaping () -> Void,
+        board: TodayBoard, photos: ContactPhotos, stars: Int, tab: Binding<TabBar.Tab>,
+        onSettings: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, pill: (id: String, view: AnyView)?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
@@ -132,7 +136,7 @@ extension TodayView {
                     })
             },
             todayFaces: (today?.faces ?? []).map(face),
-            streak: 0, stars: 0, done: today?.done ?? 0, total: today?.total ?? 0,
+            streak: 0, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
