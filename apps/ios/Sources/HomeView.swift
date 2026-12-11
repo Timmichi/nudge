@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var settingsShown = false
     @State private var tab = TabBar.Tab.today
     @State private var friends: FriendsStore
+    @State private var today: TodayStore
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
@@ -37,6 +38,7 @@ struct HomeView: View {
         self.isTestUser = isTestUser
         self.signOut = signOut
         _friends = State(initialValue: FriendsStore(api: api))
+        _today = State(initialValue: TodayStore(api: api))
     }
 
     var body: some View {
@@ -54,7 +56,7 @@ struct HomeView: View {
                                 onAdd: addFriend)
                         } else {
                             TodayScreen(
-                                api: api, photos: photos, refresh: refresh, tab: shownTab,
+                                store: today, photos: photos, refresh: refresh, tab: shownTab,
                                 onSettings: { settingsShown = true },
                                 onAddFriend: {
                                     tab = .friends

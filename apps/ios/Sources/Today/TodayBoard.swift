@@ -18,6 +18,8 @@ struct TodayBoard: Equatable, Sendable {
         /// Who it's for, in the promise's order, shown in its chip; none for a promise to yourself, which has no chip.
         /// Only those still on it: not Sam once he cancelled.
         let friends: [Friend]
+        /// Everything its card shows, for a promise; nil for a nudge.
+        let promise: PromiseItem?
     }
 
     /// A friend on a bubble.
@@ -89,7 +91,17 @@ struct TodayBoard: Equatable, Sendable {
                                 title: bubble.text, line: bubble.line, stars: bubble.stars,
                                 friends: bubble.friends.filter { $0.state == .open }.map {
                                     Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId)
-                                })
+                                },
+                                promise: PromiseItem(
+                                    id: bubble.id, isPromise: bubble.kind == .promise, text: bubble.text,
+                                    details: bubble.details, countsAs: bubble.countsAs.rawValue, day: bubble.day,
+                                    time: bubble.time, place: bubble.place, keptYourWord: bubble.keptYourWord,
+                                    state: bubble.state.rawValue,
+                                    friends: bubble.friends.map {
+                                        PromiseItem.Friend(
+                                            id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
+                                            state: $0.state.rawValue)
+                                    }))
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)
