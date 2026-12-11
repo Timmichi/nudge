@@ -9,7 +9,7 @@ struct CaughtUpSheet: View {
     let photo: Image?
     let store: FriendsStore
     /// What was saved, before the sheet closes: the Friends list shows its done pill.
-    let saved: (FriendsStore.CaughtUp, CountsAs) -> Void
+    let saved: (FriendsStore.CaughtUp) -> Void
     let close: () -> Void
     /// Made once per sheet, so Save after a failed try sends the same id and never makes a second catch-up.
     @State private var id = UUID()
@@ -17,11 +17,12 @@ struct CaughtUpSheet: View {
     @State private var remember = ""
     /// The day it happened, "YYYY-MM-DD"; nil is today.
     @State private var day: String?
-    @State private var earlierShown = false
+    /// The week as tiles, worked out when "Earlier?" opens; nil until then.
+    @State private var week: [Day]?
     @State private var isSaving = false
     @State private var failed = false
 
-    /// The server keeps at most 2,000 characters of details.
+    /// The server keeps at most 2,000 UTF-16 units of details (a JavaScript string's length).
     private static let rememberLimit = 2000
 
     var body: some View {
@@ -51,20 +52,23 @@ struct CaughtUpSheet: View {
         }
         .interactiveDismissDisabled(isSaving)
         .onChange(of: remember) { _, typed in
-            if typed.count > Self.rememberLimit { remember = String(typed.prefix(Self.rememberLimit)) }
+            guard typed.utf16.count > Self.rememberLimit else { return }
+            var cut = typed
+            while cut.utf16.count > Self.rememberLimit { cut.removeLast() }
+            remember = cut
         }
     }
 
     /// Today, until "Earlier?" opens the week as tiles.
     @ViewBuilder private var when: some View {
-        if earlierShown {
+        if let week {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
                 Text("When").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 LazyVGrid(
                     columns: Array(repeating: GridItem(.flexible(), spacing: NudgeSpace.s), count: 3),
                     spacing: NudgeSpace.s
                 ) {
-                    ForEach(Self.days(), id: \.words) { option in
+                    ForEach(week, id: \.words) { option in
                         ChoicePill(option.words, selected: day == option.sent) { day = option.sent }
                     }
                 }
@@ -74,7 +78,7 @@ struct CaughtUpSheet: View {
                 HStack {
                     Text("Today")
                     Spacer(minLength: NudgeSpace.s)
-                    NudgeButton("Earlier?", kind: .quiet) { earlierShown = true }
+                    NudgeButton("Earlier?", kind: .quiet) { week = Self.days() }
                 }
             }
         }
@@ -86,7 +90,7 @@ struct CaughtUpSheet: View {
         failed = false
         Task {
             if let made = await store.caughtUp(friend.id, id: id, countsAs: kind, remember: remember, day: day) {
-                saved(made, kind)
+                saved(made)
                 close()
             } else {
                 failed = true
@@ -103,7 +107,7 @@ struct CaughtUpSheet: View {
 
     /// Today and the six days before ("Today", "Yesterday", "Mon 7" …), newest first. `earliest` ("YYYY-MM-DD", the
     /// day the friend was added) leaves out the days before it; the API doesn't send that day yet, so it's nil for now.
-    /// Gregorian, in the phone's time zone, like the server's dates.
+    /// Gregorian, in the phone's time zone, which HomeView sends as your account's each time Nudge comes to the front.
     static func days(from today: Date = .now, earliest: String? = nil) -> [Day] {
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = .current

@@ -27,7 +27,6 @@ struct FriendsView: View {
 
     struct DonePill: Equatable {
         let made: FriendsStore.CaughtUp
-        let kind: CountsAs
         let name: String
     }
 
@@ -94,7 +93,7 @@ struct FriendsView: View {
     /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
     @ViewBuilder private var donePill: some View {
         if let done {
-            DoneToast(.friend(done.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil) {
+            DoneToast(.friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil) {
                 undo(done)
             }
             .id(done.made.changeId)
@@ -127,9 +126,9 @@ struct FriendsView: View {
         case .caughtUp(let friend):
             CaughtUpSheet(
                 friend: friend, photo: photos.photo(for: friend.contactId), store: store,
-                saved: { made, kind in
+                saved: { made in
                     problem = nil
-                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, kind: kind, name: friend.name) }
+                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: friend.name) }
                 }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)

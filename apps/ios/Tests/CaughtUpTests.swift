@@ -28,7 +28,7 @@ import Testing
     @Test func sendsTheKindAndLeavesOutTodayAndEmptyDetails() async throws {
         let transport = StubTransport(status: .created, json: Self.answer(stars: 80))
         let made = await store(transport).caughtUp("f1", id: Self.id, countsAs: .meetUp, remember: "  ", day: nil)
-        #expect(made == .init(bubbleId: "b1", changeId: "c1", stars: 80))
+        #expect(made == .init(bubbleId: "b1", changeId: "c1", kind: .meetUp, stars: 80))
         #expect(transport.requests.first?.path == "/v1/friends/f1/caught-up")
         let body = try #require(transport.bodies.first?.data(using: .utf8))
         let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: AnyHashable])
@@ -46,12 +46,14 @@ import Testing
         #expect(sent["details"] as? String == "Moving to Denver in March")
     }
 
-    // Break: treating only 201 as saved. A retry after a lost answer gets 200 ("Same id again: 200, as it is"), and
-    // must show the done pill, not "Couldn't save".
-    @Test func aRetryThatFindsItAlreadyMadeCountsAsSaved() async {
+    // Break: treating only 201 as saved, or showing the kind picked on screen. A retry after a lost answer gets 200
+    // with the catch-up as first saved ("Same id again: 200, as it is"): the pill must say what was saved (Meet up),
+    // even if Call was picked before Save was tapped again.
+    @Test func aRetryThatFindsItAlreadyMadeShowsWhatWasSaved() async {
         let transport = StubTransport(status: .ok, json: Self.answer(stars: 80))
-        let made = await store(transport).caughtUp("f1", id: Self.id, countsAs: .meetUp, remember: "", day: nil)
+        let made = await store(transport).caughtUp("f1", id: Self.id, countsAs: .call, remember: "", day: nil)
         #expect(made?.changeId == "c1")
+        #expect(made?.kind == .meetUp)
     }
 
     // Break: an off-by-one offering a seventh day back (the server answers 400), or a day before the friend was added.

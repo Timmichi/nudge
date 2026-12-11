@@ -187,38 +187,53 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
-    /// What "We caught up" made: the done bubble and its change, for Undo, and the stars it earned.
+    /// What "We caught up" made: the done bubble and its change, for Undo, and what it counted as and earned, as the
+    /// server saved it.
     struct CaughtUp: Equatable {
         let bubbleId: String
         let changeId: String
+        let kind: CountsAs
         let stars: Int
     }
 
     /// "We caught up" with POST /v1/friends/:id/caught-up: a done bubble of `countsAs` on `day` ("YYYY-MM-DD"; nil is
     /// today), with what to remember in its details. `id` is the bubble's, made once per sheet, so a retry never makes
-    /// a second one. nil when it wasn't saved.
+    /// a second one. nil when it wasn't saved. Answers as soon as it's saved, so the done pill's 6 s of Undo fit in
+    /// the server's 10; the list is read again after.
     func caughtUp(_ friendId: String, id: UUID, countsAs: CountsAs, remember: String, day: String?) async -> CaughtUp? {
         guard let kind = Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload(rawValue: countsAs.rawValue) else {
+            Self.log.error("POST /v1/friends/:id/caught-up: no API value for a kind")
             return nil
         }
         let body = Operations.caughtUp.Input.Body.jsonPayload(
             id: id.uuidString.lowercased(), countsAs: kind, details: Self.sent(remember), day: day)
-        var made: CaughtUp?
-        _ = await answered("POST /v1/friends/:id/caught-up") {
-            // 201 made now; 200 made by an earlier try of this same sheet.
+        let made: CaughtUp
+        do {
+            // 201 made now; 200 made by an earlier try of this same sheet, which is what's shown.
             switch try await api.caughtUp(path: .init(id: friendId), body: .json(body)) {
             case .created(let created):
                 let answer = try created.body.json
-                made = CaughtUp(bubbleId: answer.bubble.id, changeId: answer.changeId, stars: answer.stars.kind)
+                made = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
             case .ok(let ok):
                 let answer = try ok.body.json
-                made = CaughtUp(bubbleId: answer.bubble.id, changeId: answer.changeId, stars: answer.stars.kind)
+                made = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
             default:
-                return false
+                Self.log.error("POST /v1/friends/:id/caught-up was refused")
+                return nil
             }
-            return true
+        } catch {
+            Self.log.error(
+                "POST /v1/friends/:id/caught-up failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
         }
+        Task { await load() }
         return made
+    }
+
+    private static func caughtUp(_ bubble: Components.Schemas.Bubble, changeId: String, stars: Int) -> CaughtUp {
+        CaughtUp(
+            bubbleId: bubble.id, changeId: changeId, kind: CountsAs(rawValue: bubble.countsAs.rawValue) ?? .text,
+            stars: stars)
     }
 
     /// Undo from the done pill (POST /v1/bubbles/:id/undo): takes the catch-up back. False when it's too late (over
