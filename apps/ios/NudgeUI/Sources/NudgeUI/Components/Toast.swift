@@ -138,6 +138,19 @@ public enum CountsAs: String, CaseIterable, Sendable {
         }
     }
 
+    /// The kind in words, as its chip and a promise's card say it: "Meet up".
+    public var title: String {
+        switch self {
+        case .text: "Text"
+        case .call: "Call"
+        case .thinkOfThem: "Think of them"
+        case .play: "Play"
+        case .give: "Give"
+        case .help: "Help"
+        case .meetUp: "Meet up"
+        }
+    }
+
     /// What the done pill says you did: "Met up with Sam".
     public func done(with name: String) -> String {
         switch self {

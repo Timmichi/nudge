@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 import OpenAPIRuntime
 import os
@@ -98,6 +99,8 @@ struct FriendGroup: Identifiable, Equatable {
             readShown = read
             state = .loaded(groups)
         } catch {
+            // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
+            guard !Task.isCancelled, read == readsStarted else { return }
             Self.log.error("GET /v1/friends failed: \(String(describing: type(of: error)), privacy: .public)")
             if case .loaded = state { return }
             state = .failed
@@ -114,18 +117,53 @@ struct FriendGroup: Identifiable, Equatable {
         var birthday: FriendItem.Birthday?
     }
 
-    /// Adds a friend with POST /v1/friends. "How close are you?" isn't sent; it only picked the rhythm. Answers whether
-    /// the server added them. Always someone new (startFresh) until the add sheet asks "Bring back your history with
-    /// Sam?" (F4 iOS): a friend in Recently deleted with the same name or contact stays there, restorable.
-    func add(_ friend: NewFriend) async -> Bool {
+    /// What adding a friend came to.
+    enum Added: Equatable {
+        case added
+        /// Someone with the same contact or whole name is in Recently deleted: the add sheet asks "Bring back your
+        /// history with Sam?" (specs/005-promises, "F2 follow-up").
+        case inRecentlyDeleted(id: String)
+        case failed
+    }
+
+    /// Adds a friend with POST /v1/friends. "How close are you?" isn't sent; it only picked the rhythm. `startFresh`
+    /// adds them as someone new even when they match a friend in Recently deleted, who then stays there.
+    func add(_ friend: NewFriend, startFresh: Bool = false) async -> Added {
         let body = Operations.addFriend.Input.Body.jsonPayload(
             firstName: friend.firstName, middleName: Self.sent(friend.middleName), lastName: Self.sent(friend.lastName),
             contactId: friend.contactId, rhythmDays: friend.rhythmDays,
-            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, startFresh: true)
-        return await answered("POST /v1/friends") {
-            if case .created = try await api.addFriend(body: .json(body)) { return true }
-            return false
+            birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) },
+            startFresh: startFresh ? true : nil)
+        var added = Added.failed
+        _ = await answered("POST /v1/friends") {
+            switch try await api.addFriend(body: .json(body)) {
+            case .created:
+                added = .added
+                return true
+            case .conflict(let conflict):
+                // Not a failure: the sheet asks about them. (True only keeps it out of the error log.)
+                added = .inRecentlyDeleted(id: try conflict.body.json.id)
+                return true
+            default:
+                return false
+            }
         }
+        return added
+    }
+
+    /// Brings a friend back from Recently deleted with everything of theirs (POST /v1/friends/:id/restore). A contact
+    /// picked while adding them again is linked when the restored friend has none, so their photo shows.
+    func restore(_ id: String, contactId: String? = nil) async -> Bool {
+        var unlinked = false
+        let restored = await answered("POST /v1/friends/:id/restore") {
+            guard case .ok(let ok) = try await api.restoreFriend(path: .init(id: id)) else { return false }
+            unlinked = try ok.body.json.contactId == nil
+            return true
+        }
+        guard restored, unlinked, let contactId else { return restored }
+        // Restored either way; a failed link only means no photo until it's linked from Edit.
+        _ = await change(id, .init(contactId: .some(contactId)))
+        return true
     }
 
     /// What can change about a friend with PATCH /v1/friends/:id. Only what's set is sent; the rest stays as it is.
@@ -178,10 +216,74 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
-    /// Deletes a friend and your whole history with them, for good (DELETE /v1/friends/:id).
+    /// Moves a friend and your whole history with them to Recently deleted for 30 days (DELETE /v1/friends/:id).
     func delete(_ id: String) async -> Bool {
         await answered("DELETE /v1/friends/:id") {
             if case .noContent = try await api.deleteFriend(path: .init(id: id)) { return true }
+            return false
+        }
+    }
+
+    /// What "We caught up" made: the done bubble and its change, for Undo, and what it counted as and earned, as the
+    /// server saved it.
+    struct CaughtUp: Equatable {
+        let bubbleId: String
+        let changeId: String
+        let kind: CountsAs
+        let stars: Int
+        /// Made by an earlier try whose answer was lost (200): its 10 s of Undo started then, so none is offered now.
+        var earlier = false
+    }
+
+    /// "We caught up" with POST /v1/friends/:id/caught-up: a done bubble of `countsAs` on `day` ("YYYY-MM-DD"; nil is
+    /// today), with what to remember in its details. `id` is the bubble's, made once per sheet, so a retry never makes
+    /// a second one. nil when it wasn't saved. Answers as soon as it's saved, so the done pill's 6 s of Undo fit in
+    /// the server's 10; the list is read again after.
+    func caughtUp(_ friendId: String, id: UUID, countsAs: CountsAs, remember: String, day: String?) async -> CaughtUp? {
+        guard let kind = Operations.caughtUp.Input.Body.jsonPayload.countsAsPayload(rawValue: countsAs.rawValue) else {
+            Self.log.error("POST /v1/friends/:id/caught-up: no API value for a kind")
+            return nil
+        }
+        let body = Operations.caughtUp.Input.Body.jsonPayload(
+            id: id.uuidString.lowercased(), countsAs: kind, details: Self.sent(remember), day: day)
+        let made: CaughtUp
+        do {
+            // 201 made now; 200 made by an earlier try of this same sheet, which is what's shown.
+            switch try await api.caughtUp(path: .init(id: friendId), body: .json(body)) {
+            case .created(let created):
+                let answer = try created.body.json
+                made = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
+            case .ok(let ok):
+                let answer = try ok.body.json
+                var earlier = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
+                earlier.earlier = true
+                made = earlier
+            default:
+                Self.log.error("POST /v1/friends/:id/caught-up was refused")
+                return nil
+            }
+        } catch {
+            Self.log.error(
+                "POST /v1/friends/:id/caught-up failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
+        }
+        Task { await load() }
+        return made
+    }
+
+    private static func caughtUp(_ bubble: Components.Schemas.Bubble, changeId: String, stars: Int) -> CaughtUp {
+        CaughtUp(
+            bubbleId: bubble.id, changeId: changeId, kind: CountsAs(rawValue: bubble.countsAs.rawValue) ?? .text,
+            stars: stars)
+    }
+
+    /// Undo from the done pill (POST /v1/bubbles/:id/undo): takes the catch-up back. False when it's too late (over
+    /// 10 s) or didn't go through.
+    func undo(_ done: CaughtUp) async -> Bool {
+        await answered("POST /v1/bubbles/:id/undo") {
+            let answer = try await api.undoChange(
+                path: .init(id: done.bubbleId), body: .json(.init(changeId: done.changeId)))
+            if case .ok = answer { return true }
             return false
         }
     }

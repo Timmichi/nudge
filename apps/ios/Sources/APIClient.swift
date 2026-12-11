@@ -14,6 +14,9 @@ enum APIClient {
     ) -> Client {
         Client(
             serverURL: config.apiBaseURL,
+            // The server writes moments with milliseconds ("2026-12-08T20:00:00.000Z", Recently deleted's deletedAt),
+            // which the default ISO 8601 reader refuses.
+            configuration: .init(dateTranscoder: .iso8601WithFractionalSeconds),
             transport: transport,
             middlewares: [BearerTokenMiddleware(accessToken: accessToken)]
         )

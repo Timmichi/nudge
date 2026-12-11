@@ -63,7 +63,8 @@ public struct GhostFace: View {
 }
 
 /// One friend in the Friends list: their face (contact photo, or the ghost), name, one status line and pips, opening
-/// their page when tapped (the Friends/list frames). `urgent` shows the status in berry, for the Needs you group.
+/// their page when tapped (the Friends/list frames). `urgent` shows the status in danger red, for the Needs you group
+/// (maroon is only for promise things, 2026-12-07).
 public struct FriendRow: View {
     let name: String
     let fullName: String
@@ -98,7 +99,7 @@ public struct FriendRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(NudgeFont.rowTitle).foregroundStyle(NudgeColor.ink).lineLimit(1)
                     Text(status).font(NudgeFont.rowStatus).foregroundStyle(
-                        urgent ? NudgeColor.maroon : NudgeColor.inkSoft
+                        urgent ? NudgeColor.danger : NudgeColor.inkSoft
                     )
                     .lineLimit(2)
                 }

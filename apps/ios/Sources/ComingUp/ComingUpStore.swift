@@ -1,0 +1,130 @@
+import Foundation
+import NudgeUI
+import Observation
+import OpenAPIRuntime
+import os
+
+/// One promise ahead, as Coming up's row shows it.
+struct ComingUpItem: Identifiable, Equatable {
+    struct Friend: Equatable {
+        let name: String
+        let contactId: String?
+    }
+
+    let id: String
+    /// What, as made ("Dinner").
+    let text: String
+    let details: String
+    let countsAs: CountsAs?
+    /// The server's words for the promise ("Promise · 7 PM").
+    let label: String
+    /// Everyone on it, in order; empty for a promise to yourself.
+    let friends: [Friend]
+
+    /// "Dinner with Noah", "Basketball with Sam & Priya", "Ski trip with Sam +2"; a promise to yourself is its words.
+    var title: String {
+        guard let first = friends.first?.name else { return text }
+        switch friends.count {
+        case 1: return "\(text) with \(first)"
+        case 2: return "\(text) with \(first) & \(friends[1].name)"
+        default: return "\(text) with \(first) +\(friends.count - 1)"
+        }
+    }
+
+    /// The line under it: the kind, then the time in the server's words ("Meet up · 7 PM").
+    var detail: String {
+        let time = label.components(separatedBy: " · ").dropFirst()
+        return ([countsAs?.title ?? "Promise"] + time).joined(separator: " · ")
+    }
+
+    /// Search: friends' names, what and details (spec F4, "Coming up").
+    func matches(_ typed: String) -> Bool {
+        ([text, details] + friends.map(\.name)).contains { $0.localizedStandardContains(typed) }
+    }
+}
+
+/// A day ahead with something on it.
+struct ComingUpDay: Identifiable, Equatable {
+    /// YYYY-MM-DD, your local date.
+    let date: String
+    let items: [ComingUpItem]
+    var id: String { date }
+}
+
+/// A later month: its name ("January", or "January 2028" a year or more ahead), how many, and its days.
+struct ComingUpMonth: Identifiable, Equatable {
+    let month: String
+    let name: String
+    let count: Int
+    let days: [ComingUpDay]
+    var id: String { month }
+}
+
+/// Everything after today from GET /v1/coming-up (specs/005-promises, decision 5): the next 14 days, then one line per
+/// later month, in one answer, so filters, search and opening a month need no wait. Loaded in the background with
+/// Friends when Today loads; a failed reload keeps what's showing.
+@MainActor @Observable final class ComingUpStore {
+    enum State: Equatable {
+        case loading
+        case loaded(days: [ComingUpDay], months: [ComingUpMonth])
+        case failed
+    }
+
+    private(set) var state = State.loading
+    private let api: Client
+    /// Reads started, and the latest one showing, so an older read that finishes late never replaces a newer one.
+    private var readsStarted = 0
+    private var readShown = 0
+    private static let log = Logger(subsystem: "so.trynudge.app", category: "api")
+
+    init(api: Client) { self.api = api }
+
+    /// Every contact on it, to read their photos.
+    var contactIds: [String] {
+        guard case .loaded(let days, let months) = state else { return [] }
+        let items = (days + months.flatMap(\.days)).flatMap(\.items)
+        var seen = Set<String>()
+        return items.flatMap { $0.friends.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
+    }
+
+    func load() async {
+        readsStarted += 1
+        let read = readsStarted
+        do {
+            let body = try await api.getComingUp().ok.body.json
+            guard read > readShown else { return }
+            readShown = read
+            state = .loaded(
+                days: body.days.map(Self.day),
+                months: body.months.map { month in
+                    ComingUpMonth(
+                        month: month.month, name: month.name, count: month.count, days: month.days.map(Self.day))
+                })
+        } catch {
+            // Cancelled on purpose (Today loaded again, the tab closed): nothing failed. A newer read is on its way.
+            guard !Task.isCancelled, read == readsStarted else { return }
+            Self.log.error("GET /v1/coming-up failed: \(String(describing: type(of: error)), privacy: .public)")
+            if case .loaded = state { return }
+            state = .failed
+        }
+    }
+
+    private typealias Day = Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload
+    private typealias MonthDay = Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload
+        .daysPayloadPayload
+
+    private static func day(_ day: Day) -> ComingUpDay {
+        ComingUpDay(date: day.date, items: day.items.map { item($0.promise) })
+    }
+
+    private static func day(_ day: MonthDay) -> ComingUpDay {
+        ComingUpDay(date: day.date, items: day.items.map { item($0.promise) })
+    }
+
+    private static func item(_ promise: Components.Schemas.Bubble) -> ComingUpItem {
+        ComingUpItem(
+            id: promise.id, text: promise.text, details: promise.details,
+            countsAs: CountsAs(rawValue: promise.countsAs.rawValue), label: promise.label,
+            friends: promise.friends.map { .init(name: $0.shortName, contactId: $0.contactId) })
+    }
+}

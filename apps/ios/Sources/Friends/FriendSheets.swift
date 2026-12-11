@@ -2,8 +2,9 @@ import NudgeUI
 import SwiftUI
 
 /// The sheets a friend's row opens (spec F2, flow 3; frames Friend/rhythm and Friend/remove): change the rhythm, edit
-/// the name and birthday, take a break, or remove them.
+/// the name and birthday, take a break, or remove them; and "We caught up" (spec F4).
 enum FriendSheet: Identifiable {
+    case caughtUp(FriendItem)
     case rhythm(FriendItem)
     case edit(FriendItem)
     case takeBreak(FriendItem)
@@ -11,6 +12,7 @@ enum FriendSheet: Identifiable {
 
     var id: String {
         switch self {
+        case .caughtUp(let friend): "caught-up-\(friend.id)"
         case .rhythm(let friend): "rhythm-\(friend.id)"
         case .edit(let friend): "edit-\(friend.id)"
         case .takeBreak(let friend): "break-\(friend.id)"
@@ -251,8 +253,8 @@ struct RemoveFriendSheet: View {
             kind: .danger, cancel: "Cancel, keep \(friend.name)", save: remove, close: close
         ) {
             Text(
-                "This deletes \(friend.name) and your history together: stars, catch-ups, past promises and tagged "
-                    + "note lines. It can't be undone."
+                "\(friend.name) and your history together (catch-ups, past promises and tagged note lines) go to "
+                    + "Settings → Recently deleted for 30 days, and you can bring them back from there. Your stars stay."
             )
             .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
         }

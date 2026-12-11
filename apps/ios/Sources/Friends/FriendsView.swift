@@ -22,6 +22,13 @@ struct FriendsView: View {
     @State private var sheet: FriendSheet?
     /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
     @State private var problem: String?
+    /// The last "We caught up", shown as the done pill with Undo until `NudgeMotion.undoWindow` ends.
+    @State private var done: DonePill?
+
+    struct DonePill: Equatable {
+        let made: FriendsStore.CaughtUp
+        let name: String
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +51,7 @@ struct FriendsView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await store.load() }
+            .overlay(alignment: .top) { donePill }
             VStack(spacing: NudgeSpace.s) {
                 ActionBar()
                 TabBar(selection: $tab)
@@ -82,6 +90,40 @@ struct FriendsView: View {
         }
     }
 
+    /// The done pill for the last "We caught up" (F7's pill, under the header): what you did, its stars and Undo.
+    @ViewBuilder private var donePill: some View {
+        if let done {
+            Group {
+                if done.made.earlier {
+                    // Saved by an earlier try, whose Undo time has passed: the pill without Undo.
+                    Toast(
+                        done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage,
+                        stars: done.made.stars > 0 ? done.made.stars : nil)
+                } else {
+                    DoneToast(.friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil) {
+                        undo(done)
+                    }
+                }
+            }
+            .id(done.made.changeId)
+            .padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.s)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task {
+                try? await Task.sleep(for: NudgeMotion.undoWindow)
+                if !Task.isCancelled && self.done == done { withAnimation(NudgeMotion.settle) { self.done = nil } }
+            }
+        }
+    }
+
+    private func undo(_ shown: DonePill) {
+        withAnimation(NudgeMotion.settle) { done = nil }
+        Task {
+            problem =
+                await store.undo(shown.made)
+                ? nil : "Couldn't undo catching up with \(shown.name). It's still saved."
+        }
+    }
+
     /// Only Remove is short enough for half height; the others list answers and open at full height.
     private var sheetDetents: Set<PresentationDetent> {
         if case .remove = sheet { [.medium, .large] } else { [.large] }
@@ -90,6 +132,13 @@ struct FriendsView: View {
     @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {
         let close = { sheet = nil }
         switch shown {
+        case .caughtUp(let friend):
+            CaughtUpSheet(
+                friend: friend, photo: photos.photo(for: friend.contactId), store: store,
+                saved: { made in
+                    problem = nil
+                    withAnimation(NudgeMotion.settle) { done = DonePill(made: made, name: friend.name) }
+                }, close: close)
         case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
         case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
         // A new break waits inside a closed fold, like every break (from CodeRabbit).
@@ -201,6 +250,7 @@ struct FriendsView: View {
                 sheet = .edit(friend)
             }
             .contextMenu {
+                Button("We caught up", systemImage: "checkmark") { sheet = .caughtUp(friend) }
                 Button("Change rhythm", systemImage: "arrow.triangle.2.circlepath") { sheet = .rhythm(friend) }
                 Button("Edit", systemImage: "pencil") { sheet = .edit(friend) }
                 if friend.onBreak == nil {

@@ -74,19 +74,43 @@ import Testing
     // closeness answer would store what the founder decided not to keep.
     @Test func addingWithNoRhythmLeavesItOut() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
-        #expect(await store(transport).add(.init(firstName: "Noah")))
+        #expect(await store(transport).add(.init(firstName: "Noah")) == .added)
         #expect(transport.requests.first?.method == .post)
-        #expect(try sent(transport) == ["firstName": "Noah", "startFresh": true])
+        #expect(try sent(transport) == ["firstName": "Noah"])
+    }
+
+    // Break: treating 409 in_recently_deleted as a failure ("Couldn't add") or always sending startFresh, so the
+    // sheet never asks "Bring back your history with Sam?" and their history stays in Recently deleted
+    // (specs/005-promises, "F2 follow-up").
+    @Test func aMatchInRecentlyDeletedIsAskedAbout() async throws {
+        let transport = StubTransport(status: .conflict, json: #"{"error":"in_recently_deleted","id":"f9"}"#)
+        #expect(await store(transport).add(.init(firstName: "Sam")) == .inRecentlyDeleted(id: "f9"))
+        #expect(try sent(transport) == ["firstName": "Sam"])
+    }
+
+    // Break: Bring back dropping the contact just picked, so a friend once typed in by hand comes back with no photo
+    // (review of #177).
+    @Test func bringingBackLinksThePickedContact() async throws {
+        let transport = StubTransport(json: Self.friend)
+        #expect(await store(transport).restore("f1", contactId: "C9"))
+        #expect(
+            transport.requests.filter { $0.method != .get }.map(\.path) == ["/v1/friends/f1/restore", "/v1/friends/f1"])
+        let body = try #require(transport.bodies.first?.data(using: .utf8))
+        #expect(try JSONSerialization.jsonObject(with: body) as? [String: String] == ["contactId": "C9"])
+    }
+
+    // Break: "Start fresh" not saying so, which the server answers with the same 409, so it could never be chosen.
+    @Test func startingFreshSaysSo() async throws {
+        let transport = StubTransport(status: .created, json: Self.friend)
+        #expect(await store(transport).add(.init(firstName: "Sam"), startFresh: true) == .added)
+        #expect(try sent(transport) == ["firstName": "Sam", "startFresh": true])
     }
 
     @Test func addingSendsTheRhythmAndBirthday() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let birthday = FriendItem.Birthday(month: 3, day: 14, year: nil)
-        #expect(await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)))
-        #expect(
-            try sent(transport) == [
-                "firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14], "startFresh": true,
-            ])
+        #expect(await store(transport).add(.init(firstName: "Noah", rhythmDays: 14, birthday: birthday)) == .added)
+        #expect(try sent(transport) == ["firstName": "Noah", "rhythmDays": 14, "birthday": ["month": 3, "day": 14]])
     }
 
     // Break: sending an empty middle name is a 400 (a name part is 1 to 60 characters), and dropping the contact link
@@ -94,9 +118,8 @@ import Testing
     @Test func addingFromContactsSendsTheNamePartsAndTheLink() async throws {
         let transport = StubTransport(status: .created, json: Self.friend)
         let friend = FriendsStore.NewFriend(firstName: "Priya", middleName: " ", lastName: " Shah ", contactId: "C1")
-        #expect(await store(transport).add(friend))
-        #expect(
-            try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1", "startFresh": true])
+        #expect(await store(transport).add(friend) == .added)
+        #expect(try sent(transport) == ["firstName": "Priya", "lastName": "Shah", "contactId": "C1"])
     }
 
     // Break: sending an empty last name or a null link would be refused, since requests never send null; they're
