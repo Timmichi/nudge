@@ -87,7 +87,9 @@ struct HomeView: View {
                     }
                 }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
-                    AddFriendSheet(name: addFriendName, photos: photos, add: friends.add) { addFriendShown = false }
+                    AddFriendSheet(
+                        name: addFriendName, photos: photos, add: friends.add, restore: friends.restore
+                    ) { addFriendShown = false }
                 }
             case .unauthorized, .failed, .timeZoneRefused:
                 VStack(spacing: NudgeSpace.m) {

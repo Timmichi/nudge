@@ -3,10 +3,14 @@ import SwiftUI
 
 /// Adding a friend (spec F2, flow 1; board "Exploring · adding a friend: names and contact photo"): from Contacts or
 /// by typing a first and last name, then "How close are you?", which fills in a rhythm you can change, then an
-/// optional birthday. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends).
+/// optional birthday. The answer to "How close" isn't kept; only the rhythm is (specs/003-friends). Someone with the same
+/// contact or whole name in Recently deleted is asked about first: "Bring back your history with Sam?"
 struct AddFriendSheet: View {
     let photos: ContactPhotos
-    let add: (FriendsStore.NewFriend) async -> Bool
+    /// Adds them; `true` adds them as someone new even if they match a friend in Recently deleted.
+    let add: (FriendsStore.NewFriend, Bool) async -> FriendsStore.Added
+    /// Brings a friend back from Recently deleted.
+    let restore: (String) async -> Bool
     let close: () -> Void
     @State private var firstName: String
     @State private var middleName = ""
@@ -26,18 +30,22 @@ struct AddFriendSheet: View {
     @State private var birthday: FriendItem.Birthday?
     @State private var isAdding = false
     @State private var failed = false
+    /// The friend in Recently deleted this one matches, while asking whether to bring them back.
+    @State private var deletedMatch: String?
     @FocusState private var nameFocused: Bool
 
     /// - Parameter name: what was typed in search; "Noah Lee" starts as first name Noah, last name Lee.
     init(
-        name: String, photos: ContactPhotos, add: @escaping (FriendsStore.NewFriend) async -> Bool,
-        close: @escaping () -> Void
+        name: String, photos: ContactPhotos,
+        add: @escaping (FriendsStore.NewFriend, Bool) async -> FriendsStore.Added,
+        restore: @escaping (String) async -> Bool, close: @escaping () -> Void
     ) {
         let words = name.split(separator: " ", maxSplits: 1).map(String.init)
         _firstName = State(initialValue: words.first ?? "")
         _lastName = State(initialValue: words.count > 1 ? words[1] : "")
         self.photos = photos
         self.add = add
+        self.restore = restore
         self.close = close
     }
 
@@ -49,7 +57,13 @@ struct AddFriendSheet: View {
 
     var body: some View {
         Group {
-            if askingCloseness { closenessStep } else { nameStep }
+            if let deletedMatch {
+                bringBackStep(deletedMatch)
+            } else if askingCloseness {
+                closenessStep
+            } else {
+                nameStep
+            }
         }
         .interactiveDismissDisabled(isAdding)
     }
@@ -196,15 +210,55 @@ struct AddFriendSheet: View {
                 isAdding = true
                 failed = false
                 Task {
-                    let friend = FriendsStore.NewFriend(
-                        firstName: first, middleName: middleName, lastName: lastName, contactId: picked?.id,
-                        rhythmDays: rhythmDays, birthday: birthday)
-                    if await add(friend) { close() } else { failed = true }
+                    switch await add(newFriend, false) {
+                    case .added: close()
+                    case .inRecentlyDeleted(let id): deletedMatch = id
+                    case .failed: failed = true
+                    }
                     isAdding = false
                 }
             }
             .disabled(closeness == nil)
             NudgeButton("Back", kind: .quiet) { askingCloseness = false }.disabled(isAdding)
+        }
+    }
+
+    private var newFriend: FriendsStore.NewFriend {
+        FriendsStore.NewFriend(
+            firstName: first, middleName: middleName, lastName: lastName, contactId: picked?.id, rhythmDays: rhythmDays,
+            birthday: birthday)
+    }
+
+    /// The same contact or whole name is in Recently deleted (no frame drawn; built like the other sheets): bring
+    /// them back with everything of theirs, or add them as someone new.
+    private func bringBackStep(_ id: String) -> some View {
+        NudgeSheet(eyebrow: "Adding \(first)") {
+            Text("Bring back your history with \(first)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+            Text(
+                "\(first) is in Recently deleted, with your catch-ups, stars and promises together. Bring them back as "
+                    + "they were, or start fresh as someone new."
+            )
+            .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+            if failed {
+                Text("Couldn't do that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+            }
+        } footer: {
+            NudgeButton("Bring back \(first)", systemImage: "arrow.uturn.backward", isLoading: isAdding) {
+                answer { await restore(id) }
+            }
+            NudgeButton("Start fresh", kind: .outlined) { answer { await add(newFriend, true) == .added } }
+                .disabled(isAdding)
+        }
+    }
+
+    /// Runs one answer to "Bring back your history?", closing the sheet once it's done.
+    private func answer(_ run: @escaping () async -> Bool) {
+        guard !isAdding else { return }
+        isAdding = true
+        failed = false
+        Task {
+            if await run() { close() } else { failed = true }
+            isAdding = false
         }
     }
 
