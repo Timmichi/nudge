@@ -36,13 +36,18 @@ struct CantMakeItSheet: View {
         } footer: {
             NudgeButton("Keep the promise") { store.sheet = nil }
             NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {
-                store.sheet = .stillWant(promise)
-                Task { await store.callOff(promise, onItsDay: true) }
+                store.sheet = nil
+                Task { if await store.callOff(promise, onItsDay: true) { store.sheet = .stillWant(promise) } }
             }
             ForEach(promise.openFriends, id: \.id) { friend in
                 NudgeButton("\(friend.shortName) cancelled", kind: .quiet) {
-                    store.sheet = .newDay(promise, cancelled: friend)
-                    Task { await store.friendCancelled(promise, friend: friend) }
+                    // The next sheet opens once it's saved, so "Went anyway" or a new day can't reach Nudge first.
+                    store.sheet = nil
+                    Task {
+                        if await store.friendCancelled(promise, friend: friend) {
+                            store.sheet = .newDay(promise, cancelled: friend)
+                        }
+                    }
                 }
             }
         }

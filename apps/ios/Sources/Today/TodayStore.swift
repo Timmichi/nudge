@@ -184,7 +184,9 @@ import SwiftUI
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
             await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
-        } then: { _ in
+        } then: { [weak self] _ in
+            // Undone, a call-off's "Still want to?" or new day no longer applies.
+            if let self, self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
         }
     }
 
@@ -215,7 +217,7 @@ import SwiftUI
             redraw()
         }
         moveStars(by: stars)
-        pill = nil
+        // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
         if let hiding { saving.remove(hiding) }
         switch answer {
@@ -259,6 +261,8 @@ import SwiftUI
         case "not_open": "It was already answered."
         case "too_late": "Too late to undo."
         case "not_its_day": "That's only for its day."
+        case "would_break": "It's its day now, so calling it off would break it."
+        case "nothing_to_make_up": "There's nothing to make up for."
         default: nil
         }
     }
@@ -279,6 +283,14 @@ enum TodaySheet {
         switch self {
         case .card, .newDay: [.large]
         case .cantMakeIt, .stillWant: [.medium]
+        }
+    }
+
+    /// The promise a question after an answer is about; nil for the card.
+    var promiseId: String? {
+        switch self {
+        case .card: nil
+        case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
 

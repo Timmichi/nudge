@@ -204,7 +204,7 @@ import Testing
     }
 
     // Spec "The API": "Sam cancelled" names Sam; Pick a new day sends the app's id for the new promise and the day.
-    // Break: the wrong friend's part answered, or a new id on a retry (a second promise).
+    // Break: the wrong friend's part answered, or a new promise sent without the app's id (a retry would make two).
     @Test func samCancelledThenANewDay() async throws {
         let (store, transport) = await store(then: [
             .json(.ok, Self.bubbleJSON), Self.today([]), .json(.created, Self.bubbleJSON), Self.today([]),
