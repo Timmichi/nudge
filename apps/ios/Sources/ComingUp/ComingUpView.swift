@@ -133,14 +133,17 @@ struct ComingUpView: View {
             quiet("Nothing ahead matches “\(typed)”.")
         } else {
             VStack(alignment: .leading, spacing: NudgeSpace.s) {
-                ForEach(matching) { dayRows($0) }
+                ForEach(matching) { dayRows($0, year: true) }
             }
         }
     }
 
     /// "Thu, Dec 3", then its promises.
-    @ViewBuilder private func dayRows(_ day: ComingUpDay) -> some View {
-        Text(TodayView.headerDate(day.date)).font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
+    /// `year`: in search, where no month line says which year, a day in another year says it ("Fri, Jan 14, 2028").
+    @ViewBuilder private func dayRows(_ day: ComingUpDay, year: Bool = false) -> some View {
+        let otherYear = year && day.date.prefix(4) != Self.thisYear
+        Text(TodayView.headerDate(day.date) + (otherYear ? ", \(day.date.prefix(4))" : ""))
+            .font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
             .padding(.top, NudgeSpace.xs).accessibilityAddTraits(.isHeader)
         ForEach(day.items) { item in
             PromiseRow(
@@ -148,6 +151,9 @@ struct ComingUpView: View {
                 people: item.friends.map { Bubble.Person(name: $0.name, photo: photos.photo(for: $0.contactId)) })
         }
     }
+
+    /// "2026", in the phone's calendar year (Gregorian, like the server's dates).
+    private static var thisYear: String { String(Calendar(identifier: .gregorian).component(.year, from: .now)) }
 
     private func quiet(_ words: String) -> some View {
         Text(words).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).multilineTextAlignment(.center)
