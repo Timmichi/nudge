@@ -38,6 +38,8 @@ import Observation
     private(set) var pill: Pill?
     /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
     private(set) var starTotal: Int?
+    /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
+    private var starMoves = 0
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
@@ -112,6 +114,8 @@ import Observation
         // The header's stars move at once by what the bubble shows (when the total is known); the answer then says the
         // real total.
         let shown = board?.days.first?.open.first(where: { $0.id == promise.id })?.stars ?? 0
+        starMoves += 1
+        let move = starMoves
         await save("Keep", hiding: promise.id, stars: starTotal == nil ? 0 : shown) { [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
@@ -121,7 +125,8 @@ import Observation
                 ? .done(nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord)
                 : .done(
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
-            self.starTotal = kept.starTotal
+            // Only the newest save's total counts: answers can arrive out of order.
+            if move == self.starMoves { self.starTotal = kept.starTotal }
             self.show(
                 done,
                 undo: Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord))
@@ -131,6 +136,7 @@ import Observation
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
+        starMoves += 1
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
             await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
