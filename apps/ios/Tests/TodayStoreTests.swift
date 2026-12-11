@@ -1,5 +1,7 @@
 import Foundation
+import HTTPTypes
 import NudgeUI
+import OpenAPIRuntime
 import Testing
 
 @testable import Nudge
@@ -11,7 +13,7 @@ import Testing
     private func store() -> TodayStore {
         TodayStore(
             api: APIClient.make(
-                config: appConfig(apiBaseURL: "https://api.example.com"), transport: FailingTransport(),
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: FakeServer([]),
                 accessToken: { realToken }),
             clock: clock)
     }
@@ -38,6 +40,42 @@ import Testing
     /// Lets the main actor run what a clock tick woke.
     private func settle() async {
         for _ in 0..<20 { await Task.yield() }
+    }
+}
+
+/// Answers each request with the next answer in its list, or as if offline; remembers what it was sent.
+final class FakeServer: ClientTransport, @unchecked Sendable {
+    enum Answer {
+        case json(HTTPResponse.Status, String)
+        case offline
+    }
+
+    private let lock = NSLock()
+    private var queued: [Answer]
+    private var sent: [(HTTPRequest, String)] = []
+
+    init(_ answers: [Answer]) { self.queued = answers }
+
+    var answers: [Answer] {
+        get { lock.withLock { queued } }
+        set { lock.withLock { queued = newValue } }
+    }
+    var requests: [HTTPRequest] { lock.withLock { sent.map(\.0) } }
+    var bodies: [String] { lock.withLock { sent.map(\.1) } }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var text = ""
+        if let body { text = try await String(collecting: body, upTo: 10_000) }
+        let answer = lock.withLock {
+            sent.append((request, text))
+            return queued.isEmpty ? Answer.offline : queued.removeFirst()
+        }
+        guard case .json(let status, let json) = answer else { throw URLError(.notConnectedToInternet) }
+        var response = HTTPResponse(status: status)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(json))
     }
 }
 
