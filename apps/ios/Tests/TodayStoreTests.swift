@@ -117,8 +117,11 @@ final class ManualClock: Clock, @unchecked Sendable {
         for wake in due { wake.resume() }
     }
 
-    /// Waits until `count` sleeps are waiting on this clock.
+    /// Waits, in real time (up to 5 s), until `count` sleeps are waiting on this clock: a save reaches its sleep only
+    /// after the fake server answered on another thread, which yielding alone doesn't wait for.
     func waitForSleepers(_ count: Int = 1) async {
-        for _ in 0..<1000 where lock.withLock({ sleepers.count < count }) { await Task.yield() }
+        for _ in 0..<5000 where lock.withLock({ sleepers.count < count }) {
+            try? await Task.sleep(for: .milliseconds(1))
+        }
     }
 }
