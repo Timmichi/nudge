@@ -22,11 +22,28 @@ final class FakeSupabase: Sendable {
     private let sent = Mutex<[URLRequest]>([])
     /// True: every session it hands out is a test user's (Supabase's anonymous sign-in).
     private let anonymous: Bool
-    init(anonymous: Bool = false) { self.anonymous = anonymous }
+    /// Holds the answer to the first request until `release()`, so a test decides when it arrives. Later requests
+    /// are answered at once.
+    private let firstAnswer = AsyncStream.makeStream(of: Never.self)
+    private let holdsFirstAnswer: Bool
+
+    init(anonymous: Bool = false, holdsFirstAnswer: Bool = false) {
+        self.anonymous = anonymous
+        self.holdsFirstAnswer = holdsFirstAnswer
+    }
     var requests: [URLRequest] { sent.withLock { $0 } }
 
+    /// Answers the held first request (or lets it through at once if it hasn't come yet).
+    func release() { firstAnswer.continuation.finish() }
+
     func fetch(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        sent.withLock { $0.append(request) }
+        let isFirst = sent.withLock {
+            $0.append(request)
+            return $0.count == 1
+        }
+        if holdsFirstAnswer, isFirst {
+            for await _ in firstAnswer.stream {}
+        }
         let now = Date().timeIntervalSince1970
         let body = """
             {"access_token":"access-123","token_type":"bearer","expires_in":3600,"expires_at":\(Int(now) + 3600),
@@ -188,12 +205,18 @@ struct SessionStoreTests {
         #expect(!store.isSigningIn)
     }
 
+    // Break: dropping the isSigningIn check lets a second tap, made while Supabase is still answering the first,
+    // make a second test user.
     @Test func aSecondTapDoesNotMakeASecondTestUser() async {
-        let supabase = FakeSupabase()
+        let supabase = FakeSupabase(holdsFirstAnswer: true)
         let store = makeStore(supabase)
-        async let first: Void = store.signInAsTestUser()
-        async let second: Void = store.signInAsTestUser()
-        _ = await (first, second)
+        let firstTap = Task { await store.signInAsTestUser() }
+        while supabase.requests.isEmpty { await Task.yield() }
+
+        // The first sign-up is with Supabase and not yet answered: the second tap lands now, not some time later.
+        await store.signInAsTestUser()
+        supabase.release()
+        await firstTap.value
         #expect(supabase.requests.count == 1)
     }
 
