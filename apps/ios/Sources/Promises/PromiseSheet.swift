@@ -148,6 +148,7 @@ struct PromiseSheet: View {
                     addTitle: addTitle(to: match)
                 ) {
                     close()
+                    // The friends the title names: the ones not on it yet, as many as fit.
                     Task { await store.add(friends.map(\.id), to: match) }
                 } open: {
                     store.sheet = .card(.edit(match))
@@ -308,7 +309,9 @@ struct PromiseSheet: View {
     /// "Add Sam & Leo to it?", for the friends on this card not on it yet; nil when there's nobody to add, or when it's
     /// today's promise to yourself (adding someone on its day would swap Just you for them).
     private func addTitle(to match: PromiseItem) -> String? {
+        // Only as many as fit: at most 5 on a promise.
         let new = friends.filter { friend in !match.friends.contains { $0.id == friend.id } }
+            .prefix(max(0, FriendPicker.most - match.friends.count))
         guard !new.isEmpty, !(match.day == today && match.friends.isEmpty) else { return nil }
         return "Add \(PromiseItem.joined(new.map(\.shortName))) to it?"
     }
