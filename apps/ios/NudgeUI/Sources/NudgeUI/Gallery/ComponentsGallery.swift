@@ -24,6 +24,10 @@ public struct ComponentsGallery: View {
                 WhatFieldStates()
                 Text("Toast").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ToastStates()
+                Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                PromiseCardStates()
+                Text("Day picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                DayPickerStates()
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
@@ -131,6 +135,9 @@ extension ComponentsGallery {
             Bubble(
                 id: "p", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
                 person: .init(name: "Sam Lee")),
+            Bubble(
+                id: "p2", kind: .promise, eyebrow: "Promise", title: "Dinner", stars: 80,
+                people: [.init(name: "Sam Lee"), .init(name: "Priya", photo: SampleFace.named("priya"))]),
             Bubble(
                 id: "j", kind: .justInTime, eyebrow: "Nudge · today only", title: "Ask how the offer went", stars: 5,
                 person: .init(name: "Priya", photo: SampleFace.named("priya"))),

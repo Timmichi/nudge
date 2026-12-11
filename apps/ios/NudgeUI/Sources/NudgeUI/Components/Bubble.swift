@@ -42,11 +42,12 @@ public struct Bubble: Identifiable, Sendable {
     /// The line under the title, at most 2 lines ("This, or any catch-up by Fri").
     public let subline: String?
     public let stars: Int
-    /// nil for a promise to yourself, which has no chip.
-    public let person: Person?
+    /// Who it's for, in the promise's order: one for a nudge, up to 5 on a promise, none for a promise to yourself
+    /// (which has no chip).
+    public let people: [Person]
 
     public init(
-        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person?
+        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, people: [Person]
     ) {
         self.id = id
         self.kind = kind
@@ -54,7 +55,16 @@ public struct Bubble: Identifiable, Sendable {
         self.title = title
         self.subline = subline
         self.stars = stars
-        self.person = person
+        self.people = people
+    }
+
+    /// A bubble for one friend, or for yourself (nil).
+    public init(
+        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person?
+    ) {
+        self.init(
+            id: id, kind: kind, eyebrow: eyebrow, title: title, subline: subline, stars: stars,
+            people: person.map { [$0] } ?? [])
     }
 }
 
@@ -80,9 +90,12 @@ public struct BubbleView: View {
         }
     }
 
+    /// The small line on top and the line under the title: maroon on a promise, blue only on a nudge (2026-12-07).
+    private var lines: Color { bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText }
+
     /// What VoiceOver says: everything the bubble shows, the person first.
     private var accessibilityText: String {
-        let person = bubble.person.map { "\($0.name), " } ?? ""
+        let person = bubble.people.isEmpty ? "" : bubble.people.map(\.name).joined(separator: ", ") + ", "
         let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
         return "\(person)\(bubble.eyebrow), \(bubble.title)\(subline), \(bubble.stars) stars"
     }
@@ -91,17 +104,16 @@ public struct BubbleView: View {
         // One child per line, so the circle can fit each line where it sits: short lines near the top and bottom need
         // less room than a full-width one in the middle.
         CircleFit(margin: Self.margin) {
-            if let person = bubble.person {
+            if !bubble.people.isEmpty {
                 // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
-                PersonChip([person])
+                PersonChip(bubble.people)
             }
-            Text(bubble.eyebrow).eyebrow(.bubble).fixedSize()
-                .foregroundStyle(bubble.kind == .promise ? NudgeColor.maroon : NudgeColor.blueText)
+            Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
             if let subline = bubble.subline {
                 Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
-                    .foregroundStyle(NudgeColor.blueText)
+                    .foregroundStyle(lines)
             }
             HStack(spacing: 3) {
                 Image(systemName: "star.fill").foregroundStyle(NudgeColor.gold)
@@ -256,7 +268,7 @@ public enum SampleFace {
             BubbleView(
                 Bubble(
                     id: "1", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
-                    person: .init(name: "Sam Lee")))
+                    people: [.init(name: "Sam Lee"), .init(name: "Priya Shah")]))
             BubbleView(
                 Bubble(
                     id: "2", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
