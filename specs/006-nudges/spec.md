@@ -37,7 +37,7 @@ just-in-time nudge Nudge "noticed" needs notes to notice it in), Remind me inste
 
 | Column | Type | Why |
 |---|---|---|
-| `written_by` | `nudge` or `you`, `you` by default | Whose words the title is. Nudge's idea until you edit it or make it yourself; a reroll makes it `nudge` again. Only your own words get "Still want to do this?" when another catch-up keeps the rhythm. Replaces section 6's "source". |
+| `written_by` | `nudge` or `you`, `you` by default | Whose words the title is. Nudge's idea until you edit it or make it yourself; a reroll makes it `nudge` again. Only your own words get "Still want to do this?" when another catch-up renews the rhythm. Replaces section 6's "source". |
 | `rerolls_left` | 0 to 3, or empty | 3 on a new rhythm nudge; empty on everything else. |
 | `due_on` | date, or empty | A rhythm nudge's due day ("DUE MON", "1 DAY OVERDUE"); required on one, empty on everything else. Until now F3 kept it in `day`; the migration copies it across and F3's words and order read `due_on`. |
 
@@ -62,8 +62,10 @@ It lives here, not on `bubbles`, because the state it depends on does.
 **`bubble_changes`**: kinds gain `skipped` and `not_today`, so both have Undo like F4's moves.
 
 **`friends`** (the two columns F2 left for F5): `nudges_a_day` (1, 2 or 3, never empty, 1 by default; 3a) and
-`birthday_nudges` (true by default); `rhythm_due_on` (date, or empty; 5a): the due day a rhythm change held, used
-instead of start + rhythm until the clock starts again, then emptied (Undo of that catch-up puts it back).
+`birthday_nudges` (true by default); and for a rhythm change (5a): `rhythm_due_on` (date, or empty), the due day a
+"more often" change set, used instead of start + rhythm until the clock starts again, then emptied; and
+`next_rhythm_days` (or empty), the rhythm a "less often" change waits to apply: the current rhythm (its window, its
+overdue pips) runs until the next catch-up, which moves it into `rhythm_days`. Undo of that catch-up puts both back.
 
 **`users`**: `nudges_made_for` (date, or empty): the last of your days the nightly job finished; `days_ahead`
 (integer, 0 by default): Next day's count, read only outside production (production always uses 0).
@@ -95,7 +97,7 @@ Priya's birthday Sat Dec 19):
 | A, after Not today on Sat | | | Dec 13 | Dec 14 | | | |
 | A, after you roll twice and edit | nudge · rhythm | Ask how the climb went | Dec 13 | Dec 14 | you | 1 | (same) |
 | B | nudge · birthday | Plan something for Saturday | Dec 12 | – | nudge | – | Priya · open · birthday:priya:2026:before |
-| C | nudge · birthday | Text happy birthday | Dec 19 | – | nudge | – | Priya · open · birthday:priya:2026:day |
+| C, made the night of Dec 19 | nudge · birthday | Text happy birthday | Dec 19 | – | nudge | – | Priya · open · birthday:priya:2026:day |
 | D, then: dinner with Noah kept Sun | promise | Dinner | Dec 13 | – | you | – | Noah · done · – |
 | A, floated off by D | | | | | | | Noah · not_needed · rhythm:noah |
 
@@ -109,8 +111,9 @@ Priya's birthday Sat Dec 19):
 - **Pretend days only move forward.** Going back would leave things dated in the future: a catch-up on Dec 16
   starting the rhythm clock a week ahead, `nudges_made_for` stopping tonight's job, Undo and Not today pointing past
   today. So **Start over** deletes your bubbles and their changes, clears each friend's last catch-up and "Sam
-  cancelled" day, sets `nudges_made_for` empty and `days_ahead` to 0, and runs tonight's job; friends, rhythms,
-  birthdays and breaks stay. **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
+  cancelled" day and `rhythm_due_on` and `next_rhythm_days`, removes a break started on a pretend day, sets
+  `nudges_made_for` empty and `days_ahead` to 0, and runs tonight's job; friends, rhythms, birthdays and other breaks
+  stay. **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
   account, so pretend days never reach someone else's data. The daily AI cap counts real days, so after 40 steps in
   one real day ideas come from the hand-written list.
 - **The clock** starts at the latest of: the last catch-up (`last_caught_up_on`), the day you added them, the end of
@@ -120,19 +123,25 @@ Priya's birthday Sat Dec 19):
 - **The nightly job** makes a rhythm nudge with `day` = its shows-from day and `due_on` = its due day.
 - **Changing the rhythm** (decided 2026-12-10, 5a; like a phone plan: an upgrade now, a downgrade at the next bill):
   more often applies now, due = the sooner of the old due day and today + the new rhythm, so never overdue at once;
-  less often applies after the next catch-up, the old due day stays (overdue stays overdue); None applies now and
-  the open rhythm nudge goes (`not_needed`). Both keep the due day in `rhythm_due_on`; an open rhythm nudge's
-  `due_on` and `day` follow it. No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
+  less often waits in `next_rhythm_days` until the next catch-up, and until then the current rhythm runs as it was
+  (its due day, window and overdue pips; overdue stays overdue; the friend's page says "Weekly · monthly after your
+  next catch-up"); None applies now, empties both, and the open rhythm nudge goes (`not_needed`). Changing again
+  before the catch-up applies the same rule to the rhythm now running. An open rhythm nudge's `due_on` and `day`
+  follow the due day. No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
   Dec 24 → weekly, due Dec 21; weekly due tomorrow → monthly, still due tomorrow, monthly from the catch-up on.
 - **Covering:** an open promise with that friend dated on or before the due day hides the rhythm nudge and gets
-  `keepsRhythm` for them. It comes back the moment nothing covers it, with "Back: dinner moved to Sat" for that day.
+  `renewsRhythm` for them. Once overdue, any open promise with them covers it (Promise offers today to 7 days
+  ahead): it hides the nudge and stops further overdue pips until the promise's day (`nudge-rebuild-spec.md`, Q35). It comes back the moment nothing covers it, with "Back: dinner moved to Sat" for that day.
 - **Any catch-up** (a bubble done for them, "We caught up", "I went anyway" excluded, F4) closes their open rhythm
-  nudge: `done` if it was the one done, else `not_needed`. Undo of that catch-up reopens it.
+  nudge only when it starts a new stretch whose window begins after today: `done` if it was the one done, else
+  `not_needed`. A backdated one that moves the clock less re-dates the open nudge instead; one dated before the clock's
+  start (a break's end, a "Sam cancelled") changes nothing. Undo of that catch-up reopens it.
 - **Not today:** only on a rhythm nudge, never on its due day; from the day after, again every day. `day` =
   tomorrow; it shows on tomorrow's board and nowhere in the strip (the strip counts promises only).
 - **Promise from a rhythm nudge:** a day up to the due day; overdue, today to 7 days ahead.
 - **Skip:** just-in-time and birthday only. No repeat check on the server (5b): the AI sees the last 10 bubbles with
-  that friend, done or skipped, and is told not to repeat or closely echo them.
+  that friend, whatever happened to them (done, skipped, expired, not needed, still open), and is told not to repeat
+  or closely echo them. The hand-written list takes its ideas in turn, passing over any among those 10.
 - **Nudges a day** counts Nudge's own nudges for that friend on the board today, except a rhythm nudge that's due or
   overdue. Over the setting, the one dated today wins, then birthday, then rhythm; the rest wait for a later night.
 - **Birthday:** Feb 29 falls on Feb 28 in other years. The day's nudge counts as Text (F5b); the week-before one
@@ -140,7 +149,8 @@ Priya's birthday Sat Dec 19):
   year, else "Birthday Saturday". Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
   under 7 days before it still gets the week-before nudge if it's 2 or more days away, from the next night (5c).
   Switching a friend's birthday nudges off hides their open ones (still `open`, like a break); on again before the
-  day, they're back; once the day has passed while off, they end `not_needed` (5e).
+  day, they're back; once the day has passed while off, they end `not_needed` (5e). The job makes each birthday nudge
+  on the night its own day starts (`day` = 7 days before, or the birthday), never earlier, so neither waits unseen.
 - **Taking a break:** no new nudges for that friend, and their open nudges leave the board until it ends (F2).
 - **Titles from Nudge:** verb first, about 30 characters, at most 40 (F4's count); a name is allowed when it
   reads better (2026-12-09; the chip already shows who, so the prompt prefers none); "Counts as" by the
@@ -155,7 +165,7 @@ Priya's birthday Sat Dec 19):
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
 - **What it is sent** (question B): for each friend needing an idea, their short name (no surname, no birthday,
   no contact details), the rhythm, the due day's date and weekday ("due Sat Dec 19", 6d), and the last 10 bubbles
-  with them (title, kind, done or skipped). A reroll adds
+  with them (title, kind, what happened to it). A reroll adds
   the current idea and how to roll ("tell Nudge" adds your words).
 - **When a call fails** (6b): the Anthropic SDK's own quick retries (2, within seconds) for an outage, overload or
   timeout; at night, one more try about a minute later, then the hand-written list. A refusal or a bad answer isn't
@@ -180,9 +190,9 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `POST /bubbles/:id/not-today` | `{ actionId }` | 200 the bubble, `changeId`. 409 `due_today`, 409 `not_rhythm`, 409 `not_open`. |
 | `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same idea); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it`, `tell` | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `daily_limit`; 503 `ideas_unavailable`, the roll not used (7b). |
 | `PATCH /bubbles/:id` (F4's) on a nudge | `text`, `details`, `countsAs` | 200 the bubble, `writtenBy: "you"`. 409 `rhythm_day_fixed` for a day. |
-| `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmKept: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
+| `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmRenewed: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
 | `POST /bubbles/:id/promise` (F4's) | | 400 `past_due_day` for a rhythm nudge promised after its due day (before it's overdue). |
-| `PATCH /friends/:id` (F2's) | adds `nudgesADay: 1 \| 2 \| 3`, `birthdayNudges` | A friend reads with both, `rhythmDueOn`, and `rhythmChoices` (7c): for each picker choice, `{ rhythm, dueOn?, waitsForCatchUp }` by 5a's rule, for the picker's live line. |
+| `PATCH /friends/:id` (F2's) | adds `nudgesADay: 1 \| 2 \| 3`, `birthdayNudges` | A friend reads with both, `rhythmDueOn`, `nextRhythm` (or absent), and `rhythmChoices` (7c): for each picker choice, `{ rhythm, dueOn?, waitsForCatchUp }` by 5a's rule, for the picker's live line. |
 | `POST /debug/run-nudges` | | Staging and the Mac only (404 in production): runs tonight's job for you now. 200 what it made. |
 | `POST /debug/next-day` | | Same rule: `days_ahead` + 1, then tonight's job. 200 your new today. |
 | `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. |
@@ -190,18 +200,19 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 **Today** (F3's answer) gains `rerollsPaused: true` while you're at the daily limit (7b), so the dice say "More
 rerolls at 3 AM" before you tap.
 
-**A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `keepsRhythmFor` (`[{ friendId,
-until }]`: whose rhythm it keeps, and the new due day if it's done on its day), `notToday` (`allowed`,
+**A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
+nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its day), `notToday` (`allowed`,
 `locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's become
 "BIRTHDAY · SAT" and "Turns 30 on Saturday". A promise's friends gain `rhythmDueOn`, so the app can warn before a move
-past it ("Sat won't keep your rhythm with Noah (due Fri)…").
+past it ("Sat won't renew your rhythm with Noah (due Fri)…").
 
 ## Screens
 
 Already final in `nudge-v1-final.pen` (built as drawn): `Sheet/details · rhythm nudge`, `Sheet/details · nudge`,
 `Sheet/rhythm-nudge` and its reroll menu, "Make it a…" and kind menu, `UpNext/hold-rhythm-due · tip`,
 `UpNext/other-day · rhythm floating off`, `UpNext/rhythm-kept line`, `Sheet/rhythm-kept · still want to?`,
-`Friends/list · keeps rhythm`, `Friend/rhythm`.
+`Friends/list · keeps rhythm` (frame ids keep "keeps"; their words change to "renews", F), and `Friend/rhythm`
+apart from its new live line (5 below).
 
 Need designing first (one board in `nudge-explore-social.pen`, options for each):
 1. **The birthday nudge:** its bubble (a birthday stamp?), label and line, both nudges, with and without a year.
@@ -233,7 +244,8 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
   line (rules above). **5b.** No server repeat check; the AI is told to avoid the last 10 bubbles' ideas (changes
   F5's 30-day rule in `nudge-rebuild-spec.md`). **5c.** A late birthday still gets "plan something" if 2 or more
   days away. **5d.** Each friend's birthday switch now; the Settings one later (below). **5e.** Switching off hides
-  an open birthday nudge, never ends it at once. `friends.rhythm_due_on` approved 2026-12-10.
+  an open birthday nudge, never ends it at once. `friends.rhythm_due_on` approved 2026-12-10. `next_rhythm_days` added in review (2026-12-11), so "less
+  often" truly waits: the current rhythm's window and overdue pips run until the catch-up.
 - **6a.** Three ideas a friend, the first that passes is used, the rest thrown away. **6b.** Quick retries, one more
   at night, then hand-written. **6c.** A failed reroll keeps the roll; the limit shows on the dice. **6d.** The AI
   is told the due day's date and weekday. **6e.** Only calls that got an answer (`ok`, `refused`, `bad_answer`) count toward
@@ -241,8 +253,8 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
 - **7a.** Reroll sends `actionId`. **7b.** `daily_limit`, `ideas_unavailable`, and Today's `rerollsPaused`. **7c.**
   The friend reads with `rhythmChoices`, worked out on the server; the app never computes a due day.
 - **C.** One AI call per account a night, covering only the friends whose rhythm nudge starts that night.
-- **D.** A rhythm nudge kept by another catch-up floats off as `not_needed` and leaves today's count; it comes back if
-  nothing keeps the rhythm any more.
+- **D.** A rhythm nudge renewed by another catch-up floats off as `not_needed` and leaves today's count; it comes back
+  if nothing renews the rhythm any more.
 - **E.** An unanswered nudge stays on Today until F7's check-in; Next day and Start over make that testable now.
 - **G.** AI log rows stay, with no owner, when an account is deleted.
 - **H.** The birthday nudges switch is on the nudges-a-day sheet and the friend's page.
@@ -264,7 +276,7 @@ None.
 - No title from Nudge over 40 characters reaches a bubble (a test feeds bad answers).
 - At the cap no call is made and a hand-written idea comes; two accounts never see each other's nudges.
 - On your iPhone, after `run-nudges`: a rhythm nudge, Not today, reroll, Did it with the rhythm line, a promise that
-  keeps the rhythm, a birthday nudge and Skip (screenshots), stepping through the days with Next day.
+  renews the rhythm, a rhythm change each way with the picker's line, a birthday nudge and Skip (screenshots), stepping through the days with Next day.
 
 ## Later
 

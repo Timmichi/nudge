@@ -17,13 +17,14 @@ can do.
   never gets A's nudges; Next day and Start over give 404 in production;
   Next day refused while sharing a bubble; after Start over, no row of yours is dated after real today.
 - [ ] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
-- [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; capped gives `fromList`.
+- [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
+  call answers `ideas_unavailable` with the roll kept; a resent `actionId` answers the same idea.
 - [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line).
 - [ ] **10. Nudges a day and birthday nudges on a friend** (with the friends session).
-- [ ] **11. F: the design board** (spec "Screens" 1 to 4), one option set, then your picks.
+- [ ] **11. F: the design board** (spec "Screens" 1 to 5), one option set, then your picks.
 - [ ] **12. iOS: the nudge sheets and answers.** Shows: screenshots next to the final frames.
 - [ ] **13. iOS: the rhythm line, renews rhythm, back line, still want.** Shows: a screen recording.
-- [ ] **14. iOS: nudges about a friend, birthday nudges.** Shows: screenshots.
+- [ ] **14. iOS: nudges about a friend, birthday nudges, the rhythm picker's live line.** Shows: screenshots.
 - [ ] **14b. iOS: Next day → and Start over** in Staging builds only. Shows: a week stepped through in a recording.
 - [ ] **15. F: on your iPhone,** Nudge Staging stepping with Next day: the spec's last acceptance line.
 - [ ] **16. Close F5:** tick `spec.md`'s criteria, each with its test or your check.

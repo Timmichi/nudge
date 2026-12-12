@@ -5,7 +5,7 @@ Status: DRAFT (2026-12-10), every question answered (2026-12-11). For today's us
 
 ## API (`apps/api`), one stack
 
-- **Migration `0010_nudges`**: the columns (with `friends.rhythm_due_on`), `not_needed`, `ai_calls` and the indexes in `spec.md`, each limit also a
+- **Migration `0010_nudges`**: the columns (with `friends.rhythm_due_on` and `next_rhythm_days`), `not_needed`, `ai_calls` and the indexes in `spec.md`, each limit also a
   CHECK (`rerolls_left` 0 to 3 and only on a rhythm nudge, `written_by`, `nudges_a_day` 1 to 3, `due_on` on a rhythm nudge
   only, and required there), added NOT VALID then validated, as `0007` does. F2's schema test covers the new table.
 - **`src/rules/rhythm.ts`**: the clock, due day, window, covering, "Sam cancelled" once in a row, Not today, the
@@ -33,7 +33,8 @@ Status: DRAFT (2026-12-10), every question answered (2026-12-11). For today's us
 - The rhythm line after a done pill, "Still want to do this?", the rhythm chip ("↻ Renews rhythm") on bubbles and in Friends, "Back: …".
 - Next day → and Start over in Staging builds; every date on screen comes from the server's today, never the
   phone's.
-- The nudges-about-friend sheet and the birthday nudge, once designed (spec "Screens" 1 to 4).
+- The nudges-about-friend sheet, the birthday nudge and the rhythm picker's live line (`rhythmChoices`), once
+  designed (spec "Screens" 1 to 5).
 - Holding and dropping stay F6's; it calls the same routes.
 
 ## Setup only the founder can do
