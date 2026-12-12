@@ -114,7 +114,8 @@ Priya's birthday Sat Dec 19):
   today. So **Start over** deletes your bubbles and their changes, clears each friend's last catch-up and "Sam
   cancelled" day and `rhythm_due_on` and `next_rhythm_days`, removes a break started on a pretend day, sets
   `nudges_made_for` empty and `days_ahead` to 0, and runs tonight's job; friends, rhythms, birthdays and other breaks
-  stay. **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
+  stay as they stand (a break ended or moved on a pretend day keeps that change: it's a test account, and keeping
+  every old value isn't worth a history table). **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
   account, so pretend days never reach someone else's data. The daily AI cap counts real days, so after 40 steps in
   one real day ideas come from the hand-written list.
 - **The clock** starts at the latest of: the last catch-up (`last_caught_up_on`), the day you added them, the end of
@@ -167,8 +168,9 @@ Priya's birthday Sat Dec 19):
   starts (2:05 AM local, 2:35 in India's half-hour zone) and show from 3 AM, as the main spec's "before the day
   starts, never during it" asks. Today shows only open nudges whose `day` is today or earlier, so the coming day's
   never sit on the last hour of the day before. If that run is missed (a deploy), the next hour's makes them, just
-  after 3 AM: the one exception. Saving a birthday (or a friend with one) makes any birthday nudge for a day already
-  prepared at once (no AI needed), so one added at 2:30 AM isn't skipped. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
+  after 3 AM: the one exception. Saving a birthday that falls today, or on a coming day already prepared, makes that
+  day's "Text happy birthday" at once (no AI needed), so one added on the day or at 2:30 AM isn't skipped; the
+  week-before nudge keeps the next-night rule (5c), and a birthday already past this year waits for next year. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
 - **One call per person a night** (question C), only when someone needs an idea: `claude-haiku-5-5`, effort `low`,
   structured output (a JSON schema: three ideas per friend, each `text`, `details`, `countsAs`), checked again with
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
