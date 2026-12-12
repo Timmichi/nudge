@@ -31,7 +31,7 @@
 | Promise | A bubble the user committed to. It always has a day. Only you, For a friend, or With a friend; or a promise to yourself, with no friend. Committing is what makes it a promise. |
 | Regular promise | A rule that makes one promise for each date it names ("Basketball, Tuesdays"). You keep the promise it made, never the rule. |
 | Rhythm | The set schedule: the longest the user wants to go between catch-ups with a friend. One per friend. |
-| Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in), stars or not. Every catch-up keeps that friend's rhythm. |
+| Catch-up | Anything you do for a friend and mark in the app (any bubble done, "We caught up", a Yes in the check-in), stars or not. Every catch-up renews that friend's rhythm (a new full stretch; on screen "↻ Renews rhythm"). |
 | Today | The main page: today's bubbles, a strip of days, and the reminders tray. |
 | Day strip | The row of days under the title on Today: today as a wide card, the next days as pills with who is on them. |
 | Coming up | A tab of its own (Today · Coming up · Friends · Notes) for everything after today: plans on top (later), then one list by day mixing promises and reminders, then one line per month. |
