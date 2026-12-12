@@ -19,11 +19,12 @@ can do.
 - [ ] **6. The nightly job, `run-nudges` and Next day.** Shows: run twice, nothing twice; a missed hour caught up; B
   never gets A's nudges; Next day and Start over give 404 in production;
   Next day refused while sharing a bubble; after Start over, nothing of yours that happened (a catch-up, a done, a change) is dated after
-  real today, and the only later dates are the nudges the job just made (their `due_on`).
+  real today, and the only later dates are the nudges the job just made (their `due_on`) and the end of a break it kept.
 - [ ] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
 - [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
   call answers `ideas_unavailable` with the roll kept; a resent `actionId` answers the same idea.
-- [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line).
+- [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line;
+  Today shows a nudge only from its `day`, and hidden nudges don't stop a day clearing).
 - [ ] **10. Nudges a day and birthday nudges on a friend** (with the friends session).
 - [ ] **11. F: the design board** (spec "Screens" 1 to 5), one option set, then your picks.
 - [ ] **12. iOS: the nudge sheets and answers.** Shows: screenshots next to the final frames.

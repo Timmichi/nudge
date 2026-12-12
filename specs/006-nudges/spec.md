@@ -155,6 +155,7 @@ Priya's birthday Sat Dec 19):
   day, they're back; once the day has passed while off, they end `not_needed` (5e). The job makes each birthday nudge
   on the night its own day starts (`day` = 7 days before, or the birthday), never earlier, so neither waits unseen.
 - **Taking a break:** no new nudges for that friend, and their open nudges leave the board until it ends (F2).
+  A hidden nudge (a break, birthday nudges off) needs no answer: it never stops a day clearing.
 - **Titles from Nudge:** verb first, about 30 characters, at most 40 (F4's count); a name is allowed when it
   reads better (2026-12-09; the chip already shows who, so the prompt prefers none); "Counts as" by the
   F5 pick order. The server checks each idea and drops one that breaks a rule.
@@ -164,7 +165,10 @@ Priya's birthday Sat Dec 19):
 - **pg-boss**, every hour at :05 UTC, prepares for each person the day that is theirs an hour from now (their today
   at now + 1 hour), if it is after their `nudges_made_for` (3d). So a day's nudges are made in the hour before it
   starts (2:05 AM local, 2:35 in India's half-hour zone) and show from 3 AM, as the main spec's "before the day
-  starts, never during it" asks. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
+  starts, never during it" asks. Today shows only open nudges whose `day` is today or earlier, so the coming day's
+  never sit on the last hour of the day before. If that run is missed (a deploy), the next hour's makes them, just
+  after 3 AM: the one exception. Saving a birthday (or a friend with one) makes any birthday nudge for a day already
+  prepared at once (no AI needed), so one added at 2:30 AM isn't skipped. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
 - **One call per person a night** (question C), only when someone needs an idea: `claude-haiku-5-5`, effort `low`,
   structured output (a JSON schema: three ideas per friend, each `text`, `details`, `countsAs`), checked again with
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
