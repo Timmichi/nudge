@@ -173,7 +173,8 @@ Priya's birthday Sat Dec 19):
   week-before nudge keeps the next-night rule (5c), and a birthday already past this year waits for next year.
 - **One set of rules however a nudge is made** (the night run, a late catch-up run, a saved birthday): none during a
   break or with birthday nudges off; nudges a day applies (a birthday's own-day nudge is dated today, so it wins);
-  and one made, re-dated or reopened after its day has started needs no answer for that day to clear, so you're never marked for a nudge
+  and one Nudge itself made, re-dated or reopened after its day has started (not one your own Undo brought back)
+  needs no answer for that day to clear, so you're never marked for a nudge
   you may not have seen. Clearing a birthday, or changing it so a nudge's new day has passed, ends that open birthday
   nudge (`not_needed`); if a later change gives it a day that hasn't passed, that same row is re-dated and reopens,
   so `nudge_key` still never brings back one you answered. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
