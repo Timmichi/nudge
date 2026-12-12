@@ -104,8 +104,9 @@ Priya's birthday Sat Dec 19):
 ## The rules (`src/rules/rhythm.ts`, `src/rules/nudges.ts`; no database)
 
 - **Nudge's day ends at 3 AM** (decided 2026-12-09, for every feature): 12:40 AM Tuesday is still Monday, so a
-  late call counts for Monday and "tomorrow" said at 1 AM means Tuesday. **Today** for a person is the local date of
-  (now − 3 hours), plus `days_ahead`; every rule and route takes it from one function, never the computer's clock.
+  late call counts for Monday and "tomorrow" said at 1 AM means Tuesday. **Today** for a person is their local date,
+  or the day before it while their local clock reads before 3 AM (read on the local clock, never by subtracting
+  hours, so a daylight-saving night lands on the right day), plus `days_ahead`; every rule and route takes it from one function, never the computer's clock.
   F3's and F4's date code moves to it in F5's first PR; `nudge-rebuild-spec.md`'s midnight rules (F3, F4, F7) change
   first. A promise timed 12 AM to 2:59 AM is the end of its day's board, after 11 PM.
 - **Pretend days only move forward.** Going back would leave things dated in the future: a catch-up on Dec 16
@@ -122,7 +123,8 @@ Priya's birthday Sat Dec 19):
   at least 1 and at most 7 (weekly 2, every 2 weeks 4, monthly 7).
 - **The nightly job** makes a rhythm nudge with `day` = its shows-from day and `due_on` = its due day.
 - **Changing the rhythm** (decided 2026-12-10, 5a; like a phone plan: an upgrade now, a downgrade at the next bill):
-  more often applies now, due = the sooner of the old due day and today + the new rhythm, so never overdue at once;
+  more often applies now, due = the sooner of the old due day and today + the new rhythm, so a rhythm that isn't
+  overdue never becomes overdue at once, and one already overdue stays overdue (no change helps with what's due);
   less often waits in `next_rhythm_days` until the next catch-up, and until then the current rhythm runs as it was
   (its due day, window and overdue pips; overdue stays overdue; the friend's page says "Weekly · monthly after your
   next catch-up"); None applies now, empties both, and the open rhythm nudge goes (`not_needed`). Changing again
@@ -141,7 +143,8 @@ Priya's birthday Sat Dec 19):
 - **Promise from a rhythm nudge:** a day up to the due day; overdue, today to 7 days ahead.
 - **Skip:** just-in-time and birthday only. No repeat check on the server (5b): the AI sees the last 10 bubbles with
   that friend, whatever happened to them (done, skipped, expired, not needed, still open), and is told not to repeat
-  or closely echo them. The hand-written list takes its ideas in turn, passing over any among those 10.
+  or closely echo them. The hand-written list takes its ideas in turn, passing over any among those 10; when all are among them, it
+  takes the one used longest ago, so an idea always comes.
 - **Nudges a day** counts Nudge's own nudges for that friend on the board today, except a rhythm nudge that's due or
   overdue. Over the setting, the one dated today wins, then birthday, then rhythm; the rest wait for a later night.
 - **Birthday:** Feb 29 falls on Feb 28 in other years. The day's nudge counts as Text (F5b); the week-before one
@@ -158,8 +161,10 @@ Priya's birthday Sat Dec 19):
 
 ## The nightly job and the AI
 
-- **pg-boss**, every hour at :05: everyone whose today (above) is after their `nudges_made_for` (3d), so nudges come
-  at 3:05 AM, just after the day starts. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
+- **pg-boss**, every hour at :05 UTC, prepares for each person the day that is theirs an hour from now (their today
+  at now + 1 hour), if it is after their `nudges_made_for` (3d). So a day's nudges are made in the hour before it
+  starts (2:05 AM local, 2:35 in India's half-hour zone) and show from 3 AM, as the main spec's "before the day
+  starts, never during it" asks. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
 - **One call per person a night** (question C), only when someone needs an idea: `claude-haiku-5-5`, effort `low`,
   structured output (a JSON schema: three ideas per friend, each `text`, `details`, `countsAs`), checked again with
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.

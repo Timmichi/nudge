@@ -28,8 +28,8 @@ Status: DRAFT (2026-12-10), every question answered (2026-12-11). For today's us
 
 ## iOS (`apps/ios`), a second stack once the board is decided
 
-- The details sheets for a rhythm nudge and a nudge, wired to Did it, Promise, Not today (with the locked state and
-  tip) and Skip; the reroll menu with the dice count.
+- The details sheet for a rhythm nudge (Did it, Promise, Not today with its locked state and tip, no Skip; the
+  reroll menu with the dice count) and for any other nudge (Did it, Promise, Skip, no Not today, no reroll).
 - The rhythm line after a done pill, "Still want to do this?", the rhythm chip ("↻ Renews rhythm") on bubbles and in Friends, "Back: …".
 - Next day → and Start over in Staging builds; every date on screen comes from the server's today, never the
   phone's.

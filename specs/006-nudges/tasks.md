@@ -4,6 +4,8 @@ Status: DRAFT (2026-12-11). One visible behaviour per task, one small PR each. *
 can do.
 
 - [x] **0. F: answer `spec.md`'s questions A to I** (2026-12-09 to 11; all answered).
+- [ ] **0b. The day ends at 3 AM** (`todayFor(user)`, F5's first PR; `nudge-rebuild-spec.md` already says so).
+  Shows: F3's and F4's dates read from it; 12:40 AM Tuesday is Monday; both daylight-saving nights in New York.
 - [ ] **1. The nudge tables** (`0010_nudges`). Shows: the schema test with `ai_calls`; the CHECKs refusing a reroll
   count on a promise and a `due_on` on a promise.
 - [ ] **2. The rhythm rules** (`rhythm.ts`). Shows: tests for weekly, 2-week and monthly windows, covering, a rhythm change each way, a move
@@ -11,11 +13,13 @@ can do.
 - [ ] **3. Which nudges a night makes** (`nudges.ts`, `ideas.ts`). Shows: nudges a day, birthdays (Feb 29), a
   late birthday, bad ideas dropped; the hand-written ideas for **F** to read.
 - [ ] **4. F: an Anthropic key for staging into Railway.** I'll give the clicks.
-- [ ] **5. The AI module and its caps.** Shows: at 40 calls today, or 20,000 this month, no call and a list idea;
+- [ ] **5. The AI module and its caps.** Shows: at 40 answered calls today, or 20,000 this month, no call and a list idea; 40 failed calls
+  don't count;
   every call logged with its cost; a refusal or a bad answer falls back.
 - [ ] **6. The nightly job, `run-nudges` and Next day.** Shows: run twice, nothing twice; a missed hour caught up; B
   never gets A's nudges; Next day and Start over give 404 in production;
-  Next day refused while sharing a bubble; after Start over, no row of yours is dated after real today.
+  Next day refused while sharing a bubble; after Start over, nothing of yours that happened (a catch-up, a done, a change) is dated after
+  real today, and the only later dates are the nudges the job just made (their `due_on`).
 - [ ] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
 - [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
   call answers `ideas_unavailable` with the roll kept; a resent `actionId` answers the same idea.
