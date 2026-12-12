@@ -170,7 +170,12 @@ Priya's birthday Sat Dec 19):
   never sit on the last hour of the day before. If that run is missed (a deploy), the next hour's makes them, just
   after 3 AM: the one exception. Saving a birthday that falls today, or on a coming day already prepared, makes that
   day's "Text happy birthday" at once (no AI needed), so one added on the day or at 2:30 AM isn't skipped; the
-  week-before nudge keeps the next-night rule (5c), and a birthday already past this year waits for next year. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
+  week-before nudge keeps the next-night rule (5c), and a birthday already past this year waits for next year.
+- **One set of rules however a nudge is made** (the night run, a late catch-up run, a saved birthday): none during a
+  break or with birthday nudges off; nudges a day applies (a birthday's own-day nudge is dated today, so it wins);
+  and one made after its day has started needs no answer for that day to clear, so you're never marked for a nudge
+  you may not have seen. Changing or clearing a birthday ends (`not_needed`) any open birthday nudge whose new day
+  has passed. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
 - **One call per person a night** (question C), only when someone needs an idea: `claude-haiku-5-5`, effort `low`,
   structured output (a JSON schema: three ideas per friend, each `text`, `details`, `countsAs`), checked again with
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
