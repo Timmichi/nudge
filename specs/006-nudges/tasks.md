@@ -1,0 +1,29 @@
+# 006 Nudges from Nudge (F5, F5b): tasks
+
+Status: DRAFT (2026-12-11). One visible behaviour per task, one small PR each. **F** marks a step only the founder
+can do.
+
+- [x] **0. F: answer `spec.md`'s questions A to I** (2026-12-09 to 11; all answered).
+- [ ] **1. The nudge tables** (`0010_nudges`). Shows: the schema test with `ai_calls`; the CHECKs refusing a reroll
+  count on a promise and a `due_on` on a promise.
+- [ ] **2. The rhythm rules** (`rhythm.ts`). Shows: tests for weekly, 2-week and monthly windows, covering, a rhythm change each way, a move
+  past the due day, "Sam cancelled" twice, a break ending, in two time zones.
+- [ ] **3. Which nudges a night makes** (`nudges.ts`, `ideas.ts`). Shows: nudges a day, birthdays (Feb 29), a
+  late birthday, bad ideas dropped; the hand-written ideas for **F** to read.
+- [ ] **4. F: an Anthropic key for staging into Railway.** I'll give the clicks.
+- [ ] **5. The AI module and its caps.** Shows: at 40 calls today, or 20,000 this month, no call and a list idea;
+  every call logged with its cost; a refusal or a bad answer falls back.
+- [ ] **6. The nightly job, `run-nudges` and Next day.** Shows: run twice, nothing twice; a missed hour caught up; B
+  never gets A's nudges; Next day and Start over give 404 in production;
+  Next day refused while sharing a bubble; after Start over, no row of yours is dated after real today.
+- [ ] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
+- [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; capped gives `fromList`.
+- [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line).
+- [ ] **10. Nudges a day and birthday nudges on a friend** (with the friends session).
+- [ ] **11. F: the design board** (spec "Screens" 1 to 4), one option set, then your picks.
+- [ ] **12. iOS: the nudge sheets and answers.** Shows: screenshots next to the final frames.
+- [ ] **13. iOS: the rhythm line, renews rhythm, back line, still want.** Shows: a screen recording.
+- [ ] **14. iOS: nudges about a friend, birthday nudges.** Shows: screenshots.
+- [ ] **14b. iOS: Next day → and Start over** in Staging builds only. Shows: a week stepped through in a recording.
+- [ ] **15. F: on your iPhone,** Nudge Staging stepping with Next day: the spec's last acceptance line.
+- [ ] **16. Close F5:** tick `spec.md`'s criteria, each with its test or your check.
