@@ -174,8 +174,9 @@ Priya's birthday Sat Dec 19):
 - **One set of rules however a nudge is made** (the night run, a late catch-up run, a saved birthday): none during a
   break or with birthday nudges off; nudges a day applies (a birthday's own-day nudge is dated today, so it wins);
   and one made after its day has started needs no answer for that day to clear, so you're never marked for a nudge
-  you may not have seen. Changing or clearing a birthday ends (`not_needed`) any open birthday nudge whose new day
-  has passed. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
+  you may not have seen. Clearing a birthday, or changing it so a nudge's new day has passed, ends that open birthday
+  nudge (`not_needed`); if its day comes back (the birthday changed back), that same row reopens, so `nudge_key`
+  still never brings back one you answered. A missed hour (a deploy) is picked up the next hour; running twice makes nothing twice (`nudge_key`).
 - **One call per person a night** (question C), only when someone needs an idea: `claude-haiku-5-5`, effort `low`,
   structured output (a JSON schema: three ideas per friend, each `text`, `details`, `countsAs`), checked again with
   Zod. The first idea that passes the checks is used; the other two are thrown away, never stored (6a). Not the Batch API: half the price, but it can take hours, and the nudges must be there before you wake.
