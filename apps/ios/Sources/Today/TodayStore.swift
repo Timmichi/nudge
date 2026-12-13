@@ -139,11 +139,8 @@ import SwiftUI
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
             // Only the newest save's total counts: answers can arrive out of order.
             if move == self.starMoves { self.starTotal = kept.starTotal }
-            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
             self.show(
-                done,
-                undo: undoable
-                    ? Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord) : nil)
+                done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
         }
     }
 
@@ -157,11 +154,8 @@ import SwiftUI
             await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
         } then: { [weak self] changeId in
             guard let self else { return }
-            // No Undo the server would refuse (10 s from the call-off itself, which a late Try again is past).
-            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
             self.show(
-                .note("Called off", detail: promise.withWhom),
-                undo: undoable ? Undo(bubbleId: promise.id, changeId: changeId) : nil)
+                .note("Called off", detail: promise.withWhom), undo: Self.undo(promise.id, changeId, since: started))
             // Saved, even on a later Try again: "Still want to?".
             // Only if nothing else has opened since: a slow save never replaces a card being edited.
             if self.sheet == nil { self.sheet = .stillWant(promise) }
@@ -205,9 +199,11 @@ import SwiftUI
 
     /// Undo for a change started at `started`, unless the server would refuse it by now: it allows 10 s from the change
     /// itself, which one saved late on Try again is past.
-    private static func undo(_ bubbleId: String, _ changeId: String, since started: ContinuousClock.Instant) -> Undo? {
+    private static func undo(
+        _ bubbleId: String, _ changeId: String, stars: Int = 0, since started: ContinuousClock.Instant
+    ) -> Undo? {
         started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
-            ? Undo(bubbleId: bubbleId, changeId: changeId) : nil
+            ? Undo(bubbleId: bubbleId, changeId: changeId, stars: stars) : nil
     }
 
     /// "Sam cancelled", on its day: no cost. Answers whether it was saved, so the screen can offer another day.
