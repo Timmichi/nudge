@@ -103,11 +103,13 @@ describe("restoring a friend", () => {
   });
 
   // Spec: "A row restored after its day passed, open when hidden, comes back cancelled, so restoring never breaks a
-  // promise." Break: their part left open to count as broken, or a delete and restore excusing one already overdue.
+  // promise." Break: their part left open to count as broken (also one due on the day they were deleted), or a delete
+  // and restore excusing one already overdue.
   it("brings back their part of a promise whose day passed meanwhile as called off, and leaves the rest", async () => {
     const thursday = (await make(a, { text: "Thursday", day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
     const friday = (await make(a, { text: "Friday", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
     const later = (await make(a, { text: "Later", day: "2026-12-20", friendIds: [sam] })).json<{ id: string }>().id;
+    const sameDay = (await make(a, { text: "Same day", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     accounts.clock.now = at("2026-12-11T09:00:00Z"); // Thursday is overdue, waiting for the check-in
     await remove(a, sam);
     accounts.clock.now = at("2026-12-15T09:00:00Z");
@@ -115,6 +117,7 @@ describe("restoring a friend", () => {
     expect(await promiseNow(a, thursday)).toMatchObject({ friends: [{ id: sam, state: "open" }] });
     expect(await promiseNow(a, friday)).toMatchObject({ friends: [{ id: sam, state: "cancelled" }, { id: leo, state: "open" }] });
     expect(await promiseNow(a, later)).toMatchObject({ state: "open", friends: [{ id: sam, state: "open" }] });
+    expect(await promiseNow(a, sameDay)).toMatchObject({ friends: [{ id: sam, state: "cancelled" }] });
   });
 
   // Decided while building: a promise you answered with Leo, or made "Just you", while Sam was away stays so. Break:
