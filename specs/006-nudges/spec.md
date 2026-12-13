@@ -130,8 +130,9 @@ Priya's birthday Sat Dec 19):
   less often waits in `next_rhythm_days` until the next catch-up, and until then the current rhythm runs as it was
   (its due day, window and overdue pips; overdue stays overdue; the friend's page says "Weekly · monthly after your
   next catch-up"); None applies now, empties both, and the open rhythm nudge goes (`not_needed`). Changing again
-  before the catch-up applies the same rule to the rhythm now running. An open rhythm nudge's `due_on` and `day`
-  follow the due day. No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
+  before the catch-up applies the same rule to the rhythm now running. An open rhythm nudge's `due_on` follows the
+  due day; its `day` stays, so a nudge on Today stays there (2026-12-13). With none open, a change that brings the
+  window to today makes its nudge the next night, like the week-before birthday nudge (5c). No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
   Dec 24 → weekly, due Dec 21; weekly due tomorrow → monthly, still due tomorrow, monthly from the catch-up on.
 - **Covering:** an open promise with that friend dated on or before the due day hides the rhythm nudge and gets
   `renewsRhythm` for them. Once overdue, an open promise with them dated today to 7 days ahead covers it (the days
