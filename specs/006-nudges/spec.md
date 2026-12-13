@@ -17,7 +17,8 @@ needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises
 4. **Change the idea:** edit the words and Save (it stays a nudge with your words), or roll the dice (3 per rhythm
    nudge): like this, from what Nudge knows, surprise me, a challenge, make it a…, tell Nudge what you want.
 5. **Any catch-up renews the rhythm:** do anything for Noah and his rhythm nudge floats off with "Rhythm with Noah
-   renewed · next due Dec 16" once the done pill's Undo is gone. A promise with him dated after his clock started and on or before the due day hides it, with
+   renewed · next due Dec 16" once the done pill's Undo is gone. Undo puts the rhythm back, unless it has been
+   changed on the rhythm sheet since: then, like any later change, Undo is too late. A promise with him dated after his clock started and on or before the due day hides it, with
    a rhythm chip on that promise ("↻ Renews rhythm", F); move it past the due day and Nudge warns first, and the
    nudge comes back.
 6. **Overdue:** "RHYTHM · 9 DAYS OVERDUE", the same bubble every day until you catch up; it then closes as
