@@ -336,3 +336,23 @@ describe("GET /v1/today", () => {
     expect(open((await today(a.authorization)).days[0])).toHaveLength(2);
   });
 });
+
+// specs/006-nudges "The nightly job and the AI": the job makes a day's nudges in the hour before it starts, and Today
+// shows an open nudge only from its day, so they never sit on the last hour of the day before. Break: the board
+// reading every open nudge whatever its day.
+describe("a nudge made for the coming day", () => {
+  it("waits for 3 AM", async () => {
+    const you = await signedUp("America/New_York");
+    const priya = await friend(you.authorization, "Priya");
+    await bubble(you.id, priya, { kind: "nudge", nudgeType: "birthday", text: "Text happy birthday", day: "2026-12-13" });
+    const board = async (iso: string) => {
+      accounts.clock.now = new Date(iso);
+      const res = await accounts.app.inject({ method: "GET", url: "/v1/today", headers: { authorization: you.authorization } });
+      const today = res.json<{ days: { date: string; bubbles: { text: string }[] }[] }>().days[0];
+      return { date: today?.date, texts: today?.bubbles.map((b) => b.text) };
+    };
+    // 2:30 AM Sun Dec 13 in New York is still Saturday's day.
+    expect(await board("2026-12-13T07:30:00Z")).toEqual({ date: "2026-12-12", texts: [] });
+    expect(await board("2026-12-13T08:00:00Z")).toEqual({ date: "2026-12-13", texts: ["Text happy birthday"] });
+  });
+});
