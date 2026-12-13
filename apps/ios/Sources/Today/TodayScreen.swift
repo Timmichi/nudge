@@ -27,7 +27,7 @@ struct TodayScreen: View {
             switch store.result {
             case nil:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(NudgeColor.sky.ignoresSafeArea())
+                    .nudgeSky()
             case .loaded(let board) where board.asksForAFriend:
                 EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
             case .loaded(let board):
@@ -59,7 +59,7 @@ struct TodayScreen: View {
                 .overlay(alignment: .topTrailing) {
                     Chip(systemImage: "gearshape", label: "Settings", action: onSettings).padding(NudgeSpace.page)
                 }
-                .background(NudgeColor.sky.ignoresSafeArea())
+                .nudgeSky()
             }
         }
         .task(id: [attempt, refresh]) {

@@ -62,7 +62,7 @@ struct FriendsView: View {
             }
             .padding(.horizontal, NudgeSpace.m)
         }
-        .background(NudgeColor.sky.ignoresSafeArea())
+        .nudgeSky()
         // The keyboard covers the action bar and tabs rather than pushing them up over the list.
         .ignoresSafeArea(.keyboard)
         .task { await store.load() }

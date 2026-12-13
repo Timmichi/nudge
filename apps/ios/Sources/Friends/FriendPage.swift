@@ -31,7 +31,7 @@ struct FriendPage: View {
                 .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
             }
         }
-        .background(NudgeColor.sky.ignoresSafeArea())
+        .nudgeSky()
         .toolbar(.hidden, for: .navigationBar)
         // Gone from the list (removed here or elsewhere): back to Friends.
         .onChange(of: store.all.contains { $0.id == id }) { _, here in if !here { dismiss() } }

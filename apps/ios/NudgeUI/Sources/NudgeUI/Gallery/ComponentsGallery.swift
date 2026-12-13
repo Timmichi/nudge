@@ -66,7 +66,7 @@ public struct ComponentsGallery: View {
             }
             .padding(NudgeSpace.page)
         }
-        .background(NudgeColor.sky.ignoresSafeArea())
+        .nudgeSky()
         .nudgeSheet(isPresented: $sheetShown) {
             NudgeSheet(eyebrow: "Promise · Noah · Sat 28") {
                 NudgeField("What") { Text("Help Noah move") }
