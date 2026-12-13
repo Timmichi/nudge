@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
-import { catchUp, changeRhythm, covers, daysOverdue, notToday, promiseDays, stretchOf, type RhythmFriend } from "./rhythm.js";
+import { changeRhythm, covers, daysOverdue, notToday, promiseDays, renew, stretchOf, type RhythmFriend } from "./rhythm.js";
 
 // specs/006-nudges "The rules" and its worked example: Noah weekly, last caught up Mon Dec 7, so due Mon Dec 14, shows
 // from Sat Dec 12. Every expected day below is worked out from the spec's rules by hand.
@@ -29,6 +29,12 @@ describe("the due day and when the rhythm nudge shows", () => {
     expect(stretch(twoWeeks, "2026-12-02")).toMatchObject({ dueOn: "2026-12-15", showsFrom: "2026-12-11" });
     const monthly = withNoah({ rhythmDays: 30, lastCaughtUpOn: "2026-12-01" });
     expect(stretch(monthly, "2026-12-02")).toMatchObject({ dueOn: "2026-12-31", showsFrom: "2026-12-24" });
+  });
+
+  // Break: a daily rhythm showing a day early, which is the day its clock starts, so Did it never closes it.
+  it("shows a daily rhythm on its due day only", () => {
+    expect(stretch(withNoah({ rhythmDays: 1 }), "2026-12-07")).toMatchObject({ dueOn: "2026-12-08", showsFrom: "2026-12-08" });
+    expect(renew(withNoah({ rhythmDays: 1 }), "2026-12-08", "catch_up", "2026-12-08").nudge).toBe("close");
   });
 
   // Break: counting from the last catch-up alone, so a friend added (or a break ended) later is due at once.
@@ -65,6 +71,18 @@ describe('"Sam cancelled"', () => {
     const again = withNoah({ lastCaughtUpOn: "2026-12-11", cancelledOn: ["2026-12-05", "2026-12-10", "2026-12-15"] });
     expect(stretch(again, "2026-12-16").dueOn).toBe("2026-12-22");
   });
+
+  // Break: a "more often" due day outliving the cancel that restarted the clock. Monthly from Nov 24 (due Dec 24),
+  // weekly from Dec 20 (still due Dec 24); then the check-in records Sam cancelling on Dec 15: weekly from Dec 15.
+  it("starts the clock again like a catch-up, and a second in a row changes nothing", () => {
+    const monthly = withNoah({ rhythmDays: 30, lastCaughtUpOn: "2026-11-24" });
+    const weekly = { ...monthly, ...changeRhythm(monthly, "2026-12-20", 7) };
+    expect(stretch(weekly, "2026-12-20").dueOn).toBe("2026-12-24");
+    const cancelled = renew(weekly, "2026-12-15", "cancelled", "2026-12-20");
+    expect(cancelled.nudge).toBe("redate");
+    expect(stretch(cancelled.friend, "2026-12-20").dueOn).toBe("2026-12-22");
+    expect(renew(cancelled.friend, "2026-12-19", "cancelled", "2026-12-20").nudge).toBe("unchanged");
+  });
 });
 
 describe("a promise covering the rhythm", () => {
@@ -73,6 +91,8 @@ describe("a promise covering the rhythm", () => {
     const s = stretch(noah, "2026-12-12");
     expect(covers(s, "2026-12-13", "2026-12-12")).toBe(true);
     expect(covers(s, "2026-12-14", "2026-12-12")).toBe(true);
+    // Dinner on Sat Dec 12, still open on Sun waiting for the check-in, is still on or before the due day.
+    expect(covers(s, "2026-12-12", "2026-12-13")).toBe(true);
     // Dinner moved from Sun Dec 13 to Tue Dec 15: the nudge comes back.
     expect(covers(s, "2026-12-15", "2026-12-12")).toBe(false);
   });
@@ -109,7 +129,7 @@ describe("a rhythm change (5a), Mon Dec 14", () => {
     const weekly = { ...monthly, ...changeRhythm(monthly, today, 7) };
     expect(stretch(weekly, today)).toMatchObject({ dueOn: "2026-12-21", showsFrom: "2026-12-19" });
     // From the next catch-up on, weekly from that day.
-    expect(stretch(catchUp(weekly, "2026-12-18", "2026-12-18").friend, "2026-12-18").dueOn).toBe("2026-12-25");
+    expect(stretch(renew(weekly, "2026-12-18", "catch_up", "2026-12-18").friend, "2026-12-18").dueOn).toBe("2026-12-25");
   });
 
   // Break: more often pushing an overdue rhythm out to today + the new rhythm, so changing it clears what's due.
@@ -123,7 +143,7 @@ describe("a rhythm change (5a), Mon Dec 14", () => {
     const weekly = withNoah({ lastCaughtUpOn: "2026-12-08" });
     const changed = { ...weekly, ...changeRhythm(weekly, today, 30) };
     expect(stretch(changed, today)).toMatchObject({ dueOn: "2026-12-15", showsFrom: "2026-12-13" });
-    expect(stretch(catchUp(changed, "2026-12-15", "2026-12-15").friend, "2026-12-15").dueOn).toBe("2027-01-14");
+    expect(stretch(renew(changed, "2026-12-15", "catch_up", "2026-12-15").friend, "2026-12-15").dueOn).toBe("2027-01-14");
   });
 
   // Break: None leaving a due day behind, so a rhythm nudge still comes.
@@ -135,18 +155,21 @@ describe("a rhythm change (5a), Mon Dec 14", () => {
 describe("a catch-up and the open rhythm nudge", () => {
   // Break: closing the nudge on a catch-up whose new stretch is already showing, or re-dating it on one that is not.
   it("closes it when the new stretch shows after today, and re-dates it when backdated", () => {
-    expect(catchUp(noah, "2026-12-13", "2026-12-13").nudge).toBe("close");
+    expect(renew(noah, "2026-12-13", "catch_up", "2026-12-13").nudge).toBe("close");
     // Monthly, last caught up Nov 10 (due Dec 10, overdue on Dec 14); "We caught up" on Nov 20 makes it due Dec 20,
     // showing from Dec 13: still on Today, re-dated.
     const overdue = withNoah({ rhythmDays: 30, lastCaughtUpOn: "2026-11-10" });
-    const backdated = catchUp(overdue, "2026-11-20", "2026-12-14");
+    const backdated = renew(overdue, "2026-11-20", "catch_up", "2026-12-14");
     expect(backdated.nudge).toBe("redate");
     expect(stretch(backdated.friend, "2026-12-14").dueOn).toBe("2026-12-20");
   });
 
-  // Break: a catch-up from before a break's end moving the clock back.
-  it("changes nothing when dated before the clock's start", () => {
+  // Break: a catch-up from before a break's end moving the clock back, or being lost (Friends says "Caught up" from it).
+  it("leaves the nudge when dated before the clock's start, but still records the catch-up", () => {
     const back = withNoah({ lastCaughtUpOn: "2026-11-20", breakStartedOn: "2026-11-22", breakUntil: "2026-12-01" });
-    expect(catchUp(back, "2026-11-21", "2026-12-05")).toEqual({ friend: back, nudge: "unchanged" });
+    const result = renew(back, "2026-11-21", "catch_up", "2026-12-05");
+    expect(result.nudge).toBe("unchanged");
+    expect(result.friend.lastCaughtUpOn).toBe("2026-11-21");
+    expect(stretch(result.friend, "2026-12-05").dueOn).toBe("2026-12-08");
   });
 });

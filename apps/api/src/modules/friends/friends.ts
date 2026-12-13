@@ -2,6 +2,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { dayAt, daySql } from "../../rules/day.js";
+import { onBreakOn } from "../../rules/rhythm.js";
 
 export interface Birthday {
   month: number;
@@ -59,9 +60,8 @@ export interface DeletedFriend {
 // onBreak starts a break until that day (null: until you're ready), or ends one today when null.
 export type FriendChanges = Partial<NewFriend> & { onBreak?: { until: string | null } | null };
 
-// On a break today: started, and not yet at the day they're back.
-export const onBreakOn = (friend: { breakStartedOn: string | null; breakUntil: string | null }, today: string): boolean =>
-  friend.breakStartedOn !== null && (friend.breakUntil === null || today < friend.breakUntil);
+// On a break today: the rule lives with the rest of the rhythm (rules/rhythm.ts).
+export { onBreakOn };
 
 // Your friends (specs/003-friends). Every query is by your own user id as well as the friend's, so one account can
 // never reach another's friend: someone else's id simply isn't found. timeZone is your account's, for addedOn.
