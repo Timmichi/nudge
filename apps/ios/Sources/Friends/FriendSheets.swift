@@ -69,6 +69,8 @@ struct RhythmSheet: View {
     let close: () -> Void
     @State private var days: Int?
     @State private var choices: [RhythmChoice]?
+    /// The choices couldn't be read (offline, or the server said no): the rule in general instead.
+    @State private var unread = false
 
     init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
         self.friend = friend
@@ -87,9 +89,14 @@ struct RhythmSheet: View {
             if let line {
                 ResultLine(line.title, detail: line.detail, systemImage: line.systemImage)
                     .animation(nil, value: line)
+            } else if unread {
+                ResultLine("More often starts now; less often after your next catch-up.")
             }
         }
-        .task { choices = await store.rhythmChoices(friend.id) }
+        .task {
+            choices = await store.rhythmChoices(friend.id)
+            unread = choices == nil
+        }
     }
 
     /// What Save would do with the choice picked; nil until the choices are read.

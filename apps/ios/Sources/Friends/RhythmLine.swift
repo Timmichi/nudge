@@ -22,19 +22,23 @@ enum RhythmLine {
         var noChange = false
     }
 
-    /// `rhythm` and `nextRhythm` are the friend's now: the rhythm running and one waiting for the next catch-up.
+    /// `rhythm` and `nextRhythm` are the friend's now: the rhythm running and one waiting for the next catch-up. On a
+    /// break nothing is due, so the server sends no due day for any choice.
     static func words(for choice: RhythmChoice, rhythm: Int?, nextRhythm: Int?, name: String) -> Words {
-        if choice.rhythm == (nextRhythm ?? rhythm) {
-            guard let due = choice.dueOn else {
-                return Words(title: "No rhythm nudges for \(name)", systemImage: "calendar.badge.minus", noChange: true)
-            }
-            return Words(title: "Due \(day(due)) · no change", noChange: true)
+        guard let days = choice.rhythm else {
+            return Words(
+                title: "No rhythm nudges for \(name)", systemImage: "calendar.badge.minus",
+                noChange: (nextRhythm ?? rhythm) == nil)
         }
-        guard let due = choice.dueOn else {
-            return Words(title: "No rhythm nudges for \(name)", systemImage: "calendar.badge.minus")
+        if days == (nextRhythm ?? rhythm) {
+            return Words(title: "\(choice.dueOn.map { "Due \(day($0))" } ?? often(days)) · no change", noChange: true)
         }
-        guard choice.waitsForCatchUp, let days = choice.rhythm else { return Words(title: "Next due \(day(due))") }
-        return Words(title: "\(often(days)) after your next catch-up", detail: "Still due \(day(due))")
+        if choice.waitsForCatchUp {
+            return Words(
+                title: "\(often(days)) after your next catch-up", detail: choice.dueOn.map { "Still due \(day($0))" })
+        }
+        guard let due = choice.dueOn else { return Words(title: "\(often(days)) after your break") }
+        return Words(title: "Next due \(day(due))")
     }
 
     /// "Monthly", "Weekly", or the picker's own words ("Every 3 months", "Every 10 days").

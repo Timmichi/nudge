@@ -32,6 +32,16 @@ import Testing
         #expect(line(none) == .init(title: "No rhythm nudges for Noah", systemImage: "calendar.badge.minus"))
     }
 
+    // Break: on a break (no due day for any choice), a rhythm described as No rhythm, or Save left on for the same.
+    @Test func onABreakTheRhythmCountsFromItsEnd() {
+        let weekly = RhythmChoice(rhythm: 7, dueOn: nil, waitsForCatchUp: false)
+        #expect(line(weekly) == .init(title: "Weekly after your break"))
+        let same = RhythmChoice(rhythm: 14, dueOn: nil, waitsForCatchUp: false)
+        #expect(line(same) == .init(title: "Every 2 weeks · no change", noChange: true))
+        let monthly = RhythmChoice(rhythm: 30, dueOn: nil, waitsForCatchUp: true)
+        #expect(line(monthly) == .init(title: "Monthly after your next catch-up"))
+    }
+
     // Break: Save left on for the rhythm already set, or for the one already waiting for the next catch-up.
     @Test func theRhythmAlreadySetChangesNothing() {
         let same = RhythmChoice(rhythm: 14, dueOn: "2026-12-21", waitsForCatchUp: false)
