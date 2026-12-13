@@ -131,13 +131,7 @@ struct HomeView: View {
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
-                // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
-                .task {
-                    today.afterSave = { [comingUp, friends] in
-                        await comingUp.load()
-                        await friends.load()
-                    }
-                }
+                .task { today.afterSave = { [comingUp] in await comingUp.load() } }
                 .onChange(of: today.sheet?.id) { if let detents = today.sheet?.detents { sheetDetents = detents } }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
                     AddFriendSheet(
