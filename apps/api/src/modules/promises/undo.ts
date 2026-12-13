@@ -105,7 +105,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
         if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };
         // A rhythm the catch-up renewed, changed since on the rhythm sheet, is a later change too (specs/006-nudges
         // "Any catch-up renews the rhythm").
-        if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? [], change.new.doneOn))) {
+        if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {
           return { status: "too_late" };
         }
         // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
