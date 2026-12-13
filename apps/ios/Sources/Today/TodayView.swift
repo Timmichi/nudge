@@ -47,6 +47,8 @@ struct TodayView: View {
     /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
     /// is home again.
     @State private var clipBelow: CGFloat = 0
+    /// The board draws over the tray while bubbles can show below it, until the clip is fully home again.
+    @State private var boardInFront = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
@@ -77,8 +79,14 @@ struct TodayView: View {
                         withAnimation(NudgeMotion.Hold.stageFade) { holding = held }
                         if held {
                             clipBelow = trayHeight + NudgeSpace.s
+                            boardInFront = true
                         } else {
-                            withAnimation(NudgeMotion.Hold.clipReturn) { clipBelow = 0 }
+                            // Held again before it's home: stays in front.
+                            withAnimation(NudgeMotion.Hold.clipReturn) {
+                                clipBelow = 0
+                            } completion: {
+                                boardInFront = clipBelow > 0
+                            }
                         }
                     })
                 floating
@@ -123,7 +131,7 @@ struct TodayView: View {
             // Bubbles never go under the tray; while one is held the stage reaches down over the hidden tray, and a
             // bubble let go there springs home over the tray, not under it.
             .clipShape(BoardClip(below: clipBelow))
-            .zIndex(clipBelow > 0 ? 1 : 0)
+            .zIndex(boardInFront ? 1 : 0)
             VStack(spacing: NudgeSpace.s) {
                 VStack(spacing: NudgeSpace.s) {
                     ReminderTray(title: reminders.title, detail: reminders.detail)
