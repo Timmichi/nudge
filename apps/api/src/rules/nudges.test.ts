@@ -197,4 +197,11 @@ describe("the hand-written list", () => {
     const everyOne = Object.values(fallbacks).flat();
     expect(fallbackFor(recent, everyOne).text).toBe("Think of one thing you love about them");
   });
+
+  // Break: starting a friend's turn from another friend's nudge tonight, so their own turn keeps starting over.
+  it("keeps each friend's own turn on a night shared with others", () => {
+    // Coffee (Meet up) is the 7th in turn; next comes the second Text one, whatever the first friend got tonight.
+    const next = fallbackFor(["Grab a coffee together"], ["Call just to hear how they are"]);
+    expect(next.text).toBe("Text them a song you've had on repeat");
+  });
 });

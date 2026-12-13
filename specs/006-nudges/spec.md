@@ -145,7 +145,8 @@ Priya's birthday Sat Dec 19):
 - **Skip:** just-in-time and birthday only. No repeat check on the server (5b): the AI sees the last 10 bubbles with
   that friend, whatever happened to them (done, skipped, expired, not needed, still open), and is told not to repeat
   or closely echo them. The hand-written list takes its ideas in turn, passing over any among those 10; when all are among them, it
-  takes the one used longest ago, so an idea always comes.
+  takes the one used longest ago, so an idea always comes. On one night it also passes over the nudges already given
+  to your other friends, while another is free, so two friends don't get the same one.
 - **Nudges a day** counts Nudge's own nudges for that friend on the board today, except a rhythm nudge that's due or
   overdue. Over the setting, the one dated today wins, then birthday, then rhythm; the rest wait for a later night.
 - **Birthday:** Feb 29 falls on Feb 28 in other years. The day's nudge counts as Text (F5b); the week-before one

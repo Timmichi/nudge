@@ -136,16 +136,14 @@ function readAnswer(message: Message, count: number): { result: CallResult; nudg
   return nudges.every((n) => n === null) ? { result: "bad_answer", nudges: [] } : { result: "ok", nudges };
 }
 
-// Each friend's nudge, from the hand-written list for any without one. The list's nudges given tonight count as the
-// newest bubbles, so two friends on the same night don't get the same one.
+// Each friend's nudge, from the hand-written list for any without one. The list passes over the nudges already given
+// tonight, so two friends on the same night get different ones unless more need the list than it has free.
 function withList(friends: FriendToWrite[], written: (Nudge | null)[]): Nudge[] {
   const tonight: string[] = [];
   return friends.map((friend, i) => {
-    const nudge = written[i] ?? null;
-    if (nudge !== null) return nudge;
-    const listed = { ...fallbackFor(friend.recent.map((b) => b.title), tonight), details: "" };
-    tonight.unshift(listed.text);
-    return listed;
+    const nudge = written[i] ?? { ...fallbackFor(friend.recent.map((b) => b.title), tonight), details: "" };
+    tonight.push(nudge.text);
+    return nudge;
   });
 }
 

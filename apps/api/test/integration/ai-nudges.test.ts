@@ -195,6 +195,12 @@ describe("writeNudges", () => {
       result: null,
       nudges: [fromList, nextFromList],
     });
+    // Nor the one Claude wrote for another friend.
+    const onlyFirst = fakeAnthropic(message({ friends: [{ friend: 1, nudges: [fromList] }] }));
+    expect(await writeNudges(onlyFirst.ai, pool, user, [sam, otherSam], NOW)).toEqual({
+      result: "ok",
+      nudges: [fromList, nextFromList],
+    });
   });
 
   // Break: sending a call over a cap (capReached itself is tested in ai-calls.test.ts).
