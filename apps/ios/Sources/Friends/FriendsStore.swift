@@ -22,6 +22,10 @@ struct FriendItem: Identifiable, Equatable {
     let contactId: String?
     /// nil is rhythm None.
     let rhythmDays: Int?
+    /// The running rhythm's due day ("YYYY-MM-DD"); nil with no rhythm or on a break.
+    var rhythmDueOn: String? = nil
+    /// A less often rhythm waiting for the next catch-up, or nil.
+    var nextRhythm: Int? = nil
     let birthday: Birthday?
     let pips: Int
     /// On a break today: the day they're back ("YYYY-MM-DD"), or nil for "Until I'm ready". nil when not on a break.
@@ -199,6 +203,22 @@ struct FriendGroup: Identifiable, Equatable {
         }
     }
 
+    /// What Save on the rhythm sheet would do with each choice (GET /v1/friends/:id/rhythm-choices). nil when it
+    /// couldn't be read; the sheet still saves, without its line.
+    func rhythmChoices(_ id: String) async -> [RhythmChoice]? {
+        do {
+            let read = try await api.getRhythmChoices(path: .init(id: id)).ok.body.json
+            return read.choices.map {
+                RhythmChoice(rhythm: $0.rhythm, dueOn: $0.dueOn, waitsForCatchUp: $0.waitsForCatchUp)
+            }
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            Self.log.error(
+                "GET /v1/friends/:id/rhythm-choices failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
+        }
+    }
+
     /// Takes a break from a friend until a day ("YYYY-MM-DD"), or until you're ready (nil): no nudges, the rhythm
     /// stops and pips stay as they are (PUT /v1/friends/:id/break).
     func takeBreak(_ id: String, until: String?) async -> Bool {
@@ -325,6 +345,7 @@ struct FriendGroup: Identifiable, Equatable {
         FriendItem(
             id: friend.id, name: friend.shortName, firstName: friend.firstName, middleName: friend.middleName,
             lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
+            rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

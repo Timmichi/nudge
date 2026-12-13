@@ -61,32 +61,47 @@ private struct FriendSheetFrame<Content: View>: View {
     }
 }
 
+/// Change how often you want to catch up (spec "Screens" 5): the six choices, Any rhythm and No rhythm, with a line
+/// above Save saying what it will do, from the server's rhythm choices.
 struct RhythmSheet: View {
     let friend: FriendItem
     let store: FriendsStore
     let close: () -> Void
     @State private var days: Int?
+    @State private var choices: [RhythmChoice]?
 
     init(friend: FriendItem, store: FriendsStore, close: @escaping () -> Void) {
         self.friend = friend
         self.store = store
         self.close = close
-        _days = State(initialValue: friend.rhythmDays)
+        // A rhythm waiting for the next catch-up is the one you chose last, so it starts picked.
+        _days = State(initialValue: friend.nextRhythm ?? friend.rhythmDays)
     }
 
     var body: some View {
         FriendSheetFrame(
             eyebrow: "Rhythm · \(friend.name)", title: "How often do you want to catch up?", button: "Save",
-            save: save, close: close
+            enabled: line?.noChange != true, save: save, close: close
         ) {
             RhythmPicker(days: $days)
-            Text("A new rhythm counts from your last catch-up.").font(NudgeFont.text)
-                .foregroundStyle(NudgeColor.inkSoft)
+            if let line {
+                ResultLine(line.title, detail: line.detail, systemImage: line.systemImage)
+                    .animation(nil, value: line)
+            }
         }
+        .task { choices = await store.rhythmChoices(friend.id) }
+    }
+
+    /// What Save would do with the choice picked; nil until the choices are read.
+    private var line: RhythmLine.Words? {
+        guard let choice = choices?.first(where: { $0.rhythm == days }) else { return nil }
+        return RhythmLine.words(
+            for: choice, rhythm: friend.rhythmDays, nextRhythm: friend.nextRhythm, name: friend.name)
     }
 
     private func save() async -> Bool {
-        days == friend.rhythmDays ? true : await store.change(friend.id, .init(rhythmDays: .some(days)))
+        days == (friend.nextRhythm ?? friend.rhythmDays)
+            ? true : await store.change(friend.id, .init(rhythmDays: .some(days)))
     }
 }
 
