@@ -47,7 +47,10 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
       return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day > $2", [today]);
     },
     forBoards(userId, today, last) {
-      const onBoards = "(p.state = 'open' and (b.kind = 'nudge' or b.day between $2 and $3)) or p.done_on = $2";
+      // A nudge shows from its day (specs/006-nudges "The nightly job and the AI"): the job makes a day's nudges in
+      // the hour before 3 AM, and they wait for it.
+      const nudge = "b.kind = 'nudge' and (b.day is null or b.day <= $2)";
+      const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day between $2 and $3))) or p.done_on = $2`;
       return readBubbles(pool, userId, `b.deleted_at is null and (${onBoards})`, [today, last]);
     },
     async replaceSamples(userId, today) {
@@ -61,13 +64,13 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
       const b = friends.rows[1]?.id ?? a;
       const c = friends.rows[2]?.id ?? b;
       // No title holds a name: the chip shows who (decision D). The first is a promise to yourself (decision B).
-      const samples: [string, string | null, string, string, string | null, string | null, string | null][] = [
-        // kind, nudge type, text, counts as, day, time, friend
+      const samples: [string, string | null, string, string, string | null, string | null, string | null, string?][] = [
+        // kind, nudge type, text, counts as, day, time, friend, and a rhythm nudge's due day when it isn't its day
         ["promise", null, "Go for a run", "play", today, "07:00", null],
         ["promise", null, "Basketball", "meet_up", today, "18:00", a],
         ["nudge", "birthday", "Wish a happy birthday", "text", today, null, c],
         ["nudge", "rhythm", "Ask how the week went", "call", today, null, a],
-        ["nudge", "rhythm", "Send that playlist", "text", addDays(today, 3), null, b],
+        ["nudge", "rhythm", "Send that playlist", "text", today, null, b, addDays(today, 3)],
         ["nudge", "just_in_time", "Ask how the offer went", "text", null, null, c],
         ["promise", null, "Bring some soup", "give", addDays(today, 2), null, b],
       ];
@@ -85,7 +88,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
         // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
         // promise is promised today, on its day as first set, as what it counts as (specs/005-promises). A nudge
         // is in Nudge's words; a rhythm nudge is due on its day, with 3 rerolls (specs/006-nudges).
-        for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId]] of samples.entries()) {
+        for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId, dueOn]] of samples.entries()) {
           await client.query(
             `with bubble as (
                insert into bubbles (kind, nudge_type, text, details, counts_as, day, time, created_at,
@@ -93,11 +96,12 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
                values ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $10::int / 1000.0),
                        case when $1 = 'promise' then $6::date end, case when $1 = 'promise' then $5 end,
                        case when $1 = 'nudge' then 'nudge' else 'you' end,
-                       case when $2 = 'rhythm' then $6::date end, case when $2 = 'rhythm' then 3 end) returning id
+                       case when $2 = 'rhythm' then coalesce($12::date, $6::date) end,
+                       case when $2 = 'rhythm' then 3 end) returning id
              )
              insert into bubble_members (bubble_id, user_id, friend_id, promised_on)
              select id, $8, $9, case when $1 = 'promise' then $11::date end from bubble`,
-            [kind, nudgeType, text, SAMPLE_DETAILS, countsAs, day, time, userId, friendId, index, today],
+            [kind, nudgeType, text, SAMPLE_DETAILS, countsAs, day, time, userId, friendId, index, today, dueOn ?? null],
           );
         }
         await client.query("commit");

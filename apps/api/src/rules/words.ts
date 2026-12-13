@@ -47,18 +47,19 @@ export function wordsOf(bubble: BoardBubble, now: Now): Words {
     return { label: bubble.day === null ? "Birthday" : `Birthday · ${dayWord(bubble.day, now.date)}`, line: null };
   }
   if (bubble.nudgeType === "rhythm") {
-    if (bubble.day === null) return { label: "Rhythm", line: null };
+    const due = bubble.dueOn ?? bubble.day;
+    if (due === null) return { label: "Rhythm", line: null };
     // Spec F5: the label shows the due day; the line says any catch-up by then keeps it.
-    if (bubble.day < now.date) {
+    if (due < now.date) {
       // "Rhythm 9 days overdue", as everywhere on screen (spec section 3).
-      const late = dayNumber(now.date) - dayNumber(bubble.day);
+      const late = dayNumber(now.date) - dayNumber(due);
       return { label: `Rhythm · ${String(late)} ${late === 1 ? "day" : "days"} overdue`, line: "This, or any catch-up" };
     }
-    if (bubble.day === now.date) {
+    if (due === now.date) {
       const label = isTonight(now) ? "Rhythm · due tonight" : "Rhythm · due today";
       return { label, line: "This, or any catch-up today" };
     }
-    const when = dayWord(bubble.day, now.date);
+    const when = dayWord(due, now.date);
     return { label: `Rhythm · due ${when}`, line: `This, or any catch-up by ${when}` };
   }
   // A just-in-time nudge with no day of its own is for today only (frame "NUDGE · NOAH · TODAY ONLY").
