@@ -115,13 +115,16 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
             date,
           );
           const done = i === 0 ? doneToday : [];
+          // A later day's pill counts its promises only (specs/006-nudges): a rhythm nudge sent there with Not today
+          // is on that day's board but not in the strip.
+          const counted = i === 0 ? [...open, ...done] : open.filter((b) => b.kind === "promise");
           return {
             date,
             name: dayName(date),
             bubbles: [...open, ...done].map((b) => presentToday(b, now)),
-            friends: faces([...open, ...done]),
+            friends: faces(counted),
             done: done.length,
-            total: open.length + done.length,
+            total: counted.length,
           };
         });
         return { hasFriends, days };

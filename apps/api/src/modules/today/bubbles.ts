@@ -48,8 +48,9 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     },
     forBoards(userId, today, last) {
       // A nudge shows from its day (specs/006-nudges "The nightly job and the AI"): the job makes a day's nudges in
-      // the hour before 3 AM, and they wait for it.
-      const nudge = "b.kind = 'nudge' and (b.day is null or b.day <= $2)";
+      // the hour before 3 AM, and they wait for it. A rhythm nudge sent to tomorrow with Not today is read for
+      // tomorrow's board.
+      const nudge = "b.kind = 'nudge' and (b.day is null or b.day <= $2 or (b.nudge_type = 'rhythm' and b.day <= $3))";
       const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day between $2 and $3))) or p.done_on = $2`;
       return readBubbles(pool, userId, `b.deleted_at is null and (${onBoards})`, [today, last]);
     },
