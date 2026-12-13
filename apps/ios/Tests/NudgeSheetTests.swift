@@ -53,26 +53,35 @@ import Testing
         #expect(birthday.nudge?.notToday == nil)
     }
 
-    // Break: a nudge answered on another device leaving its sheet open and empty over Today; or a read that still has
-    // the nudge closing it.
+    // Break: a nudge answered on another device (Did it, or Not today, which moves it to tomorrow) leaving its sheet
+    // open and empty over Today; or a read that still has the nudge closing it.
     @Test func theSheetClosesOnceItsNudgeIsGone() async throws {
         let rhythm = Self.today(
             type: "rhythm", label: "Rhythm · due Fri", line: "This, or any catch-up by Fri",
             extra: #","rerollsLeft":3,"notToday":"allowed""#)
-        let gone = FakeServer.Answer.json(
+        let nudge =
+            #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask","details":"","countsAs":"call","stars":40,"#
+            + #""day":"2026-12-14","time":null,"state":"open","label":"Rhythm","line":null,"place":null,"#
+            + #""firstDay":null,"keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"friends":[],"#
+            + #""writtenBy":"nudge","rerollsLeft":3}"#
+        let empty = #"{"date":"2026-12-13","name":"Sun","bubbles":[],"friends":[],"done":1,"total":1}"#
+        let gone = FakeServer.Answer.json(.ok, #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(empty)]}"#)
+        let tomorrow = FakeServer.Answer.json(
             .ok,
-            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-13","name":"Sun","bubbles":[],"#
-                + #""friends":[],"done":1,"total":1}]}"#)
-        let store = TodayStore(
-            api: APIClient.make(
-                config: config, transport: FakeServer([rhythm, rhythm, gone]), accessToken: { realToken }),
-            clock: ManualClock(), retryPause: .seconds(1))
-        await store.load()
-        store.sheet = .nudge("n1")
-        await store.load()
-        #expect(store.sheet?.id == TodaySheet.nudge("n1").id)
-        await store.load()
-        #expect(store.sheet == nil)
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(empty),{"date":"2026-12-14","name":"Mon","#
+                + #""bubbles":[\#(nudge)],"friends":[],"done":0,"total":1}]}"#)
+        for answered in [gone, tomorrow] {
+            let store = TodayStore(
+                api: APIClient.make(
+                    config: config, transport: FakeServer([rhythm, rhythm, answered]), accessToken: { realToken }),
+                clock: ManualClock(), retryPause: .seconds(1))
+            await store.load()
+            store.sheet = .nudge("n1")
+            await store.load()
+            #expect(store.sheet?.id == TodaySheet.nudge("n1").id)
+            await store.load()
+            #expect(store.sheet == nil)
+        }
     }
 
     // spec "A bubble reads": on the birthday itself the server still sends "Birthday · today" for older builds, and

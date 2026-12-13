@@ -61,7 +61,7 @@ struct NudgeDetailsSheet: View {
                 Task { await store.keep(answering) }
             }
             // Show up now comes with F6; until then it says so, like Remind me.
-            NudgeButton("Show up now", systemImage: "paperplane", kind: .nudge) {
+            NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {
                 store.sheet = nil
                 store.show(.note("Show up now is coming soon", detail: nil))
             }
