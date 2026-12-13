@@ -49,6 +49,8 @@ const rhythmOf = async (): Promise<{ rhythm_days: number | null; next_rhythm_day
     "select rhythm_days, next_rhythm_days from friends where id = $1",
     [sam],
   )).rows[0];
+const dueOn = async (): Promise<string | undefined> =>
+  (await pool.query<{ due: string }>("select due_on::text as due from bubbles where id = $1", [rhythmNudge])).rows[0]?.due;
 const promiseWithSam = async (day = "2026-12-10"): Promise<string> =>
   (await make(a, { day, friendIds: [sam] })).json<{ id: string }>().id;
 
@@ -92,8 +94,8 @@ describe("a catch-up renews the rhythm", () => {
     expect(kept.json()).toMatchObject({ rhythmRenewed: [{ friendId: sam }], stillWant: null });
     expect((await done(a, basketball, actionId)).json()).toEqual(kept.json());
     await undo(a, basketball, kept.json<{ changeId: string }>().changeId);
-    expect(await nudgeState()).toBe("open");
-    expect((await onToday()).find((b) => b.id === rhythmNudge)?.label).toBe("Rhythm · due Fri");
+    // Open again and due Fri, as before the keep.
+    expect([await nudgeState(), await dueOn()]).toEqual(["open", "2026-12-11"]);
   });
 
   // Spec: doing the rhythm nudge itself closes it as done, so nothing else floats off. Break: it named as renewed by
