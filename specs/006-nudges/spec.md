@@ -231,13 +231,17 @@ nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its 
 `locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's are
 "BIRTHDAY · DEC 19" (on the day the server still sends "Birthday · today", so older builds keep loading, and the app hides it when `birthdayToday` is true) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
 birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn` (for an overdue friend, the last day that still
-covers: today plus 7), so the app can warn before a move past it. The warning is a small line with a caution icon under
-the date picker, shown as soon as a day after `rhythmDueOn` is picked; Save still works (copy approved 2026-12-13):
+covers: today plus 7) and `rhythmOverdue` (true once today is past the rhythm's due day; added with iOS task 13), so
+the app can warn before a move past it. The warning is a small line with a caution icon under the date picker, shown as
+soon as a day after `rhythmDueOn` is picked; Save still works. `rhythmOverdue` picks the words (copy approved
+2026-12-13):
 - Before the due day (Noah due Fri Dec 11, Sat Dec 12 picked): "Saturday is after Noah's due day" over "To keep your
-  rhythm with Noah, pick Fri Dec 11 or earlier. Saturday still works, but Noah will show as due on Friday."
-- Overdue (Sat Dec 12 is the last day that covers, Sun Dec 13 picked): "Sunday is too late to catch up with Noah" over
-  "You're overdue with Noah, so pick Sat Dec 12 or earlier to get back on track. Sunday still works, but Noah's nudge
-  stays on Today until then."
+  rhythm with Noah, pick Fri Dec 11 or earlier. Saturday still works, but Noah will show as due on Friday." When the
+  due day is today, the end reads "…but Noah will show as due today."
+- Overdue (it's Sat Dec 5; Sat Dec 12 is the last day that covers; Sun Dec 13 picked): "Sunday is too late to catch up
+  with Noah" over "You're overdue with Noah, so pick Sat Dec 12 or earlier to get back on track. Sunday still works,
+  but Noah's nudge stays on Today until a week before." The covering week moves with each day, so the promise
+  hides the nudge from 7 days before its day (here, from Sun Dec 6).
 
 ## Screens
 
