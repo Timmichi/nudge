@@ -146,6 +146,14 @@ describe("a rhythm change (5a), Mon Dec 14", () => {
     expect(stretch(renew(changed, "2026-12-15", "catch_up", "2026-12-15").friend, "2026-12-15").dueOn).toBe("2027-01-14");
   });
 
+  // Break: a "more often" due day outliving a break that ended after it: weekly due Dec 21, then a break from Dec 20
+  // to Jan 1, and Noah would be back 11 days overdue instead of weekly from Jan 1.
+  it("a break ending after the change starts the clock again", () => {
+    const weekly = { ...monthly, ...changeRhythm(monthly, today, 7) };
+    const back = { ...weekly, breakStartedOn: "2026-12-20", breakUntil: "2027-01-01" };
+    expect(stretch(back, "2027-01-02").dueOn).toBe("2027-01-08");
+  });
+
   // Break: None leaving a due day behind, so a rhythm nudge still comes.
   it("None applies now", () => {
     expect(stretchOf({ ...monthly, ...changeRhythm(monthly, today, null) }, today)).toBeNull();

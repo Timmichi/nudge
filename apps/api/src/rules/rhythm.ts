@@ -52,7 +52,10 @@ export const daysEarly = (rhythmDays: number): number =>
 function stretchAt(friend: RhythmFriend): Stretch | null {
   if (friend.rhythmDays === null) return null;
   const start = clockStart(friend);
-  const dueOn = friend.rhythmDueOn ?? addDays(start, friend.rhythmDays);
+  // A "more often" due day holds until the clock starts again. Any start on or after the day of the change (a break
+  // ending, a catch-up) gives a later due day than it, so taking the later of the two lets it go by itself; renew()
+  // also empties it for a cancel dated before the change.
+  const dueOn = latest([addDays(start, friend.rhythmDays), friend.rhythmDueOn]) ?? start;
   return { start, dueOn, showsFrom: addDays(dueOn, -daysEarly(friend.rhythmDays)) };
 }
 
