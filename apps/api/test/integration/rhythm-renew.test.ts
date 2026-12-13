@@ -153,6 +153,10 @@ describe("a catch-up renews the rhythm", () => {
     expect(await nudgeState()).toBe("not_needed");
     await undo(a, id, caught.json<{ changeId: string }>().changeId);
     expect(await nudgeState()).toBe("open");
+    // Review of #228: sent again (a retry), the undone catch-up renews nothing. Break: "Rhythm with Sam renewed" and
+    // "Still want to…?" again, for a catch-up that no longer exists.
+    const again = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id, countsAs: "call" });
+    expect(again.json()).toMatchObject({ rhythmRenewed: [], stillWant: null });
   });
 
   // Spec: "A backdated one that moves the clock less re-dates the open nudge instead". Sam added Nov 20, weekly: due
@@ -180,8 +184,8 @@ describe("a catch-up renews the rhythm", () => {
     expect([undone.statusCode, await nudgeState()]).toEqual([200, "done"]);
   });
 
-  // Review of #223: a catch-up dated before the clock's start doesn't move it, but still starts a waiting monthly
-  // rhythm. Sam weekly, back from a break on Sat Dec 5 (due Sat Dec 12, showing from today); caught up Fri Dec 4: now
+  // Spec "Any catch-up": one dated before the clock's start moves nothing, but still starts a waiting monthly rhythm,
+  // closing the nudge if its window is then after today. Sam weekly, back from a break on Sat Dec 5 (due Sat Dec 12, showing from today); caught up Fri Dec 4: now
   // monthly from Dec 5, due Mon Jan 4, showing from Dec 28. Break: the nudge left on Today due a month out.
   it("closes the nudge when a catch-up before the clock's start pushes the due day out of view", async () => {
     await weeklySam("nudge");

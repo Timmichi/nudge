@@ -98,8 +98,8 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
             ],
           );
         }
-        const change = await db.query<{ id: string; renewed: Renewed | null }>(
-          `select id, new->'renewed' as renewed from bubble_changes where bubble_id = $1 and user_id = $2 and kind = 'done'
+        const change = await db.query<{ id: string; renewed: Renewed | null; undone: boolean }>(
+          `select id, new->'renewed' as renewed, undone_at is not null as undone from bubble_changes where bubble_id = $1 and user_id = $2 and kind = 'done'
            order by created_at limit 1`,
           [c.id, userId],
         );
@@ -111,8 +111,8 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           [c.id, userId],
         );
         const stars = { kind: earned.rows[0]?.stars ?? 0, keptYourWord: 0 };
-        // A resend answers what the first said (none kept from before F5).
-        const said = change.rows[0]?.renewed ?? renewed;
+        // A resend answers what the first said (none kept from before F5); once undone, it renewed nothing.
+        const said = change.rows[0]?.undone === true ? { rhythmRenewed: [], stillWant: null } : (change.rows[0]?.renewed ?? renewed);
         return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId, ...said };
       });
     },
