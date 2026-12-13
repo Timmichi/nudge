@@ -59,7 +59,7 @@ struct FloatingBubbles: View {
                     } action: {
                         motion.setRadius($0 / 2, for: bubble.id)
                     }
-                    .contentShape(Circle())
+                    .contentShape(BubbleShape(face: !bubble.people.isEmpty))
                     .modifier(answers(bubble))
                     .scaleEffect(scale * (node?.scale ?? 1) * lift)
                     .opacity((node?.opacity ?? 0) * (hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity))

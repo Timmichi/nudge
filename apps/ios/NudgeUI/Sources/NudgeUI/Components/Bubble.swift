@@ -21,7 +21,7 @@ public struct Bubble: Identifiable, Sendable {
     public struct Person: Sendable {
         /// First and last name ("Sam Kim"), for the initials when there's no photo.
         public let name: String
-        /// What the chip calls them: the friend's short name ("Sam", or "Sam K." when two share a first name). When
+        /// What sheets' person chip calls them (the bubble shows only the face): the friend's short name ("Sam", or "Sam K." when two share a first name). When
         /// nil, the first word of `name`.
         public let shortName: String?
         /// Their contact photo; nil shows their initials.
@@ -81,8 +81,12 @@ public struct BubbleView: View {
 
     /// The least room between the words and the edge.
     public static let margin: CGFloat = 20
-    /// The face, as a share of the bubble's width (the prototype's).
+    /// The face, as a share of the bubble's width, and how far out its centre sits, right and down, as a share of the
+    /// radius (the prototype's 0.26 and 0.34 of the width).
     static let faceShare: CGFloat = 0.26
+    static let faceOut: CGFloat = 0.68
+    /// The paper ring round the face.
+    static let faceRing: CGFloat = 3
 
     public init(_ bubble: Bubble) {
         self.bubble = bubble
@@ -108,7 +112,7 @@ public struct BubbleView: View {
     public var body: some View {
         // One child per line, so the circle can fit each line where it sits: short lines near the top and bottom need
         // less room than a full-width one in the middle.
-        CircleFit(margin: Self.margin) {
+        CircleFit(margin: Self.margin, face: !bubble.people.isEmpty) {
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             if bubble.kind != .birthdayToday {
                 Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
@@ -145,10 +149,9 @@ public struct BubbleView: View {
                 let r = geo.size.width / 2
                 Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
                 if let person = bubble.people.first {
-                    let size = geo.size.width * Self.faceShare
-                    PersonPhoto(name: person.name, photo: person.photo, size: size)
-                        .background(Circle().fill(NudgeColor.paper).padding(-3))
-                        .position(x: r + r * 0.68, y: r + r * 0.68)
+                    PersonPhoto(name: person.name, photo: person.photo, size: 2 * r * Self.faceShare)
+                        .background(Circle().fill(NudgeColor.paper).padding(-Self.faceRing))
+                        .position(x: r + r * Self.faceOut, y: r + r * Self.faceOut)
                 }
             }
         }
@@ -159,12 +162,32 @@ public struct BubbleView: View {
     }
 }
 
+/// Where a bubble answers a touch: its circle, and the face on its edge where it pokes out.
+public struct BubbleShape: Shape {
+    let face: Bool
+
+    public init(face: Bool) { self.face = face }
+
+    public func path(in rect: CGRect) -> Path {
+        var path = Path(ellipseIn: rect)
+        if face {
+            let r = rect.width / 2
+            let reach = r * BubbleView.faceShare + BubbleView.faceRing
+            let centre = CGPoint(x: rect.midX + r * BubbleView.faceOut, y: rect.midY + r * BubbleView.faceOut)
+            path.addEllipse(in: CGRect(x: centre.x - reach, y: centre.y - reach, width: 2 * reach, height: 2 * reach))
+        }
+        return path
+    }
+}
+
 /// Lays a bubble's lines out in a circle, left-aligned one under the other: tries a few widths for the lines that wrap
 /// and a few places for their shared left edge (short lines leave room on the right, so the block sits a little right
 /// of centre), and keeps the one giving the smallest circle that leaves `margin` between every line's corners and the
 /// edge.
 struct CircleFit: Layout {
     let margin: CGFloat
+    /// The bubble has a face on its lower-right edge, which no line may run under.
+    var face = false
     var spacing: CGFloat = 4
     /// Widths the lines may wrap to.
     private static let widths: [CGFloat] = [96, 112, 128, 144, 160]
@@ -187,17 +210,33 @@ struct CircleFit: Layout {
             let left = -widest / 2 + CGFloat(step) * 2
             var top = -height / 2
             var radius: CGFloat = 0
+            var lines: [CGRect] = []
             for size in sizes {
                 // The line's corner farthest from the centre.
                 let far = max(abs(top), abs(top + size.height))
                 let side = max(abs(left), abs(left + size.width))
                 radius = max(radius, (side * side + far * far).squareRoot())
+                lines.append(CGRect(x: left, y: top, width: size.width, height: size.height))
                 top += size.height + spacing
             }
-            let fit = Fit(width: width, sizes: sizes, left: left, diameter: 2 * (radius + margin))
+            var outer = radius + margin
+            // The face grows and moves out with the circle: grow it until the face clears every line by the ring.
+            while face && outer < radius + margin + 80 && lines.contains(where: { underFace($0, radius: outer) }) {
+                outer += 2
+            }
+            let fit = Fit(width: width, sizes: sizes, left: left, diameter: 2 * outer)
             if best.diameter == 0 || fit.diameter < best.diameter { best = fit }
         }
         return best
+    }
+
+    /// Whether the face, on a circle of this radius, would cover any of the line (with its ring and 2 pt to spare).
+    private func underFace(_ line: CGRect, radius: CGFloat) -> Bool {
+        let centre = radius * BubbleView.faceOut
+        let reach = radius * BubbleView.faceShare + BubbleView.faceRing + 2
+        let dx = max(line.minX - centre, 0, centre - line.maxX)
+        let dy = max(line.minY - centre, 0, centre - line.maxY)
+        return dx * dx + dy * dy < reach * reach
     }
 
     func makeCache(subviews: Subviews) -> Fit {

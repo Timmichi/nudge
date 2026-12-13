@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A person's photo circle: their contact photo, or with none their initials on white, the same circle (board
 /// "Exploring · contact photo", round 2 option 2 "Circle, medium, soft shadow", picked 2026-12-07). Either way it floats
-/// on a soft shadow. Used in the person chip and the day strip.
+/// on a soft shadow. Used for the face on a bubble's edge, in the person chip and in the day strip.
 public struct PersonPhoto: View {
     let name: String
     let photo: Image?

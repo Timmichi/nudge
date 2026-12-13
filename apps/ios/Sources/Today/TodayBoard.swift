@@ -17,7 +17,8 @@ struct TodayBoard: Equatable, Sendable {
         let stars: Int
         /// What doing it counts as (Text, Call…).
         let countsAs: CountsAs?
-        /// Who it's for, in the promise's order, shown in its chip; none for a promise to yourself, which has no chip.
+        /// Who it's for, in the promise's order; the first one's face is on the bubble. None for a promise to yourself,
+        /// which has no face.
         /// Only those still on it: not Sam once he cancelled.
         let friends: [Friend]
         /// Everything its card shows, for a promise; nil for a nudge.
@@ -27,9 +28,9 @@ struct TodayBoard: Equatable, Sendable {
     /// A friend on a bubble.
     struct Friend: Equatable, Sendable {
         let id: String
-        /// "Sam", or "Sam K." when two friends are called Sam: the chip's words.
+        /// "Sam", or "Sam K." when two friends are called Sam: the person chip's words on sheets.
         let shortName: String
-        /// Their iPhone contact, for the chip's photo; nil when they have none (initials show).
+        /// Their iPhone contact, for the face's photo; nil when they have none (initials show).
         let contactId: String?
     }
 
