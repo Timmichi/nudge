@@ -130,8 +130,9 @@ Priya's birthday Sat Dec 19):
   less often waits in `next_rhythm_days` until the next catch-up, and until then the current rhythm runs as it was
   (its due day, window and overdue pips; overdue stays overdue; the friend's page says "Weekly · monthly after your
   next catch-up"); None applies now, empties both, and the open rhythm nudge goes (`not_needed`). Changing again
-  before the catch-up applies the same rule to the rhythm now running. An open rhythm nudge's `due_on` and `day`
-  follow the due day. No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
+  before the catch-up applies the same rule to the rhythm now running. An open rhythm nudge's `due_on` follows the
+  due day; its `day` stays, so a nudge on Today stays there (2026-12-13). With none open, a change that brings the
+  window to today makes its nudge the next night, like the week-before birthday nudge (5c). No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
   Dec 24 → weekly, due Dec 21; weekly due tomorrow → monthly, still due tomorrow, monthly from the catch-up on.
 - **Covering:** an open promise with that friend dated on or before the due day hides the rhythm nudge and gets
   `renewsRhythm` for them. Once overdue, an open promise with them dated today to 7 days ahead covers it (the days
@@ -216,7 +217,8 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `PATCH /bubbles/:id` (F4's) on a nudge | `text`, `details`, `countsAs` | 200 the bubble, `writtenBy: "you"`. 409 `rhythm_day_fixed` for a day. |
 | `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmRenewed: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
 | `POST /bubbles/:id/promise` (F4's) | | 400 `past_due_day` for a rhythm nudge promised after its due day (before it's overdue). |
-| `PATCH /friends/:id` (F2's) | adds `nudgesADay: 1 \| 2 \| 3`, `birthdayNudges` | A friend reads with both, `rhythmDueOn`, `nextRhythm` (or absent), and `rhythmChoices` (7c): for each picker choice, `{ rhythm, dueOn?, waitsForCatchUp }` by 5a's rule, for the picker's live line. |
+| `PATCH /friends/:id` (F2's) | adds `nudgesADay: 1 \| 2 \| 3`, `birthdayNudges`; `rhythm` now follows 5a | A friend reads with both, `rhythmDueOn` (the running rhythm's due day, or null) and `nextRhythm` (or null). |
+| `GET /friends/:id/rhythm-choices` | | `{ choices }` (7c): for every rhythm from 1 to 365 days and None, `{ rhythm, dueOn, waitsForCatchUp }` by 5a's rule, for the picker's live line. Its own read, so the list and every other read stay small (2026-12-13). |
 | `POST /debug/run-nudges` | | Staging and the Mac only (404 in production): runs tonight's job for you now. 200 what it made. |
 | `POST /debug/next-day` | | Same rule: `days_ahead` + 1, then tonight's job. 200 your new today. |
 | `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. 409 `shares_bubbles` like Next day, so it never deletes your part of someone else's bubble. |
@@ -256,7 +258,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
    the edit sheet stays maroon. A promise's own sheet keeps its maroon.
 5. **The rhythm sheet: DECIDED 2026-12-13.** A sheet over the friend's page, opened from the Rhythm row (screen 2),
    from the rhythm line under their name, and from Friends → hold → Change rhythm. The six choices, Any rhythm (1 to
-   365 days, − and +) and No rhythm; under them a line saying what Save will do, from `rhythmChoices`: "Next due Sat
+   365 days, − and +) and No rhythm; under them a line saying what Save will do, from `rhythm-choices`: "Next due Sat
    Dec 19" (more often), "Monthly after your next catch-up" over "Still due Mon Dec 21" (less often), "No rhythm
    nudges for Noah", and "Due Mon Dec 21 · no change" with Save dimmed. It replaces "A change starts from the next
    round." (board "Exploring · F5 rhythm picker live line").
@@ -287,7 +289,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
   is told the due day's date and weekday. **6e.** Only calls that got an answer (`ok`, `refused`, `bad_answer`) count toward
   the limits; `failed` (an outage or a timeout) is logged and doesn't.
 - **7a.** Reroll sends `actionId`. **7b.** `daily_limit`, `nudge_unavailable`, and Today's `rerollsPaused`. **7c.**
-  The friend reads with `rhythmChoices`, worked out on the server; the app never computes a due day.
+  `GET /friends/:id/rhythm-choices`, worked out on the server; the app never computes a due day.
 - **C.** One AI call per account a night, covering only the friends whose rhythm nudge starts that night.
 - **D.** A rhythm nudge renewed by another catch-up floats off as `not_needed` and leaves today's count; it comes back
   if nothing renews the rhythm any more.

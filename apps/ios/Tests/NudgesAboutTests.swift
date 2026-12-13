@@ -1,0 +1,53 @@
+import Foundation
+import Testing
+
+@testable import Nudge
+
+/// "Nudges about Noah" on a friend's page (specs/006-nudges "Screens" 2, decided 2026-12-12): the board's sentences,
+/// with the server's due day, and the two settings sent as PATCH /v1/friends/:id.
+@MainActor struct NudgesAboutTests {
+    private func noah(
+        rhythm: Int? = 14, dueOn: String? = "2026-12-21", next: Int? = nil, birthday: FriendItem.Birthday? = nil
+    ) -> FriendItem {
+        FriendItem(
+            id: "f1", name: "Noah", firstName: "Noah", middleName: nil, lastName: nil, contactId: nil,
+            rhythmDays: rhythm, rhythmDueOn: dueOn, nextRhythm: next, birthday: birthday, pips: 3, onBreak: nil,
+            status: "Rhythm due Dec 21")
+    }
+
+    // Break: the due day missing or in the API's form, a pronoun guessed from the name, or a waiting rhythm not said.
+    @Test func theRhythmRowSaysWhenTheyreDue() {
+        #expect(NudgesAbout.rhythmTitle(noah()) == "Rhythm · Every 2 weeks")
+        #expect(
+            NudgesAbout.rhythmLine(noah())
+                == "The longest you want to go without catching up with Noah. Noah is due Mon Dec 21.")
+        #expect(NudgesAbout.rhythmLine(noah(rhythm: 7, next: 30)).hasSuffix("Monthly after your next catch-up."))
+        // On a break nothing is due: no date.
+        #expect(!NudgesAbout.rhythmLine(noah(dueOn: nil)).contains("due"))
+        #expect(NudgesAbout.rhythmTitle(noah(rhythm: nil, dueOn: nil)) == "Rhythm · None")
+    }
+
+    // Break: the birthday shown as a number, Feb 29 dropped, or the switch offered for a friend with no birthday.
+    @Test func theBirthdayRowNamesTheDay() {
+        #expect(
+            NudgesAbout.birthdayLine(noah(birthday: .init(month: 3, day: 4, year: nil)))
+                == "Noah's birthday is Mar 4. Nudge suggests planning something a week before, and saying happy "
+                + "birthday on the day.")
+        #expect(
+            NudgesAbout.birthdayLine(noah(birthday: .init(month: 2, day: 29, year: 1996)))?.contains("Feb 29") == true)
+        #expect(NudgesAbout.birthdayLine(noah()) == nil)
+    }
+
+    // Break: the settings not sent, or sent under other names than the API's.
+    @Test func sendsNudgesADayAndBirthdayNudges() async throws {
+        let transport = StubTransport(json: "{}")
+        let store = FriendsStore(
+            api: APIClient.make(
+                config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport,
+                accessToken: { realToken }))
+        _ = await store.change("f1", .init(nudgesADay: 2, birthdayNudges: false))
+        let body = try #require(transport.bodies.first?.data(using: .utf8))
+        let sent = try #require(try JSONSerialization.jsonObject(with: body) as? [String: AnyHashable])
+        #expect(sent == ["nudgesADay": 2, "birthdayNudges": false])
+    }
+}

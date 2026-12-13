@@ -106,6 +106,16 @@
           },
           "birthdayNudges": {
             "type": "boolean"
+          },
+          "rhythmDueOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "nextRhythm": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -122,7 +132,9 @@
           "onBreak",
           "status",
           "nudgesADay",
-          "birthdayNudges"
+          "birthdayNudges",
+          "rhythmDueOn",
+          "nextRhythm"
         ]
       },
       "BubbleInput": {
@@ -374,6 +386,16 @@
           },
           "birthdayNudges": {
             "type": "boolean"
+          },
+          "rhythmDueOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "nextRhythm": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -390,7 +412,9 @@
           "onBreak",
           "status",
           "nudgesADay",
-          "birthdayNudges"
+          "birthdayNudges",
+          "rhythmDueOn",
+          "nextRhythm"
         ],
         "additionalProperties": false
       },
@@ -1524,6 +1548,117 @@
         "responses": {
           "204": {
             "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/friends/{id}/rhythm-choices": {
+      "get": {
+        "operationId": "getRhythmChoices",
+        "summary": "What each rhythm choice would do",
+        "description": "For the rhythm sheet's line above Save (specs/006-nudges 5a): for each rhythm from 1 to 365 days and None, the due day after Save and whether it waits for the next catch-up. 404 for an id that isn't one of your friends.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rhythm": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "dueOn": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "waitsForCatchUp": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "rhythm",
+                          "dueOn",
+                          "waitsForCatchUp"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "choices"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "401": {
             "description": "Default Response",
@@ -4950,6 +5085,16 @@
                           "birthdayNudges": {
                             "type": "boolean"
                           },
+                          "rhythmDueOn": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "nextRhythm": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "deletedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -4974,6 +5119,8 @@
                           "status",
                           "nudgesADay",
                           "birthdayNudges",
+                          "rhythmDueOn",
+                          "nextRhythm",
                           "deletedAt",
                           "wipedOn"
                         ],

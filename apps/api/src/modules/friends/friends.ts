@@ -4,6 +4,7 @@ import { wipedOn } from "../../rules/recently-deleted.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { onBreakOn } from "../../rules/rhythm.js";
 import { birthdayNudgeNow, endPassedBirthdayNudges, followBirthday } from "../nudges/birthday-nudges.js";
+import { changeRhythmOf } from "../nudges/renew.js";
 
 export interface Birthday {
   month: number;
@@ -40,6 +41,11 @@ export interface Friend extends Names {
 // the first catch-up.
 export interface StoredFriend extends Friend {
   addedOn: string;
+  // The rest of the rhythm (rules/rhythm.ts RhythmFriend): a "more often" due day, a waiting "less often" rhythm, and
+  // the days they cancelled on you ("Sam cancelled").
+  rhythmDueOn: string | null;
+  nextRhythmDays: number | null;
+  cancelledOn: string[];
   // The latest break (specs/003-friends, "Taking a break"): local dates, or null. breakUntil is the day they're back;
   // null with breakStartedOn set is "Until I'm ready". Kept after the break, so the rhythm counts from breakUntil.
   breakStartedOn: string | null;
@@ -109,6 +115,9 @@ interface Row {
   first_name_shared: boolean;
   contact_id: string | null;
   rhythm_days: number | null;
+  rhythm_due_on: string | null;
+  next_rhythm_days: number | null;
+  cancelled_on: string[];
   birthday_month: number | null;
   birthday_day: number | null;
   birthday_year: number | null;
@@ -121,11 +130,20 @@ interface Row {
   break_until: string | null;
 }
 
+// SQL: the days a friends row named `row` cancelled a promise with you on its day ("Sam cancelled", F4), any order.
+// A function declaration, like firstNameShared, so renew.ts can use it while the two modules load each other.
+export function cancelledOnSql(row: string): string {
+  return `array(select b.day::text from bubble_members p join bubbles b on b.id = p.bubble_id
+                where p.user_id = ${row}.user_id and p.friend_id = ${row}.id and p.state = 'friend_cancelled'
+                  and b.deleted_at is null and b.day is not null)`;
+}
+
 // Dates as text (YYYY-MM-DD): pg would otherwise turn them into a Date at midnight in the server's time zone. $2 is
 // your time zone. Read from a friends row named f. Every read of your friends adds `f.deleted_at is null`: one in
 // Recently deleted is hidden everywhere.
 const columns = `id, deleted_at, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
-  rhythm_days, birthday_month, birthday_day, birthday_year, birthday_nudges, nudges_a_day, pips,
+  rhythm_days, rhythm_due_on::text as rhythm_due_on, next_rhythm_days, ${cancelledOnSql("f")} as cancelled_on,
+  birthday_month, birthday_day, birthday_year, birthday_nudges, nudges_a_day, pips,
   last_caught_up_on::text as last_caught_up_on, ${daySql("created_at", "$2")}::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
 
@@ -175,6 +193,9 @@ export function friendFrom(row: Row): StoredFriend {
     nudgesADay: row.nudges_a_day,
     birthdayNudges: row.birthday_nudges,
     addedOn: row.added_on,
+    rhythmDueOn: row.rhythm_due_on,
+    nextRhythmDays: row.next_rhythm_days,
+    cancelledOn: row.cancelled_on,
     breakStartedOn: row.break_started_on,
     breakUntil: row.break_until,
   };
@@ -274,9 +295,10 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       const client = await pool.connect();
       try {
         await client.query("begin");
-        // A change that touches birthday nudges takes your one-answer-at-a-time lock first, as answering and the
-        // nightly job do, so neither crosses it halfway.
-        if (changes.birthdayNudges !== undefined || changes.birthday !== undefined || changes.onBreak === null) {
+        // A change that touches birthday nudges or the rhythm takes your one-answer-at-a-time lock first, as answering
+        // and the nightly job do, so neither crosses it halfway.
+        const touchesNudges = changes.birthdayNudges !== undefined || changes.birthday !== undefined;
+        if (touchesNudges || changes.onBreak === null || changes.rhythmDays !== undefined) {
           await client.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         }
         // Locked, so two changes at once each log the rhythm it really changed from.
@@ -287,13 +309,14 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           rhythm_days: number | null;
           break_started_on: string | null;
           break_until: string | null;
+          next_rhythm_days: number | null;
           birthday_nudges: boolean;
           birthday_month: number | null;
           birthday_day: number | null;
           birthday_year: number | null;
         }>(
-          `select first_name, middle_name, last_name, rhythm_days, birthday_nudges, birthday_month, birthday_day, birthday_year,
-                  break_started_on::text as break_started_on, break_until::text as break_until
+          `select first_name, middle_name, last_name, rhythm_days, next_rhythm_days, birthday_nudges, birthday_month,
+                  birthday_day, birthday_year, break_started_on::text as break_started_on, break_until::text as break_until
            from friends where user_id = $1 and id = $2 and deleted_at is null for update`,
           [userId, id],
         );
@@ -323,7 +346,6 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           set("name", joinedName(names));
         }
         if (changes.contactId !== undefined) set("contact_id", changes.contactId);
-        if (changes.rhythmDays !== undefined) set("rhythm_days", changes.rhythmDays);
         if (changes.nudgesADay !== undefined) set("nudges_a_day", changes.nudgesADay);
         if (changes.birthdayNudges !== undefined) set("birthday_nudges", changes.birthdayNudges);
         if (changes.birthday !== undefined) {
@@ -355,11 +377,16 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         if (sets.length > 0) {
           await client.query(`update friends set ${sets.join(", ")} where user_id = $1 and id = $2`, values);
         }
-        if (changes.rhythmDays !== undefined && changes.rhythmDays !== old.rhythm_days) {
+        // The rhythm by 5a (more often now, less often after the next catch-up), after any break change above.
+        if (changes.rhythmDays !== undefined) await changeRhythmOf(client, userId, id, changes.rhythmDays, today);
+        // The history keeps the rhythm you chose: one waiting for the next catch-up counts, so choosing it again logs
+        // nothing and going back to the running one logs dropping it.
+        const chosen = old.next_rhythm_days ?? old.rhythm_days;
+        if (changes.rhythmDays !== undefined && changes.rhythmDays !== chosen) {
           await client.query(
             `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
              values ($1, $2, 'rhythm', $3, $4)`,
-            [userId, id, old.rhythm_days?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
+            [userId, id, chosen?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
           );
         }
         if (breakChange !== null) {

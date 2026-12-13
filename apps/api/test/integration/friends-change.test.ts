@@ -53,17 +53,22 @@ describe("changing a friend", () => {
   it("changes only the rhythm, keeps the change in their history, and moves when it's due", async () => {
     accounts.clock.now = new Date("2026-12-06T09:00:00Z");
     const a = await signedUpWithSam();
-    await pool.query("update friends set last_caught_up_on = '2026-12-01' where id = $1", [a.sam.id]);
+    // Added before the catch-up (the clock starts at the later of the two); the database's own clock isn't the test's.
+    await pool.query("update friends set last_caught_up_on = '2026-12-01', created_at = '2026-11-01T12:00:00Z' where id = $1", [
+      a.sam.id,
+    ]);
 
     const res = await change(a.authorization, a.sam.id, { rhythm: { days: 7 } });
     expect(res.statusCode).toBe(200);
-    // Caught up Tuesday 1 December: every 2 weeks was due Dec 15, every week is due Tuesday the 8th.
+    // Caught up Tuesday 1 December: every 2 weeks was due Dec 15. More often applies now (specs/006-nudges 5a), due on
+    // the sooner of Dec 15 and today + a week: Sunday Dec 13.
     expect(res.json()).toMatchObject({
       firstName: "Sam",
       lastName: "Kim",
       rhythmDays: 7,
       birthday: { month: 3, day: 14, year: null },
-      status: "Rhythm due Tue",
+      status: "Rhythm due Dec 13",
+      rhythmDueOn: "2026-12-13",
     });
     expect(await rhythmHistory(a.sam.id)).toEqual([{ kind: "rhythm", from_value: "14", to_value: "7" }]);
   });

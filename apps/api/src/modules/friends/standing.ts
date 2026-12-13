@@ -1,5 +1,5 @@
 import { isTonight, type Today } from "../../rules/day.js";
-import { onBreakOn } from "./friends.js";
+import { onBreakOn, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
 
 // Where a friend stands today: which "Who needs you" group they're in, and their row's one status line
 // (nudge-rebuild-spec F2 "Who needs you" order; on-screen words from section 3: "Rhythm due Fri", "Rhythm due
@@ -9,16 +9,6 @@ import { onBreakOn } from "./friends.js";
 export type Group = "needs_you" | "this_week" | "everyone_else" | "taking_a_break";
 // Taking a break is last; the app shows it folded.
 export const groups: Group[] = ["needs_you", "this_week", "everyone_else", "taking_a_break"];
-
-export interface Rhythm {
-  rhythmDays: number | null;
-  lastCaughtUpOn: string | null;
-  // The day you added them: a rhythm counts from there until the first catch-up.
-  addedOn: string;
-  // The latest break, if any (see StoredFriend).
-  breakStartedOn: string | null;
-  breakUntil: string | null;
-}
 
 export interface Standing {
   group: Group;
@@ -32,7 +22,8 @@ const onDay = (day: number, options: Intl.DateTimeFormatOptions): string =>
   new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(new Date(day * 86_400_000));
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? "" : "s"}`;
 
-export function standingOf(friend: Rhythm, today: Today): Standing {
+// The due day is the rhythm rules' (stretchOf): a "more often" change, a break's end and "Sam cancelled" count.
+export function standingOf(friend: RhythmFriend, today: Today): Standing {
   // On a break: never overdue, nothing due; ordered by name.
   if (onBreakOn(friend, today.date)) {
     const back = friend.breakUntil === null ? "" : ` until ${onDay(dayNumber(friend.breakUntil), { month: "short", day: "numeric" })}`;
@@ -42,15 +33,14 @@ export function standingOf(friend: Rhythm, today: Today): Standing {
   // The last catch-up (or the day you added them): "Caught up" and the Everyone else order use it as it is.
   const counted = friend.lastCaughtUpOn ?? friend.addedOn;
   const since = dayNumber(counted);
-  // The rhythm counts from there, or from the day a break ended if that's later, so nobody is back overdue.
-  const rhythmFrom = dayNumber(friend.breakUntil !== null && friend.breakUntil > counted ? friend.breakUntil : counted);
-  if (friend.rhythmDays === null) {
+  const stretch = stretchOf(friend, today.date);
+  if (stretch === null) {
     // Rhythm None: never overdue. Everyone else, longest since caught up first.
     const status =
       friend.lastCaughtUpOn === null ? "No rhythm" : `Caught up ${onDay(since, { month: "short", day: "numeric" })}`;
     return { group: "everyone_else", status, rank: since };
   }
-  const due = rhythmFrom + friend.rhythmDays;
+  const due = dayNumber(stretch.dueOn);
   const dueIn = due - now;
   // Needs you and This week: longest overdue, then soonest due, first.
   if (dueIn < 0) return { group: "needs_you", status: `Rhythm ${plural(-dueIn, "day")} overdue`, rank: dueIn };

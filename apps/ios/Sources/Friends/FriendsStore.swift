@@ -22,6 +22,13 @@ struct FriendItem: Identifiable, Equatable {
     let contactId: String?
     /// nil is rhythm None.
     let rhythmDays: Int?
+    /// The running rhythm's due day ("YYYY-MM-DD"); nil with no rhythm or on a break.
+    var rhythmDueOn: String? = nil
+    /// A less often rhythm waiting for the next catch-up, or nil.
+    var nextRhythm: Int? = nil
+    /// "Nudges about Noah a day": 1, 2 or 3.
+    var nudgesADay = 1
+    var birthdayNudges = true
     let birthday: Birthday?
     let pips: Int
     /// On a break today: the day they're back ("YYYY-MM-DD"), or nil for "Until I'm ready". nil when not on a break.
@@ -178,6 +185,8 @@ struct FriendGroup: Identifiable, Equatable {
         var rhythmDays: Int??
         /// `.some(nil)` removes the birthday.
         var birthday: FriendItem.Birthday??
+        var nudgesADay: Int?
+        var birthdayNudges: Bool?
     }
 
     func change(_ id: String, _ change: Change) async -> Bool {
@@ -192,10 +201,27 @@ struct FriendGroup: Identifiable, Equatable {
             rhythm: change.rhythmDays.map { .init(days: $0) },
             birthday: change.birthday.flatMap { $0 }.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil,
-            remove: removed.isEmpty ? nil : removed)
+            remove: removed.isEmpty ? nil : removed, nudgesADay: change.nudgesADay,
+            birthdayNudges: change.birthdayNudges)
         return await answered("PATCH /v1/friends/:id") {
             if case .ok = try await api.changeFriend(path: .init(id: id), body: .json(body)) { return true }
             return false
+        }
+    }
+
+    /// What Save on the rhythm sheet would do with each choice (GET /v1/friends/:id/rhythm-choices). nil when it
+    /// couldn't be read; the sheet still saves, without its line.
+    func rhythmChoices(_ id: String) async -> [RhythmChoice]? {
+        do {
+            let read = try await api.getRhythmChoices(path: .init(id: id)).ok.body.json
+            return read.choices.map {
+                RhythmChoice(rhythm: $0.rhythm, dueOn: $0.dueOn, waitsForCatchUp: $0.waitsForCatchUp)
+            }
+        } catch {
+            guard !Task.isCancelled else { return nil }
+            Self.log.error(
+                "GET /v1/friends/:id/rhythm-choices failed: \(String(describing: type(of: error)), privacy: .public)")
+            return nil
         }
     }
 
@@ -325,6 +351,8 @@ struct FriendGroup: Identifiable, Equatable {
         FriendItem(
             id: friend.id, name: friend.shortName, firstName: friend.firstName, middleName: friend.middleName,
             lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
+            rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm, nudgesADay: friend.nudgesADay,
+            birthdayNudges: friend.birthdayNudges,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

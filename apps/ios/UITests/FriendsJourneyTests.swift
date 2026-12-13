@@ -105,6 +105,36 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Who do you want to keep up with?"].exists, "No friends left: the empty list")
     }
 
+    // spec 006 "Screens" 2: tapping a friend opens their page; "Nudges a day" saves at once and is still there when the
+    // page opens again. Break: the row tap not opening the page, or the choice not reaching the server.
+    @MainActor
+    func testNudgesADayOnTheFriendsPage() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
+        app.buttons["Add a friend"].firstMatch.tap()
+        app.textFields["First name"].typeText("Ana")
+        app.buttons["Next"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch.tap()
+        app.buttons["Add Ana"].tap()
+
+        let ana = app.buttons["Ana"]
+        XCTAssertTrue(ana.waitForExistence(timeout: 10), "Ana should be in the list")
+        ana.tap()
+        let two = app.buttons["2"]
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "Tapping a friend should open their page")
+        two.tap()
+        attachScreenshot(named: "8-friend-page")
+        app.buttons["Friends"].firstMatch.tap()
+        XCTAssertTrue(ana.waitForExistence(timeout: 5), "Back should go to the list")
+        ana.tap()
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "The page should open again")
+        let chosen = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: two)
+        XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
+    }
+
     @MainActor
     private func attachScreenshot(named name: String) {
         // Lets a tapped button's highlight fade, so the screenshot shows the chosen answer as it stays.

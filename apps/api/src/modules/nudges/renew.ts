@@ -3,8 +3,8 @@
 // with, and the open rhythm nudge floats off (not_needed) or is re-dated. Runs inside the caller's transaction, before
 // the catch-up itself is written, so it reads each friend as they were; Undo puts back what it changed (restore).
 import { daySql } from "../../rules/day.js";
-import { renew, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
-import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { changeRhythm, renew, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
+import { cancelledOnSql, firstNameShared, shortNameOf } from "../friends/friends.js";
 import type { Db } from "../promises/read.js";
 
 // A friend's rhythm and their open rhythm nudge as they were before, kept on the change row for Undo.
@@ -54,9 +54,7 @@ const FRIENDS = `
     f.rhythm_days, f.rhythm_due_on::text as rhythm_due_on, f.next_rhythm_days,
     ${daySql("f.created_at", "u.time_zone")}::text as added_on, f.last_caught_up_on::text as last_caught_up_on,
     f.break_started_on::text as break_started_on, f.break_until::text as break_until,
-    array(select b.day::text from bubble_members p join bubbles b on b.id = p.bubble_id
-          where p.user_id = f.user_id and p.friend_id = f.id and p.state = 'friend_cancelled'
-            and b.deleted_at is null and b.day is not null) as cancelled_on,
+    ${cancelledOnSql("f")} as cancelled_on,
     n.id as nudge_id, n.due_on::text as nudge_due_on, n.text as nudge_text, n.written_by as nudge_written_by
   from friends f join users u on u.id = f.user_id
   left join lateral (select b.id, b.due_on, b.text, b.written_by from bubble_members p join bubbles b on b.id = p.bubble_id
@@ -163,6 +161,37 @@ export async function restoreRhythms(db: Db, userId: string, before: RhythmBefor
       [b.nudge.bubbleId, userId, b.nudge.did],
     );
     if (reopened.rowCount !== 0) await db.query("update bubbles set due_on = $2 where id = $1", [b.nudge.bubbleId, b.nudge.dueOn]);
+  }
+}
+
+// A rhythm change from the rhythm sheet (5a, rules/rhythm.ts changeRhythm): more often applies now, less often waits
+// for the next catch-up, None applies now. The open rhythm nudge follows: None ends it (not_needed); a sooner due
+// day re-dates it. Its day stays: it's already showing (or put off to tomorrow), and a shorter window never takes it
+// off Today. Takes your 'keep:' lock, as the nightly job and a catch-up do. Runs inside the caller's transaction.
+export async function changeRhythmOf(
+  db: Db,
+  userId: string,
+  friendId: string,
+  rhythmDays: number | null,
+  today: string,
+): Promise<void> {
+  await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+  const row = (await db.query<Row>(FRIENDS, [userId, [friendId]])).rows[0];
+  if (row === undefined) return;
+  const setting = changeRhythm(rhythmFriend(row), today, rhythmDays);
+  await db.query(
+    "update friends set rhythm_days = $3, rhythm_due_on = $4, next_rhythm_days = $5 where user_id = $1 and id = $2",
+    [userId, friendId, setting.rhythmDays, setting.rhythmDueOn, setting.nextRhythmDays],
+  );
+  if (row.nudge_id === null) return;
+  const next = stretchOf({ ...rhythmFriend(row), ...setting }, today);
+  if (setting.rhythmDays === null) {
+    await db.query("update bubble_members set state = 'not_needed' where bubble_id = $1 and user_id = $2", [
+      row.nudge_id,
+      userId,
+    ]);
+  } else if (next !== null && next.dueOn !== row.nudge_due_on) {
+    await db.query("update bubbles set due_on = $2 where id = $1", [row.nudge_id, next.dueOn]);
   }
 }
 

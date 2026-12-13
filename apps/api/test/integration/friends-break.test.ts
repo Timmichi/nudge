@@ -36,7 +36,10 @@ async function signedUpWithSam(): Promise<{ authorization: string; sam: Friend }
     payload: { firstName: "Sam", rhythmDays: 7 },
   });
   const sam = res.json<Friend>();
-  await pool.query("update friends set last_caught_up_on = '2026-10-01' where id = $1", [sam.id]);
+  // Added before that (the clock starts at the later of the two); the database's own clock isn't the test's.
+  await pool.query("update friends set last_caught_up_on = '2026-10-01', created_at = '2026-09-01T12:00:00Z' where id = $1", [
+    sam.id,
+  ]);
   return { authorization: account.authorization, sam };
 }
 // PUT /break with { until } (left out: "Until I'm ready") takes a break; null here means DELETE /break, ending it.
