@@ -80,6 +80,8 @@ import SwiftUI
     private(set) var clears = 0
     /// Undos tapped: the all-clear moment stops at once, before the undone bubble is back on the board.
     private(set) var undos = 0
+    /// The renewed rhythm's line, waiting for the done pill's Undo to go; leaving Today skips it.
+    var renewing: Task<Void, Never>?
     private var saved: Set<String> = []
 
     /// - Parameters:

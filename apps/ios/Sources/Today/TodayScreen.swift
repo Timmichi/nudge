@@ -71,7 +71,10 @@ struct TodayScreen: View {
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
             if let board = store.board { await photos.load(board.contactIds) }
         }
-        .onDisappear { callingOff?.cancel() }
+        .onDisappear {
+            callingOff?.cancel()
+            store.leftToday()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }

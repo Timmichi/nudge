@@ -136,6 +136,23 @@ import Testing
         #expect(store.pill?.kind == renewed)
     }
 
+    // The spec: "leaving Today first skips it". Break: the line showing over Friends 6 s after you switched tabs.
+    @Test func noRenewedRhythmAfterLeavingToday() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
+                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
+        )
+        let (store, _) = await store(then: [kept, Self.today])
+        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
+        await store.keep(item)
+        store.leftToday()
+        await clock.waitForSleepers(1)
+        clock.advance(by: NudgeMotion.undoWindow)
+        for _ in 0..<1000 { await Task.yield() }
+        #expect(store.pill?.kind != .renewed("Rhythm with Noah renewed · next due Dec 27"))
+    }
+
     // An Undo takes the renewal back too. Break: the line still shows 6 s later for a rhythm that wasn't renewed.
     @Test func noRenewedRhythmAfterUndo() async throws {
         let kept = FakeServer.Answer.json(
