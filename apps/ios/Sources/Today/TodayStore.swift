@@ -112,6 +112,10 @@ import SwiftUI
         saved.subtract(settled)
         serverBoard = board
         redraw()
+        // A nudge answered elsewhere (another device) has left the board: its sheet would be empty, so it closes.
+        if case .nudge(let id) = sheet, !board.days.contains(where: { $0.open.contains { $0.id == id } }) {
+            sheet = nil
+        }
     }
 
     /// Shows the server's board less the bubbles answered since.

@@ -53,6 +53,28 @@ import Testing
         #expect(birthday.nudge?.notToday == nil)
     }
 
+    // Break: a nudge answered on another device leaving its sheet open and empty over Today; or a read that still has
+    // the nudge closing it.
+    @Test func theSheetClosesOnceItsNudgeIsGone() async throws {
+        let rhythm = Self.today(
+            type: "rhythm", label: "Rhythm · due Fri", line: "This, or any catch-up by Fri",
+            extra: #","rerollsLeft":3,"notToday":"allowed""#)
+        let gone = FakeServer.Answer.json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-13","name":"Sun","bubbles":[],"#
+                + #""friends":[],"done":1,"total":1}]}"#)
+        let store = TodayStore(
+            api: APIClient.make(
+                config: config, transport: FakeServer([rhythm, rhythm, gone]), accessToken: { realToken }),
+            clock: ManualClock(), retryPause: .seconds(1))
+        await store.load()
+        store.sheet = .nudge("n1")
+        await store.load()
+        #expect(store.sheet?.id == TodaySheet.nudge("n1").id)
+        await store.load()
+        #expect(store.sheet == nil)
+    }
+
     // spec "A bubble reads": on the birthday itself the server still sends "Birthday · today" for older builds, and
     // `birthdayToday` draws the rainbow look. Break: ignoring it leaves the birthday as a plain blue nudge.
     @Test func theBirthdaysOwnNudgeGetsTheBirthdayLook() async throws {
