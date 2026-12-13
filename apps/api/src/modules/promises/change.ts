@@ -175,9 +175,11 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (place === null) return { status: "bad_place" };
         const countsAs = changes.countsAs ?? bubble.countsAs;
         // The nudge becomes the promise (it isn't copied): its day as first set, its kind as promised, each friend
-        // promised today.
+        // promised today. A promise has no due day and no rerolls (specs/006-nudges, the bubbles_due_on check).
         await writeBubble(db, bubble.id, {
           kind: "promise",
+          due_on: null,
+          rerolls_left: null,
           day: changes.day,
           first_day: changes.day,
           counts_as: countsAs,

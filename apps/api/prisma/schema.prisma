@@ -23,6 +23,11 @@ model User {
   bubbleChanges  BubbleChange[]
   // Stars of rows wiped for good (Delete now, the 30-day job), so the worked-out total never drops (until F7).
   starsFromWiped Int            @default(0) @map("stars_from_wiped")
+  // The last of your days the nightly nudge job finished (F5).
+  nudgesMadeFor  DateTime?      @map("nudges_made_for") @db.Date
+  // Next day's count, 0 or more: staging and local only, production always uses 0 (F5).
+  daysAhead      Int            @default(0) @map("days_ahead")
+  aiCalls        AiCall[]
 
   @@map("users")
 }
@@ -58,6 +63,14 @@ model Friend {
   breakUntil     DateTime?      @map("break_until") @db.Date
   // In Recently deleted since then (specs/003-friends, question H): hidden everywhere, wiped 30 days on.
   deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  // Nudges a day for this friend, 1 to 3 (F5).
+  nudgesADay     Int            @default(1) @map("nudges_a_day")
+  // Whether their birthday makes nudges (F5b).
+  birthdayNudges Boolean        @default(true) @map("birthday_nudges")
+  // A "more often" rhythm change's due day, used until the next catch-up starts the clock again (F5).
+  rhythmDueOn    DateTime?      @map("rhythm_due_on") @db.Date
+  // A "less often" rhythm change waiting for the next catch-up, 1 to 365 days (F5).
+  nextRhythmDays Int?           @map("next_rhythm_days")
   createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -129,8 +142,14 @@ model Bubble {
   details            String         @default("")
   // text, call, think_of_them, play, give, help or meet_up: sets its stars.
   countsAs           String         @map("counts_as")
-  // Your local date. Required for a promise; for a nudge, the day it's about.
+  // Your local date: the board it's on (a promise's day, a nudge's first day on Today). Required for a promise.
   day                DateTime?      @db.Date
+  // A rhythm nudge's due day: required on one, empty on everything else (F5).
+  dueOn              DateTime?      @map("due_on") @db.Date
+  // Rerolls left, 0 to 3: only on a rhythm nudge, 3 when made (F5).
+  rerollsLeft        Int?           @map("rerolls_left")
+  // Whose words the title is: nudge (Nudge's words) or you (edited or made by you) (F5).
+  writtenBy          String         @default("you") @map("written_by")
   // Clock time: 6 PM stays 6 PM wherever you are.
   time               DateTime?      @db.Time(0)
   // Help and Meet up only, 1 to 200 characters (F4).
@@ -167,7 +186,8 @@ model BubbleMember {
   // Which of your friends it's for; (friend, you) must be one of your own friends. Empty for a promise to yourself
   // (specs/004-today, decision B).
   friendId    String?   @map("friend_id") @db.Uuid
-  // open, done, cancelled (called off before its day), skipped, missed, friend_cancelled or expired.
+  // open, done, cancelled (called off before its day), skipped, missed, friend_cancelled, expired or not_needed (a
+  // rhythm nudge something else made unnecessary, F5).
   state       String    @default("open")
   // Your local date it was done: always on done, also on friend_cancelled for "I went anyway" (F4).
   doneOn      DateTime? @map("done_on") @db.Date
@@ -175,6 +195,10 @@ model BubbleMember {
   promisedOn  DateTime? @map("promised_on") @db.Date
   // What this row earned when done (kind and bonus), fixed then (F4, until F7's star records).
   starsEarned Int?      @map("stars_earned")
+  // What a nudge from Nudge is for, so the job never makes it twice (F5): rhythm:<friend id>, unique among open rows,
+  // or birthday:<friend id>:<year>:before|day, unique among all. Both partial unique indexes are in migration 0010
+  // (Prisma can't say them).
+  nudgeKey    String?   @map("nudge_key")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   bubble      Bubble    @relation(fields: [bubbleId], references: [id], onDelete: Cascade)
@@ -194,7 +218,7 @@ model BubbleChange {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   bubbleId  String    @map("bubble_id") @db.Uuid
-  // moved, cancelled or done.
+  // moved, cancelled, done, skipped or not_today.
   kind      String
   // The app's id for the action: a resend with it changes nothing.
   actionId  String    @map("action_id") @db.Uuid
@@ -210,4 +234,27 @@ model BubbleChange {
   @@unique([userId, actionId])
   @@index([bubbleId, createdAt])
   @@map("bubble_changes")
+}
+
+// One row per call to the AI model (F5, specs/006-nudges): no words, only what the caps and the bill need.
+model AiCall {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  // Empty once the account is deleted: the call still counts towards the month (question G).
+  userId       String?  @map("user_id") @db.Uuid
+  // nightly_ideas or reroll (F9 adds tell and draft, F8 notes).
+  purpose      String
+  model        String
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  // Dollars, exact (numeric with no fixed scale); rounded only for display.
+  costUsd      Decimal  @map("cost_usd") @db.Decimal
+  // ok, failed, refused, bad_answer or capped (stopped by a cap, $0, never counts towards one).
+  result       String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("ai_calls")
 }

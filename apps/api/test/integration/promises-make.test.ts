@@ -121,7 +121,7 @@ describe("POST /v1/bubbles", () => {
     expect((await make(b, { day: "2026-12-12", friendIds: ["not-an-id"] })).statusCode).toBe(404);
     const taken = await make(b, { id, text: "Mine now", day: "2026-12-12", friendIds: [] });
     // Nor is a nudge's id a resend of a promise. Break: answering 200 with the nudge, as if the promise were saved.
-    const nudge = await pool.query<{ id: string }>("insert into bubbles (kind, nudge_type, text, counts_as) values ('nudge', 'rhythm', 'Hi', 'text') returning id");
+    const nudge = await pool.query<{ id: string }>("insert into bubbles (kind, nudge_type, text, counts_as, due_on) values ('nudge', 'rhythm', 'Hi', 'text', '2026-12-14') returning id");
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [nudge.rows[0]?.id, a.id, sam]);
     expect((await make(a, { id: nudge.rows[0]?.id, day: "2026-12-12", friendIds: [sam] })).statusCode).toBe(409);
     expect([taken.statusCode, taken.json()]).toEqual([409, { error: "id_taken" }]);
