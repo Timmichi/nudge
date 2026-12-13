@@ -94,7 +94,8 @@ struct TodayScreen: View {
             callingOff?.cancel()
             callingOff = Task {
                 try? await Task.sleep(for: .milliseconds(300))
-                guard !Task.isCancelled, store.sheet == nil, store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+                guard !Task.isCancelled, store.sheet == nil,
+                    store.board?.days.first?.open.contains(where: { $0.id == id }) == true
                 else { return }
                 store.startCallOff(item, today: today.date)
             }
