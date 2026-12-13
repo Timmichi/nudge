@@ -221,7 +221,7 @@ rerolls at 3 AM" before you tap.
 **A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
 nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its day), `notToday` (`allowed`,
 `locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's are
-"BIRTHDAY · SAT" (absent on the day) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
+"BIRTHDAY · SAT" (absent on the day, so `label` becomes optional) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
 birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn`, so the app can warn before a move
 past it ("Sat won't renew your rhythm with Noah (due Fri)…").
 
