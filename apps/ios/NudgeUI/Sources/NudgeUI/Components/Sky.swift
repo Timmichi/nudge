@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The page behind Nudge's screens (spec F3: "the gradient and backdrop circles are one layer behind the whole screen,
-/// header and bottom bar included"; frame `UpNext/default`): the sky's gradient with four big faint rings and four
-/// tiny bubbles. It fills the whole screen, safe areas included, so nothing stops at a hard line. Dark (Obsidian) has
-/// no rings on the board, so it's the gradient alone.
+/// header and bottom bar included"; frames `UpNext/default` and `Obsidian/today`): the sky's gradient with four big
+/// faint circles, and in light four tiny bubbles too. It fills the whole screen, safe areas included, so nothing stops
+/// at a hard line.
 public struct NudgeSky: View {
     @Environment(\.colorScheme) private var scheme
 
@@ -15,8 +15,9 @@ public struct NudgeSky: View {
             let scale = geo.size.width / 402
             ZStack(alignment: .topLeading) {
                 NudgeColor.sky
-                if scheme == .light {
-                    ForEach(Self.rings.indices, id: \.self) { index in
+                // Obsidian has the four big circles but no tiny bubbles.
+                ForEach(Self.rings.indices, id: \.self) { index in
+                    if scheme == .light || !Self.rings[index].tiny {
                         ring(Self.rings[index], scale: scale)
                     }
                 }
@@ -30,11 +31,31 @@ public struct NudgeSky: View {
     private func ring(_ ring: Ring, scale: CGFloat) -> some View {
         let size = ring.size * scale
         return Circle()
-            .fill(.white.opacity(ring.tiny ? 0.2 : 0.12))
-            .overlay(Circle().strokeBorder(.white.opacity(ring.tiny ? 0.8 : 0.45), lineWidth: ring.tiny ? 1 : 1.5))
+            .fill(fill(tiny: ring.tiny))
+            .overlay(
+                Circle().strokeBorder(.white.opacity(edge(tiny: ring.tiny)), lineWidth: lineWidth(tiny: ring.tiny))
+            )
             .frame(width: size, height: size)
             .offset(x: ring.x * scale, y: ring.y * scale)
     }
+
+    /// Light: a flat white wash. Obsidian: a faint glass lit from the top left, like its bubbles.
+    private func fill(tiny: Bool) -> AnyShapeStyle {
+        if scheme == .dark {
+            return AnyShapeStyle(
+                EllipticalGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.05), location: 0),
+                        .init(color: .white.opacity(0.008), location: 0.6),
+                        .init(color: .white.opacity(0.03), location: 1),
+                    ],
+                    center: UnitPoint(x: 0.3, y: 0.24), startRadiusFraction: 0, endRadiusFraction: 0.83))
+        }
+        return AnyShapeStyle(.white.opacity(tiny ? 0.2 : 0.12))
+    }
+
+    private func edge(tiny: Bool) -> Double { scheme == .dark ? 0.06 : tiny ? 0.8 : 0.45 }
+    private func lineWidth(tiny: Bool) -> CGFloat { scheme == .dark || tiny ? 1 : 1.5 }
 
     struct Ring {
         /// Top left corner and width, in the 402 × 874 frame's points (the frame's top is the screen's top).
@@ -45,7 +66,8 @@ public struct NudgeSky: View {
         let tiny: Bool
     }
 
-    /// The circles from `UpNext/default`: "Backdrop circle" and "Tiny bubble".
+    /// The circles from `UpNext/default` ("Backdrop circle" and "Tiny bubble"); `Obsidian/today` puts its four big ones
+    /// in the same places.
     static let rings: [Ring] = [
         Ring(x: 150, y: -90, size: 340, tiny: false),
         Ring(x: -90, y: 82, size: 300, tiny: false),
