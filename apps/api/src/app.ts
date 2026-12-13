@@ -20,6 +20,9 @@ import { answerRoutes } from "./modules/promises/answer-routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
 import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
+import type { NudgeMaker } from "./modules/nudges/night.js";
+import { nudgeDebugRoutes } from "./modules/nudges/debug-routes.js";
+import type { PretendDays } from "./modules/nudges/pretend-days.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes, type AccountDeletion } from "./modules/me/routes.js";
@@ -50,9 +53,12 @@ export interface AppConfig {
   ready: ReadinessCheck;
   // The commit this server was built from (release.ts), which GET /health reports.
   commit: string;
-  // Staging's own routes: POST /debug/error, which throws to prove errors reach Sentry, and POST
-  // /v1/debug/sample-today (specs/004-today, question G). Only when APP_ENV is "staging".
+  // Staging's own routes: POST /debug/error, which throws to prove errors reach Sentry, POST /v1/debug/sample-today
+  // (specs/004-today, question G) and the nudge ones below. Only when APP_ENV is "staging" or "local".
   stagingRoutes: boolean;
+  // The nightly job and pretend days, for staging's run-nudges, next-day and start-over (only with stagingRoutes).
+  // Tests that don't use them leave it out.
+  nudges?: { maker: NudgeMaker; days: PretendDays };
 }
 
 // A 204 never has a body, but a Zod schema can't say "no body", so openapi.json would promise JSON and the generated
@@ -98,6 +104,9 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
+      if (config.stagingRoutes && config.nudges !== undefined) {
+        nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now)(signedIn);
+      }
     }),
   );
   if (config.stagingRoutes) app.register(debugRoutes);

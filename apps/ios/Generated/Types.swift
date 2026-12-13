@@ -207,6 +207,27 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
     func addSampleBubbles(_ input: Operations.addSampleBubbles.Input) async throws -> Operations.addSampleBubbles.Output
+    /// Staging only: run tonight's nudge job for you now
+    ///
+    /// Makes today's nudges, as the nightly job would have; running it again makes nothing twice. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/run-nudges`.
+    /// - Remark: Generated from `#/paths//v1/debug/run-nudges/post(runNudges)`.
+    func runNudges(_ input: Operations.runNudges.Input) async throws -> Operations.runNudges.Output
+    /// Staging only: move your Nudge a day ahead and run that night's job
+    ///
+    /// There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/next-day`.
+    /// - Remark: Generated from `#/paths//v1/debug/next-day/post(nextDay)`.
+    func nextDay(_ input: Operations.nextDay.Input) async throws -> Operations.nextDay.Output
+    /// Staging only: clear your test data and go back to today
+    ///
+    /// Deletes your bubbles and their changes, clears each friend's catch-ups, rhythm changes and any break started on a pretend day, then runs today's job. Friends, rhythms, birthdays and other breaks stay. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/start-over`.
+    /// - Remark: Generated from `#/paths//v1/debug/start-over/post(startOver)`.
+    func startOver(_ input: Operations.startOver.Input) async throws -> Operations.startOver.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -626,6 +647,33 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
     internal func addSampleBubbles(headers: Operations.addSampleBubbles.Input.Headers = .init()) async throws -> Operations.addSampleBubbles.Output {
         try await addSampleBubbles(Operations.addSampleBubbles.Input(headers: headers))
+    }
+    /// Staging only: run tonight's nudge job for you now
+    ///
+    /// Makes today's nudges, as the nightly job would have; running it again makes nothing twice. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/run-nudges`.
+    /// - Remark: Generated from `#/paths//v1/debug/run-nudges/post(runNudges)`.
+    internal func runNudges(headers: Operations.runNudges.Input.Headers = .init()) async throws -> Operations.runNudges.Output {
+        try await runNudges(Operations.runNudges.Input(headers: headers))
+    }
+    /// Staging only: move your Nudge a day ahead and run that night's job
+    ///
+    /// There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/next-day`.
+    /// - Remark: Generated from `#/paths//v1/debug/next-day/post(nextDay)`.
+    internal func nextDay(headers: Operations.nextDay.Input.Headers = .init()) async throws -> Operations.nextDay.Output {
+        try await nextDay(Operations.nextDay.Input(headers: headers))
+    }
+    /// Staging only: clear your test data and go back to today
+    ///
+    /// Deletes your bubbles and their changes, clears each friend's catch-ups, rhythm changes and any break started on a pretend day, then runs today's job. Friends, rhythms, birthdays and other breaks stay. 404 on production, where the route doesn't exist.
+    ///
+    /// - Remark: HTTP `POST /v1/debug/start-over`.
+    /// - Remark: Generated from `#/paths//v1/debug/start-over/post(startOver)`.
+    internal func startOver(headers: Operations.startOver.Input.Headers = .init()) async throws -> Operations.startOver.Output {
+        try await startOver(Operations.startOver.Input(headers: headers))
     }
 }
 

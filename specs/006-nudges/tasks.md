@@ -16,7 +16,7 @@ can do.
 - [x] **5. The AI module and its caps.** Shows: at 40 answered calls today, or 20,000 this month, no call and a list idea; 40 failed calls
   don't count;
   every call logged with its cost; a refusal or a bad answer falls back.
-- [ ] **6. The nightly job, `run-nudges` and Next day.** Shows: run twice, nothing twice; a missed hour caught up; B
+- [x] **6. The nightly job, `run-nudges` and Next day.** Shows: run twice, nothing twice; a missed hour caught up; B
   never gets A's nudges; Next day and Start over give 404 in production;
   Next day refused while sharing a bubble; after Start over, nothing of yours that happened (a catch-up, a done, a change) is dated after
   real today, and the only later dates are the nudges the job just made (their `due_on`) and the end of a break it kept, as it stands.

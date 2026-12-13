@@ -25,8 +25,9 @@ export interface OnBoard {
   dueOn: string | null;
 }
 
-// What's been made for this friend already: whether a rhythm nudge is open (the job re-dates that one instead), and
-// every birthday key ever made, answered or not, so neither birthday nudge comes twice in a year.
+// What's been made for this friend already: whether a rhythm nudge is open (then the job makes none: what moves the
+// due day re-dates that one), and every birthday key ever made, answered or not, so neither birthday nudge comes twice
+// in a year.
 export interface Made {
   rhythmOpen: boolean;
   birthdayKeys: ReadonlySet<string>;
