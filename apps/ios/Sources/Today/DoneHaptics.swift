@@ -103,11 +103,13 @@ struct HapticPattern: Equatable {
     /// Returns what's playing, so a moment called off part way can stop it (nil when silent).
     @discardableResult
     func play(_ pattern: HapticPattern) -> CHHapticPatternPlayer? {
-        guard let engine, let built = try? Self.build(pattern), let player = try? engine.makePlayer(with: built)
-        else { return nil }
-        try? engine.start()
-        try? player.start(atTime: CHHapticTimeImmediate)
-        return player
+        guard let engine, let built = try? Self.build(pattern) else { return nil }
+        do {
+            let player = try engine.makePlayer(with: built)
+            try engine.start()
+            try player.start(atTime: CHHapticTimeImmediate)
+            return player
+        } catch { return nil }
     }
 
     private static func build(_ pattern: HapticPattern) throws -> CHHapticPattern {
