@@ -30,6 +30,8 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
+    /// The "N more" chip, in the board's points: like the floor, nothing above it comes down onto it.
+    var keepOut: CGRect?
     /// The bubbles with a face-and-name tag beside them (concept, look-5): the tag keeps neighbours off and stays
     /// above the floor too.
     private var tagged: Set<String> = []
@@ -242,6 +244,18 @@ struct BubblePhysics {
         } else if held == nil, b.position.y < reach(b), lowest >= reach(b) {
             bodies[i].position.y = reach(b)
             bodies[i].velocity.dy = max(b.velocity.dy, 0)
+        }
+        if let chip = keepOut {
+            // From the bubble's left edge to its tag's right end, and down to whichever reaches lower.
+            let tag = tag(bodies[i])
+            let x = bodies[i].position.x
+            let left = x - reach(b)
+            let right = max(x + reach(b), tag.map { $0.centre.x + $0.reach } ?? 0)
+            let above = chip.minY - 4 - max(reach(b), tag?.bottom ?? 0)
+            if right > chip.minX, left < chip.maxX, bodies[i].position.y > above {
+                bodies[i].position.y = above
+                bodies[i].velocity.dy = min(bodies[i].velocity.dy, 0)
+            }
         }
     }
 

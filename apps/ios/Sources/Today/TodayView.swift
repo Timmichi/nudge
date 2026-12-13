@@ -37,6 +37,10 @@ struct TodayView: View {
 
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
+    /// The board's own space, where the "N more" chip is measured.
+    private static let boardSpace = "board"
+    /// Where the "N more" chip is on the board, in screen points; the bubbles keep their faces and names off it.
+    @State private var moreChip: CGRect?
     @State private var effects = DoneEffects()
     /// The last open bubble was answered just now, with Today showing (not opened already clear).
     @State private var justCleared = false
@@ -60,7 +64,14 @@ struct TodayView: View {
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
-                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop,
+                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale,
+                    keepOut: ordered.count > shown.count
+                        ? moreChip.map {
+                            CGRect(
+                                x: $0.minX / scale, y: $0.minY / scale, width: $0.width / scale,
+                                height: $0.height / scale)
+                        } : nil,
+                    onOpen: onOpen, onDrop: onDrop,
                     moment: moment, onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -88,9 +99,15 @@ struct TodayView: View {
                                 systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
                                 label: "\(ordered.count - shown.count) more bubbles"
                             )
+                            .onGeometryChange(for: CGRect.self) {
+                                $0.frame(in: .named(Self.boardSpace))
+                            } action: {
+                                moreChip = $0
+                            }
                             .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
                         }
                     }
+                    .coordinateSpace(.named(Self.boardSpace))
             }
             .clipped()
             VStack(spacing: NudgeSpace.s) {

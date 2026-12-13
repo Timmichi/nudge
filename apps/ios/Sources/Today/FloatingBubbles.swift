@@ -13,6 +13,8 @@ struct FloatingBubbles: View {
     /// The board's size in its own points, and how much it's scaled to fit the screen.
     let board: CGSize
     let scale: CGFloat
+    /// The "N more" chip, in the board's points: no bubble, face or name sits on it.
+    var keepOut: CGRect?
     var onOpen: ((String) -> Void)?
     /// Dropping a bubble on an action, by its id; nil when there's nothing to do (the sample), and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
@@ -96,6 +98,7 @@ struct FloatingBubbles: View {
             if let id = hold.id, !ids.contains(id) { hold = Hold(ended: .now) }
         }
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
+        .onChange(of: keepOut, initial: true) { _, rect in motion.setKeepOut(rect) }
         .onAppear { motion.start() }
         .onDisappear { motion.stop() }
     }
@@ -295,6 +298,11 @@ private struct Holdable: ViewModifier {
 
     func setRadius(_ radius: CGFloat, for id: String) {
         physics.setRadius(radius, for: id)
+        wake()
+    }
+
+    func setKeepOut(_ rect: CGRect?) {
+        physics.keepOut = rect
         wake()
     }
 
