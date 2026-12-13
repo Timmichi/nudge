@@ -41,44 +41,30 @@ struct TodayView: View {
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
-                ZStack(alignment: .topLeading) {
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, bubble in
-                        let spot = Self.spots[index]
-                        Group {
-                            if let onOpen {
-                                Button {
-                                    onOpen(bubble.id)
-                                } label: {
-                                    BubbleView(bubble)
-                                }.buttonStyle(.plain)
-                            } else {
-                                BubbleView(bubble)
+                FloatingBubbles(bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    // Centred under the strip, over the bubbles (the final frames' toast).
+                    .overlay(alignment: .top) {
+                        ZStack {
+                            if let pill {
+                                pill.view.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
+                                    .transition(.move(edge: .top).combined(with: .opacity))
+                                    .id(pill.id)
                             }
                         }
-                        .scaleEffect(scale).position(x: spot.x * scale, y: spot.y * scale)
+                        // Only the pill animates; the bubbles move on their own, frame by frame.
+                        .animation(NudgeMotion.settle, value: pill?.id)
                     }
-                }
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                // Centred under the strip, over the bubbles (the final frames' toast).
-                .overlay(alignment: .top) {
-                    if let pill {
-                        pill.view.padding(.horizontal, NudgeSpace.l).padding(.top, NudgeSpace.xs)
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                            .id(pill.id)
+                    .overlay(alignment: .bottomLeading) {
+                        if ordered.count > shown.count {
+                            // In the gap under the third spot, clear of the bubbles.
+                            Chip(
+                                systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
+                                label: "\(ordered.count - shown.count) more bubbles"
+                            )
+                            .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
+                        }
                     }
-                }
-                // Only the pill moves; the board updates as it is.
-                .animation(NudgeMotion.settle, value: pill?.id)
-                .overlay(alignment: .bottomLeading) {
-                    if ordered.count > shown.count {
-                        // In the gap under the third spot, clear of the bubbles.
-                        Chip(
-                            systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
-                            label: "\(ordered.count - shown.count) more bubbles"
-                        )
-                        .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
-                    }
-                }
             }
             .clipped()
             VStack(spacing: NudgeSpace.s) {

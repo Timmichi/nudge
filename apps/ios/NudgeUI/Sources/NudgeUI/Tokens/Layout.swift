@@ -42,4 +42,27 @@ public enum NudgeMotion {
     public static let travelPerBubble: CGFloat = 55
     /// A gentle default for things appearing and settling.
     public static let settle = Animation.smooth(duration: 0.3)
+
+    /// Today's bubbles' soft physics (spec F3): the motion prototype's numbers, to tune on a phone.
+    public enum Bubbles {
+        /// How hard a bubble is pulled toward its spot, per second squared, and how much its speed is damped per
+        /// second: a soft spring that overshoots a little (damping ratio about 0.7).
+        public static let stiffness: CGFloat = 40
+        public static let damping: CGFloat = 9
+        /// The gentle bob up and down: how far, in points, and how fast, in radians a second. Each bubble's bob is
+        /// offset by its spot's x (radians a point), so they don't move in step.
+        public static let floatHeight: CGFloat = 4
+        public static let floatSpeed: Double = 0.7
+        public static let floatOffset: Double = 0.05
+        /// Overlapping bubbles push apart until their centres are this share of their radii apart (a slight overlap
+        /// is allowed, so they nestle), in this many passes a frame.
+        public static let pushTo: CGFloat = 0.94
+        public static let pushPasses = 3
+        /// A new bubble grows in from this size, easing in at this rate a second.
+        public static let growFrom: CGFloat = 0.2
+        public static let growRate: Double = 8
+        /// Faster than this, in points a second, the board runs at full frame rate; slower, at 30 fps to save
+        /// battery. With Reduce Motion on, nothing floats.
+        public static let busySpeed: CGFloat = 6
+    }
 }
