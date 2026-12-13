@@ -40,6 +40,8 @@ public struct ComponentsGallery: View {
                 }
                 NudgeButton("Keep it as it was", kind: .soft) {}
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
+                Text("A nudge's sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                NudgeSheetActions()
                 NudgeButton("Saving", isLoading: true) {}
                 NudgeButton("Not available", kind: .main) {}.disabled(true)
                 NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
@@ -130,6 +132,10 @@ extension ComponentsGallery {
                 ChoicePill("Every 2 weeks", selected: sampleRhythm == 14) { sampleRhythm = 14 }
                 ChoicePill("Every month", selected: sampleRhythm == 30) { sampleRhythm = 30 }
             }
+            ResultLine("Next due Sat Dec 19")
+            ResultLine("Monthly after your next catch-up", detail: "Still due Mon Dec 21")
+            ResultLine("No rhythm nudges for Noah", systemImage: "calendar.badge.minus")
+            ResultLine("Due Mon Dec 21 · no change")
         }
     }
 
@@ -149,8 +155,11 @@ extension ComponentsGallery {
                 id: "r", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Ask about his new job",
                 subline: "This, or any catch-up by Fri", stars: 5, person: .init(name: "Leo")),
             Bubble(
-                id: "b", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday", stars: 5,
-                person: .init(name: "Mom")),
+                id: "b", kind: .birthday, eyebrow: "Birthday · Dec 19", title: "Plan something special",
+                subline: "Turns 30", stars: 20, person: .init(name: "Mom")),
+            Bubble(
+                id: "bt", kind: .birthdayToday, eyebrow: "Birthday · today", title: "Text happy birthday", stars: 10,
+                person: .init(name: "Mom", photo: SampleFace.named("mom"))),
             Bubble(id: "y", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil),
         ]
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: NudgeSpace.l)], spacing: NudgeSpace.l) {

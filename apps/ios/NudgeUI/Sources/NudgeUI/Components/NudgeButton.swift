@@ -7,6 +7,11 @@ public struct NudgeButton: View {
         case main
         /// Other actions ("Show up now", "Call it off"): white with a maroon edge.
         case outlined
+        /// The nudge's own action on a nudge's sheet ("Show up now"): white with a nudge-blue edge and words, the one
+        /// to encourage (board "Exploring · F5 colour rule", decided 2026-12-12).
+        case nudge
+        /// Setting a nudge aside ("Not today", "Skip"): white with a soft grey edge, ink-soft words at medium weight.
+        case setAside
         /// A calm alternative ("Keep it as it was"): soft grey, filled.
         case soft
         /// A link under the buttons ("Make it a reminder instead"): words only.
@@ -42,9 +47,10 @@ public struct NudgeButton: View {
                 if isLoading {
                     ProgressView().tint(kind.foreground)
                 } else if let systemImage {
-                    Image(systemName: systemImage).font(NudgeFont.button).accessibilityHidden(true)
+                    Image(systemName: systemImage).font(kind == .setAside ? NudgeFont.buttonQuiet : NudgeFont.button)
+                        .accessibilityHidden(true)
                 }
-                Text(title).font(NudgeFont.button)
+                Text(title).font(kind == .setAside ? NudgeFont.buttonQuiet : NudgeFont.button)
             }
             .frame(maxWidth: kind == .quiet ? nil : .infinity)
         }
@@ -71,6 +77,12 @@ private struct NudgeButtonStyle: ButtonStyle {
                 case .danger: Capsule().fill(NudgeColor.dangerFill)
                 case .outlined:
                     Capsule().fill(NudgeColor.paper).overlay(Capsule().strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
+                case .nudge:
+                    Capsule().fill(NudgeColor.paper).overlay(
+                        Capsule().strokeBorder(NudgeColor.blueText, lineWidth: 1.5))
+                case .setAside:
+                    Capsule().fill(NudgeColor.paper).overlay(
+                        Capsule().strokeBorder(NudgeColor.chipEdge, lineWidth: 1.5))
                 case .soft: Capsule().fill(NudgeColor.ink.opacity(0.07))
                 case .quiet: EmptyView()
                 }
@@ -87,8 +99,26 @@ extension NudgeButton.Kind {
         switch self {
         case .main, .danger: .white
         case .outlined: NudgeColor.maroon
+        case .nudge: NudgeColor.blueText
         case .soft: NudgeColor.ink
-        case .quiet: NudgeColor.inkSoft
+        case .quiet, .setAside: NudgeColor.inkSoft
+        }
+    }
+}
+
+/// A nudge's sheet's four actions (decided 2026-12-12): Did it the one main button, Promise maroon (it makes a
+/// promise), Show up now blue (the nudge's own action), Not today quiet.
+struct NudgeSheetActions: View {
+    var body: some View {
+        VStack(spacing: NudgeSpace.s) {
+            HStack(spacing: NudgeSpace.s) {
+                NudgeButton("Did it", systemImage: "checkmark") {}
+                NudgeButton("Show up now", systemImage: "paperplane", kind: .nudge) {}
+            }
+            HStack(spacing: NudgeSpace.s) {
+                NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {}
+                NudgeButton("Not today", systemImage: "moon", kind: .setAside) {}
+            }
         }
     }
 }
@@ -103,6 +133,7 @@ extension NudgeButton.Kind {
         }
         NudgeButton("Keep it as it was", kind: .soft) {}
         NudgeButton("Make it a reminder instead", kind: .quiet) {}
+        NudgeSheetActions()
         NudgeButton("Saving", kind: .main, isLoading: true) {}
         NudgeButton("Can't tap me", kind: .main) {}.disabled(true)
     }

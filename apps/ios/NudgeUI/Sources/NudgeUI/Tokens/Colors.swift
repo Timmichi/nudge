@@ -82,6 +82,11 @@ public enum NudgeColor {
     public static let goldInk = Color(hex: 0x5A3B00)
     public static let goldShadow = Color(light: 0xB8860B, lightAlpha: 0.33, dark: 0x000000, darkAlpha: 0.6)
 
+    /// A birthday on its own day (board "Exploring · F5 birthday nudge", decided 2026-12-12): the soap-bubble film on
+    /// the bubble and the holographic cake on its stamp. The one rainbow in the app, the same in both modes.
+    public static let birthdayRainbow: [Color] = [0xFF7AB6, 0xFFB86B, 0xFFE27A, 0x7FE0A8, 0x6FB6FF, 0xB48CFF, 0xFF7AB6]
+        .map { Color(hex: $0) }
+
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(
         stops: [

@@ -237,6 +237,8 @@ struct ToastStates: View {
             Toast("Moved to Sat", detail: "No Kept your word bonus") {}
             Toast("Called off", detail: "Basketball with Sam") {}
             Toast("Reminders are coming soon")
+            // After a done, once Undo is gone: the rhythm it renewed (title only, the rhythm's icon, no button).
+            Toast("Rhythm with Noah renewed · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
         }
         .frame(maxWidth: .infinity)

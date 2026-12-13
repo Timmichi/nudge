@@ -10,8 +10,11 @@ public struct Bubble: Identifiable, Sendable {
         case rhythm
         /// A nudge from something Nudge noticed.
         case justInTime
-        /// A birthday nudge (spec section 6: nudge type `birthday`).
+        /// A birthday nudge the week before (spec F5b): a nudge like any other, with a cake on its stamp.
         case birthday
+        /// A birthday nudge on the birthday itself (`birthdayToday`): a soap bubble's rainbow film and a rainbow cake on
+        /// a white stamp. It shows no small line on top; VoiceOver still reads it.
+        case birthdayToday
     }
 
     /// Who it's for, shown in the chip.
@@ -85,8 +88,7 @@ public struct BubbleView: View {
     private var tint: Color {
         switch bubble.kind {
         case .promise: NudgeColor.maroon
-        case .birthday: NudgeColor.gold
-        case .rhythm, .justInTime: NudgeColor.blue
+        case .rhythm, .justInTime, .birthday, .birthdayToday: NudgeColor.blue
         }
     }
 
@@ -108,7 +110,10 @@ public struct BubbleView: View {
                 // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
                 PersonChip(bubble.people)
             }
-            Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
+            // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
+            if bubble.kind != .birthdayToday {
+                Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
+            }
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
             if let subline = bubble.subline {
@@ -132,6 +137,7 @@ public struct BubbleView: View {
                 )
                 .allowsHitTesting(false)
             }
+            if bubble.kind == .birthdayToday { SoapFilm() }
         }
         .nudgeGlass(.bubble, in: Circle())
         .overlay {
@@ -196,12 +202,34 @@ struct CircleFit: Layout {
     }
 }
 
+/// A soap bubble's film for a birthday on its own day: the rainbow, swirling round the rim and clear in the middle so
+/// the words stay readable.
+private struct SoapFilm: View {
+    var body: some View {
+        Circle()
+            .fill(AngularGradient(colors: NudgeColor.birthdayRainbow, center: .center, angle: .degrees(-30)))
+            .opacity(0.4)
+            // Clear in the middle, full at the rim: fractions of the circle, so every size of bubble looks the same.
+            .mask(
+                EllipticalGradient(
+                    colors: [.clear, .clear, .black], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+            )
+            .allowsHitTesting(false)
+    }
+}
+
 /// The small round mark on a bubble's rim: white on the kind's colour in light; in dark (Obsidian) the kind's colour on a
-/// dark disc.
+/// dark disc. A birthday on its own day has a rainbow cake on a plain white disc instead (the usual dark disc and rim in
+/// dark), the same size, the cake drawn a little bigger (17 pt, not 13).
 struct Stamp: View {
     let kind: Bubble.Kind
     let tint: Color
     @Environment(\.colorScheme) private var scheme
+
+    private var disc: Color {
+        if kind == .birthdayToday { return scheme == .dark ? Color(hex: 0x101116) : .white }
+        return scheme == .dark ? Color(hex: 0x101116) : tint
+    }
 
     var body: some View {
         Group {
@@ -209,18 +237,34 @@ struct Stamp: View {
             case .promise: Image("stamp-handshake", bundle: .module).resizable().scaledToFit()
             case .rhythm: Image(systemName: "arrow.triangle.2.circlepath").resizable().scaledToFit()
             case .justInTime: Image(systemName: "calendar.badge.clock").resizable().scaledToFit()
-            case .birthday: Image(systemName: "gift.fill").resizable().scaledToFit()
+            case .birthday, .birthdayToday: Image(systemName: "birthday.cake.fill").resizable().scaledToFit()
             }
         }
-        .foregroundStyle(scheme == .dark ? tint : .white)
-        .frame(width: 13, height: 13)
-        .frame(width: 26, height: 26)
-        .background(scheme == .dark ? Color(hex: 0x101116) : tint, in: Circle())
-        .overlay(
-            Circle().strokeBorder(
-                scheme == .dark ? Color.white.opacity(0.15) : Color(hex: 0xFFFBF4), lineWidth: scheme == .dark ? 1 : 1.5
-            )
+        .foregroundStyle(
+            kind == .birthdayToday
+                ? AnyShapeStyle(
+                    LinearGradient(
+                        colors: NudgeColor.birthdayRainbow, startPoint: .topLeading, endPoint: .bottomTrailing))
+                : AnyShapeStyle(scheme == .dark ? tint : .white)
         )
+        .frame(width: kind == .birthdayToday ? 17 : 13, height: kind == .birthdayToday ? 17 : 13)
+        .frame(width: 26, height: 26)
+        .background(disc, in: Circle())
+        .overlay {
+            // The white disc has no edge of its own: a rim on it would read as a border (2026-12-12). In dark the disc is
+            // the usual dark one, which needs its rim to stand off the glass.
+            if kind != .birthdayToday || scheme == .dark {
+                Circle().strokeBorder(
+                    scheme == .dark ? Color.white.opacity(0.15) : Color(hex: 0xFFFBF4),
+                    lineWidth: scheme == .dark ? 1 : 1.5)
+            }
+        }
+        .background {
+            // Only the white disc needs lifting off the glass; the other stamps draw no shadow at all.
+            if kind == .birthdayToday && scheme == .light {
+                Circle().fill(.white).shadow(color: NudgeColor.softShadow.opacity(0.5), radius: 3, y: 1)
+            }
+        }
         .rotationEffect(.degrees(8))
         .accessibilityHidden(true)
     }
@@ -283,10 +327,16 @@ public enum SampleFace {
                 Bubble(
                     id: "4", kind: .promise, eyebrow: "Promise · 7 AM", title: "Go for a run", stars: 5, person: nil))
         }
-        BubbleView(
-            Bubble(
-                id: "5", kind: .birthday, eyebrow: "Birthday · today", title: "Wish a happy birthday", stars: 5,
-                person: .init(name: "Mom")))
+        HStack(alignment: .top, spacing: 24) {
+            BubbleView(
+                Bubble(
+                    id: "5", kind: .birthday, eyebrow: "Birthday · Dec 19", title: "Plan something special",
+                    subline: "Turns 30", stars: 20, person: .init(name: "Mom")))
+            BubbleView(
+                Bubble(
+                    id: "6", kind: .birthdayToday, eyebrow: "Birthday · today", title: "Text happy birthday",
+                    stars: 10, person: .init(name: "Mom")))
+        }
     }
     .padding(40)
     .background(NudgeColor.sky)
