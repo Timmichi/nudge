@@ -5,7 +5,7 @@ import { addDays, boardOrder } from "../../rules/today.js";
 import { onDay } from "../../rules/words.js";
 import type { YourBubble } from "./read.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { NotFound } from "./routes.js";
@@ -46,7 +46,7 @@ export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: ()
           summary: "Coming up: your open promises after today",
           description:
             "The next 14 days from tomorrow, only days with something on them, then one line per later month with " +
-            "something in it, holding its days. Within a day: a time before none, earliest first, then the one made " +
+            "something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
             "first. Never nudges, never anything deleted, kept or called off.",
           security: [{ bearerAuth: [] }],
           response: { 200: ComingUp, 401: Unauthorized, 404: NotFound },
@@ -55,7 +55,7 @@ export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: ()
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         // Each day's promises, grouped once.
         const byDay = new Map<string, YourBubble[]>();
         for (const b of await bubbles.ahead(request.userId, now.date)) {

@@ -90,7 +90,7 @@ internal protocol APIProtocol: Sendable {
     func restoreFriend(_ input: Operations.restoreFriend.Input) async throws -> Operations.restoreFriend.Output
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -132,7 +132,7 @@ internal protocol APIProtocol: Sendable {
     func keepBubble(_ input: Operations.keepBubble.Input) async throws -> Operations.keepBubble.Output
     /// Call it off: free before its day, broken on it
     ///
-    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -195,7 +195,7 @@ internal protocol APIProtocol: Sendable {
     func deleteFriendNow(_ input: Operations.deleteFriendNow.Input) async throws -> Operations.deleteFriendNow.Output
     /// Coming up: your open promises after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first. Never nudges, never anything deleted, kept or called off.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
@@ -382,7 +382,7 @@ extension APIProtocol {
     }
     /// Today and the next 6 days, in your time zone
     ///
-    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time, then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
+    /// Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds only its promises. Today also lists what you did today, after its open bubbles.
     ///
     /// - Remark: HTTP `GET /v1/today`.
     /// - Remark: Generated from `#/paths//v1/today/get(getToday)`.
@@ -472,7 +472,7 @@ extension APIProtocol {
     }
     /// Call it off: free before its day, broken on it
     ///
-    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.
@@ -611,7 +611,7 @@ extension APIProtocol {
     }
     /// Coming up: your open promises after today
     ///
-    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first, then the one made first. Never nudges, never anything deleted, kept or called off.
+    /// The next 14 days from tomorrow, only days with something on them, then one line per later month with something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made first. Never nudges, never anything deleted, kept or called off.
     ///
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.

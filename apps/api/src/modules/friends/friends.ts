@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { todayIn } from "./standing.js";
+import { dayAt, daySql } from "../../rules/day.js";
 
 export interface Birthday {
   month: number;
@@ -115,7 +115,7 @@ interface Row {
 // Recently deleted is hidden everywhere.
 const columns = `id, deleted_at, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
   rhythm_days, birthday_month, birthday_day, birthday_year, pips,
-  last_caught_up_on::text as last_caught_up_on, (created_at at time zone $2)::date::text as added_on,
+  last_caught_up_on::text as last_caught_up_on, ${daySql("created_at", "$2")}::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
 
 // The old single name column, kept filled while the release before the names can still run (expand, then contract;
@@ -360,7 +360,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       );
       return result.rows
         .flatMap((row) => (row.deleted_at === null ? [] : [{ friend: friendFrom(row), deletedAt: row.deleted_at }]))
-        .map(({ friend, deletedAt }) => ({ friend, deletedAt, deletedOn: todayIn(timeZone, deletedAt).date }))
+        .map(({ friend, deletedAt }) => ({ friend, deletedAt, deletedOn: dayAt(timeZone, deletedAt).date }))
         .filter(({ deletedOn }) => wipedOn(deletedOn) > today);
     },
     async deleteNow(userId, id) {
@@ -386,25 +386,25 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         );
         const deletedAt = found.rows[0]?.deleted_at;
         // From their wipe day on they're gone, whether or not the job has run yet.
-        if (deletedAt === undefined || (deletedAt !== null && today >= wipedOn(todayIn(timeZone, deletedAt).date))) {
+        if (deletedAt === undefined || (deletedAt !== null && today >= wipedOn(dayAt(timeZone, deletedAt).date))) {
           return null;
         }
         if (deletedAt !== null) {
           await db.query("update friends set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
           // Their open part of a promise comes back called off, so restoring never breaks a promise or reopens one:
-          // when its day passed while they were hidden (rules/promises.ts restoredState; one already overdue when
-          // they were deleted waits for the check-in), or when your other parts were all answered meanwhile (Lunch
-          // called off or kept with Leo while Sam was away).
+          // when its day passed while they were hidden, the day they were deleted included (rules/promises.ts
+          // restoredState; one already overdue when they were deleted waits for the check-in), or when your other
+          // parts were all answered meanwhile (Lunch called off or kept with Leo while Sam was away).
           await db.query(
             `update bubble_members p set state = 'cancelled' from bubbles b
              where b.id = p.bubble_id and p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'promise'
-               and ((b.day > $5 and b.day < $3)
+               and ((b.day >= $5 and b.day < $3)
                  or (not exists (select 1 from bubble_members o left join friends other on other.id = o.friend_id
                                  where o.bubble_id = b.id and o.user_id = $1 and o.id <> p.id and o.state = 'open'
                                    and other.deleted_at is null)
                      and exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.user_id = $1
                                  and c.kind in ('done', 'cancelled') and c.undone_at is null and c.created_at >= $4)))`,
-            [userId, id, today, deletedAt, todayIn(timeZone, deletedAt).date],
+            [userId, id, today, deletedAt, dayAt(timeZone, deletedAt).date],
           );
         }
         const after = await db.query<Row>(`select ${columns} from friends f where user_id = $1 and id = $3`, [

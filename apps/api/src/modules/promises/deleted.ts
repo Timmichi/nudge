@@ -1,7 +1,7 @@
 import type pg from "pg";
 import { deleteRefusal, restoredState } from "../../rules/promises.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { todayIn } from "../friends/standing.js";
+import { dayAt } from "../../rules/day.js";
 import { lockWithFriends, lockYours } from "./change.js";
 import { isBubbleId, readBubble, readBubbles, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
@@ -53,7 +53,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         if (bubble === null || bubble.deletedAt === null || bubble.day === null) return bubble;
         // From its wipe day on it's gone, whether or not the job has run yet.
         // (In the same time zone `today` was worked out in.)
-        if (today >= wipedOn(todayIn(timeZone, bubble.deletedAt).date)) return null;
+        if (today >= wipedOn(dayAt(timeZone, bubble.deletedAt).date)) return null;
         await db.query("update bubbles set deleted_at = null where id = $1", [bubble.id]);
         for (const state of new Set(bubble.rows.map((r) => r.state))) {
           const after = restoredState(state, bubble.day, today);
@@ -73,7 +73,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
       return bubbles
         .flatMap((bubble) => (bubble.deletedAt === null ? [] : [{ bubble, deletedAt: bubble.deletedAt }]))
         .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime())
-        .map(({ bubble, deletedAt }) => ({ bubble, deletedAt, deletedOn: todayIn(timeZone, deletedAt).date }))
+        .map(({ bubble, deletedAt }) => ({ bubble, deletedAt, deletedOn: dayAt(timeZone, deletedAt).date }))
         .filter(({ deletedOn }) => wipedOn(deletedOn) > today);
     },
     deleteNow(userId, id) {

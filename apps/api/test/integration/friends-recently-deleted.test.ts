@@ -49,7 +49,7 @@ describe("GET /v1/recently-deleted", () => {
       expect.objectContaining({ id: leo, firstName: "Leo", deletedAt: "2026-12-11T09:00:00.000Z", wipedOn: "2027-01-11" }),
       expect.objectContaining({ id: sam, firstName: "Sam", deletedAt: "2026-12-10T09:00:00.000Z", wipedOn: "2027-01-10" }),
     ]);
-    accounts.clock.now = new Date("2027-01-09T23:30:00Z"); // Jan 10, 00:30 in Paris: Sam's day 31
+    accounts.clock.now = new Date("2027-01-10T02:30:00Z"); // Jan 10, 3:30 am in Paris: Sam's day 31
     expect((await deletedFriends(a)).map((f) => f.id)).toEqual([leo]);
     await call(a, "POST", `/v1/friends/${leo}/restore`);
     expect(await deletedFriends(a)).toEqual([]);
@@ -109,8 +109,12 @@ describe("the wipe of deleted friends", () => {
     await wipeRecentlyDeleted(pool, new Date("2027-01-09T09:00:00Z"));
     expect([await listed(paris.who), await listed(kiritimati.who)]).toEqual([[paris.deleted], [kiritimati.deleted]]);
 
-    // 10:30 UTC: Jan 10 has begun in Kiritimati (00:30), day 31 there; still Jan 9 in Paris.
-    await wipeRecentlyDeleted(pool, new Date("2027-01-09T10:30:00Z"));
+    // 12:30 UTC: 2:30 am on Jan 10 in Kiritimati, still Jan 9's day there (the day ends at 3 AM).
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T12:30:00Z"));
+    expect(await listed(kiritimati.who)).toEqual([kiritimati.deleted]);
+
+    // 13:30 UTC: Jan 10 has begun in Kiritimati (3:30 am), day 31 there; still Jan 9 in Paris.
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T13:30:00Z"));
     expect([await listed(paris.who), await listed(kiritimati.who)]).toEqual([[paris.deleted], []]);
 
     // Jan 10 at 09:00 UTC: day 31 in Paris.

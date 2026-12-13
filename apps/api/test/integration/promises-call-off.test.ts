@@ -52,12 +52,13 @@ describe("POST /v1/bubbles/:id/call-off", () => {
     expect(undone.json()).toMatchObject({ state: "open", friends: [{ state: "open" }, { state: "open" }] });
   });
 
-  // The midnight guard, in your time zone. Break: "today" in UTC, or breaking it without the app asking first.
-  it("asks first once it's its day: 11:59 PM the night before is free, midnight breaks it", async () => {
-    accounts.clock.now = la("2026-12-11T23:59:00");
+  // The guard at the start of its day (3 AM), in your time zone. Break: "today" in UTC, the day starting at midnight,
+  // or breaking it without the app asking first.
+  it("asks first once it's its day: 2:59 AM is still the night before and free, 3 AM breaks it", async () => {
+    accounts.clock.now = la("2026-12-12T02:59:00");
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
     expect((await callOff(a, coffee)).json()).toMatchObject({ bubble: { state: "cancelled" } });
-    accounts.clock.now = la("2026-12-12T00:00:00");
+    accounts.clock.now = la("2026-12-12T03:00:00");
     expect((await callOff(a, basketball)).json()).toEqual({ error: "would_break" });
     expect((await callOff(a, basketball, { countsAsBroken: true })).json()).toMatchObject({ bubble: { state: "missed" } });
   });
@@ -67,7 +68,7 @@ describe("POST /v1/bubbles/:id/call-off", () => {
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
     expect((await callOff(a, basketball)).json()).toEqual({ error: "not_open" });
-    accounts.clock.now = la("2026-12-12T00:00:30");
+    accounts.clock.now = la("2026-12-12T03:00:30");
     expect((await callOff(a, coffee, { countsAsBroken: true })).json()).toEqual({ error: "in_check_in" });
   });
 });
@@ -98,17 +99,17 @@ describe("POST /v1/bubbles/:id/friend-cancelled", () => {
     expect((await cancelledBy(a, basketball, someoneElse)).json()).toEqual({ error: "no_friend" });
   });
 
-  // Break: "Sam cancelled" not seen as a change, so Undo of an earlier move jumps over it; or a resend after midnight
-  // refused.
-  it("stops an earlier move being undone over it, and answers a resend after midnight", async () => {
-    accounts.clock.now = la("2026-12-11T23:59:58");
+  // Break: "Sam cancelled" not seen as a change, so Undo of an earlier move jumps over it; or a resend after the day
+  // ends (3 AM) refused.
+  it("stops an earlier move being undone over it, and answers a resend after the day ends", async () => {
+    accounts.clock.now = la("2026-12-12T02:59:58");
     const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
     const moved = (await call(a, "PATCH", `/v1/bubbles/${coffee}`, { day: "2026-12-12", actionId: randomUUID() })).json<{ changeId: string }>().changeId;
-    accounts.clock.now = la("2026-12-12T00:00:02");
+    accounts.clock.now = la("2026-12-12T03:00:02");
     await cancelledBy(a, coffee, sam);
-    accounts.clock.now = la("2026-12-12T00:00:06");
+    accounts.clock.now = la("2026-12-12T03:00:06");
     expect((await call(a, "POST", `/v1/bubbles/${coffee}/undo`, { changeId: moved })).json()).toEqual({ error: "too_late" });
-    accounts.clock.now = la("2026-12-13T00:00:01");
+    accounts.clock.now = la("2026-12-13T03:00:01");
     expect((await cancelledBy(a, coffee, sam)).json()).toMatchObject({ friends: [{ state: "friend_cancelled" }] });
   });
 

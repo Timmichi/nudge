@@ -29,7 +29,7 @@ export type CaughtUp =
 
 export interface CaughtUpStore {
   // A bubble of kind caught_up, done on its day for that friend, earning its kind's stars; the friend's last catch-up
-  // becomes the later of what it was and that day. The same id again: the one already made, even after midnight. A
+  // becomes the later of what it was and that day. The same id again: the one already made, even after the day ends. A
   // new one's day must be `today` or up to 6 days before (bad_day).
   caughtUp(userId: string, friendId: string, today: string, now: Date, catchUp: CatchUp): Promise<CaughtUp>;
 }

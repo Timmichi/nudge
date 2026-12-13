@@ -4,7 +4,7 @@ Status: DRAFT (2026-12-11). One visible behaviour per task, one small PR each. *
 can do.
 
 - [x] **0. F: answer `spec.md`'s questions A to I** (2026-12-09 to 11; all answered).
-- [ ] **0b. The day ends at 3 AM** (`todayFor(user)`, F5's first PR; `nudge-rebuild-spec.md` already says so).
+- [x] **0b. The day ends at 3 AM** (`todayFor(user)`, F5's first PR; `nudge-rebuild-spec.md` already says so).
   Shows: F3's and F4's dates read from it; 12:40 AM Tuesday is Monday; both daylight-saving nights in New York.
 - [ ] **1. The nudge tables** (`0010_nudges`). Shows: the schema test with `ai_calls`; the CHECKs refusing a reroll
   count on a promise and a `due_on` on a promise.

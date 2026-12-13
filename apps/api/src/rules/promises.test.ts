@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { todayIn } from "../modules/friends/standing.js";
+import { dayAt } from "./day.js";
 import {
   bonusOnOffer,
   bubbleState,
@@ -106,15 +106,16 @@ describe("calling off, deleting, restoring", () => {
   });
 
   // Ahead of and behind UTC (Kiritimati +14, Kolkata +5:30, Los Angeles, Pago Pago -11): a call-off one minute before
-  // your local midnight is free, and one a minute later, on its day, breaks it. Break: a UTC date used for "today".
-  it("follows your local midnight in time zones ahead of and behind UTC", () => {
+  // its day starts at 3 AM local time is free, and one at 3 AM, on its day, breaks it. Break: a UTC date used for
+  // "today", or the day starting at midnight.
+  it("follows your day's 3 AM start in time zones ahead of and behind UTC", () => {
     const zones = ["Pacific/Kiritimati", "Asia/Kolkata", "Europe/London", "America/Los_Angeles", "Pacific/Pago_Pago"];
     fc.assert(
       fc.property(fc.constantFrom(...zones), fc.integer({ min: 0, max: 3000 }), (zone, offsetDays) => {
         const day = addDays("2026-01-01", offsetDays);
-        const midnight = localMidnight(zone, day);
-        expect(callOffState(day, todayIn(zone, new Date(midnight - 60_000)).date)).toBe("cancelled");
-        expect(callOffState(day, todayIn(zone, new Date(midnight)).date)).toBe("missed");
+        const start = localThreeAM(zone, day);
+        expect(callOffState(day, dayAt(zone, new Date(start - 60_000)).date)).toBe("cancelled");
+        expect(callOffState(day, dayAt(zone, new Date(start)).date)).toBe("missed");
       }),
     );
   });
@@ -141,19 +142,23 @@ describe("a bubble's state", () => {
   });
 });
 
-// The moment a local date starts in a time zone (none of these zones changes its clocks at midnight).
-function localMidnight(zone: string, date: string): number {
-  const guess = Date.parse(`${date}T00:00:00Z`);
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(new Date(guess));
-  const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? "00";
-  const wall = Date.parse(`${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:00Z`);
-  return guess - (wall - guess);
+// The moment the local clock reads 3 AM on a date in a time zone. The offset is read twice, the second time at the first
+// answer, so a daylight-saving change between midnight UTC and 3 AM local doesn't throw it off by an hour.
+function localThreeAM(zone: string, date: string): number {
+  const target = Date.parse(`${date}T03:00:00Z`);
+  const offsetAt = (moment: number): number => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).formatToParts(new Date(moment));
+    const part = (type: string): string => parts.find((p) => p.type === type)?.value ?? "00";
+    return Date.parse(`${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}:00Z`) - moment;
+  };
+  const first = target - offsetAt(target);
+  return target - offsetAt(first);
 }

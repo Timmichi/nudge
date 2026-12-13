@@ -85,7 +85,7 @@ export const promisedKindAfter = (p: { day: string; promisedCountsAs: CountsAs }
   today < p.day ? newCountsAs : p.promisedCountsAs;
 
 // Calling it off: before its day it's cancelled, at no cost; from its day on it's broken (missed), so the app has to
-// say so first (countsAsBroken; a free call-off sent at 11:59 PM that arrives at midnight would otherwise break it).
+// say so first (countsAsBroken; a free call-off sent at 2:59 AM that arrives at 3 AM, when its day starts, would otherwise break it).
 export const callOffState = (day: string, today: string): "cancelled" | "missed" => (today < day ? "cancelled" : "missed");
 
 // Only an open promise, only before its day, goes to Recently deleted. "on_its_day" also covers a day already passed

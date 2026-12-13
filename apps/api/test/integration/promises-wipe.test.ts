@@ -38,9 +38,9 @@ describe("the wipe of Recently deleted", () => {
   // Break: a promise listed or restorable on its wipe day because the hourly job hasn't run yet.
   it("is gone from Recently deleted on its wipe day, before the job runs", async () => {
     const paris = await deletedThursday("Europe/Paris");
-    accounts.clock.now = new Date("2027-01-09T22:30:00Z"); // Jan 9, 11:30 pm in Paris: day 30
+    accounts.clock.now = new Date("2027-01-10T01:30:00Z"); // Jan 10, 2:30 am in Paris: still Jan 9, day 30
     expect(await deletedIds(paris.who)).toEqual([paris.deleted]);
-    accounts.clock.now = new Date("2027-01-09T23:30:00Z"); // Jan 10, 00:30: day 31
+    accounts.clock.now = new Date("2027-01-10T02:30:00Z"); // Jan 10, 3:30 am: day 31
     expect(await deletedIds(paris.who)).toEqual([]);
     expect((await call(paris.who, "POST", `/v1/bubbles/${paris.deleted}/restore`)).statusCode).toBe(404);
   });
@@ -74,8 +74,12 @@ describe("the wipe of Recently deleted", () => {
     expect(await deletedIds(kiritimati.who)).toEqual([kiritimati.deleted]);
     expect(await deletedIds(pagoPago.who)).toEqual([pagoPago.deleted]);
 
-    // 10:30 UTC: Jan 10 has begun in Kiritimati (00:30), day 31 there; still Jan 9 in Paris.
-    await wipeRecentlyDeleted(pool, new Date("2027-01-09T10:30:00Z"));
+    // 12:30 UTC: 2:30 am on Jan 10 in Kiritimati, still Jan 9's day there (the day ends at 3 AM).
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T12:30:00Z"));
+    expect(await deletedIds(kiritimati.who)).toEqual([kiritimati.deleted]);
+
+    // 13:30 UTC: Jan 10 has begun in Kiritimati (3:30 am), day 31 there; still Jan 9 in Paris.
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T13:30:00Z"));
     expect(await deletedIds(kiritimati.who)).toEqual([]);
     expect(await deletedIds(paris.who)).toEqual([paris.deleted]);
 

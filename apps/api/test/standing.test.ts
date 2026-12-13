@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { standingOf, todayIn } from "../src/modules/friends/standing.js";
+import { standingOf } from "../src/modules/friends/standing.js";
 
 // Where a friend stands, from nudge-rebuild-spec F2 ("Who needs you": Needs you is overdue or due today, This week is
 // due in the next 7 days) and the on-screen words in section 3. Sunday 6 December 2026 is "today" throughout.
@@ -26,9 +26,11 @@ describe("a friend's standing", () => {
     expect(standingOf(sam, sunday)).toMatchObject({ group, status });
   });
 
-  it("says tonight from 6 pm on the due day", () => {
+  it("says tonight from 6 pm on the due day until the day ends at 3 AM", () => {
     expect(standingOf(friend(7, "2026-11-29"), { date: "2026-12-06", hour: 18 }).status).toBe("Rhythm due tonight");
     expect(standingOf(friend(7, "2026-11-29"), { date: "2026-12-06", hour: 17 }).status).toBe("Rhythm due today");
+    // 1 AM Monday is still Sunday's night: the day ends at 3 AM.
+    expect(standingOf(friend(7, "2026-11-29"), { date: "2026-12-06", hour: 1 }).status).toBe("Rhythm due tonight");
   });
 
   // Break: a new friend's rhythm counting from nothing (always overdue) or never starting (never due).
@@ -80,14 +82,5 @@ describe("a friend on a break", () => {
 
   it("is back on the day the break was until", () => {
     expect(standingOf(friend(null, null, "2026-10-01", "2026-11-01", "2026-12-06"), sunday).group).toBe("everyone_else");
-  });
-});
-
-// Break: working "today" out in UTC, which for someone in Tokyo or Los Angeles is the wrong day for hours each day.
-describe("today in your time zone", () => {
-  it("is the local date and hour", () => {
-    const now = new Date("2026-12-06T23:30:00Z");
-    expect(todayIn("Asia/Tokyo", now)).toEqual({ date: "2026-12-07", hour: 8 });
-    expect(todayIn("America/Los_Angeles", now)).toEqual({ date: "2026-12-06", hour: 15 });
   });
 });

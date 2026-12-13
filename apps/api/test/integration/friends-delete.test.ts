@@ -103,11 +103,13 @@ describe("restoring a friend", () => {
   });
 
   // Spec: "A row restored after its day passed, open when hidden, comes back cancelled, so restoring never breaks a
-  // promise." Break: their part left open to count as broken, or a delete and restore excusing one already overdue.
+  // promise." Break: their part left open to count as broken (also one due on the day they were deleted), or a delete
+  // and restore excusing one already overdue.
   it("brings back their part of a promise whose day passed meanwhile as called off, and leaves the rest", async () => {
     const thursday = (await make(a, { text: "Thursday", day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
     const friday = (await make(a, { text: "Friday", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
     const later = (await make(a, { text: "Later", day: "2026-12-20", friendIds: [sam] })).json<{ id: string }>().id;
+    const sameDay = (await make(a, { text: "Same day", day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
     accounts.clock.now = at("2026-12-11T09:00:00Z"); // Thursday is overdue, waiting for the check-in
     await remove(a, sam);
     accounts.clock.now = at("2026-12-15T09:00:00Z");
@@ -115,6 +117,7 @@ describe("restoring a friend", () => {
     expect(await promiseNow(a, thursday)).toMatchObject({ friends: [{ id: sam, state: "open" }] });
     expect(await promiseNow(a, friday)).toMatchObject({ friends: [{ id: sam, state: "cancelled" }, { id: leo, state: "open" }] });
     expect(await promiseNow(a, later)).toMatchObject({ state: "open", friends: [{ id: sam, state: "open" }] });
+    expect(await promiseNow(a, sameDay)).toMatchObject({ friends: [{ id: sam, state: "cancelled" }] });
   });
 
   // Decided while building: a promise you answered with Leo, or made "Just you", while Sam was away stays so. Break:
@@ -137,9 +140,9 @@ describe("restoring a friend", () => {
   it("works through day 30 and not from day 31, by your own date", async () => {
     await remove(a, sam);
     await remove(a, leo);
-    accounts.clock.now = at("2027-01-09T22:30:00Z"); // Jan 9, 11:30 pm in Paris
+    accounts.clock.now = at("2027-01-10T01:30:00Z"); // Jan 10, 2:30 am in Paris: still Jan 9 (the day ends at 3 AM)
     expect((await restore(a, sam)).statusCode).toBe(200);
-    accounts.clock.now = at("2027-01-09T23:30:00Z"); // Jan 10, 00:30 in Paris
+    accounts.clock.now = at("2027-01-10T02:30:00Z"); // Jan 10, 3:30 am in Paris
     expect((await restore(a, leo)).statusCode).toBe(404);
   });
 
@@ -230,7 +233,7 @@ describe("adding them again", () => {
     expect((await add(a, { firstName: "Sam", lastName: "Kim", contactId: "another contact" })).statusCode).toBe(201);
     expect((await add(a, { firstName: "Sam", lastName: "Lee" })).statusCode).toBe(201);
     expect((await add(await signedUp("Europe/Paris"), { firstName: "Sam" })).statusCode).toBe(201);
-    accounts.clock.now = at("2027-01-09T23:30:00Z"); // Jan 10 in Paris: Sam's wipe day
+    accounts.clock.now = at("2027-01-10T02:30:00Z"); // Jan 10, 3:30 am in Paris: Sam's wipe day
     expect((await add(a, { firstName: "Sam" })).statusCode).toBe(201);
   });
 });
