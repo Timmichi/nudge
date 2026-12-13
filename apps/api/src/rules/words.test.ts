@@ -89,6 +89,10 @@ describe("a birthday nudge's words", () => {
       birthdayToday: true,
     });
   });
+  // Review of #229. Break: the rainbow (and no label) the day after, on a birthday nudge left open.
+  it("isn't the birthday's own look the day after", () => {
+    expect(birthdayWords(leo, "2026-12-19", "2026-12-20")).toMatchObject({ label: "Birthday · Dec 19", birthdayToday: false });
+  });
   it("has no line without a year, and Feb 29 falls on Feb 28", () => {
     expect(birthdayWords({ month: 2, day: 29, year: null }, "2027-02-21", "2027-02-21")).toEqual({
       label: "Birthday · Feb 28",

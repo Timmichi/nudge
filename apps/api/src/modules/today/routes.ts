@@ -71,7 +71,8 @@ const onBreak = (friend: FriendOn | null, today: string): boolean => friend !== 
 function presentToday(bubble: YourBubble, now: Now): z.infer<typeof TodayBubble> {
   const friend = firstFriend(bubble);
   const rhythm = bubble.kind === "nudge" && bubble.nudgeType === "rhythm" && bubble.state === "open" && bubble.dueOn != null;
-  const birthday = bubble.nudgeType === "birthday" && bubble.day !== null ? (friend?.birthday ?? null) : null;
+  // A promise made from a birthday nudge keeps its nudge type, but reads as a promise.
+  const birthday = bubble.kind === "nudge" && bubble.nudgeType === "birthday" ? (friend?.birthday ?? null) : null;
   return {
     ...present(bubble, now),
     ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
@@ -85,10 +86,11 @@ function presentToday(bubble: YourBubble, now: Now): z.infer<typeof TodayBubble>
 }
 
 // The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated on or before the
-// due day hides it; once overdue, one dated today to 7 days ahead. Hidden, it stays open and needs no answer, so it
-// never stops a day clearing; it comes back the moment nothing covers it.
-function covered(mine: YourBubble[], today: string): Set<string> {
-  const promises = mine.filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null && b.day >= today);
+// due day hides it (one from an earlier day too, until its check-in settles it); once overdue, one dated today to 7
+// days ahead. Hidden, it stays open and needs no answer, so it never stops a day clearing; it comes back the moment
+// nothing covers it. `waiting` are your open promises from earlier days.
+function covered(mine: YourBubble[], waiting: YourBubble[], today: string): Set<string> {
+  const promises = [...mine, ...waiting].filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
   const hidden = new Set<string>();
   for (const nudge of mine) {
     const friend = firstFriend(nudge);
@@ -141,8 +143,9 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const now = todayFor(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
-        const [mine, hasFriends, rerollsPaused] = await Promise.all([
+        const [mine, waiting, hasFriends, rerollsPaused] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
+          bubbles.waiting(request.userId, now.date),
           bubbles.hasFriends(request.userId),
           // The caps count real days, never Next day's pretend ones.
           bubbles.rerollsPaused({ id: account.id, timeZone: account.timeZone }, moment),
@@ -152,7 +155,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           mine.filter((b) => b.state !== "open" && b.doneOn === now.date),
           now.date,
         );
-        const hidden = covered(mine, now.date);
+        const hidden = covered(mine, waiting, now.date);
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(

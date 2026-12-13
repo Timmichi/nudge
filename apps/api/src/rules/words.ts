@@ -70,7 +70,8 @@ export function wordsOf(bubble: BoardBubble, now: Now): Words {
 // A birthday nudge's words (specs/006-nudges "Birthday", decided 2026-12-12; each fact said once): the label names the
 // birthday's date the week before ("Birthday · Dec 19": a weekday would read as today, being the same one), and
 // "Birthday · today" on the day, which older builds show and newer ones hide; the line is "Turns 30" with a year, else
-// none. birthdayToday marks the birthday's own nudge (the day is its birthday), drawn with the rainbow look.
+// none. birthdayToday marks the birthday's own nudge on the day itself, drawn with the rainbow look; left open into
+// the next day it reads as the week-before one does.
 export function birthdayWords(
   birthday: Birthday,
   day: string,
@@ -79,5 +80,5 @@ export function birthdayWords(
   const on = nextBirthday(birthday, day);
   const label = on === today ? "Birthday · today" : `Birthday · ${onDay(on, { month: "short", day: "numeric" })}`;
   const line = birthday.year === null ? null : `Turns ${String(Number(on.slice(0, 4)) - birthday.year)}`;
-  return { label, line, birthdayToday: on === day };
+  return { label, line, birthdayToday: on === day && on === today };
 }

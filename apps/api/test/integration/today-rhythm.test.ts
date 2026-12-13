@@ -85,6 +85,16 @@ describe("a promise covers the rhythm nudge", () => {
     await call(a, "PATCH", `/v1/bubbles/${far}`, { day: "2026-12-17", actionId: randomUUID() });
     expect(await ids()).toEqual([]);
   });
+
+  // Review of #229: a promise from an earlier day, open until its check-in, still covers. Dinner Wed Dec 9, not yet
+  // checked in; Sam due Fri. Break: the nudge back on Today asking for a catch-up the dinner may already be.
+  it("stays hidden behind yesterday's promise waiting for its check-in", async () => {
+    await rhythmNudge("2026-12-09", "2026-12-11");
+    accounts.clock.now = la("2026-12-09T10:00:00");
+    await promiseOn("2026-12-09");
+    accounts.clock.now = la("2026-12-10T10:00:00");
+    expect(await ids()).toEqual([]);
+  });
 });
 
 describe("a bubble on Today reads", () => {
@@ -114,5 +124,20 @@ describe("a bubble on Today reads", () => {
     );
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [made.rows[0]?.id, a.id, sam]);
     expect((await today()).bubbles[0]).toMatchObject({ label: "Birthday · Dec 19", line: "Turns 30", birthdayToday: false });
+  });
+
+  // Review of #229: answering a birthday nudge with Promise keeps its nudge type. Break: the promise reading as a
+  // birthday ("Birthday · today", the rainbow) instead of "Promise · 6 PM".
+  it("a promise made from a birthday nudge reads as a promise", async () => {
+    await pool.query("update friends set birthday_month = 12, birthday_day = 10 where id = $1", [sam]);
+    const made = await pool.query<{ id: string }>(
+      "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'birthday', 'Text happy birthday', 'text', '2026-12-10') returning id",
+    );
+    const id = made.rows[0]?.id ?? "";
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);
+    await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-10", time: "18:00" });
+    const promise = (await today()).bubbles[0];
+    expect(promise).toMatchObject({ id, label: "Promise · 6 PM" });
+    expect(promise).not.toHaveProperty("birthdayToday");
   });
 });
