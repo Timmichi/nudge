@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
+import type { Message } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
@@ -107,5 +108,41 @@ describe("preparing a day", () => {
     expect(made.map((n) => n.text)).toEqual([FROM_LIST]);
     expect((await nudgesOf(a.id)).map((n) => n.text)).toEqual([FROM_LIST]);
     await pool.query("delete from ai_calls where user_id = $1", [a.id]);
+  });
+
+  // Break: saving what was worked out before Claude answered, so a break you started meanwhile still gets a nudge.
+  it("makes nothing for a friend you started a break with while Claude was writing", async () => {
+    const a = await person();
+    const noah = await weeklyFriend(a.id);
+    const ai: Ai = {
+      ask: async () => {
+        await pool.query("update friends set break_started_on = '2026-12-13' where id = $1", [noah]);
+        return {
+          content: [{ type: "text", text: JSON.stringify({ friends: [] }), citations: null }],
+          stop_reason: "end_turn",
+          usage: { input_tokens: 1500, output_tokens: 400 },
+        } as unknown as Message;
+      },
+      report: () => undefined,
+    };
+    expect(await createNudgeMaker(pool, ai).prepare(a, "2026-12-13", NOW)).toEqual([]);
+    expect(await nudgesOf(a.id)).toEqual([]);
+    await pool.query("delete from ai_calls where user_id = $1", [a.id]);
+  });
+
+  // Break: a run that began on a pretend day saving after Start over, so pretend-dated nudges come back and
+  // nudges_made_for skips the real days ahead.
+  it("makes nothing once Next day or Start over has moved the day it began on", async () => {
+    const a = await person();
+    await weeklyFriend(a.id);
+    // The run began 5 pretend days ahead; Start over has since put days_ahead back to 0.
+    const made = await createNudgeMaker(pool, null, { pretendDays: true }).prepare(
+      { ...a, daysAhead: 5 },
+      "2026-12-18",
+      NOW,
+    );
+    expect(made).toEqual([]);
+    expect(await nudgesOf(a.id)).toEqual([]);
+    expect(await madeFor(a.id)).toBeNull();
   });
 });

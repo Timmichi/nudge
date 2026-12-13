@@ -6,6 +6,7 @@ import { inTransaction } from "../../db.js";
 import { daySql } from "../../rules/day.js";
 import { nudgesFor, type NightFriend, type OnBoard, type Wanted } from "../../rules/nudges.js";
 import type { CountsAs } from "../../rules/stars.js";
+import type { Db } from "../ai/calls.js";
 import { writeNudges, type Ai, type FriendToWrite, type RecentBubble } from "../ai/nudges.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
 
@@ -114,21 +115,32 @@ interface ToMake {
   countsAs: CountsAs;
 }
 
-// Saves what's still wanted, in one transaction holding the person's row, so two runs at once make nothing twice:
-// the second finds the first's keys. Moves nudges_made_for on to `day`. Nothing when the account is gone.
-async function save(pool: pg.Pool, userId: string, day: string, toMake: ToMake[]): Promise<MadeNudge[]> {
+// The nudges `day` should bring this person's friends, by the rules, from the database as it stands. `db` is the
+// pool, or the transaction that saves.
+async function wantedOn(db: Db, userId: string, day: string): Promise<{ row: FriendRow; wanted: Wanted }[]> {
+  const friends = (await db.query<FriendRow>(FRIENDS, [userId, day])).rows;
+  return friends.flatMap((row) => {
+    const made = { rhythmOpen: row.rhythm_open, birthdayKeys: new Set(row.birthday_keys) };
+    return nudgesFor(nightFriend(row), day, made, row.on_board).map((wanted) => ({ row, wanted }));
+  });
+}
+
+// Saves the nudges in one transaction holding the person's row. Under that hold the rules are asked again, so only
+// what is still wanted is made, as it stands now: a second run at once finds the first's (nothing twice), and a
+// catch-up, a break or a Start over while Claude was writing wins. With pretend days, a Next day or Start over since
+// the run began means `day` is no longer theirs: nothing is made. Moves nudges_made_for on to `day`. Nothing when the
+// account is gone.
+async function save(pool: pg.Pool, person: Person, day: string, toMake: ToMake[], pretendDays: boolean): Promise<MadeNudge[]> {
   return inTransaction(pool, async (db) => {
-    const person = await db.query("select 1 from users where id = $1 for update", [userId]);
-    if (person.rowCount !== 1) return [];
-    const keys = toMake.map((m) => m.wanted.key);
-    const taken = await db.query<{ nudge_key: string }>(
-      `select nudge_key from bubble_members where user_id = $1 and nudge_key = any($2::text[])
-       and (state = 'open' or nudge_key like 'birthday:%')`,
-      [userId, keys],
-    );
+    const you = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1 for update", [person.id]);
+    const daysAhead = you.rows[0]?.days_ahead;
+    if (daysAhead === undefined || (pretendDays && daysAhead !== person.daysAhead)) return [];
+    const still = new Map((await wantedOn(db, person.id, day)).map(({ wanted }) => [wanted.key, wanted]));
     const made: MadeNudge[] = [];
-    for (const m of toMake.filter((t) => !taken.rows.some((r) => r.nudge_key === t.wanted.key))) {
-      const dueOn = m.wanted.nudgeType === "rhythm" ? m.wanted.dueOn : null;
+    for (const m of toMake) {
+      const wanted = still.get(m.wanted.key);
+      if (wanted === undefined) continue;
+      const dueOn = wanted.nudgeType === "rhythm" ? wanted.dueOn : null;
       // A millisecond apart, in the pick order: one transaction has one now(), and Today breaks ties by arrival.
       const row = await db.query<{ bubble_id: string }>(
         `with bubble as (
@@ -139,30 +151,26 @@ async function save(pool: pg.Pool, userId: string, day: string, toMake: ToMake[]
            returning id)
          insert into bubble_members (bubble_id, user_id, friend_id, nudge_key)
          select id, $7, $8, $9 from bubble returning bubble_id`,
-        [m.wanted.nudgeType, m.text, m.details, m.countsAs, m.wanted.day, dueOn, userId, m.friendId, m.wanted.key, made.length],
+        [wanted.nudgeType, m.text, m.details, m.countsAs, wanted.day, dueOn, person.id, m.friendId, wanted.key, made.length],
       );
       const bubbleId = row.rows[0]?.bubble_id;
       if (bubbleId === undefined) throw new Error("saving a nudge returned no row");
-      made.push({ bubbleId, friendId: m.friendId, nudgeType: m.wanted.nudgeType, text: m.text, countsAs: m.countsAs, day, dueOn });
+      made.push({ bubbleId, friendId: m.friendId, nudgeType: wanted.nudgeType, text: m.text, countsAs: m.countsAs, day, dueOn });
     }
     await db.query(
       "update users set nudges_made_for = greatest(coalesce(nudges_made_for, $2::date), $2::date) where id = $1",
-      [userId, day],
+      [person.id, day],
     );
     return made;
   });
 }
 
-export function createNudgeMaker(pool: pg.Pool, ai: Ai | null): NudgeMaker {
+// pretendDays: staging and the Mac, where Next day and Start over can move a person's day while a run is under way.
+export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = false } = {}): NudgeMaker {
   // What `day` should bring this person, with Claude's words; "failed" when the call failed and holdIfFailed asks to
   // try again later rather than take the list now.
   async function prepareDay(person: Person, day: string, now: Date, holdIfFailed: boolean): Promise<MadeNudge[] | "failed"> {
-    const friends = (await pool.query<FriendRow>(FRIENDS, [person.id, day])).rows;
-    const wanted = friends.flatMap((row) =>
-      nudgesFor(nightFriend(row), day, { rhythmOpen: row.rhythm_open, birthdayKeys: new Set(row.birthday_keys) }, row.on_board).map(
-        (w) => ({ row, wanted: w }),
-      ),
-    );
+    const wanted = await wantedOn(pool, person.id, day);
     const rhythm = wanted.filter((w) => w.wanted.nudgeType === "rhythm");
     const recent = (
       await pool.query<{ friend_id: string; title: string; counts_as: CountsAs; outcome: string }>(RECENT, [
@@ -188,7 +196,7 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null): NudgeMaker {
       if (words === undefined) throw new Error("no words for a rhythm nudge");
       return { friendId: row.id, wanted: w, ...words };
     });
-    return save(pool, person.id, day, toMake);
+    return save(pool, person, day, toMake, pretendDays);
   }
 
   return {
