@@ -168,7 +168,7 @@ describe("the staging-only nudge routes", () => {
     // its pretend day); none for Sam, on a break.
     const nudges = await pool.query<{ friend_id: string; day: string }>(
       `select p.friend_id, b.day::text as day from bubble_members p join bubbles b on b.id = p.bubble_id
-       where p.user_id = $1 order by b.created_at`,
+       join friends f on f.id = p.friend_id where p.user_id = $1 order by f.first_name`,
       [a.id],
     );
     expect(nudges.rows).toEqual([
