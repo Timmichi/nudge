@@ -89,7 +89,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           description:
             "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's " +
             "other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds " +
-            "only its promises. Today also lists what you did today, after its open bubbles.",
+            "its promises and any rhythm nudge sent there with Not today, which its friends and total leave out. Today also lists what you did today, after its open bubbles.",
           security: [{ bearerAuth: [] }],
           response: { 200: Today, 401: Unauthorized, 404: NotFound },
         },
@@ -111,17 +111,20 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(
-            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, onBreak(firstFriend(b), now.date))),
+            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, onBreak(firstFriend(b), date))),
             date,
           );
           const done = i === 0 ? doneToday : [];
+          // A later day's pill counts its promises only (specs/006-nudges): a rhythm nudge sent there with Not today
+          // is on that day's board but not in the strip.
+          const counted = i === 0 ? [...open, ...done] : open.filter((b) => b.kind === "promise");
           return {
             date,
             name: dayName(date),
             bubbles: [...open, ...done].map((b) => presentToday(b, now)),
-            friends: faces([...open, ...done]),
+            friends: faces(counted),
             done: done.length,
-            total: open.length + done.length,
+            total: counted.length,
           };
         });
         return { hasFriends, days };

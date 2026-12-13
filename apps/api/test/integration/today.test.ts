@@ -175,6 +175,31 @@ describe("GET /v1/today", () => {
     expect(open(days[1])).toEqual([]);
   });
 
+  // specs/006-nudges: Not today "shows on tomorrow's board and nowhere in the strip (the strip counts promises only)";
+  // the nightly job's nudges for tomorrow, made in the hour before 3 AM, wait for their day. Break: the sent nudge
+  // left on Today or missing from tomorrow, counted in tomorrow's pill, or the job's early nudge shown ahead of time.
+  it("puts a rhythm nudge sent with Not today on tomorrow's board only, and keeps the job's early ones back", async () => {
+    // 2:30 AM on Wednesday in Paris: still Tuesday's board.
+    accounts.clock.now = new Date("2026-12-09T01:30:00Z");
+    const a = await signedUp("Europe/Paris");
+    const sam = await friend(a.authorization, "Sam");
+    const sent = await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Text Sam", day: "2026-12-09" });
+    await pool.query(
+      `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new)
+       values ($1, $2, 'not_today', gen_random_uuid(), '{"day": "2026-12-08"}', '{}')`,
+      [a.id, sent],
+    );
+    const leo = await friend(a.authorization, "Leo");
+    await bubble(a.id, leo, { kind: "nudge", nudgeType: "rhythm", text: "Call Leo", day: "2026-12-09" });
+    const { days } = await today(a.authorization);
+    expect(open(days[0])).toEqual([]);
+    expect(days[1] && { open: open(days[1]), friends: days[1].friends, total: days[1].total }).toEqual({
+      open: ["Text Sam"],
+      friends: [],
+      total: 0,
+    });
+  });
+
   // Break: "today" taken from the server's clock in UTC instead of your time zone.
   it("follows your time zone", async () => {
     // 11:30 pm on Tuesday in UTC is already Wednesday morning in Tokyo.

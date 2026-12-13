@@ -56,7 +56,7 @@ describe("the due day and when the rhythm nudge shows", () => {
     const losAngeles = todayFor({ timeZone: "America/Los_Angeles" }, now).date;
     expect(daysOverdue(stretch(noah, tokyo), tokyo)).toBe(1);
     expect(daysOverdue(stretch(noah, losAngeles), losAngeles)).toBe(0);
-    expect(notToday(stretch(noah, losAngeles), losAngeles)).toBeNull();
+    expect(notToday(stretch(noah, losAngeles).dueOn, losAngeles)).toBeNull();
   });
 });
 
@@ -112,9 +112,9 @@ describe("a promise covering the rhythm", () => {
 describe("answering a rhythm nudge", () => {
   // Break: Not today allowed on the due day, or not allowed again once overdue.
   it("Not today moves it to tomorrow, except on its due day", () => {
-    expect(notToday(stretch(noah, "2026-12-13"), "2026-12-13")).toBe("2026-12-14");
-    expect(notToday(stretch(noah, "2026-12-14"), "2026-12-14")).toBeNull();
-    expect(notToday(stretch(noah, "2026-12-15"), "2026-12-15")).toBe("2026-12-16");
+    expect(notToday(stretch(noah, "2026-12-13").dueOn, "2026-12-13")).toBe("2026-12-14");
+    expect(notToday(stretch(noah, "2026-12-14").dueOn, "2026-12-14")).toBeNull();
+    expect(notToday(stretch(noah, "2026-12-15").dueOn, "2026-12-15")).toBe("2026-12-16");
   });
 
   // Break: a promise past the due day allowed before it's overdue, or none at all once overdue.

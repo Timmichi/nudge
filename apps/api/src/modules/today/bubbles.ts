@@ -9,11 +9,20 @@ import { newDayStore, type NewDayStore } from "../promises/new-day.js";
 import { caughtUpStore, type CaughtUpStore } from "../promises/caught-up.js";
 import { deletedStore, type DeletedStore } from "../promises/deleted.js";
 import { createPromiseStore, type PromiseStore } from "../promises/store.js";
+import { nudgeAnswerStore, type NudgeAnswerStore } from "../nudges/answers.js";
 
 // Your bubbles (specs/004-today), and making and answering promises (PromiseStore, specs/005-promises). Every query
 // starts from your own rows in bubble_members, so someone else's bubble is never read.
 export interface BubbleStore
-  extends PromiseStore, ChangeStore, DoneStore, UndoStore, CallOffStore, NewDayStore, CaughtUpStore, DeletedStore {
+  extends PromiseStore,
+    ChangeStore,
+    DoneStore,
+    UndoStore,
+    CallOffStore,
+    NewDayStore,
+    CaughtUpStore,
+    DeletedStore,
+    NudgeAnswerStore {
   // What a board from `today` to `last` can hold: your open nudges, your open promises for those days, and what you
   // did on `today`, none of them deleted. Dates are your local dates.
   forBoards(userId: string, today: string, last: string): Promise<YourBubble[]>;
@@ -39,6 +48,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     ...newDayStore(pool),
     ...caughtUpStore(pool),
     ...deletedStore(pool),
+    ...nudgeAnswerStore(pool),
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;
@@ -48,8 +58,11 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     },
     forBoards(userId, today, last) {
       // A nudge shows from its day (specs/006-nudges "The nightly job and the AI"): the job makes a day's nudges in
-      // the hour before 3 AM, and they wait for it.
-      const nudge = "b.kind = 'nudge' and (b.day is null or b.day <= $2)";
+      // the hour before 3 AM, and they wait for it. A rhythm nudge sent to tomorrow with Not today (a change not
+      // undone) is read for tomorrow's board.
+      const sent =
+        "exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.kind = 'not_today' and c.undone_at is null)";
+      const nudge = `b.kind = 'nudge' and (b.day is null or b.day <= $2 or (b.nudge_type = 'rhythm' and b.day <= $3 and ${sent}))`;
       const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day between $2 and $3))) or p.done_on = $2`;
       return readBubbles(pool, userId, `b.deleted_at is null and (${onBoards})`, [today, last]);
     },
