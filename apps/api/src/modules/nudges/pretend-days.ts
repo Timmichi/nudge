@@ -40,9 +40,7 @@ export function pretendDays(pool: pg.Pool): PretendDays {
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const you = await db.query("select 1 from users where id = $1", [userId]);
         if (you.rowCount !== 1) return false;
-        await db.query("delete from bubble_changes where user_id = $1", [userId]);
-        // A bubble left with nobody goes with its last row (the delete_empty_bubble trigger).
-        await db.query("delete from bubble_members where user_id = $1", [userId]);
+        // Friends first, then rows: the order a friend's restore locks them. An emptied bubble goes with its last row.
         await db.query(
           `update friends set last_caught_up_on = null, rhythm_due_on = null, next_rhythm_days = null,
              break_until = case when break_started_on > $2::date then null else break_until end,
@@ -50,6 +48,8 @@ export function pretendDays(pool: pg.Pool): PretendDays {
            where user_id = $1`,
           [userId, realToday],
         );
+        await db.query("delete from bubble_changes where user_id = $1", [userId]);
+        await db.query("delete from bubble_members where user_id = $1", [userId]);
         await db.query("update users set nudges_made_for = null, days_ahead = 0 where id = $1", [userId]);
         return true;
       });

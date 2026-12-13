@@ -328,4 +328,4 @@ None.
 - Pretend days, before task 14b puts Next day in the app: Recently deleted works out a thing's deleted day from the
   real clock, so after 30 or more Next days it hides at once and can't be restored; it should count real days (as the
   wipe does). A shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day whose
-  job fails keeps its step, so that day's nudges are made only by a later run.
+  job fails keeps its step: run-nudges before the next step makes that day's nudges (runs only make the day they're on).
