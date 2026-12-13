@@ -4,7 +4,8 @@ import SwiftUI
 /// Obsidian frames in dark: one for bubbles, one for chips and buttons on the sky, one for sheets. Each is a background
 /// for any shape, so a bubble, a capsule and a sheet share one look.
 public enum NudgeGlass {
-    /// Bubbles: a see-through lens, lit from the top left, with a soft blue edge at the bottom right and a shine.
+    /// Bubbles: a see-through lens, lit from the top left, with a soft blue edge at the bottom right and a shine. For
+    /// circles only: the shine and Obsidian's crescent are placed on a circle.
     case bubble
     /// Chips, the day strip's pills, the reminders tray, the action bar, the tab bar and round buttons on the sky.
     case chip
@@ -20,8 +21,9 @@ extension View {
 }
 
 /// The recipe behind the view, and for light chips iOS 26's Liquid Glass on the view itself, as the prototype does it
-/// (`.glassEffect(.regular.interactive())` and nothing else: bright, clean glass with the system's own rim and
-/// highlight). With Reduce Transparency on, a solid fill instead, so words never sit on a moving background. One view
+/// (`.glassEffect(.regular)` and nothing else: bright, clean glass with the system's own rim and highlight). Not
+/// `.interactive()`: several chips (the streak, the day pills) aren't buttons, and glass that flexes under a finger says
+/// they are. With Reduce Transparency on, a solid fill instead, so words never sit on a moving background. One view
 /// tree either way, so switching modes never pops the fill.
 private struct NudgeGlassModifier<S: InsettableShape>: ViewModifier {
     let glass: NudgeGlass
@@ -34,7 +36,7 @@ private struct NudgeGlassModifier<S: InsettableShape>: ViewModifier {
         let liquid = glass == .chip && !dark && !reduceTransparency
         content
             .background { GlassBackground(glass: glass, shape: shape) }
-            .glassEffect(liquid ? .regular.interactive() : .identity, in: shape)
+            .glassEffect(liquid ? .regular : .identity, in: shape)
             .background(reduceTransparency ? solid(dark: dark) : .clear, in: shape)
     }
 
@@ -43,7 +45,8 @@ private struct NudgeGlassModifier<S: InsettableShape>: ViewModifier {
         switch (glass, dark) {
         case (.bubble, true): Color(hex: 0x121319)
         case (.bubble, false): Color(hex: 0xE6F0FB)
-        case (.chip, false): Color(hex: 0xEEF4FB)
+        // White, so the chip stands off the pale sky; GlassBackground adds a hairline.
+        case (.chip, false): NudgeColor.paper
         case (.chip, true), (.sheet, _): .clear
         }
     }
@@ -53,6 +56,7 @@ private struct GlassBackground<S: InsettableShape>: View {
     let glass: NudgeGlass
     let shape: S
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let dark = scheme == .dark
@@ -89,8 +93,8 @@ private struct GlassBackground<S: InsettableShape>: View {
                     .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
             } else {
                 // Light: the Liquid Glass alone (see NudgeGlassModifier). A white wash or frosting under it is what
-                // made the chips grey and matte.
-                Color.clear
+                // made the chips grey and matte. With Reduce Transparency, a hairline round the solid white instead.
+                shape.strokeBorder(NudgeColor.ink.opacity(reduceTransparency ? 0.12 : 0), lineWidth: 1)
             }
         case .sheet:
             // Dark is Obsidian: the same black one step lighter (0x121319), with a hairline.
