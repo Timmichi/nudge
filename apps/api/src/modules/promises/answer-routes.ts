@@ -226,10 +226,10 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       {
         schema: {
           operationId: "undoChange",
-          summary: "Undo a move, call-off or done, from the toast",
+          summary: "Undo a move, call-off, done, Skip or Not today, from the toast",
           description:
-            "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's or done's " +
-            "answers and catch-ups. Works for about 10 s and only " +
+            "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's " +
+            "answers and catch-ups, a Not today's day. Works for about 10 s and only " +
             "on the bubble's latest change (409 too_late). Already undone: answered as it is.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,

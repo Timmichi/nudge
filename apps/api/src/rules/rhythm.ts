@@ -72,9 +72,9 @@ export const daysOverdue = (stretch: Stretch, today: string): number =>
 export const covers = (stretch: Stretch, promiseDay: string, today: string): boolean =>
   today > stretch.dueOn ? promiseDay >= today && promiseDay <= addDays(today, 7) : promiseDay <= stretch.dueOn;
 
-// Not today: the rhythm nudge's new day (tomorrow), or null on its due day, when it's locked.
-export const notToday = (stretch: Stretch, today: string): string | null =>
-  today === stretch.dueOn ? null : addDays(today, 1);
+// Not today: the rhythm nudge's new day (tomorrow), or null on its due day (its due_on), when it's locked. Overdue, it
+// can go to tomorrow again every day.
+export const notToday = (dueOn: string, today: string): string | null => (today === dueOn ? null : addDays(today, 1));
 
 // The days a promise made from a rhythm nudge may take: today to the due day; once overdue, today to 7 days ahead.
 export const promiseDays = (stretch: Stretch, today: string): { first: string; last: string } => ({

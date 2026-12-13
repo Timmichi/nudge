@@ -9,8 +9,8 @@ import { allYourFriends, reread } from "./store.js";
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
 export interface UndoStore {
-  // Puts a move, call-off or done back as it was, the bonus, stars and catch-ups included, for about 10 s after it and
-  // only while nothing has changed the bubble since. Already undone: answered as it is. `now` is the moment.
+  // Puts a move, call-off, done, Skip or Not today back as it was, the bonus, stars and catch-ups included, for about
+  // 10 s after it and only while nothing has changed the bubble since. Already undone: answered as it is. `now` is the moment.
   undo(userId: string, now: Date, id: string, changeId: string): Promise<Undone>;
 }
 

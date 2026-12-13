@@ -9,11 +9,20 @@ import { newDayStore, type NewDayStore } from "../promises/new-day.js";
 import { caughtUpStore, type CaughtUpStore } from "../promises/caught-up.js";
 import { deletedStore, type DeletedStore } from "../promises/deleted.js";
 import { createPromiseStore, type PromiseStore } from "../promises/store.js";
+import { nudgeAnswerStore, type NudgeAnswerStore } from "../nudges/answers.js";
 
 // Your bubbles (specs/004-today), and making and answering promises (PromiseStore, specs/005-promises). Every query
 // starts from your own rows in bubble_members, so someone else's bubble is never read.
 export interface BubbleStore
-  extends PromiseStore, ChangeStore, DoneStore, UndoStore, CallOffStore, NewDayStore, CaughtUpStore, DeletedStore {
+  extends PromiseStore,
+    ChangeStore,
+    DoneStore,
+    UndoStore,
+    CallOffStore,
+    NewDayStore,
+    CaughtUpStore,
+    DeletedStore,
+    NudgeAnswerStore {
   // What a board from `today` to `last` can hold: your open nudges, your open promises for those days, and what you
   // did on `today`, none of them deleted. Dates are your local dates.
   forBoards(userId: string, today: string, last: string): Promise<YourBubble[]>;
@@ -39,6 +48,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
     ...newDayStore(pool),
     ...caughtUpStore(pool),
     ...deletedStore(pool),
+    ...nudgeAnswerStore(pool),
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;
