@@ -209,17 +209,18 @@ private struct SoapFilm: View {
         Circle()
             .fill(AngularGradient(colors: NudgeColor.birthdayRainbow, center: .center, angle: .degrees(-30)))
             .opacity(0.4)
+            // Clear in the middle, full at the rim: fractions of the circle, so every size of bubble looks the same.
             .mask(
-                RadialGradient(
-                    colors: [.black.opacity(0.25), .black], center: .center, startRadius: 0, endRadius: 90)
+                EllipticalGradient(
+                    colors: [.clear, .clear, .black], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
             )
             .allowsHitTesting(false)
     }
 }
 
 /// The small round mark on a bubble's rim: white on the kind's colour in light; in dark (Obsidian) the kind's colour on a
-/// dark disc. A birthday on its own day has a rainbow cake on a plain white disc instead, the same size, the cake drawn a
-/// little bigger (17 pt, not 13).
+/// dark disc. A birthday on its own day has a rainbow cake on a plain white disc instead (the usual dark disc and rim in
+/// dark), the same size, the cake drawn a little bigger (17 pt, not 13).
 struct Stamp: View {
     let kind: Bubble.Kind
     let tint: Color
@@ -250,14 +251,20 @@ struct Stamp: View {
         .frame(width: 26, height: 26)
         .background(disc, in: Circle())
         .overlay {
-            // The white disc has no edge of its own: a rim on it would read as a border (2026-12-12).
-            if kind != .birthdayToday {
+            // The white disc has no edge of its own: a rim on it would read as a border (2026-12-12). In dark the disc is
+            // the usual dark one, which needs its rim to stand off the glass.
+            if kind != .birthdayToday || scheme == .dark {
                 Circle().strokeBorder(
                     scheme == .dark ? Color.white.opacity(0.15) : Color(hex: 0xFFFBF4),
                     lineWidth: scheme == .dark ? 1 : 1.5)
             }
         }
-        .shadow(color: kind == .birthdayToday ? NudgeColor.softShadow.opacity(0.5) : .clear, radius: 3, y: 1)
+        .background {
+            // Only the white disc needs lifting off the glass; the other stamps draw no shadow at all.
+            if kind == .birthdayToday && scheme == .light {
+                Circle().fill(.white).shadow(color: NudgeColor.softShadow.opacity(0.5), radius: 3, y: 1)
+            }
+        }
         .rotationEffect(.degrees(8))
         .accessibilityHidden(true)
     }

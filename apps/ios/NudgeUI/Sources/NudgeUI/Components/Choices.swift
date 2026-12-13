@@ -168,6 +168,10 @@ public struct SearchField: View {
             ChoicePill("Every week", selected: false) {}
             ChoicePill("Every 2 weeks", selected: true) {}
         }
+        ResultLine("Next due Sat Dec 19")
+        ResultLine("Monthly after your next catch-up", detail: "Still due Mon Dec 21")
+        ResultLine("No rhythm nudges for Noah", systemImage: "calendar.badge.minus")
+        ResultLine("Due Mon Dec 21 · no change")
     }
     .padding()
     .background(NudgeColor.background)
