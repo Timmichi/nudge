@@ -36,7 +36,8 @@ struct HoldStage: View {
 
     @ViewBuilder private var top: some View {
         if let over {
-            Toast(over.letGo, systemImage: over.systemImage).id(over).transition(.scale.combined(with: .opacity))
+            Toast(over.letGo, systemImage: over.systemImage, style: over.letGoStyle).id(over).transition(
+                .scale.combined(with: .opacity))
         } else {
             // Plain words with a drag icon, not a pill, so it never looks like one of the actions (decision log
             // 2026-11-27).

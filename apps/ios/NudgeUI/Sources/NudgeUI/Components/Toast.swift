@@ -12,6 +12,10 @@ public struct Toast: View {
         case ink
         /// Kept your word: brown words on gold.
         case gold
+        /// "Let go" over a done or Promise: white words on magenta (spec F6, frame `UpNext/holding-over`).
+        case maroon
+        /// "Let go" over Show up now: white words on blue.
+        case blue
     }
 
     let title: String
@@ -41,12 +45,13 @@ public struct Toast: View {
         self.undo = undo
     }
 
-    private var words: Color { style == .ink ? .white : NudgeColor.goldInk }
+    private var isGold: Bool { style == .gold }
+    private var words: Color { isGold ? NudgeColor.goldInk : .white }
 
     /// The title, then a star and "+80", as one text so it wraps as one line of words.
     private var titleLine: Text {
         guard let stars, stars > 0 else { return Text(title) }
-        let tint = style == .ink ? NudgeColor.gold : words
+        let tint = isGold ? words : NudgeColor.gold
         let earned = Text("\(Image(systemName: "star.fill")) +\(stars)").foregroundStyle(tint)
         return Text("\(title)  \(earned)")
     }
@@ -71,23 +76,24 @@ public struct Toast: View {
             if let undo { UndoButton(action: undo) }
         }
         .foregroundStyle(words)
-        .padding(.leading, style == .ink ? 14 : NudgeSpace.l)
-        .padding(.trailing, undo == nil ? (style == .ink ? 14 : NudgeSpace.l) : 5)
+        .padding(.leading, isGold ? NudgeSpace.l : 14)
+        .padding(.trailing, undo == nil ? (isGold ? NudgeSpace.l : 14) : 5)
         .padding(.vertical, detail == nil ? 5 : 6)
         .frame(minHeight: 34)
         .background {
             switch style {
             case .ink: shape.fill(NudgeColor.toast)
+            case .maroon: shape.fill(NudgeColor.maroonFill)
+            case .blue: shape.fill(NudgeColor.blueFill)
             case .gold:
                 shape.fill(
                     LinearGradient(
                         colors: [NudgeColor.gold, NudgeColor.goldLight], startPoint: .leading, endPoint: .trailing))
             }
         }
-        .overlay(shape.strokeBorder(style == .ink ? NudgeColor.toastEdge : .white, lineWidth: 1))
+        .overlay(shape.strokeBorder(isGold ? .white : NudgeColor.toastEdge, lineWidth: 1))
         .shadow(
-            color: style == .ink ? NudgeColor.softShadow : NudgeColor.goldShadow, radius: style == .ink ? 8 : 10,
-            y: style == .ink ? 6 : 8
+            color: isGold ? NudgeColor.goldShadow : NudgeColor.softShadow, radius: isGold ? 10 : 8, y: isGold ? 8 : 6
         )
         .frame(maxWidth: Self.maxWidth)
         .accessibilityElement(children: .contain)
@@ -240,6 +246,10 @@ struct ToastStates: View {
             // After a done, once Undo is gone: the rhythm it renewed (title only, the rhythm's icon, no button).
             Toast("Rhythm with Noah renewed · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
+            // The top while a held bubble is over an action: done or Promise, Show up now, setting aside.
+            Toast("Let go: did it", systemImage: "checkmark", style: .maroon)
+            Toast("Let go: show up now", systemImage: "paperplane", style: .blue)
+            Toast("Let go: call it off · counts as broken", systemImage: "xmark")
         }
         .frame(maxWidth: .infinity)
     }
