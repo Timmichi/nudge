@@ -23,6 +23,8 @@ import SwiftUI
 
     private(set) var bursts: [Burst] = []
     private(set) var stars: [Star] = []
+    /// Kept your word's beats still waiting for their gold pill: called off if Today closes first.
+    private var waiting: [Task<Void, Never>] = []
 
     /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle.
     func play(_ moment: TodayStore.Moment, at point: CGPoint, reduceMotion: Bool) {
@@ -34,14 +36,23 @@ import SwiftUI
             send(earned, from: point, pieces: StarFlight.pieces(for: earned), delay: NudgeMotion.Done.starDelay)
         case .keptYourWord(let bonus):
             // In step with the gold pill, which slides in this long after the done pill.
-            Task {
-                try? await Task.sleep(for: NudgeMotion.bonusDelay)
-                DoneHaptics.shared.play(.keptYourWord)
-                guard !reduceMotion else { return }
-                burst(at: point, big: true)
-                send(bonus, from: point, pieces: NudgeMotion.Done.bonusPieces, delay: NudgeMotion.Done.bonusStarDelay)
-            }
+            waiting.append(
+                Task {
+                    do { try await Task.sleep(for: NudgeMotion.bonusDelay) } catch { return }
+                    DoneHaptics.shared.play(.keptYourWord)
+                    guard !reduceMotion else { return }
+                    burst(at: point, big: true)
+                    send(
+                        bonus, from: point, pieces: NudgeMotion.Done.bonusPieces,
+                        delay: NudgeMotion.Done.bonusStarDelay)
+                })
         }
+    }
+
+    /// Today has closed: nothing still waiting plays on another screen.
+    func stop() {
+        for task in waiting { task.cancel() }
+        waiting = []
     }
 
     func landed(_ star: Star) {

@@ -87,6 +87,7 @@ struct TodayView: View {
             .padding(.horizontal, NudgeSpace.m)
         }
         .coordinateSpace(.named(Self.space))
+        .onDisappear { effects.stop() }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in
