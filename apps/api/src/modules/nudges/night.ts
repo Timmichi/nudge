@@ -1,9 +1,9 @@
-// The nightly job's work (specs/006-nudges "The nightly job and the AI"): for one person, the nudges a day brings,
+// The nightly job (specs/006-nudges "The nightly job and the AI"): for one person, the nudges a day brings,
 // picked by rules/nudges.ts, a rhythm nudge's words from Claude (modules/ai) or the hand-written list. Every query
 // starts from one person's own rows, so nothing of one account reaches another's.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
-import { daySql } from "../../rules/day.js";
+import { daySql, todayFor } from "../../rules/day.js";
 import { nudgesFor, type NightFriend, type OnBoard, type Wanted } from "../../rules/nudges.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Db } from "../ai/calls.js";
@@ -31,6 +31,14 @@ export interface MadeNudge {
 export interface NudgeMaker {
   // Prepares `day` for one person now (run-nudges, Next day, Start over): what it made. Never waits to try Claude again.
   prepare(person: Person, day: string, now: Date): Promise<MadeNudge[]>;
+  // The hourly run: everyone whose day an hour from now is after their nudges_made_for. A call to Claude that fails is
+  // tried once more about a minute later (`wait`), then the list. One person's error is passed to onError with their
+  // account id and the rest go on; that person is tried again the next hour.
+  runNight(
+    clock: () => Date,
+    wait: (ms: number) => Promise<void>,
+    onError: (error: unknown, userId: string) => void,
+  ): Promise<void>;
 }
 
 interface FriendRow {
@@ -206,6 +214,34 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
     async prepare(person, day, now) {
       const made = await prepareDay(person, day, now, false);
       return made === "failed" ? [] : made;
+    },
+    async runNight(clock, wait, onError) {
+      const now = clock();
+      const people = await pool.query<{ id: string; timeZone: string; daysAhead: number; madeFor: string | null }>(
+        `select id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
+                nudges_made_for::text as "madeFor" from users order by id`,
+      );
+      const later: { person: Person; day: string }[] = [];
+      for (const person of people.rows) {
+        try {
+          // The day that is theirs an hour from now, so a day's nudges are made in the hour before it starts. A time
+          // zone Node doesn't know throws here, for that person only.
+          const day = todayFor(person, new Date(now.getTime() + 3_600_000)).date;
+          if (person.madeFor !== null && day <= person.madeFor) continue;
+          if ((await prepareDay(person, day, now, true)) === "failed") later.push({ person, day });
+        } catch (error) {
+          onError(error, person.id);
+        }
+      }
+      if (later.length === 0) return;
+      await wait(60_000);
+      for (const d of later) {
+        try {
+          await prepareDay(d.person, d.day, clock(), false);
+        } catch (error) {
+          onError(error, d.person.id);
+        }
+      }
     },
   };
 }

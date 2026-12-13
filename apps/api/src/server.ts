@@ -12,6 +12,8 @@ import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
 import { createBubbleStore } from "./modules/today/bubbles.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
+import { anthropicFrom } from "./modules/ai/nudges.js";
+import { createNudgeMaker } from "./modules/nudges/night.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -35,6 +37,10 @@ const supabaseSecretKey = usableSecretKey(process.env.SUPABASE_SECRET_KEY);
 const appleKey = appleKeyFrom(process.env);
 
 const pool = createDatabasePool(databaseUrl);
+const stagingRoutes = stagingRoutesAllowed(process.env);
+// Without ANTHROPIC_API_KEY every rhythm nudge comes from the hand-written list.
+const ai = anthropicFrom(process.env, reportProblem);
+const nudges = createNudgeMaker(pool, ai, { pretendDays: stagingRoutes });
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
 const migrationsDir = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
 const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
@@ -47,7 +53,7 @@ const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
-    users: createUserStore(pool, { pretendDays: stagingRoutesAllowed(process.env) }),
+    users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool),
     now: () => new Date(),
@@ -61,7 +67,7 @@ const app = buildApp(
             report: reportProblem,
           },
     commit: buildCommit(process.env),
-    stagingRoutes: stagingRoutesAllowed(process.env),
+    stagingRoutes,
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
@@ -106,6 +112,20 @@ queue.jobs = await startJobs(
       reportProblem("wiping Recently deleted failed", error instanceof Error ? error.message : String(error));
       throw error;
     }
+  },
+  async () => {
+    // Waits a minute before trying Claude again for those whose call failed. One person's error is reported and the
+    // others go on; theirs is tried next hour. Its message and stack only: a database error's other fields (its
+    // detail) can hold the row, with someone's titles.
+    await nudges.runNight(
+      () => new Date(),
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      (error, userId) => {
+        const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+        app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "making nudges failed");
+        reportProblem("making one person's nudges failed", `${reason} (account ${userId})`);
+      },
+    );
   },
 );
 if (sentry.on) {

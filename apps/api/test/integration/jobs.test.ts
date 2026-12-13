@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
+import { NUDGES_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
 import { assertTestDatabase } from "../support/database.js";
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -16,6 +16,7 @@ describe("the job queue", () => {
       assertTestDatabase(process.env.DATABASE_URL),
       (error) => errors.push(error),
       () => Promise.resolve(),
+      () => Promise.resolve(),
     );
     expect(jobs.running()).toBe(true);
 
@@ -25,6 +26,9 @@ describe("the job queue", () => {
     // The wipe of Recently deleted is scheduled, hourly (spec F4). Break: the schedule left out of startJobs.
     const wipe = await client.query("select cron from pgboss.schedule where name = $1", [WIPE_JOB]);
     expect(wipe.rows).toEqual([{ cron: "0 * * * *" }]);
+    // The nightly nudges, hourly at :05 UTC (specs/006-nudges). Break: the schedule left out of startJobs.
+    const nudges = await client.query("select cron from pgboss.schedule where name = $1", [NUDGES_JOB]);
+    expect(nudges.rows).toEqual([{ cron: "5 * * * *" }]);
 
     await jobs.stop();
     expect(jobs.running()).toBe(false);
