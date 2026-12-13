@@ -71,6 +71,29 @@ import Testing
         #expect(await lost.change("n1", from: Self.before, to: after) == "Couldn't save · Try again")
     }
 
+    // Break: a save that went through shown with the old words when Today's next read fails, so the sheet looks
+    // unsaved (and Save would send it again).
+    @Test func savedWordsShowWhenTodayCantBeRead() async {
+        var after = Self.before
+        after.text = "Ask about the new job "
+        let (store, _) = await store(then: [
+            .json(.ok, #"{"bubble":\#(Self.bubble),"changeId":null}"#), .json(.internalServerError, "{}"),
+            .json(.internalServerError, "{}"), .json(.internalServerError, "{}"),
+        ])
+        #expect(await store.change("n1", from: Self.before, to: after) == nil)
+        #expect(store.board?.days.first?.open.first?.title == "Ask about the new job")
+    }
+
+    // Break: words typed while a save is out wiped when it comes back.
+    @Test func wordsTypedDuringASaveStay() {
+        var sent = Self.before
+        sent.text = "Ask about the new job"
+        var more = sent
+        more.details = "And the commute"
+        #expect(NudgeDetailsSheet.afterSave(sent, sent: sent) == nil)
+        #expect(NudgeDetailsSheet.afterSave(more, sent: sent) == more)
+    }
+
     // Break: typing a letter and deleting it leaving an edit behind, so new words from the server (a roll whose
     // answer was lost, another device) show as stale "Edit ·" words, and Save would put the old ones back.
     @Test func wordsBackAsTheyWereAreNoEdit() {

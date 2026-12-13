@@ -9,6 +9,10 @@ extension TodayStore {
         let answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
             await PromiseCalls.change(api, id: id, actionId: actionId, from: before, to: after)
         }
+        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if case .saved = answer {
+            show(id, words: .init(text: trim(after.text), details: trim(after.details), countsAs: after.countsAs))
+        }
         await load()
         switch answer {
         case .saved: return nil
@@ -26,5 +30,35 @@ extension TodayStore {
         guard let item = board?.days.first?.open.first(where: { $0.id == id }) else { return false }
         return item.title == trim(fields.text) && item.nudge?.details == trim(fields.details)
             && item.countsAs == fields.countsAs
+    }
+}
+
+extension TodayBoard {
+    /// A nudge's idea as saved: your words, or a roll's (with the rolls it leaves).
+    struct Words: Equatable, Sendable {
+        let text: String
+        let details: String
+        let countsAs: CountsAs
+        var yours = true
+        var rerollsLeft: Int?
+    }
+
+    /// This board with one nudge's words changed.
+    func with(_ id: String, _ words: Words) -> TodayBoard {
+        TodayBoard(
+            hasFriends: hasFriends,
+            days: days.map { day in
+                Day(
+                    date: day.date, name: day.name,
+                    open: day.open.map { item in
+                        guard item.id == id, let nudge = item.nudge else { return item }
+                        return Item(
+                            id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
+                            stars: item.stars, countsAs: words.countsAs, friends: item.friends, promise: item.promise,
+                            nudge: Nudge(
+                                details: words.details, day: nudge.day, yours: words.yours,
+                                rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday))
+                    }, faces: day.faces, done: day.done, total: day.total)
+            }, rerollsPaused: rerollsPaused)
     }
 }

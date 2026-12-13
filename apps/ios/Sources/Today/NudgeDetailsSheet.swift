@@ -156,7 +156,13 @@ struct NudgeDetailsSheet: View {
         saving = true
         problem = await store.change(id, from: original, to: draft)
         saving = false
-        if problem == nil { edited = nil }
+        if problem == nil { edited = Self.afterSave(edited, sent: draft) }
+    }
+
+    /// What's left to save once a save of `sent` went through: nothing, unless more was typed while it was out.
+    nonisolated static func afterSave(_ edited: PromiseCalls.Fields?, sent: PromiseCalls.Fields) -> PromiseCalls.Fields?
+    {
+        edited == sent ? nil : edited
     }
 
     /// Your words while you change them, or nil once they're back to the nudge's own: a stale edit would otherwise

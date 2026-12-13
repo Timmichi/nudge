@@ -119,6 +119,12 @@ import SwiftUI
         }
     }
 
+    /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
+    func show(_ id: String, words: TodayBoard.Words) {
+        serverBoard = serverBoard?.with(id, words)
+        redraw()
+    }
+
     /// Shows the server's board less the bubbles answered since.
     private func redraw() {
         if let serverBoard { result = .loaded(serverBoard.hiding(saving.union(saved))) }
