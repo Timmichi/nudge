@@ -189,7 +189,8 @@ private struct SettingsBackground: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             if scheme == .dark {
-                NudgeColor.sky.ignoresSafeArea()
+                // Obsidian's Settings stands on the same sky as the tabs, circles included.
+                NudgeSky()
             } else {
                 NudgeColor.settingsPage.ignoresSafeArea()
             }
