@@ -76,6 +76,13 @@ const rhythmFriend = (row: Row): RhythmFriend => ({
   breakUntil: row.break_until,
 });
 
+// Each of `friendIds` (yours, none in Recently deleted) with what the rhythm rules need, by id.
+export async function rhythmFriends(db: Db, userId: string, friendIds: string[]): Promise<Map<string, RhythmFriend>> {
+  if (friendIds.length === 0) return new Map();
+  const rows = (await db.query<Row>(FRIENDS, [userId, friendIds])).rows;
+  return new Map(rows.map((row) => [row.id, rhythmFriend(row)]));
+}
+
 // A catch-up (or a "Sam cancelled") dated `on` with each of `friendIds`. Takes your 'keep:' lock, as the nightly job
 // does when it makes a rhythm nudge, so neither can miss the other's.
 export async function renewRhythms(

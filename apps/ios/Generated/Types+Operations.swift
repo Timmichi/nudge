@@ -4525,6 +4525,8 @@ internal enum Operations {
                                     internal var state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayloadPayload.statePayload
                                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friendsPayload/doneOn`.
                                     internal var doneOn: Swift.String?
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friendsPayload/rhythmDueOn`.
+                                    internal var rhythmDueOn: Swift.String?
                                     /// Creates a new `friendsPayloadPayload`.
                                     ///
                                     /// - Parameters:
@@ -4533,18 +4535,21 @@ internal enum Operations {
                                     ///   - contactId:
                                     ///   - state:
                                     ///   - doneOn:
+                                    ///   - rhythmDueOn:
                                     internal init(
                                         id: Swift.String,
                                         shortName: Swift.String,
                                         contactId: Swift.String? = nil,
                                         state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayloadPayload.statePayload,
-                                        doneOn: Swift.String? = nil
+                                        doneOn: Swift.String? = nil,
+                                        rhythmDueOn: Swift.String? = nil
                                     ) {
                                         self.id = id
                                         self.shortName = shortName
                                         self.contactId = contactId
                                         self.state = state
                                         self.doneOn = doneOn
+                                        self.rhythmDueOn = rhythmDueOn
                                     }
                                     internal enum CodingKeys: String, CodingKey {
                                         case id
@@ -4552,6 +4557,7 @@ internal enum Operations {
                                         case contactId
                                         case state
                                         case doneOn
+                                        case rhythmDueOn
                                     }
                                     internal init(from decoder: any Swift.Decoder) throws {
                                         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4575,12 +4581,17 @@ internal enum Operations {
                                             Swift.String.self,
                                             forKey: .doneOn
                                         )
+                                        self.rhythmDueOn = try container.decodeIfPresent(
+                                            Swift.String.self,
+                                            forKey: .rhythmDueOn
+                                        )
                                         try decoder.ensureNoAdditionalProperties(knownKeys: [
                                             "id",
                                             "shortName",
                                             "contactId",
                                             "state",
-                                            "doneOn"
+                                            "doneOn",
+                                            "rhythmDueOn"
                                         ])
                                     }
                                 }
@@ -4657,6 +4668,48 @@ internal enum Operations {
                                 internal var notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/birthdayToday`.
                                 internal var birthdayToday: Swift.Bool?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmForPayload`.
+                                internal struct renewsRhythmForPayloadPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmForPayload/friendId`.
+                                    internal var friendId: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmForPayload/nextDueOn`.
+                                    internal var nextDueOn: Swift.String
+                                    /// Creates a new `renewsRhythmForPayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - friendId:
+                                    ///   - nextDueOn:
+                                    internal init(
+                                        friendId: Swift.String,
+                                        nextDueOn: Swift.String
+                                    ) {
+                                        self.friendId = friendId
+                                        self.nextDueOn = nextDueOn
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case friendId
+                                        case nextDueOn
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        let container = try decoder.container(keyedBy: CodingKeys.self)
+                                        self.friendId = try container.decode(
+                                            Swift.String.self,
+                                            forKey: .friendId
+                                        )
+                                        self.nextDueOn = try container.decode(
+                                            Swift.String.self,
+                                            forKey: .nextDueOn
+                                        )
+                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                            "friendId",
+                                            "nextDueOn"
+                                        ])
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmFor`.
+                                internal typealias renewsRhythmForPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmFor`.
+                                internal var renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -4683,6 +4736,7 @@ internal enum Operations {
                                 ///   - rerollsLeft:
                                 ///   - notToday:
                                 ///   - birthdayToday:
+                                ///   - renewsRhythmFor:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -4706,7 +4760,8 @@ internal enum Operations {
                                     writtenBy: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload? = nil,
                                     rerollsLeft: Swift.Int? = nil,
                                     notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload? = nil,
-                                    birthdayToday: Swift.Bool? = nil
+                                    birthdayToday: Swift.Bool? = nil,
+                                    renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -4731,6 +4786,7 @@ internal enum Operations {
                                     self.rerollsLeft = rerollsLeft
                                     self.notToday = notToday
                                     self.birthdayToday = birthdayToday
+                                    self.renewsRhythmFor = renewsRhythmFor
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -4756,6 +4812,7 @@ internal enum Operations {
                                     case rerollsLeft
                                     case notToday
                                     case birthdayToday
+                                    case renewsRhythmFor
                                 }
                                 internal init(from decoder: any Swift.Decoder) throws {
                                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4851,6 +4908,10 @@ internal enum Operations {
                                         Swift.Bool.self,
                                         forKey: .birthdayToday
                                     )
+                                    self.renewsRhythmFor = try container.decodeIfPresent(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload.self,
+                                        forKey: .renewsRhythmFor
+                                    )
                                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                                         "id",
                                         "kind",
@@ -4874,7 +4935,8 @@ internal enum Operations {
                                         "writtenBy",
                                         "rerollsLeft",
                                         "notToday",
-                                        "birthdayToday"
+                                        "birthdayToday",
+                                        "renewsRhythmFor"
                                     ])
                                 }
                             }

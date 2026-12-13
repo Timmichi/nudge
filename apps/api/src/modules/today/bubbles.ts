@@ -12,6 +12,8 @@ import { createPromiseStore, type PromiseStore } from "../promises/store.js";
 import { nudgeAnswerStore, type NudgeAnswerStore } from "../nudges/answers.js";
 import { rerollStore, type RerollStore } from "../nudges/reroll.js";
 import type { Ai } from "../ai/nudges.js";
+import { rhythmFriends } from "../nudges/renew.js";
+import type { RhythmFriend } from "../../rules/rhythm.js";
 
 // Your bubbles (specs/004-today), and making and answering promises (PromiseStore, specs/005-promises). Every query
 // starts from your own rows in bubble_members, so someone else's bubble is never read.
@@ -34,6 +36,8 @@ export interface BubbleStore
   // Your open promises from before `today`, none deleted: waiting for their day's check-in (F7), they still cover a
   // friend's rhythm until they're settled (specs/006-nudges "Covering").
   waiting(userId: string, today: string): Promise<YourBubble[]>;
+  // These friends of yours with what the rhythm rules need, by id: for "↻ Renews rhythm" and a promise's due days.
+  rhythms(userId: string, friendIds: string[]): Promise<Map<string, RhythmFriend>>;
   // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
   hasFriends(userId: string): Promise<boolean>;
   // Staging only (POST /v1/debug/sample-today): replaces your open sample bubbles with seven new ones for your first
@@ -57,6 +61,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...deletedStore(pool),
     ...nudgeAnswerStore(pool),
     ...rerollStore(pool, ai),
+    rhythms: (userId, friendIds) => rhythmFriends(pool, userId, friendIds),
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;

@@ -1973,6 +1973,9 @@
                                       "doneOn": {
                                         "nullable": true,
                                         "type": "string"
+                                      },
+                                      "rhythmDueOn": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -2025,6 +2028,25 @@
                                 },
                                 "birthdayToday": {
                                   "type": "boolean"
+                                },
+                                "renewsRhythmFor": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "friendId": {
+                                        "type": "string"
+                                      },
+                                      "nextDueOn": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "friendId",
+                                      "nextDueOn"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [

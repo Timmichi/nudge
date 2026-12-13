@@ -76,7 +76,7 @@ interface Shown {
   keptYourWord: boolean;
   bonusStars: number;
   firstDay: string | null;
-  friends: { id: string; shortName: string; contactId?: string; state: string; doneOn: string | null }[];
+  friends: { id: string; shortName: string; contactId?: string; state: string; doneOn: string | null; rhythmDueOn?: string }[];
   label: string;
   line: string | null;
   stars: number;
@@ -294,7 +294,11 @@ describe("GET /v1/today", () => {
     const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
     const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
     const samCancelled = { ...samOpen, state: "friend_cancelled" };
-    expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([
+    // Each friend's answer (their rhythm's due day is today-rhythm.test.ts's to check: it counts from when they were
+    // added, by the database's clock, not this test's).
+    const answers = (b: Shown) =>
+      b.friends.map(({ id, shortName, contactId, state, doneOn }) => ({ id, shortName, contactId, state, doneOn }));
+    expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, answers(b)])).toEqual([
       ["Basketball", "open", "Sam", [samOpen, priyaOpen]],
       ["Dinner", "open", "Priya", [samCancelled, priyaOpen]],
       ["Go for a run", "friend_cancelled", "Sam", [samWent]],

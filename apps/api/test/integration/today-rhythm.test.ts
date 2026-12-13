@@ -140,4 +140,23 @@ describe("a bubble on Today reads", () => {
     expect(promise).toMatchObject({ id, label: "Promise · 6 PM" });
     expect(promise).not.toHaveProperty("birthdayToday");
   });
+
+  // Spec "A bubble reads": renewsRhythmFor (whose rhythm it renews, and the next due day if done on its day); a
+  // promise's friends gain rhythmDueOn. Sam weekly, added Fri Dec 4: due Fri Dec 11, in his window from Wed Dec 9.
+  // Break: the mark missing on Today, the wrong next due day, or no due day for the move warning.
+  it("whose rhythm it renews, and a promise's friends' due day", async () => {
+    await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-12-04T12:00:00")]);
+    const made = await pool.query<{ id: string }>(
+      "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'just_in_time', 'Ask how the job is going', 'text', '2026-12-10') returning id",
+    );
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [made.rows[0]?.id, a.id, sam]);
+    const dinner = await promiseOn("2026-12-11");
+    const days = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: object[] }[] }>().days;
+    expect(days[0]?.bubbles[0]).toMatchObject({ renewsRhythmFor: [{ friendId: sam, nextDueOn: "2026-12-17" }] });
+    expect(days[1]?.bubbles[0]).toMatchObject({
+      id: dinner,
+      renewsRhythmFor: [{ friendId: sam, nextDueOn: "2026-12-18" }],
+      friends: [{ id: sam, rhythmDueOn: "2026-12-11" }],
+    });
+  });
 });

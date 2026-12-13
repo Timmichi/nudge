@@ -127,3 +127,20 @@ export function renew(
   if (moved && (now === null || now.showsFrom > today)) return { friend: after, nudge: "close" };
   return { friend: after, nudge: now?.dueOn !== before?.dueOn ? "redate" : "unchanged" };
 }
+
+// What a bubble with this friend renews if it's done on `on` (today, or a promise's day): while their rhythm is in its
+// window (from its shows-from day), the next due day it would give, for the "↻ Renews rhythm" mark (specs/006-nudges).
+// A promise renews it only if it covers it; the rhythm nudge itself isn't marked. null when it renews nothing now.
+export function renewsRhythm(
+  friend: RhythmFriend,
+  bubble: { kind: "nudge" | "promise" | "caught_up"; nudgeType: string | null; day: string | null },
+  today: string,
+): { nextDueOn: string } | null {
+  const stretch = stretchOf(friend, today);
+  if (stretch === null || today < stretch.showsFrom || bubble.kind === "caught_up") return null;
+  if (bubble.kind === "nudge" && bubble.nudgeType === "rhythm") return null;
+  const on = bubble.kind === "promise" && bubble.day !== null ? bubble.day : today;
+  if (bubble.kind === "promise" && !covers(stretch, on, today)) return null;
+  const next = stretchOf(renew(friend, on, "catch_up", today).friend, on);
+  return next === null ? null : { nextDueOn: next.dueOn };
+}
