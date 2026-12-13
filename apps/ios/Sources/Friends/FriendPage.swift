@@ -16,6 +16,8 @@ struct FriendPage: View {
     /// A choice tapped and still saving, shown at once.
     @State private var nudgesADay: Int?
     @State private var birthdayNudges: Bool?
+    /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
+    @State private var saving: Task<Void, Never>?
 
     var body: some View {
         ScrollView {
@@ -116,7 +118,8 @@ struct FriendPage: View {
         }
     }
 
-    /// A choice saved as soon as it's tapped: shown at once, and back as it was if the server said no.
+    /// A choice saved as soon as it's tapped: shown at once, and back as it was if the server said no. It shows the
+    /// tapped value until the last tap's change is done.
     private func setting<Value: Equatable>(
         _ pending: Binding<Value?>, _ saved: Value, change: @escaping (Value) -> FriendsStore.Change
     ) -> Binding<Value> {
@@ -125,9 +128,11 @@ struct FriendPage: View {
         } set: { value in
             guard value != (pending.wrappedValue ?? saved) else { return }
             pending.wrappedValue = value
-            Task {
+            let before = saving
+            saving = Task {
+                await before?.value
                 problem = await store.change(id, change(value)) ? nil : "Couldn't save that. Try again."
-                pending.wrappedValue = nil
+                if pending.wrappedValue == value { pending.wrappedValue = nil }
             }
         }
     }
