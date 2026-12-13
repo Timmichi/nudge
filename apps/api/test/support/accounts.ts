@@ -105,7 +105,7 @@ export async function testAccounts(pool: pg.Pool, { stagingRoutes = false } = {}
   const clock: { now: Date | null } = { now: null };
   const app = buildApp({
     auth: { supabaseUrl, keys, allowTestUsers: false },
-    users: createUserStore(pool),
+    users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool),
     now: () => clock.now ?? new Date(),

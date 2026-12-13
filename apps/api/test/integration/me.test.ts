@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createUserStore } from "../../src/modules/me/users.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // Your account, end to end against the real database. Expected answers come from specs/002-sign-in-account
@@ -96,5 +97,17 @@ describe("your account", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: "bad_request" });
     expect((await get(a.authorization)).json()).toEqual({ id: a.id, timeZone: "Asia/Tokyo" });
+  });
+});
+
+// specs/006-nudges "The rules": days_ahead is read only outside production; production always uses 0.
+describe("pretend days", () => {
+  // Break: production's store reading days_ahead, so a value left in its database would move someone's days.
+  it("are read on staging and never in production", async () => {
+    const a = await accounts.account();
+    await put(a.authorization, "Europe/Paris");
+    await pool.query("update users set days_ahead = 3 where id = $1", [a.id]);
+    expect((await createUserStore(pool, { pretendDays: true }).find(a.id))?.daysAhead).toBe(3);
+    expect((await createUserStore(pool).find(a.id))?.daysAhead).toBe(0);
   });
 });

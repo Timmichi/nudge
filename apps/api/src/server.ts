@@ -47,7 +47,7 @@ const allowTestUsers = testSignInAllowed(process.env);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
-    users: createUserStore(pool),
+    users: createUserStore(pool, { pretendDays: stagingRoutesAllowed(process.env) }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool),
     now: () => new Date(),

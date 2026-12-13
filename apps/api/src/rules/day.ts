@@ -30,8 +30,15 @@ export function dayAt(timeZone: string, moment: Date): Today {
   return { date: date.toISOString().slice(0, 10), hour };
 }
 
-// Today for a person, at `now`.
-export const todayFor = (user: { timeZone: string }, now: Date): Today => dayAt(user.timeZone, now);
+// Today for a person, at `now`: their Nudge day plus their pretend days (`days_ahead`, Next day on staging and the
+// Mac; always 0 in production, where the user store never reads it). The hour stays the real one.
+export function todayFor(user: { timeZone: string; daysAhead?: number }, now: Date): Today {
+  const today = dayAt(user.timeZone, now);
+  const ahead = user.daysAhead ?? 0;
+  if (ahead === 0) return today;
+  const date = new Date(Date.parse(`${today.date}T00:00:00Z`) + ahead * 86_400_000);
+  return { date: date.toISOString().slice(0, 10), hour: today.hour };
+}
 
 // "Due tonight" from 6 PM until the day ends at 3 AM.
 export const isTonight = (today: Today): boolean => today.hour >= 18 || today.hour < DAY_ENDS_AT;

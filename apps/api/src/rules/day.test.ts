@@ -51,4 +51,11 @@ describe("your Nudge day", () => {
       false,
     ]);
   });
+  // Break: todayFor ignoring days_ahead (Next day wouldn't move anything), or moving the hour with it.
+  it("adds your pretend days to the date, not the hour", () => {
+    const ahead = { timeZone: "America/New_York", daysAhead: 3 };
+    // 12:40 AM Tuesday Dec 15 is Monday Dec 14; three pretend days on is Thursday Dec 17, still at 12 AM.
+    expect(todayFor(ahead, new Date("2026-12-15T05:40:00Z"))).toEqual({ date: "2026-12-17", hour: 0 });
+    expect(todayFor({ ...ahead, daysAhead: 20 }, new Date("2026-12-15T15:00:00Z")).date).toBe("2027-01-04");
+  });
 });
