@@ -130,11 +130,10 @@ const backLineOf = (start: string | null, dueOn: string, today: string, changes:
   return line === null ? {} : { backLine: line };
 };
 
-// The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated on or before the
-// due day hides it (one from an earlier day too, until its check-in settles it); once overdue, one dated today to 7
-// days ahead. Hidden, it stays open and needs no answer, so it never stops a day clearing; it comes back the moment
-// nothing covers it. `waiting` are your open promises from earlier days; one dated before the friend's clock started
-// covers nothing (rules/rhythm.ts covers).
+// The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated after the day their
+// clock started and on or before the due day hides it (one from an earlier day too, until its check-in settles it);
+// once overdue, one dated today to 7 days ahead. Hidden, it stays open and needs no answer, so it never stops a day
+// clearing; it comes back the moment nothing covers it. `waiting` are your open promises from earlier days.
 function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Set<string> {
   const promises = [...mine, ...waiting].filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
   const hidden = new Set<string>();

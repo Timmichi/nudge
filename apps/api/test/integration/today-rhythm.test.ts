@@ -4,10 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// GET /v1/today learns rhythm (specs/006-nudges "Covering" and "A bubble reads"): a promise with Sam dated on or before
-// his due day hides his rhythm nudge (once overdue, one dated today to 7 days ahead), which then leaves the strip's
-// count too, and comes back the moment nothing covers it. A bubble reads whose words it is, a rhythm nudge's rerolls
-// left, and whether Not today is on offer. Expected answers from the spec.
+// GET /v1/today learns rhythm (specs/006-nudges "Covering" and "A bubble reads"): a promise with Sam dated after his
+// clock started and on or before his due day hides his rhythm nudge (once overdue, one dated today to 7 days ahead),
+// which then leaves the strip's count too, and comes back the moment nothing covers it. A bubble reads whose words it
+// is, a rhythm nudge's rerolls left, and whether Not today is on offer. Expected answers from the spec.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);

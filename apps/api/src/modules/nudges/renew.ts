@@ -144,17 +144,19 @@ export async function renewRhythms(
   return { before, floated };
 }
 
-// Whether any of these friends' rhythm has changed since the catch-up renewed it (the rhythm sheet, within Undo's
-// 10 seconds): then Undo is too late, like any later change, rather than putting the old rhythm back over yours or
-// leaving half the catch-up undone. A change saved before `wrote` was kept, or a friend since deleted, checks nothing.
-export async function rhythmChangedSince(db: Db, userId: string, before: RhythmBefore[]): Promise<boolean> {
+// Whether any of these friends' rhythm has changed since the catch-up dated `on` renewed it (the rhythm sheet, within
+// Undo's 10 seconds): then Undo is too late, like any later change, rather than putting the old rhythm back over
+// yours or leaving half the catch-up undone. A friend with a later-dated catch-up is skipped: that one renewed the
+// rhythm since, and Undo leaves it standing (restoreRhythms). A change saved before `wrote` was kept, or a friend no
+// longer in the table, checks nothing; one in Recently deleted is compared like any other.
+export async function rhythmChangedSince(db: Db, userId: string, before: RhythmBefore[], on: string): Promise<boolean> {
   for (const b of before) {
     if (b.wrote === undefined) continue;
     const now = await db.query<{ same: boolean }>(
       `select (rhythm_days is not distinct from $3::int and rhythm_due_on is not distinct from $4::date
                and next_rhythm_days is not distinct from $5::int) as same
-       from friends where user_id = $1 and id = $2`,
-      [userId, b.friendId, b.wrote.rhythmDays, b.wrote.rhythmDueOn, b.wrote.nextRhythmDays],
+       from friends where user_id = $1 and id = $2 and (last_caught_up_on is null or last_caught_up_on <= $6::date)`,
+      [userId, b.friendId, b.wrote.rhythmDays, b.wrote.rhythmDueOn, b.wrote.nextRhythmDays, on],
     );
     if (now.rows[0]?.same === false) return true;
   }

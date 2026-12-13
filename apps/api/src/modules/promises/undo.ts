@@ -103,8 +103,9 @@ export function undoStore(pool: pg.Pool): UndoStore {
         const { rows, friendIds } = change.old;
         // Anyone the move took off comes back; if one of them was deleted since, there's nobody to bring back.
         if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };
-        // A rhythm the catch-up renewed, changed since on the rhythm sheet, is a later change too (specs/006-nudges).
-        if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {
+        // A rhythm the catch-up renewed, changed since on the rhythm sheet, is a later change too (specs/006-nudges
+        // "Any catch-up renews the rhythm").
+        if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? [], change.new.doneOn))) {
           return { status: "too_late" };
         }
         // Only the bubble's own columns are written back (writeBubble takes column names from this code only).

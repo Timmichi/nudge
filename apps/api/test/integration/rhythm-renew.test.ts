@@ -137,6 +137,22 @@ describe("a catch-up renews the rhythm", () => {
     expect(stillKept.rows.map((r) => r.state)).toEqual(["done"]);
   });
 
+  // Review of #258: a later catch-up with Sam rewriting his rhythm isn't a rhythm-sheet change, so Undo of an earlier,
+  // backdated one still works. Sam every 2 weeks, last caught up Tue Dec 8; the sheet makes him weekly (due Tue Dec
+  // 15); "We caught up" backdated to Mon Dec 7 moves nothing; basketball kept today restarts his clock. Break: Undo of
+  // the Dec 7 catch-up answering too_late because basketball rewrote the due day it compares.
+  it("still undoes an earlier catch-up when a later one renewed the rhythm since", async () => {
+    await weeklySam("nudge");
+    await pool.query("update friends set rhythm_days = 14, last_caught_up_on = '2026-12-08' where id = $1", [sam]);
+    expect((await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: { days: 7 } })).statusCode).toBe(200);
+    const id = randomUUID();
+    const earlier = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id, countsAs: "call", day: "2026-12-07" });
+    expect(earlier.statusCode).toBe(201);
+    expect((await done(a, await promiseWithSam())).statusCode).toBe(200);
+    const undone = await call(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: earlier.json<{ changeId: string }>().changeId });
+    expect(undone.statusCode).toBe(200);
+  });
+
   // Review of #223: Undo never erases a later catch-up (undo.ts recatchUp). Break: undoing the first of two keeps
   // reopening the nudge and putting the waiting monthly rhythm back while the second still stands.
   it("keeps the renewal when a later catch-up still stands", async () => {
