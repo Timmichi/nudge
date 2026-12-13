@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { notToday } from "../../rules/rhythm.js";
+import { notToday, onBreakOn } from "../../rules/rhythm.js";
 import { insertedId, knownAction, lockYours } from "../promises/change.js";
 import { fingerprint, readBubble, type Db, type YourBubble } from "../promises/read.js";
 import { inTransaction } from "../../db.js";
@@ -59,6 +59,11 @@ async function recordChange(
   return { status: "answered", bubble: after, changeId: insertedId(change.rows) };
 }
 
+// Whether it's on no board today: from a later day (the job makes a day's nudges in the hour before 3 AM, Not today
+// sends one to tomorrow), or for a friend you're taking a break from (specs/003-friends).
+const offTheBoard = (bubble: YourBubble, today: string): boolean =>
+  (bubble.day !== null && bubble.day > today) || bubble.rows.some((r) => r.friend !== null && onBreakOn(r.friend, today));
+
 // One answer at a time for you, as keeping and Undo take it, so a resend that arrives while the first is still saving
 // waits and finds it.
 const lockYou = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -73,13 +78,15 @@ export function nudgeAnswerStore(pool: pg.Pool): NudgeAnswerStore {
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         if (bubble.kind !== "nudge" || bubble.nudgeType === "rhythm") return { status: "not_skippable" };
-        // A nudge from a later day isn't on any board yet (the job makes a day's nudges in the hour before 3 AM).
         const rows = bubble.rows.filter((r) => r.state === "open");
-        if (rows.length === 0 || (bubble.day !== null && bubble.day > today)) return { status: "not_open" };
-        await db.query("update bubble_members set state = 'skipped' where bubble_id = $1 and user_id = $2 and state = 'open'", [
-          bubble.id,
-          userId,
-        ]);
+        if (rows.length === 0 || offTheBoard(bubble, today)) return { status: "not_open" };
+        // Only the rows read (a friend in Recently deleted keeps theirs), so Undo puts back all it changed.
+        for (const row of rows) {
+          await db.query(
+            "update bubble_members set state = 'skipped' where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid",
+            [bubble.id, userId, row.friend?.id ?? null],
+          );
+        }
         const old = { rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })) };
         return recordChange(db, userId, bubble, "skipped", actionId, old, now);
       });
@@ -92,8 +99,8 @@ export function nudgeAnswerStore(pool: pg.Pool): NudgeAnswerStore {
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         if (bubble.kind !== "nudge" || bubble.nudgeType !== "rhythm" || bubble.dueOn == null) return { status: "not_rhythm" };
-        // Already sent to a later board: it isn't on today's to send.
-        if (bubble.state !== "open" || (bubble.day !== null && bubble.day > today)) return { status: "not_open" };
+        // Already sent to a later board, or for a friend on a break: it isn't on today's to send.
+        if (bubble.state !== "open" || offTheBoard(bubble, today)) return { status: "not_open" };
         const tomorrow = notToday(bubble.dueOn, today);
         if (tomorrow === null) return { status: "due_today" };
         await db.query("update bubbles set day = $2 where id = $1", [bubble.id, tomorrow]);

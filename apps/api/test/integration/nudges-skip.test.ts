@@ -142,6 +142,18 @@ describe("POST /v1/bubbles/:id/not-today", () => {
   });
 });
 
+// specs/003-friends, "Taking a break": no nudges for them, so none to answer. Break: Skip or Not today answering a
+// nudge that's on no board.
+describe("Skip and Not today for a friend you're taking a break from", () => {
+  it("is 409 not_open", async () => {
+    const offer = await nudge("just_in_time", "Ask how the interview went", "2026-12-10");
+    const rhythm = await nudge("rhythm", "Text Sam", "2026-12-10", "2026-12-12");
+    await call(a, "PUT", `/v1/friends/${sam}/break`, {});
+    expect((await skip(a, offer)).json()).toEqual({ error: "not_open" });
+    expect((await notToday(a, rhythm)).json()).toEqual({ error: "not_open" });
+  });
+});
+
 describe("Skip and Not today on someone else's bubble or action", () => {
   // Break: answering another account's nudge, or a resent actionId answering for a different bubble.
   it("is 404 on another account's nudge, and 400 for an actionId used on another bubble", async () => {
