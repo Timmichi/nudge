@@ -247,12 +247,7 @@ struct PromiseSheet: View {
             }
             // Before its day calling it off is free; on its day it's "I can't make it", which asks first.
             NudgeButton(onItsDay ? "I can't make it" : "Call it off", systemImage: "xmark", kind: .outlined) {
-                if onItsDay {
-                    store.sheet = .cantMakeIt(promise)
-                } else {
-                    store.sheet = nil
-                    Task { await store.callOff(promise, onItsDay: false) }
-                }
+                store.startCallOff(promise, today: today)
             }
             if promise.day > today {
                 HStack(spacing: NudgeSpace.xl) {

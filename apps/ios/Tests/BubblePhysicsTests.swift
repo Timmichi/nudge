@@ -91,4 +91,106 @@ struct BubblePhysicsTests {
         for _ in 0..<90 { #expect(physics.step(1.0 / 60) == .none) }
         #expect(positions(physics) == ["a": spots[0], "b": spots[1]])
     }
+
+    // MARK: Holding (spec F6)
+
+    /// Breaks if the held bubble is pushed like any other: a neighbour it's dragged into would shove it out from under
+    /// the finger, instead of being pushed off it.
+    @Test func theHeldBubbleIsSolid() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: [CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200)], entry: entry)
+        physics.setRadius(50, for: "a")
+        physics.setRadius(50, for: "b")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a")
+        // Dragged right onto B's spot (B rises to 0.72 of its height while A is held, so meet it there).
+        physics.heldPoint = CGPoint(x: 300, y: 150)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        let a = positions(physics)["a"]!
+        let b = positions(physics)["b"]!
+        #expect(a == CGPoint(x: 300, y: 150))
+        // A lifted is 54 pt across its radius (50 × 1.08); B staged is 39 (50 × 0.78): pushed at least most of that.
+        #expect(hypot(b.x - a.x, b.y - a.y) > 80)
+    }
+
+    /// Breaks if the others stop making room while one is held: the spec has them shrink and rise (to 0.78 of their
+    /// size and 0.72 of their height, the prototype's numbers), leaving the lower board for the friend and the actions.
+    @Test func theOthersShrinkAndRiseWhileOneIsHeld() {
+        var physics = BubblePhysics()
+        physics.still = true
+        physics.arrange(["a", "b"], on: spots, entry: entry)
+        physics.hold("a")
+        _ = physics.step(1.0 / 60)
+        let b = physics.body("b")!
+        #expect(b.position == CGPoint(x: 258, y: 300 * 0.72))
+        #expect(b.scale == 0.78)
+    }
+
+    /// Breaks if letting go leaves the bubble where it was dropped, or snaps it home with no spring: let go anywhere
+    /// that isn't an action and it springs back to its spot.
+    @Test func letGoAndItSpringsBack() {
+        var physics = BubblePhysics()
+        physics.arrange(["a"], on: spots, entry: entry)
+        physics.setRadius(50, for: "a")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 300, y: 400)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        // Not home at once: it springs.
+        #expect(positions(physics)["a"]!.y > 300)
+        for _ in 0..<300 { _ = physics.step(1.0 / 60) }
+        let a = positions(physics)["a"]!
+        // Home, within the 4 pt bob.
+        #expect(hypot(a.x - 100, a.y - 100) < 5)
+    }
+
+    // MARK: Dropping on an action (spec F6)
+
+    private let board = CGSize(width: 402, height: 478)
+
+    /// Breaks if the catch area is lost or the reach is wrong: over Did it's spot (80% across, 22% down) is Did it;
+    /// the middle of the board is nothing.
+    @Test func theFingerOverAnActionPicksIt() {
+        let actions = HoldAction.actions(for: .rhythm)
+        #expect(HoldAction.over(CGPoint(x: 322, y: 105), among: actions, on: board) == .didIt)
+        #expect(HoldAction.over(CGPoint(x: 40, y: 200), among: actions, on: board) == .notToday)
+        #expect(HoldAction.over(CGPoint(x: 200, y: 400), among: actions, on: board) == nil)
+    }
+
+    /// Breaks if a nudge offers a promise's actions or the other way round: a rhythm nudge's no is Not today, any other
+    /// nudge's is Skip, and a promise's is Call it off (CLAUDE.md, "Skip").
+    @Test func eachKindGetsItsOwnActions() {
+        #expect(HoldAction.actions(for: .rhythm) == [.didIt, .notToday])
+        #expect(HoldAction.actions(for: .justInTime) == [.didIt, .skip])
+        #expect(HoldAction.actions(for: .promise) == [.showedUp, .callOff])
+    }
+
+    /// Breaks if a bubble lifted already on an action acts at once: the spec has nothing happen until it's stayed
+    /// there 0.3 s; then it's live.
+    @Test func liftedOnAnActionItWaitsFirst() {
+        var arming = HoldArming()
+        let first = arming.move(over: .didIt)
+        #expect(first.live == nil)
+        #expect(first.startWait)
+        let waited = arming.waited(on: .didIt)
+        #expect(waited)
+        let live = arming.move(over: .didIt).live
+        #expect(live == .didIt)
+    }
+
+    /// Breaks if moving off the action doesn't cancel the wait, or if actions stay dead after the bubble has been
+    /// clear of them: once clear, the next action is live at once.
+    @Test func clearOfTheActionsTheyAreLiveAtOnce() {
+        var arming = HoldArming()
+        _ = arming.move(over: .didIt)
+        let off = arming.move(over: nil).live
+        #expect(off == nil)
+        // The wait started on the lift is over, but the bubble moved off: nothing goes live by itself.
+        let waited = arming.waited(on: .didIt)
+        #expect(!waited)
+        let live = arming.move(over: .skip).live
+        #expect(live == .skip)
+    }
 }

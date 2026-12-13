@@ -3,8 +3,8 @@ import QuartzCore
 import SwiftUI
 
 /// Today's bubbles on the board, each where `BubblePhysics` has it this frame: drifting to its spot, bobbing there,
-/// nudging its neighbours out of the way, and moving to the nearest open spot when another leaves (spec F3). With
-/// Reduce Motion on they sit still on their spots.
+/// nudging its neighbours out of the way, and moving to the nearest open spot when another leaves (spec F3). Holding
+/// one still for 0.2 s lifts it, to drag onto an action (spec F6). With Reduce Motion on they sit still on their spots.
 struct FloatingBubbles: View {
     /// The bubbles in view, most important first, one per spot.
     let bubbles: [Bubble]
@@ -14,43 +14,215 @@ struct FloatingBubbles: View {
     let board: CGSize
     let scale: CGFloat
     var onOpen: ((String) -> Void)?
+    /// Dropping a bubble on an action, by its id; nil when there's nothing to do (the sample), and then nothing lifts.
+    var onDrop: ((String, HoldAction) -> Void)?
 
     @State private var motion = BubbleMotion()
+    @State private var hold = Hold()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// The bubble being held and what it's over.
+    private struct Hold {
+        var id: String?
+        var over: HoldAction?
+        var arming = HoldArming()
+        /// From the finger to the bubble's centre where it was picked up, in screen points.
+        var grab: CGSize?
+        /// When the last hold ended: the tap that ends a hold isn't also a tap on the bubble.
+        var ended = Date.distantPast
+        /// This hold, so a wait begun on an earlier one can't arm it.
+        var token = UUID()
+    }
+
+    private static let space = "bubbles"
+
     var body: some View {
+        let held = bubbles.first { $0.id == hold.id }
         ZStack(alignment: .topLeading) {
+            if let held { HoldFriend(bubble: held, board: board, scale: scale) }
             ForEach(bubbles) { bubble in
                 let node = motion.physics.body(bubble.id)
                 let position = node?.position ?? .zero
-                Group {
-                    if let onOpen {
-                        Button {
-                            onOpen(bubble.id)
-                        } label: {
-                            BubbleView(bubble)
-                        }.buttonStyle(.plain)
-                    } else {
-                        BubbleView(bubble)
+                let isHeld = bubble.id == hold.id
+                let lift =
+                    isHeld ? NudgeMotion.Hold.liftScale * (hold.over == nil ? 1 : NudgeMotion.Hold.overAction) : 1
+                BubbleView(bubble)
+                    // Its laid-out width, before the board's scale: what it pushes the others away with.
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        motion.setRadius($0 / 2, for: bubble.id)
                     }
-                }
-                // Its laid-out width, before the board's scale: what it pushes the others away with.
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.width
-                } action: {
-                    motion.setRadius($0 / 2, for: bubble.id)
-                }
-                .scaleEffect(scale * (node?.scale ?? 1)).opacity(node?.opacity ?? 0)
-                .position(x: position.x * scale, y: position.y * scale)
+                    .contentShape(Circle())
+                    .modifier(answers(bubble))
+                    .scaleEffect(scale * (node?.scale ?? 1) * lift)
+                    .opacity((node?.opacity ?? 0) * (hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity))
+                    .position(x: position.x * scale, y: position.y * scale)
+                    .zIndex(isHeld ? 1 : 0)
+            }
+            if let held {
+                HoldStage(
+                    bubble: held, actions: HoldAction.actions(for: held.kind), over: hold.over, board: board,
+                    scale: scale
+                )
+                .zIndex(2)
             }
         }
+        .coordinateSpace(.named(Self.space))
         .onChange(of: bubbles.map(\.id), initial: true) { _, ids in
             // A new bubble counts as coming in from off the right edge, at half height.
             motion.arrange(ids, on: spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2))
+            // The held one left (saved elsewhere, or the board read again): nothing is held any more.
+            if let id = hold.id, !ids.contains(id) { hold = Hold(ended: .now) }
         }
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
         .onAppear { motion.start() }
         .onDisappear { motion.stop() }
+    }
+
+    // MARK: Hold and drop (spec F6)
+
+    /// Holding it to drag onto an action, tapping it to open it, and both for VoiceOver.
+    private func answers(_ bubble: Bubble) -> some ViewModifier {
+        Answers(
+            hold: Holdable(
+                enabled: onDrop != nil, space: Self.space,
+                onMove: { finger in
+                    // One bubble at a time: a second finger on another bubble lifts nothing.
+                    guard hold.id == nil || hold.id == bubble.id else { return }
+                    if hold.id != bubble.id { lift(bubble) }
+                    if let finger { move(bubble, to: finger) }
+                },
+                onEnd: { letGo(bubble.id, dropping: true) },
+                onCancel: { letGo(bubble.id, dropping: false) }),
+            actions: onDrop == nil ? [] : HoldAction.actions(for: bubble.kind),
+            opens: onOpen != nil,
+            open: { open(bubble) },
+            openNow: { onOpen?(bubble.id) },
+            drop: { onDrop?(bubble.id, $0) })
+    }
+
+    private func open(_ bubble: Bubble) {
+        guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
+        onOpen?(bubble.id)
+    }
+
+    private func lift(_ bubble: Bubble) {
+        HoldHaptics.lift()
+        withAnimation(NudgeMotion.Hold.returnSpring) {
+            hold = Hold(id: bubble.id)
+            motion.hold(bubble.id)
+        }
+    }
+
+    private func move(_ bubble: Bubble, to finger: CGPoint) {
+        let grab =
+            hold.grab
+            ?? motion.physics.body(bubble.id).map {
+                CGSize(width: $0.position.x * scale - finger.x, height: $0.position.y * scale - finger.y)
+            } ?? .zero
+        hold.grab = grab
+        // Over an action the bubble eases onto the finger, so the action it's on is clear.
+        let pull = hold.over == nil ? 1 : NudgeMotion.Hold.pullOverAction
+        let point = CGPoint(x: finger.x + grab.width * pull, y: finger.y + grab.height * pull)
+        let under = HoldAction.over(
+            CGPoint(x: finger.x / scale, y: finger.y / scale), among: HoldAction.actions(for: bubble.kind), on: board)
+        let (live, startWait) = hold.arming.move(over: under)
+        if startWait, let under { wait(on: under, in: hold.token) }
+        motion.move(to: CGPoint(x: point.x / scale, y: point.y / scale), overAction: live != nil)
+        if live != hold.over { show(over: live) }
+    }
+
+    /// Lifted already on an action: once it has stayed there 0.3 s, silently, the action is live.
+    private func wait(on action: HoldAction, in token: UUID) {
+        Task {
+            try? await Task.sleep(for: NudgeMotion.armAction)
+            guard hold.token == token, hold.arming.waited(on: action) else { return }
+            motion.move(to: motion.physics.heldPoint ?? .zero, overAction: true)
+            show(over: action)
+        }
+    }
+
+    private func show(over action: HoldAction?) {
+        if action == nil { HoldHaptics.off() } else { HoldHaptics.over() }
+        withAnimation(NudgeMotion.Hold.hoverSpring) { hold.over = action }
+    }
+
+    /// Let go: on a live action that action happens; anywhere else the bubble springs back to its spot.
+    private func letGo(_ id: String, dropping: Bool) {
+        guard hold.id == id else { return }
+        let action = dropping ? hold.over : nil
+        withAnimation(NudgeMotion.Hold.returnSpring) {
+            hold = Hold(ended: .now)
+            motion.hold(nil)
+        }
+        if let action {
+            HoldHaptics.dropped(on: action)
+            onDrop?(id, action)
+        }
+    }
+
+}
+
+/// What a bubble answers to: the hold, a tap, and the same for VoiceOver, Switch Control and Full Keyboard Access
+/// (open by default, and the drag's actions by name).
+private struct Answers: ViewModifier {
+    let hold: Holdable
+    let actions: [HoldAction]
+    let opens: Bool
+    let open: () -> Void
+    let openNow: () -> Void
+    let drop: (HoldAction) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(hold)
+            .simultaneousGesture(TapGesture().onEnded(open), including: opens ? .all : .none)
+            .accessibilityAddTraits(opens ? .isButton : [])
+            .accessibilityAction { openNow() }
+            .accessibilityActions {
+                ForEach(actions, id: \.self) { action in Button(action.title) { drop(action) } }
+            }
+    }
+}
+
+/// One bubble's hold (spec F6): held still for 0.2 s it lifts, before the finger moves; moving sooner, or letting go
+/// sooner, is a tap or nothing. Each bubble keeps its own record of a hold in progress, so a second finger on another
+/// bubble can't end this one. That record resets by itself if iOS cancels the gesture (a call comes in), which is how
+/// a cancelled hold lets go instead of leaving the bubble in the air.
+private struct Holdable: ViewModifier {
+    let enabled: Bool
+    let space: String
+    /// Lifted (nil), then the finger in `space` as it moves.
+    let onMove: (CGPoint?) -> Void
+    let onEnd: () -> Void
+    let onCancel: () -> Void
+    @GestureState private var holding = false
+
+    func body(content: Content) -> some View {
+        content
+            .gesture(gesture, including: enabled ? .all : .none)
+            .onChange(of: holding) { _, now in if !now { onCancel() } }
+    }
+
+    private var gesture: some Gesture {
+        let delay = NudgeMotion.holdToLift.components
+        return LongPressGesture(
+            minimumDuration: Double(delay.seconds) + Double(delay.attoseconds) / 1e18,
+            maximumDistance: NudgeMotion.Hold.stillWithin
+        )
+        .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
+        .updating($holding) { value, state, _ in
+            if case .second(true, _) = value { state = true }
+        }
+        .onChanged { value in
+            guard case .second(true, let drag) = value else { return }
+            onMove(drag?.location)
+        }
+        .onEnded { value in
+            guard case .second(true, _) = value else { return }
+            onEnd()
+        }
     }
 }
 
@@ -75,6 +247,19 @@ struct FloatingBubbles: View {
 
     func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint) {
         physics.arrange(ids, on: spots, entry: entry)
+        wake()
+    }
+
+    /// Picks a bubble up, or with nil lets go of it.
+    func hold(_ id: String?) {
+        physics.hold(id)
+        wake()
+    }
+
+    /// The finger has the held bubble at `point`, in the board's points; over an action it shrinks behind the pill.
+    func move(to point: CGPoint, overAction: Bool) {
+        physics.heldPoint = point
+        physics.overAction = overAction
         wake()
     }
 

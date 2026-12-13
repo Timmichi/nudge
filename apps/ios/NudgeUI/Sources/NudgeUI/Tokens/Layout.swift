@@ -65,4 +65,44 @@ public enum NudgeMotion {
         /// battery. With Reduce Motion on, nothing floats.
         public static let busySpeed: CGFloat = 6
     }
+
+    /// Holding a bubble and dropping it on an action (spec F6): the motion prototype's numbers, to tune on a phone.
+    public enum Hold {
+        /// Held still means the finger moves less than this, in points, before the 0.2 s are up.
+        public static let stillWithin: CGFloat = 12
+        /// The friend a held bubble is for, large behind the bubbles: their photo's size on the board, and where its
+        /// centre sits, as a share of the board's height.
+        public static let friendSize: CGFloat = 150
+        public static let friendHeight: CGFloat = 0.66
+        /// Over an action, its pill stays behind as a ghost at this opacity, and the other pills dim to this.
+        public static let ghostOpacity: Double = 0.35
+        public static let dimOpacity: Double = 0.3
+        /// A lifted bubble grows to this, and is solid: the others are pushed off it, it isn't pushed.
+        public static let liftScale: CGFloat = 1.08
+        /// Over an action it shrinks behind the pill, so the words stay readable: drawn at this share of its lifted
+        /// size, and pushing the others with this share of its lifted radius.
+        public static let overAction: CGFloat = 0.5
+        public static let overActionRadius: CGFloat = 0.62
+        /// While one is held, the others shrink to this, rise to this share of their height on the board, and fade to
+        /// this, leaving the space for the friend and the actions.
+        public static let stagedScale: CGFloat = 0.78
+        public static let stagedRise: CGFloat = 0.72
+        public static let stagedOpacity: Double = 0.16
+        /// How near, in points, the finger must be to an action's spot to be over it. The right-hand actions are
+        /// bigger pills and catch from further away.
+        public static let dropRadius: CGFloat = 80
+        public static let dropReachRight: CGFloat = 1.4
+        /// Once over an action, the bubble eases onto the finger: this share of where it was grabbed is kept.
+        public static let pullOverAction: CGFloat = 0.3
+        /// Let go anywhere else and it springs back.
+        public static let returnSpring = Animation.spring(response: 0.38, dampingFraction: 0.72)
+        /// An action's pill jumping up to the top, and back.
+        public static let hoverSpring = Animation.spring(response: 0.25, dampingFraction: 0.7)
+        /// How strong each haptic is, 0 to 1: lifting, coming over an action, and leaving one.
+        public static let liftHaptic: CGFloat = 0.45
+        public static let overHaptic: CGFloat = 0.8
+        public static let offHaptic: CGFloat = 0.3
+        /// Dropped on a set-aside action (Skip, Not today): one soft tap.
+        public static let setAsideHaptic: CGFloat = 0.45
+    }
 }

@@ -139,11 +139,8 @@ import SwiftUI
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
             // Only the newest save's total counts: answers can arrive out of order.
             if move == self.starMoves { self.starTotal = kept.starTotal }
-            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
             self.show(
-                done,
-                undo: undoable
-                    ? Undo(bubbleId: promise.id, changeId: kept.changeId, stars: kept.stars + kept.keptYourWord) : nil)
+                done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
         }
     }
 
@@ -157,15 +154,56 @@ import SwiftUI
             await PromiseCalls.callOff(api, id: promise.id, actionId: actionId, onItsDay: onItsDay)
         } then: { [weak self] changeId in
             guard let self else { return }
-            // No Undo the server would refuse (10 s from the call-off itself, which a late Try again is past).
-            let undoable = started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
             self.show(
-                .note("Called off", detail: promise.withWhom),
-                undo: undoable ? Undo(bubbleId: promise.id, changeId: changeId) : nil)
+                .note("Called off", detail: promise.withWhom), undo: Self.undo(promise.id, changeId, since: started))
             // Saved, even on a later Try again: "Still want to?".
             // Only if nothing else has opened since: a slow save never replaces a card being edited.
             if self.sheet == nil { self.sheet = .stillWant(promise) }
         }
+    }
+
+    /// Call it off, from the card or a drop: before its day it's free and goes at once; on its day it would count as
+    /// broken, so it asks first.
+    func startCallOff(_ promise: PromiseItem, today: String) {
+        if promise.day == today {
+            sheet = .cantMakeIt(promise)
+        } else {
+            sheet = nil
+            Task { await callOff(promise, onItsDay: false) }
+        }
+    }
+
+    /// Skip a nudge: no, for good, at no cost. Undo puts it back.
+    func skip(_ nudge: PromiseItem) async {
+        let actionId = UUID().uuidString
+        let started = ContinuousClock.now
+        await save("Skip", hiding: nudge.id) { [api] in
+            await NudgeCalls.skip(api, id: nudge.id, actionId: actionId)
+        } then: { [weak self] changeId in
+            self?.show(.note("Skipped", detail: nudge.text), undo: Self.undo(nudge.id, changeId, since: started))
+        }
+    }
+
+    /// Not today: a rhythm nudge goes to tomorrow's board. Undo brings it back to today's.
+    func notToday(_ nudge: PromiseItem) async {
+        let actionId = UUID().uuidString
+        let started = ContinuousClock.now
+        await save("Not today", hiding: nudge.id) { [api] in
+            await NudgeCalls.notToday(api, id: nudge.id, actionId: actionId)
+        } then: { [weak self] changeId in
+            self?.show(
+                .note("Not today · back tomorrow", detail: nudge.text),
+                undo: Self.undo(nudge.id, changeId, since: started))
+        }
+    }
+
+    /// Undo for a change started at `started`, unless the server would refuse it by now: it allows 10 s from the change
+    /// itself, which one saved late on Try again is past.
+    private static func undo(
+        _ bubbleId: String, _ changeId: String, stars: Int = 0, since started: ContinuousClock.Instant
+    ) -> Undo? {
+        started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
+            ? Undo(bubbleId: bubbleId, changeId: changeId, stars: stars) : nil
     }
 
     /// "Sam cancelled", on its day: no cost. Answers whether it was saved, so the screen can offer another day.
@@ -307,6 +345,8 @@ import SwiftUI
         case "would_break": "It's its day now, so calling it off would break it."
         case "nothing_to_make_up": "There's nothing to make up for."
         case "on_its_day", "in_check_in": "It's its day now, so it can't be deleted."
+        case "due_today": "It's due today, so it can't wait."
+        case "not_skippable", "not_rhythm": "That isn't an answer for this one."
         default: nil
         }
     }

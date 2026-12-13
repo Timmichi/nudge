@@ -15,6 +15,8 @@ struct TodayBoard: Equatable, Sendable {
         /// The line under the title ("This, or any catch-up by Fri").
         let line: String?
         let stars: Int
+        /// What doing it counts as (Text, Call…).
+        let countsAs: CountsAs?
         /// Who it's for, in the promise's order, shown in its chip; none for a promise to yourself, which has no chip.
         /// Only those still on it: not Sam once he cancelled.
         let friends: [Friend]
@@ -89,6 +91,7 @@ struct TodayBoard: Equatable, Sendable {
                             Item(
                                 id: bubble.id, kind: kind(bubble.kind, bubble.nudgeType), label: bubble.label,
                                 title: bubble.text, line: bubble.line, stars: bubble.stars,
+                                countsAs: CountsAs(rawValue: bubble.countsAs.rawValue),
                                 friends: bubble.friends.filter { $0.state == .open }.map {
                                     Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId)
                                 },
@@ -123,5 +126,20 @@ struct TodayBoard: Equatable, Sendable {
         // "We caught up" is made already done, so it's never among the open bubbles this maps.
         case (.caught_up, _): .promise
         }
+    }
+}
+
+extension TodayBoard.Item {
+    /// What answering it needs (Did it, Skip, Not today): a promise's own card, or for a nudge the same fields, as if
+    /// it were a promise on `day` with everyone on it still to do it.
+    func answering(on day: String) -> PromiseItem? {
+        if let promise { return promise }
+        guard let countsAs else { return nil }
+        return PromiseItem(
+            id: id, text: title, details: "", countsAs: countsAs, day: day, time: nil, place: nil, keptYourWord: false,
+            state: "open",
+            friends: friends.map {
+                PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
+            })
     }
 }

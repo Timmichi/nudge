@@ -19,6 +19,8 @@ struct TodayScreen: View {
     var onAddFriend: () -> Void = {}
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
+    /// A dropped "Call it off" waiting to ask; leaving Today drops the question.
+    @State private var callingOff: Task<Void, Never>?
 
     var body: some View {
         Group {
@@ -37,6 +39,7 @@ struct TodayScreen: View {
                             store.sheet = .card(.edit(promise))
                         }
                     },
+                    onDrop: { id, action in drop(id, on: action, board: board) },
                     pill: pill)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
@@ -64,6 +67,7 @@ struct TodayScreen: View {
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
             if let board = store.board { await photos.load(board.contactIds) }
         }
+        .onDisappear { callingOff?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
@@ -72,6 +76,29 @@ struct TodayScreen: View {
             guard let sixPM = Self.nextSixPM(after: .now) else { return }
             try? await Task.sleep(for: .seconds(sixPM.timeIntervalSinceNow))
             if !Task.isCancelled { attempt += 1 }
+        }
+    }
+
+    /// A held bubble dropped on an action: the same store call its sheet's button makes.
+    private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
+        guard let today = board.days.first,
+            let item = today.open.first(where: { $0.id == id })?.answering(on: today.date)
+        else { return }
+        switch action {
+        case .didIt, .showedUp: Task { await store.keep(item) }
+        case .skip: Task { await store.skip(item) }
+        case .notToday: Task { await store.notToday(item) }
+        case .callOff:
+            // The bubble floats back first, then the question comes up: unless a sheet opened meanwhile, or the
+            // promise left the board, or Today closed.
+            callingOff?.cancel()
+            callingOff = Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, store.sheet == nil,
+                    store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+                else { return }
+                store.startCallOff(item, today: today.date)
+            }
         }
     }
 
@@ -95,7 +122,8 @@ extension TodayView {
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, tab: Binding<TabBar.Tab>,
         onSettings: @escaping () -> Void,
-        onOpen: ((String) -> Void)? = nil, pill: (id: String, view: AnyView)?
+        onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
+        pill: (id: String, view: AnyView)?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -119,7 +147,7 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             reminders: ("No reminders today", ""),
-            tab: tab, onSettings: onSettings, onOpen: onOpen, pill: pill)
+            tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill)
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title.

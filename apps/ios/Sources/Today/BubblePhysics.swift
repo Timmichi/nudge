@@ -4,8 +4,9 @@ import NudgeUI
 
 /// Soft physics for Today's bubbles (spec F3), ported from the motion prototype's Sim: each bubble springs toward its
 /// spot and floats a little there, overlapping bubbles push each other gently apart, and a new bubble grows in at its
-/// spot. Plain numbers in the board's points (402 × 478), with no SwiftUI, so a test can step it; `BubbleMotion` runs
-/// it once a frame. The numbers are `NudgeMotion.Bubbles`'s.
+/// spot. While one is held (spec F6) it stays under the finger and is solid, and the rest shrink and rise out of the
+/// way. Plain numbers in the board's points (402 × 478), with no SwiftUI, so a test can step it; `BubbleMotion` runs
+/// it once a frame. The numbers are `NudgeMotion.Bubbles`'s and `NudgeMotion.Hold`'s.
 struct BubblePhysics {
     struct Body: Equatable {
         let id: String
@@ -20,6 +21,7 @@ struct BubblePhysics {
     }
 
     typealias F = NudgeMotion.Bubbles
+    typealias H = NudgeMotion.Hold
 
     /// Most important first.
     private(set) var bodies: [Body] = []
@@ -28,6 +30,12 @@ struct BubblePhysics {
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged.
     private var radii: [String: CGFloat] = [:]
+    /// The bubble being held, if any: it stays where the finger has it, and pushes the others without being pushed.
+    private(set) var held: String?
+    /// Where the finger has the held bubble, in the board's points.
+    var heldPoint: CGPoint?
+    /// Over an action, the held bubble shrinks behind the pill and pushes less.
+    var overAction = false
 
     func body(_ id: String) -> Body? { bodies.first { $0.id == id } }
 
@@ -37,6 +45,7 @@ struct BubblePhysics {
     mutating func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint) {
         let ids = Array(ids.prefix(spots.count))
         radii = radii.filter { ids.contains($0.key) }
+        if let held, !ids.contains(held) { hold(nil) }
         guard !ids.isEmpty else {
             bodies = []
             return
@@ -67,6 +76,13 @@ struct BubblePhysics {
         }
     }
 
+    /// Picks a bubble up, or with nil lets go: it springs back to its spot from wherever it was let go.
+    mutating func hold(_ id: String?) {
+        held = id.flatMap { id in bodies.contains { $0.id == id } ? id : nil }
+        heldPoint = held.flatMap { body($0)?.position }
+        overAction = false
+    }
+
     mutating func setRadius(_ radius: CGFloat, for id: String) {
         radii[id] = radius
         if let i = bodies.firstIndex(where: { $0.id == id }) { bodies[i].radius = radius }
@@ -76,32 +92,45 @@ struct BubblePhysics {
     mutating func step(_ dt: Double) -> Pace {
         // An empty board (all done) needs no frames until a bubble comes.
         guard !bodies.isEmpty else { return .none }
+        // While one is held the rest shrink and rise, leaving the lower board for the friend and the actions.
+        let staged = held != nil
+        let rise = staged ? H.stagedRise : 1
+        let size = staged ? H.stagedScale : 1
         if still {
+            // Each where it belongs at once; only the held one moves, with the finger.
             for i in bodies.indices {
-                bodies[i].position = bodies[i].spot
+                let isHeld = bodies[i].id == held
+                bodies[i].position =
+                    isHeld ? heldPoint ?? bodies[i].position : CGPoint(x: bodies[i].spot.x, y: bodies[i].spot.y * rise)
                 bodies[i].velocity = .zero
-                bodies[i].scale = 1
+                bodies[i].scale = isHeld ? 1 : size
                 bodies[i].opacity = 1
             }
-            return .none
+            return staged ? .full : .none
         }
         clock += dt
         let t = CGFloat(dt)
         let ease = CGFloat(1 - exp(-F.growRate * dt))
-        // Springs toward each spot, bobbing gently there.
+        // Springs toward each spot, bobbing gently there; the held one stays under the finger.
         for i in bodies.indices {
-            let spot = bodies[i].spot
-            let bob = CGFloat(sin(clock * F.floatSpeed + Double(spot.x) * F.floatOffset)) * F.floatHeight
             var b = bodies[i]
-            b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
-            b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
-            b.position.x += b.velocity.dx * t
-            b.position.y += b.velocity.dy * t
-            b.scale += (1 - b.scale) * ease
+            if b.id == held {
+                b.position = heldPoint ?? b.position
+                b.velocity = .zero
+            } else {
+                let spot = CGPoint(x: b.spot.x, y: b.spot.y * rise)
+                let bob = CGFloat(sin(clock * F.floatSpeed + Double(b.spot.x) * F.floatOffset)) * F.floatHeight
+                b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
+                b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
+                b.position.x += b.velocity.dx * t
+                b.position.y += b.velocity.dy * t
+            }
+            b.scale += ((b.id == held ? 1 : size) - b.scale) * ease
             b.opacity += (1 - b.opacity) * Double(ease)
             bodies[i] = b
         }
-        // Soft collisions: two that overlap each move half of the way out.
+        // Soft collisions: two that overlap each move half of the way out; one pushed off the held bubble moves all
+        // of the way, since the held one doesn't move.
         for _ in 0..<F.pushPasses {
             for i in bodies.indices {
                 for j in bodies.indices where j > i {
@@ -112,13 +141,15 @@ struct BubblePhysics {
                     let dx = b.position.x - a.position.x
                     let dy = b.position.y - a.position.y
                     let distance = max(hypot(dx, dy), 0.5)
-                    let overlap = (a.radius * a.scale + b.radius * b.scale) * F.pushTo - distance
+                    let overlap = (reach(a) + reach(b)) * F.pushTo - distance
                     guard overlap > 0 else { continue }
                     let push = overlap / 4 / distance
-                    bodies[i].position.x -= dx * push
-                    bodies[i].position.y -= dy * push
-                    bodies[j].position.x += dx * push
-                    bodies[j].position.y += dy * push
+                    let moveA: CGFloat = a.id == held ? 0 : (b.id == held ? 2 : 1)
+                    let moveB: CGFloat = b.id == held ? 0 : (a.id == held ? 2 : 1)
+                    bodies[i].position.x -= dx * push * moveA
+                    bodies[i].position.y -= dy * push * moveA
+                    bodies[j].position.x += dx * push * moveB
+                    bodies[j].position.y += dy * push * moveB
                     // Each loses its speed into the other, so two that rest pressed together don't keep a speed
                     // the push undoes every frame (it would hold the board at full frame rate).
                     let nx = dx / distance
@@ -132,8 +163,17 @@ struct BubblePhysics {
                 }
             }
         }
-        let busy = bodies.contains { hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || $0.scale < 0.99 }
+        let busy =
+            staged
+            || bodies.contains { hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || abs($0.scale - size) > 0.01 }
         return busy ? .full : .float
+    }
+
+    /// How far a bubble pushes the others: its radius at its size now, the held one lifted (and smaller over an
+    /// action).
+    private func reach(_ body: Body) -> CGFloat {
+        guard body.id == held else { return body.radius * body.scale }
+        return body.radius * H.liftScale * (overAction ? H.overActionRadius : 1)
     }
 
     enum Pace {
