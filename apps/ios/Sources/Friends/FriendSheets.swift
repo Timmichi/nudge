@@ -94,20 +94,26 @@ struct RhythmSheet: View {
             }
         }
         .task {
+            // The list read again alongside, so "no change" compares with the rhythm the server has now.
+            async let fresh: Void = store.load()
             choices = await store.rhythmChoices(friend.id)
             unread = choices == nil
+            await fresh
         }
     }
+
+    /// The friend as the list has them now, which may be newer than when the sheet opened.
+    private var current: FriendItem { store.all.first { $0.id == friend.id } ?? friend }
 
     /// What Save would do with the choice picked; nil until the choices are read.
     private var line: RhythmLine.Words? {
         guard let choice = choices?.first(where: { $0.rhythm == days }) else { return nil }
         return RhythmLine.words(
-            for: choice, rhythm: friend.rhythmDays, nextRhythm: friend.nextRhythm, name: friend.name)
+            for: choice, rhythm: current.rhythmDays, nextRhythm: current.nextRhythm, name: friend.name)
     }
 
     private func save() async -> Bool {
-        days == (friend.nextRhythm ?? friend.rhythmDays)
+        days == (current.nextRhythm ?? current.rhythmDays)
             ? true : await store.change(friend.id, .init(rhythmDays: .some(days)))
     }
 }
