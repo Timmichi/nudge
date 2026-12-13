@@ -35,7 +35,9 @@ export async function startJobs(
     await boss.work(WIPE_JOB, async () => {
       await wipe();
     });
-    await boss.createQueue(NUDGES_JOB);
+    // One run at a time, never retried by pg-boss (the next hour's run catches up), and allowed most of the hour: a
+    // night when Claude is slow can take a while, and a second run alongside would pay for the same calls again.
+    await boss.createQueue(NUDGES_JOB, { policy: "singleton", retryLimit: 0, expireInSeconds: 55 * 60 });
     await boss.schedule(NUDGES_JOB, "5 * * * *");
     await boss.work(NUDGES_JOB, async () => {
       await makeNudges();

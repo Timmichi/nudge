@@ -29,6 +29,13 @@ describe("the job queue", () => {
     // The nightly nudges, hourly at :05 UTC (specs/006-nudges). Break: the schedule left out of startJobs.
     const nudges = await client.query("select cron from pgboss.schedule where name = $1", [NUDGES_JOB]);
     expect(nudges.rows).toEqual([{ cron: "5 * * * *" }]);
+    // One run at a time and no retry by pg-boss, so a slow night is never run twice alongside. Break: the queue's
+    // defaults (15 minutes, then a second run while the first is still asking Claude).
+    const queue = await client.query(
+      "select policy, retry_limit, expire_seconds from pgboss.queue where name = $1",
+      [NUDGES_JOB],
+    );
+    expect(queue.rows).toEqual([{ policy: "singleton", retry_limit: 0, expire_seconds: 3300 }]);
 
     await jobs.stop();
     expect(jobs.running()).toBe(false);
