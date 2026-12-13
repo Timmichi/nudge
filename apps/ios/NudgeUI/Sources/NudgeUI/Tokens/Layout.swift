@@ -93,5 +93,7 @@ public enum NudgeMotion {
         public static let liftHaptic: CGFloat = 0.45
         public static let overHaptic: CGFloat = 0.8
         public static let offHaptic: CGFloat = 0.3
+        /// Dropped on a set-aside action (Skip, Not today): one soft tap.
+        public static let setAsideHaptic: CGFloat = 0.45
     }
 }

@@ -21,6 +21,8 @@ struct TodayView: View {
     var onSettings: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
     var onOpen: ((String) -> Void)?
+    /// Dropping a held bubble on an action, by its id; nil when there's nothing to do (the sample).
+    var onDrop: ((String, HoldAction) -> Void)?
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
 
@@ -41,7 +43,9 @@ struct TodayView: View {
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
-                FloatingBubbles(bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen)
+                let floating = FloatingBubbles(
+                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop)
+                floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     // Centred under the strip, over the bubbles (the final frames' toast).
                     .overlay(alignment: .top) {

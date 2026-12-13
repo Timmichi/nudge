@@ -37,6 +37,7 @@ struct TodayScreen: View {
                             store.sheet = .card(.edit(promise))
                         }
                     },
+                    onDrop: { id, action in drop(id, on: action, board: board) },
                     pill: pill)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
@@ -75,6 +76,24 @@ struct TodayScreen: View {
         }
     }
 
+    /// A held bubble dropped on an action: the same store call its sheet's button makes.
+    private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
+        guard let today = board.days.first,
+            let item = today.open.first(where: { $0.id == id })?.answering(on: today.date)
+        else { return }
+        switch action {
+        case .didIt, .showedUp: Task { await store.keep(item) }
+        case .skip: Task { await store.skip(item) }
+        case .notToday: Task { await store.notToday(item) }
+        case .callOff:
+            // The bubble floats back first, then the question comes up.
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                store.startCallOff(item, today: today.date)
+            }
+        }
+    }
+
     /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
     /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
     private var pill: (id: String, view: AnyView)? {
@@ -95,7 +114,8 @@ extension TodayView {
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, tab: Binding<TabBar.Tab>,
         onSettings: @escaping () -> Void,
-        onOpen: ((String) -> Void)? = nil, pill: (id: String, view: AnyView)?
+        onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
+        pill: (id: String, view: AnyView)?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -119,7 +139,7 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             reminders: ("No reminders today", ""),
-            tab: tab, onSettings: onSettings, onOpen: onOpen, pill: pill)
+            tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill)
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title.
