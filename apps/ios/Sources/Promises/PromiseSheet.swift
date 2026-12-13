@@ -11,14 +11,14 @@ struct PromiseSheet: View {
         case new([PromiseItem.Friend])
         case edit(PromiseItem)
         /// Promise a nudge: its words filled in, for the friend it's about, on a day you pick (from `today`).
-        case fromNudge(TodayBoard.Item, today: String)
+        case fromNudge(TodayBoard.Item)
 
         /// Tells one card from another, so opening another starts afresh.
         var id: String {
             switch self {
             case .new: "new"
             case .edit(let promise): promise.id
-            case .fromNudge(let nudge, _): "from-\(nudge.id)"
+            case .fromNudge(let nudge): "from-\(nudge.id)"
             }
         }
     }
@@ -76,12 +76,12 @@ struct PromiseSheet: View {
             fields = .init(
                 text: promise.text, details: promise.details, countsAs: promise.countsAs, day: promise.day,
                 time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
-        case .fromNudge(let nudge, _):
+        case .fromNudge(let nudge):
             people = nudge.friends.map {
                 PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
             }
             fields = .init(
-                text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.countsAs ?? .meetUp,
+                text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs,
                 day: today, time: nil, place: "", friendIds: people.map(\.id))
         }
         original = fields
@@ -95,7 +95,7 @@ struct PromiseSheet: View {
     }
     /// The nudge being promised; nil for any other card.
     private var nudge: TodayBoard.Item? {
-        if case .fromNudge(let nudge, _) = mode { nudge } else { nil }
+        if case .fromNudge(let nudge) = mode { nudge } else { nil }
     }
     private var onItsDay: Bool { promise?.day == today }
     private var changed: Bool { draft != original }

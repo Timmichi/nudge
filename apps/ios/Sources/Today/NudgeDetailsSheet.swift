@@ -68,7 +68,7 @@ struct NudgeDetailsSheet: View {
         }
         HStack(spacing: NudgeSpace.s) {
             NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                store.sheet = .card(.fromNudge(item, today: today))
+                store.sheet = .card(.fromNudge(item))
             }
             switch nudge.notToday {
             case .allowed:

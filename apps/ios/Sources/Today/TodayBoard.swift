@@ -173,3 +173,9 @@ extension TodayBoard.Item {
             })
     }
 }
+
+extension TodayBoard.Item {
+    /// What doing it counts as, to edit on a card or a nudge's sheet: Meet up, a new promise's kind, when this build
+    /// doesn't know the server's word.
+    var editableCountsAs: CountsAs { countsAs ?? .meetUp }
+}

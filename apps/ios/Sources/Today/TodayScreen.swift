@@ -91,7 +91,7 @@ struct TodayScreen: View {
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
         // The same card the sheet's Promise opens, filled in with the nudge's words.
-        case .promise: store.sheet = .card(.fromNudge(bubble, today: today.date))
+        case .promise: store.sheet = .card(.fromNudge(bubble))
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:
