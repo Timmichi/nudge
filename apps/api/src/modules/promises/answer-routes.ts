@@ -56,6 +56,7 @@ const CaughtUpShape = z.object({
   stars: z.object({ kind: z.int(), keptYourWord: z.int() }),
   starTotal: z.int(),
   changeId: z.string(),
+  ...Renewal,
 });
 const IdTaken = z.object({ error: z.literal("id_taken") });
 
@@ -224,8 +225,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "id_taken") return reply.code(409).send({ error: "id_taken" });
-        const { stars, starTotal, changeId } = result;
-        const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId };
+        const { stars, starTotal, changeId, rhythmRenewed, stillWant } = result;
+        const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant };
         return reply.code(result.status === "new" ? 201 : 200).send(answer);
       },
     );

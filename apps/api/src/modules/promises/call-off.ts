@@ -4,6 +4,7 @@ import { insertedId, knownAction, lockYours } from "./change.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { renewRhythms } from "../nudges/renew.js";
 
 export type CalledOff =
   | { status: "called_off"; bubble: YourBubble; changeId: string }
@@ -80,6 +81,8 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
     },
     friendCancelled(userId, today, id, friendId) {
       return inTransaction(pool, async (db) => {
+        // One keep at a time for you, before any row, as keeping takes it: a "Sam cancelled" renews Sam's rhythm.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
         if (bubble.kind !== "promise") return { status: "not_open" };
@@ -88,6 +91,8 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         if (row?.state === "friend_cancelled") return { status: "cancelled", bubble };
         if (bubble.day !== today) return { status: "not_its_day" };
         if (row === undefined || row.state !== "open") return { status: "no_friend" };
+        // It renews Sam's rhythm as a catch-up would, once in a row (rules/rhythm.ts), read before it's written.
+        await renewRhythms(db, userId, [friendId.toLowerCase()], today, "cancelled", today);
         // No change row: Undo isn't offered for it, and it changes the bubble's fingerprint, so an Undo of something
         // earlier is too late after it.
         await db.query(
