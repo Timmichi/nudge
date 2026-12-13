@@ -19,6 +19,8 @@ import SwiftUI
             case soon
             /// A save that didn't get through; tapping it tries again.
             case couldntSave
+            /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
+            case renewed(String)
         }
 
         let id: String
@@ -135,12 +137,12 @@ import SwiftUI
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
 
-    /// Shows a pill, which goes by itself when Undo's 6 s are up (or when another takes its place).
-    func show(_ kind: Pill.Kind, undo: Undo? = nil) {
+    /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
+    func show(_ kind: Pill.Kind, undo: Undo? = nil, shownFor: Duration = NudgeMotion.undoWindow) {
         let shown = Pill(id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo)
         pill = shown
         Task {
-            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            try? await clock.sleep(for: shownFor)
             if pill?.id == shown.id { pill = nil }
         }
     }
@@ -179,6 +181,7 @@ import SwiftUI
             }
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
+            self.showRenewed(kept.renewed, after: self.pill?.id)
         }
     }
 

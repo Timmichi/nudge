@@ -94,3 +94,29 @@ extension TodayBoard {
             }, rerollsPaused: rerollsPaused)
     }
 }
+
+extension TodayStore {
+    /// The renewed rhythm's line, once the done pill's Undo is gone (never over it, so at most two pills: the done
+    /// pill and Kept your word), for 3 s (specs/006-nudges, decision 3); not after an Undo, which took the renewal
+    /// back, nor when another pill has taken its place.
+    func showRenewed(_ renewed: [PromiseCalls.Renewed], after done: String?) {
+        guard let words = Self.renewedWords(renewed) else { return }
+        let undone = undos
+        Task {
+            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            guard undos == undone, pill == nil || pill?.id == done else { return }
+            show(.renewed(words), shownFor: .seconds(3))
+        }
+    }
+
+    /// "Rhythm with Noah renewed · next due Dec 16"; for two or more, "Rhythms with Noah & Sam renewed".
+    nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed]) -> String? {
+        guard let first = renewed.first else { return nil }
+        if renewed.count > 1 {
+            return "Rhythms with \(PromiseItem.joined(renewed.map(\.name))) renewed"
+        }
+        guard let next = first.nextDueOn else { return "Rhythm with \(first.name) renewed" }
+        return
+            "Rhythm with \(first.name) renewed · next due \(LocalDay.words(next, .dateTime.month(.abbreviated).day()))"
+    }
+}

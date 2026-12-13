@@ -116,4 +116,42 @@ import Testing
         #expect(NudgeEdit().isEmpty)
         #expect(NudgeEdit(text: "Ask how the week went").applied(to: Self.before) == Self.before)
     }
+
+    // Board "F5 done pills" (DECIDED 2026-12-12): after Did it, "Rhythm with Noah renewed · next due Dec 27" shows
+    // once the done pill's Undo is gone, never over it. Break: shown at once (covering Undo), or never.
+    @Test func theRenewedRhythmShowsAfterTheDonePill() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
+                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
+        )
+        let (store, _) = await store(then: [kept, Self.today])
+        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
+        await store.keep(item)
+        #expect(store.pill?.kind == .done(.call, "Noah", stars: 40, keptYourWord: 0))
+        let renewed = TodayStore.Pill.Kind.renewed("Rhythm with Noah renewed · next due Dec 27")
+        await clock.waitForSleepers(2)
+        clock.advance(by: NudgeMotion.undoWindow)
+        for _ in 0..<1000 where store.pill?.kind != renewed { await Task.yield() }
+        #expect(store.pill?.kind == renewed)
+    }
+
+    // An Undo takes the renewal back too. Break: the line still shows 6 s later for a rhythm that wasn't renewed.
+    @Test func noRenewedRhythmAfterUndo() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
+                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
+        )
+        let undone = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble)}"#)
+        let (store, _) = await store(then: [kept, Self.today, undone, Self.today])
+        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
+        await store.keep(item)
+        let undo = try #require(store.pill?.undo)
+        await store.undo(undo)
+        await clock.waitForSleepers(2)
+        clock.advance(by: NudgeMotion.undoWindow)
+        for _ in 0..<1000 { await Task.yield() }
+        #expect(store.pill == nil)
+    }
 }

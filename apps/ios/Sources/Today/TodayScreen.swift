@@ -191,6 +191,8 @@ struct TodayPill: View {
             Toast(title, detail: detail, undo: undo)
         case .soon:
             Toast("Reminders are coming soon")
+        case .renewed(let words):
+            Toast(words, systemImage: "arrow.triangle.2.circlepath")
         case .couldntSave:
             Button {
                 Task { await store.tryAgain() }
