@@ -33,7 +33,7 @@ Status: DRAFT (2026-12-10), every question answered (2026-12-11). For today's us
 - The rhythm line after a done pill, "Still want to do this?", the rhythm chip ("↻ Renews rhythm") on bubbles and in Friends, "Back: …".
 - Next day → and Start over in Staging builds; every date on screen comes from the server's today, never the
   phone's.
-- The nudges-about-friend sheet, the birthday nudge and the rhythm picker's live line (`rhythmChoices`), once
+- The "Nudges about Noah" section on the friend's page (About tab; no sheet of its own), the birthday nudge and the rhythm picker's live line (`rhythmChoices`), once
   designed (spec "Screens" 1 to 5).
 - Holding and dropping stay F6's; it calls the same routes.
 
