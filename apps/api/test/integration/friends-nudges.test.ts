@@ -146,6 +146,17 @@ describe("changing a birthday", () => {
     expect(await onToday()).toEqual([]);
   });
 
+  // A birthday moved across New Year: the row for next January's birthday isn't for the birthday now coming. Break: it
+  // re-dated to a year away (Dec 7 2027), off Today, with nothing for this month's birthday.
+  it("ends one for a birthday that's no longer the next", async () => {
+    await change({ birthday: { month: 1, day: 3 } });
+    await nudge("birthday", "2026-12-27", `birthday:${sam}:2027:before`);
+    await change({ birthday: { month: 12, day: 14 } });
+    expect(await birthdayNudgesOf()).toEqual([
+      { key: "birthday:sam:2027:before", day: "2026-12-27", state: "not_needed", text: "Plan something special" },
+    ]);
+  });
+
   // Only the date moves a nudge: the year only says how old they turn. Break: a week-before nudge made late (5c)
   // moved off the day it was made.
   it("moves nothing when only the year changes", async () => {
@@ -186,6 +197,24 @@ describe("a birthday saved on the day", () => {
       { key: "birthday:sam:2026:day", day: "2026-12-11", state: "open", text: "Text happy birthday" },
     ]);
     expect(await onToday()).toEqual([]);
+  });
+
+  // Spec: "switching birthday nudges on, or a break ending, does the same". Break: the night skipped Sam that day, so
+  // switching on or ending the break on his birthday brings no nudge at all.
+  it("makes it when the switch goes on, or a break ends, on the day", async () => {
+    await change({ birthdayNudges: false });
+    await change({ birthday: { month: 12, day: 10 } });
+    await change({ birthdayNudges: true });
+    expect((await birthdayNudgesOf()).map((n) => n.key)).toEqual(["birthday:sam:2026:day"]);
+
+    const priya = (await call(a, "POST", "/v1/friends", { firstName: "Priya" })).json<{ id: string }>().id;
+    await call(a, "PUT", `/v1/friends/${priya}/break`, {});
+    await call(a, "PATCH", `/v1/friends/${priya}`, { birthday: { month: 12, day: 10 } });
+    const keys = async () =>
+      (await pool.query("select 1 from bubble_members where friend_id = $1 and nudge_key like 'birthday:%'", [priya])).rowCount;
+    expect(await keys()).toBe(0);
+    await call(a, "DELETE", `/v1/friends/${priya}/break`);
+    expect(await keys()).toBe(1);
   });
 
   // "None … with birthday nudges off" (One set of rules). Break: the switch ignored when saving a birthday.

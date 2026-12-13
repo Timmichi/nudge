@@ -95,8 +95,9 @@ function newDay(part: string, birthday: string, today: string): string | null {
 
 // A birthday changed or cleared (specs/006-nudges "One set of rules"): each of this friend's birthday nudges not yet
 // answered whose date moved follows it. Its new day passed, or the birthday cleared, an open one ends `not_needed`;
-// a day still to come re-dates that same row and reopens it, so its key never brings back one you answered. A change
-// to the year alone moves nothing.
+// a day still to come re-dates that same row and reopens it, so its key never brings back one you answered. One whose
+// birthday is no longer the next (moved across New Year: a January birthday's row, now in December) ends too, for the
+// night to make the right year's. A change to the year alone moves nothing.
 export async function followBirthday(
   db: Db,
   userId: string,
@@ -115,7 +116,9 @@ export async function followBirthday(
     const [, , year, part] = row.key.split(":");
     if (year === undefined || part === undefined) continue;
     if (was !== null && now !== null && birthdayIn(was, Number(year)) === birthdayIn(now, Number(year))) continue;
-    const day = now === null ? null : newDay(part, birthdayIn(now, Number(year)), today);
+    const birthday = now === null ? null : birthdayIn(now, Number(year));
+    const next = now === null ? null : nextBirthday(now, today);
+    const day = birthday === null || next === null || birthday > next ? null : newDay(part, birthday, today);
     if (day === null) {
       if (row.state === "open") await db.query("update bubble_members set state = 'not_needed' where id = $1", [row.id]);
       continue;

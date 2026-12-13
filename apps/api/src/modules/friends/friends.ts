@@ -74,9 +74,9 @@ export { onBreakOn };
 // Your friends (specs/003-friends). Every query is by your own user id as well as the friend's, so one account can
 // never reach another's friend: someone else's id simply isn't found. timeZone is your account's, for addedOn.
 export interface FriendStore {
-  // Adds a friend at 3 pips, with the "new friend" row of their pips history, and their birthday's nudge if it's
-  // today (birthdayNudgeNow). today is your local date. null when you have no account yet (the app makes it with
-  // PUT /v1/me on opening).
+  // Adds a friend at 3 pips, with the "new friend" row of their pips history, and their birthday's nudge if it falls
+  // today or on a coming day already prepared (birthdayNudgeNow). today is your local date. null when you have no
+  // account yet (the app makes it with PUT /v1/me on opening).
   add(userId: string, timeZone: string, today: string, friend: NewFriend): Promise<StoredFriend | null>;
   find(userId: string, timeZone: string, id: string): Promise<StoredFriend | null>;
   list(userId: string, timeZone: string): Promise<StoredFriend[]>;
@@ -218,7 +218,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     add(userId, timeZone, today, friend) {
       return inTransaction(pool, async (db) => {
         // One action at a time for you, as answering and the nightly job take it, for the birthday's nudge.
-        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        if (friend.birthday !== null) await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // One statement, so the friend and their first pips row are made together or not at all. Selecting from
         // users makes nothing when the account doesn't exist.
         const result = await db.query<Row>(
@@ -276,7 +276,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         await client.query("begin");
         // A change that touches birthday nudges takes your one-answer-at-a-time lock first, as answering and the
         // nightly job do, so neither crosses it halfway.
-        if (changes.birthdayNudges !== undefined || changes.birthday !== undefined) {
+        if (changes.birthdayNudges !== undefined || changes.birthday !== undefined || changes.onBreak === null) {
           await client.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         }
         // Locked, so two changes at once each log the rhythm it really changed from.
@@ -384,7 +384,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           await followBirthday(client, userId, id, was, changed.birthday, today);
         }
         if (changed !== null && switchedOn) await endPassedBirthdayNudges(client, userId, changed, today);
-        if (changed !== null && (changes.birthday !== undefined || switchedOn)) {
+        // A break ending on the birthday too: the night skipped them, and won't prepare that day again.
+        if (changed !== null && (changes.birthday !== undefined || switchedOn || breakChange?.kind === "break_ended")) {
           await birthdayNudgeNow(client, userId, changed, today);
         }
         await client.query("commit");
