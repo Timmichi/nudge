@@ -85,6 +85,8 @@ struct AllClearView: View {
                 try await Task.sleep(for: A.hold)
             } catch {
                 try? haptic?.stop(atTime: CHHapticTimeImmediate)
+                start = nil
+                blinked = false
                 return
             }
             blinked = false
