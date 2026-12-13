@@ -34,9 +34,8 @@ public struct TodayHeader: View {
             }
             Spacer(minLength: NudgeSpace.s)
             HStack(spacing: NudgeSpace.s) {
-                Chip(
-                    systemImage: "flame.fill", tint: NudgeColor.coral, text: "\(streak)", label: "\(streak) day streak")
-                Chip(systemImage: "star.fill", tint: NudgeColor.gold, text: "\(stars)", label: "\(stars) stars")
+                Chip(text: "\(streak)", label: "\(streak) day streak") { StreakFlame(days: streak) }
+                Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar() }
                     .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
                 Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
             }

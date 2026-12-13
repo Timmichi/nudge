@@ -1,0 +1,139 @@
+import SwiftUI
+
+// The header chips' living art, ported from the motion prototype (`LivingFlame` and `GlowStar` in Pieces.swift) at
+// rest: the flame sways and its glow breathes, the star glows and a small sparkle glints on it now and then. The art is
+// the drawn flame and star decided 2026-11-27 (docs/history.md). The streak's moments (wisps, the swell, the evening
+// pulse, the at-risk flame) come with the streak feature. With Reduce Motion on, both stand still.
+
+/// The streak flame: one drawn shape whose colour marks the streak (spec F7): a smaller starter flame for days 0 to 6,
+/// orange from 7, gold from 30, blue from 100, violet from 365, with a hot core that flickers inside it.
+public struct StreakFlame: View {
+    let days: Int
+    var size: CGFloat = 20
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(days: Int, size: CGFloat = 20) {
+        self.days = days
+        self.size = size
+    }
+
+    public var body: some View {
+        let tier = Tier(days: days)
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            // Wrapped so the noise stays precise.
+            let time =
+                reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            let sway = noise(time, 3.1, 7.7, 13.3)
+            let stretch = noise(time, 5.3, 11.9, 17.1)
+            let core = noise(time + 4, 6.7, 9.3, 15.7)
+            flame(tier, core: core)
+                .frame(width: size, height: size)
+                .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
+                .rotationEffect(.degrees(5 * sway), anchor: .bottom)
+                .shadow(color: tier.glow.opacity(0.5 + 0.2 * stretch), radius: size * (0.22 + 0.08 * stretch))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    /// The flame art with its core sitting low inside it, scaled to the tier's height.
+    private func flame(_ tier: Tier, core: Double) -> some View {
+        let k = tier.height
+        return ZStack {
+            Image(tier.image, bundle: .module).resizable()
+            Image("flame-core", bundle: .module).resizable()
+                // The core art is cream: inside a blue or violet flame it is whitened so it reads white-hot.
+                .saturation(tier.whiteCore ? 0.1 : 1)
+                .brightness(tier.whiteCore ? 0.12 : 0)
+                .frame(width: size * 0.44 * k, height: size * 0.44 * k)
+                .scaleEffect(x: 1 - 0.1 * core, y: 1 + 0.18 * core, anchor: .bottom)
+                .rotationEffect(.degrees(7 * core), anchor: .bottom)
+                .offset(y: size * (0.48 - 0.333 * k))
+        }
+    }
+
+    enum Tier: Equatable {
+        case starter, orange, gold, blue, violet
+
+        init(days: Int) {
+            self = days >= 365 ? .violet : days >= 100 ? .blue : days >= 30 ? .gold : days >= 7 ? .orange : .starter
+        }
+
+        var image: String {
+            switch self {
+            case .starter: "flame-starter"
+            case .orange: "flame-orange"
+            case .gold: "flame-gold"
+            case .blue: "flame-blue"
+            case .violet: "flame-violet"
+            }
+        }
+
+        /// The glow round the flame, in the flame's own colour.
+        var glow: Color {
+            switch self {
+            case .starter, .orange: Color(hex: 0xFF801F)
+            case .gold: Color(hex: 0xFFBD33)
+            case .blue: Color(hex: 0x33BDFF)
+            case .violet: Color(hex: 0xCC5CFF)
+            }
+        }
+
+        /// How tall the flame stands in its frame: the starter is the small one.
+        var height: Double { self == .starter ? 0.74 : 1 }
+        var whiteCore: Bool { self == .blue || self == .violet }
+    }
+}
+
+/// The points star: the drawn rainbow star, always glowing, with one small sparkle glinting at its tip every few
+/// seconds.
+public struct GlowingStar: View {
+    var size: CGFloat = 20
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(size: CGFloat = 20) { self.size = size }
+
+    public var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            let time =
+                reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            let breathe = 0.5 + 0.5 * sin(time * 1.7)
+            // A glint for half a second every 3.4 s; held half lit when nothing moves.
+            let cycle = time.truncatingRemainder(dividingBy: 3.4)
+            let glint = reduceMotion ? 0.8 : (cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0)
+            ZStack {
+                Image("star", bundle: .module).resizable()
+                    .frame(width: size, height: size)
+                    .scaleEffect(1 + 0.03 * breathe)
+                    .shadow(
+                        color: Color(hex: 0xFF73BF).opacity(0.35 + 0.25 * breathe),
+                        radius: size * (0.18 + 0.1 * breathe)
+                    )
+                    .shadow(color: Color(hex: 0xFFC73D).opacity(0.35), radius: size * 0.1)
+                Image(systemName: "sparkle")
+                    .font(.system(size: size * 0.4, weight: .bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .white, radius: 3)
+                    .scaleEffect(0.3 + 0.9 * glint)
+                    .opacity(glint)
+                    .offset(x: size * 0.36, y: size * -0.36)
+            }
+            .frame(width: size, height: size)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Layered sines: a smooth, never-repeating wobble between about -1 and 1.
+private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double {
+    sin(t * a) * 0.5 + sin(t * b + 1.3) * 0.3 + sin(t * c + 2.1) * 0.2
+}
+
+#Preview("Flame by streak, and the star") {
+    HStack(spacing: NudgeSpace.l) {
+        ForEach([0, 7, 30, 100, 365], id: \.self) { days in StreakFlame(days: days, size: 32) }
+        GlowingStar(size: 32)
+    }
+    .padding()
+    .background(NudgeColor.sky)
+}
