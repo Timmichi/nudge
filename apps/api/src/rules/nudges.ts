@@ -4,7 +4,7 @@
 import { onBreakOn, stretchOf, type RhythmFriend } from "./rhythm.js";
 import { countsAsKinds, type CountsAs } from "./stars.js";
 import { titleFits } from "./title.js";
-import { addDays, dayNumber } from "./today.js";
+import { addDays, dayNumber, type NudgeType } from "./today.js";
 
 export interface Birthday {
   month: number;
@@ -21,8 +21,15 @@ export interface NightFriend extends RhythmFriend {
 
 // One of Nudge's own nudges about this friend already on the board for `day`.
 export interface OnBoard {
-  nudgeType: "rhythm" | "just_in_time" | "birthday";
+  nudgeType: NudgeType;
   dueOn: string | null;
+}
+
+// What's been made for this friend already: whether a rhythm nudge is open (the job re-dates that one instead), and
+// every birthday key ever made, answered or not, so neither birthday nudge comes twice in a year.
+export interface Made {
+  rhythmOpen: boolean;
+  birthdayKeys: ReadonlySet<string>;
 }
 
 // A nudge tonight should make. A rhythm nudge's words come from the AI or the hand-written list (fallbacks.ts);
@@ -49,8 +56,7 @@ function nextBirthday(birthday: Birthday, day: string): string {
 
 // The birthday nudges whose night this is. On the day: "Text happy birthday". The week before: "Plan something
 // special", made on the night 7 days before, or on a later night if it wasn't made then (a birthday or a friend added
-// late, a break, the setting full) while the birthday is still 2 or more days away (5c). `keys` holds every
-// birthday key already made, answered or not, so neither ever comes twice in a year.
+// late, a break, the setting full) while the birthday is still 2 or more days away (5c).
 function birthdayNudges(friend: NightFriend, day: string, keys: ReadonlySet<string>): Wanted[] {
   if (friend.birthday === null || !friend.birthdayNudges) return [];
   const birthday = nextBirthday(friend.birthday, day);
@@ -67,13 +73,12 @@ function birthdayNudges(friend: NightFriend, day: string, keys: ReadonlySet<stri
   return [];
 }
 
-// Their rhythm nudge, once the stretch's shows-from day has come, unless one is open already (`keys` holds the open
-// rhythm keys; the job re-dates that one instead). It starts on its shows-from day and is due on the due day.
-function rhythmNudge(friend: NightFriend, day: string, keys: ReadonlySet<string>): Wanted[] {
+// Their rhythm nudge, once the stretch's shows-from day has come, unless one is open already. It starts on tonight's day, which is its shows-from day unless it
+// waited (nudges a day, a friend added already due), so it's never dated on a board it wasn't on.
+function rhythmNudge(friend: NightFriend, day: string, rhythmOpen: boolean): Wanted[] {
   const stretch = stretchOf(friend, day);
-  const key = `rhythm:${friend.id}`;
-  if (stretch === null || stretch.showsFrom > day || keys.has(key)) return [];
-  return [{ nudgeType: "rhythm", key, day: stretch.showsFrom, dueOn: stretch.dueOn }];
+  if (stretch === null || stretch.showsFrom > day || rhythmOpen) return [];
+  return [{ nudgeType: "rhythm", key: `rhythm:${friend.id}`, day, dueOn: stretch.dueOn }];
 }
 
 const isDue = (dueOn: string | null, day: string): boolean => dueOn !== null && dueOn <= day;
@@ -85,22 +90,22 @@ const rankOf = (wanted: Wanted): number => (wanted.nudgeType === "rhythm" ? 2 : 
 // What tonight makes for one friend: nothing during a break. Nudges a day counts Nudge's own nudges about them on the
 // board, except a rhythm nudge that's due or overdue, which always gets through. A birthday's own nudge always comes
 // too, since it only means anything that day. The rest wait for a later night.
-export function nudgesFor(friend: NightFriend, day: string, keys: ReadonlySet<string>, onBoard: OnBoard[]): Wanted[] {
+export function nudgesFor(friend: NightFriend, day: string, made: Made, onBoard: OnBoard[]): Wanted[] {
   if (onBreakOn(friend, day)) return [];
-  const wanted = [...birthdayNudges(friend, day, keys), ...rhythmNudge(friend, day, keys)].sort(
+  const wanted = [...birthdayNudges(friend, day, made.birthdayKeys), ...rhythmNudge(friend, day, made.rhythmOpen)].sort(
     (a, b) => rankOf(a) - rankOf(b),
   );
   let room = friend.nudgesADay - onBoard.filter((n) => !(n.nudgeType === "rhythm" && isDue(n.dueOn, day))).length;
-  const made: Wanted[] = [];
+  const tonight: Wanted[] = [];
   for (const w of wanted) {
     const free = w.nudgeType === "rhythm" && isDue(w.dueOn, day);
     const always = w.nudgeType === "birthday" && w.onTheDay;
     if (free || always || room > 0) {
-      made.push(w);
+      tonight.push(w);
       if (!free) room -= 1;
     }
   }
-  return made;
+  return tonight;
 }
 
 export interface Written {
@@ -111,14 +116,15 @@ export interface Written {
 
 const DETAILS_MAX_CODE_POINTS = 2000;
 
-// A nudge the AI wrote, as it may reach a bubble, or null when it breaks a rule: a title of 1 to 40 characters on one
-// line, details within the bubble's limit, and one of the seven kinds.
+// A nudge the AI wrote, as it may reach a bubble, or null when it breaks a rule. The same limits the API puts on a
+// title and details (modules/promises/routes.ts: no NUL, which Postgres can't store; a title trimmed, in NFC, 1 to
+// 40 characters), plus a title on one line (no control characters or line separators) and one of the seven kinds.
 export function checkWritten(written: Written): (Written & { countsAs: CountsAs }) | null {
-  const text = written.text.trim();
+  const text = written.text.trim().normalize("NFC");
   const details = written.details.trim();
   const kind = countsAsKinds.find((k) => k === written.countsAs);
-  if (!titleFits(text) || /[\r\n]/.test(text) || kind === undefined) return null;
-  if (Array.from(details).length > DETAILS_MAX_CODE_POINTS) return null;
+  if (!titleFits(text) || /[\p{Cc}\u2028\u2029]/u.test(text) || kind === undefined) return null;
+  if (details.includes("\u0000") || Array.from(details).length > DETAILS_MAX_CODE_POINTS) return null;
   return { text, details, countsAs: kind };
 }
 

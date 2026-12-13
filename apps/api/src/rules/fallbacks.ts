@@ -23,7 +23,7 @@ export const fallbacks: Record<CountsAs, readonly string[]> = {
   meet_up: ["Grab a coffee together", "Go for a walk together", "Share a meal this week"],
 };
 
-// The list in turn, one kind after another, so two in a row are never the same kind.
+// The list in turn, one kind after another, so the kinds take turns.
 const inTurn: { text: string; countsAs: CountsAs }[] = (() => {
   const kinds = Object.keys(fallbacks) as CountsAs[];
   const longest = Math.max(...kinds.map((k) => fallbacks[k].length));
@@ -37,11 +37,14 @@ const inTurn: { text: string; countsAs: CountsAs }[] = (() => {
   return all;
 })();
 
-// The next hand-written nudge for a friend: the first in turn that isn't among the last 10 bubbles with them
-// (`recent`, newest first); if all are, the one used longest ago.
+// The next hand-written nudge for a friend, from their last 10 bubbles (`recent`, newest first): the one after the
+// last of the list among them, passing over any among them, so the whole list comes round in turn. The list is longer
+// than 10, so one is always free.
 export function fallbackFor(recent: string[]): { text: string; countsAs: CountsAs } {
   const last10 = recent.slice(0, 10);
-  const unused = inTurn.find((f) => !last10.includes(f.text));
-  if (unused !== undefined) return unused;
-  return inTurn.reduce((a, b) => (last10.indexOf(b.text) > last10.indexOf(a.text) ? b : a));
+  const lastUsed = last10.map((text) => inTurn.findIndex((f) => f.text === text)).find((i) => i >= 0) ?? -1;
+  const order = [...inTurn.slice(lastUsed + 1), ...inTurn.slice(0, lastUsed + 1)];
+  const next = order.find((f) => !last10.includes(f.text));
+  if (next === undefined) throw new Error("The hand-written list must be longer than 10.");
+  return next;
 }

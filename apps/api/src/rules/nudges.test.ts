@@ -23,7 +23,12 @@ const friend = (changes: Partial<NightFriend>): NightFriend => ({
 });
 const noah = friend({ rhythmDays: 7, lastCaughtUpOn: "2026-12-07" });
 const priya = friend({ id: "priya", birthday: { month: 12, day: 19, year: null } });
-const none = new Set<string>();
+// What's been made already, from nudge keys: an open rhythm nudge, and the birthday nudges ever made.
+const made = (...keys: string[]) => ({
+  rhythmOpen: keys.some((k) => k.startsWith("rhythm:")),
+  birthdayKeys: new Set(keys.filter((k) => k.startsWith("birthday:"))),
+});
+const none = made();
 const keysOf = (made: { key: string }[]) => made.map((m) => m.key);
 
 describe("a rhythm nudge", () => {
@@ -33,7 +38,7 @@ describe("a rhythm nudge", () => {
     expect(nudgesFor(noah, "2026-12-12", none, [])).toEqual([
       { nudgeType: "rhythm", key: "rhythm:noah", day: "2026-12-12", dueOn: "2026-12-14" },
     ]);
-    expect(nudgesFor(noah, "2026-12-13", new Set(["rhythm:noah"]), [])).toEqual([]);
+    expect(nudgesFor(noah, "2026-12-13", made("rhythm:noah"), [])).toEqual([]);
   });
 
   // Break: making nudges for a friend you're taking a break from.
@@ -57,7 +62,7 @@ describe("birthday nudges", () => {
         onTheDay: false,
       },
     ]);
-    expect(nudgesFor(priya, "2026-12-19", new Set(["birthday:priya:2026:before"]), [])).toEqual([
+    expect(nudgesFor(priya, "2026-12-19", made("birthday:priya:2026:before"), [])).toEqual([
       {
         nudgeType: "birthday",
         key: "birthday:priya:2026:day",
@@ -71,7 +76,7 @@ describe("birthday nudges", () => {
 
   // Break: making an answered one again (keys hold every birthday nudge ever made), or none with the switch off.
   it("never come twice in a year, and not at all with birthday nudges off", () => {
-    expect(nudgesFor(priya, "2026-12-13", new Set(["birthday:priya:2026:before"]), [])).toEqual([]);
+    expect(nudgesFor(priya, "2026-12-13", made("birthday:priya:2026:before"), [])).toEqual([]);
     expect(nudgesFor({ ...priya, birthdayNudges: false }, "2026-12-12", none, [])).toEqual([]);
   });
 
@@ -109,22 +114,23 @@ describe("nudges a day", () => {
       "rhythm:noah",
     ]);
     // The next night the birthday nudge is on the board, so the rhythm nudge still waits.
-    expect(nudgesFor(both, "2026-12-13", new Set(["birthday:noah:2026:before"]), [plan])).toEqual([]);
+    expect(nudgesFor(both, "2026-12-13", made("birthday:noah:2026:before"), [plan])).toEqual([]);
   });
 
   // Break: counting a due rhythm nudge against the setting, so "when Noah is due, that nudge always gets through"
   // fails.
   it("never holds back a rhythm nudge that's due, and doesn't count one on the board", () => {
-    expect(keysOf(nudgesFor(both, "2026-12-14", new Set(["birthday:noah:2026:before"]), [plan]))).toEqual([
-      "rhythm:noah",
+    // It waited since Dec 12, so it starts on tonight's board, never one it wasn't on.
+    expect(nudgesFor(both, "2026-12-14", made("birthday:noah:2026:before"), [plan])).toEqual([
+      { nudgeType: "rhythm", key: "rhythm:noah", day: "2026-12-14", dueOn: "2026-12-14" },
     ]);
     const due: OnBoard = { nudgeType: "rhythm", dueOn: "2026-12-14" };
-    expect(keysOf(nudgesFor(both, "2026-12-14", new Set(["rhythm:noah"]), [due]))).toEqual(["birthday:noah:2026:before"]);
+    expect(keysOf(nudgesFor(both, "2026-12-14", made("rhythm:noah"), [due]))).toEqual(["birthday:noah:2026:before"]);
   });
 
   // Break: a birthday's own nudge waiting behind last week's unanswered one, so it never comes (it means nothing later).
   it("always lets the birthday's own nudge through", () => {
-    expect(keysOf(nudgesFor(both, "2026-12-19", new Set(["birthday:noah:2026:before", "rhythm:noah"]), [plan]))).toEqual([
+    expect(keysOf(nudgesFor(both, "2026-12-19", made("birthday:noah:2026:before", "rhythm:noah"), [plan]))).toEqual([
       "birthday:noah:2026:day",
     ]);
   });
@@ -137,6 +143,9 @@ describe("the checks on a nudge Nudge wrote", () => {
     expect(checkWritten({ ...good, text: "Ask how the climbing competition went on Saturday" })).toBeNull();
     expect(checkWritten({ ...good, text: "   " })).toBeNull();
     expect(checkWritten({ ...good, countsAs: "hug" })).toBeNull();
+    // What the database can't store, or a title that would show on two lines.
+    expect(checkWritten({ ...good, details: "He was\u0000 nervous." })).toBeNull();
+    expect(checkWritten({ ...good, text: "Ask how\u2028the climb went" })).toBeNull();
     expect(firstPassing([{ ...good, countsAs: "hug" }, { ...good, text: " Send that playlist " }, good])).toEqual({
       text: "Send that playlist",
       details: "He was nervous.",
@@ -163,5 +172,17 @@ describe("the hand-written list", () => {
     expect(second.countsAs).not.toBe(first.countsAs);
     const old = [first.text, ...Array.from({ length: 10 }, (_, i) => `Something else ${String(i)}`)];
     expect(fallbackFor(old.reverse())).toEqual(first);
+  });
+
+  // Break: going back to the top of the list once its first one leaves the last 10, so most of it never comes.
+  it("comes round the whole list for one friend before repeating", () => {
+    const recent: string[] = [];
+    const seen = new Set<string>();
+    for (let night = 0; night < 15; night += 1) {
+      const next = fallbackFor(recent);
+      seen.add(next.text);
+      recent.unshift(next.text);
+    }
+    expect(seen.size).toBe(15);
   });
 });
