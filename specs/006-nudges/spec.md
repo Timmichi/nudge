@@ -235,7 +235,7 @@ apart from its new live line (5 below).
 
 Need designing first (one board in `nudge-explore-social.pen`, options for each):
 1. **The birthday nudge: DECIDED 2026-12-12.** The week before: the blue nudge with a blue cake stamp. On the day: a soap
-   bubble's rainbow film and a rainbow cake on a white stamp (the usual size), no label. Words above (each fact once).
+   bubble's rainbow film and a rainbow cake on a white stamp (the usual size; the cake a little bigger, 17 pt not 13), no label. Words above (each fact once).
 2. **`Sheet/nudges-about-friend`:** still shows "Pause nudges for Noah"; it needs Take a break instead, and the
    birthday nudges switch.
 3. **Three lines after a done:** "Met up with Noah ★ +80", the gold "Kept your word ★ +40", and "Rhythm with Noah
