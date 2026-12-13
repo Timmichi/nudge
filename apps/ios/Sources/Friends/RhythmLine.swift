@@ -53,7 +53,7 @@ enum RhythmLine {
     }
 
     /// "Sat Dec 19".
-    private static func day(_ day: String) -> String {
+    static func day(_ day: String) -> String {
         LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
             .replacingOccurrences(of: ",", with: "")
     }

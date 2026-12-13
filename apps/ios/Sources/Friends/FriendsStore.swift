@@ -26,6 +26,9 @@ struct FriendItem: Identifiable, Equatable {
     var rhythmDueOn: String? = nil
     /// A less often rhythm waiting for the next catch-up, or nil.
     var nextRhythm: Int? = nil
+    /// "Nudges about Noah a day": 1, 2 or 3.
+    var nudgesADay = 1
+    var birthdayNudges = true
     let birthday: Birthday?
     let pips: Int
     /// On a break today: the day they're back ("YYYY-MM-DD"), or nil for "Until I'm ready". nil when not on a break.
@@ -182,6 +185,8 @@ struct FriendGroup: Identifiable, Equatable {
         var rhythmDays: Int??
         /// `.some(nil)` removes the birthday.
         var birthday: FriendItem.Birthday??
+        var nudgesADay: Int?
+        var birthdayNudges: Bool?
     }
 
     func change(_ id: String, _ change: Change) async -> Bool {
@@ -196,7 +201,8 @@ struct FriendGroup: Identifiable, Equatable {
             rhythm: change.rhythmDays.map { .init(days: $0) },
             birthday: change.birthday.flatMap { $0 }.map { .init(month: $0.month, day: $0.day, year: $0.year) },
             removeBirthday: change.birthday.map { $0 == nil ? true : nil } ?? nil,
-            remove: removed.isEmpty ? nil : removed)
+            remove: removed.isEmpty ? nil : removed, nudgesADay: change.nudgesADay,
+            birthdayNudges: change.birthdayNudges)
         return await answered("PATCH /v1/friends/:id") {
             if case .ok = try await api.changeFriend(path: .init(id: id), body: .json(body)) { return true }
             return false
@@ -345,7 +351,8 @@ struct FriendGroup: Identifiable, Equatable {
         FriendItem(
             id: friend.id, name: friend.shortName, firstName: friend.firstName, middleName: friend.middleName,
             lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
-            rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm,
+            rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm, nudgesADay: friend.nudgesADay,
+            birthdayNudges: friend.birthdayNudges,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

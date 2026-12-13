@@ -26,6 +26,8 @@ struct FriendsView: View {
     @State private var problem: String?
     /// The last "We caught up", shown as the done pill with Undo until `NudgeMotion.undoWindow` ends.
     @State private var done: DonePill?
+    /// The friend whose page is open.
+    @State private var opened: String?
 
     struct DonePill: Equatable {
         let made: FriendsStore.CaughtUp
@@ -82,6 +84,7 @@ struct FriendsView: View {
         .nudgeSheet(isPresented: sheetShown, detents: sheetDetents) {
             if let sheet { sheetView(sheet) }
         }
+        .navigationDestination(item: $opened) { id in FriendPage(id: id, store: store, photos: photos) }
     }
 
     private var sheetShown: Binding<Bool> {
@@ -242,14 +245,14 @@ struct FriendsView: View {
         if breakShown { rows(order == .aToZ ? friends.sorted(by: Self.byName) : friends, urgent: false) }
     }
 
-    /// Tapping a row edits the friend; holding it opens its menu (spec F2, flow 3).
+    /// Tapping a row opens the friend's page; holding it opens its menu (spec F2, flow 3).
     private func rows(_ friends: [FriendItem], urgent: Bool) -> some View {
         ForEach(friends) { friend in
             FriendRow(
                 name: friend.name, fullName: friend.initialsName, photo: photos.photo(for: friend.contactId),
                 status: friend.status, urgent: urgent, pips: friend.pips
             ) {
-                sheet = .edit(friend)
+                opened = friend.id
             }
             .contextMenu {
                 Button("Make a promise", systemImage: "calendar.badge.plus") { onPromise(friend) }

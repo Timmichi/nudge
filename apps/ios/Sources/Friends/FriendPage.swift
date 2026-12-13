@@ -1,0 +1,166 @@
+import NudgeUI
+import SwiftUI
+
+/// A friend's page (spec "Screens" 2, board "Exploring · F5 nudges about a friend", DECIDED 2026-12-12): for now their
+/// face, name, pips and status line, then "Nudges about Noah": what a nudge is, then Rhythm, Nudges a day, Birthday
+/// nudges and Take a break, each with one plain sentence. The rest of the board's page (the avatar, stars together,
+/// the Now and About tabs) comes with the features that fill it.
+struct FriendPage: View {
+    let id: String
+    let store: FriendsStore
+    let photos: ContactPhotos
+    @Environment(\.dismiss) private var dismiss
+    @State private var sheet: FriendSheet?
+    /// A change that didn't go through, said under the section.
+    @State private var problem: String?
+    /// A choice tapped and still saving, shown at once.
+    @State private var nudgesADay: Int?
+    @State private var birthdayNudges: Bool?
+
+    var body: some View {
+        ScrollView {
+            if let friend = store.all.first(where: { $0.id == id }) {
+                VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                    header(friend)
+                    nudgesAbout(friend)
+                }
+                .padding(.horizontal, NudgeSpace.page).padding(.bottom, NudgeSpace.xxl)
+            }
+        }
+        .background(NudgeColor.sky.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        // Gone from the list (removed here or elsewhere): back to Friends.
+        .onChange(of: store.all.contains { $0.id == id }) { _, here in if !here { dismiss() } }
+        .nudgeSheet(
+            isPresented: Binding {
+                sheet != nil
+            } set: {
+                if !$0 { sheet = nil }
+            }, detents: [.large]
+        ) {
+            if let sheet { sheetView(sheet) }
+        }
+    }
+
+    private func header(_ friend: FriendItem) -> some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.l) {
+            HStack {
+                Chip(systemImage: "chevron.left", label: "Friends") { dismiss() }
+                Spacer()
+                Chip(systemImage: "ellipsis", label: "Edit \(friend.name)") { sheet = .edit(friend) }
+            }
+            HStack(spacing: NudgeSpace.m) {
+                FriendFace(name: friend.initialsName, photo: photos.photo(for: friend.contactId), size: 64)
+                VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                    Text(friend.name).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Pips(friend.pips)
+                    Text(friend.status).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+                }
+            }
+        }
+        .padding(.top, NudgeSpace.s)
+    }
+
+    private func nudgesAbout(_ friend: FriendItem) -> some View {
+        let name = friend.name
+        return VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            Text("Nudges about \(name)").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                .accessibilityAddTraits(.isHeader)
+            Text(
+                "Nudges are Nudge's ideas for keeping up with \(name), like \u{201C}Ask how the new job is going\u{201D}. "
+                    + "Each one shows up on Today as a bubble."
+            )
+            .font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)
+            SettingsGroup {
+                SettingsRow(NudgesAbout.rhythmTitle(friend), subtitle: NudgesAbout.rhythmLine(friend)) {
+                    sheet = .rhythm(friend)
+                }
+                SettingsChoiceRow(
+                    "Nudges a day",
+                    subtitle: "At most this many about \(name) on one day. When it's time to catch up with \(name), "
+                        + "that nudge always shows.",
+                    options: [(1, "1"), (2, "2"), (3, "3")],
+                    selection: setting($nudgesADay, friend.nudgesADay) { .init(nudgesADay: $0) })
+                if let line = NudgesAbout.birthdayLine(friend) {
+                    SettingsChoiceRow(
+                        "Birthday nudges", subtitle: line, options: [(true, "On"), (false, "Off")],
+                        selection: setting($birthdayNudges, friend.birthdayNudges) { .init(birthdayNudges: $0) })
+                } else {
+                    SettingsRow(
+                        "Add \(name)'s birthday",
+                        subtitle:
+                            "Nudge suggests planning something a week before, and saying happy birthday on the day."
+                    ) { sheet = .edit(friend) }
+                }
+                if friend.onBreak == nil {
+                    SettingsRow(
+                        "Take a break from \(name)",
+                        subtitle: "No nudges about \(name) for a while, and no catching up due. Nothing is lost."
+                    ) { sheet = .takeBreak(friend) }
+                } else {
+                    SettingsRow("End the break with \(name)", subtitle: friend.status, style: .signOut) {
+                        Task { problem = await store.endBreak(id) ? nil : "Couldn't end the break. Try again." }
+                    }
+                }
+            }
+            if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
+        }
+    }
+
+    /// A choice saved as soon as it's tapped: shown at once, and back as it was if the server said no.
+    private func setting<Value: Equatable>(
+        _ pending: Binding<Value?>, _ saved: Value, change: @escaping (Value) -> FriendsStore.Change
+    ) -> Binding<Value> {
+        Binding {
+            pending.wrappedValue ?? saved
+        } set: { value in
+            guard value != (pending.wrappedValue ?? saved) else { return }
+            pending.wrappedValue = value
+            Task {
+                problem = await store.change(id, change(value)) ? nil : "Couldn't save that. Try again."
+                pending.wrappedValue = nil
+            }
+        }
+    }
+
+    @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {
+        let close = { sheet = nil }
+        switch shown {
+        case .rhythm(let friend): RhythmSheet(friend: friend, store: store, close: close)
+        case .edit(let friend): EditFriendSheet(friend: friend, store: store, photos: photos, close: close)
+        case .takeBreak(let friend): BreakSheet(friend: friend, store: store, taken: {}, close: close)
+        case .caughtUp, .remove: EmptyView()
+        }
+    }
+}
+
+/// The words in "Nudges about Noah" that depend on the friend. The server works out every date.
+enum NudgesAbout {
+    /// "Rhythm · Every 2 weeks", or "Rhythm · None".
+    static func rhythmTitle(_ friend: FriendItem) -> String {
+        "Rhythm · \(friend.rhythmDays.map(Rhythm.words) ?? "None")"
+    }
+
+    /// "The longest you want to go without catching up with Noah. Noah is due Mon Dec 21." A rhythm waiting for the
+    /// next catch-up adds "Monthly after your next catch-up." Never "he" or "she": the app doesn't know.
+    static func rhythmLine(_ friend: FriendItem) -> String {
+        let name = friend.name
+        guard friend.rhythmDays != nil else { return "No rhythm nudges for \(name)." }
+        var line = "The longest you want to go without catching up with \(name)."
+        if let due = friend.rhythmDueOn { line += " \(name) is due \(RhythmLine.day(due))." }
+        if let next = friend.nextRhythm { line += " \(RhythmLine.often(next)) after your next catch-up." }
+        return line
+    }
+
+    /// "Noah's birthday is Mar 4. Nudge suggests planning something a week before, and saying happy birthday on the
+    /// day." nil without a birthday.
+    static func birthdayLine(_ friend: FriendItem) -> String? {
+        guard let birthday = friend.birthday else { return nil }
+        // A leap year, so Feb 29 has a day to name; only the month and day are shown.
+        let day = String(format: "2000-%02d-%02d", birthday.month, birthday.day)
+        let words = LocalDay.words(day, .dateTime.month(.abbreviated).day())
+        return "\(friend.name)'s birthday is \(words). Nudge suggests planning something a week before, and saying "
+            + "happy birthday on the day."
+    }
+}
