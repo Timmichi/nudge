@@ -323,3 +323,5 @@ None.
 - The Batch API's half price, once there are enough people that cost matters more than timing.
 - The daily AI cap counts by today's time zone and today's account row, so a time-zone change mid-day, or an account
   deleted and made again on the same day, can give a few more calls that day (the month's count is unchanged).
+- An account with a time zone Node doesn't know is reported to Sentry by every hourly run until it's fixed; the API
+  refuses such zones, so none exists today.
