@@ -7399,6 +7399,99 @@ internal enum Operations {
                         internal var starTotal: Swift.Int
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/changeId`.
                         internal var changeId: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewedPayload`.
+                        internal struct rhythmRenewedPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewedPayload/friendId`.
+                            internal var friendId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewedPayload/shortName`.
+                            internal var shortName: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewedPayload/nextDueOn`.
+                            internal var nextDueOn: Swift.String?
+                            /// Creates a new `rhythmRenewedPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - friendId:
+                            ///   - shortName:
+                            ///   - nextDueOn:
+                            internal init(
+                                friendId: Swift.String,
+                                shortName: Swift.String,
+                                nextDueOn: Swift.String? = nil
+                            ) {
+                                self.friendId = friendId
+                                self.shortName = shortName
+                                self.nextDueOn = nextDueOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case friendId
+                                case shortName
+                                case nextDueOn
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.friendId = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .friendId
+                                )
+                                self.shortName = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .shortName
+                                )
+                                self.nextDueOn = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .nextDueOn
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "friendId",
+                                    "shortName",
+                                    "nextDueOn"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewed`.
+                        internal typealias rhythmRenewedPayload = [Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewed`.
+                        internal var rhythmRenewed: Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayload
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant`.
+                        internal struct stillWantPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/bubbleId`.
+                            internal var bubbleId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/text`.
+                            internal var text: Swift.String
+                            /// Creates a new `stillWantPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - bubbleId:
+                            ///   - text:
+                            internal init(
+                                bubbleId: Swift.String,
+                                text: Swift.String
+                            ) {
+                                self.bubbleId = bubbleId
+                                self.text = text
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case bubbleId
+                                case text
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.bubbleId = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .bubbleId
+                                )
+                                self.text = try container.decode(
+                                    Swift.String.self,
+                                    forKey: .text
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "bubbleId",
+                                    "text"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant`.
+                        internal var stillWant: Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -7406,22 +7499,30 @@ internal enum Operations {
                         ///   - stars:
                         ///   - starTotal:
                         ///   - changeId:
+                        ///   - rhythmRenewed:
+                        ///   - stillWant:
                         internal init(
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload,
                             starTotal: Swift.Int,
-                            changeId: Swift.String
+                            changeId: Swift.String,
+                            rhythmRenewed: Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayload,
+                            stillWant: Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.stars = stars
                             self.starTotal = starTotal
                             self.changeId = changeId
+                            self.rhythmRenewed = rhythmRenewed
+                            self.stillWant = stillWant
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
                             case stars
                             case starTotal
                             case changeId
+                            case rhythmRenewed
+                            case stillWant
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -7441,11 +7542,21 @@ internal enum Operations {
                                 Swift.String.self,
                                 forKey: .changeId
                             )
+                            self.rhythmRenewed = try container.decode(
+                                Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayload.self,
+                                forKey: .rhythmRenewed
+                            )
+                            self.stillWant = try container.decodeIfPresent(
+                                Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload.self,
+                                forKey: .stillWant
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
                                 "bubble",
                                 "stars",
                                 "starTotal",
-                                "changeId"
+                                "changeId",
+                                "rhythmRenewed",
+                                "stillWant"
                             ])
                         }
                     }

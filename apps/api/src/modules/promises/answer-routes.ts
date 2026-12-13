@@ -10,13 +10,22 @@ import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title }
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
+// What a catch-up renewed (specs/006-nudges).
+const Renewal = {
+  // Friends whose rhythm nudge it made unnecessary: it floats off, and once the done pill's Undo is gone a dark pill
+  // says "Rhythm with Noah renewed · next due Dec 16". nextDueOn is null with no rhythm running (during a break).
+  rhythmRenewed: z.array(z.object({ friendId: z.string(), shortName: z.string(), nextDueOn: z.string().nullable() })),
+  // The first of those rhythm nudges in your own words, for "Still want to do this?"; Nudge's own just go.
+  stillWant: z.object({ bubbleId: z.string(), text: z.string() }).nullable(),
+};
 // What keeping it earned (the kind's stars and the Kept your word bonus, for every friend on it), your total now,
-// and the change, for Undo.
+// the change, for Undo, and what it renewed.
 const KeptShape = z.object({
   bubble: BubbleShape,
   stars: z.object({ kind: z.int(), keptYourWord: z.int() }),
   starTotal: z.int(),
   changeId: z.string(),
+  ...Renewal,
 });
 const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
 // The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
@@ -85,8 +94,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "done") return reply.code(409).send({ error: result.status });
-        const { stars, starTotal, changeId } = result;
-        return { bubble: present(result.bubble, now), stars, starTotal, changeId };
+        const { stars, starTotal, changeId, rhythmRenewed, stillWant } = result;
+        return { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant };
       },
     );
 

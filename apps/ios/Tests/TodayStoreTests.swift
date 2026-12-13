@@ -33,7 +33,8 @@ import Testing
         #"{"bubble":{"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up","#
             + #""stars":80,"day":"2026-12-08","time":null,"state":"done","label":"Promise","line":null,"place":null,"#
             + #""firstDay":"2026-12-08","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"friends":[]},"#
-            + #""stars":{"kind":80,"keptYourWord":40},"starTotal":120,"changeId":"change-1"}"#)
+            + #""stars":{"kind":80,"keptYourWord":40},"starTotal":120,"changeId":"change-1","#
+            + #""rhythmRenewed":[],"stillWant":null}"#)
 
     /// A store showing Today with Basketball on it, then answering with `answers`.
     private func store(then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {

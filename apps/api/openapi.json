@@ -2879,13 +2879,56 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "rhythmRenewed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "friendId": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "nextDueOn": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "friendId",
+                          "shortName",
+                          "nextDueOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stillWant": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "bubbleId": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bubbleId",
+                        "text"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "bubble",
                     "stars",
                     "starTotal",
-                    "changeId"
+                    "changeId",
+                    "rhythmRenewed",
+                    "stillWant"
                   ],
                   "additionalProperties": false
                 }
