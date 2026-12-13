@@ -104,7 +104,7 @@ public struct GlowingStar: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(time * 1.7)
-            // A glint for half a second every 3.4 s; held half lit when nothing moves.
+            // A glint for half a second every 3.4 s; held mostly lit (0.8, as in the prototype) when nothing moves.
             let cycle = time.truncatingRemainder(dividingBy: 3.4)
             let glint = reduceMotion ? 0.8 : (cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0)
             ZStack {
