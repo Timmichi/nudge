@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { daySql } from "../../rules/day.js";
 import { bubbleState, type MemberState, type PromiseFacts } from "../../rules/promises.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { BoardBubble } from "../../rules/today.js";
@@ -72,7 +73,7 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
             b.moved_at as "movedAt", ${promise("b.promised_counts_as", "b.counts_as")} as "promisedCountsAs",
             b.makes_up_for_bubble_id as "makesUpForBubbleId", b.deleted_at as "deletedAt",
             p.state as "rowState", p.done_on::text as "rowDoneOn",
-            ${promise("p.promised_on", "(b.created_at at time zone u.time_zone)::date")}::text as "promisedOn",
+            ${promise("p.promised_on", daySql("b.created_at", "u.time_zone"))}::text as "promisedOn",
             f.id as "friendId", f.first_name as "firstName", f.last_name as "lastName",
             ${firstNameShared("f")} as "firstNameShared", f.contact_id as "contactId",
             f.break_started_on::text as "breakStartedOn", f.break_until::text as "breakUntil"

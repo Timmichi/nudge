@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import type { PromiseChanges } from "./change.js";
@@ -74,7 +74,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const now = todayIn(account.timeZone, moment);
+        const now = todayFor(account, moment);
         const result = await bubbles.change(request.userId, now.date, moment, request.params.id, changes);
         if (result.status === "changed") {
           const answer = { bubble: present(result.bubble, now) };
@@ -108,7 +108,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         const result = await bubbles.promise(request.userId, now.date, request.params.id, request.body);
         if (result.status === "promised") return present(result.bubble, now);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });

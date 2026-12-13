@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { countsAsKinds } from "../../rules/stars.js";
@@ -78,7 +78,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const now = todayIn(account.timeZone, moment);
+        const now = todayFor(account, moment);
         const { actionId, friendIds } = request.body;
         if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
         const result = await bubbles.done(request.userId, now.date, moment, request.params.id, actionId, friendIds);
@@ -98,8 +98,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           summary: "Call it off: free before its day, broken on it",
           description:
             "Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken " +
-            "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM " +
-            "that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). " +
+            "promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM " +
+            "that arrives after 3 AM, when its day starts, asks first). A promise to yourself gets the same question (decision 12). " +
             "friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes " +
             "nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a " +
             "promise; 409 in_check_in for a promise from an earlier day (F7).",
@@ -113,7 +113,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const now = todayIn(account.timeZone, moment);
+        const now = todayFor(account, moment);
         const { actionId, friendIds, countsAsBroken } = request.body;
         if (friendIds !== undefined && hasDuplicates(friendIds)) return reply.code(400).send({ error: "bad_request" });
         const result = await bubbles.callOff(
@@ -146,7 +146,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         const result = await bubbles.friendCancelled(request.userId, now.date, request.params.id, request.body.friendId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
@@ -175,7 +175,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const now = todayIn(account.timeZone, moment);
+        const now = todayFor(account, moment);
         const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null };
         const result = await bubbles.newDay(request.userId, now.date, moment, request.params.id, made);
         if (result.status === "new" || result.status === "again") {
@@ -208,7 +208,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const now = todayIn(account.timeZone, moment);
+        const now = todayFor(account, moment);
         const { id, countsAs, text = "Caught up", details = "", day = now.date } = request.body;
         const made = { id, countsAs, text, details, day };
         const result = await bubbles.caughtUp(request.userId, request.params.id, now.date, moment, made);
@@ -244,7 +244,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const result = await bubbles.undo(request.userId, moment, request.params.id, request.body.changeId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "too_late") return reply.code(409).send({ error: "too_late" });
-        return present(result.bubble, todayIn(account.timeZone, moment));
+        return present(result.bubble, todayFor(account, moment));
       },
     );
   };

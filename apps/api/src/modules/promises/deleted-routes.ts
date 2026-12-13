@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { FriendStore } from "../friends/friends.js";
 import { FriendShape, present as presentFriend } from "../friends/routes.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
@@ -47,7 +47,7 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
-        const result = await bubbles.remove(request.userId, todayIn(account.timeZone, moment).date, moment, request.params.id);
+        const result = await bubbles.remove(request.userId, todayFor(account, moment).date, moment, request.params.id);
         if (result.status === "deleted") return reply.code(204).send(null);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         return reply.code(409).send({ error: result.status });
@@ -71,7 +71,7 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         const bubble = await bubbles.restore(request.userId, account.timeZone, now.date, request.params.id);
         if (bubble === null) return reply.code(404).send({ error: "not_found" });
         return present(bubble, now);
@@ -93,7 +93,7 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         const [deleted, deletedFriends] = await Promise.all([
           bubbles.recentlyDeleted(request.userId, account.timeZone, now.date),
           friends.recentlyDeleted(request.userId, account.timeZone, now.date),

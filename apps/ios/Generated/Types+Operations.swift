@@ -7841,7 +7841,7 @@ internal enum Operations {
     }
     /// Call it off: free before its day, broken on it
     ///
-    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 11:59 PM that arrives after midnight asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it: before its day cancelled, at no cost; on its day missed, a broken promise, and only with countsAsBroken true, else 409 would_break (so a free call-off sent at 2:59 AM that arrives after 3 AM, when its day starts, asks first). A promise to yourself gets the same question (decision 12). friendIds calls off only those parts. changeId is for Undo; a resend with the same actionId changes nothing. 409 not_open when there's nothing open (kept, every friend on it cancelled) or it isn't a promise; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/call-off`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/call-off/post(callOffPromise)`.

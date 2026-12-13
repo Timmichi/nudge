@@ -137,9 +137,9 @@ describe("restoring a friend", () => {
   it("works through day 30 and not from day 31, by your own date", async () => {
     await remove(a, sam);
     await remove(a, leo);
-    accounts.clock.now = at("2027-01-09T22:30:00Z"); // Jan 9, 11:30 pm in Paris
+    accounts.clock.now = at("2027-01-10T01:30:00Z"); // Jan 10, 2:30 am in Paris: still Jan 9 (the day ends at 3 AM)
     expect((await restore(a, sam)).statusCode).toBe(200);
-    accounts.clock.now = at("2027-01-09T23:30:00Z"); // Jan 10, 00:30 in Paris
+    accounts.clock.now = at("2027-01-10T02:30:00Z"); // Jan 10, 3:30 am in Paris
     expect((await restore(a, leo)).statusCode).toBe(404);
   });
 
@@ -230,7 +230,7 @@ describe("adding them again", () => {
     expect((await add(a, { firstName: "Sam", lastName: "Kim", contactId: "another contact" })).statusCode).toBe(201);
     expect((await add(a, { firstName: "Sam", lastName: "Lee" })).statusCode).toBe(201);
     expect((await add(await signedUp("Europe/Paris"), { firstName: "Sam" })).statusCode).toBe(201);
-    accounts.clock.now = at("2027-01-09T23:30:00Z"); // Jan 10 in Paris: Sam's wipe day
+    accounts.clock.now = at("2027-01-10T02:30:00Z"); // Jan 10, 3:30 am in Paris: Sam's wipe day
     expect((await add(a, { firstName: "Sam" })).statusCode).toBe(201);
   });
 });

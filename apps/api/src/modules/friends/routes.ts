@@ -11,7 +11,8 @@ import {
   type NewFriend,
   type StoredFriend,
 } from "./friends.js";
-import { groups, standingOf, todayIn, type Today } from "./standing.js";
+import { todayFor, type Today } from "../../rules/day.js";
+import { groups, standingOf } from "./standing.js";
 
 const BirthdayShape = z.object({
   month: z.int().min(1).max(12),
@@ -146,7 +147,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const today = todayIn(account.timeZone, now());
+        const today = todayFor(account, now());
         const standings = (await friends.list(request.userId, account.timeZone)).map((friend) => ({
           friend,
           standing: standingOf(friend, today),
@@ -190,7 +191,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const added: NewFriend = { firstName, middleName, lastName, contactId, rhythmDays, birthday };
-        const today = todayIn(account.timeZone, now());
+        const today = todayFor(account, now());
         if (request.body.startFresh !== true) {
           const deleted = await friends.recentlyDeleted(request.userId, account.timeZone, today.date);
           // The same contact first, then the same name; each newest first, so the one deleted last is offered.
@@ -221,7 +222,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const friend = await friends.find(request.userId, account.timeZone, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return present(friend, todayIn(account.timeZone, now()));
+        return present(friend, todayFor(account, now()));
       },
     );
 
@@ -263,10 +264,10 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         }
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const today = todayIn(account.timeZone, now());
+        const today = todayFor(account, now());
         const friend = await friends.change(request.userId, account.timeZone, today.date, request.params.id, changes);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
-        return present(friend, todayIn(account.timeZone, now()));
+        return present(friend, todayFor(account, now()));
       },
     );
 
@@ -279,7 +280,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
     ): Promise<{ status: 200; friend: z.infer<typeof FriendShape> } | { status: 400 | 404 }> => {
       const account = await users.find(userId);
       if (account === null) return { status: 404 };
-      const today = todayIn(account.timeZone, now());
+      const today = todayFor(account, now());
       if (onBreak !== null && onBreak.until !== null && onBreak.until <= today.date) return { status: 400 };
       const friend = await friends.change(userId, account.timeZone, today.date, id, { onBreak });
       return friend === null ? { status: 404 } : { status: 200, friend: present(friend, today) };
@@ -371,7 +372,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const today = todayIn(account.timeZone, now());
+        const today = todayFor(account, now());
         const friend = await friends.restore(request.userId, account.timeZone, today.date, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return present(friend, today);

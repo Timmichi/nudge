@@ -1,13 +1,14 @@
 import type pg from "pg";
+import { daySql } from "../../rules/day.js";
 import { KEPT_DAYS } from "../../rules/recently-deleted.js";
 import { wipeFriend } from "../friends/friends.js";
 import { lockWithFriends } from "./change.js";
 import { inTransaction } from "../../db.js";
 
-// SQL: `deletedAt` (a promise's or a friend's deleted_at), owned by user `u`, is 31 or more of u's local days before
+// SQL: `deletedAt` (a promise's or a friend's deleted_at), owned by user `u`, is 31 or more of u's Nudge days before
 // the moment $1.
 const due = (deletedAt: string): string => `${deletedAt} is not null
-  and (${deletedAt} at time zone u.time_zone)::date + ${String(KEPT_DAYS + 1)} <= ($1::timestamptz at time zone u.time_zone)::date`;
+  and ${daySql(deletedAt, "u.time_zone")} + ${String(KEPT_DAYS + 1)} <= ${daySql("$1::timestamptz", "u.time_zone")}`;
 // SQL: the owners whose time zone Postgres knows.
 const known = "known as materialized (select id, time_zone from users where time_zone in (select name from pg_timezone_names))";
 const unknownZone = "u.time_zone not in (select name from pg_timezone_names)";

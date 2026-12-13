@@ -1,5 +1,6 @@
 // The words on a bubble (spec F3; F5 for the rhythm nudge's label and line; specs/004-today question D), made on the
 // server in your time zone, like the Friends list's status line. Pure: no database and no clock.
+import { isTonight } from "./day.js";
 import { dayNumber, type BoardBubble } from "./today.js";
 
 // Your date and hour where you are now.
@@ -54,7 +55,7 @@ export function wordsOf(bubble: BoardBubble, now: Now): Words {
       return { label: `Rhythm · ${String(late)} ${late === 1 ? "day" : "days"} overdue`, line: "This, or any catch-up" };
     }
     if (bubble.day === now.date) {
-      const label = now.hour >= 18 ? "Rhythm · due tonight" : "Rhythm · due today";
+      const label = isTonight(now) ? "Rhythm · due tonight" : "Rhythm · due today";
       return { label, line: "This, or any catch-up today" };
     }
     const when = dayWord(bubble.day, now.date);

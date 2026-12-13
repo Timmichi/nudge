@@ -5,7 +5,7 @@ import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
 import type { Now } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { onBreakOn } from "../friends/friends.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
 import { BubbleShape, present } from "../promises/shape.js";
@@ -97,7 +97,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         const last = addDays(now.date, DAYS - 1);
         const [mine, hasFriends] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),

@@ -17,8 +17,8 @@ export type FriendCancelled =
 
 export interface CallOffStore {
   // Calls off your open answers on it (or only `friendIds`'s): before its day `cancelled`, at no cost; from its day on
-  // `missed` (broken), only when the app said so (countsAsBroken), so a free call-off sent at 11:59 PM that arrives
-  // after midnight asks first.
+  // `missed` (broken), only when the app said so (countsAsBroken), so a free call-off sent at 2:59 AM that arrives
+  // after 3 AM, when its day starts, asks first.
   // A resend with the same `actionId` changes nothing. `now` is the moment, for Undo's window.
   callOff(
     userId: string,
@@ -84,7 +84,7 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         if (bubble === null) return { status: "not_found" };
         if (bubble.kind !== "promise") return { status: "not_open" };
         const row = bubble.rows.find((r) => r.friend?.id === friendId.toLowerCase());
-        // Already so (a resend, even one arriving after midnight): the same answer.
+        // Already so (a resend, even one arriving after its day ends at 3 AM): the same answer.
         if (row?.state === "friend_cancelled") return { status: "cancelled", bubble };
         if (bubble.day !== today) return { status: "not_its_day" };
         if (row === undefined || row.state !== "open") return { status: "no_friend" };

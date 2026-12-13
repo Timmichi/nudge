@@ -1,6 +1,7 @@
 // What's on a day's board and in which order (spec F3 "Order on Today", Q22 d; specs/004-today). Pure: plain values
 // in, plain values out, no database and no clock. Days are local dates (YYYY-MM-DD) in your time zone; times are clock
 // times (HH:MM).
+import { dayOrderTime } from "./day.js";
 
 // caught_up: "We caught up", made already done (F4), so it's only ever on a board as done.
 export type Kind = "nudge" | "promise" | "caught_up";
@@ -36,8 +37,9 @@ export function rankOf(bubble: BoardBubble, date: string): number {
   return 4;
 }
 
-// Within a rank: a bubble with a time before one without (specs/004-today, question C), the earliest time, then the
-// one waiting longest, then the id, so the same bubbles always come out in the same order.
+// Within a rank: a bubble with a time before one without (specs/004-today, question C), the earliest time in the
+// day's order (12:30 AM comes after 11 PM: the day ends at 3 AM), then the one waiting longest, then the id, so the
+// same bubbles always come out in the same order.
 export function boardOrder<T extends BoardBubble>(bubbles: T[], date: string): T[] {
   return [...bubbles].sort((a, b) => {
     const rank = rankOf(a, date) - rankOf(b, date);
@@ -45,7 +47,7 @@ export function boardOrder<T extends BoardBubble>(bubbles: T[], date: string): T
     if (a.time !== b.time) {
       if (a.time === null) return 1;
       if (b.time === null) return -1;
-      return a.time < b.time ? -1 : 1;
+      return dayOrderTime(a.time) < dayOrderTime(b.time) ? -1 : 1;
     }
     const waited = a.createdAt.getTime() - b.createdAt.getTime();
     if (waited !== 0) return waited;

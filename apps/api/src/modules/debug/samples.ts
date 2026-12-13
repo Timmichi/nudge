@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 
@@ -31,7 +31,7 @@ export function sampleRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const added = await bubbles.replaceSamples(request.userId, todayIn(account.timeZone, clock()).date);
+        const added = await bubbles.replaceSamples(request.userId, todayFor(account, clock()).date);
         if (added === null) return reply.code(409).send({ error: "add_a_friend_first" });
         return reply.code(201).send({ added });
       },

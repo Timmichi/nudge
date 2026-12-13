@@ -228,6 +228,18 @@ describe("the order on a day's board", () => {
     // The same board loaded again, the rows in any order, comes out the same.
     for (const seed of [1, 2, 3]) expect(board(shuffled(all, seed), day)).toEqual(order);
   });
+
+  // specs/006-nudges: the day ends at 3 AM, so a promise at 12:30 AM is the last of its day, after 11 PM, and one
+  // at 3 AM is the first. Break: comparing times as they're written, which puts 12:30 AM before breakfast.
+  it("puts 12 AM to 2:59 AM at the end of the day", () => {
+    const all = [
+      { promise: "late-drive", time: "00:30", at: 1 },
+      { promise: "night-call", time: "23:00", at: 2 },
+      { promise: "early-run", time: "03:00", at: 3 },
+      { promise: "last-train", time: "02:59", at: 4 },
+    ].map(bubble);
+    expect(board(all, today)).toEqual(["early-run", "night-call", "late-drive", "last-train"]);
+  });
 });
 
 // specs/003-friends, "Taking a break": no nudges for that friend; promises you made stay. Break: the break ignored.

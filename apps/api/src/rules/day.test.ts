@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { dayAt, isTonight, todayFor } from "./day.js";
+
+// specs/006-nudges "The rules": Nudge's day ends at 3 AM, read on the local clock. The expected days come from the
+// spec's own example (12:40 AM Tuesday is still Monday) and the dates of each daylight-saving change.
+describe("your Nudge day", () => {
+  const newYork = { timeZone: "America/New_York" };
+
+  // Break: the day ending at midnight.
+  it("is still Monday at 12:40 AM Tuesday, and Tuesday from 3 AM", () => {
+    // Tuesday 15 December 2026, New York is UTC-5.
+    expect(todayFor(newYork, new Date("2026-12-15T05:40:00Z"))).toEqual({ date: "2026-12-14", hour: 0 });
+    expect(todayFor(newYork, new Date("2026-12-15T07:59:59Z"))).toEqual({ date: "2026-12-14", hour: 2 });
+    expect(todayFor(newYork, new Date("2026-12-15T08:00:00Z"))).toEqual({ date: "2026-12-15", hour: 3 });
+  });
+
+  // Break: taking 3 hours off the moment instead of reading the local clock. On 8 March 2026 New York's clocks jump
+  // from 2 AM to 3 AM: 3 AM comes one real hour after 1 AM, and taking 3 hours off it lands on Saturday evening.
+  it("starts on time the night the clocks go forward", () => {
+    expect(todayFor(newYork, new Date("2026-03-08T06:59:00Z"))).toEqual({ date: "2026-03-07", hour: 1 });
+    expect(todayFor(newYork, new Date("2026-03-08T07:00:00Z"))).toEqual({ date: "2026-03-08", hour: 3 });
+  });
+
+  // Break: the same. On 1 November 2026 1 AM happens twice; 2 AM (the second time round) is still Saturday's night,
+  // where taking 3 hours off the moment lands on Sunday.
+  it("starts on time the night the clocks go back", () => {
+    expect(todayFor(newYork, new Date("2026-11-01T05:30:00Z"))).toEqual({ date: "2026-10-31", hour: 1 });
+    expect(todayFor(newYork, new Date("2026-11-01T06:30:00Z"))).toEqual({ date: "2026-10-31", hour: 1 });
+    expect(todayFor(newYork, new Date("2026-11-01T07:00:00Z"))).toEqual({ date: "2026-10-31", hour: 2 });
+    expect(todayFor(newYork, new Date("2026-11-01T08:00:00Z"))).toEqual({ date: "2026-11-01", hour: 3 });
+  });
+
+  // Break: working "today" out in UTC or the server's zone. India is UTC+5:30, so its 3 AM is 9:30 PM UTC the day
+  // before; Tokyo and Los Angeles are on different dates at the same moment.
+  it("follows your own time zone", () => {
+    expect(dayAt("Asia/Kolkata", new Date("2026-12-14T21:29:00Z"))).toEqual({ date: "2026-12-14", hour: 2 });
+    expect(dayAt("Asia/Kolkata", new Date("2026-12-14T21:30:00Z"))).toEqual({ date: "2026-12-15", hour: 3 });
+    const now = new Date("2026-12-06T23:30:00Z");
+    expect(dayAt("Asia/Tokyo", now)).toEqual({ date: "2026-12-07", hour: 8 });
+    expect(dayAt("America/Los_Angeles", now)).toEqual({ date: "2026-12-06", hour: 15 });
+  });
+
+  // Break: "tonight" stopping at midnight while the day goes on until 3 AM.
+  it("is tonight from 6 PM until the day ends", () => {
+    expect([17, 18, 23, 0, 2, 3].map((hour) => isTonight({ date: "2026-12-14", hour }))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+});

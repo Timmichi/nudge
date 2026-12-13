@@ -4,7 +4,7 @@ import { z } from "zod";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { todayIn } from "../friends/standing.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import { BubbleShape, present } from "./shape.js";
 import type { PromiseStore } from "./store.js";
@@ -72,7 +72,7 @@ export function promiseRoutes(promises: PromiseStore, users: UserStore, clock: (
         }
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayIn(account.timeZone, clock());
+        const now = todayFor(account, clock());
         const details = request.body.details ?? "";
         const time = request.body.time ?? null;
         const result = await promises.make(request.userId, now.date, { id, text, details, countsAs, day, time, place, friendIds });
