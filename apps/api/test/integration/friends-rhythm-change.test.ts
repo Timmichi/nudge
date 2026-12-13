@@ -84,7 +84,7 @@ describe("changing the rhythm", () => {
   // Break: less often applied at once (due Jan 7), or never applied after the catch-up.
   it("less often waits: weekly due tomorrow → monthly is still due tomorrow, monthly from the next catch-up", async () => {
     await samWith(7, "2026-12-08");
-    const changed = (await change(30)).json();
+    const changed = (await change(30)).json<Read>();
     expect(changed).toMatchObject({ rhythmDays: 7, rhythmDueOn: "2026-12-15", nextRhythm: 30, status: "Rhythm due Tue" });
     await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call" });
     expect(await read()).toMatchObject({ rhythmDays: 30, rhythmDueOn: "2027-01-13", nextRhythm: null });
