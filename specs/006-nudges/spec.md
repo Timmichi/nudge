@@ -22,8 +22,8 @@ needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises
    nudge comes back.
 6. **Overdue:** "RHYTHM · 9 DAYS OVERDUE", the same bubble every day until you catch up; it then closes as
    "Caught up with Priya · 9 days late" and the clock restarts.
-7. **Per friend:** "Nudges about Noah a day": 1 (default), 2 or 3 (no Any: more is too much), and birthday nudges on or off, on the sheet
-   behind a nudge's last row and on the friend's page, beside Take a break.
+7. **Per friend:** "Nudges about Noah a day": 1 (default), 2 or 3 (no Any: more is too much), and birthday nudges on or off, in the "Nudges about Noah"
+   section of the friend's page (About tab), beside Take a break; a nudge's last row opens it.
 8. **Test day by day** (Staging builds only): "Next day →" moves your Nudge a day ahead and runs that night's job, so
    a week of nudges takes a minute. There's no going back a day: "Start over" clears your test data instead (below).
 
@@ -236,8 +236,10 @@ apart from its new live line (5 below).
 Need designing first (one board in `nudge-explore-social.pen`, options for each):
 1. **The birthday nudge: DECIDED 2026-12-12.** The week before: the blue nudge with a blue cake stamp. On the day: a soap
    bubble's rainbow film and a rainbow cake on a white stamp (the usual size; the cake a little bigger, 17 pt not 13), no label. Words above (each fact once).
-2. **`Sheet/nudges-about-friend`:** still shows "Pause nudges for Noah"; it needs Take a break instead, and the
-   birthday nudges switch.
+2. **Nudges about Noah: DECIDED 2026-12-12.** No sheet of its own: a section on the friend's page (About tab), opened
+   from a nudge's last row. "Nudges are Nudge's ideas for keeping up with Noah, like 'Ask how the new job is going'.
+   Each one shows up on Today as a bubble." Then Nudges a day (1 2 3), Birthday nudges ("Noah's birthday is Mar 4…";
+   "Add Noah's birthday" when none) and Take a break from Noah (opens F2's sheet), each with one plain sentence.
 3. **Three lines after a done:** "Met up with Noah ★ +80", the gold "Kept your word ★ +40", and "Rhythm with Noah
    renewed · next due Dec 16": how they stack (F4's new pills were drawn without the rhythm line).
 4. **The colour rule** on the nudge sheets: Did it and Not today are maroon today; nudge things are blue, maroon only
@@ -277,7 +279,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
   if nothing renews the rhythm any more.
 - **E.** An unanswered nudge stays on Today until F7's check-in; Next day and Start over make that testable now.
 - **G.** AI log rows stay, with no owner, when an account is deleted.
-- **H.** The birthday nudges switch is on the nudges-a-day sheet and the friend's page.
+- **H.** The birthday nudges switch is in the friend's "Nudges about Noah" section (screen 2, decided 2026-12-12).
 - **I.** F7 takes the pip, together with the check-in.
 - **F, 8a** (2026-12-11). A catch-up **renews** a rhythm (a new full stretch, nothing lost), and the date says
   "next due", not "till": chip "↻ Renews rhythm", after a done "Rhythm with Noah renewed · next due Dec 16", the
