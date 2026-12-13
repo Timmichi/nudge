@@ -46,7 +46,7 @@ export function comingUpRoutes(bubbles: BubbleStore, users: UserStore, clock: ()
           summary: "Coming up: your open promises after today",
           description:
             "The next 14 days from tomorrow, only days with something on them, then one line per later month with " +
-            "something in it, holding its days. Within a day: a time before none, earliest first, then the one made " +
+            "something in it, holding its days. Within a day: a time before none, earliest first (12 AM to 2:59 AM last: the day ends at 3 AM), then the one made " +
             "first. Never nudges, never anything deleted, kept or called off.",
           security: [{ bearerAuth: [] }],
           response: { 200: ComingUp, 401: Unauthorized, 404: NotFound },

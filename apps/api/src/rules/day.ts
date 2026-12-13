@@ -37,6 +37,8 @@ export const todayFor = (user: { timeZone: string }, now: Date): Today => dayAt(
 export const isTonight = (today: Today): boolean => today.hour >= 18 || today.hour < DAY_ENDS_AT;
 
 // A clock time (HH:MM) in the day's order: 12 AM to 2:59 AM is the end of the day, after 11 PM ("00:30" → "24:30").
+// So a promise on Monday at 00:30 means 12:30 AM on the calendar Tuesday; anything that turns a day and time into a
+// real moment (reminder pings, F11) must add that day.
 export function dayOrderTime(time: string): string {
   const hour = Number(time.slice(0, 2));
   return hour < DAY_ENDS_AT ? `${String(hour + 24)}${time.slice(2)}` : time;

@@ -21,8 +21,8 @@ describe("your Nudge day", () => {
     expect(todayFor(newYork, new Date("2026-03-08T07:00:00Z"))).toEqual({ date: "2026-03-08", hour: 3 });
   });
 
-  // Break: the same. On 1 November 2026 1 AM happens twice; 2 AM (the second time round) is still Saturday's night,
-  // where taking 3 hours off the moment lands on Sunday.
+  // Break: the same. On 1 November 2026 1 AM happens twice, and 2 AM after it is still Saturday's night, where
+  // taking 3 hours off the moment lands on Sunday.
   it("starts on time the night the clocks go back", () => {
     expect(todayFor(newYork, new Date("2026-11-01T05:30:00Z"))).toEqual({ date: "2026-10-31", hour: 1 });
     expect(todayFor(newYork, new Date("2026-11-01T06:30:00Z"))).toEqual({ date: "2026-10-31", hour: 1 });
