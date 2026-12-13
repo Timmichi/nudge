@@ -56,7 +56,7 @@ const app = buildApp(
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
-    bubbles: createBubbleStore(pool),
+    bubbles: createBubbleStore(pool, ai),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null

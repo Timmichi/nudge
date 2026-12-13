@@ -10,6 +10,7 @@ import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
+import type { Ai } from "../../src/modules/ai/nudges.js";
 
 // Two-account test support (spec F1): the real app and the real database, with sign-in tokens made here instead of
 // by Supabase. Every route that reads or changes someone's data gets an "account B can't touch A's" test.
@@ -97,9 +98,12 @@ export interface TestAccounts {
   account(): Promise<{ id: string; authorization: string; appleUserId: string }>;
 }
 
-// stagingRoutes: build the app as staging does, with its sample and nudge routes (Claude left out: the hand-written
-// list).
-export async function testAccounts(pool: pg.Pool, { stagingRoutes = false } = {}): Promise<TestAccounts> {
+// stagingRoutes: build the app as staging does, with its sample and nudge routes (Claude left out of the nightly job:
+// the hand-written list). ai: Anthropic, faked, for rerolls; without it a reroll is as with no key.
+export async function testAccounts(
+  pool: pg.Pool,
+  { stagingRoutes = false, ai = null }: { stagingRoutes?: boolean; ai?: Ai | null } = {},
+): Promise<TestAccounts> {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256" }] });
   const supabase = fakeSupabase();
@@ -110,7 +114,7 @@ export async function testAccounts(pool: pg.Pool, { stagingRoutes = false } = {}
     auth: { supabaseUrl, keys, allowTestUsers: false },
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
-    bubbles: createBubbleStore(pool),
+    bubbles: createBubbleStore(pool, ai),
     now: () => clock.now ?? new Date(),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,

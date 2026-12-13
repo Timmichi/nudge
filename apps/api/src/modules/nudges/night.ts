@@ -88,13 +88,14 @@ const FRIENDS = `
   where f.user_id = $1 and f.deleted_at is null
   order by f.created_at, f.id`;
 
-// The last 10 bubbles with each of these friends, newest first, none deleted: what Claude is told about them.
-const RECENT = `
+// The last 10 bubbles with each of these friends, newest first, none deleted: what Claude is told about them. $3 is a
+// bubble to leave out (a reroll's own nudge), or null.
+export const RECENT = `
   select friend_id, title, counts_as, outcome from (
     select p.friend_id, b.text as title, b.counts_as, p.state as outcome,
            row_number() over (partition by p.friend_id order by b.created_at desc, b.id desc) as n
     from bubble_members p join bubbles b on b.id = p.bubble_id
-    where p.user_id = $1 and p.friend_id = any($2::uuid[]) and b.deleted_at is null) r
+    where p.user_id = $1 and p.friend_id = any($2::uuid[]) and b.deleted_at is null and b.id is distinct from $3::uuid) r
   where n <= 10 order by friend_id, n`;
 
 const nightFriend = (row: FriendRow): NightFriend => ({
@@ -187,6 +188,7 @@ export function createNudgeMaker(pool: pg.Pool, ai: Ai | null, { pretendDays = f
       await pool.query<{ friend_id: string; title: string; counts_as: CountsAs; outcome: string }>(RECENT, [
         person.id,
         rhythm.map((w) => w.row.id),
+        null,
       ])
     ).rows;
     const toWrite: FriendToWrite[] = rhythm.map(({ row, wanted: w }) => ({

@@ -59,7 +59,8 @@ nothing is made twice however often the job runs:
 
 It lives here, not on `bubbles`, because the state it depends on does.
 
-**`bubble_changes`**: kinds gain `skipped` and `not_today`, so both have Undo like F4's moves.
+**`bubble_changes`**: kinds gain `skipped` and `not_today`, so both have Undo like F4's moves, and `rerolled`, which keeps a
+reroll's `actionId` (7a) and what the nudge said before; it has no Undo (2c).
 
 **`friends`** (the two columns F2 left for F5): `nudges_a_day` (1, 2 or 3, never empty, 1 by default; 3a) and
 `birthday_nudges` (true by default); and for a rhythm change (5a): `rhythm_due_on` (date, or empty), the due day a
@@ -207,7 +208,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 |---|---|---|
 | `POST /bubbles/:id/skip` | `{ actionId }` | 200 the bubble, `changeId`. 409 `not_skippable` (a rhythm nudge or a promise), 409 `not_open`. |
 | `POST /bubbles/:id/not-today` | `{ actionId }` | 200 the bubble, `changeId`. 409 `due_today`, 409 `not_rhythm`, 409 `not_open`. |
-| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same idea); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it`, `tell` | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `daily_limit`; 503 `nudge_unavailable`, the roll not used (7b). |
+| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same nudge); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it` (needs `kind`), `tell` (needs `words`, up to 300 characters, else 400) | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `not_open` (answered), 409 `daily_limit`; 503 `nudge_unavailable`, the roll not used (7b), also at the app's monthly cap. |
 | `PATCH /bubbles/:id` (F4's) on a nudge | `text`, `details`, `countsAs` | 200 the bubble, `writtenBy: "you"`. 409 `rhythm_day_fixed` for a day. |
 | `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmRenewed: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
 | `POST /bubbles/:id/promise` (F4's) | | 400 `past_due_day` for a rhythm nudge promised after its due day (before it's overdue). |
