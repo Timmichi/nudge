@@ -7,22 +7,24 @@ import SwiftUI
 
 /// The streak flame: one drawn shape whose colour marks the streak (spec F7): a smaller starter flame for days 0 to 6,
 /// orange from 7, gold from 30, blue from 100, violet from 365, with a hot core that flickers inside it.
+///
+/// At 0 (no streak yet, or just lost) the flame is faded and still, with no glow.
 public struct StreakFlame: View {
     let days: Int
-    var size: CGFloat = 20
+    @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
     public init(days: Int, size: CGFloat = 20) {
         self.days = days
-        self.size = size
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .callout)
     }
 
     public var body: some View {
         let tier = Tier(days: days)
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
-            // Wrapped so the noise stays precise.
-            let time =
-                reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+        let still = reduceMotion || days == 0
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { timeline in
+            let time = still ? 0 : timeline.date.timeIntervalSinceReferenceDate
             let sway = noise(time, 3.1, 7.7, 13.3)
             let stretch = noise(time, 5.3, 11.9, 17.1)
             let core = noise(time + 4, 6.7, 9.3, 15.7)
@@ -30,8 +32,12 @@ public struct StreakFlame: View {
                 .frame(width: size, height: size)
                 .scaleEffect(x: 1 - 0.07 * stretch, y: 1 + 0.12 * stretch, anchor: .bottom)
                 .rotationEffect(.degrees(5 * sway), anchor: .bottom)
-                .shadow(color: tier.glow.opacity(0.5 + 0.2 * stretch), radius: size * (0.22 + 0.08 * stretch))
+                .shadow(
+                    color: tier.glow.opacity(days == 0 ? 0 : 0.5 + 0.2 * stretch),
+                    radius: size * (0.22 + 0.08 * stretch))
         }
+        .saturation(days == 0 ? 0.2 : 1)
+        .opacity(days == 0 ? 0.5 : 1)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
@@ -88,15 +94,15 @@ public struct StreakFlame: View {
 /// The points star: the drawn rainbow star, always glowing, with one small sparkle glinting at its tip every few
 /// seconds.
 public struct GlowingStar: View {
-    var size: CGFloat = 20
+    @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(size: CGFloat = 20) { self.size = size }
+    /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
+    public init(size: CGFloat = 20) { _size = ScaledMetric(wrappedValue: size, relativeTo: .callout) }
 
     public var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
-            let time =
-                reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(time * 1.7)
             // A glint for half a second every 3.4 s; held half lit when nothing moves.
             let cycle = time.truncatingRemainder(dividingBy: 3.4)
@@ -136,4 +142,14 @@ private func noise(_ t: Double, _ a: Double, _ b: Double, _ c: Double) -> Double
     }
     .padding()
     .background(NudgeColor.sky)
+}
+
+#Preview("The chips at the largest text size") {
+    HStack(spacing: NudgeSpace.s) {
+        Chip(text: "41", label: "41 day streak") { StreakFlame(days: 41) }
+        Chip(text: "45", label: "45 stars") { GlowingStar() }
+    }
+    .padding()
+    .background(NudgeColor.sky)
+    .environment(\.dynamicTypeSize, .accessibility3)
 }
