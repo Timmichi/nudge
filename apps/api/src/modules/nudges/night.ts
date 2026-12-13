@@ -125,14 +125,17 @@ async function wantedOn(db: Db, userId: string, day: string): Promise<{ row: Fri
   });
 }
 
-// Saves the nudges in one transaction holding the person's row. Under that hold the rules are asked again, so only
+// Saves the nudges in one transaction holding the person's advisory 'keep:' lock, which every change to their
+// bubbles also takes first. No row is locked, so a friend change (which locks the friend, then writes rows pointing at
+// the account) can't end up waiting on this while this waits on it. Under the lock the rules are asked again, so only
 // what is still wanted is made, as it stands now: a second run at once finds the first's (nothing twice), and a
 // catch-up, a break or a Start over while Claude was writing wins. With pretend days, a Next day or Start over since
 // the run began means `day` is no longer theirs: nothing is made. Moves nudges_made_for on to `day`. Nothing when the
 // account is gone.
 async function save(pool: pg.Pool, person: Person, day: string, toMake: ToMake[], pretendDays: boolean): Promise<MadeNudge[]> {
   return inTransaction(pool, async (db) => {
-    const you = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1 for update", [person.id]);
+    await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [person.id]);
+    const you = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1", [person.id]);
     const daysAhead = you.rows[0]?.days_ahead;
     if (daysAhead === undefined || (pretendDays && daysAhead !== person.daysAhead)) return [];
     const still = new Map((await wantedOn(db, person.id, day)).map(({ wanted }) => [wanted.key, wanted]));
