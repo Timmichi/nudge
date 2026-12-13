@@ -73,49 +73,53 @@ public struct DayStrip: View {
 
     public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: NudgeSpace.s) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Today").font(NudgeFont.body(16, .bold, relativeTo: .callout)).foregroundStyle(.white)
-                        Spacer(minLength: NudgeSpace.m)
-                        Text("\(done) / \(total)").font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
-                            .foregroundStyle(NudgeColor.nightCount)
-                    }
-                    if todayFaces.isEmpty {
-                        Text("Nothing today").font(NudgeFont.caption).foregroundStyle(.white.opacity(0.75))
-                    } else {
-                        FaceStack(todayFaces, size: 26)
-                    }
-                }
-                .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
-                .frame(minWidth: 184)
-                .background(
-                    LinearGradient(
-                        colors: [NudgeColor.night, NudgeColor.nightDeep], startPoint: .top, endPoint: .bottom),
-                    in: RoundedRectangle(cornerRadius: NudgeRadius.card)
-                )
-                .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.nightRim))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    todayFaces.isEmpty
-                        ? "Today, nothing today" : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))")
-                ForEach(days) { day in
-                    VStack(spacing: 6) {
-                        Text(day.name).font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
-                            .foregroundStyle(NudgeColor.ink)
-                        FaceStack(day.faces, size: 22, limit: 2)
-                    }
-                    .frame(minWidth: 62, minHeight: 64)
-                    .padding(.horizontal, 4)
-                    .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(day.name), \(Self.friends(day.faces.count))")
-                }
-            }
-            .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
+            GlassEffectContainer { pills }
         }
         // The glass shadows reach past the strip; don't cut them off.
         .scrollClipDisabled()
+    }
+
+    private var pills: some View {
+        HStack(spacing: NudgeSpace.s) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Today").font(NudgeFont.body(16, .bold, relativeTo: .callout)).foregroundStyle(.white)
+                    Spacer(minLength: NudgeSpace.m)
+                    Text("\(done) / \(total)").font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
+                        .foregroundStyle(NudgeColor.nightCount)
+                }
+                if todayFaces.isEmpty {
+                    Text("Nothing today").font(NudgeFont.caption).foregroundStyle(.white.opacity(0.75))
+                } else {
+                    FaceStack(todayFaces, size: 26)
+                }
+            }
+            .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
+            .frame(minWidth: 184)
+            .background(
+                LinearGradient(
+                    colors: [NudgeColor.night, NudgeColor.nightDeep], startPoint: .top, endPoint: .bottom),
+                in: RoundedRectangle(cornerRadius: NudgeRadius.card)
+            )
+            .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.nightRim))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                todayFaces.isEmpty
+                    ? "Today, nothing today" : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))")
+            ForEach(days) { day in
+                VStack(spacing: 6) {
+                    Text(day.name).font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
+                        .foregroundStyle(NudgeColor.ink)
+                    FaceStack(day.faces, size: 22, limit: 2)
+                }
+                .frame(minWidth: 62, minHeight: 64)
+                .padding(.horizontal, 4)
+                .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(day.name), \(Self.friends(day.faces.count))")
+            }
+        }
+        .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
     }
 
     private static func friends(_ count: Int) -> String {
@@ -148,7 +152,7 @@ public struct ReminderTray: View {
             }
             .foregroundStyle(NudgeColor.ink)
             .padding(.horizontal, NudgeSpace.l).frame(minHeight: 54)
-            .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeSpace.xxl))
+            .nudgeGlass(.bar, in: RoundedRectangle(cornerRadius: NudgeSpace.xxl))
         }
         .buttonStyle(.plain)
     }
@@ -169,6 +173,13 @@ public struct ActionBar: View {
     }
 
     public var body: some View {
+        // One container, so the + and the field share one glass pass, as the system's toolbars do.
+        GlassEffectContainer {
+            content
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: NudgeSpace.s) {
             Button(action: onAdd) {
                 Image(systemName: "plus").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
@@ -191,7 +202,7 @@ public struct ActionBar: View {
                 .accessibilityLabel("Speak")
             }
             .padding(.leading, NudgeSpace.l).padding(.trailing, 4).frame(minHeight: 52)
-            .nudgeGlass(.chip, in: Capsule())
+            .nudgeGlass(.bar, in: Capsule())
         }
     }
 }
@@ -243,7 +254,7 @@ public struct TabBar: View {
             }
         }
         .padding(.horizontal, NudgeSpace.s)
-        .nudgeGlass(.chip, in: Capsule())
+        .nudgeGlass(.bar, in: Capsule())
     }
 
     private func color(selected: Bool) -> Color {

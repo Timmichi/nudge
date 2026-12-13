@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// The three glass recipes from the final screens: one for bubbles, one for chips and buttons on the sky, one for
+/// The glass recipes from the final screens: bubbles, chips and buttons on the sky, the bars at the bottom, and
 /// sheets. Each is a background for any shape, so a bubble, a capsule and a sheet share one look.
 public enum NudgeGlass {
     /// Bubbles: a clear lens, lit from the top left, with a soft blue edge at the bottom right.
     case bubble
-    /// Chips, the day strip's pills and round buttons on Today.
+    /// Chips, the day strip's pills and round buttons on Today: clear Liquid Glass, so bubbles show through sharp.
     case chip
+    /// The reminders tray, the action bar's field and the tab bar: regular Liquid Glass, like the system's tab bar, so
+    /// their words stay readable while bubbles pass behind them.
+    case bar
     /// Sheets: frosted, floating.
     case sheet
 }
@@ -14,7 +17,50 @@ public enum NudgeGlass {
 extension View {
     /// Puts `glass` behind this view, in `shape`.
     public func nudgeGlass(_ glass: NudgeGlass, in shape: some InsettableShape) -> some View {
-        background { GlassBackground(glass: glass, shape: shape) }
+        modifier(NudgeGlassModifier(glass: glass, shape: shape))
+    }
+}
+
+/// The recipe's drawing behind the view, then iOS 26's Liquid Glass behind both. The glass goes on the view itself, not
+/// on a background shape, so a `GlassEffectContainer` around several of them draws their glass under their words. With
+/// Reduce Transparency on, a solid fill instead, so the words never sit on a moving background. One view tree either
+/// way, so switching modes never pops the fill.
+private struct NudgeGlassModifier<S: InsettableShape>: ViewModifier {
+    let glass: NudgeGlass
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        content
+            .background { GlassBackground(glass: glass, shape: shape) }
+            .glassEffect(reduceTransparency ? .identity : liquid, in: shape)
+            .background(reduceTransparency ? solid : .clear, in: shape)
+    }
+
+    /// Clear for bubbles and chips, so what passes behind shows through sharp; regular for the bars, whose words need
+    /// the blur. Obsidian's bubbles stay bare: any glass greys them on black. Sheets keep their own frosting.
+    private var liquid: Glass {
+        // Obsidian's chips and bars are near-black glass, so the glass is tinted toward black there.
+        let obsidian = Color.black.opacity(0.45)
+        switch (glass, scheme == .dark) {
+        case (.bubble, true), (.sheet, _): return .identity
+        case (.bubble, false), (.chip, false): return .clear
+        case (.chip, true): return .clear.tint(obsidian)
+        case (.bar, false): return .regular
+        case (.bar, true): return .regular.tint(obsidian)
+        }
+    }
+
+    private var solid: Color {
+        switch (glass, scheme == .dark) {
+        case (.bubble, true): Color(hex: 0x121319)
+        case (.bubble, false): Color(hex: 0xE6F0FB)
+        case (.chip, true), (.bar, true): Color(hex: 0x16181F)
+        case (.chip, false), (.bar, false): Color(hex: 0xEEF4FB)
+        // A sheet's material already turns solid under Reduce Transparency.
+        case (.sheet, _): .clear
+        }
     }
 }
 
@@ -32,21 +78,15 @@ private struct GlassBackground<S: InsettableShape>: View {
                 .fill(
                     EllipticalGradient(
                         stops: [
-                            .init(color: .white.opacity(dark ? 0.11 : 0.72), location: 0),
-                            .init(color: .white.opacity(dark ? 0.024 : 0.28), location: dark ? 0.6 : 0.55),
+                            // Light: thin enough that the sky's circles show through the middle, as in the frames.
+                            .init(color: .white.opacity(dark ? 0.11 : 0.5), location: 0),
+                            .init(color: .white.opacity(dark ? 0.024 : 0.12), location: dark ? 0.6 : 0.55),
                             .init(color: dark ? .white.opacity(0.063) : Color(hex: 0xCFE4FB).opacity(0.2), location: 1),
                         ],
                         center: UnitPoint(x: 0.3, y: 0.24), startRadiusFraction: 0, endRadiusFraction: 0.83
                     )
                     .shadow(.inner(color: .white.opacity(dark ? 0.18 : 0.9), radius: dark ? 2 : 5, x: 4, y: 6))
                     .shadow(.inner(color: Color(hex: 0x5F9BE0).opacity(dark ? 0 : 0.3), radius: 8, x: -6, y: -9))
-                )
-                // Light: iOS 26's clear Liquid Glass bends the sky behind the bubble without frosting it, so the blue
-                // shows through as in the frames (frosting greyed it). Obsidian stays bare: any glass greys it on black.
-                .modifier(
-                    LiquidGlass(
-                        shape: shape, glass: dark ? .identity : .clear,
-                        solid: dark ? Color(hex: 0x121319) : Color(hex: 0xE6F0FB))
                 )
                 .overlay {
                     if dark { ObsidianSpecular().clipShape(shape) } else { Shine().clipShape(shape) }
@@ -56,26 +96,27 @@ private struct GlassBackground<S: InsettableShape>: View {
                     OutsideShadow(
                         shape: shape, color: dark ? .black.opacity(0.7) : Color(hex: 0x2A5A9A).opacity(0.18),
                         radius: dark ? 15 : 13, y: dark ? 14 : 12))
-        case .chip:
-            if dark {
-                // Obsidian: a flat 5% white wash and a hairline.
-                shape.fill(.white.opacity(0.05))
-                    .background(.ultraThinMaterial, in: shape)
-                    .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
-            } else {
-                shape
-                    .fill(
-                        LinearGradient(
-                            colors: [.white.opacity(0.35), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom
-                        )
-                        .shadow(.inner(color: .white.opacity(0.7), radius: 1.5, x: 1, y: 2))
-                        .shadow(.inner(color: Color(hex: 0x7FA6D9).opacity(0.25), radius: 3, x: -1, y: -3))
+        case .chip, .bar:
+            // The glass is the material; the wash on top is only a faint light from above, so what passes behind
+            // stays visible. Obsidian: a 5% white wash and a hairline (`Obsidian/today`).
+            shape
+                .fill(
+                    LinearGradient(
+                        colors: dark
+                            ? [.white.opacity(0.05), .white.opacity(0.05)]
+                            : [.white.opacity(0.2), .white.opacity(0.04)],
+                        startPoint: .top, endPoint: .bottom
                     )
-                    // Regular, not clear: chips float over moving bubbles and rows, so their words need the blur.
-                    .modifier(LiquidGlass(shape: shape, glass: .regular, solid: Color(hex: 0xEEF4FB)))
-                    .overlay(shape.strokeBorder(rim, lineWidth: 1))
-                    .background(OutsideShadow(shape: shape, color: Color(hex: 0x2A4A7A).opacity(0.15), radius: 8, y: 6))
-            }
+                    .shadow(.inner(color: .white.opacity(dark ? 0 : 0.7), radius: 1.5, x: 1, y: 2))
+                )
+                .overlay(
+                    shape.strokeBorder(
+                        dark ? AnyShapeStyle(.white.opacity(0.12)) : AnyShapeStyle(rim), lineWidth: 1)
+                )
+                .background(
+                    OutsideShadow(
+                        shape: shape, color: dark ? .black.opacity(0.4) : Color(hex: 0x2A4A7A).opacity(0.12),
+                        radius: 8, y: 6))
         case .sheet:
             // Dark is Obsidian: the same black one step lighter (0x121319), with a hairline.
             shape
@@ -115,22 +156,6 @@ private struct GlassBackground<S: InsettableShape>: View {
                 .init(color: .white.opacity(0.65), location: 1),
             ],
             startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}
-
-/// iOS 26's Liquid Glass behind a glass recipe (`.identity` for none). With Reduce Transparency on, a solid fill
-/// instead, so the words never sit on a moving background. One view tree either way, so switching modes never pops the
-/// fill.
-private struct LiquidGlass<S: InsettableShape>: ViewModifier {
-    let shape: S
-    let glass: Glass
-    let solid: Color
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        content
-            .glassEffect(reduceTransparency ? .identity : glass, in: shape)
-            .background(reduceTransparency ? solid : .clear, in: shape)
     }
 }
 
