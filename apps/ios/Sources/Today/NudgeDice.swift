@@ -1,0 +1,97 @@
+import NudgeUI
+import SwiftUI
+
+/// The dice on a rhythm nudge's What (frames `Sheet/rhythm-nudge`, its reroll menu and "Make it a…"; board 4's blue,
+/// decided 2026-12-12): the rolls left, and a menu of the six ways to roll. At the day's limit or with none left it
+/// doesn't open; it says why instead.
+struct NudgeDice: View {
+    /// The friend's name, for the menu's words.
+    let name: String
+    let left: Int
+    /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
+    let paused: Bool
+    let rolling: Bool
+    let roll: (NudgeCalls.Reroll) -> Void
+    let refused: (String) -> Void
+
+    @State private var telling = false
+    @State private var told = ""
+
+    var body: some View {
+        Group {
+            if paused || left == 0 {
+                Button {
+                    refused(TodayStore.rerollWhy(paused ? "daily_limit" : "no_rerolls_left"))
+                } label: {
+                    chip
+                }
+                .buttonStyle(.plain)
+            } else {
+                Menu {
+                    way("Something like this", "Same kind, something new", "arrow.triangle.2.circlepath", .likeThis)
+                    way("From what I know", "Uses your catch-ups with \(name)", "brain", .whatNudgeKnows)
+                    way("Surprise me", "Anything at all", "sparkles", .surprise)
+                    way("A challenge", "A bit outside the usual", "flag", .challenge)
+                    Menu {
+                        ForEach(CountsAs.allCases, id: \.self) { kind in
+                            Button(kind.title, systemImage: kind.systemImage) { roll(.makeIt(kind)) }
+                        }
+                    } label: {
+                        Text("Make it a…")
+                        Text("Pick how: text, call, meet up…")
+                        Image(systemName: "square.on.circle")
+                    }
+                    Button {
+                        told = ""
+                        telling = true
+                    } label: {
+                        Text("Tell Nudge what you want…")
+                        Text("Type or say it")
+                        Image(systemName: "mic")
+                    }
+                } label: {
+                    chip
+                }
+                .disabled(rolling)
+            }
+        }
+        .alert("Tell Nudge what you want", isPresented: $telling) {
+            TextField("A walk this weekend", text: $told)
+            Button("Reroll") { roll(.tell(told)) }
+                .disabled(told.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A new idea for \(name), from your words.")
+        }
+    }
+
+    private func way(_ title: String, _ line: String, _ icon: String, _ how: NudgeCalls.Reroll) -> some View {
+        Button {
+            roll(how)
+        } label: {
+            // A title, a line under it, and an icon: how a menu shows a subtitle.
+            Text(title)
+            Text(line)
+            Image(systemName: icon)
+        }
+    }
+
+    /// "⚄ 3" on the nudge blue: tap to roll.
+    private var chip: some View {
+        HStack(spacing: NudgeSpace.xs) {
+            if rolling {
+                ProgressView().controlSize(.mini).tint(NudgeColor.blueText)
+            } else {
+                Image(systemName: "dice")
+            }
+            Text(paused ? "3 AM" : "\(left)")
+        }
+        .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
+        .padding(.horizontal, NudgeSpace.m)
+        .frame(minHeight: 32)
+        .background(NudgeColor.blue.opacity(0.12), in: Capsule())
+        .contentShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(paused ? "Reroll, more at 3 AM" : "Reroll, \(left) left")
+    }
+}
