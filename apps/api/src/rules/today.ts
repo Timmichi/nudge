@@ -11,15 +11,17 @@ export interface BoardBubble {
   id: string;
   kind: Kind;
   nudgeType: NudgeType | null;
-  // A promise's day, or the day a nudge is about.
+  // A promise's day, or the day a nudge shows from.
   day: string | null;
+  // A rhythm nudge's due day (F5); its words and rank read it. Absent where no rhythm nudge is read: then its day.
+  dueOn?: string | null;
   time: string | null;
   // When it arrived: the one waiting longest goes first.
   createdAt: Date;
 }
 
-// Whether an open bubble is on the board for `date`. Today: promises for today, and every open nudge whatever its
-// day, because a nudge floats on Today from the moment it exists (spec F5). A later day: only its promises (F6 adds a
+// Whether an open bubble is on the board for `date`. Today: promises for today, and every open nudge the store read
+// (it reads a nudge only from its day, specs/006-nudges). A later day: only its promises (F6 adds a
 // rhythm nudge sent there with Not today). An open promise from an earlier day is on no board: it waits for that day's
 // check-in (F7). An open nudge stays on Today until F7 settles it. While you're taking a break from a friend there are
 // no nudges for them, but promises you made stay (specs/003-friends).
@@ -33,7 +35,8 @@ export function isOnBoard(bubble: BoardBubble, date: string, today: string, frie
 export function rankOf(bubble: BoardBubble, date: string): number {
   if (bubble.kind === "promise") return 1;
   if (bubble.nudgeType === "birthday") return 2;
-  if (bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.day <= date) return 3;
+  const due = bubble.dueOn ?? bubble.day;
+  if (bubble.nudgeType === "rhythm" && due !== null && due <= date) return 3;
   return 4;
 }
 

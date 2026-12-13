@@ -68,6 +68,7 @@ const promise = (column: string, fallback: string): string =>
 export async function readBubbles(db: Db, userId: string, where: string, params: unknown[] = []): Promise<YourBubble[]> {
   const result = await db.query<Row>(
     `select b.id, b.kind, b.nudge_type as "nudgeType", b.text, b.details, b.counts_as as "countsAs", b.day::text as day,
+            b.due_on::text as "dueOn",
             to_char(b.time, 'HH24:MI') as time, b.created_at as "createdAt", b.place,
             ${promise("b.first_day", "b.day")}::text as "firstDay",
             b.moved_at as "movedAt", ${promise("b.promised_counts_as", "b.counts_as")} as "promisedCountsAs",

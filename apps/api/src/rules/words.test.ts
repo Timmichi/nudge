@@ -42,6 +42,16 @@ describe("the words on a bubble", () => {
     expect(wordsOf(bubble, now)).toEqual({ label, line });
   });
 
+  // specs/006-nudges: a rhythm nudge shows from its day and is due on its due_on. Break: the words reading the day it
+  // shows from (one showing from Tuesday, due Friday, would say "due today" on Tuesday).
+  it("reads a rhythm nudge's due day, not the day it shows from", () => {
+    const shown = { ...nudge("rhythm", today), dueOn: "2026-12-11" };
+    expect(wordsOf(shown, { date: today, hour: 10 })).toEqual({
+      label: "Rhythm · due Fri",
+      line: "This, or any catch-up by Fri",
+    });
+  });
+
   // Spec F2's words: "due tonight" from 6 pm.
   it("says tonight for a rhythm due today from 6 pm", () => {
     expect(wordsOf(nudge("rhythm", today), { date: today, hour: 18 }).label).toBe(
