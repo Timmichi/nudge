@@ -157,6 +157,41 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     expect(firstAnswer).toMatchObject({ bubble: { text: coffee.text }, rerollsLeft: 2 });
   });
 
+  // Two rerolls at once (two taps, two actionIds) whose calls give the same words. Break: two rolls used for one
+  // change of words.
+  it("uses one roll when another reroll saved while this one was out", async () => {
+    const rhythm = await nudge("rhythm");
+    // Both calls wait for the same answer: whichever saves first wins, in either order.
+    let answerBoth: (m: Message) => void = () => undefined;
+    const both = new Promise<Message>((resolve) => (answerBoth = resolve));
+    replies.push(both, both);
+    const rolls = [reroll(a, rhythm), reroll(a, rhythm)];
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    answerBoth(answer([coffee]));
+    const answers = (await Promise.all(rolls)).map((r) => r.json<{ error?: string; rerollsLeft?: number }>());
+    expect(answers).toEqual(
+      expect.arrayContaining([expect.objectContaining({ rerollsLeft: 2 }), { error: "nudge_unavailable" }]),
+    );
+    expect(await saved(rhythm)).toMatchObject({ text: coffee.text, rerolls_left: 2 });
+  });
+
+  // Break: a reroll out while you clear the friend's rhythm still saving and using a roll.
+  it("saves nothing when the rhythm is cleared while the call is out", async () => {
+    const rhythm = await nudge("rhythm");
+    let answerIt: (m: Message) => void = () => undefined;
+    replies.push(new Promise((resolve) => (answerIt = resolve)));
+    const rolling = reroll(a, rhythm);
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    await request(a, "PATCH", `/v1/friends/${sam}`, { rhythm: {} });
+    answerIt(answer([coffee]));
+    expect((await rolling).json()).toEqual({ error: "not_rhythm" });
+    expect(await saved(rhythm)).toMatchObject({ text: "Send that playlist", rerolls_left: 3 });
+  });
+
   // Question B: the last 10 bubbles with them; the current nudge goes as `current`. Break: it sent again as a
   // recent bubble, pointing Claude back at what you want replaced.
   it("leaves the nudge being rerolled out of the recent bubbles sent", async () => {

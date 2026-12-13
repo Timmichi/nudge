@@ -90,13 +90,19 @@ async function friendOf(db: Db, userId: string, bubble: YourBubble): Promise<Fri
 }
 
 export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
+  // A resend read under your answer lock, so a reroll saving meanwhile can't split its words from its rolls left.
+  const resentNow = (userId: string, id: string, actionId: string) =>
+    inTransaction(pool, async (db) => {
+      await lockYou(db, userId);
+      return resent(db, userId, id, actionId);
+    });
   return {
     async reroll(user, now, id, request) {
-      const known = await resent(pool, user.id, id, request.actionId);
+      const known = await resentNow(user.id, id, request.actionId);
       if (known !== null) return known;
       const found = await rerollable(pool, user.id, id, false);
       // The first try may have saved (and used the last roll) just now.
-      if (!("bubble" in found)) return (await resent(pool, user.id, id, request.actionId)) ?? found;
+      if (!("bubble" in found)) return (await resentNow(user.id, id, request.actionId)) ?? found;
       const friend = await friendOf(pool, user.id, found.bubble);
       if (friend === null) return { status: "not_rhythm" };
       const { text, details, countsAs } = found.bubble;
@@ -112,6 +118,10 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         const still = await rerollable(db, user.id, id, true);
         if (!("bubble" in still)) return still;
         const { bubble, rerollsLeft } = still;
+        // What was saved while the call was out stands: another reroll's words (no second roll for one change) or
+        // the rhythm cleared.
+        if (bubble.text !== text) return { status: "nudge_unavailable" };
+        if ((await friendOf(db, user.id, bubble)) === null) return { status: "not_rhythm" };
         await db.query(
           `update bubbles set text = $2, details = $3, counts_as = $4, written_by = 'nudge', rerolls_left = rerolls_left - 1
            where id = $1`,
