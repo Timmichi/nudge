@@ -97,10 +97,14 @@ describe("a promise covering the rhythm", () => {
     expect(covers(s, "2026-12-15", "2026-12-12")).toBe(false);
   });
 
-  // Break: keeping the before-the-due-day limit once overdue, when Promise offers today to 7 days ahead.
-  it("once overdue, any promise covers until its day has passed", () => {
+  // Break: keeping the before-the-due-day limit once overdue, when Promise offers today to 7 days ahead; or letting
+  // any later promise cover, so one in March hides an overdue Noah all winter.
+  it("once overdue, a promise in the next 7 days covers until its day has passed; one further away doesn't", () => {
     const s = stretch(noah, "2026-12-16");
     expect(covers(s, "2026-12-20", "2026-12-16")).toBe(true);
+    expect(covers(s, "2026-12-23", "2026-12-16")).toBe(true);
+    expect(covers(s, "2026-12-24", "2026-12-16")).toBe(false);
+    expect(covers(s, "2027-03-02", "2026-12-16")).toBe(false);
     expect(covers(s, "2026-12-20", "2026-12-21")).toBe(false);
   });
 });

@@ -133,8 +133,8 @@ Priya's birthday Sat Dec 19):
   follow the due day. No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
   Dec 24 → weekly, due Dec 21; weekly due tomorrow → monthly, still due tomorrow, monthly from the catch-up on.
 - **Covering:** an open promise with that friend dated on or before the due day hides the rhythm nudge and gets
-  `renewsRhythm` for them. Once overdue, any open promise with them covers it (Promise offers today to 7 days
-  ahead): it hides the nudge and stops further overdue pips until the promise's day (`nudge-rebuild-spec.md`, Q35). It comes back the moment nothing covers it, with "Back: dinner moved to Sat" for that day.
+  `renewsRhythm` for them. Once overdue, an open promise with them dated today to 7 days ahead covers it (the days
+  Promise offers then; one months away is no help, 2026-12-12): it hides the nudge and stops further overdue pips until the promise's day (`nudge-rebuild-spec.md`, Q35). It comes back the moment nothing covers it, with "Back: dinner moved to Sat" for that day.
 - **Any catch-up** (a bubble done for them, "We caught up", "I went anyway" excluded, F4) closes their open rhythm
   nudge only when it starts a new stretch whose window begins after today: `done` if it was the one done, else
   `not_needed`. A backdated one that moves the clock less re-dates the open nudge instead; one dated before the clock's
