@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { todayFor } from "./day.js";
-import { changeRhythm, covers, daysOverdue, notToday, promiseDays, renew, stretchOf, type RhythmFriend } from "./rhythm.js";
+import {
+  changeRhythm,
+  covers,
+  daysOverdue,
+  notToday,
+  promiseDays,
+  renew,
+  renewsRhythm,
+  stretchOf,
+  type RhythmFriend,
+} from "./rhythm.js";
 
 // specs/006-nudges "The rules" and its worked example: Noah weekly, last caught up Mon Dec 7, so due Mon Dec 14, shows
 // from Sat Dec 12. Every expected day below is worked out from the spec's rules by hand.
@@ -183,5 +193,28 @@ describe("a catch-up and the open rhythm nudge", () => {
     expect(result.nudge).toBe("unchanged");
     expect(result.friend.lastCaughtUpOn).toBe("2026-11-21");
     expect(stretch(result.friend, "2026-12-05").dueOn).toBe("2026-12-08");
+  });
+});
+
+// nudge-rebuild-spec F5: "While a friend's rhythm is in its window, anything that would renew it carries a small
+// '↻ Renews rhythm' mark ... that friend's other bubbles on Today, a promise that covers it". Noah due Mon Dec 14,
+// in his window from Sat Dec 12. Break: the mark before the window, on the rhythm nudge itself, on a promise past the
+// due day, or the wrong next due day (done on its day + the rhythm, a waiting one first).
+describe("what a bubble renews (the ↻ Renews rhythm mark)", () => {
+  const nudge = { kind: "nudge" as const, nudgeType: "just_in_time", day: "2026-12-12" };
+  const promiseOn = (day: string) => ({ kind: "promise" as const, nudgeType: null, day });
+  it("marks his other bubbles in the window, due a week after the day it's done", () => {
+    expect(renewsRhythm(noah, nudge, "2026-12-11")).toBeNull();
+    expect(renewsRhythm(noah, nudge, "2026-12-12")).toEqual({ nextDueOn: "2026-12-19" });
+    expect(renewsRhythm(noah, { kind: "nudge", nudgeType: "rhythm", day: "2026-12-12" }, "2026-12-12")).toBeNull();
+  });
+  it("marks a promise only while it covers the rhythm, due from the promise's day", () => {
+    expect(renewsRhythm(noah, promiseOn("2026-12-14"), "2026-12-12")).toEqual({ nextDueOn: "2026-12-21" });
+    expect(renewsRhythm(noah, promiseOn("2026-12-15"), "2026-12-12")).toBeNull();
+  });
+  it("counts the next due day with a waiting less-often rhythm", () => {
+    expect(renewsRhythm(withNoah({ nextRhythmDays: 30 }), promiseOn("2026-12-14"), "2026-12-12")).toEqual({
+      nextDueOn: "2027-01-13",
+    });
   });
 });

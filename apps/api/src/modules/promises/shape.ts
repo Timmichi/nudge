@@ -7,7 +7,7 @@ import { factsOf, type YourBubble } from "./read.js";
 
 // One of your friends on a bubble ("Sam", or "Sam K." next to another Sam), with their own answer and the local date
 // it was done ("I went anyway" too). contactId is left out when they have none.
-const FriendOnShape = z.object({
+export const FriendOnShape = z.object({
   id: z.string(),
   shortName: z.string(),
   contactId: z.string().optional(),

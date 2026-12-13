@@ -20,20 +20,18 @@ export interface BoardBubble {
   createdAt: Date;
 }
 
-// Whether an open bubble is on the board for `date`. Today: promises for today, and every open nudge the store read
-// (it reads a nudge only from its day, specs/006-nudges), except a rhythm nudge sent to a later day with Not today,
-// which is on that day's board instead. A later day: its promises and those rhythm nudges. An open promise from an
-// earlier day is on no board: it waits for that day's check-in (F7). An open nudge stays on Today until F7 settles it.
-// While you're taking a break from a friend there are no nudges for them, but promises you made stay
-// (specs/003-friends).
+// Whether an open bubble is on the board for `date`. Today: promises for today, and every open nudge from its day on
+// (specs/006-nudges: the job makes a day's nudges before it starts, and they wait for it), except a rhythm nudge sent
+// to a later day with Not today, which is on that day's board instead. A later day: its promises and those rhythm
+// nudges. An open promise from an earlier day is on no board: it waits for that day's check-in (F7). An open nudge
+// stays on Today until F7 settles it. A just-in-time nudge with no day is for today only. While you're taking a
+// break from a friend there are no nudges for them, but promises you made stay (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, friendOnBreak: boolean): boolean {
   if (bubble.kind === "promise") return bubble.day === date && date >= today;
   if (friendOnBreak) return false;
-  // A rhythm nudge read with its due day (F5) is on the board of its day.
-  if (bubble.nudgeType === "rhythm" && bubble.dueOn != null && bubble.day !== null) {
-    return date === today ? bubble.day <= today : bubble.day === date;
-  }
-  return date === today;
+  if (bubble.day === null) return date === today;
+  if (date === today) return bubble.day <= today;
+  return bubble.nudgeType === "rhythm" && bubble.day === date;
 }
 
 // What it costs to leave it, soonest first: 1 your promises, 2 birthdays (and, in v1.1, what a person sent you),

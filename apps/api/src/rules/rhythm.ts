@@ -69,7 +69,7 @@ export const daysOverdue = (stretch: Stretch, today: string): number =>
 // Whether an open promise with them on promiseDay covers the rhythm: it hides the rhythm nudge and renews the rhythm
 // when kept. Before the due day, any dated on or before it; once overdue, one dated today to 7 days ahead (the days
 // Promise offers then), so a promise months away never hides an overdue friend (Tim, 2026-12-12).
-export const covers = (stretch: Stretch, promiseDay: string, today: string): boolean =>
+export const covers = (stretch: Pick<Stretch, "dueOn">, promiseDay: string, today: string): boolean =>
   today > stretch.dueOn ? promiseDay >= today && promiseDay <= addDays(today, 7) : promiseDay <= stretch.dueOn;
 
 // Not today: the rhythm nudge's new day (tomorrow), or null on its due day (its due_on), when it's locked. Overdue, it
@@ -126,4 +126,21 @@ export function renew(
   const now = stretchAt(after);
   if (moved && (now === null || now.showsFrom > today)) return { friend: after, nudge: "close" };
   return { friend: after, nudge: now?.dueOn !== before?.dueOn ? "redate" : "unchanged" };
+}
+
+// What a bubble with this friend renews if it's done on `on` (today, or a promise's day): while their rhythm is in its
+// window (from its shows-from day), the next due day it would give, for the "↻ Renews rhythm" mark (specs/006-nudges).
+// A promise renews it only if it covers it; the rhythm nudge itself isn't marked. null when it renews nothing now.
+export function renewsRhythm(
+  friend: RhythmFriend,
+  bubble: { kind: "nudge" | "promise" | "caught_up"; nudgeType: string | null; day: string | null },
+  today: string,
+): { nextDueOn: string } | null {
+  const stretch = stretchOf(friend, today);
+  if (stretch === null || today < stretch.showsFrom || bubble.kind === "caught_up") return null;
+  if (bubble.kind === "nudge" && bubble.nudgeType === "rhythm") return null;
+  const on = bubble.kind === "promise" && bubble.day !== null ? bubble.day : today;
+  if (bubble.kind === "promise" && !covers(stretch, on, today)) return null;
+  const next = stretchOf(renew(friend, on, "catch_up", today).friend, on);
+  return next === null ? null : { nextDueOn: next.dueOn };
 }

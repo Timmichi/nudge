@@ -1,6 +1,8 @@
 // The words on a bubble (spec F3; F5 for the rhythm nudge's label and line; specs/004-today question D), made on the
 // server in your time zone, like the Friends list's status line. Pure: no database and no clock.
 import { isTonight } from "./day.js";
+import { nextBirthday, type Birthday } from "./nudges.js";
+import { covers } from "./rhythm.js";
 import { dayNumber, type BoardBubble } from "./today.js";
 
 // Your date and hour where you are now.
@@ -64,4 +66,46 @@ export function wordsOf(bubble: BoardBubble, now: Now): Words {
   }
   // A just-in-time nudge with no day of its own is for today only (frame "NUDGE · NOAH · TODAY ONLY").
   return { label: bubble.day === null ? "Nudge · today only" : `Nudge · ${dayWord(bubble.day, now.date)}`, line: null };
+}
+
+// A birthday nudge's words (specs/006-nudges "Birthday", decided 2026-12-12; each fact said once): the label names the
+// birthday's date the week before ("Birthday · Dec 19": a weekday would read as today, being the same one), and
+// "Birthday · today" on the day, which older builds show and newer ones hide; the line is "Turns 30" with a year, else
+// none. birthdayToday marks the birthday's own nudge on the day itself, drawn with the rainbow look; left open into
+// the next day it reads as the week-before one does.
+export function birthdayWords(
+  birthday: Birthday,
+  day: string,
+  today: string,
+): { label: string; line: string | null; birthdayToday: boolean } {
+  const on = nextBirthday(birthday, day);
+  const label = on === today ? "Birthday · today" : `Birthday · ${onDay(on, { month: "short", day: "numeric" })}`;
+  const line = birthday.year === null ? null : `Turns ${String(Number(on.slice(0, 4)) - birthday.year)}`;
+  return { label, line, birthdayToday: on === day && on === today };
+}
+
+// A change you made today to a promise with a friend: moved (from oldDay to day) or called off (on day).
+export interface PromiseChange {
+  kind: "moved" | "cancelled";
+  text: string;
+  day: string;
+  oldDay: string | null;
+  // The first names of the friends on it, kept as written at the start of its title.
+  names: string[];
+}
+
+// "Back: dinner moved to Sat" (nudge-rebuild-spec F5): the one-time line on a rhythm nudge due on `dueOn` that's back
+// on Today because a promise with them stopped covering it today. `changes` are today's, newest first: the newest
+// that took the cover away gives the words. null when none did.
+export function backLine(dueOn: string, today: string, changes: PromiseChange[]): string | null {
+  const due = { dueOn };
+  const ended = changes.find((c) =>
+    c.kind === "moved" ? c.oldDay !== null && covers(due, c.oldDay, today) && !covers(due, c.day, today) : covers(due, c.day, today),
+  );
+  if (ended === undefined) return null;
+  // "Dinner" reads "dinner" mid-sentence; "BBQ", "iPhone setup" or "Noah's drinks" stay as written.
+  const first = ended.text.split(/[\s'’]/)[0] ?? "";
+  const lower = /^\p{Lu}\p{Ll}/u.test(ended.text) && !ended.names.includes(first);
+  const title = lower ? ended.text.charAt(0).toLowerCase() + ended.text.slice(1) : ended.text;
+  return ended.kind === "moved" ? `Back: ${title} moved to ${dayWord(ended.day, today)}` : `Back: ${title} called off`;
 }

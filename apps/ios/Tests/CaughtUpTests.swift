@@ -20,7 +20,7 @@ import Testing
             + #""countsAs":"meet_up","stars":80,"day":"2026-12-09","time":null,"state":"done","label":"We caught up","#
             + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
             + #""makesUpForBubbleId":null,"friends":[]},"stars":{"kind":\#(stars),"keptYourWord":0},"#
-            + #""starTotal":120,"changeId":"c1"}"#
+            + #""starTotal":120,"changeId":"c1","rhythmRenewed":[],"stillWant":null}"#
     }
 
     // Break: sending `day` for today (the server's today may differ from the phone's after midnight), an empty

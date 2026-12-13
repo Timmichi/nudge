@@ -5,6 +5,7 @@ import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble 
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
+import { restoreRhythms, type RhythmBefore } from "../nudges/renew.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
@@ -20,10 +21,14 @@ interface Before extends Record<string, unknown> {
   friendIds?: string[];
   promisedOn?: Record<string, string | null>;
   rows?: { friendId: string | null; state: MemberState; doneOn: string | null; starsEarned: number | null }[];
+  // A keep's or catch-up's friends' rhythm and rhythm nudge as they were (F5).
+  rhythm?: RhythmBefore[];
 }
 interface After {
   after?: string;
   caughtUp?: string[];
+  // The day a keep or catch-up was done on.
+  doneOn?: string;
 }
 
 // A friend's last catch-up, worked out again from the done rows left, so Undo never erases a later catch-up.
@@ -126,6 +131,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
           );
         }
         await recatchUp(db, userId, change.new.caughtUp ?? []);
+        if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
         // A paid promise to yourself undone: the next one with its words that day gets its award.
         const self = bubble.rows.find((r) => r.friend === null && r.doneOn !== null);
         if (change.kind === "done" && heldAward && self?.doneOn) await passOnAward(db, userId, bubble, self.doneOn);

@@ -5,16 +5,20 @@ import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { renewedAnswer, renewRhythms } from "../nudges/renew.js";
+
+type Renewed = ReturnType<typeof renewedAnswer>;
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
 export type Kept =
-  | { status: "done"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string }
+  | ({ status: "done"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
   | { status: "not_open" | "in_check_in" | "bad_request" };
 
 export interface DoneStore {
   // Your open answers on it (or only `friendIds`'s) become done today, each earning its stars, and each of those
-  // friends is caught up today. A friend named in `friendIds` who cancelled is "I went anyway": done today, stars and
+  // friends is caught up today, which renews their rhythm: an open rhythm nudge of theirs floats off (rhythmRenewed),
+  // and "Still want to do this?" asks about one in your own words (stillWant). A friend named in `friendIds` who cancelled is "I went anyway": done today, stars and
   // all, but no catch-up. A resend with the same `actionId` changes nothing. `now` is the moment, for Undo's window.
   done(userId: string, today: string, now: Date, id: string, actionId: string, friendIds?: string[]): Promise<Kept>;
 }
@@ -48,15 +52,18 @@ async function award(db: Db, userId: string, bubble: YourBubble, row: YourRow, t
 
 // The answer to a keep already made with this action id: the bubble now, the stars that keep earned, your total.
 async function again(db: Db, userId: string, change: { id: string; bubbleId: string }): Promise<Kept> {
-  const recorded = await db.query<{ stars: Stars | null }>("select new->'stars' as stars from bubble_changes where id = $1", [
-    change.id,
-  ]);
+  const recorded = await db.query<{ stars: Stars | null; renewed: Renewed | null }>(
+    "select new->'stars' as stars, new->'renewed' as renewed from bubble_changes where id = $1",
+    [change.id],
+  );
   const stars = recorded.rows[0]?.stars;
   if (stars === undefined || stars === null) return { status: "bad_request" };
+  // A keep from before F5 kept no renewal.
+  const renewed = recorded.rows[0]?.renewed ?? { rhythmRenewed: [], stillWant: null };
   const bubble = await readBubble(db, userId, change.bubbleId);
   // Deleted since (it, or the only friend on it): it's in Recently deleted, hidden everywhere.
   if (bubble === null || bubble.deletedAt !== null) return { status: "not_found" };
-  return { status: "done", bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id };
+  return { status: "done", bubble, stars, starTotal: await starTotalOf(db, userId), changeId: change.id, ...renewed };
 }
 
 export function doneStore(pool: pg.Pool): DoneStore {
@@ -98,19 +105,26 @@ export function doneStore(pool: pg.Pool): DoneStore {
         }
         // Keeping it is a catch-up with each friend kept with; "I went anyway" isn't (decision 13).
         const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
+        // Read before last_caught_up_on moves, so the rules see each friend as they were.
+        const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, today, "catch_up", today);
+        const renewed = renewedAnswer(floated);
         await db.query(
           `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
            where user_id = $1 and id = any($2::uuid[])`,
           [userId, caughtUp, today],
         );
         const after = await reread(db, userId, bubble.id);
-        const old = { rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })) };
+        const old = {
+          rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })),
+          rhythm,
+        };
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'done', $3, $4, $5, $6) returning id`,
-          [userId, bubble.id, actionId, old, { doneOn: today, caughtUp, stars, after: fingerprint(after) }, now],
+          [userId, bubble.id, actionId, old, { doneOn: today, caughtUp, stars, renewed, after: fingerprint(after) }, now],
         );
-        return { status: "done", bubble: after, stars, starTotal: await starTotalOf(db, userId), changeId: insertedId(change.rows) };
+        const starTotal = await starTotalOf(db, userId);
+        return { status: "done", bubble: after, stars, starTotal, changeId: insertedId(change.rows), ...renewed };
       });
     },
   };

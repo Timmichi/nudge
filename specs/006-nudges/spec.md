@@ -139,7 +139,8 @@ Priya's birthday Sat Dec 19):
 - **Any catch-up** (a bubble done for them, "We caught up", "I went anyway" excluded, F4) closes their open rhythm
   nudge only when it starts a new stretch whose window begins after today: `done` if it was the one done, else
   `not_needed`. A backdated one that moves the clock less re-dates the open nudge instead; one dated before the clock's
-  start (a break's end, a "Sam cancelled") changes nothing. Undo of that catch-up reopens it.
+  start (a break's end, a "Sam cancelled") moves nothing, but still starts a waiting less-often rhythm (5a), closing the
+  nudge if that puts its window after today. Undo of that catch-up reopens it.
 - **Not today:** only on a rhythm nudge, never on its due day; from the day after, again every day. `day` =
   tomorrow; it shows on tomorrow's board and nowhere in the strip (the strip counts promises only).
 - **Promise from a rhythm nudge:** a day up to the due day; overdue, today to 7 days ahead.
@@ -330,3 +331,7 @@ None.
   real clock, so after 30 or more Next days it hides at once and can't be restored; it should count real days (as the
   wipe does). A shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day whose
   job fails keeps its step: run-nudges before the next step makes that day's nudges (runs only make the day they're on).
+- Task 9 left (2026-12-13): "Sam cancelled" closes the rhythm nudge but its answer doesn't carry `rhythmRenewed` or
+  `stillWant`; deleting or restoring a catch-up from Recently deleted doesn't re-date the rhythm (2b); Coming up and
+  the Friends list don't hide a covered rhythm nudge or show "↻ renews rhythm"; a birthday nudge's words follow the
+  friend's birthday as it is now; the back line counts real days, so it's lost after a Next day.

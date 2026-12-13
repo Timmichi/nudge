@@ -12,6 +12,10 @@ import { createPromiseStore, type PromiseStore } from "../promises/store.js";
 import { nudgeAnswerStore, type NudgeAnswerStore } from "../nudges/answers.js";
 import { rerollStore, type RerollStore } from "../nudges/reroll.js";
 import type { Ai } from "../ai/nudges.js";
+import { rhythmFriends } from "../nudges/renew.js";
+import type { RhythmFriend } from "../../rules/rhythm.js";
+import { daySql } from "../../rules/day.js";
+import type { PromiseChange } from "../../rules/words.js";
 
 // Your bubbles (specs/004-today), and making and answering promises (PromiseStore, specs/005-promises). Every query
 // starts from your own rows in bubble_members, so someone else's bubble is never read.
@@ -31,6 +35,14 @@ export interface BubbleStore
   forBoards(userId: string, today: string, last: string): Promise<YourBubble[]>;
   // Your open promises after `today`, none deleted, for Coming up.
   ahead(userId: string, today: string): Promise<YourBubble[]>;
+  // Your open promises from before `today`, none deleted: waiting for their day's check-in (F7), they still cover a
+  // friend's rhythm until they're settled (specs/006-nudges "Covering").
+  waiting(userId: string, today: string): Promise<YourBubble[]>;
+  // These friends of yours with what the rhythm rules need, by id: for "↻ Renews rhythm" and a promise's due days.
+  rhythms(userId: string, friendIds: string[]): Promise<Map<string, RhythmFriend>>;
+  // Your moves and call-offs made on `today` (none undone) of promises with friends, newest first, for each friend on
+  // them: what a rhythm nudge's back line reads (rules/words.ts backLine).
+  changedToday(userId: string, today: string): Promise<(PromiseChange & { friendId: string })[]>;
   // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
   hasFriends(userId: string): Promise<boolean>;
   // Staging only (POST /v1/debug/sample-today): replaces your open sample bubbles with seven new ones for your first
@@ -54,9 +66,39 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...deletedStore(pool),
     ...nudgeAnswerStore(pool),
     ...rerollStore(pool, ai),
+    rhythms: (userId, friendIds) => rhythmFriends(pool, userId, friendIds),
+    async changedToday(userId, today) {
+      // Who it was with when changed (a move keeps them in old.wasWith, or before that old.friendIds; a call-off,
+      // the parts it called off), and the day each move went to.
+      const result = await pool.query<PromiseChange & { friendId: string }>(
+        `select w.friend_id as "friendId", c.kind, b.text, coalesce(c.new->>'day', b.day::text) as day,
+                c.old->>'day' as "oldDay",
+                array(select fr.first_name from bubble_members m join friends fr on fr.id = m.friend_id
+                      where m.bubble_id = b.id) as names
+         from bubble_changes c
+         join bubbles b on b.id = c.bubble_id
+         join users u on u.id = c.user_id
+         cross join lateral (
+           select x as friend_id from jsonb_array_elements_text(
+             case when c.kind = 'cancelled' then jsonb_path_query_array(c.old, '$.rows[*].friendId')
+                  when c.old ? 'wasWith' then c.old->'wasWith'
+                  when c.old ? 'friendIds' then c.old->'friendIds'
+                  else (select coalesce(jsonb_agg(m.friend_id), '[]') from bubble_members m
+                        where m.bubble_id = b.id and m.user_id = c.user_id and m.friend_id is not null) end) x
+         ) w
+         where c.user_id = $1 and c.kind in ('moved', 'cancelled') and c.undone_at is null and b.kind = 'promise'
+           and b.deleted_at is null and w.friend_id is not null and ${daySql("c.created_at", "u.time_zone")} = $2::date
+         order by c.created_at desc, c.id`,
+        [userId, today],
+      );
+      return result.rows;
+    },
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;
+    },
+    waiting(userId, today) {
+      return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day < $2", [today]);
     },
     ahead(userId, today) {
       return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day > $2", [today]);
@@ -87,10 +129,12 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
         ["promise", null, "Go for a run", "play", today, "07:00", null],
         ["promise", null, "Basketball", "meet_up", today, "18:00", a],
         ["nudge", "birthday", "Wish a happy birthday", "text", today, null, c],
-        ["nudge", "rhythm", "Ask how the week went", "call", today, null, a],
+        // The rhythm nudges are for friends with no promise by their due day, which would hide them (specs/006-nudges);
+        // with fewer than three friends they share one, and Basketball hides them.
+        ["nudge", "rhythm", "Ask how the week went", "call", today, null, c],
         ["nudge", "rhythm", "Send that playlist", "text", today, null, b, addDays(today, 3)],
         ["nudge", "just_in_time", "Ask how the offer went", "text", null, null, c],
-        ["promise", null, "Bring some soup", "give", addDays(today, 2), null, b],
+        ["promise", null, "Bring some soup", "give", addDays(today, 2), null, a],
       ];
       const client = await pool.connect();
       try {

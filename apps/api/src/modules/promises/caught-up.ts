@@ -8,6 +8,7 @@ import { starTotalOf } from "./done.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { renewedAnswer, renewRhythms, type RhythmBefore } from "../nudges/renew.js";
 
 // "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
 export interface CatchUp {
@@ -22,10 +23,12 @@ export interface CatchUp {
 }
 
 export type CaughtUp =
-  | { status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string }
+  | ({ status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
   | { status: "id_taken" }
   | { status: "bad_day" };
+
+type Renewed = ReturnType<typeof renewedAnswer>;
 
 export interface CaughtUpStore {
   // A bubble of kind caught_up, done on its day for that friend, earning its kind's stars; the friend's last catch-up
@@ -41,10 +44,14 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
         if (!isFriendId(friendId)) return { status: "not_found" };
         // Ids as Postgres writes them, so an id sent in capitals is the same catch-up.
         const c = { ...made, id: made.id.toLowerCase() };
-        // The friend locked first, as every change to their bubbles does (lockYours), so a delete can't cross it.
+        // One keep at a time for you, taken before any row as keeping takes it, so the two can't wait on each other.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        // The friend locked next, as every change to their bubbles does (lockYours), so a delete can't cross it.
         const friend = await db.query("select 1 from friends where user_id = $1 and id = $2 and deleted_at is null for no key update", [userId, friendId]);
         if (friend.rowCount === 0) return { status: "not_found" };
         let status: "new" | "again" = "again";
+        let rhythm: RhythmBefore[] = [];
+        let renewed: Renewed = { rhythmRenewed: [], stillWant: null };
         const already = await readBubble(db, userId, c.id);
         if (already !== null) {
           // A resend: the same catch-up with the same friend; any other bubble of yours with that id isn't one.
@@ -57,6 +64,10 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
             [c.id, c.text, c.details, c.countsAs, c.day],
           );
           if (inserted.rowCount === 0) return { status: "id_taken" };
+          // It renews their rhythm (an open rhythm nudge floats off), read before last_caught_up_on moves.
+          const renewal = await renewRhythms(db, userId, [friendId.toLowerCase()], c.day, "catch_up", today);
+          rhythm = renewal.before;
+          renewed = renewedAnswer(renewal.floated);
           // Its kind's stars, kept on the row (no Kept your word: nothing was promised).
           await db.query(
             `insert into bubble_members (bubble_id, user_id, friend_id, state, done_on, stars_earned)
@@ -81,14 +92,15 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
             [
               userId,
               c.id,
-              { rows: [{ friendId, state: "cancelled", doneOn: null, starsEarned: null }] },
-              { doneOn: c.day, caughtUp: [friendId], after: fingerprint(bubble) },
+              { rows: [{ friendId, state: "cancelled", doneOn: null, starsEarned: null }], rhythm },
+              { doneOn: c.day, caughtUp: [friendId], renewed, after: fingerprint(bubble) },
               now,
             ],
           );
         }
-        const change = await db.query<{ id: string }>(
-          "select id from bubble_changes where bubble_id = $1 and user_id = $2 and kind = 'done' order by created_at limit 1",
+        const change = await db.query<{ id: string; renewed: Renewed | null; undone: boolean }>(
+          `select id, new->'renewed' as renewed, undone_at is not null as undone from bubble_changes where bubble_id = $1 and user_id = $2 and kind = 'done'
+           order by created_at limit 1`,
           [c.id, userId],
         );
         const changeId = change.rows[0]?.id;
@@ -99,7 +111,9 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           [c.id, userId],
         );
         const stars = { kind: earned.rows[0]?.stars ?? 0, keptYourWord: 0 };
-        return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId };
+        // A resend answers what the first said (none kept from before F5); once undone, it renewed nothing.
+        const said = change.rows[0]?.undone === true ? { rhythmRenewed: [], stillWant: null } : (change.rows[0]?.renewed ?? renewed);
+        return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId, ...said };
       });
     },
   };

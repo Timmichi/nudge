@@ -1973,6 +1973,9 @@
                                       "doneOn": {
                                         "nullable": true,
                                         "type": "string"
+                                      },
+                                      "rhythmDueOn": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -2003,6 +2006,50 @@
                                     "name"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "writtenBy": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nudge",
+                                    "you"
+                                  ]
+                                },
+                                "rerollsLeft": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "notToday": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allowed",
+                                    "locked_due_today"
+                                  ]
+                                },
+                                "birthdayToday": {
+                                  "type": "boolean"
+                                },
+                                "renewsRhythmFor": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "friendId": {
+                                        "type": "string"
+                                      },
+                                      "nextDueOn": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "friendId",
+                                      "nextDueOn"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "backLine": {
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -2879,13 +2926,56 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "rhythmRenewed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "friendId": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "nextDueOn": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "friendId",
+                          "shortName",
+                          "nextDueOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stillWant": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "bubbleId": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bubbleId",
+                        "text"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "bubble",
                     "stars",
                     "starTotal",
-                    "changeId"
+                    "changeId",
+                    "rhythmRenewed",
+                    "stillWant"
                   ],
                   "additionalProperties": false
                 }
@@ -3563,13 +3653,56 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "rhythmRenewed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "friendId": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "nextDueOn": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "friendId",
+                          "shortName",
+                          "nextDueOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stillWant": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "bubbleId": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bubbleId",
+                        "text"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "bubble",
                     "stars",
                     "starTotal",
-                    "changeId"
+                    "changeId",
+                    "rhythmRenewed",
+                    "stillWant"
                   ],
                   "additionalProperties": false
                 }
@@ -3613,13 +3746,56 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "rhythmRenewed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "friendId": {
+                            "type": "string"
+                          },
+                          "shortName": {
+                            "type": "string"
+                          },
+                          "nextDueOn": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "friendId",
+                          "shortName",
+                          "nextDueOn"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stillWant": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "bubbleId": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "bubbleId",
+                        "text"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "bubble",
                     "stars",
                     "starTotal",
-                    "changeId"
+                    "changeId",
+                    "rhythmRenewed",
+                    "stillWant"
                   ],
                   "additionalProperties": false
                 }
