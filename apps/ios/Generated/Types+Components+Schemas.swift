@@ -411,26 +411,6 @@ extension Components {
                     case day
                     case year
                 }
-                internal init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.month = try container.decode(
-                        Swift.Int.self,
-                        forKey: .month
-                    )
-                    self.day = try container.decode(
-                        Swift.Int.self,
-                        forKey: .day
-                    )
-                    self.year = try container.decodeIfPresent(
-                        Swift.Int.self,
-                        forKey: .year
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "month",
-                        "day",
-                        "year"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/Friend/birthday`.
             internal var birthday: Components.Schemas.Friend.birthdayPayload?
@@ -459,21 +439,6 @@ extension Components {
                 internal enum CodingKeys: String, CodingKey {
                     case since
                     case until
-                }
-                internal init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.since = try container.decode(
-                        Swift.String.self,
-                        forKey: .since
-                    )
-                    self.until = try container.decodeIfPresent(
-                        Swift.String.self,
-                        forKey: .until
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "since",
-                        "until"
-                    ])
                 }
             }
             /// - Remark: Generated from `#/components/schemas/Friend/onBreak`.
@@ -559,91 +524,6 @@ extension Components {
                 case birthdayNudges
                 case rhythmDueOn
                 case nextRhythm
-            }
-            internal init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.firstName = try container.decode(
-                    Swift.String.self,
-                    forKey: .firstName
-                )
-                self.middleName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .middleName
-                )
-                self.lastName = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .lastName
-                )
-                self.shortName = try container.decode(
-                    Swift.String.self,
-                    forKey: .shortName
-                )
-                self.contactId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .contactId
-                )
-                self.rhythmDays = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .rhythmDays
-                )
-                self.birthday = try container.decodeIfPresent(
-                    Components.Schemas.Friend.birthdayPayload.self,
-                    forKey: .birthday
-                )
-                self.pips = try container.decode(
-                    Swift.Int.self,
-                    forKey: .pips
-                )
-                self.lastCaughtUpOn = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .lastCaughtUpOn
-                )
-                self.onBreak = try container.decodeIfPresent(
-                    Components.Schemas.Friend.onBreakPayload.self,
-                    forKey: .onBreak
-                )
-                self.status = try container.decode(
-                    Swift.String.self,
-                    forKey: .status
-                )
-                self.nudgesADay = try container.decode(
-                    Swift.Int.self,
-                    forKey: .nudgesADay
-                )
-                self.birthdayNudges = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .birthdayNudges
-                )
-                self.rhythmDueOn = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .rhythmDueOn
-                )
-                self.nextRhythm = try container.decodeIfPresent(
-                    Swift.Int.self,
-                    forKey: .nextRhythm
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "firstName",
-                    "middleName",
-                    "lastName",
-                    "shortName",
-                    "contactId",
-                    "rhythmDays",
-                    "birthday",
-                    "pips",
-                    "lastCaughtUpOn",
-                    "onBreak",
-                    "status",
-                    "nudgesADay",
-                    "birthdayNudges",
-                    "rhythmDueOn",
-                    "nextRhythm"
-                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/Bubble`.
@@ -764,36 +644,6 @@ extension Components {
                     case state
                     case doneOn
                 }
-                internal init(from decoder: any Swift.Decoder) throws {
-                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                    self.id = try container.decode(
-                        Swift.String.self,
-                        forKey: .id
-                    )
-                    self.shortName = try container.decode(
-                        Swift.String.self,
-                        forKey: .shortName
-                    )
-                    self.contactId = try container.decodeIfPresent(
-                        Swift.String.self,
-                        forKey: .contactId
-                    )
-                    self.state = try container.decode(
-                        Components.Schemas.Bubble.friendsPayloadPayload.statePayload.self,
-                        forKey: .state
-                    )
-                    self.doneOn = try container.decodeIfPresent(
-                        Swift.String.self,
-                        forKey: .doneOn
-                    )
-                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                        "id",
-                        "shortName",
-                        "contactId",
-                        "state",
-                        "doneOn"
-                    ])
-                }
             }
             /// - Remark: Generated from `#/components/schemas/Bubble/friends`.
             internal typealias friendsPayload = [Components.Schemas.Bubble.friendsPayloadPayload]
@@ -878,101 +728,6 @@ extension Components {
                 case bonusStars
                 case makesUpForBubbleId
                 case friends
-            }
-            internal init(from decoder: any Swift.Decoder) throws {
-                let container = try decoder.container(keyedBy: CodingKeys.self)
-                self.id = try container.decode(
-                    Swift.String.self,
-                    forKey: .id
-                )
-                self.kind = try container.decode(
-                    Components.Schemas.Bubble.kindPayload.self,
-                    forKey: .kind
-                )
-                self.nudgeType = try container.decodeIfPresent(
-                    Components.Schemas.Bubble.nudgeTypePayload.self,
-                    forKey: .nudgeType
-                )
-                self.text = try container.decode(
-                    Swift.String.self,
-                    forKey: .text
-                )
-                self.details = try container.decode(
-                    Swift.String.self,
-                    forKey: .details
-                )
-                self.countsAs = try container.decode(
-                    Components.Schemas.Bubble.countsAsPayload.self,
-                    forKey: .countsAs
-                )
-                self.stars = try container.decode(
-                    Swift.Int.self,
-                    forKey: .stars
-                )
-                self.day = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .day
-                )
-                self.time = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .time
-                )
-                self.state = try container.decode(
-                    Components.Schemas.Bubble.statePayload.self,
-                    forKey: .state
-                )
-                self.label = try container.decode(
-                    Swift.String.self,
-                    forKey: .label
-                )
-                self.line = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .line
-                )
-                self.place = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .place
-                )
-                self.firstDay = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .firstDay
-                )
-                self.keptYourWord = try container.decode(
-                    Swift.Bool.self,
-                    forKey: .keptYourWord
-                )
-                self.bonusStars = try container.decode(
-                    Swift.Int.self,
-                    forKey: .bonusStars
-                )
-                self.makesUpForBubbleId = try container.decodeIfPresent(
-                    Swift.String.self,
-                    forKey: .makesUpForBubbleId
-                )
-                self.friends = try container.decode(
-                    Components.Schemas.Bubble.friendsPayload.self,
-                    forKey: .friends
-                )
-                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                    "id",
-                    "kind",
-                    "nudgeType",
-                    "text",
-                    "details",
-                    "countsAs",
-                    "stars",
-                    "day",
-                    "time",
-                    "state",
-                    "label",
-                    "line",
-                    "place",
-                    "firstDay",
-                    "keptYourWord",
-                    "bonusStars",
-                    "makesUpForBubbleId",
-                    "friends"
-                ])
             }
         }
     }
