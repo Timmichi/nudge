@@ -40,16 +40,20 @@ ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_rerolls_left" CHECK (
 
 -- A due day exactly on a rhythm nudge: required there, refused on everything else (a promise made from one drops it).
 -- Added before the backfill below, so a rhythm nudge the release before writes meanwhile (staging's sample button) is
--- refused rather than slipping in without one and failing the validation.
+-- refused rather than slipping in without one and failing the validation. Until the new release is live (and after a
+-- rollback to the one before), that release's sample button and its Promise on a rhythm nudge are refused too: it
+-- doesn't know these columns. Only staging has rhythm nudges so far (its samples), so that's the whole cost.
 ALTER TABLE "bubbles" ADD CONSTRAINT "bubbles_due_on" CHECK (
     ("kind" = 'nudge' AND "nudge_type" = 'rhythm') = ("due_on" IS NOT NULL)
 ) NOT VALID;
 
 -- Rhythm nudges already there (staging's samples): F3 kept the due day in `day`, so it moves across, with a new rhythm
--- nudge's 3 rerolls. A rhythm nudge with no day (none is made that way) takes the date it was made. Every nudge so far
--- is a sample, which stands for Nudge's idea.
-UPDATE "bubbles" SET "due_on" = coalesce("day", "created_at"::date), "rerolls_left" = 3
-WHERE "kind" = 'nudge' AND "nudge_type" = 'rhythm' AND "due_on" IS NULL;
+-- nudge's 3 rerolls. A rhythm nudge with no day (none is made that way) takes your local date it was made, as 0007
+-- does. Every nudge so far is a sample, in Nudge's words.
+UPDATE "bubbles" b SET "due_on" = coalesce(b."day", (b."created_at" AT TIME ZONE u."time_zone")::date), "rerolls_left" = 3
+FROM "bubble_members" p, "users" u
+WHERE p."bubble_id" = b."id" AND u."id" = p."user_id"
+    AND b."kind" = 'nudge' AND b."nudge_type" = 'rhythm' AND b."due_on" IS NULL;
 UPDATE "bubbles" SET "written_by" = 'nudge' WHERE "kind" = 'nudge' AND "written_by" = 'you';
 
 ALTER TABLE "bubbles" VALIDATE CONSTRAINT "bubbles_rerolls_left";

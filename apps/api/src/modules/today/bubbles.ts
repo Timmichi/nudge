@@ -84,7 +84,7 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
         );
         // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
         // promise is promised today, on its day as first set, as what it counts as (specs/005-promises). A nudge
-        // stands for Nudge's idea; a rhythm nudge is due on its day, with 3 rerolls (specs/006-nudges).
+        // is in Nudge's words; a rhythm nudge is due on its day, with 3 rerolls (specs/006-nudges).
         for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId]] of samples.entries()) {
           await client.query(
             `with bubble as (

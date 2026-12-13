@@ -148,7 +148,7 @@ model Bubble {
   dueOn              DateTime?      @map("due_on") @db.Date
   // Rerolls left, 0 to 3: only on a rhythm nudge, 3 when made (F5).
   rerollsLeft        Int?           @map("rerolls_left")
-  // Whose words the title is: nudge (Nudge's idea) or you (edited or made by you) (F5).
+  // Whose words the title is: nudge (Nudge's words) or you (edited or made by you) (F5).
   writtenBy          String         @default("you") @map("written_by")
   // Clock time: 6 PM stays 6 PM wherever you are.
   time               DateTime?      @db.Time(0)
