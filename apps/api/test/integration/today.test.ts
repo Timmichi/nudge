@@ -273,6 +273,8 @@ describe("GET /v1/today", () => {
     const a = await signedUp("Europe/Paris");
     const sam = await friend(a.authorization, "Sam");
     const priya = await friend(a.authorization, "Priya", undefined, "priya-contact");
+    // Both every 2 weeks from Tue Dec 1: due Tue Dec 15.
+    await pool.query("update friends set created_at = '2026-12-01T12:00:00Z' where id = any($1::uuid[])", [[sam, priya]]);
     const basketball = await bubble(a.id, sam, { kind: "promise", text: "Basketball", countsAs: "meet_up", day: "2026-12-08", at: 1 });
     await pool.query(
       "insert into bubble_members (bubble_id, user_id, friend_id, created_at) values ($1, $2, $3, now() + interval '1 second')",
@@ -290,16 +292,14 @@ describe("GET /v1/today", () => {
     );
 
     const day = (await today(a.authorization)).days[0];
+    // An open part carries the last day the promise can move to and still renew that rhythm (specs/006-nudges): Priya's
+    // due day; Sam's cancel today renews his as if caught up (nudge-rebuild-spec F5), so his is Tue Dec 22.
     const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
-    const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
+    const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null, rhythmDueOn: "2026-12-15" };
     const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
     const samCancelled = { ...samOpen, state: "friend_cancelled" };
-    // Each friend's answer (their rhythm's due day is today-rhythm.test.ts's to check: it counts from when they were
-    // added, by the database's clock, not this test's).
-    const answers = (b: Shown) =>
-      b.friends.map(({ id, shortName, contactId, state, doneOn }) => ({ id, shortName, contactId, state, doneOn }));
-    expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, answers(b)])).toEqual([
-      ["Basketball", "open", "Sam", [samOpen, priyaOpen]],
+    expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([
+      ["Basketball", "open", "Sam", [{ ...samOpen, rhythmDueOn: "2026-12-22" }, priyaOpen]],
       ["Dinner", "open", "Priya", [samCancelled, priyaOpen]],
       ["Go for a run", "friend_cancelled", "Sam", [samWent]],
     ]);

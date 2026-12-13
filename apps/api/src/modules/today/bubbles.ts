@@ -68,14 +68,25 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...rerollStore(pool, ai),
     rhythms: (userId, friendIds) => rhythmFriends(pool, userId, friendIds),
     async changedToday(userId, today) {
+      // Who it was with when changed (a move that changed who's on it keeps them in old.friendIds; a call-off, the
+      // parts it called off), and the day each move went to.
       const result = await pool.query<PromiseChange & { friendId: string }>(
-        `select p.friend_id as "friendId", c.kind, b.text, b.day::text as day, c.old->>'day' as "oldDay"
+        `select w.friend_id as "friendId", c.kind, b.text, coalesce(c.new->>'day', b.day::text) as day,
+                c.old->>'day' as "oldDay",
+                array(select fr.first_name from bubble_members m join friends fr on fr.id = m.friend_id
+                      where m.bubble_id = b.id) as names
          from bubble_changes c
          join bubbles b on b.id = c.bubble_id
-         join bubble_members p on p.bubble_id = b.id and p.user_id = c.user_id
          join users u on u.id = c.user_id
+         cross join lateral (
+           select x as friend_id from jsonb_array_elements_text(
+             case when c.kind = 'cancelled' then jsonb_path_query_array(c.old, '$.rows[*].friendId')
+                  when c.old ? 'friendIds' then c.old->'friendIds'
+                  else (select coalesce(jsonb_agg(m.friend_id), '[]') from bubble_members m
+                        where m.bubble_id = b.id and m.user_id = c.user_id and m.friend_id is not null) end) x
+         ) w
          where c.user_id = $1 and c.kind in ('moved', 'cancelled') and c.undone_at is null and b.kind = 'promise'
-           and b.deleted_at is null and p.friend_id is not null and ${daySql("c.created_at", "u.time_zone")} = $2::date
+           and b.deleted_at is null and w.friend_id is not null and ${daySql("c.created_at", "u.time_zone")} = $2::date
          order by c.created_at desc, c.id`,
         [userId, today],
       );

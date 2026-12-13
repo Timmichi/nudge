@@ -90,6 +90,8 @@ export interface PromiseChange {
   text: string;
   day: string;
   oldDay: string | null;
+  // The first names of the friends on it, kept as written at the start of its title.
+  names: string[];
 }
 
 // "Back: dinner moved to Sat" (nudge-rebuild-spec F5): the one-time line on a rhythm nudge due on `dueOn` that's back
@@ -101,7 +103,9 @@ export function backLine(dueOn: string, today: string, changes: PromiseChange[])
     c.kind === "moved" ? c.oldDay !== null && covers(due, c.oldDay, today) && !covers(due, c.day, today) : covers(due, c.day, today),
   );
   if (ended === undefined) return null;
-  // "Dinner" reads "dinner" mid-sentence; "BBQ" or "iPhone setup" stay as written.
-  const title = /^\p{Lu}\p{Ll}/u.test(ended.text) ? ended.text.charAt(0).toLowerCase() + ended.text.slice(1) : ended.text;
+  // "Dinner" reads "dinner" mid-sentence; "BBQ", "iPhone setup" or "Noah's drinks" stay as written.
+  const first = ended.text.split(/[\s'’]/)[0] ?? "";
+  const lower = /^\p{Lu}\p{Ll}/u.test(ended.text) && !ended.names.includes(first);
+  const title = lower ? ended.text.charAt(0).toLowerCase() + ended.text.slice(1) : ended.text;
   return ended.kind === "moved" ? `Back: ${title} moved to ${dayWord(ended.day, today)}` : `Back: ${title} called off`;
 }

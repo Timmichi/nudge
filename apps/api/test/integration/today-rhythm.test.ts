@@ -17,8 +17,9 @@ const la = (local: string) => new Date(new Date(`${local}Z`).getTime() + 8 * 360
 let a: Signed;
 let sam: string;
 
-// Sam's open rhythm nudge, showing from `day` and due on `dueOn`.
-async function rhythmNudge(day: string, dueOn: string): Promise<string> {
+// An open rhythm nudge for `who` (Sam unless named), showing from `day` and due on `dueOn`.
+async function rhythmNudge(day: string, dueOn: string, who?: string): Promise<string> {
+  const friendId = who ?? sam;
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, due_on, rerolls_left, written_by)
      values ('nudge', 'rhythm', 'Send that playlist', 'text', $1, $2, 3, 'nudge') returning id`,
@@ -28,8 +29,8 @@ async function rhythmNudge(day: string, dueOn: string): Promise<string> {
   await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, nudge_key) values ($1, $2, $3, $4)", [
     id,
     a.id,
-    sam,
-    `rhythm:${sam}`,
+    friendId,
+    `rhythm:${friendId}`,
   ]);
   return id;
 }
@@ -88,6 +89,20 @@ describe("a promise covers the rhythm nudge", () => {
     expect(await ids()).toEqual([nudge]);
     await call(a, "PATCH", `/v1/bubbles/${far}`, { day: "2026-12-17", actionId: randomUUID() });
     expect(await ids()).toEqual([]);
+  });
+
+  // Review of #231: the back line goes to whoever the promise covered before the move, not whoever is on it now. Noah,
+  // also due Fri, is added in the same move to Sat. Break: "Back: basketball moved to Sat" on Noah's nudge, which
+  // basketball never covered.
+  it("gives the back line only to those the promise covered", async () => {
+    const noah = await friend(a, "Noah");
+    const samsNudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const noahsNudge = await rhythmNudge("2026-12-09", "2026-12-11", noah);
+    const basketball = await promiseOn("2026-12-11");
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", friendIds: [sam, noah], actionId: randomUUID() });
+    const shown = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: { id: string; backLine?: string }[] }[] }>();
+    const lines = Object.fromEntries((shown.days[0]?.bubbles ?? []).map((b) => [b.id, b.backLine ?? null]));
+    expect(lines).toEqual({ [samsNudge]: "Back: basketball moved to Sat", [noahsNudge]: null });
   });
 
   // Review of #229: a promise from an earlier day, open until its check-in, still covers. Dinner Wed Dec 9, not yet
@@ -162,5 +177,15 @@ describe("a bubble on Today reads", () => {
       renewsRhythmFor: [{ friendId: sam, nextDueOn: "2026-12-18" }],
       friends: [{ id: sam, rhythmDueOn: "2026-12-11" }],
     });
+  });
+
+  // Spec: once overdue, a promise dated today to 7 days ahead covers (Promise offers those days). Sam weekly, added
+  // Tue Nov 24: due Tue Dec 1. Break: the overdue due day sent, so the app warns on every move, even one that still
+  // renews (Dec 12 to Dec 17).
+  it("gives an overdue friend's last day a promise can move to and still renew", async () => {
+    await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-11-24T12:00:00")]);
+    await promiseOn("2026-12-12");
+    const days = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: object[] }[] }>().days;
+    expect(days[2]?.bubbles[0]).toMatchObject({ friends: [{ id: sam, rhythmDueOn: "2026-12-17" }] });
   });
 });

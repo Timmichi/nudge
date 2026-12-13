@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { covers, notToday, renewsRhythm, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
+import { covers, notToday, promiseDays, renewsRhythm, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
 import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
 import { backLine, birthdayWords, type Now, type PromiseChange } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
@@ -38,7 +38,8 @@ const TodayBubble = BubbleShape.extend({
   renewsRhythmFor: z.array(z.object({ friendId: z.string(), nextDueOn: z.string() })).optional(),
   // On a rhythm nudge back today because a promise stopped covering it: "Back: dinner moved to Sat".
   backLine: z.string().optional(),
-  // On a promise, each friend's due day (with a rhythm), so the app warns before a move past it.
+  // On a promise that covers a friend's rhythm, that friend's (open) last day it can move to and still renew it: the
+  // due day, or once overdue today + 7 (rules/rhythm.ts promiseDays), so the app warns before a move past it.
   friends: z.array(FriendOnShape.extend({ rhythmDueOn: z.string().optional() })),
 });
 type Rhythms = Map<string, RhythmFriend>;
@@ -90,12 +91,14 @@ function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: C
   });
   const dueOn = (friendId: string): string | undefined => {
     const rhythm = rhythms.get(friendId);
-    return bubble.kind === "promise" && rhythm !== undefined ? stretchOf(rhythm, now.date)?.dueOn : undefined;
+    const stretch = rhythm === undefined ? null : stretchOf(rhythm, now.date);
+    if (bubble.kind !== "promise" || bubble.day === null || stretch === null || !covers(stretch, bubble.day, now.date)) return undefined;
+    return promiseDays(stretch, now.date).last;
   };
   return {
     ...shown,
     friends: shown.friends.map((f) => {
-      const due = dueOn(f.id);
+      const due = f.state === "open" ? dueOn(f.id) : undefined;
       return due === undefined ? f : { ...f, rhythmDueOn: due };
     }),
     ...(renews.length === 0 ? {} : { renewsRhythmFor: renews }),
