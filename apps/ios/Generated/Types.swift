@@ -179,6 +179,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/not-today`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/not-today/post(notTodayNudge)`.
     func notTodayNudge(_ input: Operations.notTodayNudge.Input) async throws -> Operations.notTodayNudge.Output
+    /// Reroll a rhythm nudge: different words from Nudge
+    ///
+    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.
+    func rerollNudge(_ input: Operations.rerollNudge.Input) async throws -> Operations.rerollNudge.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -619,6 +626,23 @@ extension APIProtocol {
         body: Operations.notTodayNudge.Input.Body
     ) async throws -> Operations.notTodayNudge.Output {
         try await notTodayNudge(Operations.notTodayNudge.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Reroll a rhythm nudge: different words from Nudge
+    ///
+    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.
+    internal func rerollNudge(
+        path: Operations.rerollNudge.Input.Path,
+        headers: Operations.rerollNudge.Input.Headers = .init(),
+        body: Operations.rerollNudge.Input.Body
+    ) async throws -> Operations.rerollNudge.Output {
+        try await rerollNudge(Operations.rerollNudge.Input(
             path: path,
             headers: headers,
             body: body

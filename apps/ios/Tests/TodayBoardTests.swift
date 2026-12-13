@@ -39,7 +39,7 @@ struct TodayBoardTests {
     // A board whose order isn't any order the phone could work out (a nudge before a promise), so a phone that sorted
     // would change it; and a later day.
     private let answer = """
-        {"hasFriends":true,"days":[
+        {"hasFriends":true,"rerollsPaused":false,"days":[
           {"date":"2026-12-08","name":"Tue","bubbles":[
             \(bubble("n1", kind: "nudge", nudgeType: "rhythm", label: "Rhythm · due today", line: "This, or any catch-up today")),
             \(bubble("p1", kind: "promise", label: "Promise · 6 PM", alsoCancelled: "leo")),
@@ -123,12 +123,12 @@ struct TodayBoardTests {
     // friend on hasFriends alone.
     @Test func showsAPromiseToYourselfWithNoFriends() async {
         let lonely = """
-            {"hasFriends":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[
+            {"hasFriends":false,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[
               \(Self.bubble("y1", kind: "promise", label: "Promise", friend: nil))
             ],"friends":[],"done":0,"total":1}]}
             """
         let empty =
-            #"{"hasFriends":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[],"friends":[],"done":0,"total":0}]}"#
+            #"{"hasFriends":false,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[],"friends":[],"done":0,"total":0}]}"#
         guard case .loaded(let withRun) = await load(StubTransport(json: lonely)),
             case .loaded(let nothing) = await load(StubTransport(json: empty))
         else {

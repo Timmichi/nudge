@@ -218,7 +218,7 @@ model BubbleChange {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   bubbleId  String    @map("bubble_id") @db.Uuid
-  // moved, cancelled, done, skipped or not_today.
+  // moved, cancelled, done, skipped, not_today or rerolled (no Undo).
   kind      String
   // The app's id for the action: a resend with it changes nothing.
   actionId  String    @map("action_id") @db.Uuid

@@ -83,7 +83,8 @@ export function undoStore(pool: pg.Pool): UndoStore {
           [changeId, bubble.id, userId],
         );
         const change = found.rows[0];
-        if (change === undefined) return { status: "not_found" };
+        // A reroll has no Undo (specs/006-nudges 2c).
+        if (change === undefined || change.kind === "rerolled") return { status: "not_found" };
         if (change.undone_at !== null) return { status: "undone", bubble };
         // Too late after about 10 s, or once anything (an edit, another answer) has changed the bubble since.
         // (A later change counts even if the bubble looks as it did: moved to Sunday, back, and to Sunday again.)

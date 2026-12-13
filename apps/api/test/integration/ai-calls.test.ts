@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { capReached, logCall, type AiUser } from "../../src/modules/ai/calls.js";
+import { capHit, logCall, type AiUser } from "../../src/modules/ai/calls.js";
 
 // The AI's caps and its log (specs/006-nudges "The nightly job and the AI"), on the real ai_calls table. The calls
 // happen in February to April 2031, which only the AI tests use and each test clears first, so the app-wide monthly
@@ -65,7 +65,8 @@ describe("logCall", () => {
   });
 });
 
-describe("capReached", () => {
+// Which cap a call now would go over: your day ("day", back at 3 AM) or the app's month ("month"); null for none.
+describe("capHit", () => {
   // Spec: 40 calls per account a Nudge day. A refusal and a bad answer were answered (and charged), so they count.
   // Break: no daily cap, or one that stops a call early.
   it("stop at 40 answered calls today", async () => {
@@ -73,11 +74,11 @@ describe("capReached", () => {
     await made(user.id, 37, "ok", "2031-03-14T13:00:00Z");
     await made(user.id, 1, "refused", "2031-03-14T13:00:00Z");
     await made(user.id, 1, "bad_answer", "2031-03-14T13:00:00Z");
-    expect(await capReached(pool, user, NOW)).toBe(false);
+    expect(await capHit(pool, user, NOW)).toBeNull();
     await made(user.id, 1, "ok", "2031-03-14T13:00:00Z");
-    expect(await capReached(pool, user, NOW)).toBe(true);
+    expect(await capHit(pool, user, NOW)).toBe("day");
     // Someone else's day is their own.
-    expect(await capReached(pool, await newUser(), NOW)).toBe(false);
+    expect(await capHit(pool, await newUser(), NOW)).toBeNull();
   });
 
   // Break: counting failed and capped calls, so a night of outages uses up the day.
@@ -85,7 +86,7 @@ describe("capReached", () => {
     const user = await newUser();
     await made(user.id, 40, "failed", "2031-03-14T13:00:00Z");
     await made(user.id, 40, "capped", "2031-03-14T13:00:00Z");
-    expect(await capReached(pool, user, NOW)).toBe(false);
+    expect(await capHit(pool, user, NOW)).toBeNull();
   });
 
   // The day ends at 3 AM. Break: counting by the calendar date or the last 24 hours, so 2:30 AM's calls (the Nudge day
@@ -93,8 +94,8 @@ describe("capReached", () => {
   it("start each day's count at 3 AM", async () => {
     const user = await newUser();
     await made(user.id, 40, "ok", "2031-03-14T06:30:00Z"); // 2:30 AM Mar 14 in New York: Mar 13's Nudge day
-    expect(await capReached(pool, user, new Date("2031-03-14T06:45:00Z"))).toBe(true); // 2:45 AM, still Mar 13
-    expect(await capReached(pool, user, new Date("2031-03-14T07:30:00Z"))).toBe(false); // 3:30 AM, Mar 14
+    expect(await capHit(pool, user, new Date("2031-03-14T06:45:00Z"))).toBe("day"); // 2:45 AM, still Mar 13
+    expect(await capHit(pool, user, new Date("2031-03-14T07:30:00Z"))).toBeNull(); // 3:30 AM, Mar 14
   });
 
   // Break: one window for both counts, so the day's count starts again at midnight UTC on the 1st, part way through a
@@ -102,7 +103,7 @@ describe("capReached", () => {
   it("keep counting a day that runs into the next month", async () => {
     const user = await newUser();
     await made(user.id, 40, "ok", "2031-03-31T15:00:00Z"); // 11 AM Mar 31 in New York
-    expect(await capReached(pool, user, new Date("2031-04-01T01:00:00Z"))).toBe(true); // 9 PM, still Mar 31
+    expect(await capHit(pool, user, new Date("2031-04-01T01:00:00Z"))).toBe("day"); // 9 PM, still Mar 31
   });
 
   // Spec: 20,000 a month for the whole app, deleted accounts' calls included. Break: a cap per user only, or one
@@ -111,8 +112,11 @@ describe("capReached", () => {
     const user = await newUser();
     await made(null, 20_000, "ok", "2031-02-28T12:00:00Z");
     await made(null, 19_999, "ok", "2031-03-02T12:00:00Z");
-    expect(await capReached(pool, user, NOW)).toBe(false);
+    expect(await capHit(pool, user, NOW)).toBeNull();
     await made(null, 1, "ok", "2031-03-02T12:00:00Z");
-    expect(await capReached(pool, user, NOW)).toBe(true);
+    expect(await capHit(pool, user, NOW)).toBe("month");
+    // Both: the month's, since waiting for 3 AM wouldn't help.
+    await made(user.id, 40, "ok", "2031-03-14T13:00:00Z");
+    expect(await capHit(pool, user, NOW)).toBe("month");
   });
 });
