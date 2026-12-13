@@ -69,7 +69,7 @@ export interface AppConfig {
 function noBodyOn204(transform: typeof jsonSchemaTransform): typeof jsonSchemaTransform {
   return (input) => {
     const output = transform(input);
-    const response = (output.schema as { response?: Record<string, unknown> }).response;
+    const response = (output.schema as { response?: Record<string, unknown> } | undefined)?.response;
     if (response?.["204"] !== undefined) response["204"] = { type: "null", description: "No content" };
     return output;
   };
@@ -79,20 +79,23 @@ function noBodyOn204(transform: typeof jsonSchemaTransform): typeof jsonSchemaTr
 // refuses an answer carrying a field it doesn't know. So a server one change ahead of the phone's build broke Today
 // (2026-12-13). The answers the server sends stay open: an older build reads the fields it knows and skips the rest.
 // What the phone sends is unchanged: Zod checks it on arrival and drops any field a route doesn't name.
+// Keys that hold sample data, not schemas: left as written.
+const dataKeys = new Set(["default", "example", "examples", "const", "enum"]);
+
 function openObjects(schema: unknown): void {
   if (Array.isArray(schema)) {
     for (const item of schema) openObjects(item);
   } else if (schema !== null && typeof schema === "object") {
     const node = schema as Record<string, unknown>;
     if (node.additionalProperties === false) delete node.additionalProperties;
-    for (const value of Object.values(node)) openObjects(value);
+    for (const [key, value] of Object.entries(node)) if (!dataKeys.has(key)) openObjects(value);
   }
 }
 
 function openResponses(transform: typeof jsonSchemaTransform): typeof jsonSchemaTransform {
   return (input) => {
     const output = transform(input);
-    openObjects((output.schema as { response?: unknown }).response);
+    openObjects((output.schema as { response?: unknown } | undefined)?.response);
     return output;
   };
 }
