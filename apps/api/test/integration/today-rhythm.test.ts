@@ -73,6 +73,10 @@ describe("a promise covers the rhythm nudge", () => {
     expect(await today()).toMatchObject({ bubbles: [], total: 0 });
     await call(a, "PATCH", `/v1/bubbles/${dinner}`, { day: "2026-12-12", actionId: randomUUID() });
     expect(await ids()).toEqual([nudge]);
+    // With the one-time line saying why, for today only (nudge-rebuild-spec F5). Break: no line, or one the next day.
+    expect((await today()).bubbles[0]).toMatchObject({ backLine: "Back: basketball moved to Sat" });
+    accounts.clock.now = la("2026-12-11T10:00:00");
+    expect((await today()).bubbles[0]).not.toHaveProperty("backLine");
   });
 
   // Spec: once overdue, "an open promise with them dated today to 7 days ahead covers it". Due Tue Dec 1: a promise

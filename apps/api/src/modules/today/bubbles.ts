@@ -14,6 +14,8 @@ import { rerollStore, type RerollStore } from "../nudges/reroll.js";
 import type { Ai } from "../ai/nudges.js";
 import { rhythmFriends } from "../nudges/renew.js";
 import type { RhythmFriend } from "../../rules/rhythm.js";
+import { daySql } from "../../rules/day.js";
+import type { PromiseChange } from "../../rules/words.js";
 
 // Your bubbles (specs/004-today), and making and answering promises (PromiseStore, specs/005-promises). Every query
 // starts from your own rows in bubble_members, so someone else's bubble is never read.
@@ -38,6 +40,9 @@ export interface BubbleStore
   waiting(userId: string, today: string): Promise<YourBubble[]>;
   // These friends of yours with what the rhythm rules need, by id: for "↻ Renews rhythm" and a promise's due days.
   rhythms(userId: string, friendIds: string[]): Promise<Map<string, RhythmFriend>>;
+  // Your moves and call-offs made on `today` (none undone) of promises with friends, newest first, for each friend on
+  // them: what a rhythm nudge's back line reads (rules/words.ts backLine).
+  changedToday(userId: string, today: string): Promise<(PromiseChange & { friendId: string })[]>;
   // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
   hasFriends(userId: string): Promise<boolean>;
   // Staging only (POST /v1/debug/sample-today): replaces your open sample bubbles with seven new ones for your first
@@ -62,6 +67,20 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...nudgeAnswerStore(pool),
     ...rerollStore(pool, ai),
     rhythms: (userId, friendIds) => rhythmFriends(pool, userId, friendIds),
+    async changedToday(userId, today) {
+      const result = await pool.query<PromiseChange & { friendId: string }>(
+        `select p.friend_id as "friendId", c.kind, b.text, b.day::text as day, c.old->>'day' as "oldDay"
+         from bubble_changes c
+         join bubbles b on b.id = c.bubble_id
+         join bubble_members p on p.bubble_id = b.id and p.user_id = c.user_id
+         join users u on u.id = c.user_id
+         where c.user_id = $1 and c.kind in ('moved', 'cancelled') and c.undone_at is null and b.kind = 'promise'
+           and b.deleted_at is null and p.friend_id is not null and ${daySql("c.created_at", "u.time_zone")} = $2::date
+         order by c.created_at desc, c.id`,
+        [userId, today],
+      );
+      return result.rows;
+    },
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;

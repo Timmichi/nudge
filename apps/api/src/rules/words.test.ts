@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardBubble } from "./today.js";
-import { birthdayWords, clockWord, dayWord, wordsOf } from "./words.js";
+import { backLine, birthdayWords, clockWord, dayWord, wordsOf } from "./words.js";
 
 // The words on a bubble (spec F5's rhythm words; specs/004-today, question D). Break: a wrong day word, a time written
 // wrong, or a label for the wrong kind.
@@ -99,5 +99,22 @@ describe("a birthday nudge's words", () => {
       line: null,
       birthdayToday: false,
     });
+  });
+});
+
+// nudge-rebuild-spec F5: the rhythm nudge comes back "the moment it stops covering the rhythm (moved past the due
+// day, called off ...), with a one-time line saying why ('Back: dinner moved to Sat')". Due Fri Dec 11, today Tue
+// Dec 8. Break: a line for a move that still covers (or never did), the wrong day word, or a name lowercased.
+describe("the back line on a rhythm nudge", () => {
+  const moved = (text: string, oldDay: string, day: string) => ({ kind: "moved" as const, text, oldDay, day });
+  it("says what took the cover away", () => {
+    expect(backLine("2026-12-11", today, [moved("Dinner", "2026-12-11", "2026-12-12")])).toBe("Back: dinner moved to Sat");
+    expect(backLine("2026-12-11", today, [{ kind: "cancelled", text: "BBQ", day: "2026-12-10", oldDay: null }])).toBe(
+      "Back: BBQ called off",
+    );
+  });
+  it("says nothing for a move that still covers, or one that never did", () => {
+    expect(backLine("2026-12-11", today, [moved("Dinner", "2026-12-10", "2026-12-11")])).toBeNull();
+    expect(backLine("2026-12-11", today, [moved("Dinner", "2026-12-12", "2026-12-13")])).toBeNull();
   });
 });

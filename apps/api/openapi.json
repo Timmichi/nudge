@@ -2047,6 +2047,9 @@
                                     ],
                                     "additionalProperties": false
                                   }
+                                },
+                                "backLine": {
+                                  "type": "string"
                                 }
                               },
                               "required": [

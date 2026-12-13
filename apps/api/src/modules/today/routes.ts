@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { covers, notToday, renewsRhythm, stretchOf, type RhythmFriend } from "../../rules/rhythm.js";
 import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
-import { birthdayWords, type Now } from "../../rules/words.js";
+import { backLine, birthdayWords, type Now, type PromiseChange } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { onBreakOn } from "../friends/friends.js";
 import { todayFor } from "../../rules/day.js";
@@ -36,10 +36,13 @@ const TodayBubble = BubbleShape.extend({
   birthdayToday: z.boolean().optional(),
   // Whose rhythm doing it renews ("↻ Renews rhythm"), with the next due day if it's done on its day; left out when none.
   renewsRhythmFor: z.array(z.object({ friendId: z.string(), nextDueOn: z.string() })).optional(),
+  // On a rhythm nudge back today because a promise stopped covering it: "Back: dinner moved to Sat".
+  backLine: z.string().optional(),
   // On a promise, each friend's due day (with a rhythm), so the app warns before a move past it.
   friends: z.array(FriendOnShape.extend({ rhythmDueOn: z.string().optional() })),
 });
 type Rhythms = Map<string, RhythmFriend>;
+type Changes = (PromiseChange & { friendId: string })[];
 const Day = z.object({
   date: z.string(),
   // "Wed": the same three letters everywhere (spec F7 words).
@@ -73,7 +76,7 @@ const friendsOn = (b: YourBubble): FriendOn[] =>
 const firstFriend = (bubble: YourBubble): FriendOn | null => friendsOn(bubble)[0] ?? null;
 const onBreak = (friend: FriendOn | null, today: string): boolean => friend !== null && onBreakOn(friend, today);
 
-function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms): z.infer<typeof TodayBubble> {
+function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: Changes): z.infer<typeof TodayBubble> {
   const friend = firstFriend(bubble);
   const rhythm = bubble.kind === "nudge" && bubble.nudgeType === "rhythm" && bubble.state === "open" && bubble.dueOn != null;
   // A promise made from a birthday nudge keeps its nudge type, but reads as a promise.
@@ -96,6 +99,9 @@ function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms): z.infer<t
       return due === undefined ? f : { ...f, rhythmDueOn: due };
     }),
     ...(renews.length === 0 ? {} : { renewsRhythmFor: renews }),
+    ...(rhythm && bubble.dueOn != null && friend !== null
+      ? backLineOf(bubble.dueOn, now.date, changes.filter((c) => c.friendId === friend.id))
+      : {}),
     ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
     friend: friend === null ? null : personOf(friend),
     writtenBy: bubble.writtenBy,
@@ -105,6 +111,11 @@ function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms): z.infer<t
       : {}),
   };
 }
+
+const backLineOf = (dueOn: string, today: string, changes: Changes): { backLine?: string } => {
+  const line = backLine(dueOn, today, changes);
+  return line === null ? {} : { backLine: line };
+};
 
 // The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated on or before the
 // due day hides it (one from an earlier day too, until its check-in settles it); once overdue, one dated today to 7
@@ -164,9 +175,10 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const now = todayFor(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
-        const [mine, waiting, hasFriends, rerollsPaused] = await Promise.all([
+        const [mine, waiting, changes, hasFriends, rerollsPaused] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
           bubbles.waiting(request.userId, now.date),
+          bubbles.changedToday(request.userId, now.date),
           bubbles.hasFriends(request.userId),
           // The caps count real days, never Next day's pretend ones.
           bubbles.rerollsPaused({ id: account.id, timeZone: account.timeZone }, moment),
@@ -194,7 +206,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           return {
             date,
             name: dayName(date),
-            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms)),
+            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, changes)),
             friends: faces(counted),
             done: done.length,
             total: counted.length,

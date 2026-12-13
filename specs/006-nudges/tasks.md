@@ -23,7 +23,7 @@ can do.
 - [x] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
 - [x] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
   call answers `nudge_unavailable` with the roll kept; a resent `actionId` answers the same idea.
-- [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line; the birthday words and `birthdayToday`;
+- [x] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line; the birthday words and `birthdayToday`;
   Today shows a nudge only from its `day`, and hidden nudges don't stop a day clearing).
 - [ ] **10. Nudges a day and birthday nudges on a friend** (with the friends session).
 - [x] **11. F: the design board** (spec "Screens" 1 to 5), one option set, then your picks.

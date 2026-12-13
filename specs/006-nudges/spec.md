@@ -331,3 +331,7 @@ None.
   real clock, so after 30 or more Next days it hides at once and can't be restored; it should count real days (as the
   wipe does). A shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day whose
   job fails keeps its step: run-nudges before the next step makes that day's nudges (runs only make the day they're on).
+- Task 9 left (2026-12-13): "Sam cancelled" closes the rhythm nudge but its answer doesn't carry `rhythmRenewed` or
+  `stillWant`; deleting or restoring a catch-up from Recently deleted doesn't re-date the rhythm (2b); Coming up and
+  the Friends list don't hide a covered rhythm nudge or show "↻ renews rhythm"; a birthday nudge's words follow the
+  friend's birthday as it is now; the back line counts real days, so it's lost after a Next day.

@@ -4710,6 +4710,8 @@ internal enum Operations {
                                 internal typealias renewsRhythmForPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayloadPayload]
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmFor`.
                                 internal var renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/backLine`.
+                                internal var backLine: Swift.String?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -4737,6 +4739,7 @@ internal enum Operations {
                                 ///   - notToday:
                                 ///   - birthdayToday:
                                 ///   - renewsRhythmFor:
+                                ///   - backLine:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -4761,7 +4764,8 @@ internal enum Operations {
                                     rerollsLeft: Swift.Int? = nil,
                                     notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload? = nil,
                                     birthdayToday: Swift.Bool? = nil,
-                                    renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil
+                                    renewsRhythmFor: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload? = nil,
+                                    backLine: Swift.String? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -4787,6 +4791,7 @@ internal enum Operations {
                                     self.notToday = notToday
                                     self.birthdayToday = birthdayToday
                                     self.renewsRhythmFor = renewsRhythmFor
+                                    self.backLine = backLine
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -4813,6 +4818,7 @@ internal enum Operations {
                                     case notToday
                                     case birthdayToday
                                     case renewsRhythmFor
+                                    case backLine
                                 }
                                 internal init(from decoder: any Swift.Decoder) throws {
                                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4912,6 +4918,10 @@ internal enum Operations {
                                         Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload.self,
                                         forKey: .renewsRhythmFor
                                     )
+                                    self.backLine = try container.decodeIfPresent(
+                                        Swift.String.self,
+                                        forKey: .backLine
+                                    )
                                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                                         "id",
                                         "kind",
@@ -4936,7 +4946,8 @@ internal enum Operations {
                                         "rerollsLeft",
                                         "notToday",
                                         "birthdayToday",
-                                        "renewsRhythmFor"
+                                        "renewsRhythmFor",
+                                        "backLine"
                                     ])
                                 }
                             }
