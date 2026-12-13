@@ -88,6 +88,18 @@ public struct BubbleView: View {
     /// The paper ring round the face.
     static let faceRing: CGFloat = 3
 
+    /// Concept (look-5): the face and a name pill sit outside the circle at the bottom right, so the words keep the
+    /// whole bubble. The face is the prototype's size on a 150 pt bubble, its centre this far beyond the rim at 45°.
+    public static let tagFace: CGFloat = 36
+    static let tagOut: CGFloat = 10
+
+    /// Where the face-and-name tag sits on a bubble of radius `r`, in the bubble's points from its centre: the middle of
+    /// the tag, a circle round it that neighbours keep out of, and how far below the centre its bottom reaches.
+    public static func tag(radius r: CGFloat) -> (centre: CGVector, reach: CGFloat, bottom: CGFloat) {
+        let face = (r + tagOut) * 0.7071
+        return (CGVector(dx: face + 24, dy: face), 42, face + tagFace / 2 + faceRing)
+    }
+
     public init(_ bubble: Bubble) {
         self.bubble = bubble
     }
@@ -112,7 +124,8 @@ public struct BubbleView: View {
     public var body: some View {
         // One child per line, so the circle can fit each line where it sits: short lines near the top and bottom need
         // less room than a full-width one in the middle.
-        CircleFit(margin: Self.margin, face: !bubble.people.isEmpty) {
+        // The face is outside the circle, so the words can use all of it.
+        CircleFit(margin: Self.margin) {
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             if bubble.kind != .birthdayToday {
                 Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
@@ -148,10 +161,13 @@ public struct BubbleView: View {
                 // On the circle at 45° top right: half over the edge.
                 let r = geo.size.width / 2
                 Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
-                if let person = bubble.people.first {
-                    PersonPhoto(name: person.name, photo: person.photo, size: 2 * r * Self.faceShare)
-                        .background(Circle().fill(NudgeColor.paper).padding(-Self.faceRing))
-                        .position(x: r + r * Self.faceOut, y: r + r * Self.faceOut)
+                if !bubble.people.isEmpty {
+                    let face = (r + Self.tagOut) * 0.7071
+                    // The face's frame is placed; the name pill runs on to its right.
+                    FaceTag(people: bubble.people)
+                        .fixedSize()
+                        .frame(width: Self.tagFace, height: Self.tagFace, alignment: .leading)
+                        .position(x: r + face, y: r + face)
                 }
             }
         }
@@ -162,7 +178,7 @@ public struct BubbleView: View {
     }
 }
 
-/// Where a bubble answers a touch: its circle, and the face on its edge where it pokes out.
+/// Where a bubble answers a touch: its circle, and the face-and-name tag beside it.
 public struct BubbleShape: Shape {
     let face: Bool
 
@@ -172,11 +188,36 @@ public struct BubbleShape: Shape {
         var path = Path(ellipseIn: rect)
         if face {
             let r = rect.width / 2
-            let reach = r * BubbleView.faceShare + BubbleView.faceRing
-            let centre = CGPoint(x: rect.midX + r * BubbleView.faceOut, y: rect.midY + r * BubbleView.faceOut)
-            path.addEllipse(in: CGRect(x: centre.x - reach, y: centre.y - reach, width: 2 * reach, height: 2 * reach))
+            let face = (r + BubbleView.tagOut) * 0.7071
+            let half = BubbleView.tagFace / 2 + BubbleView.faceRing
+            path.addRoundedRect(
+                in: CGRect(
+                    x: rect.midX + face - half, y: rect.midY + face - half, width: 2 * half + 52, height: 2 * half),
+                cornerSize: CGSize(width: half, height: half))
         }
         return path
+    }
+}
+
+/// The face and name beside a bubble (concept, look-5): the lead's face, the prototype's size, with their name on a
+/// paper pill tucked behind it; "Sam +1" when there are more.
+private struct FaceTag: View {
+    let people: [Bubble.Person]
+
+    var body: some View {
+        if let lead = people.first {
+            HStack(spacing: -10) {
+                PersonPhoto(name: lead.name, photo: lead.photo, size: BubbleView.tagFace)
+                    .background(Circle().fill(NudgeColor.paper).padding(-BubbleView.faceRing))
+                    .zIndex(1)
+                Text(people.count > 1 ? "\(lead.calledBy) +\(people.count - 1)" : lead.calledBy)
+                    .font(NudgeFont.personChip).foregroundStyle(NudgeColor.ink).lineLimit(1)
+                    .padding(.leading, 15).padding(.trailing, 9).padding(.vertical, 4)
+                    .background(NudgeColor.paper, in: Capsule())
+                    .overlay(Capsule().strokeBorder(NudgeColor.chipEdge, lineWidth: 1))
+            }
+            .accessibilityHidden(true)
+        }
     }
 }
 

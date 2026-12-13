@@ -90,7 +90,8 @@ struct FloatingBubbles: View {
             // The board ends at the reminders tray: every bubble stays 8 pt (on screen) above its bottom.
             motion.arrange(
                 ids, on: spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2),
-                floor: board.height - NudgeSpace.s / max(scale, 0.1))
+                floor: board.height - NudgeSpace.s / max(scale, 0.1),
+                tagged: Set(bubbles.filter { !$0.people.isEmpty }.map(\.id)))
             // The held one left (saved elsewhere, or the board read again): nothing is held any more.
             if let id = hold.id, !ids.contains(id) { hold = Hold(ended: .now) }
         }
@@ -274,8 +275,8 @@ private struct Holdable: ViewModifier {
         link = nil
     }
 
-    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat) {
-        physics.arrange(ids, on: spots, entry: entry, floor: floor)
+    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, tagged: Set<String>) {
+        physics.arrange(ids, on: spots, entry: entry, floor: floor, tagged: tagged)
         wake()
     }
 

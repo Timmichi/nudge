@@ -41,6 +41,34 @@ struct BubblePhysicsTests {
         #expect(highest >= 0)
     }
 
+    /// Concept (look-5): the face-and-name tag sits outside each bubble at the bottom right. Breaks if the tag is left
+    /// out of the physics: the tag of the lowest bubble would hang into the reminders tray, or a neighbour would drift
+    /// over it. Five 80 pt bubbles with tags, drifting for 20 s: every tag stays above the floor and off every other
+    /// bubble (no closer than the soft push allows).
+    @Test func tagsStayAboveTheTrayAndOffTheOtherBubbles() {
+        var physics = BubblePhysics()
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470, tagged: Set(ids))
+        for id in ids { physics.setRadius(80, for: id) }
+        let tag = BubbleView.tag(radius: 80)
+        var lowest: CGFloat = 0
+        var tightest: CGFloat = .infinity
+        for _ in 0..<(20 * 60) {
+            _ = physics.step(1.0 / 60)
+            for a in physics.bodies {
+                lowest = max(lowest, a.position.y + tag.bottom * a.scale)
+                let centre = CGPoint(
+                    x: a.position.x + tag.centre.dx * a.scale, y: a.position.y + tag.centre.dy * a.scale)
+                for b in physics.bodies where b.id != a.id {
+                    let gap = hypot(b.position.x - centre.x, b.position.y - centre.y) / ((tag.reach + 80) * a.scale)
+                    tightest = min(tightest, gap)
+                }
+            }
+        }
+        #expect(lowest <= 470 + 0.001)
+        #expect(tightest >= NudgeMotion.Bubbles.pushTo - 0.05)
+    }
+
     /// Breaks if Reduce Motion lifts the lowest bubble off the tray without pushing it clear of its neighbour: five
     /// 90 pt bubbles, the lowest raised from 440 to 380, would sit 144 pt from the one at (258, 300), over its words.
     /// Pushed apart, every two are at least as far apart as the moving board keeps them (`pushTo` of their radii).

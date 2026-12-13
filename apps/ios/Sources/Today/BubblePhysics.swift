@@ -30,6 +30,9 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
+    /// The bubbles with a face-and-name tag beside them (concept, look-5): the tag keeps neighbours off and stays
+    /// above the floor too.
+    private var tagged: Set<String> = []
     /// Let go low on the board: it springs back up to its spot rather than being lifted to the floor in one frame.
     private var returning: Set<String> = []
     private var clock: Double = 0
@@ -53,8 +56,11 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    mutating func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity) {
+    mutating func arrange(
+        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, tagged: Set<String> = []
+    ) {
         self.floor = floor
+        self.tagged = tagged
         let ids = Array(ids.prefix(spots.count))
         departed = Dictionary(
             bodies.filter { !ids.contains($0.id) }.map { ($0.id, $0.position) }, uniquingKeysWith: { a, _ in a })
@@ -168,32 +174,54 @@ struct BubblePhysics {
                     let b = bodies[j]
                     // One not yet measured pushes nothing and is pushed by nothing.
                     guard a.radius > 0, b.radius > 0, a.opacity > 0.05, b.opacity > 0.05 else { continue }
-                    let dx = b.position.x - a.position.x
-                    let dy = b.position.y - a.position.y
-                    let distance = max(hypot(dx, dy), 0.5)
-                    let overlap = (reach(a) + reach(b)) * F.pushTo - distance
-                    guard overlap > 0 else { continue }
-                    let push = overlap / 4 / distance
-                    let moveA: CGFloat = a.id == held ? 0 : (b.id == held ? 2 : 1)
-                    let moveB: CGFloat = b.id == held ? 0 : (a.id == held ? 2 : 1)
-                    bodies[i].position.x -= dx * push * moveA
-                    bodies[i].position.y -= dy * push * moveA
-                    bodies[j].position.x += dx * push * moveB
-                    bodies[j].position.y += dy * push * moveB
-                    // Each loses its speed into the other, so two that rest pressed together don't keep a speed
-                    // the push undoes every frame (it would hold the board at full frame rate).
-                    let nx = dx / distance
-                    let ny = dy / distance
-                    let intoB = max(0, a.velocity.dx * nx + a.velocity.dy * ny)
-                    let intoA = min(0, b.velocity.dx * nx + b.velocity.dy * ny)
-                    bodies[i].velocity.dx -= nx * intoB
-                    bodies[i].velocity.dy -= ny * intoB
-                    bodies[j].velocity.dx -= nx * intoA
-                    bodies[j].velocity.dy -= ny * intoA
+                    push(i, a.position, reach(a), j, b.position, reach(b))
+                    // A tag keeps the other bubble's circle off it.
+                    if let tag = tag(bodies[i]) { push(i, tag.centre, tag.reach, j, bodies[j].position, reach(b)) }
+                    if let tag = tag(bodies[j]) { push(i, bodies[i].position, reach(a), j, tag.centre, tag.reach) }
                 }
             }
             for i in bodies.indices { keepInside(i) }
         }
+    }
+
+    /// Pushes bodies `i` and `j` apart where circles round `p` (on i) and `q` (on j) overlap: each moves half of the way
+    /// out; one pushed off the held bubble moves all of the way, since the held one doesn't move.
+    private mutating func push(_ i: Int, _ p: CGPoint, _ rp: CGFloat, _ j: Int, _ q: CGPoint, _ rq: CGFloat) {
+        let a = bodies[i]
+        let b = bodies[j]
+        let dx = q.x - p.x
+        let dy = q.y - p.y
+        let distance = max(hypot(dx, dy), 0.5)
+        let overlap = (rp + rq) * F.pushTo - distance
+        guard overlap > 0 else { return }
+        let push = overlap / 4 / distance
+        let moveA: CGFloat = a.id == held ? 0 : (b.id == held ? 2 : 1)
+        let moveB: CGFloat = b.id == held ? 0 : (a.id == held ? 2 : 1)
+        bodies[i].position.x -= dx * push * moveA
+        bodies[i].position.y -= dy * push * moveA
+        bodies[j].position.x += dx * push * moveB
+        bodies[j].position.y += dy * push * moveB
+        // Each loses its speed into the other, so two that rest pressed together don't keep a speed the push undoes
+        // every frame (it would hold the board at full frame rate).
+        let nx = dx / distance
+        let ny = dy / distance
+        let intoB = max(0, a.velocity.dx * nx + a.velocity.dy * ny)
+        let intoA = min(0, b.velocity.dx * nx + b.velocity.dy * ny)
+        bodies[i].velocity.dx -= nx * intoB
+        bodies[i].velocity.dy -= ny * intoB
+        bodies[j].velocity.dx -= nx * intoA
+        bodies[j].velocity.dy -= ny * intoA
+    }
+
+    /// A tagged bubble's tag, in the board's points, at the bubble's size now.
+    private func tag(_ body: Body) -> (centre: CGPoint, reach: CGFloat, bottom: CGFloat)? {
+        guard tagged.contains(body.id), body.radius > 0 else { return nil }
+        let k = reach(body) / body.radius
+        let tag = BubbleView.tag(radius: body.radius)
+        return (
+            CGPoint(x: body.position.x + tag.centre.dx * k, y: body.position.y + tag.centre.dy * k), tag.reach * k,
+            tag.bottom * k
+        )
     }
 
     /// Keeps a bubble on the board: its bottom never below the floor (the reminders tray, spec F3), and its top never
@@ -202,7 +230,7 @@ struct BubblePhysics {
     private mutating func keepInside(_ i: Int) {
         let b = bodies[i]
         guard b.id != held else { return }
-        let lowest = floor - reach(b)
+        let lowest = floor - max(reach(b), tag(b)?.bottom ?? 0)
         if returning.contains(b.id) {
             // Back between the floor and the top before the bounds hold it again, so it springs home from either.
             guard b.position.y <= lowest, held != nil || b.position.y >= reach(b) else { return }
