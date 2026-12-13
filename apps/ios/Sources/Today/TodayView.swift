@@ -32,6 +32,8 @@ struct TodayView: View {
     /// An answer given here is hiding its bubble while it saves (`TodayStore.answering`): only then is a board that
     /// empties a day just cleared, not one read again with nothing left (a new day, another phone).
     var answering = false
+    /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
+    var undos = 0
 
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
@@ -106,6 +108,7 @@ struct TodayView: View {
         // Undo takes the pill away: Kept your word's beat still waiting for it doesn't play.
         .onChange(of: pill == nil) { _, gone in if gone { effects.stop() } }
         .onChange(of: bubbles.isEmpty) { wasEmpty, isEmpty in justCleared = answering && !wasEmpty && isEmpty }
+        .onChange(of: undos) { justCleared = false }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in

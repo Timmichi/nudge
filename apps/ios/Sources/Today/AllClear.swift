@@ -54,7 +54,13 @@ struct AllClearView: View {
                 // Today opened clear, or the moment already played today: the quiet words fade in, unless this turns
                 // out to be the last bubble just answered (which ends this wait).
                 try? await Task.sleep(for: .milliseconds(150))
-                if !Task.isCancelled { withAnimation(NudgeMotion.settle) { quiet = true } }
+                guard !Task.isCancelled else { return }
+                // A moment cut short (Today closed after the blink, then opened again) ends here too.
+                blinked = false
+                withAnimation(NudgeMotion.settle) {
+                    start = nil
+                    quiet = true
+                }
                 return
             }
             quiet = false

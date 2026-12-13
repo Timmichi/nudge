@@ -73,6 +73,8 @@ import SwiftUI
     private var saving: Set<String> = []
     /// An answer is hiding its bubble while it saves: a board that empties now was cleared here, not read again.
     var answering: Bool { !saving.isEmpty }
+    /// Undos tapped: the all-clear moment stops at once, before the undone bubble is back on the board.
+    private(set) var undos = 0
     private var saved: Set<String> = []
 
     /// - Parameters:
@@ -279,6 +281,7 @@ import SwiftUI
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
+        undos += 1
         starMoves += 1
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
