@@ -75,6 +75,22 @@ function fakeAnthropic(reply: Message | Error): { ai: Ai; sent: MessageCreatePar
   return { ai, sent, reported };
 }
 
+// Anthropic's server, faked at the network: a streamed answer (Server-Sent Events) of `text`, ending with
+// `stopReason`, 1,500 tokens in and 400 out. The real SDK reads it.
+function streamed(text: string, stopReason: string): typeof globalThis.fetch {
+  const start = { id: "msg_test", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [] };
+  const events = [
+    { type: "message_start", message: { ...start, stop_reason: null, usage: { input_tokens: 1500, output_tokens: 1 } } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: stopReason, stop_sequence: null }, usage: { output_tokens: 400 } },
+    { type: "message_stop" },
+  ];
+  const body = events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+  return () => Promise.resolve(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+}
+
 // The spec's worked example: 1,500 tokens in and 400 out.
 const message = (answer: unknown, stopReason: Message["stop_reason"] = "end_turn"): Message =>
   ({
@@ -191,6 +207,30 @@ describe("writeNudges", () => {
     expect((await loggedFor(user.id)).filter((row) => row.result === "capped")).toEqual([
       { result: "capped", input_tokens: 0, output_tokens: 0, cost: "0" },
     ]);
+  });
+
+  // Break: letting the SDK parse the answer first, so a refusal or a cut-off answer throws and is logged as a free
+  // failed call, and reported.
+  it("read the answer itself through the real SDK, a refusal included", async () => {
+    const user = await newUser();
+    const reported: string[] = [];
+    const report = (problem: string, reason: string) => reported.push(`${problem}: ${reason}`);
+    const sdk = (fetch: typeof globalThis.fetch) => anthropicFrom({ ANTHROPIC_API_KEY: "test" }, report, fetch);
+    const answer = JSON.stringify({ friends: [{ friend: 1, nudges: [coffee] }] });
+    expect(await writeNudges(sdk(streamed(answer, "end_turn")), pool, user, [sam], NOW)).toEqual({
+      result: "ok",
+      nudges: [coffee],
+    });
+    const refusal = streamed("I can't help with that.", "refusal");
+    expect(await writeNudges(sdk(refusal), pool, user, [sam], NOW)).toEqual({ result: "refused", nudges: [fromList] });
+    const cutOff = streamed('{"friends": [', "max_tokens");
+    expect(await writeNudges(sdk(cutOff), pool, user, [sam], NOW)).toEqual({ result: "bad_answer", nudges: [fromList] });
+    expect((await loggedFor(user.id)).map((row) => `${row.result} ${row.cost}`).sort()).toEqual([
+      "bad_answer 0.00035",
+      "ok 0.00035",
+      "refused 0.00035",
+    ]);
+    expect(reported).toEqual([]);
   });
 
   // Break: requiring the key (the server or a test crashes on the Mac), or logging a call that was never made.

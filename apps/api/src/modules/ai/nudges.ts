@@ -26,10 +26,15 @@ export interface Ai {
 // nowhere else. The SDK makes its own quick retries (2, within seconds) for an outage, overload or timeout (6b). The
 // answer is streamed, so a long one (many friends) isn't cut off by the 60-second timeout, which covers only the wait
 // for it to start; 5 minutes in all is the most a person's night waits.
-export function anthropicFrom(env: Record<string, string | undefined>, report: Ai["report"]): Ai | null {
+// Tests pass `fetch` to stand in for the network.
+export function anthropicFrom(
+  env: Record<string, string | undefined>,
+  report: Ai["report"],
+  fetch?: typeof globalThis.fetch,
+): Ai | null {
   const apiKey = env.ANTHROPIC_API_KEY;
   if (apiKey === undefined || apiKey === "") return null;
-  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000 });
+  const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000, fetch });
   const ask: AskAnthropic = (request) =>
     client.messages.stream(request, { signal: AbortSignal.timeout(5 * 60_000) }).finalMessage();
   return { ask, report };
@@ -86,6 +91,10 @@ const Answer = z.object({
   ),
 });
 
+// Only the JSON schema. zodOutputFormat also hands the SDK a parser, which would read the answer inside finalMessage()
+// and throw on a refusal or a cut-off one before readAnswer could log it as refused or bad_answer.
+const ANSWER_FORMAT = { type: "json_schema" as const, schema: zodOutputFormat(Answer).schema };
+
 function requestFor(friends: FriendToWrite[]): MessageCreateParamsNonStreaming {
   const sent = friends.map((friend, i) => ({
     friend: i + 1,
@@ -99,7 +108,7 @@ function requestFor(friends: FriendToWrite[]): MessageCreateParamsNonStreaming {
     // About 500 tokens per friend covers three short nudges with room to spare (they take about half that).
     max_tokens: Math.min(64_000, 1_000 + 500 * friends.length),
     // Effort low: short answers, fast and cheap (Haiku 5.5's default is medium).
-    output_config: { effort: "low", format: zodOutputFormat(Answer) },
+    output_config: { effort: "low", format: ANSWER_FORMAT },
     system: SYSTEM,
     messages: [{ role: "user", content: JSON.stringify({ friends: sent }) }],
   };
@@ -134,7 +143,7 @@ function withList(friends: FriendToWrite[], written: (Nudge | null)[]): Nudge[] 
   return friends.map((friend, i) => {
     const nudge = written[i] ?? null;
     if (nudge !== null) return nudge;
-    const listed = { ...fallbackFor([...tonight, ...friend.recent.map((b) => b.title)]), details: "" };
+    const listed = { ...fallbackFor(friend.recent.map((b) => b.title), tonight), details: "" };
     tonight.unshift(listed.text);
     return listed;
   });

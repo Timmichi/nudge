@@ -185,4 +185,16 @@ describe("the hand-written list", () => {
     }
     expect(seen.size).toBe(15);
   });
+
+  // Break: tonight's nudges for other friends pushing this friend's own bubbles out of their last 10, so one of those
+  // comes again; or none left on a night with more friends than the list.
+  it("passes over tonight's nudges for other friends too, while another is free", () => {
+    const photo = "Send them a photo from your day";
+    const call = "Call just to hear how they are";
+    const recent = [...Array.from({ length: 9 }, (_, i) => `Something else ${String(i)}`), call];
+    // After the photo comes the call, which is among the 10, so the next in turn.
+    expect(fallbackFor(recent, [photo]).text).toBe("Think of one thing you love about them");
+    const everyOne = Object.values(fallbacks).flat();
+    expect(fallbackFor(recent, everyOne).text).toBe("Think of one thing you love about them");
+  });
 });
