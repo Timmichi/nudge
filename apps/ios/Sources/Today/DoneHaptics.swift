@@ -100,10 +100,14 @@ struct HapticPattern: Equatable {
         engine?.isAutoShutdownEnabled = true
     }
 
-    func play(_ pattern: HapticPattern) {
-        guard let engine, let built = try? Self.build(pattern) else { return }
+    /// Returns what's playing, so a moment called off part way can stop it (nil when silent).
+    @discardableResult
+    func play(_ pattern: HapticPattern) -> CHHapticPatternPlayer? {
+        guard let engine, let built = try? Self.build(pattern), let player = try? engine.makePlayer(with: built)
+        else { return nil }
         try? engine.start()
-        try? engine.makePlayer(with: built).start(atTime: CHHapticTimeImmediate)
+        try? player.start(atTime: CHHapticTimeImmediate)
+        return player
     }
 
     private static func build(_ pattern: HapticPattern) throws -> CHHapticPattern {
