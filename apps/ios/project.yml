@@ -72,6 +72,8 @@ targets:
         # App Store Connect refuses a build without it (first upload, run 47072051186); the icon is in Assets.xcassets.
         CFBundleIconName: AppIcon
         UILaunchScreen: {}
+        # Lets ProMotion iPhones draw Today's moving bubbles at 120 fps (iOS caps apps at 60 without it).
+        CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
