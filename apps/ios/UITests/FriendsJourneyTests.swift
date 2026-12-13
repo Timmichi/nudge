@@ -131,7 +131,8 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(ana.waitForExistence(timeout: 5), "Back should go to the list")
         ana.tap()
         XCTAssertTrue(two.waitForExistence(timeout: 5), "The page should open again")
-        XCTAssertTrue(two.isSelected, "Nudges a day should still be 2")
+        let chosen = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: two)
+        XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
     }
 
     @MainActor
