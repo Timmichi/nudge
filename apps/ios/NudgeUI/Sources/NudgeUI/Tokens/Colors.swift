@@ -18,7 +18,8 @@ public enum NudgeColor {
     public static let quiet = Color(light: 0x9AA3B8, dark: 0x8D94A6)
     /// Hairlines between rows.
     public static let line = Color(light: 0xE3E7EE, dark: 0x25262C)
-    /// Promises: their words, stamps and stars. In dark it's Obsidian's berry.
+    /// Promises (their words, stamps and stars), and every action that does something for a friend (Did it, Promise,
+    /// Show up now; decided 2026-12-13). In dark it's Obsidian's berry.
     public static let maroon = Color(light: 0xB3264F, dark: 0xFF5C8A)
     /// The fill behind white words or icons (the main button, count badges): a deeper berry in dark, so white on it
     /// stays readable.

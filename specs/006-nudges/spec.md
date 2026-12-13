@@ -267,10 +267,10 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
 3. **After a done: DECIDED 2026-12-12.** Never more than two pills: "Met up with Noah ★ +80" with Undo, and the gold
    "Kept your word ★ +40" if earned. When Undo runs out (6 s) they leave, then "Rhythm with Noah renewed · next due
    Dec 16" slides in: the same dark pill, rhythm icon, no button, 3 s, then fades. Gold is the only other colour.
-4. **Colours on a nudge's sheet: DECIDED 2026-12-12.** Did it filled maroon (the one main button), Promise maroon
-   outline, Show up now blue outline (the nudge's own action, the one to encourage), Not today and Skip quiet (white,
-   soft grey edge, ink soft at medium weight); the dice blue; Fixed, Add a day, Optional and Change ink soft. Save on
-   the edit sheet stays maroon. A promise's own sheet keeps its maroon.
+4. **Colours on a nudge's sheet: DECIDED 2026-12-12, Show up now changed 2026-12-13.** Did it filled maroon (the one
+   main button), Promise and Show up now maroon outlines (maroon is doing something for the friend), Not today and
+   Skip quiet (white, soft grey edge, ink soft at medium weight); the dice blue; Fixed, Add a day, Optional and Change
+   ink soft. Save on the edit sheet stays maroon. A promise's own sheet keeps its maroon.
 5. **The rhythm sheet: DECIDED 2026-12-13.** A sheet over the friend's page, opened from the Rhythm row (screen 2),
    from the rhythm line under their name, and from Friends → hold → Change rhythm. The six choices, Any rhythm (1 to
    365 days, − and +) and No rhythm; under them a line saying what Save will do, from `rhythm-choices`: "Next due Sat

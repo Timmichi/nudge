@@ -5,11 +5,9 @@ public struct NudgeButton: View {
     public enum Kind: Sendable {
         /// The one main action on a sheet ("Already showed up"): maroon, filled.
         case main
-        /// Other actions ("Show up now", "Call it off"): white with a maroon edge.
+        /// Other actions that do something for the friend ("Promise", "Show up now"), and "Call it off" on a promise's
+        /// sheet: white with a maroon edge (decided 2026-12-13).
         case outlined
-        /// The nudge's own action on a nudge's sheet ("Show up now"): white with a nudge-blue edge and words, the one
-        /// to encourage (board "Exploring · F5 colour rule", decided 2026-12-12).
-        case nudge
         /// Setting a nudge aside ("Not today", "Skip"): white with a soft grey edge, ink-soft words at medium weight.
         case setAside
         /// A calm alternative ("Keep it as it was"): soft grey, filled.
@@ -77,9 +75,6 @@ private struct NudgeButtonStyle: ButtonStyle {
                 case .danger: Capsule().fill(NudgeColor.dangerFill)
                 case .outlined:
                     Capsule().fill(NudgeColor.paper).overlay(Capsule().strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
-                case .nudge:
-                    Capsule().fill(NudgeColor.paper).overlay(
-                        Capsule().strokeBorder(NudgeColor.blueText, lineWidth: 1.5))
                 case .setAside:
                     Capsule().fill(NudgeColor.paper).overlay(
                         Capsule().strokeBorder(NudgeColor.chipEdge, lineWidth: 1.5))
@@ -99,21 +94,20 @@ extension NudgeButton.Kind {
         switch self {
         case .main, .danger: .white
         case .outlined: NudgeColor.maroon
-        case .nudge: NudgeColor.blueText
         case .soft: NudgeColor.ink
         case .quiet, .setAside: NudgeColor.inkSoft
         }
     }
 }
 
-/// A nudge's sheet's four actions (decided 2026-12-12): Did it the one main button, Promise maroon (it makes a
-/// promise), Show up now blue (the nudge's own action), Not today quiet.
+/// A nudge's sheet's four actions: Did it the one main button, Show up now and Promise maroon outlines (they do
+/// something for the friend), Not today quiet (decided 2026-12-13).
 struct NudgeSheetActions: View {
     var body: some View {
         VStack(spacing: NudgeSpace.s) {
             HStack(spacing: NudgeSpace.s) {
                 NudgeButton("Did it", systemImage: "checkmark") {}
-                NudgeButton("Show up now", systemImage: "paperplane", kind: .nudge) {}
+                NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
             }
             HStack(spacing: NudgeSpace.s) {
                 NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {}
