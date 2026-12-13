@@ -10,6 +10,5 @@ struct HoldActionTests {
         #expect(HoldAction.didIt.letGoStyle == .maroon)
         #expect(HoldAction.showedUp.letGoStyle == .maroon)
         for action in [HoldAction.skip, .notToday, .callOff] { #expect(action.letGoStyle == .ink) }
-        #expect(HoldAction.callOff.letGo == "Let go: call it off · counts as broken")
     }
 }

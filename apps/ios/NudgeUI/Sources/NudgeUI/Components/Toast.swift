@@ -3,7 +3,7 @@ import SwiftUI
 /// A pill under the day strip (the Toast card, approved 2026-11-28; one format for every pill, board "Exploring · F4
 /// promises", d, picked 2026-12-07): a title, or a title and a quieter line under it; stars only in the done moment,
 /// right after the title; at most one action, Undo, with a ring that runs down for 6 s. Ink for what you did or
-/// changed, gold only for Kept your word. As wide as its words, 370 pt at most; longer words wrap. The screen places
+/// changed, gold only for Kept your word, magenta for "Let go" over a done while a bubble is held. As wide as its words, 370 pt at most; longer words wrap. The screen places
 /// it centred under the strip, gives each one its own `.id` (the change's id) so a new toast starts its ring afresh,
 /// and takes it away when `NudgeMotion.undoWindow` ends.
 public struct Toast: View {
@@ -14,8 +14,6 @@ public struct Toast: View {
         case gold
         /// "Let go" over a done or Promise: white words on magenta (spec F6, frame `UpNext/holding-over`).
         case maroon
-        /// "Let go" over Show up now: white words on blue.
-        case blue
     }
 
     let title: String
@@ -84,7 +82,6 @@ public struct Toast: View {
             switch style {
             case .ink: shape.fill(NudgeColor.toast)
             case .maroon: shape.fill(NudgeColor.maroonFill)
-            case .blue: shape.fill(NudgeColor.blueFill)
             case .gold:
                 shape.fill(
                     LinearGradient(
@@ -246,9 +243,8 @@ struct ToastStates: View {
             // After a done, once Undo is gone: the rhythm it renewed (title only, the rhythm's icon, no button).
             Toast("Rhythm with Noah renewed · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
-            // The top while a held bubble is over an action: done or Promise, Show up now, setting aside.
+            // The top while a held bubble is over an action: a done, or setting aside.
             Toast("Let go: did it", systemImage: "checkmark", style: .maroon)
-            Toast("Let go: show up now", systemImage: "paperplane", style: .blue)
             Toast("Let go: call it off · counts as broken", systemImage: "xmark")
         }
         .frame(maxWidth: .infinity)

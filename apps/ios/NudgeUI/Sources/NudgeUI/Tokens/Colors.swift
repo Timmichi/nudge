@@ -29,8 +29,6 @@ public enum NudgeColor {
     /// links and controls are `inkSoft`: blue means "this is a nudge" (decided 2026-12-07). In dark, the same soft
     /// grey as `blue`.
     public static let blueText = Color(light: 0x2F5FB3, dark: 0xAEB6C8)
-    /// Filled blue under white words, the same in both modes: "Let go: show up now" (decision 2026-12-13).
-    public static let blueFill = Color(hex: 0x2F5FB3)
     /// Done and kept.
     public static let sage = Color(light: 0x5E9A72, dark: 0x5CC98A)
     /// Stars, birthdays and quests.

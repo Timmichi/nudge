@@ -46,8 +46,8 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The top's colour while over it (spec F6, decision 2026-12-13): magenta for done (and Promise, when it comes),
-    /// dark for setting aside. Show up now's will be blue (`Toast.Style.blue`) when it's a pill here.
+    /// The top's colour while over it (spec F6, decision 2026-12-13): magenta for a done, a nudge's too; dark for
+    /// setting aside.
     var letGoStyle: Toast.Style { role == .done ? .maroon : .ink }
 
     /// Where it's caught, as a share of the board: a right thumb holding the bubble covers the lower right, so done
