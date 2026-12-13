@@ -14,8 +14,9 @@ async function openBirthdayNudges(db: Db, userId: string, friendId: string): Pro
   return result.rows.map((r) => ({ id: r.id, year: Number(r.key.split(":")[2]) }));
 }
 
-// Switched on again (5e): a birthday nudge whose birthday passed while it was off ends `not_needed`, so it never comes
-// back late; the rest are back on Today as they were.
+// Switched on again (5e): a birthday nudge whose birthday has passed ends `not_needed`, so it never comes back late
+// (when the switch went off isn't kept, so one already past then ends too), and all of them when the friend has no
+// birthday any more; the rest are back on Today as they were.
 export async function endPassedBirthdayNudges(
   db: Db,
   userId: string,
@@ -23,8 +24,9 @@ export async function endPassedBirthdayNudges(
   today: string,
 ): Promise<void> {
   const { birthday } = friend;
-  if (birthday === null) return;
-  const passed = (await openBirthdayNudges(db, userId, friend.id)).filter((n) => birthdayIn(birthday, n.year) < today);
+  const passed = (await openBirthdayNudges(db, userId, friend.id)).filter(
+    (n) => birthday === null || birthdayIn(birthday, n.year) < today,
+  );
   if (passed.length === 0) return;
   await db.query("update bubble_members set state = 'not_needed' where user_id = $1 and id = any($2::uuid[])", [
     userId,

@@ -243,7 +243,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
             "change is kept in the friend's history. removeBirthday true removes the birthday. remove clears " +
             "middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) " +
             "counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing " +
-            "no answer); true brings them back, ending any whose birthday passed while off. 404 for an id that " +
+            "no answer); true brings them back, ending any whose birthday has passed. 404 for an id that " +
             "isn't one of your friends.",
           security: [{ bearerAuth: [] }],
           params: FriendId,

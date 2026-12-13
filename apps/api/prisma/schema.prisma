@@ -187,7 +187,7 @@ model BubbleMember {
   // (specs/004-today, decision B).
   friendId    String?   @map("friend_id") @db.Uuid
   // open, done, cancelled (called off before its day), skipped, missed, friend_cancelled, expired or not_needed (a
-  // rhythm nudge something else made unnecessary, F5).
+  // rhythm nudge something else made unnecessary, or a birthday nudge whose birthday passed or went, F5).
   state       String    @default("open")
   // Your local date it was done: always on done, also on friend_cancelled for "I went anyway" (F4).
   doneOn      DateTime? @map("done_on") @db.Date

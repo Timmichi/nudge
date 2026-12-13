@@ -83,12 +83,23 @@ describe("switching birthday nudges off and on", () => {
     expect(await onToday()).toEqual([plan, offer]);
   });
 
-  // Spec 5e: "once the day has passed while off, they end not_needed". Break: a birthday nudge coming back after the
+  // Spec 5e: on again once the birthday has passed, they end not_needed. Break: a birthday nudge coming back after the
   // birthday it was for.
   it("ends one whose birthday passed while off", async () => {
     const plan = await nudge("birthday", "2026-12-05", `birthday:${sam}:2026:before`);
     await change({ birthdayNudges: false });
     accounts.clock.now = la("2026-12-13T10:00:00");
+    await change({ birthdayNudges: true });
+    expect(await onToday()).toEqual([]);
+    expect(await stateOf(plan)).toBe("not_needed");
+  });
+
+  // Spec 5e: "and so do all of them when the friend has no birthday any more". Break: a nudge for a birthday Sam no
+  // longer has coming back.
+  it("ends them all when the birthday was removed while off", async () => {
+    const plan = await nudge("birthday", "2026-12-05", `birthday:${sam}:2026:before`);
+    await change({ birthdayNudges: false });
+    await change({ removeBirthday: true });
     await change({ birthdayNudges: true });
     expect(await onToday()).toEqual([]);
     expect(await stateOf(plan)).toBe("not_needed");
