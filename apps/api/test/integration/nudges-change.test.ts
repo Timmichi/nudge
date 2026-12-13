@@ -62,6 +62,15 @@ describe("PATCH /v1/bubbles/:id on a nudge", () => {
     expect(await saved(id)).toMatchObject({ kind: "nudge", day: "2026-12-10", written_by: "you" });
   });
 
+  // written_by is whose words the title is (spec "Data"). Break: a kind-only edit making Nudge's title "yours", so
+  // the done answer asks "Still want to do this?" about words you never wrote; or an empty Save refused.
+  it("keeps Nudge's title Nudge's when only the kind changes, and an empty change is a no-op", async () => {
+    const id = await nudge();
+    expect((await request(a, "PATCH", `/v1/bubbles/${id}`, { countsAs: "call" })).statusCode).toBe(200);
+    expect(await saved(id)).toMatchObject({ text: "Send that playlist", written_by: "nudge" });
+    expect((await request(a, "PATCH", `/v1/bubbles/${id}`, {})).statusCode).toBe(200);
+  });
+
   // The day is the rhythm's (and Promise is how you pick another). Break: a day, time or friend changed on a nudge.
   it("refuses anything but its words and kind", async () => {
     const id = await nudge();

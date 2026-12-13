@@ -214,18 +214,18 @@ export function changeStore(pool: pg.Pool): ChangeStore {
 }
 
 // An open nudge changes only its words and kind, in place (specs/006-nudges, "The API": PATCH on a nudge takes text,
-// details and countsAs): it stays a nudge, now in your words, so a later catch-up asks "Still want to do this?". Its
-// day, time, place and friends are Nudge's; asking to change them is refused. No Undo (2c).
+// details and countsAs): it stays a nudge. A new title is your words (written_by: whose words the title is), so a
+// later catch-up asks "Still want to do this?". Its day, time, place and friends are Nudge's; asking to change them
+// is refused. Nothing sent changes nothing, as on a promise. No Undo (2c).
 async function changeNudge(db: Db, userId: string, bubble: YourBubble, changes: PromiseChanges): Promise<Changed> {
   if (bubble.state !== "open") return { status: "not_open" };
   const { text, details, countsAs } = changes;
   const others = [changes.day, changes.time, changes.place, changes.friendIds].some((value) => value !== undefined);
-  if (others || (text === undefined && details === undefined && countsAs === undefined)) return { status: "bad_request" };
+  if (others) return { status: "bad_request" };
   await writeBubble(db, bubble.id, {
-    ...(text === undefined ? {} : { text }),
+    ...(text === undefined || text === bubble.text ? {} : { text, written_by: "you" }),
     ...(details === undefined ? {} : { details }),
     ...(countsAs === undefined ? {} : { counts_as: countsAs }),
-    written_by: "you",
   });
   return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId: null };
 }

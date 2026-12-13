@@ -109,7 +109,7 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
     func makePromise(_ input: Operations.makePromise.Input) async throws -> Operations.makePromise.Output
-    /// Change a promise: words, details, kind, day, time, place or who's on it
+    /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
     /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. 409 not_open when it isn't open.
     ///
@@ -468,7 +468,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Change a promise: words, details, kind, day, time, place or who's on it
+    /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
     /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. 409 not_open when it isn't open.
     ///

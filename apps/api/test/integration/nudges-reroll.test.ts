@@ -192,6 +192,21 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     expect(await saved(rhythm)).toMatchObject({ text: "Send that playlist", rerolls_left: 3 });
   });
 
+  // Break: your own edit of a nudge's details or kind, saved while a reroll is out, overwritten without a word.
+  it("keeps your edit saved while the call is out", async () => {
+    const rhythm = await nudge("rhythm");
+    let answerIt: (m: Message) => void = () => undefined;
+    replies.push(new Promise((resolve) => (answerIt = resolve)));
+    const rolling = reroll(a, rhythm);
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    await request(a, "PATCH", `/v1/bubbles/${rhythm}`, { countsAs: "call" });
+    answerIt(answer([coffee]));
+    expect([(await rolling).statusCode, (await rolling).json()]).toEqual([503, { error: "nudge_unavailable" }]);
+    expect(await saved(rhythm)).toMatchObject({ text: "Send that playlist", counts_as: "call", rerolls_left: 3 });
+  });
+
   // Question B: the last 10 bubbles with them; the current nudge goes as `current`. Break: it sent again as a
   // recent bubble, pointing Claude back at what you want replaced.
   it("leaves the nudge being rerolled out of the recent bubbles sent", async () => {

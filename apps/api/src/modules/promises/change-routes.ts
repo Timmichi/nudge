@@ -50,7 +50,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       {
         schema: {
           operationId: "changePromise",
-          summary: "Change a promise: words, details, kind, day, time, place or who's on it",
+          summary: "Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words",
           description:
             "Only the fields sent change; remove clears time or place. Before its day anything changes; on its day " +
             "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A " +
