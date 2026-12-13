@@ -52,7 +52,7 @@ struct HomeView: View {
             switch account {
             case nil:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(NudgeColor.sky.ignoresSafeArea())
+                    .nudgeSky()
             case .ready:
                 NavigationStack {
                     Group {
@@ -144,7 +144,7 @@ struct HomeView: View {
                 }
                 .padding(NudgeSpace.page)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(NudgeColor.sky.ignoresSafeArea())
+                .nudgeSky()
             }
         }
         .task(id: attempt) {
