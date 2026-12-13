@@ -3537,7 +3537,7 @@ internal struct Client: APIProtocol {
     }
     /// Reroll a rhythm nudge: different words from Nudge
     ///
-    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable when Nudge can't write one now: the roll isn't used.
+    /// New text, details and counts as, written by Nudge, and one roll fewer (3 per nudge); the day stays. how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to 300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.

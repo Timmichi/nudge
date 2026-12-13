@@ -2,19 +2,20 @@ import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// POST /v1/bubbles/:id/reroll (specs/006-nudges, "The rules", "The API", 6c, 7b). Anthropic and the clock are faked;
-// the database and the rest are real. What is sent to Anthropic and how its answer is checked: ai-reroll.test.ts.
-// Expected from the spec: only rhythm nudges reroll, 3 times; a reroll replaces text, details and counts as and makes
-// it Nudge's words; the day stays; a failed call answers 503 nudge_unavailable with the roll kept.
+// POST /v1/bubbles/:id/reroll (specs/006-nudges, "The rules", "The API", 6c, 7a, 7b).
+// Anthropic and the clock are faked; the database and the rest are real. What is sent to Anthropic and how its answer
+// is checked: ai-reroll.test.ts. Expected from the spec: only rhythm nudges
+// reroll, 3 times; a reroll replaces text, details and counts as and makes it Nudge's words; the day stays; at the
+// daily limit 409 daily_limit; a failed call 503 nudge_unavailable with the roll kept; a resend answers the same.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 
-// Anthropic, faked: answers each call with the next reply (or throws it), and keeps what it was sent.
-const replies: (Message | Error)[] = [];
+// Anthropic, faked: answers each call with the next reply (or throws it, or waits for it), and keeps what it was sent.
+const replies: (Message | Error | Promise<Message>)[] = [];
 const sent: MessageCreateParamsNonStreaming[] = [];
 const ai: Ai = {
   ask: (request) => {
@@ -120,6 +121,40 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     const failed = await reroll(a, rhythm);
     expect([failed.statusCode, failed.json()]).toEqual([503, { error: "nudge_unavailable" }]);
     expect(await saved(rhythm)).toMatchObject({ text: "Send that playlist", rerolls_left: 3 });
+  });
+
+  // 7a. Break: a resend calling Nudge again, using a second roll, or answering differently.
+  it("answers a resent actionId the same, with one roll used", async () => {
+    const rhythm = await nudge("rhythm");
+    replies.push(answer([coffee]), answer([call]));
+    const actionId = randomUUID();
+    const first = await reroll(a, rhythm, { actionId });
+    const again = await reroll(a, rhythm, { actionId });
+    expect(again.json()).toEqual(first.json());
+    expect(first.json()).toMatchObject({ bubble: { text: coffee.text }, rerollsLeft: 2 });
+  });
+
+  // 7a with a slow call: the app gives up and resends while the first try is still out. Break: the resend answering
+  // "Couldn't reroll" (its own call failed) for a reroll the first try saved.
+  it("answers a resend made while the first try was out as the first, even when its own call fails", async () => {
+    const rhythm = await nudge("rhythm");
+    let answerFirst: (m: Message) => void = () => undefined;
+    let failSecond: (e: Error) => void = () => undefined;
+    replies.push(new Promise((resolve) => (answerFirst = resolve)), new Promise((_, reject) => (failSecond = reject)));
+    const actionId = randomUUID();
+    const first = reroll(a, rhythm, { actionId });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    const second = reroll(a, rhythm, { actionId });
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    answerFirst(answer([coffee]));
+    const firstAnswer: unknown = (await first).json();
+    failSecond(new Anthropic.APIConnectionError({ message: "down" }));
+    expect((await second).json()).toEqual(firstAnswer);
+    expect(firstAnswer).toMatchObject({ bubble: { text: coffee.text }, rerollsLeft: 2 });
   });
 
   // Question B: the last 10 bubbles with them; the current nudge goes as `current`. Break: it sent again as a

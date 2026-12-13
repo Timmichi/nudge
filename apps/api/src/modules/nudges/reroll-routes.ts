@@ -13,7 +13,7 @@ import type { BubbleStore } from "../today/bubbles.js";
 const BubbleId = z.object({ id: z.string() });
 const Reroll = z
   .object({
-    // The app's id for this reroll.
+    // The app's id for this reroll: a resend with it answers the same (7a).
     actionId: z.uuid(),
     how: z.enum(rerollHows),
     // make_it only: the kind to make it.
@@ -23,7 +23,7 @@ const Reroll = z
   })
   .refine((r) => (r.how === "make_it") === (r.kind !== undefined) && (r.how === "tell") === (r.words !== undefined));
 const Rerolled = z.object({ bubble: BubbleShape, rerollsLeft: z.int() });
-// A body that doesn't fit.
+// An actionId already used for something else, or a body that doesn't fit.
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const CantReroll = z.object({ error: z.enum(["not_rhythm", "not_open", "no_rerolls_left", "daily_limit"]) });
 const Unavailable = z.object({ error: z.literal("nudge_unavailable") });
@@ -42,7 +42,7 @@ export function rerollRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "how: like_this, what_nudge_knows, surprise, challenge, make_it (with kind) or tell (with words, up to " +
             "300 characters). Waits at most 15 seconds. 409 not_rhythm for any other bubble, not_open once it's " +
             "answered, no_rerolls_left, daily_limit at your 40 calls today (back at 3 AM). 503 nudge_unavailable " +
-            "when Nudge can't write one now: the roll isn't used.",
+            "when Nudge can't write one now: the roll isn't used. A resend with the same actionId answers the same.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: Reroll,
@@ -60,6 +60,7 @@ export function rerollRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           return { bubble: present(result.bubble, todayFor(account, moment)), rerollsLeft: result.rerollsLeft };
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "nudge_unavailable") return reply.code(503).send({ error: "nudge_unavailable" });
         return reply.code(409).send({ error: result.status });
       },

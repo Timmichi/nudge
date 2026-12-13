@@ -66,7 +66,7 @@ const offTheBoard = (bubble: YourBubble, today: string): boolean =>
 
 // One answer at a time for you, as keeping and Undo take it, so a resend that arrives while the first is still saving
 // waits and finds it.
-const lockYou = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+export const lockYou = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
 export function nudgeAnswerStore(pool: pg.Pool): NudgeAnswerStore {
   return {

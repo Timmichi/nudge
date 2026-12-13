@@ -8,13 +8,14 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { AiUser, Db } from "../ai/calls.js";
 import type { Ai, FriendToWrite, RecentBubble } from "../ai/nudges.js";
 import { rerollNudge, type RerollHow } from "../ai/reroll.js";
-import { lockYours } from "../promises/change.js";
+import { knownAction, lockYours } from "../promises/change.js";
 import { fingerprint, isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 import { reread } from "../promises/store.js";
+import { lockYou } from "./answers.js";
 import { RECENT } from "./night.js";
 
 // How to roll: `kind` comes with make_it, `words` (what you typed) with tell. `actionId` is the app's id for this
-// reroll, kept on its change row.
+// reroll: a resend with it answers the same.
 export interface RerollRequest {
   actionId: string;
   how: RerollHow;
@@ -22,7 +23,7 @@ export interface RerollRequest {
   words?: string | undefined;
 }
 
-type Refused = { status: "not_found" | "not_rhythm" | "not_open" | "no_rerolls_left" };
+type Refused = { status: "not_found" | "bad_request" | "not_rhythm" | "not_open" | "no_rerolls_left" };
 export type RerollAnswer =
   | { status: "rerolled"; bubble: YourBubble; rerollsLeft: number }
   | Refused
@@ -49,6 +50,22 @@ async function rerollable(
   const left = await db.query<{ rerolls_left: number | null }>("select rerolls_left from bubbles where id = $1", [bubble.id]);
   const rerollsLeft = left.rows[0]?.rerolls_left ?? null;
   return rerollsLeft !== null && rerollsLeft > 0 ? { bubble, rerollsLeft } : { status: "no_rerolls_left" };
+}
+
+// A resend of a reroll already saved: the nudge as it is now, with the rolls left that reroll answered; bad_request
+// when that actionId was used for something else; null when it's new.
+async function resent(db: Db, userId: string, id: string, actionId: string): Promise<RerollAnswer | null> {
+  const known = await knownAction(db, userId, actionId);
+  if (known === null) return null;
+  if (known.kind !== "rerolled" || known.bubbleId !== id.toLowerCase()) return { status: "bad_request" };
+  const bubble = await readBubble(db, userId, known.bubbleId);
+  if (bubble === null || bubble.deletedAt !== null) return { status: "not_found" };
+  const saved = await db.query<{ left: number }>("select (new->>'rerollsLeft')::int as left from bubble_changes where id = $1", [
+    known.id,
+  ]);
+  const rerollsLeft = saved.rows[0]?.left;
+  if (rerollsLeft === undefined) throw new Error(`change ${known.id} vanished`);
+  return { status: "rerolled", bubble, rerollsLeft };
 }
 
 // What Claude is told about the nudge's friend (question B): their short name, rhythm, the due day, and the last 10
@@ -78,6 +95,8 @@ async function friendOf(db: Db, userId: string, bubble: YourBubble): Promise<Fri
 export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
   return {
     async reroll(user, now, id, request) {
+      const known = await resent(pool, user.id, id, request.actionId);
+      if (known !== null) return known;
       const found = await rerollable(pool, user.id, id, false);
       if (!("bubble" in found)) return found;
       const friend = await friendOf(pool, user.id, found.bubble);
@@ -85,8 +104,13 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
       const { text, details, countsAs } = found.bubble;
       const { how, kind, words } = request;
       const rolled = await rerollNudge(ai, pool, user, { friend, current: { text, details, countsAs }, how, kind, words }, now);
-      if (rolled.status !== "rerolled") return { status: rolled.status };
       return inTransaction(pool, async (db) => {
+        // One answer at a time for you: a resend whose first try was saved while this one was out answers as that
+        // one did, even when this call failed.
+        await lockYou(db, user.id);
+        const again = await resent(db, user.id, id, request.actionId);
+        if (again !== null) return again;
+        if (rolled.status !== "rerolled") return { status: rolled.status };
         const still = await rerollable(db, user.id, id, true);
         if (!("bubble" in still)) return still;
         const { bubble, rerollsLeft } = still;
@@ -100,7 +124,7 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         await db.query(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'rerolled', $3, $4, $5, $6)`,
-          [user.id, bubble.id, request.actionId, old, { after: fingerprint(after) }, now],
+          [user.id, bubble.id, request.actionId, old, { after: fingerprint(after), rerollsLeft: rerollsLeft - 1 }, now],
         );
         return { status: "rerolled", bubble: after, rerollsLeft: rerollsLeft - 1 };
       });
