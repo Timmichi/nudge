@@ -36,8 +36,9 @@ export function pretendDays(pool: pg.Pool): PretendDays {
     },
     startOver(userId, realToday) {
       return inTransaction(pool, async (db) => {
-        // Holding your row: a run of tonight's job for you saves before this or, finding days_ahead moved, not at all.
-        const you = await db.query("select 1 from users where id = $1 for update", [userId]);
+        // The job's lock: a run for you saves before this or, finding days_ahead moved, makes nothing.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        const you = await db.query("select 1 from users where id = $1", [userId]);
         if (you.rowCount !== 1) return false;
         await db.query("delete from bubble_changes where user_id = $1", [userId]);
         // A bubble left with nobody goes with its last row (the delete_empty_bubble trigger).
