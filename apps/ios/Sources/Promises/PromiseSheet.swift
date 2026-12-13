@@ -352,11 +352,17 @@ struct PromiseSheet: View {
                 await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: base, to: draft)
             }
         } else if let nudge {
-            answer = await Saving.send("Promise", pause: .milliseconds(700), clock: ContinuousClock()) {
+            let promised = await Saving.send("Promise", pause: .milliseconds(700), clock: ContinuousClock()) {
                 [api = store.api, draft] in
                 await NudgeCalls.promise(api, id: nudge.id, draft)
             }
-            .map { _ -> String? in nil }
+            // An earlier try may have promised it as the card read then, and the server answers that promise as it
+            // is: what changed since goes as a change (nothing to change when that try never arrived).
+            if case .saved = promised, let first = sent, first != draft {
+                answer = await change(nudge.id, since: first)
+            } else {
+                answer = promised.map { _ -> String? in nil }
+            }
         } else {
             let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
                 [api = store.api, newId, draft] in
@@ -364,11 +370,7 @@ struct PromiseSheet: View {
             }
             if case .saved(false) = made, let first = sent, first != draft {
                 // An earlier try had made it with what it sent then: change it to what the card says now.
-                answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
-                    [api = store.api, newId, actionId, draft] in
-                    await PromiseCalls.change(api, id: newId, actionId: actionId, from: first, to: draft)
-                }
-                .map { _ -> String? in nil }
+                answer = await change(newId, since: first)
             } else {
                 answer = made.map { _ -> String? in nil }
             }
@@ -404,6 +406,15 @@ struct PromiseSheet: View {
         }
     }
 
+    /// Changes what an earlier try saved into what the card says now.
+    private func change(_ id: String, since first: PromiseCalls.Fields) async -> Saving.Answer<String?> {
+        await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
+            [api = store.api, actionId, draft] in
+            await PromiseCalls.change(api, id: id, actionId: actionId, from: first, to: draft)
+        }
+        .map { _ -> String? in nil }
+    }
+
     /// The card as opened, with whatever an earlier unanswered try changed and the card has since put back: the server
     /// may have that try's value, so it's sent again.
     private func base() -> PromiseCalls.Fields {
@@ -426,6 +437,7 @@ struct PromiseSheet: View {
         switch reason {
         case "locked_on_its_day": "It's its day now, so the day can't change."
         case "past_day": "That day has passed. Pick another."
+        case "past_due_day": "That's after the due day. Pick an earlier day to keep the rhythm."
         case "not_open": "It was already answered."
         default: "Couldn't save that."
         }
