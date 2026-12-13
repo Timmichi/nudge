@@ -83,9 +83,17 @@ struct FriendPage: View {
                     options: [(1, "1"), (2, "2"), (3, "3")],
                     selection: setting($nudgesADay, friend.nudgesADay) { .init(nudgesADay: $0) })
                 if let line = NudgesAbout.birthdayLine(friend) {
-                    SettingsChoiceRow(
-                        "Birthday nudges", subtitle: line, options: [(true, "On"), (false, "Off")],
-                        selection: setting($birthdayNudges, friend.birthdayNudges) { .init(birthdayNudges: $0) })
+                    // The board's switch. NudgeUI has no switch row yet, so this is the system switch in the chosen colour (flagged
+                    // for Tim in the PR).
+                    VStack(alignment: .leading, spacing: 2) {
+                        Toggle(
+                            "Birthday nudges",
+                            isOn: setting($birthdayNudges, friend.birthdayNudges) { .init(birthdayNudges: $0) }
+                        )
+                        .font(NudgeFont.settingsTitle).foregroundStyle(NudgeColor.ink).tint(NudgeColor.night)
+                        Text(line).font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)
+                    }
+                    .padding(.vertical, NudgeSpace.m)
                 } else {
                     SettingsRow(
                         "Add \(name)'s birthday",
