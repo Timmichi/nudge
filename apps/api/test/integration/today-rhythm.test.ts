@@ -37,6 +37,7 @@ async function rhythmNudge(day: string, dueOn: string, who?: string): Promise<st
 
 interface TodayBubble {
   id: string;
+  backLine?: string;
   writtenBy: string;
   rerollsLeft?: number;
   notToday?: string;
@@ -114,6 +115,17 @@ describe("a promise covers the rhythm nudge", () => {
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", actionId: randomUUID() });
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { friendIds: [sam] });
     expect((await today()).bubbles.find((b) => b.id === samsNudge)).not.toHaveProperty("backLine");
+  });
+
+  // CodeRabbit on #231: only Sam's part called off, then the rest moves. Basketball with Sam and Priya on Fri (Sam
+  // due Fri). Break: Sam's line lost once Priya's basketball moves to Sat (the call-off read at the new day).
+  it("keeps a call-off's back line when the rest of the promise moves", async () => {
+    const priya = await friend(a, "Priya");
+    const samsNudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const basketball = (await make(a, { day: "2026-12-11", friendIds: [sam, priya] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${basketball}/call-off`, { actionId: randomUUID(), friendIds: [sam] });
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", actionId: randomUUID() });
+    expect((await today()).bubbles.find((b) => b.id === samsNudge)).toMatchObject({ backLine: "Back: basketball called off" });
   });
 
   // Review of #229: a promise from an earlier day, open until its check-in, still covers. Dinner Wed Dec 9, not yet

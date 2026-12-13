@@ -74,7 +74,8 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'cancelled', $3, $4, $5, $6) returning id`,
-          [userId, bubble.id, actionId, old, { state, after: fingerprint(after) }, now],
+          // Its day, for a rhythm nudge's back line ("Back: dinner called off") even if the rest of it moves later.
+          [userId, bubble.id, actionId, old, { state, day: bubble.day, after: fingerprint(after) }, now],
         );
         return { status: "called_off", bubble: after, changeId: insertedId(change.rows) };
       });
