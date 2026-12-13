@@ -29,9 +29,9 @@ struct TodayView: View {
     var moment: TodayStore.Moment?
     /// Today's date, "2026-12-08": the all-clear moment plays once for it.
     var day = ""
-    /// An answer given here is hiding its bubble while it saves (`TodayStore.answering`): only then is a board that
-    /// empties a day just cleared, not one read again with nothing left (a new day, another phone).
-    var answering = false
+    /// Times an answer given here took the last open bubble off Today (`TodayStore.clears`): only these play the
+    /// all-clear moment, not a board read again with nothing left (a new day, another phone).
+    var clears = 0
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
 
@@ -101,18 +101,16 @@ struct TodayView: View {
             .padding(.horizontal, NudgeSpace.m)
         }
         .coordinateSpace(.named(Self.space))
-        .onDisappear { effects.stop() }
-        // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
-        // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
-        .onChange(of: pill?.id) { effects.stop() }
         .onDisappear {
             effects.stop()
             // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
             justCleared = false
         }
-        // Undo takes the pill away: Kept your word's beat still waiting for it doesn't play.
-        .onChange(of: pill == nil) { _, gone in if gone { effects.stop() } }
-        .onChange(of: bubbles.isEmpty) { wasEmpty, isEmpty in justCleared = answering && !wasEmpty && isEmpty }
+        // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
+        // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
+        .onChange(of: pill?.id) { effects.stop() }
+        .onChange(of: clears) { justCleared = true }
+        .onChange(of: bubbles.isEmpty) { _, isEmpty in if !isEmpty { justCleared = false } }
         .onChange(of: undos) { justCleared = false }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in

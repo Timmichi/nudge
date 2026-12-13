@@ -227,6 +227,18 @@ import Testing
         #expect(store.moment?.kind == .keptYourWord(40))
     }
 
+    /// Breaks if the all-clear moment can play for a board read again with nothing left (another phone answered it, a
+    /// new day), or not for the answer here that took the last bubble off Today (spec F3).
+    @Test func onlyAnAnswerHereClearsToday() async throws {
+        let (reloaded, _) = await store(then: [Self.today([])])
+        await reloaded.load()
+        #expect(reloaded.board?.days.first?.open.isEmpty == true)
+        #expect(reloaded.clears == 0)
+        let (answered, _) = await store(then: [Self.kept, Self.today([])])
+        await answered.keep(try basketball(answered))
+        #expect(answered.clears == 1)
+    }
+
     // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
     // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
     @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {

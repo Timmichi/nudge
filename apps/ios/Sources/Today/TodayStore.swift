@@ -71,8 +71,9 @@ import SwiftUI
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
     private var saving: Set<String> = []
-    /// An answer is hiding its bubble while it saves: a board that empties now was cleared here, not read again.
-    var answering: Bool { !saving.isEmpty }
+    /// Times an answer given here took the last open bubble off Today: the all-clear moment plays for these, not for a
+    /// board read again with nothing left (a new day, another phone).
+    private(set) var clears = 0
     /// Undos tapped: the all-clear moment stops at once, before the undone bubble is back on the board.
     private(set) var undos = 0
     private var saved: Set<String> = []
@@ -315,8 +316,10 @@ import SwiftUI
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         if let hiding {
+            let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
             redraw()
+            if wasOnToday, board?.days.first?.open.isEmpty == true { clears += 1 }
         }
         moveStars(by: stars)
         // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
