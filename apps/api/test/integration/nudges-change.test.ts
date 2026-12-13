@@ -89,10 +89,14 @@ describe("PATCH /v1/bubbles/:id on a nudge", () => {
 
 describe("POST /v1/bubbles/:id/promise on a rhythm nudge", () => {
   const promise = (id: string, day: string) => request(a, "POST", `/v1/bubbles/${id}/promise`, { day });
+  // Sam's 14-day rhythm, last caught up Nov 28: due Saturday the 12th, as the nudge says.
+  const dueSaturday = () =>
+    pool.query("update friends set created_at = '2026-11-01', last_caught_up_on = '2026-11-28' where id = $1", [sam]);
 
   // Spec: "Promise from a rhythm nudge: a day up to the due day". Due Saturday 12th. Break: a promise past the due
   // day accepted, so the rhythm runs out while the promise hides its nudge; or the due day itself refused.
   it("takes a day up to the due day, and refuses one after", async () => {
+    await dueSaturday();
     const late = await promise(await nudge(), "2026-12-13");
     expect([late.statusCode, late.json()]).toEqual([400, { error: "past_due_day" }]);
     expect((await promise(await nudge(), "2026-12-12")).statusCode).toBe(200);
@@ -101,9 +105,16 @@ describe("POST /v1/bubbles/:id/promise on a rhythm nudge", () => {
   // Spec: "overdue, today to 7 days ahead". Today the 15th, due the 12th. Break: an overdue rhythm refusing every
   // day, or taking any day at all.
   it("overdue, takes a day up to 7 days ahead", async () => {
+    await dueSaturday();
     accounts.clock.now = la("2026-12-15T10:00:00");
     expect((await promise(await nudge(), "2026-12-22")).statusCode).toBe(200);
     const late = await promise(await nudge(), "2026-12-23");
     expect([late.statusCode, late.json()]).toEqual([400, { error: "past_due_day" }]);
+  });
+
+  // The rhythm as it runs now, not the due day the nudge was made with. Sam added today (Dec 10) runs to Dec 24,
+  // though the nudge says the 12th, as after a break ends. Break: a valid day refused with an old due day.
+  it("goes by the rhythm as it runs now", async () => {
+    expect((await promise(await nudge(), "2026-12-20")).statusCode).toBe(200);
   });
 });

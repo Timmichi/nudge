@@ -1,6 +1,8 @@
 import type pg from "pg";
 import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
+import { stretchOf } from "../../rules/rhythm.js";
 import { addDays } from "../../rules/today.js";
+import { rhythmFriends } from "../nudges/renew.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
@@ -178,11 +180,9 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (bubble.kind === "promise") return { status: "promised", bubble };
         if (bubble.state !== "open") return { status: "not_open" };
         if (changes.day < today) return { status: "past_day" };
-        // A rhythm nudge's promise keeps the rhythm only up to its due day; overdue, up to 7 days ahead
-        // (specs/006-nudges, "Promise from a rhythm nudge").
-        if (bubble.nudgeType === "rhythm" && bubble.dueOn != null) {
-          const last = bubble.dueOn >= today ? bubble.dueOn : addDays(today, 7);
-          if (changes.day > last) return { status: "past_due_day" };
+        if (bubble.nudgeType === "rhythm") {
+          const last = await lastPromiseDay(db, userId, bubble, today);
+          if (last !== null && changes.day > last) return { status: "past_due_day" };
         }
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
@@ -211,6 +211,18 @@ export function changeStore(pool: pg.Pool): ChangeStore {
       });
     },
   };
+}
+
+// The last day a rhythm nudge's promise keeps the rhythm (specs/006-nudges, "Promise from a rhythm nudge"): the
+// friend's due day as the rhythm runs now (a break ended since the nudge was made has moved it), or today plus 7 once
+// overdue; null when no rhythm runs.
+async function lastPromiseDay(db: Db, userId: string, bubble: YourBubble, today: string): Promise<string | null> {
+  const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
+  if (friendId === undefined) return null;
+  const friend = (await rhythmFriends(db, userId, [friendId])).get(friendId);
+  const stretch = friend === undefined ? null : stretchOf(friend, today);
+  if (stretch === null) return null;
+  return stretch.dueOn >= today ? stretch.dueOn : addDays(today, 7);
 }
 
 // An open nudge changes only its words and kind, in place (specs/006-nudges, "The API": PATCH on a nudge takes text,
