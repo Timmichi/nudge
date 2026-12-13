@@ -17,7 +17,7 @@ needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises
 4. **Change the idea:** edit the words and Save (it stays a nudge with your words), or roll the dice (3 per rhythm
    nudge): like this, from what Nudge knows, surprise me, a challenge, make it a…, tell Nudge what you want.
 5. **Any catch-up renews the rhythm:** do anything for Noah and his rhythm nudge floats off with "Rhythm with Noah
-   renewed · next due Dec 16" under the done pill. A promise with him dated on or before the due day hides it, with
+   renewed · next due Dec 16" once the done pill's Undo is gone. A promise with him dated on or before the due day hides it, with
    a rhythm chip on that promise ("↻ Renews rhythm", F); move it past the due day and Nudge warns first, and the
    nudge comes back.
 6. **Overdue:** "RHYTHM · 9 DAYS OVERDUE", the same bubble every day until you catch up; it then closes as
@@ -77,7 +77,7 @@ and the bill need.
 |---|---|
 | `id` | uuid |
 | `user_id` | → `users.id`, `ON DELETE SET NULL` (question G) |
-| `purpose` | `nightly_ideas`, `reroll` (F9 adds `tell`, `draft`; F8 `notes`) |
+| `purpose` | `nightly_nudges`, `reroll` (F9 adds `tell`, `draft`; F8 `notes`) |
 | `model` | text, `claude-haiku-5-5` |
 | `input_tokens`, `output_tokens` | integers |
 | `cost_usd` | `numeric` (exact decimal, no fixed number of places): what the call cost in dollars, worked out in SQL from the tokens and the price list in code; rounded only for display |
@@ -149,8 +149,8 @@ Priya's birthday Sat Dec 19):
 - **Nudges a day** counts Nudge's own nudges for that friend on the board today, except a rhythm nudge that's due or
   overdue. Over the setting, the one dated today wins, then birthday, then rhythm; the rest wait for a later night.
 - **Birthday:** Feb 29 falls on Feb 28 in other years. The day's nudge counts as Text (F5b); the week-before one
-  counts as Think of them (nothing reaches them yet, by the F5 pick order). The label: "BIRTHDAY · SAT" the week
-  before, none on the day; the line: "Turns 30" with a year, else none (each fact once, 2026-12-12). Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
+  counts as Think of them (nothing reaches them yet, by the F5 pick order). The label: "BIRTHDAY · DEC 19" the week
+  before (the date: a weekday would read as today, being the same one, 2026-12-12), none on the day; the line: "Turns 30" with a year, else none (each fact once, 2026-12-12). Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
   under 7 days before it still gets the week-before nudge if it's 2 or more days away, from the next night (5c).
   Switching a friend's birthday nudges off hides their open ones (still `open`, like a break); on again before the
   day, they're back; once the day has passed while off, they end `not_needed` (5e). The job makes each birthday nudge
@@ -190,7 +190,7 @@ Priya's birthday Sat Dec 19):
   retried. A **reroll** (6c) waits at most 15 seconds; if it fails, "Couldn't reroll · Try again" and the roll isn't
   used; at the daily limit the dice say "More rerolls at 3 AM" and the menu doesn't open.
 - **When AI can't help** (cap reached, Anthropic down, a refusal, a bad answer): an idea from a short list written by
-  hand (`src/rules/ideas.ts`, 3 to 5 per kind, for you to read in the PR), so a rhythm nudge always comes.
+  hand (`src/rules/fallbacks.ts`, 3 to 5 per kind, for you to read in the PR), so a rhythm nudge always comes.
 - **Caps** (section 5): 40 calls per account a Nudge day, all back at 3 AM (nightly and rerolls together, all
   friends), 20,000 a month for
   the whole app; capped calls aren't made. Cost per call is about $0.0003 (1,500 in, 400 out at $0.10 / $0.50 per million), so 10 testers cost cents a month and the
@@ -206,7 +206,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 |---|---|---|
 | `POST /bubbles/:id/skip` | `{ actionId }` | 200 the bubble, `changeId`. 409 `not_skippable` (a rhythm nudge or a promise), 409 `not_open`. |
 | `POST /bubbles/:id/not-today` | `{ actionId }` | 200 the bubble, `changeId`. 409 `due_today`, 409 `not_rhythm`, 409 `not_open`. |
-| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same idea); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it`, `tell` | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `daily_limit`; 503 `ideas_unavailable`, the roll not used (7b). |
+| `POST /bubbles/:id/reroll` | `{ actionId, how, kind?, words? }` (7a: a resend answers the same idea); `how`: `like_this`, `what_nudge_knows`, `surprise`, `challenge`, `make_it`, `tell` | 200 the bubble with new text, details and counts as, `rerollsLeft`. 409 `no_rerolls_left`, 409 `not_rhythm`, 409 `daily_limit`; 503 `nudge_unavailable`, the roll not used (7b). |
 | `PATCH /bubbles/:id` (F4's) on a nudge | `text`, `details`, `countsAs` | 200 the bubble, `writtenBy: "you"`. 409 `rhythm_day_fixed` for a day. |
 | `POST /bubbles/:id/done` (F4's) | | Also answers `rhythmRenewed: [{ friendId, shortName, nextDueOn }]` and `stillWant: { bubbleId, text } \| null`. |
 | `POST /bubbles/:id/promise` (F4's) | | 400 `past_due_day` for a rhythm nudge promised after its due day (before it's overdue). |
@@ -221,7 +221,7 @@ rerolls at 3 AM" before you tap.
 **A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
 nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its day), `notToday` (`allowed`,
 `locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's are
-"BIRTHDAY · SAT" (on the day the server still sends "Birthday · today", so older builds keep loading, and the app hides it when `birthdayToday` is true) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
+"BIRTHDAY · DEC 19" (on the day the server still sends "Birthday · today", so older builds keep loading, and the app hides it when `birthdayToday` is true) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
 birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn`, so the app can warn before a move
 past it ("Sat won't renew your rhythm with Noah (due Fri)…").
 
@@ -240,10 +240,13 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
    from a nudge's last row. "Nudges are Nudge's ideas for keeping up with Noah, like 'Ask how the new job is going'.
    Each one shows up on Today as a bubble." Then Nudges a day (1 2 3), Birthday nudges ("Noah's birthday is Mar 4…";
    "Add Noah's birthday" when none) and Take a break from Noah (opens F2's sheet), each with one plain sentence.
-3. **Three lines after a done:** "Met up with Noah ★ +80", the gold "Kept your word ★ +40", and "Rhythm with Noah
-   renewed · next due Dec 16": how they stack (F4's new pills were drawn without the rhythm line).
-4. **The colour rule** on the nudge sheets: Did it and Not today are maroon today; nudge things are blue, maroon only
-   for promise things and the one main button (2026-12-07).
+3. **After a done: DECIDED 2026-12-12.** Never more than two pills: "Met up with Noah ★ +80" with Undo, and the gold
+   "Kept your word ★ +40" if earned. When Undo runs out (6 s) they leave, then "Rhythm with Noah renewed · next due
+   Dec 16" slides in: the same dark pill, rhythm icon, no button, 3 s, then fades. Gold is the only other colour.
+4. **Colours on a nudge's sheet: DECIDED 2026-12-12.** Did it filled maroon (the one main button), Promise maroon
+   outline, Show up now blue outline (the nudge's own action, the one to encourage), Not today and Skip quiet (white,
+   soft grey edge, ink soft at medium weight); the dice blue; Fixed, Add a day, Optional and Change ink soft. Save on
+   the edit sheet stays maroon. A promise's own sheet keeps its maroon.
 5. **`Friend/rhythm`'s live line** (5a), under the choices, changing as you pick, before you save: "Next due Mon
    Dec 21", "Starts after your next catch-up · still due tomorrow", "No rhythm nudges for Noah".
 
@@ -272,7 +275,7 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
   at night, then hand-written. **6c.** A failed reroll keeps the roll; the limit shows on the dice. **6d.** The AI
   is told the due day's date and weekday. **6e.** Only calls that got an answer (`ok`, `refused`, `bad_answer`) count toward
   the limits; `failed` (an outage or a timeout) is logged and doesn't.
-- **7a.** Reroll sends `actionId`. **7b.** `daily_limit`, `ideas_unavailable`, and Today's `rerollsPaused`. **7c.**
+- **7a.** Reroll sends `actionId`. **7b.** `daily_limit`, `nudge_unavailable`, and Today's `rerollsPaused`. **7c.**
   The friend reads with `rhythmChoices`, worked out on the server; the app never computes a due day.
 - **C.** One AI call per account a night, covering only the friends whose rhythm nudge starts that night.
 - **D.** A rhythm nudge renewed by another catch-up floats off as `not_needed` and leaves today's count; it comes back

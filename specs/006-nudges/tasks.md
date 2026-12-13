@@ -10,7 +10,7 @@ can do.
   count on a promise and a `due_on` on a promise.
 - [ ] **2. The rhythm rules** (`rhythm.ts`). Shows: tests for weekly, 2-week and monthly windows, covering, a rhythm change each way, a move
   past the due day, "Sam cancelled" twice, a break ending, in two time zones.
-- [ ] **3. Which nudges a night makes** (`nudges.ts`, `ideas.ts`). Shows: nudges a day, birthdays (Feb 29), a
+- [ ] **3. Which nudges a night makes** (`nudges.ts`, `fallbacks.ts`). Shows: nudges a day, birthdays (Feb 29), a
   late birthday, bad ideas dropped; the hand-written ideas for **F** to read.
 - [ ] **4. F: an Anthropic key for staging into Railway.** I'll give the clicks.
 - [ ] **5. The AI module and its caps.** Shows: at 40 answered calls today, or 20,000 this month, no call and a list idea; 40 failed calls
@@ -22,7 +22,7 @@ can do.
   real today, and the only later dates are the nudges the job just made (their `due_on`) and the end of a break it kept, as it stands.
 - [ ] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
 - [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
-  call answers `ideas_unavailable` with the roll kept; a resent `actionId` answers the same idea.
+  call answers `nudge_unavailable` with the roll kept; a resent `actionId` answers the same idea.
 - [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line; the birthday words and `birthdayToday`;
   Today shows a nudge only from its `day`, and hidden nudges don't stop a day clearing).
 - [ ] **10. Nudges a day and birthday nudges on a friend** (with the friends session).

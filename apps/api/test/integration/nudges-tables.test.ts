@@ -131,7 +131,7 @@ describe("ai_calls", () => {
   const call = async (userId: string | null, result: string, cost: string): Promise<string> => {
     const made = await pool.query<{ id: string }>(
       `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result)
-       values ($1, 'nightly_ideas', 'claude-haiku-5-5', 1500, 400, $2, $3) returning id`,
+       values ($1, 'nightly_nudges', 'claude-haiku-5-5', 1500, 400, $2, $3) returning id`,
       [userId, cost, result],
     );
     return made.rows[0]?.id ?? "";
