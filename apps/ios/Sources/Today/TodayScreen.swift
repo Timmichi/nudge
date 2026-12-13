@@ -85,11 +85,13 @@ struct TodayScreen: View {
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes.
     private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
-        guard let today = board.days.first,
-            let item = today.open.first(where: { $0.id == id })?.answering(on: today.date)
+        guard let today = board.days.first, let bubble = today.open.first(where: { $0.id == id }),
+            let item = bubble.answering(on: today.date)
         else { return }
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
+        // The same card the sheet's Promise opens, filled in with the nudge's words.
+        case .promise: store.sheet = .card(.fromNudge(bubble, today: today.date))
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:

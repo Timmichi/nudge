@@ -116,4 +116,29 @@ import Testing
         #expect(words.eyebrow == "Birthday nudge · Noah · Dec 19")
         #expect(words.why?.text == "Noah's birthday is Dec 19. Noah turns 30.")
     }
+
+    // spec "The API": promising a nudge is POST /bubbles/:id/promise with the card's words and day. Break: sent to the
+    // promise-making route (a second bubble, the nudge left open), or a 409 not_open read as saved.
+    @Test func promisingANudgeAnswersThatNudge() async throws {
+        let promised =
+            #"{"id":"n1","kind":"promise","nudgeType":null,"text":"Ask how the new job is going","details":"","#
+            + #""countsAs":"call","stars":40,"day":"2026-12-14","time":null,"state":"open","label":"Promise","#
+            + #""line":null,"place":null,"firstDay":"2026-12-14","keptYourWord":false,"bonusStars":0,"#
+            + #""makesUpForBubbleId":null,"friends":[]}"#
+        let transport = FakeServer([.json(.ok, promised), .json(.conflict, #"{"error":"not_open"}"#)])
+        let api = APIClient.make(config: config, transport: transport, accessToken: { realToken })
+        let fields = PromiseCalls.Fields(
+            text: "Ask how the new job is going", details: "", countsAs: .call, day: "2026-12-14", time: nil, place: "",
+            friendIds: ["noah"])
+        guard case .saved = await NudgeCalls.promise(api, id: "n1", fields) else {
+            Issue.record("A 200 should be saved")
+            return
+        }
+        #expect(transport.requests.first?.path == "/v1/bubbles/n1/promise")
+        guard case .refused(let reason) = await NudgeCalls.promise(api, id: "n1", fields) else {
+            Issue.record("A 409 should be refused")
+            return
+        }
+        #expect(reason == "not_open")
+    }
 }

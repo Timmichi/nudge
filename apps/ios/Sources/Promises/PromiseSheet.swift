@@ -10,12 +10,15 @@ struct PromiseSheet: View {
         /// A new promise, with these friends on it (none is just you).
         case new([PromiseItem.Friend])
         case edit(PromiseItem)
+        /// Promise a nudge: its words filled in, for the friend it's about, on a day you pick (from `today`).
+        case fromNudge(TodayBoard.Item, today: String)
 
         /// Tells one card from another, so opening another starts afresh.
         var id: String {
             switch self {
             case .new: "new"
             case .edit(let promise): promise.id
+            case .fromNudge(let nudge, _): "from-\(nudge.id)"
             }
         }
     }
@@ -73,6 +76,13 @@ struct PromiseSheet: View {
             fields = .init(
                 text: promise.text, details: promise.details, countsAs: promise.countsAs, day: promise.day,
                 time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
+        case .fromNudge(let nudge, _):
+            people = nudge.friends.map {
+                PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
+            }
+            fields = .init(
+                text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.countsAs ?? .meetUp,
+                day: today, time: nil, place: "", friendIds: people.map(\.id))
         }
         original = fields
         _draft = State(initialValue: fields)
@@ -82,6 +92,10 @@ struct PromiseSheet: View {
 
     private var promise: PromiseItem? {
         if case .edit(let promise) = mode { promise } else { nil }
+    }
+    /// The nudge being promised; nil for any other card.
+    private var nudge: TodayBoard.Item? {
+        if case .fromNudge(let nudge, _) = mode { nudge } else { nil }
     }
     private var onItsDay: Bool { promise?.day == today }
     private var changed: Bool { draft != original }
@@ -184,7 +198,8 @@ struct PromiseSheet: View {
         } else {
             HStack(spacing: NudgeSpace.s) {
                 PersonChip(people(friends), size: .card)
-                AddFriendButton { pickingFriends = true }
+                // A nudge is promised for the friend it's about.
+                if nudge == nil { AddFriendButton { pickingFriends = true } }
             }
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
@@ -296,7 +311,8 @@ struct PromiseSheet: View {
 
     /// A new promise whose words are already on that day (ignoring capitals and extra spaces): "Add Sam to it?".
     private var match: PromiseItem? {
-        guard promise == nil, hasWords else { return nil }
+        // A nudge is answered by its own promise, never by joining another.
+        guard promise == nil, nudge == nil, hasWords else { return nil }
         let words = { (text: String) in
             text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
@@ -335,6 +351,12 @@ struct PromiseSheet: View {
                 [api = store.api, actionId, draft] in
                 await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: base, to: draft)
             }
+        } else if let nudge {
+            answer = await Saving.send("Promise", pause: .milliseconds(700), clock: ContinuousClock()) {
+                [api = store.api, draft] in
+                await NudgeCalls.promise(api, id: nudge.id, draft)
+            }
+            .map { _ -> String? in nil }
         } else {
             let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
                 [api = store.api, newId, draft] in
@@ -362,6 +384,8 @@ struct PromiseSheet: View {
                         "Moved to \(dayWords(draft.day))",
                         detail: promise.keptYourWord ? "No Kept your word bonus" : nil),
                     undo: TodayStore.Undo(bubbleId: promise.id, changeId: changeId))
+            } else if nudge != nil {
+                store.show(.note("Promised for \(dayWords(draft.day))", detail: draft.text))
             }
             await store.load()
             // A made or moved promise shows in Coming up too.

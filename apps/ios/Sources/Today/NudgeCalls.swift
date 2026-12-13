@@ -31,4 +31,27 @@ enum NudgeCalls {
             }
         } catch { return Saving.thrown(error) }
     }
+
+    /// POST /bubbles/:id/promise: the nudge becomes your promise on that day, with the card's words.
+    static func promise(_ api: Client, id: String, _ fields: PromiseCalls.Fields) async -> Saving.Answer<Saving.Saved> {
+        typealias Body = Operations.promiseNudge.Input.Body.jsonPayload
+        let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The API's kinds are the same seven words as CountsAs's.
+        guard let kind = Body.countsAsPayload(rawValue: fields.countsAs.rawValue) else {
+            return .refused("bad_request")
+        }
+        let body = Body(
+            day: fields.day, time: fields.time, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
+            details: details, countsAs: kind, place: fields.sentPlace)
+        do {
+            switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
+            case .ok: return .saved(.init())
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
 }

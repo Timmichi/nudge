@@ -2,17 +2,17 @@ import CoreGraphics
 import NudgeUI
 
 /// What a held bubble can be dropped on (spec F6): pills around the friend, one meaning to each spot. High on the right
-/// is done, the left edge at head height sets it aside. Only the actions the app can already save are here; Promise and
-/// Show up now come with their sheets (F5 and F6).
+/// is done, the left edge at head height sets it aside. Only the actions the app can already save are here; Show up now
+/// comes with its sheet (F6).
 enum HoldAction: Equatable, CaseIterable {
-    case didIt, showedUp, skip, notToday, callOff
+    case didIt, showedUp, promise, skip, notToday, callOff
 
     /// Done, high on the right; or set aside, on the left edge.
     enum Role { case done, aside }
 
     var role: Role {
         switch self {
-        case .didIt, .showedUp: .done
+        case .didIt, .showedUp, .promise: .done
         case .skip, .notToday, .callOff: .aside
         }
     }
@@ -21,6 +21,7 @@ enum HoldAction: Equatable, CaseIterable {
         switch self {
         case .didIt: "Did it"
         case .showedUp: "Already showed up"
+        case .promise: "Promise"
         case .skip: "Skip"
         case .notToday: "Not today"
         case .callOff: "Call it off"
@@ -30,6 +31,7 @@ enum HoldAction: Equatable, CaseIterable {
     var systemImage: String {
         switch self {
         case .didIt, .showedUp: "checkmark"
+        case .promise: "calendar.badge.plus"
         case .skip: "forward.end"
         case .notToday: "moon.zzz"
         case .callOff: "xmark"
@@ -53,19 +55,21 @@ enum HoldAction: Equatable, CaseIterable {
     /// Where it's caught, as a share of the board: a right thumb holding the bubble covers the lower right, so done
     /// sits high on the right, beside the friend's head, and setting aside on the left edge at head height.
     var spot: CGPoint {
-        switch role {
+        // Promise sits lower on the right, beside the friend's chest, with clear space under Did it.
+        if self == .promise { return CGPoint(x: 0.8, y: 0.46) }
+        return switch role {
         case .done: CGPoint(x: 0.8, y: 0.22)
         case .aside: CGPoint(x: 0.08, y: 0.42)
         }
     }
 
-    /// The pills for a bubble: a nudge Did it and Skip (Not today for a rhythm nudge); a promise Already showed up and
-    /// Call it off.
+    /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already showed
+    /// up and Call it off.
     static func actions(for kind: Bubble.Kind) -> [HoldAction] {
         switch kind {
         case .promise: [.showedUp, .callOff]
-        case .rhythm: [.didIt, .notToday]
-        case .justInTime, .birthday, .birthdayToday: [.didIt, .skip]
+        case .rhythm: [.didIt, .promise, .notToday]
+        case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }
     }
 
