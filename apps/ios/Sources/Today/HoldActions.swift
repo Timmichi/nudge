@@ -1,18 +1,20 @@
 import CoreGraphics
 import NudgeUI
 
-/// What a held bubble can be dropped on (spec F6): pills around the friend, one meaning to each spot. High on the right
-/// is done, the left edge at head height sets it aside. Only the actions the app can already save are here; Show up now
+/// What a held bubble can be dropped on (spec F6): pills around the friend, one meaning to each spot, as in the motion
+/// prototype. High on the right is done, lower on the right a commitment, the left edge at head height sets it aside. Only the actions the app can already save are here; Show up now
 /// comes with its sheet (F6).
 enum HoldAction: Equatable, CaseIterable {
     case didIt, showedUp, promise, skip, notToday, callOff
 
-    /// Done, high on the right; or set aside, on the left edge.
-    enum Role { case done, aside }
+    /// Done, high on the right; a commitment (Promise, later Show up now), lower on the right; or set aside, on the
+    /// left edge.
+    enum Role { case done, commit, aside }
 
     var role: Role {
         switch self {
-        case .didIt, .showedUp, .promise: .done
+        case .didIt, .showedUp: .done
+        case .promise: .commit
         case .skip, .notToday, .callOff: .aside
         }
     }
@@ -48,17 +50,17 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The top's colour while over it (spec F6, decision 2026-12-13): magenta for a done, a nudge's too; dark for
-    /// setting aside.
-    var letGoStyle: Toast.Style { role == .done ? .maroon : .ink }
+    /// The top's colour while over it (spec F6, decided 2026-12-13): magenta for doing something for the friend (Did
+    /// it, Promise, later Show up now), dark for setting aside.
+    var letGoStyle: Toast.Style { role == .aside ? .ink : .maroon }
 
-    /// Where it's caught, as a share of the board: a right thumb holding the bubble covers the lower right, so done
-    /// sits high on the right, beside the friend's head, and setting aside on the left edge at head height.
+    /// Where it's caught, as a share of the hold stage (`HoldLayout`): a right thumb holding the bubble covers the
+    /// lower right, so done sits high on the right, beside the friend's head, a commitment below it, and setting aside
+    /// on the left edge at head height. The motion prototype's spots.
     var spot: CGPoint {
-        // Promise sits lower on the right, beside the friend's chest, with clear space under Did it.
-        if self == .promise { return CGPoint(x: 0.8, y: 0.46) }
-        return switch role {
+        switch role {
         case .done: CGPoint(x: 0.8, y: 0.22)
+        case .commit: CGPoint(x: 0.8, y: 0.42)
         case .aside: CGPoint(x: 0.08, y: 0.42)
         }
     }
@@ -75,10 +77,10 @@ enum HoldAction: Equatable, CaseIterable {
 
     /// The action the finger is over, if any: the nearest whose spot is within reach. The right-hand pills are bigger
     /// and catch from further away.
-    static func over(_ point: CGPoint, among actions: [HoldAction], on board: CGSize) -> HoldAction? {
+    static func over(_ point: CGPoint, among actions: [HoldAction], in stage: CGSize) -> HoldAction? {
         actions.map { action -> (HoldAction, CGFloat) in
-            let spot = CGPoint(x: action.spot.x * board.width, y: action.spot.y * board.height)
-            let reach = NudgeMotion.Hold.dropRadius * (action.role == .done ? NudgeMotion.Hold.dropReachRight : 1)
+            let spot = CGPoint(x: action.spot.x * stage.width, y: action.spot.y * stage.height)
+            let reach = NudgeMotion.Hold.dropRadius * (action.role == .aside ? 1 : NudgeMotion.Hold.dropReachRight)
             return (action, hypot(spot.x - point.x, spot.y - point.y) / reach)
         }
         .filter { $0.1 < 1 }
