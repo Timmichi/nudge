@@ -62,8 +62,8 @@ import SwiftUI
     /// A friend's page to open over the tabs (a nudge's "Nudges about Noah" row), by the friend's id. HomeView shows it.
     var friendPage: String?
     let api: Client
-    private let clock: any Clock<Duration>
-    private let retryPause: Duration
+    let clock: any Clock<Duration>
+    let retryPause: Duration
     /// The saves behind "Couldn't save · Try again", each sent again with the same ids.
     private var retries: [(bubble: String?, send: () async -> Void)] = []
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored.
@@ -402,7 +402,7 @@ enum TodaySheet {
         switch self {
         case .card, .newDay: [.large]
         // A nudge's sheet fits its fields and four answers (frame Sheet/details · rhythm nudge); longer details scroll.
-        case .nudge: [.fraction(0.72), .large]
+        case .nudge: [.fraction(0.8), .large]
         case .cantMakeIt, .stillWant: [.medium]
         }
     }
