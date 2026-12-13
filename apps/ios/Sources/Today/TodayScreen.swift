@@ -19,6 +19,8 @@ struct TodayScreen: View {
     var onAddFriend: () -> Void = {}
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
+    /// A dropped "Call it off" waiting to ask; leaving Today drops the question.
+    @State private var callingOff: Task<Void, Never>?
 
     var body: some View {
         Group {
@@ -65,6 +67,7 @@ struct TodayScreen: View {
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
             if let board = store.board { await photos.load(board.contactIds) }
         }
+        .onDisappear { callingOff?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
@@ -87,10 +90,11 @@ struct TodayScreen: View {
         case .notToday: Task { await store.notToday(item) }
         case .callOff:
             // The bubble floats back first, then the question comes up: unless a sheet opened meanwhile, or the
-            // promise left the board.
-            Task {
+            // promise left the board, or Today closed.
+            callingOff?.cancel()
+            callingOff = Task {
                 try? await Task.sleep(for: .milliseconds(300))
-                guard store.sheet == nil, store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+                guard !Task.isCancelled, store.sheet == nil, store.board?.days.first?.open.contains(where: { $0.id == id }) == true
                 else { return }
                 store.startCallOff(item, today: today.date)
             }
