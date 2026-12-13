@@ -17,6 +17,37 @@ struct BubblePhysicsTests {
         Dictionary(uniqueKeysWithValues: physics.bodies.map { ($0.id, $0.position) })
     }
 
+    /// Breaks if the floor goes (spec F3: bubbles never go under the reminders tray): the lowest spot, 440 on the
+    /// 478 pt board, would hang a big bubble's bottom half below the board, into the tray. The board scales as one to
+    /// fit the space above the tray on every phone, so its points, and this check, hold on the smallest iPhone too.
+    /// Five big bubbles (95 pt radius: a three-line title with a note), drifting for 20 s: no bottom edge ever passes
+    /// the floor, 8 pt above the tray.
+    @Test func noBubbleEverGoesBelowTheTray() {
+        var physics = BubblePhysics()
+        let floor: CGFloat = 478 - 8
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: floor)
+        for id in ids { physics.setRadius(95, for: id) }
+        var lowest: CGFloat = 0
+        for _ in 0..<(20 * 60) {
+            _ = physics.step(1.0 / 60)
+            lowest = max(lowest, physics.bodies.map { $0.position.y + $0.radius * $0.scale }.max() ?? 0)
+        }
+        #expect(lowest <= floor)
+    }
+
+    /// Breaks if Reduce Motion skips the floor: a still bubble sits right on its spot, the lowest one half under the
+    /// tray.
+    @Test func withReduceMotionNoBubbleGoesBelowTheTray() {
+        var physics = BubblePhysics()
+        physics.still = true
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(95, for: id) }
+        _ = physics.step(1.0 / 60)
+        #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius <= 470 })
+    }
+
     /// Breaks if the push between overlapping bubbles is dropped: two whose spots are 10 pt apart would sit on top of
     /// each other.
     @Test func overlappingBubblesPushApart() {

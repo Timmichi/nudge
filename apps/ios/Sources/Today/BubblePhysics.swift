@@ -27,6 +27,9 @@ struct BubblePhysics {
     private(set) var bodies: [Body] = []
     /// Reduce Motion: every bubble sits still on its spot, no spring, float or push.
     var still = false
+    /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
+    /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
+    private(set) var floor: CGFloat = .infinity
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged.
     private var radii: [String: CGFloat] = [:]
@@ -48,7 +51,8 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    mutating func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint) {
+    mutating func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity) {
+        self.floor = floor
         let ids = Array(ids.prefix(spots.count))
         departed = Dictionary(
             bodies.filter { !ids.contains($0.id) }.map { ($0.id, $0.position) }, uniquingKeysWith: { a, _ in a })
@@ -109,7 +113,9 @@ struct BubblePhysics {
             for i in bodies.indices {
                 let isHeld = bodies[i].id == held
                 bodies[i].position =
-                    isHeld ? heldPoint ?? bodies[i].position : CGPoint(x: bodies[i].spot.x, y: bodies[i].spot.y * rise)
+                    isHeld
+                    ? heldPoint ?? bodies[i].position
+                    : CGPoint(x: bodies[i].spot.x, y: min(bodies[i].spot.y * rise, floor - bodies[i].radius * size))
                 bodies[i].velocity = .zero
                 bodies[i].scale = isHeld ? 1 : size
                 bodies[i].opacity = 1
@@ -126,7 +132,8 @@ struct BubblePhysics {
                 b.position = heldPoint ?? b.position
                 b.velocity = .zero
             } else {
-                let spot = CGPoint(x: b.spot.x, y: b.spot.y * rise)
+                // Raised if its bubble is too big to rest there and bob without reaching the floor.
+                let spot = CGPoint(x: b.spot.x, y: min(b.spot.y * rise, floor - b.radius - F.floatHeight))
                 let bob = CGFloat(sin(clock * F.floatSpeed + Double(b.spot.x) * F.floatOffset)) * F.floatHeight
                 b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
                 b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
@@ -169,6 +176,14 @@ struct BubblePhysics {
                     bodies[j].velocity.dx -= nx * intoA
                     bodies[j].velocity.dy -= ny * intoA
                 }
+            }
+        }
+        // Nothing pushed below the floor: it stops there, losing its downward speed.
+        for i in bodies.indices where bodies[i].id != held {
+            let lowest = floor - reach(bodies[i])
+            if bodies[i].position.y > lowest {
+                bodies[i].position.y = lowest
+                bodies[i].velocity.dy = min(bodies[i].velocity.dy, 0)
             }
         }
         let busy =
