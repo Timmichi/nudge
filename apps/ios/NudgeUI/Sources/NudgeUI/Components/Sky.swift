@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The page behind Nudge's screens (spec F3: "the gradient and backdrop circles are one layer behind the whole screen,
-/// header and bottom bar included"; frames `UpNext/default` and `Obsidian/today`): the sky's gradient with four big
+/// header and bottom bar included"; the final Today frame and `Obsidian/today`): the sky's gradient with four big
 /// faint circles, and in light four tiny bubbles too. It fills the whole screen, safe areas included, so nothing stops
 /// at a hard line.
 public struct NudgeSky: View {
@@ -22,6 +22,10 @@ public struct NudgeSky: View {
                     }
                 }
             }
+            // Some circles hang past the screen's edge. Clipped to the whole screen (safe areas included, so the sky
+            // still runs behind the status bar), they never show on the next screen during a push.
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .clipped()
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -66,7 +70,7 @@ public struct NudgeSky: View {
         let tiny: Bool
     }
 
-    /// The circles from `UpNext/default` ("Backdrop circle" and "Tiny bubble"); `Obsidian/today` puts its four big ones
+    /// The circles from the final Today frame ("Backdrop circle" and "Tiny bubble"); `Obsidian/today` puts its four big ones
     /// in the same places.
     static let rings: [Ring] = [
         Ring(x: 150, y: -90, size: 340, tiny: false),
