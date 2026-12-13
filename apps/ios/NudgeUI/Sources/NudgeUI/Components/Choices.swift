@@ -44,6 +44,34 @@ public struct ChoiceCard: View {
     }
 }
 
+/// What Save will do, under a sheet's choices, changing as you pick (the rhythm sheet's line, decided 2026-12-13): an
+/// icon, a strong line ("Next due Sat Dec 19") and, when there's more to say, a softer one under it ("Still due Mon
+/// Dec 21"). The screen gives the words; the server works out the dates.
+public struct ResultLine: View {
+    let systemImage: String
+    let title: String
+    let detail: String?
+
+    public init(_ title: String, detail: String? = nil, systemImage: String = "calendar.badge.clock") {
+        self.title = title
+        self.detail = detail
+        self.systemImage = systemImage
+    }
+
+    public var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+            Image(systemName: systemImage).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
+                if let detail { Text(detail).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A short answer in a grid of answers ("Every 2 weeks"): a white pill, navy when chosen (Friend/rhythm).
 public struct ChoicePill: View {
     let title: String

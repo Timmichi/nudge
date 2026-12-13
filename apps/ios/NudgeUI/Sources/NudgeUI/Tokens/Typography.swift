@@ -12,6 +12,8 @@ public enum NudgeFont {
     public static let bubbleTitleStandard = display(18, relativeTo: .headline)
     /// Words on buttons.
     public static let button = body(14, .heavy, relativeTo: .body)
+    /// Words on a set-aside button ("Not today", "Skip"): quiet, at medium weight (2026-12-07).
+    public static let buttonQuiet = body(14, .medium, relativeTo: .body)
     /// Regular text in sheets and rows.
     public static let text = body(15, .regular, relativeTo: .body)
     /// Strong text in sheets and rows ("by Sat 28").
