@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One thing on Today (spec F3; the Bubble card approved 2026-11-28, its new look 2026-12-06): glass, the person chip
-/// first, then a small line, the title and the stars, sized to its words, with the stamp that says what kind it is on
-/// its edge. No rings, and no face on the edge.
+/// One thing on Today (spec F3; the motion prototype's layout, Tim 2026-12-13): glass with left-aligned words (a small
+/// line, the title, the line under it and the stars), sized to its words, the stamp that says what kind it is on its
+/// edge at the top right, and the friend's face on its edge at the bottom right. No rings.
 public struct Bubble: Identifiable, Sendable {
     public enum Kind: Sendable, Equatable {
         case promise
@@ -17,7 +17,7 @@ public struct Bubble: Identifiable, Sendable {
         case birthdayToday
     }
 
-    /// Who it's for, shown in the chip.
+    /// Who it's for: their face on the bubble's edge.
     public struct Person: Sendable {
         /// First and last name ("Sam Kim"), for the initials when there's no photo.
         public let name: String
@@ -40,13 +40,13 @@ public struct Bubble: Identifiable, Sendable {
     public let kind: Kind
     /// The small line ("Promise · 6 PM", "Rhythm · due Fri").
     public let eyebrow: String
-    /// What to do, never the friend's name: the chip shows who.
+    /// What to do, never the friend's name: the face shows who.
     public let title: String
     /// The line under the title, at most 2 lines ("This, or any catch-up by Fri").
     public let subline: String?
     public let stars: Int
     /// Who it's for, in the promise's order: one for a nudge, up to 5 on a promise, none for a promise to yourself
-    /// (which has no chip).
+    /// (which has no face). The bubble shows the first, who leads.
     public let people: [Person]
 
     public init(
@@ -71,15 +71,18 @@ public struct Bubble: Identifiable, Sendable {
     }
 }
 
-/// Draws a `Bubble` as big as its words need: at least `margin` (26 pt) between every line and the edge, with the
-/// wrapping that gives the smallest circle. The stamp sits on the edge, its centre on
-/// the circle at 45° top right, inside the reported size, so layouts can space bubbles by their frames.
+/// Draws a `Bubble` as big as its words need: at least `margin` between every line and the edge, with the wrapping that
+/// gives the smallest circle. The stamp's centre sits on the circle at 45° top right and the face's just inside it at
+/// the bottom right (the prototype's 0.34 of the width out from the middle), both inside the reported size, so layouts
+/// can space bubbles by their frames.
 public struct BubbleView: View {
     let bubble: Bubble
     @Environment(\.colorScheme) private var scheme
 
     /// The least room between the words and the edge.
-    public static let margin: CGFloat = 26
+    public static let margin: CGFloat = 20
+    /// The face, as a share of the bubble's width (the prototype's).
+    static let faceShare: CGFloat = 0.26
 
     public init(_ bubble: Bubble) {
         self.bubble = bubble
@@ -106,10 +109,6 @@ public struct BubbleView: View {
         // One child per line, so the circle can fit each line where it sits: short lines near the top and bottom need
         // less room than a full-width one in the middle.
         CircleFit(margin: Self.margin) {
-            if !bubble.people.isEmpty {
-                // Takes the width offered, so a very long name ends in "…" instead of widening the bubble.
-                PersonChip(bubble.people)
-            }
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             if bubble.kind != .birthdayToday {
                 Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
@@ -126,7 +125,7 @@ public struct BubbleView: View {
             }
             .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
         }
-        .multilineTextAlignment(.center)
+        .multilineTextAlignment(.leading)
         .background {
             // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today in
             // dark.
@@ -145,6 +144,12 @@ public struct BubbleView: View {
                 // On the circle at 45° top right: half over the edge.
                 let r = geo.size.width / 2
                 Stamp(kind: bubble.kind, tint: tint).position(x: r + r * 0.7071, y: r - r * 0.7071)
+                if let person = bubble.people.first {
+                    let size = geo.size.width * Self.faceShare
+                    PersonPhoto(name: person.name, photo: person.photo, size: size)
+                        .background(Circle().fill(.white).padding(-3))
+                        .position(x: r + r * 0.68, y: r + r * 0.68)
+                }
             }
         }
         // Text grows with Dynamic Type up to a point; beyond it the bubble would crowd the board.
@@ -154,8 +159,10 @@ public struct BubbleView: View {
     }
 }
 
-/// Lays a bubble's lines out in a circle, centred one under the other: tries a few widths for the lines that wrap,
-/// and keeps the one giving the smallest circle that leaves `margin` between every line's corners and the edge.
+/// Lays a bubble's lines out in a circle, left-aligned one under the other: tries a few widths for the lines that wrap
+/// and a few places for their shared left edge (short lines leave room on the right, so the block sits a little right
+/// of centre), and keeps the one giving the smallest circle that leaves `margin` between every line's corners and the
+/// edge.
 struct CircleFit: Layout {
     let margin: CGFloat
     var spacing: CGFloat = 4
@@ -165,21 +172,32 @@ struct CircleFit: Layout {
     struct Fit {
         var width: CGFloat = 0
         var sizes: [CGSize] = []
+        /// The lines' left edge, from the centre.
+        var left: CGFloat = 0
         var diameter: CGFloat = 0
     }
 
     private func fit(_ lines: Subviews, width: CGFloat) -> Fit {
         let sizes = lines.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
         let height = sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
-        var top = -height / 2
-        var radius: CGFloat = 0
-        for size in sizes {
-            // The line's corner farthest from the centre.
-            let far = max(abs(top), abs(top + size.height))
-            radius = max(radius, (size.width / 2 * size.width / 2 + far * far).squareRoot())
-            top += size.height + spacing
+        let widest = sizes.map(\.width).max() ?? 0
+        var best = Fit()
+        // From centred on the widest line, moving right in 2 pt steps while the circle keeps shrinking.
+        for step in 0...16 {
+            let left = -widest / 2 + CGFloat(step) * 2
+            var top = -height / 2
+            var radius: CGFloat = 0
+            for size in sizes {
+                // The line's corner farthest from the centre.
+                let far = max(abs(top), abs(top + size.height))
+                let side = max(abs(left), abs(left + size.width))
+                radius = max(radius, (side * side + far * far).squareRoot())
+                top += size.height + spacing
+            }
+            let fit = Fit(width: width, sizes: sizes, left: left, diameter: 2 * (radius + margin))
+            if best.diameter == 0 || fit.diameter < best.diameter { best = fit }
         }
-        return Fit(width: width, sizes: sizes, diameter: 2 * (radius + margin))
+        return best
     }
 
     func makeCache(subviews: Subviews) -> Fit {
@@ -195,7 +213,7 @@ struct CircleFit: Layout {
         var y = bounds.midY - height / 2
         for (line, size) in zip(subviews, cache.sizes) {
             line.place(
-                at: CGPoint(x: bounds.midX, y: y), anchor: .top,
+                at: CGPoint(x: bounds.midX + cache.left, y: y), anchor: .topLeading,
                 proposal: ProposedViewSize(width: cache.width, height: nil))
             y += size.height + spacing
         }
