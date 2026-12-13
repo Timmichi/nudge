@@ -31,6 +31,8 @@ struct TodayView: View {
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
     @State private var effects = DoneEffects()
+    /// The last open bubble was answered just now, with Today showing (not opened already clear).
+    @State private var justCleared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
@@ -55,6 +57,11 @@ struct TodayView: View {
                     moment: moment, onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    .overlay {
+                        if ordered.isEmpty {
+                            AllClearView(date: date, faces: todayFaces, justCleared: justCleared)
+                        }
+                    }
                     // Centred under the strip, over the bubbles (the final frames' toast).
                     .overlay(alignment: .top) {
                         ZStack {
@@ -91,6 +98,9 @@ struct TodayView: View {
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
+        // Undo takes the pill away: Kept your word's beat still waiting for it doesn't play.
+        .onChange(of: pill == nil) { _, gone in if gone { effects.stop() } }
+        .onChange(of: bubbles.isEmpty) { wasEmpty, isEmpty in justCleared = !wasEmpty && isEmpty }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in
