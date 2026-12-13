@@ -3,15 +3,15 @@
 import type { Db } from "../promises/read.js";
 import { birthdayIn, type Birthday } from "../../rules/nudges.js";
 
-// Your open birthday nudges about this friend, with the year and part their key names (birthday:<friend>:<year>:<part>).
-async function openBirthdayNudges(db: Db, userId: string, friendId: string): Promise<{ id: string; year: number }[]> {
-  const result = await db.query<{ id: string; key: string }>(
+// Your open birthday nudges about this friend, with the year their key names (birthday:<friend>:<year>:<part>); null
+// for one with no key (a staging sample).
+async function openBirthdayNudges(db: Db, userId: string, friendId: string): Promise<{ id: string; year: number | null }[]> {
+  const result = await db.query<{ id: string; key: string | null }>(
     `select p.id, p.nudge_key as key from bubble_members p join bubbles b on b.id = p.bubble_id
-     where p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'nudge' and b.nudge_type = 'birthday'
-       and p.nudge_key like 'birthday:%'`,
+     where p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'nudge' and b.nudge_type = 'birthday'`,
     [userId, friendId],
   );
-  return result.rows.map((r) => ({ id: r.id, year: Number(r.key.split(":")[2]) }));
+  return result.rows.map((r) => ({ id: r.id, year: r.key === null ? null : Number(r.key.split(":")[2]) }));
 }
 
 // Switched on again (5e): a birthday nudge whose birthday has passed ends `not_needed`, so it never comes back late
@@ -25,7 +25,7 @@ export async function endPassedBirthdayNudges(
 ): Promise<void> {
   const { birthday } = friend;
   const passed = (await openBirthdayNudges(db, userId, friend.id)).filter(
-    (n) => birthday === null || birthdayIn(birthday, n.year) < today,
+    (n) => birthday === null || (n.year !== null && birthdayIn(birthday, n.year) < today),
   );
   if (passed.length === 0) return;
   await db.query("update bubble_members set state = 'not_needed' where user_id = $1 and id = any($2::uuid[])", [

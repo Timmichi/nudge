@@ -96,12 +96,14 @@ describe("switching birthday nudges off and on", () => {
 
   // Spec 5e: "and so do all of them when the friend has no birthday any more". Break: a nudge for a birthday Sam no
   // longer has coming back.
+  // A staging sample has no key; it ends too. Break: one of them back for a birthday Sam no longer has.
   it("ends them all when the birthday was removed while off", async () => {
     const plan = await nudge("birthday", "2026-12-05", `birthday:${sam}:2026:before`);
+    const sample = await nudge("birthday", "2026-12-10", null);
     await change({ birthdayNudges: false });
     await change({ removeBirthday: true });
     await change({ birthdayNudges: true });
     expect(await onToday()).toEqual([]);
-    expect(await stateOf(plan)).toBe("not_needed");
+    expect([await stateOf(plan), await stateOf(sample)]).toEqual(["not_needed", "not_needed"]);
   });
 });
