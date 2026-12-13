@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// The three glass recipes from the final screens: one for bubbles, one for chips and buttons on the sky, one for
-/// sheets. Each is a background for any shape, so a bubble, a capsule and a sheet share one look.
+/// The three glass recipes, ported from the motion prototype in light (Tim's reference, 2026-12-13) and from the
+/// Obsidian frames in dark: one for bubbles, one for chips and buttons on the sky, one for sheets. Each is a background
+/// for any shape, so a bubble, a capsule and a sheet share one look.
 public enum NudgeGlass {
-    /// Bubbles: a clear lens, lit from the top left, with a soft blue edge at the bottom right.
+    /// Bubbles: a see-through lens, lit from the top left, with a soft blue edge at the bottom right and a shine. For
+    /// circles only: the shine and Obsidian's crescent are placed on a circle.
     case bubble
-    /// Chips, the day strip's pills and round buttons on Today.
+    /// Chips, the day strip's pills, the reminders tray, the action bar, the tab bar and round buttons on the sky.
     case chip
     /// Sheets: frosted, floating.
     case sheet
@@ -14,7 +16,39 @@ public enum NudgeGlass {
 extension View {
     /// Puts `glass` behind this view, in `shape`.
     public func nudgeGlass(_ glass: NudgeGlass, in shape: some InsettableShape) -> some View {
-        background { GlassBackground(glass: glass, shape: shape) }
+        modifier(NudgeGlassModifier(glass: glass, shape: shape))
+    }
+}
+
+/// The recipe behind the view, and for light chips iOS 26's Liquid Glass on the view itself, as the prototype does it
+/// (`.glassEffect(.regular)` and nothing else: bright, clean glass with the system's own rim and highlight). Not
+/// `.interactive()`: several chips (the streak, the day pills) aren't buttons, and glass that flexes under a finger says
+/// they are. With Reduce Transparency on, a solid fill instead, so words never sit on a moving background. One view
+/// tree either way, so switching modes never pops the fill.
+private struct NudgeGlassModifier<S: InsettableShape>: ViewModifier {
+    let glass: NudgeGlass
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark
+        let liquid = glass == .chip && !dark && !reduceTransparency
+        content
+            .background { GlassBackground(glass: glass, shape: shape) }
+            .glassEffect(liquid ? .regular : .identity, in: shape)
+            .background(reduceTransparency ? solid(dark: dark) : .clear, in: shape)
+    }
+
+    /// Obsidian's chips and the sheets already turn solid through their material.
+    private func solid(dark: Bool) -> Color {
+        switch (glass, dark) {
+        case (.bubble, true): Color(hex: 0x121319)
+        case (.bubble, false): Color(hex: 0xE6F0FB)
+        // White, so the chip stands off the pale sky; GlassBackground adds a hairline.
+        case (.chip, false): NudgeColor.paper
+        case (.chip, true), (.sheet, _): .clear
+        }
     }
 }
 
@@ -22,32 +56,35 @@ private struct GlassBackground<S: InsettableShape>: View {
     let glass: NudgeGlass
     let shape: S
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let dark = scheme == .dark
         switch glass {
         case .bubble:
-            // Dark is Obsidian: clear glass you can barely see, a hairline rim lit on one side, a deep shadow.
-            shape
-                .fill(
-                    EllipticalGradient(
-                        stops: [
-                            .init(color: .white.opacity(dark ? 0.11 : 0.72), location: 0),
-                            .init(color: .white.opacity(dark ? 0.024 : 0.28), location: dark ? 0.6 : 0.55),
-                            .init(color: dark ? .white.opacity(0.063) : Color(hex: 0xCFE4FB).opacity(0.2), location: 1),
-                        ],
-                        center: UnitPoint(x: 0.3, y: 0.24), startRadiusFraction: 0, endRadiusFraction: 0.83
+            if dark {
+                // Obsidian: clear glass you can barely see, a hairline rim lit on one side, a thin crescent of light at
+                // the top left, a deep shadow. No frosting: it greys the glass on black.
+                shape
+                    .fill(
+                        EllipticalGradient(
+                            stops: [
+                                .init(color: .white.opacity(0.11), location: 0),
+                                .init(color: .white.opacity(0.024), location: 0.6),
+                                .init(color: .white.opacity(0.063), location: 1),
+                            ],
+                            center: UnitPoint(x: 0.3, y: 0.24), startRadiusFraction: 0, endRadiusFraction: 0.83
+                        )
+                        .shadow(.inner(color: .white.opacity(0.18), radius: 2, x: 4, y: 6))
                     )
-                    .shadow(.inner(color: .white.opacity(dark ? 0.18 : 0.9), radius: dark ? 2 : 5, x: 4, y: 6))
-                    .shadow(.inner(color: Color(hex: 0x5F9BE0).opacity(dark ? 0 : 0.3), radius: 8, x: -6, y: -9))
-                )
-                // Frosting greys the glass on black, so Obsidian's bubbles are left clear.
-                .background(dark ? AnyShapeStyle(.clear) : AnyShapeStyle(.ultraThinMaterial), in: shape)
-                .overlay(shape.strokeBorder(dark ? obsidianRim : rim, lineWidth: dark ? 1 : 1.5))
-                .background(
-                    OutsideShadow(
-                        shape: shape, color: dark ? .black.opacity(0.7) : Color(hex: 0x2A5A9A).opacity(0.18),
-                        radius: dark ? 15 : 13, y: dark ? 14 : 12))
+                    .overlay { ObsidianSpecular().clipShape(shape) }
+                    .overlay(shape.strokeBorder(obsidianRim, lineWidth: 1))
+                    .background(OutsideShadow(shape: shape, color: .black.opacity(0.7), radius: 15, y: 14))
+            } else {
+                PrototypeBubble(shape: shape)
+                    .background(
+                        OutsideShadow(shape: shape, color: Color(hex: 0x295999).opacity(0.18), radius: 18, y: 14))
+            }
         case .chip:
             if dark {
                 // Obsidian: a flat 5% white wash and a hairline.
@@ -55,17 +92,9 @@ private struct GlassBackground<S: InsettableShape>: View {
                     .background(.ultraThinMaterial, in: shape)
                     .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 1))
             } else {
-                shape
-                    .fill(
-                        LinearGradient(
-                            colors: [.white.opacity(0.35), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom
-                        )
-                        .shadow(.inner(color: .white.opacity(0.7), radius: 1.5, x: 1, y: 2))
-                        .shadow(.inner(color: Color(hex: 0x7FA6D9).opacity(0.25), radius: 3, x: -1, y: -3))
-                    )
-                    .background(.ultraThinMaterial, in: shape)
-                    .overlay(shape.strokeBorder(rim, lineWidth: 1))
-                    .background(OutsideShadow(shape: shape, color: Color(hex: 0x2A4A7A).opacity(0.15), radius: 8, y: 6))
+                // Light: the Liquid Glass alone (see NudgeGlassModifier). A white wash or frosting under it is what
+                // made the chips grey and matte. With Reduce Transparency, a hairline round the solid white instead.
+                shape.strokeBorder(NudgeColor.ink.opacity(reduceTransparency ? 0.12 : 0), lineWidth: 1)
             }
         case .sheet:
             // Dark is Obsidian: the same black one step lighter (0x121319), with a hairline.
@@ -84,17 +113,6 @@ private struct GlassBackground<S: InsettableShape>: View {
                         shape: shape, color: dark ? .black.opacity(0.7) : Color(hex: 0x1C2742).opacity(0.12),
                         radius: 15, y: 8))
         }
-    }
-
-    /// The bright-dim-bright rim that makes glass read as glass.
-    private var rim: LinearGradient {
-        LinearGradient(
-            stops: [
-                .init(color: .white, location: 0),
-                .init(color: .white.opacity(0.3), location: 0.5),
-                .init(color: .white.opacity(0.8), location: 1),
-            ],
-            startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     /// Obsidian's bubble rim: faint at the top left, catching the light at the bottom right.
@@ -124,5 +142,64 @@ private struct OutsideShadow<S: InsettableShape>: View {
                     .compositingGroup()
             }
             .allowsHitTesting(false)
+    }
+}
+
+/// The light bubble, as the motion prototype draws it ("the board's drawn glass"): no frosting, so the sky and its
+/// circles show through. A faint white body, a white-to-blue radial lit from the top left, a white inner light at the top
+/// left and a blue inner shade at the bottom right, a thin bright rim, and a shine at the top left.
+private struct PrototypeBubble<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = min(geo.size.width, geo.size.height)
+            ZStack {
+                shape.fill(.white.opacity(0.35))
+                shape.fill(
+                    RadialGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.72), location: 0),
+                            .init(color: .white.opacity(0.28), location: 0.55),
+                            .init(color: Color(hex: 0xCFE3FA).opacity(0.2), location: 1),
+                        ],
+                        center: UnitPoint(x: 0.3, y: 0.24), startRadius: 0, endRadius: size * 0.78
+                    )
+                    .shadow(.inner(color: .white.opacity(0.9), radius: 5, x: 4, y: 6))
+                    .shadow(.inner(color: Color(hex: 0x5E9BE0).opacity(0.3), radius: 8, x: -6, y: -9))
+                )
+                // A 1 pt line on the edge, half of it cut off by the clip, as in the prototype.
+                shape.stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.95), .white.opacity(0.2), .white.opacity(0.6)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1)
+                Ellipse().fill(.white.opacity(0.9))
+                    .frame(width: size * 0.27, height: size * 0.19)
+                    .blur(radius: 1.5)
+                    .offset(x: -size * 0.19, y: -size * 0.39)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .clipShape(shape)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Obsidian's bubble highlight (`Obsidian/today`'s "Specular"): a thin crescent of light just inside the rim at the top
+/// left, instead of a shine blob. On a 170 pt bubble it sits 5 pt in, is 4% of its radius thick, and runs from 202° to
+/// 252° (clockwise from the right).
+private struct ObsidianSpecular: View {
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            let inset = side * 5 / 170
+            let thickness = (side / 2 - inset) * 0.04
+            Circle()
+                .inset(by: inset + thickness / 2)
+                .trim(from: 202.0 / 360, to: 252.0 / 360)
+                .stroke(.white.opacity(0.65), lineWidth: thickness)
+        }
+        .allowsHitTesting(false)
     }
 }
