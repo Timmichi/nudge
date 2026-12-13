@@ -42,9 +42,9 @@ enum HoldLayout {
     }
 }
 
-/// What shows while a bubble is held (spec F6, the motion prototype's layout): the actions as pills around the friend,
-/// and the top reading "Drag onto an action". Over an action, its words move up to the top ("Let go: did it") and its
-/// pill stays behind as a faint ghost; the others dim.
+/// What shows while a bubble is held (spec F6, the motion prototype's look): the actions as white pills around the
+/// friend, and the top reading "Drag onto an action". Over an action, its words move up to the top in a filled pill
+/// ("Let go: did it") and its own pill stays behind as a dashed ghost; the others dim.
 struct HoldStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let actions: [HoldAction]
@@ -56,33 +56,92 @@ struct HoldStage: View {
         ZStack {
             ForEach(actions, id: \.self) { action in
                 let place = HoldLayout.pill(action, in: stage)
-                Chip(systemImage: action.systemImage, text: action.title, label: action.title)
-                    .opacity(
-                        over == nil
-                            ? 1 : (over == action ? NudgeMotion.Hold.ghostOpacity : NudgeMotion.Hold.dimOpacity)
-                    )
+                DropPill(action: action, ghost: over == action)
+                    .opacity(over == nil || over == action ? 1 : NudgeMotion.Hold.dimOpacity)
                     .frame(width: place.width, alignment: place.alignment)
                     .position(place.centre)
             }
-            top.position(HoldLayout.banner(in: stage))
+            LetGoBanner(over: over).position(HoldLayout.banner(in: stage))
         }
         .frame(width: stage.width, height: stage.height)
         // With Reduce Motion the words fade in place rather than spring up.
         .animation(reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring, value: over)
         .allowsHitTesting(false)
     }
+}
 
-    @ViewBuilder private var top: some View {
-        if let over {
-            Toast(over.letGo, systemImage: over.systemImage, style: over.letGoStyle).id(over)
-                .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-                .padding(.horizontal, NudgeSpace.l)
-        } else {
-            // Plain words with a drag icon, not a pill, so it never looks like one of the actions (decision log
-            // 2026-11-27).
-            Label("Drag onto an action", systemImage: "hand.draw").font(NudgeFont.label)
-                .foregroundStyle(NudgeColor.inkSoft)
+/// An action to drop on: a white pill with its icon, as in the motion prototype. Setting aside is tucked against the
+/// left edge, square on that side. While its words are up top it's a faint dashed ghost.
+private struct DropPill: View {
+    let action: HoldAction
+    let ghost: Bool
+
+    var body: some View {
+        let round = NudgeMotion.Hold.pillHeight / 2
+        let tucked = action.role == .aside
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: tucked ? 0 : round, bottomLeadingRadius: tucked ? 0 : round,
+            bottomTrailingRadius: round, topTrailingRadius: round)
+        HStack(spacing: NudgeSpace.xs) {
+            Image(systemName: action.systemImage).font(NudgeFont.pillDetail)
+            Text(action.title).font(NudgeFont.button)
         }
+        .foregroundStyle(NudgeColor.inkSoft)
+        .padding(.horizontal, NudgeSpace.m)
+        .frame(minHeight: NudgeMotion.Hold.pillHeight)
+        .background(shape.fill(ghost ? NudgeColor.dropGhost : NudgeColor.dropPill))
+        .overlay(
+            shape.stroke(
+                ghost ? NudgeColor.dropGhostEdge : .clear,
+                style: StrokeStyle(lineWidth: NudgeMotion.Hold.ghostEdge, dash: NudgeMotion.Hold.ghostDash))
+        )
+        .opacity(ghost ? NudgeMotion.Hold.ghostOpacity : 1)
+        .shadow(
+            color: ghost ? .clear : NudgeColor.dropShadow, radius: NudgeMotion.Hold.pillShadow.width,
+            y: NudgeMotion.Hold.pillShadow.height)
+    }
+}
+
+/// The top while holding: "Drag onto an action" in plain words with a drag icon (not a pill, so it never looks like
+/// one of the actions, decision log 2026-11-27), or the action itself, "Let go: …", in magenta, or dark for setting
+/// aside (spec F6).
+private struct LetGoBanner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let over: HoldAction?
+
+    var body: some View {
+        Group {
+            if let over {
+                let maroon = over.letGoStyle == .maroon
+                HStack(spacing: NudgeSpace.xs) {
+                    Image(systemName: over.systemImage).font(NudgeFont.pill)
+                    Text(over.letGo).font(NudgeFont.textStrong)
+                }
+                .foregroundStyle(NudgeColor.onFill)
+                // Its words never cut short: "· counts as broken" has to show, so a long line wraps.
+                .lineLimit(2).multilineTextAlignment(.center)
+                .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.xs)
+                .frame(minHeight: NudgeMotion.Hold.bannerHeight)
+                .background(Capsule().fill(maroon ? NudgeColor.maroonFill : NudgeColor.toast))
+                .shadow(
+                    color: maroon ? NudgeColor.maroonGlow : NudgeColor.toastGlow,
+                    radius: NudgeMotion.Hold.bannerGlow.width, y: NudgeMotion.Hold.bannerGlow.height
+                )
+                .id(over)
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .scale(scale: NudgeMotion.Hold.bannerFrom, anchor: .bottom).combined(with: .opacity))
+            } else {
+                HStack(spacing: NudgeSpace.xs) {
+                    Image(systemName: "hand.draw")
+                    Text("Drag onto an action")
+                }
+                .font(NudgeFont.label).foregroundStyle(NudgeColor.inkSoft)
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, NudgeSpace.l)
     }
 }
 

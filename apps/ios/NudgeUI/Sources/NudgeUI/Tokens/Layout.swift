@@ -79,10 +79,13 @@ public enum NudgeMotion {
         public static let friendWidth: CGFloat = 0.46
         public static let friendMaxHeight: CGFloat = 0.36
         public static let friendCentre = CGPoint(x: 0.5, y: 0.64)
-        /// The top line ("Drag onto an action", or "Let go: …"): its middle this far below the stage's top.
+        /// The top line ("Drag onto an action", or "Let go: …"): its middle this far below the stage's top, and the
+        /// "Let go" pill's height.
         public static let bannerTop: CGFloat = 20
-        /// The action pills: the right-hand ones end this far in from the right edge. Setting aside is tucked against
-        /// the left edge.
+        public static let bannerHeight: CGFloat = 38
+        /// The action pills: their height, and the right-hand ones end this far in from the right edge. Setting aside
+        /// is tucked against the left edge.
+        public static let pillHeight: CGFloat = 30
         public static let pillEdge: CGFloat = 16
         /// While a bubble is held, the day strip dims to this.
         public static let stripDim: Double = 0.3
@@ -93,8 +96,16 @@ public enum NudgeMotion {
         /// After a hold the board's edge moves back up over the tray this slowly, slow at first, so a bubble let go
         /// low is home before the edge reaches it (the return spring takes about 0.9 s).
         public static let clipReturn = Animation.easeIn(duration: 0.9)
-        /// Over an action, its pill stays behind as a ghost at this opacity, and the other pills dim to this.
-        public static let ghostOpacity: Double = 0.35
+        /// A ghost pill's dashed edge: its width and dashes.
+        public static let ghostEdge: CGFloat = 1.5
+        public static let ghostDash: [CGFloat] = [4, 3]
+        /// An action pill's soft shadow, and the "Let go" pill's glow: blur and drop.
+        public static let pillShadow = CGSize(width: 4, height: 3)
+        public static let bannerGlow = CGSize(width: 12, height: 4)
+        /// The "Let go" pill grows into place from this size.
+        public static let bannerFrom: CGFloat = 0.7
+        /// Over an action, its pill stays behind as a dashed ghost at this opacity, and the other pills dim to this.
+        public static let ghostOpacity: Double = 0.75
         public static let dimOpacity: Double = 0.3
         /// A lifted bubble grows to this, and is solid: the others are pushed off it, it isn't pushed.
         public static let liftScale: CGFloat = 1.08
