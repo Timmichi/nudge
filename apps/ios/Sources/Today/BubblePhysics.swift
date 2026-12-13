@@ -74,6 +74,8 @@ struct BubblePhysics {
 
     /// Moves everything on by `dt` seconds. Returns how fast the board needs frames now.
     mutating func step(_ dt: Double) -> Pace {
+        // An empty board (all done) needs no frames until a bubble comes.
+        guard !bodies.isEmpty else { return .none }
         if still {
             for i in bodies.indices {
                 bodies[i].position = bodies[i].spot
@@ -105,7 +107,8 @@ struct BubblePhysics {
                 for j in bodies.indices where j > i {
                     let a = bodies[i]
                     let b = bodies[j]
-                    guard a.opacity > 0.05, b.opacity > 0.05 else { continue }
+                    // One not yet measured pushes nothing and is pushed by nothing.
+                    guard a.radius > 0, b.radius > 0, a.opacity > 0.05, b.opacity > 0.05 else { continue }
                     let dx = b.position.x - a.position.x
                     let dy = b.position.y - a.position.y
                     let distance = max(hypot(dx, dy), 0.5)
@@ -138,7 +141,7 @@ struct BubblePhysics {
         case full
         /// Only floating: 30 fps is plenty.
         case float
-        /// Nothing moves (Reduce Motion): no frames.
+        /// Nothing moves (Reduce Motion, or no bubbles): no frames.
         case none
     }
 
