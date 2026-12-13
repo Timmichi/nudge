@@ -238,7 +238,8 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
    bubble's rainbow film and a rainbow cake on a white stamp (the usual size; the cake a little bigger, 17 pt not 13), no label. Words above (each fact once).
 2. **Nudges about Noah: DECIDED 2026-12-12.** No sheet of its own: a section on the friend's page (About tab), opened
    from a nudge's last row. "Nudges are Nudge's ideas for keeping up with Noah, like 'Ask how the new job is going'.
-   Each one shows up on Today as a bubble." Then Nudges a day (1 2 3), Birthday nudges ("Noah's birthday is Mar 4…";
+   Each one shows up on Today as a bubble." Then Rhythm ("Rhythm · Every 2 weeks ›", opens the rhythm sheet; added
+   2026-12-13), Nudges a day (1 2 3), Birthday nudges ("Noah's birthday is Mar 4…";
    "Add Noah's birthday" when none) and Take a break from Noah (opens F2's sheet), each with one plain sentence.
 3. **After a done: DECIDED 2026-12-12.** Never more than two pills: "Met up with Noah ★ +80" with Undo, and the gold
    "Kept your word ★ +40" if earned. When Undo runs out (6 s) they leave, then "Rhythm with Noah renewed · next due
@@ -247,8 +248,12 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
    outline, Show up now blue outline (the nudge's own action, the one to encourage), Not today and Skip quiet (white,
    soft grey edge, ink soft at medium weight); the dice blue; Fixed, Add a day, Optional and Change ink soft. Save on
    the edit sheet stays maroon. A promise's own sheet keeps its maroon.
-5. **`Friend/rhythm`'s live line** (5a), under the choices, changing as you pick, before you save: "Next due Mon
-   Dec 21", "Starts after your next catch-up · still due tomorrow", "No rhythm nudges for Noah".
+5. **The rhythm sheet: DECIDED 2026-12-13.** A sheet over the friend's page, opened from the Rhythm row (screen 2),
+   from the rhythm line under their name, and from Friends → hold → Change rhythm. The six choices, Any rhythm (1 to
+   365 days, − and +) and No rhythm; under them a line saying what Save will do, from `rhythmChoices`: "Next due Sat
+   Dec 19" (more often), "Monthly after your next catch-up" over "Still due Mon Dec 21" (less often), "No rhythm
+   nudges for Noah", and "Due Mon Dec 21 · no change" with Save dimmed. It replaces "A change starts from the next
+   round." (board "Exploring · F5 rhythm picker live line").
 
 ## Decided (2026-12-09)
 
