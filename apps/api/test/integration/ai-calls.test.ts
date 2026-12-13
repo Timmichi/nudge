@@ -4,14 +4,14 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { capReached, logCall, type AiUser } from "../../src/modules/ai/calls.js";
 
 // The AI's caps and its log (specs/006-nudges "The nightly job and the AI"), on the real ai_calls table. The calls
-// happen in March 2031, which only the AI tests use and each test clears first, so the app-wide monthly count starts
-// at 0.
+// happen in February to April 2031, which only the AI tests use and each test clears first, so the app-wide monthly
+// count starts at 0.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 // Fri Mar 14 2031, 3 PM in New York.
 const NOW = new Date("2031-03-14T19:00:00Z");
 
 const clearMonths = () =>
-  pool.query("delete from ai_calls where created_at >= '2031-02-01' and created_at < '2031-04-01'");
+  pool.query("delete from ai_calls where created_at >= '2031-02-01' and created_at < '2031-05-01'");
 beforeEach(clearMonths);
 afterAll(async () => {
   await clearMonths();
@@ -84,6 +84,14 @@ describe("capReached", () => {
     await made(user.id, 40, "ok", "2031-03-14T06:30:00Z"); // 2:30 AM Mar 14 in New York: Mar 13's Nudge day
     expect(await capReached(pool, user, new Date("2031-03-14T06:45:00Z"))).toBe(true); // 2:45 AM, still Mar 13
     expect(await capReached(pool, user, new Date("2031-03-14T07:30:00Z"))).toBe(false); // 3:30 AM, Mar 14
+  });
+
+  // Break: one window for both counts, so the day's count starts again at midnight UTC on the 1st, part way through a
+  // Nudge day (8 PM in New York).
+  it("keep counting a day that runs into the next month", async () => {
+    const user = await newUser();
+    await made(user.id, 40, "ok", "2031-03-31T15:00:00Z"); // 11 AM Mar 31 in New York
+    expect(await capReached(pool, user, new Date("2031-04-01T01:00:00Z"))).toBe(true); // 9 PM, still Mar 31
   });
 
   // Spec: 20,000 a month for the whole app, deleted accounts' calls included. Break: a cap per user only, or one

@@ -37,14 +37,18 @@ export interface AiUser {
 // over is fine for a cost guard, and the Anthropic Console's monthly spend limit is the hard stop behind it.
 export async function capReached(db: Db, user: AiUser, now: Date): Promise<boolean> {
   const counts = await db.query<{ today: number; month: number }>(
-    // The day's count looks back two days at most (a Nudge day is never longer), so it reads one user's recent rows.
-    `select
-       count(*) filter (where user_id = $1 and created_at > $3::timestamptz - interval '2 days'
+    // Each count has its own window, since a Nudge day can start in the month before. The day's looks back two days at
+    // most (a Nudge day is never longer), so it reads one user's recent rows.
+    `with since as (
+       select $3::timestamptz - interval '2 days' as day,
+              date_trunc('month', $3::timestamptz at time zone 'UTC') at time zone 'UTC' as month
+     )
+     select
+       count(*) filter (where user_id = $1 and created_at > since.day
                         and ${daySql("created_at", "$2")} = $4::date)::int as today,
-       count(*)::int as month
-     from ai_calls
-     where result in ${COUNTED}
-       and created_at >= date_trunc('month', $3::timestamptz at time zone 'UTC') at time zone 'UTC'`,
+       count(*) filter (where created_at >= since.month)::int as month
+     from ai_calls, since
+     where result in ${COUNTED} and created_at >= least(since.day, since.month)`,
     [user.id, user.timeZone, now, todayFor(user, now).date],
   );
   const row = counts.rows[0];
@@ -55,6 +59,8 @@ export async function capReached(db: Db, user: AiUser, now: Date): Promise<boole
 export interface Call {
   userId: string;
   purpose: Purpose;
+  // The whole prompt's tokens. Nudge uses no prompt caching, so this is the SDK's usage.input_tokens; with caching it
+  // would have to add the cache reads and writes, which have prices of their own.
   inputTokens: number;
   outputTokens: number;
   result: CallResult;
