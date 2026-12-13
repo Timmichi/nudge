@@ -2,8 +2,7 @@ import SwiftUI
 
 /// A glass chip on the sky: the streak, the stars, or a round icon button (the Chip card, approved 2026-11-28).
 public struct Chip: View {
-    let systemImage: String
-    let tint: Color
+    let icon: AnyView
     let text: String?
     let label: String
     let action: (() -> Void)?
@@ -16,8 +15,15 @@ public struct Chip: View {
         systemImage: String, tint: Color = NudgeColor.ink, text: String? = nil, label: String,
         action: (() -> Void)? = nil
     ) {
-        self.systemImage = systemImage
-        self.tint = tint
+        self.icon = AnyView(Image(systemName: systemImage).foregroundStyle(tint))
+        self.text = text
+        self.label = label
+        self.action = action
+    }
+
+    /// A chip with drawn art for its icon (the streak's flame, the stars' star).
+    public init(text: String? = nil, label: String, action: (() -> Void)? = nil, @ViewBuilder icon: () -> some View) {
+        self.icon = AnyView(icon())
         self.text = text
         self.label = label
         self.action = action
@@ -33,7 +39,7 @@ public struct Chip: View {
 
     private var chip: some View {
         HStack(spacing: 4) {
-            Image(systemName: systemImage).foregroundStyle(tint).accessibilityHidden(true)
+            icon.accessibilityHidden(true)
             if let text { Text(text).foregroundStyle(NudgeColor.ink).lineLimit(1) }
         }
         .fixedSize()
