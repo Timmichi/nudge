@@ -78,7 +78,7 @@ public struct TokensGallery: View {
             }
             .padding(NudgeSpace.page)
         }
-        .background(NudgeColor.sky.ignoresSafeArea())
+        .nudgeSky()
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
