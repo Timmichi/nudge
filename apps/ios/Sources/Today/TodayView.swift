@@ -105,6 +105,11 @@ struct TodayView: View {
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
+        .onDisappear {
+            effects.stop()
+            // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
+            justCleared = false
+        }
         // Undo takes the pill away: Kept your word's beat still waiting for it doesn't play.
         .onChange(of: pill == nil) { _, gone in if gone { effects.stop() } }
         .onChange(of: bubbles.isEmpty) { wasEmpty, isEmpty in justCleared = answering && !wasEmpty && isEmpty }
