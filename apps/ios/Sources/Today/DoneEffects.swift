@@ -1,0 +1,252 @@
+import NudgeUI
+import SwiftUI
+
+/// The done moment over Today (spec F3 and F7), from the motion prototype: where a bubble is done, stars and sparks
+/// burst out and the stars it earned fly up to the stars chip, each landing with a tick; Kept your word's second beat
+/// bursts bigger, in gold. With Reduce Motion on only the haptics play. The header's count is the store's: the flying
+/// stars only show where it went.
+@MainActor @Observable final class DoneEffects {
+    struct Burst: Identifiable {
+        let id = UUID()
+        let origin: CGPoint
+        let big: Bool
+    }
+
+    struct Star: Identifiable {
+        let id = UUID()
+        let from: CGPoint
+        let delay: Double
+        /// How high it arcs above the straight line, in points.
+        let lift: CGFloat
+        let index: Int
+    }
+
+    private(set) var bursts: [Burst] = []
+    private(set) var stars: [Star] = []
+    /// Kept your word's beats still waiting for their gold pill: called off if Today closes or Undo comes first.
+    private var waiting: [Task<Void, Never>] = []
+
+    /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle.
+    func play(_ moment: TodayStore.Moment, at point: CGPoint, reduceMotion: Bool) {
+        switch moment.kind {
+        case .done(let earned):
+            DoneHaptics.shared.play(.didIt)
+            guard !reduceMotion else { return }
+            burst(at: point, big: false)
+            send(earned, from: point, pieces: StarFlight.pieces(for: earned), delay: NudgeMotion.Done.starDelay)
+        case .keptYourWord(let bonus):
+            // In step with the gold pill, which slides in this long after the done pill.
+            waiting.append(
+                Task {
+                    do { try await Task.sleep(for: NudgeMotion.bonusDelay) } catch { return }
+                    DoneHaptics.shared.play(.keptYourWord)
+                    guard !reduceMotion else { return }
+                    burst(at: point, big: true)
+                    send(
+                        bonus, from: point, pieces: NudgeMotion.Done.bonusPieces,
+                        delay: NudgeMotion.Done.bonusStarDelay)
+                })
+        }
+    }
+
+    /// Today has closed, or Undo took the pill away: nothing still waiting plays.
+    func stop() {
+        for task in waiting { task.cancel() }
+        waiting = []
+    }
+
+    func landed(_ star: Star) {
+        DoneHaptics.shared.play(.starLanded(star.index))
+        stars.removeAll { $0.id == star.id }
+    }
+
+    private func burst(at point: CGPoint, big: Bool) {
+        let burst = Burst(origin: point, big: big)
+        bursts.append(burst)
+        Task {
+            try? await Task.sleep(for: NudgeMotion.Done.burstLife)
+            bursts.removeAll { $0.id == burst.id }
+        }
+    }
+
+    private func send(_ amount: Int, from point: CGPoint, pieces: Int, delay: Double) {
+        guard amount > 0 else { return }
+        let scatter = NudgeMotion.Done.starScatter
+        stars += (0..<pieces).map { i in
+            Star(
+                from: CGPoint(
+                    x: point.x + .random(in: -scatter...scatter), y: point.y + .random(in: -scatter...scatter)),
+                delay: delay + Double(i) * NudgeMotion.Done.starGap, lift: .random(in: NudgeMotion.Done.starLift),
+                index: i)
+        }
+    }
+}
+
+/// How many stars fly up for what was earned: one for every 5, at least 3 and at most 8.
+enum StarFlight {
+    static func pieces(for stars: Int) -> Int {
+        typealias D = NudgeMotion.Done
+        return min(D.maxPieces, max(D.minPieces, stars / D.starsPerPiece))
+    }
+}
+
+/// Draws `DoneEffects` over Today, flying stars up to `target`, the stars chip's centre (nil before it's laid out).
+struct DoneEffectsLayer: View {
+    let effects: DoneEffects
+    let target: CGPoint?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(effects.bursts) { burst in
+                ParticleBurst(origin: burst.origin, big: burst.big)
+                Shockwave(origin: burst.origin, big: burst.big)
+            }
+            if let target {
+                ForEach(effects.stars) { star in
+                    FlyingStar(star: star, to: target) { effects.landed(star) }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Stars and sparks that fly out, fall a little, spin, twinkle and fade.
+struct ParticleBurst: View {
+    let origin: CGPoint
+    let big: Bool
+    @State private var start = Date.now
+    /// Made once: a redraw of the screen around it keeps the same particles in flight.
+    @State private var particles: [Particle]
+
+    private struct Particle {
+        let angle: Double, speed: Double, size: CGFloat, spin: Double, life: Double, star: Bool, color: Int
+        let twinkle: Double
+    }
+
+    init(origin: CGPoint, big: Bool) {
+        self.origin = origin
+        self.big = big
+        let count = big ? NudgeMotion.Done.bigBurstCount : NudgeMotion.Done.burstCount
+        _particles = State(initialValue: Self.make(count, big: big))
+    }
+
+    private static func make(_ count: Int, big: Bool) -> [Particle] {
+        (0..<count).map { i in
+            Particle(
+                angle: Double(i) / Double(count) * 2 * .pi + .random(in: -0.25...0.25), speed: .random(in: 0.55...1),
+                size: .random(in: NudgeMotion.Done.pieceSize), spin: .random(in: -6...6), life: .random(in: 0.8...1.3),
+                star: i % 3 != 0,
+                color: i % (big ? 3 : 2), twinkle: .random(in: 0...6))
+        }
+    }
+
+    var body: some View {
+        let power = big ? NudgeMotion.Done.bigBurstPower : NudgeMotion.Done.burstPower
+        TimelineView(.animation) { timeline in
+            Canvas { context, _ in
+                let t = timeline.date.timeIntervalSince(start)
+                context.addFilter(.shadow(color: NudgeColor.sparkle.opacity(0.8), radius: 4))
+                for p in particles where t < p.life {
+                    let k = t / p.life
+                    let travel = power * CGFloat(p.speed) * CGFloat(1 - pow(1 - min(t / NudgeMotion.Done.flyOut, 1), 3))
+                    var c = context
+                    c.translateBy(
+                        x: origin.x + cos(p.angle) * travel,
+                        y: origin.y + sin(p.angle) * travel + NudgeMotion.Done.fall * CGFloat(t * t))
+                    c.rotate(by: .radians(p.spin * t))
+                    let size = p.size * CGFloat(1 - 0.4 * k)
+                    c.scaleBy(x: size, y: size)
+                    c.opacity = (1 - k) * (0.65 + 0.35 * sin(t * 28 + p.twinkle))
+                    c.fill(p.star ? Self.star : Self.dot, with: .color(Self.colors[p.color]))
+                }
+            }
+        }
+    }
+
+    /// Gold and white; the big burst adds light gold.
+    private static let colors = [NudgeColor.gold, NudgeColor.sparkle, NudgeColor.goldLight]
+    /// One unit-sized star and spark, drawn scaled, so a frame makes no new shapes.
+    private static let dot = Path(ellipseIn: CGRect(x: -0.25, y: -0.25, width: 0.5, height: 0.5))
+    private static let star: Path = {
+        var path = Path()
+        for i in 0..<10 {
+            let r = i.isMultiple(of: 2) ? 0.5 : 0.5 / 2.3
+            let a = Double(i) * .pi / 5 - .pi / 2
+            let point = CGPoint(x: cos(a) * r, y: sin(a) * r)
+            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
+    }()
+}
+
+/// A ring pushing out from the burst and fading.
+private struct Shockwave: View {
+    let origin: CGPoint
+    let big: Bool
+    @State private var out = false
+
+    var body: some View {
+        Circle()
+            .stroke(big ? NudgeColor.gold : NudgeColor.sparkle, lineWidth: out ? 1 : NudgeMotion.Done.ringLine)
+            .frame(width: NudgeMotion.Done.ringSize, height: NudgeMotion.Done.ringSize)
+            .scaleEffect(out ? NudgeMotion.Done.ringGrowth : 0.3)
+            .opacity(out ? 0 : 0.9)
+            .position(origin)
+            .onAppear { withAnimation(.easeOut(duration: NudgeMotion.Done.shockwave)) { out = true } }
+    }
+}
+
+/// One star flying on an arc from where it burst to the stars chip.
+private struct FlyingStar: View {
+    let star: DoneEffects.Star
+    let to: CGPoint
+    let onLand: () -> Void
+    @State private var progress: CGFloat = 0
+
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(NudgeFont.chip)
+            .foregroundStyle(NudgeColor.gold)
+            .shadow(color: NudgeColor.sparkle, radius: 3)
+            .modifier(Arc(progress: progress, from: star.from, to: to, lift: star.lift))
+            .opacity(progress >= 1 ? 0 : 1)
+            .task {
+                // Gone before it lands (Today closed): no tick.
+                do {
+                    try await Task.sleep(for: .seconds(star.delay))
+                    withAnimation(.easeIn(duration: NudgeMotion.Done.starFlight)) { progress = 1 }
+                    try await Task.sleep(for: .seconds(NudgeMotion.Done.starFlight))
+                } catch { return }
+                onLand()
+            }
+    }
+
+    /// Moves along a curve from `from` to `to` as `progress` goes from 0 to 1, swelling midway.
+    private struct Arc: GeometryEffect {
+        var progress: CGFloat
+        let from: CGPoint
+        let to: CGPoint
+        let lift: CGFloat
+
+        var animatableData: CGFloat {
+            get { progress }
+            set { progress = newValue }
+        }
+
+        func effectValue(size: CGSize) -> ProjectionTransform {
+            let control = CGPoint(x: (from.x + to.x) / 2 + lift * 0.4, y: min(from.y, to.y) - lift)
+            let t = progress
+            let u = 1 - t
+            let x = u * u * from.x + 2 * u * t * control.x + t * t * to.x
+            let y = u * u * from.y + 2 * u * t * control.y + t * t * to.y
+            let scale = 1 + 0.5 * sin(t * .pi) - 0.4 * t
+            return ProjectionTransform(
+                CGAffineTransform(translationX: x - size.width / 2, y: y - size.height / 2).scaledBy(x: scale, y: scale)
+            )
+        }
+    }
+}

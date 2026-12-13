@@ -25,6 +25,22 @@ struct TodayView: View {
     var onDrop: ((String, HoldAction) -> Void)?
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
+    /// The done moment to play over the board (`TodayStore.moment`).
+    var moment: TodayStore.Moment?
+    /// Today's date, "2026-12-08": the all-clear moment plays once for it.
+    var day = ""
+    /// Times an answer given here took the last open bubble off Today (`TodayStore.clears`): only these play the
+    /// all-clear moment, not a board read again with nothing left (a new day, another phone).
+    var clears = 0
+    /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
+    var undos = 0
+
+    /// Today's own space: where the done moment's stars burst and fly.
+    static let space = "today"
+    @State private var effects = DoneEffects()
+    /// The last open bubble was answered just now, with Today showing (not opened already clear).
+    @State private var justCleared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
     /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
@@ -44,9 +60,15 @@ struct TodayView: View {
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
-                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop)
+                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop,
+                    moment: moment, onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    .overlay {
+                        if ordered.isEmpty {
+                            AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
+                        }
+                    }
                     // Centred under the strip, over the bubbles (the final frames' toast).
                     .overlay(alignment: .top) {
                         ZStack {
@@ -77,6 +99,24 @@ struct TodayView: View {
                 TabBar(selection: tab)
             }
             .padding(.horizontal, NudgeSpace.m)
+        }
+        .coordinateSpace(.named(Self.space))
+        .onDisappear {
+            effects.stop()
+            // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
+            justCleared = false
+        }
+        // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
+        // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
+        .onChange(of: pill?.id) { effects.stop() }
+        .onChange(of: clears) { justCleared = true }
+        .onChange(of: bubbles.isEmpty) { _, isEmpty in if !isEmpty { justCleared = false } }
+        .onChange(of: undos) { justCleared = false }
+        // Over everything, so the stars can fly from the board up to the header's stars chip.
+        .overlayPreferenceValue(StarsChipAnchor.self) { chip in
+            GeometryReader { proxy in
+                DoneEffectsLayer(effects: effects, target: chip.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
+            }
         }
         .background(NudgeColor.sky.ignoresSafeArea())
     }

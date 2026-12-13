@@ -16,8 +16,14 @@ struct FloatingBubbles: View {
     var onOpen: ((String) -> Void)?
     /// Dropping a bubble on an action, by its id; nil when there's nothing to do (the sample), and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
+    /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
+    /// word the board's middle.
+    var moment: TodayStore.Moment?
+    var onMoment: ((TodayStore.Moment, CGPoint) -> Void)?
 
     @State private var motion = BubbleMotion()
+    /// The board's top left in `TodayView.space`.
+    @State private var origin = CGPoint.zero
     @State private var hold = Hold()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -69,6 +75,16 @@ struct FloatingBubbles: View {
             }
         }
         .coordinateSpace(.named(Self.space))
+        .onGeometryChange(for: CGPoint.self) {
+            $0.frame(in: .named(TodayView.space)).origin
+        } action: {
+            origin = $0
+        }
+        .onChange(of: moment?.id) {
+            // A Task, so the bubble's leaving (the same change) is arranged first and its last place is known.
+            guard let moment else { return }
+            Task { @MainActor in play(moment) }
+        }
         .onChange(of: bubbles.map(\.id), initial: true) { _, ids in
             // A new bubble counts as coming in from off the right edge, at half height.
             motion.arrange(ids, on: spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2))
@@ -78,6 +94,16 @@ struct FloatingBubbles: View {
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
         .onAppear { motion.start() }
         .onDisappear { motion.stop() }
+    }
+
+    private func play(_ moment: TodayStore.Moment) {
+        let middle = CGPoint(x: board.width / 2, y: board.height * 0.42)
+        let at =
+            switch moment.kind {
+            case .done: motion.physics.position(of: moment.bubbleId) ?? middle
+            case .keptYourWord: middle
+            }
+        onMoment?(moment, CGPoint(x: origin.x + at.x * scale, y: origin.y + at.y * scale))
     }
 
     // MARK: Hold and drop (spec F6)

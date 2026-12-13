@@ -35,8 +35,22 @@ import SwiftUI
         var stars = 0
     }
 
+    /// A moment to play over Today (spec F3 and F7): a bubble just done, with the stars it shows; then, once the keep
+    /// is saved, its Kept your word bonus. Each has its own id, so the same one twice plays twice.
+    struct Moment: Equatable {
+        enum Kind: Equatable {
+            case done(stars: Int)
+            case keptYourWord(Int)
+        }
+
+        let id = UUID()
+        let bubbleId: String
+        let kind: Kind
+    }
+
     private(set) var result: TodayBoard.Result?
     private(set) var pill: Pill?
+    private(set) var moment: Moment?
     /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
     private(set) var starTotal: Int?
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
@@ -57,6 +71,11 @@ import SwiftUI
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
     private var saving: Set<String> = []
+    /// Times an answer given here took the last open bubble off Today: the all-clear moment plays for these, not for a
+    /// board read again with nothing left (a new day, another phone).
+    private(set) var clears = 0
+    /// Undos tapped: the all-clear moment stops at once, before the undone bubble is back on the board.
+    private(set) var undos = 0
     private var saved: Set<String> = []
 
     /// - Parameters:
@@ -127,6 +146,7 @@ import SwiftUI
         let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
         // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
+        moment = Moment(bubbleId: promise.id, kind: .done(stars: shown))
         await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: starTotal == nil ? 0 : shown) {
             [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
@@ -139,6 +159,9 @@ import SwiftUI
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
             // Only the newest save's total counts: answers can arrive out of order.
             if move == self.starMoves { self.starTotal = kept.starTotal }
+            if kept.keptYourWord > 0 {
+                self.moment = Moment(bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord))
+            }
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
         }
@@ -259,6 +282,7 @@ import SwiftUI
     /// Undo on the pill.
     func undo(_ change: Undo) async {
         pill = nil
+        undos += 1
         starMoves += 1
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
@@ -292,8 +316,10 @@ import SwiftUI
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
         if let hiding {
+            let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
             redraw()
+            if wasOnToday, board?.days.first?.open.isEmpty == true { clears += 1 }
         }
         moveStars(by: stars)
         // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.

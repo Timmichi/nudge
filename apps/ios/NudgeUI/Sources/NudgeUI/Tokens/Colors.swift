@@ -81,6 +81,8 @@ public enum NudgeColor {
     public static let goldLight = Color(hex: 0xF7D774)
     public static let goldInk = Color(hex: 0x5A3B00)
     public static let goldShadow = Color(light: 0xB8860B, lightAlpha: 0.33, dark: 0x000000, darkAlpha: 0.6)
+    /// The done moment's sparks and glow, with gold: white in both modes.
+    public static let sparkle = Color(hex: 0xFFFFFF)
 
     /// A birthday on its own day (board "Exploring · F5 birthday nudge", decided 2026-12-12): the soap-bubble film on
     /// the bubble and the holographic cake on its stamp. The one rainbow in the app, the same in both modes.
