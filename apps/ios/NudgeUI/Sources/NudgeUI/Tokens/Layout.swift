@@ -105,4 +105,61 @@ public enum NudgeMotion {
         /// Dropped on a set-aside action (Skip, Not today): one soft tap.
         public static let setAsideHaptic: CGFloat = 0.45
     }
+
+    /// The done moment (spec F3 and F7): the motion prototype's numbers, to tune on a phone.
+    public enum Done {
+        /// Where a bubble is done, stars and sparks burst out this far, in points, and are gone after `burstLife`.
+        /// Kept your word's second beat bursts bigger, in gold.
+        public static let burstCount = 22
+        public static let burstPower: CGFloat = 140
+        public static let bigBurstCount = 44
+        public static let bigBurstPower: CGFloat = 230
+        public static let burstLife: Duration = .milliseconds(1500)
+        /// A ring pushing out from the burst: how long it takes to fade.
+        public static let shockwave: Double = 0.6
+        /// The stars earned fly up to the stars chip: one star for every `starsPerPiece`, at least `minPieces` and at
+        /// most `maxPieces`; the first leaves after `starDelay` s, the rest `starGap` s apart, each flying for `starFlight` s.
+        public static let starsPerPiece = 5
+        public static let minPieces = 3
+        public static let maxPieces = 8
+        public static let starDelay: Double = 0.25
+        public static let starGap: Double = 0.06
+        public static let starFlight: Double = 0.55
+        /// Kept your word's bonus flies up in this many stars.
+        public static let bonusPieces = 5
+        /// How strong Kept your word's two firm taps are, 0 to 1.
+        public static let bonusHaptic: Double = 1
+    }
+
+    /// The all-clear moment (spec F3): the motion prototype's numbers, to tune on a phone. Times in seconds from the
+    /// moment's start: the friends done today bloom out, gather and spiral in, a star blinks at the centre, and
+    /// "All clear" settles.
+    public enum AllClear {
+        /// It starts this long after the last bubble is answered, once that bubble's own done moment has played.
+        public static let after: Duration = .milliseconds(1400)
+        /// The friends' circles, in points.
+        public static let faceSize: CGFloat = 58
+        public static let gather: Double = 1.2
+        public static let collapse: Double = 1.6
+        public static let blink: Double = 1.95
+        public static let settle: Double = 2.2
+        public static let settled: Double = 2.6
+        /// How far from the centre the faces bloom out, and how far in they gather before collapsing.
+        public static let bloomRadius: CGFloat = 96
+        public static let gatherRadius: CGFloat = 84
+        /// How far they tremble while they gather and collapse, in points.
+        public static let shake: CGFloat = 5
+        /// The words "All clear" stay this long before Today goes quiet.
+        public static let hold: Duration = .milliseconds(2500)
+        /// The haptic (spec F3, one pattern used nowhere else): four rising taps during the bloom; a hum as they gather
+        /// and a swell as they collapse; one hard hit at the blink; a soft landing as the words settle.
+        public static let tapStart: Double = 0.55
+        public static let tapEnd: Double = 0.9
+        public static let tapSharpness: Double = 0.45
+        public static let tapSpacing: Double = 0.09
+        public static let swellFrom: Double = 0.35
+        public static let swellTo: Double = 1
+        public static let blinkIntensity: Double = 1
+        public static let blinkSharpness: Double = 0.8
+    }
 }
