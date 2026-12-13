@@ -89,7 +89,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           description:
             "Each day's open bubbles in order: your promises, birthdays, rhythm nudges due or overdue, then Nudge's " +
             "other nudges; within each, a time before none, earliest time (12 AM to 2:59 AM last: the day ends at 3 AM), then longest waiting. A later day holds " +
-            "only its promises. Today also lists what you did today, after its open bubbles.",
+            "its promises and any rhythm nudge sent there with Not today, which its friends and total leave out. Today also lists what you did today, after its open bubbles.",
           security: [{ bearerAuth: [] }],
           response: { 200: Today, 401: Unauthorized, 404: NotFound },
         },
@@ -111,7 +111,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(
-            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, onBreak(firstFriend(b), now.date))),
+            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, onBreak(firstFriend(b), date))),
             date,
           );
           const done = i === 0 ? doneToday : [];
