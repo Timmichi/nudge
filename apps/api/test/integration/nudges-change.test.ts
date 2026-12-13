@@ -77,3 +77,24 @@ describe("PATCH /v1/bubbles/:id on a nudge", () => {
     expect([late.statusCode, late.json()]).toEqual([409, { error: "not_open" }]);
   });
 });
+
+describe("POST /v1/bubbles/:id/promise on a rhythm nudge", () => {
+  const promise = (id: string, day: string) => request(a, "POST", `/v1/bubbles/${id}/promise`, { day });
+
+  // Spec: "Promise from a rhythm nudge: a day up to the due day". Due Saturday 12th. Break: a promise past the due
+  // day accepted, so the rhythm runs out while the promise hides its nudge; or the due day itself refused.
+  it("takes a day up to the due day, and refuses one after", async () => {
+    const late = await promise(await nudge(), "2026-12-13");
+    expect([late.statusCode, late.json()]).toEqual([400, { error: "past_due_day" }]);
+    expect((await promise(await nudge(), "2026-12-12")).statusCode).toBe(200);
+  });
+
+  // Spec: "overdue, today to 7 days ahead". Today the 15th, due the 12th. Break: an overdue rhythm refusing every
+  // day, or taking any day at all.
+  it("overdue, takes a day up to 7 days ahead", async () => {
+    accounts.clock.now = la("2026-12-15T10:00:00");
+    expect((await promise(await nudge(), "2026-12-22")).statusCode).toBe(200);
+    const late = await promise(await nudge(), "2026-12-23");
+    expect([late.statusCode, late.json()]).toEqual([400, { error: "past_due_day" }]);
+  });
+});

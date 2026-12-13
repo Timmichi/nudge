@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
+import { addDays } from "../../rules/today.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
@@ -30,7 +31,9 @@ export type Changed =
   | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
 
 // Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
-export type Promised = { status: "promised"; bubble: YourBubble } | { status: "not_found" | "not_open" | "past_day" | "bad_place" };
+export type Promised =
+  | { status: "promised"; bubble: YourBubble }
+  | { status: "not_found" | "not_open" | "past_day" | "past_due_day" | "bad_place" };
 
 // One of your bubbles, locked with its friends until the transaction ends, so two changes at once take turns; null
 // when it isn't yours or is in Recently deleted.
@@ -175,6 +178,12 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (bubble.kind === "promise") return { status: "promised", bubble };
         if (bubble.state !== "open") return { status: "not_open" };
         if (changes.day < today) return { status: "past_day" };
+        // A rhythm nudge's promise keeps the rhythm only up to its due day; overdue, up to 7 days ahead
+        // (specs/006-nudges, "Promise from a rhythm nudge").
+        if (bubble.nudgeType === "rhythm" && bubble.dueOn != null) {
+          const last = bubble.dueOn >= today ? bubble.dueOn : addDays(today, 7);
+          if (changes.day > last) return { status: "past_due_day" };
+        }
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const countsAs = changes.countsAs ?? bubble.countsAs;

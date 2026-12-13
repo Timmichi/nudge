@@ -6403,7 +6403,7 @@ internal enum Operations {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -6575,6 +6575,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
+                            case past_due_day = "past_due_day"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/400/content/json/error`.
                         internal var error: Operations.promiseNudge.Output.BadRequest.Body.jsonPayload.errorPayload

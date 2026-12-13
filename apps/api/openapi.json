@@ -2772,7 +2772,7 @@
       "post": {
         "operationId": "promiseNudge",
         "summary": "Promise a nudge: it becomes the promise, with a day",
-        "description": "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.",
+        "description": "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2858,7 +2858,8 @@
                       "type": "string",
                       "enum": [
                         "bad_request",
-                        "past_day"
+                        "past_day",
+                        "past_due_day"
                       ]
                     }
                   },
