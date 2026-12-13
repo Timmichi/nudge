@@ -1,5 +1,8 @@
 import type pg from "pg";
 import { lockedOnItsDay, promisedKindAfter } from "../../rules/promises.js";
+import { stretchOf } from "../../rules/rhythm.js";
+import { addDays } from "../../rules/today.js";
+import { rhythmFriends } from "../nudges/renew.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
 import { placeAllowed, placeFits } from "./routes.js";
@@ -30,7 +33,9 @@ export type Changed =
   | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
 
 // Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
-export type Promised = { status: "promised"; bubble: YourBubble } | { status: "not_found" | "not_open" | "past_day" | "bad_place" };
+export type Promised =
+  | { status: "promised"; bubble: YourBubble }
+  | { status: "not_found" | "not_open" | "past_day" | "past_due_day" | "bad_place" };
 
 // One of your bubbles, locked with its friends until the transaction ends, so two changes at once take turns; null
 // when it isn't yours or is in Recently deleted.
@@ -114,6 +119,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
+        if (bubble.kind === "nudge") return changeNudge(db, userId, bubble, changes);
         if (bubble.kind !== "promise" || bubble.state !== "open" || bubble.day === null) return { status: "not_open" };
         const moves = changes.day !== undefined && changes.day !== bubble.day;
         if (moves && changes.actionId === undefined) return { status: "bad_request" };
@@ -174,6 +180,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         if (bubble.kind === "promise") return { status: "promised", bubble };
         if (bubble.state !== "open") return { status: "not_open" };
         if (changes.day < today) return { status: "past_day" };
+        if (bubble.nudgeType === "rhythm") {
+          const last = await lastPromiseDay(db, userId, bubble, today);
+          if (last !== null && changes.day > last) return { status: "past_due_day" };
+        }
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const countsAs = changes.countsAs ?? bubble.countsAs;
@@ -201,6 +211,35 @@ export function changeStore(pool: pg.Pool): ChangeStore {
       });
     },
   };
+}
+
+// The last day a rhythm nudge's promise keeps the rhythm (specs/006-nudges, "Promise from a rhythm nudge"): the
+// friend's due day as the rhythm runs now (a break ended since the nudge was made has moved it), or today plus 7 once
+// overdue; null when no rhythm runs.
+async function lastPromiseDay(db: Db, userId: string, bubble: YourBubble, today: string): Promise<string | null> {
+  const friendId = bubble.rows.find((r) => r.friend !== null)?.friend?.id;
+  if (friendId === undefined) return null;
+  const friend = (await rhythmFriends(db, userId, [friendId])).get(friendId);
+  const stretch = friend === undefined ? null : stretchOf(friend, today);
+  if (stretch === null) return null;
+  return stretch.dueOn >= today ? stretch.dueOn : addDays(today, 7);
+}
+
+// An open nudge changes only its words and kind, in place (specs/006-nudges, "The API": PATCH on a nudge takes text,
+// details and countsAs): it stays a nudge. A new title is your words (written_by: whose words the title is), so a
+// later catch-up asks "Still want to do this?". Its day, time, place and friends are Nudge's; asking to change them
+// is refused. Nothing sent changes nothing, as on a promise. No Undo (2c).
+async function changeNudge(db: Db, userId: string, bubble: YourBubble, changes: PromiseChanges): Promise<Changed> {
+  if (bubble.state !== "open") return { status: "not_open" };
+  const { text, details, countsAs } = changes;
+  const others = [changes.day, changes.time, changes.place, changes.friendIds].some((value) => value !== undefined);
+  if (others) return { status: "bad_request" };
+  await writeBubble(db, bubble.id, {
+    ...(text === undefined || text === bubble.text ? {} : { text, written_by: "you" }),
+    ...(details === undefined ? {} : { details }),
+    ...(countsAs === undefined ? {} : { counts_as: countsAs }),
+  });
+  return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId: null };
 }
 
 // A bubble's own values, by column, as a change row keeps them.

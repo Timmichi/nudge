@@ -120,9 +120,11 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         const still = await rerollable(db, user.id, id, true);
         if (!("bubble" in still)) return still;
         const { bubble, rerollsLeft } = still;
-        // What was saved while the call was out stands: another reroll's words (no second roll for one change) or
-        // the rhythm cleared.
-        if (bubble.text !== text) return { status: "nudge_unavailable" };
+        // What was saved while the call was out stands: another reroll's words (no second roll for one change), your
+        // own edit, or the rhythm cleared.
+        if (bubble.text !== text || bubble.details !== details || bubble.countsAs !== countsAs) {
+          return { status: "nudge_unavailable" };
+        }
         if ((await friendOf(db, user.id, bubble)) === null) return { status: "not_rhythm" };
         await db.query(
           `update bubbles set text = $2, details = $3, counts_as = $4, written_by = 'nudge', rerolls_left = rerolls_left - 1

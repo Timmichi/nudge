@@ -5549,9 +5549,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change a promise: words, details, kind, day, time, place or who's on it
+    /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. 409 not_open when it isn't an open promise.
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. 409 not_open when it isn't open.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -6403,7 +6403,7 @@ internal enum Operations {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -6575,6 +6575,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
+                            case past_due_day = "past_due_day"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/400/content/json/error`.
                         internal var error: Operations.promiseNudge.Output.BadRequest.Body.jsonPayload.errorPayload

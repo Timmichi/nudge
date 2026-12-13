@@ -37,6 +37,7 @@ const PromiseIt = z.object({
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
 const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open"]) });
 const NotOpen = z.object({ error: z.literal("not_open") });
+const PromiseRefused = z.object({ error: z.enum(["bad_request", "past_day", "past_due_day"]) });
 
 // Changing a promise and promising a nudge (specs/005-promises, "Editing"). Needs your account; anyone else's bubble
 // is 404.
@@ -49,13 +50,15 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       {
         schema: {
           operationId: "changePromise",
-          summary: "Change a promise: words, details, kind, day, time, place or who's on it",
+          summary: "Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words",
           description:
             "Only the fields sent change; remove clears time or place. Before its day anything changes; on its day " +
             "(or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A " +
             "move answers changeId, for Undo, and ends the Kept your word bonus, even moved back. A place only with " +
             "help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known " +
-            "actionId changes nothing and answers the same changeId. 409 not_open when it isn't an open promise.",
+            "actionId changes nothing and answers the same changeId. An open nudge changes only text, details and " +
+            "countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. 409 not_open " +
+            "when it isn't open.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: ChangePromise,
@@ -97,12 +100,12 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           summary: "Promise a nudge: it becomes the promise, with a day",
           description:
             "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. " +
-            "Already a promise: answered as it is. 400 past_day for a day before today; 409 not_open when it was " +
-            "already answered.",
+            "Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm " +
+            "nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: PromiseIt,
-          response: { 200: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotOpen },
+          response: { 200: BubbleShape, 400: PromiseRefused, 401: Unauthorized, 404: NotFound, 409: NotOpen },
         },
       },
       async (request, reply) => {
@@ -112,7 +115,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const result = await bubbles.promise(request.userId, now.date, request.params.id, request.body);
         if (result.status === "promised") return present(result.bubble, now);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
+        if (result.status === "past_day" || result.status === "past_due_day") return reply.code(400).send({ error: result.status });
         if (result.status === "bad_place") return reply.code(400).send({ error: "bad_request" });
         return reply.code(409).send({ error: "not_open" });
       },
