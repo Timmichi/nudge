@@ -105,6 +105,17 @@ describe("a promise covers the rhythm nudge", () => {
     expect(lines).toEqual({ [samsNudge]: "Back: basketball moved to Sat", [noahsNudge]: null });
   });
 
+  // CodeRabbit on #231: moved first, then only who's on it changed (no change row). Basketball with Noah, due Fri,
+  // moved to Sat; then Sam put on instead. Break: Sam's nudge reading "Back: basketball moved to Sat".
+  it("keeps the back line with who it covered when it moved", async () => {
+    const noah = await friend(a, "Noah");
+    const samsNudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const basketball = (await make(a, { day: "2026-12-11", friendIds: [noah] })).json<{ id: string }>().id;
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", actionId: randomUUID() });
+    await call(a, "PATCH", `/v1/bubbles/${basketball}`, { friendIds: [sam] });
+    expect((await today()).bubbles.find((b) => b.id === samsNudge)).not.toHaveProperty("backLine");
+  });
+
   // Review of #229: a promise from an earlier day, open until its check-in, still covers. Dinner Wed Dec 9, not yet
   // checked in; Sam due Fri. Break: the nudge back on Today asking for a catch-up the dinner may already be.
   it("stays hidden behind yesterday's promise waiting for its check-in", async () => {

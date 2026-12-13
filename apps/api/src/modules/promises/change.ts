@@ -150,6 +150,9 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const before = valuesOf(bubble);
         const old: Record<string, unknown> = Object.fromEntries(Object.keys(fields).map((column) => [column, before[column]]));
         const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
+        // Who it was with when moved, for a rhythm nudge's back line (today/bubbles.ts changedToday): a later edit
+        // of only who's on it writes no change. Undo leaves it be (not a column, not friendIds).
+        old.wasWith = bubble.rows.flatMap((r) => (r.friend === null || r.state !== "open" ? [] : [r.friend.id]));
         if (changes.friendIds !== undefined) {
           old.friendIds = bubble.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
           // When each was promised, so Undo brings someone taken off back as they were (bonus included).

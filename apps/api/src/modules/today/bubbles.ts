@@ -68,8 +68,8 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...rerollStore(pool, ai),
     rhythms: (userId, friendIds) => rhythmFriends(pool, userId, friendIds),
     async changedToday(userId, today) {
-      // Who it was with when changed (a move that changed who's on it keeps them in old.friendIds; a call-off, the
-      // parts it called off), and the day each move went to.
+      // Who it was with when changed (a move keeps them in old.wasWith, or before that old.friendIds; a call-off,
+      // the parts it called off), and the day each move went to.
       const result = await pool.query<PromiseChange & { friendId: string }>(
         `select w.friend_id as "friendId", c.kind, b.text, coalesce(c.new->>'day', b.day::text) as day,
                 c.old->>'day' as "oldDay",
@@ -81,6 +81,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
          cross join lateral (
            select x as friend_id from jsonb_array_elements_text(
              case when c.kind = 'cancelled' then jsonb_path_query_array(c.old, '$.rows[*].friendId')
+                  when c.old ? 'wasWith' then c.old->'wasWith'
                   when c.old ? 'friendIds' then c.old->'friendIds'
                   else (select coalesce(jsonb_agg(m.friend_id), '[]') from bubble_members m
                         where m.bubble_id = b.id and m.user_id = c.user_id and m.friend_id is not null) end) x
