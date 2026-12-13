@@ -1,3 +1,4 @@
+import CoreHaptics
 import NudgeUI
 import SwiftUI
 
@@ -64,11 +65,13 @@ struct AllClearView: View {
                 return
             }
             quiet = false
-            // Called off (an Undo, a save that failed, Today closed): nothing more plays, and it can play again today.
+            // Called off (an Undo, a save that failed, Today closed): its haptic stops, nothing more plays, and it can play
+            // again today.
+            var haptic: CHHapticPatternPlayer?
             do {
                 // After the last bubble's own done moment.
                 try await Task.sleep(for: A.after)
-                DoneHaptics.shared.play(.allClear)
+                haptic = DoneHaptics.shared.play(.allClear)
                 guard !reduceMotion else {
                     memory.remember(day)
                     withAnimation(NudgeMotion.settle) { quiet = true }
@@ -80,7 +83,10 @@ struct AllClearView: View {
                 memory.remember(day)
                 try await Task.sleep(for: .seconds(A.settled - A.blink))
                 try await Task.sleep(for: A.hold)
-            } catch { return }
+            } catch {
+                try? haptic?.stop(atTime: CHHapticTimeImmediate)
+                return
+            }
             blinked = false
             withAnimation(NudgeMotion.settle) {
                 start = nil
