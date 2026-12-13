@@ -16,6 +16,9 @@ struct TodayView: View {
     let total: Int
     let days: [StripDay]
     let reminders: (title: String, detail: String)
+    /// Each bubble's friend's pips, by bubble id, from Friends: under their name while it's held. Empty until Friends
+    /// has loaded.
+    var pips: [String: Int] = [:]
     /// The tab bar's selection; HomeView's, so tapping Friends switches tabs (a constant in the sample).
     var tab: Binding<TabBar.Tab> = .constant(.today)
     var onSettings: () -> Void = {}
@@ -74,7 +77,7 @@ struct TodayView: View {
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
                     bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
-                    stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s),
+                    stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s), pips: pips,
                     onOpen: onOpen, onDrop: onDrop, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
                     onOver: { holdOver = $0 },
@@ -206,7 +209,7 @@ private struct BoardClip: Shape {
         static var sample: TodayView {
             // In the server's order: promises, the birthday, the rhythm nudge that's due, then Nudge's other nudges. Stars at
             // the doubled values (specs/005-promises, decision 18): Text 10, Call and Play 40, a promise to yourself 10.
-            return TodayView(
+            var sample = TodayView(
                 date: "Tue, Nov 24",
                 bubbles: [
                     Bubble(
@@ -242,6 +245,8 @@ private struct BoardClip: Shape {
                 reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"),
                 // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
                 onDrop: { _, _ in })
+            sample.pips = ["basketball": 3, "birthday": 5, "job": 3, "offer": 2, "photos": 4]
+            return sample
         }
     }
 

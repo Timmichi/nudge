@@ -146,16 +146,53 @@ struct LetGoBanner: View {
 /// the middle of the screen, without their name (Tim, 2026-12-13). None for a promise to yourself.
 struct HoldFriend: View {
     let bubble: Bubble
+    /// The friend's pips, for the pips and word under their photo; nil while Friends hasn't loaded (just the photo).
+    let pips: Int?
     let stage: CGSize
 
     var body: some View {
         if let friend = bubble.people.first {
             let photo = HoldLayout.friend(in: stage)
-            PersonPhoto(name: friend.name, photo: friend.photo, size: photo.size).position(photo.centre)
-                .frame(width: stage.width, height: stage.height)
-                .transition(.opacity)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            ZStack {
+                PersonPhoto(name: friend.name, photo: friend.photo, size: photo.size).position(photo.centre)
+                // Centred under the photo, hung from its bottom so the photo stays put whether or not the pips have
+                // loaded. The pips carry the colour; the word is in ink soft, to stay readable on the pale sky.
+                if let pips {
+                    VStack(spacing: NudgeSpace.xs) {
+                        Pips(pips)
+                        Text(Standing.word(pips)).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+                    }
+                    .fixedSize()
+                    .frame(width: stage.width, height: 0, alignment: .top)
+                    .position(x: photo.centre.x, y: photo.centre.y + photo.size / 2 + NudgeSpace.s)
+                }
+            }
+            .frame(width: stage.width, height: stage.height)
+            .transition(.opacity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// How keeping up with a friend is going, in a word, from their pips (spec F7: 5 Close, 4 Warm, 3 Steady, 2 Needs
+/// care, 1 Drifting), in their pips' colour.
+enum Standing {
+    static func word(_ pips: Int) -> String {
+        switch pips {
+        case 5...: "Close"
+        case 4: "Warm"
+        case 3: "Steady"
+        case 2: "Needs care"
+        default: "Drifting"
+        }
+    }
+
+    static func colour(_ pips: Int) -> Color {
+        switch pips {
+        case ...2: NudgeColor.pipLow
+        case 3: NudgeColor.gold
+        default: NudgeColor.sage
         }
     }
 }

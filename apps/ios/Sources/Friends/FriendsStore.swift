@@ -162,6 +162,12 @@ struct FriendGroup: Identifiable, Equatable {
 
     /// Brings a friend back from Recently deleted with everything of theirs (POST /v1/friends/:id/restore). A contact
     /// picked while adding them again is linked when the restored friend has none, so their photo shows.
+    /// A friend's pips, by their id; nil until the list has loaded, or for a friend not on it.
+    func pips(of id: String) -> Int? {
+        guard case .loaded(let groups) = state else { return nil }
+        return groups.lazy.flatMap(\.friends).first { $0.id == id }?.pips
+    }
+
     func restore(_ id: String, contactId: String? = nil) async -> Bool {
         var unlinked = false
         let restored = await answered("POST /v1/friends/:id/restore") {
