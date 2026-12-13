@@ -139,7 +139,8 @@ Priya's birthday Sat Dec 19):
 - **Any catch-up** (a bubble done for them, "We caught up", "I went anyway" excluded, F4) closes their open rhythm
   nudge only when it starts a new stretch whose window begins after today: `done` if it was the one done, else
   `not_needed`. A backdated one that moves the clock less re-dates the open nudge instead; one dated before the clock's
-  start (a break's end, a "Sam cancelled") changes nothing. Undo of that catch-up reopens it.
+  start (a break's end, a "Sam cancelled") moves nothing, but still starts a waiting less-often rhythm (5a), closing the
+  nudge if that puts its window after today. Undo of that catch-up reopens it.
 - **Not today:** only on a rhythm nudge, never on its due day; from the day after, again every day. `day` =
   tomorrow; it shows on tomorrow's board and nowhere in the strip (the strip counts promises only).
 - **Promise from a rhythm nudge:** a day up to the due day; overdue, today to 7 days ahead.
