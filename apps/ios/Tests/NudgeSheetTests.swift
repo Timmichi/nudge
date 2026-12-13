@@ -130,15 +130,36 @@ import Testing
         let fields = PromiseCalls.Fields(
             text: "Ask how the new job is going", details: "", countsAs: .call, day: "2026-12-14", time: nil, place: "",
             friendIds: ["noah"])
-        guard case .saved = await NudgeCalls.promise(api, id: "n1", fields) else {
+        guard case .saved(let saved) = await NudgeCalls.promise(api, id: "n1", fields) else {
             Issue.record("A 200 should be saved")
             return
         }
+        // The promise as the server holds it, to set the card's words against.
+        #expect(saved.day == "2026-12-14" && saved.text == "Ask how the new job is going")
         #expect(transport.requests.first?.path == "/v1/bubbles/n1/promise")
         guard case .refused(let reason) = await NudgeCalls.promise(api, id: "n1", fields) else {
             Issue.record("A 409 should be refused")
             return
         }
         #expect(reason == "not_open")
+    }
+
+    // An earlier try may have made the promise (its answer lost) with other words; the server answers that one as
+    // it is. Break: the card closing on "Promised" while the server keeps the earlier words (CodeRabbit on #261:
+    // A saved, B saved, back to A); or a change sent for a difference a save wouldn't make (spaces, a dropped place).
+    @Test func aPromiseAlreadyMadeIsSetAgainstTheCard() {
+        let saved = PromiseCalls.Fields(
+            text: "Call Noah", details: "", countsAs: .call, day: "2026-12-14", time: nil, place: "",
+            friendIds: ["noah"])
+        var card = saved
+        card.text = "Call Noah about the trip"
+        #expect(!saved.sameAsSent(card))
+        card = saved
+        card.day = "2026-12-15"
+        #expect(!saved.sameAsSent(card))
+        card = saved
+        card.text = "Call Noah "
+        card.place = "The café"
+        #expect(saved.sameAsSent(card))
     }
 }

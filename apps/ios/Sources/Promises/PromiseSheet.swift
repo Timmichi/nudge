@@ -73,9 +73,7 @@ struct PromiseSheet: View {
             )
         case .edit(let promise):
             people = promise.friends
-            fields = .init(
-                text: promise.text, details: promise.details, countsAs: promise.countsAs, day: promise.day,
-                time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
+            fields = .init(promise)
         case .fromNudge(let nudge):
             people = nudge.friends.map {
                 PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
@@ -356,10 +354,10 @@ struct PromiseSheet: View {
                 [api = store.api, draft] in
                 await NudgeCalls.promise(api, id: nudge.id, draft)
             }
-            // An earlier try may have promised it as the card read then, and the server answers that promise as it
-            // is: what changed since goes as a change (nothing to change when that try never arrived).
-            if case .saved = promised, let first = sent, first != draft {
-                answer = await change(nudge.id, since: first)
+            // The server answers a promise already made (by a try whose answer was lost) as it is: whatever it holds
+            // that the card doesn't goes as a change.
+            if case .saved(let saved) = promised, !saved.sameAsSent(draft) {
+                answer = await change(nudge.id, since: saved)
             } else {
                 answer = promised.map { _ -> String? in nil }
             }
@@ -406,7 +404,7 @@ struct PromiseSheet: View {
         }
     }
 
-    /// Changes what an earlier try saved into what the card says now.
+    /// Changes what the server holds into what the card says now.
     private func change(_ id: String, since first: PromiseCalls.Fields) async -> Saving.Answer<String?> {
         await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, actionId, draft] in
