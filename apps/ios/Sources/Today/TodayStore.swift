@@ -112,8 +112,9 @@ import SwiftUI
         saved.subtract(settled)
         serverBoard = board
         redraw()
-        // A nudge answered elsewhere (another device) has left the board: its sheet would be empty, so it closes.
-        if case .nudge(let id) = sheet, !board.days.contains(where: { $0.open.contains { $0.id == id } }) {
+        // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
+        // list, the one its sheet reads: the sheet would be empty, so it closes.
+        if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
     }
