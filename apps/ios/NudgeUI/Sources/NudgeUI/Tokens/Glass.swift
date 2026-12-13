@@ -41,8 +41,12 @@ private struct GlassBackground<S: InsettableShape>: View {
                     .shadow(.inner(color: .white.opacity(dark ? 0.18 : 0.9), radius: dark ? 2 : 5, x: 4, y: 6))
                     .shadow(.inner(color: Color(hex: 0x5F9BE0).opacity(dark ? 0 : 0.3), radius: 8, x: -6, y: -9))
                 )
-                // Frosting greys the glass on black, so Obsidian's bubbles are left clear.
-                .background(dark ? AnyShapeStyle(.clear) : AnyShapeStyle(.ultraThinMaterial), in: shape)
+                // Light: iOS 26's clear Liquid Glass bends the sky behind the bubble without frosting it, so the blue
+                // shows through as in the frames (frosting greyed it). Obsidian stays bare: any glass greys it on black.
+                .modifier(LiquidGlass(shape: shape, solid: Color(hex: 0xE6F0FB), enabled: !dark))
+                .overlay {
+                    if dark { ObsidianSpecular() } else { Shine().clipShape(shape) }
+                }
                 .overlay(shape.strokeBorder(dark ? obsidianRim : rim, lineWidth: dark ? 1 : 1.5))
                 .background(
                     OutsideShadow(
@@ -63,7 +67,7 @@ private struct GlassBackground<S: InsettableShape>: View {
                         .shadow(.inner(color: .white.opacity(0.7), radius: 1.5, x: 1, y: 2))
                         .shadow(.inner(color: Color(hex: 0x7FA6D9).opacity(0.25), radius: 3, x: -1, y: -3))
                     )
-                    .background(.ultraThinMaterial, in: shape)
+                    .modifier(LiquidGlass(shape: shape, solid: Color(hex: 0xEEF4FB)))
                     .overlay(shape.strokeBorder(rim, lineWidth: 1))
                     .background(OutsideShadow(shape: shape, color: Color(hex: 0x2A4A7A).opacity(0.15), radius: 8, y: 6))
             }
@@ -106,6 +110,59 @@ private struct GlassBackground<S: InsettableShape>: View {
                 .init(color: .white.opacity(0.65), location: 1),
             ],
             startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// iOS 26's clear Liquid Glass behind a glass recipe. With Reduce Transparency on, a solid fill instead, so the words
+/// never sit on a moving background.
+private struct LiquidGlass<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let solid: Color
+    var enabled = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if !enabled {
+            content
+        } else if reduceTransparency {
+            content.background(solid, in: shape)
+        } else {
+            content.glassEffect(.clear, in: shape)
+        }
+    }
+}
+
+/// The light bubble's shine (the frames' "Shine"): a soft white highlight on the rim at the top left, which makes the
+/// bubble read as a sphere rather than a disc. Measured on the exported final Today frame, for a 145 pt bubble: 38 × 19,
+/// tilted along the rim, its centre 42 pt in and 19 pt down.
+private struct Shine: View {
+    var body: some View {
+        GeometryReader { geo in
+            let d = geo.size.width / 145
+            Ellipse().fill(.white)
+                .frame(width: 38 * d, height: 19 * d)
+                .rotationEffect(.degrees(-22))
+                .blur(radius: 2.5 * d)
+                .position(x: 42 * d, y: 19 * d)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Obsidian's bubble highlight (`Obsidian/today`'s "Specular"): a thin crescent of light just inside the rim at the top
+/// left, instead of a shine blob. On a 170 pt bubble it sits 5 pt in, is 4% of its radius thick, and runs from 202° to
+/// 252° (clockwise from the right).
+private struct ObsidianSpecular: View {
+    var body: some View {
+        GeometryReader { geo in
+            let inset = geo.size.width * 5 / 170
+            let thickness = (geo.size.width / 2 - inset) * 0.04
+            Circle()
+                .inset(by: inset + thickness / 2)
+                .trim(from: 202.0 / 360, to: 252.0 / 360)
+                .stroke(.white.opacity(0.65), lineWidth: thickness)
+        }
+        .allowsHitTesting(false)
     }
 }
 
