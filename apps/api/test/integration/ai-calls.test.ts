@@ -52,6 +52,17 @@ describe("logCall", () => {
       { result: "capped", input_tokens: 0, cost: "0", created_at: NOW },
     ]);
   });
+
+  // Question G. Break: the insert refused (the account's row is gone), so a call Anthropic charged for is lost from the
+  // month's count and the night stops with an error.
+  it("log the call of an account deleted while it was out, with no owner", async () => {
+    const user = await newUser();
+    await pool.query("delete from users where id = $1", [user.id]);
+    const call = { userId: user.id, purpose: "nightly_nudges" as const, inputTokens: 1500, outputTokens: 400 };
+    await logCall(pool, { ...call, result: "ok" }, NOW);
+    const month = await pool.query("select user_id, cost_usd::text as cost from ai_calls where created_at = $1", [NOW]);
+    expect(month.rows).toEqual([{ user_id: null, cost: "0.00035" }]);
+  });
 });
 
 describe("capReached", () => {

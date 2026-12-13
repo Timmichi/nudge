@@ -67,11 +67,12 @@ export interface Call {
 }
 
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
+// An account deleted while its call was out still has the call logged, with no owner, so it counts towards the month.
 export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
   const price = call.inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
   await db.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
-     values ($1, $2, $3, $4::int, $5::int,
+     values ((select id from users where id = $1), $2, $3, $4::int, $5::int,
              trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9)`,
     [call.userId, call.purpose, MODEL, call.inputTokens, call.outputTokens, price.input, price.output, call.result, now],
   );
