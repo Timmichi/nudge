@@ -147,7 +147,7 @@ public struct BubbleView: View {
                 if let person = bubble.people.first {
                     let size = geo.size.width * Self.faceShare
                     PersonPhoto(name: person.name, photo: person.photo, size: size)
-                        .background(Circle().fill(.white).padding(-3))
+                        .background(Circle().fill(NudgeColor.paper).padding(-3))
                         .position(x: r + r * 0.68, y: r + r * 0.68)
                 }
             }
