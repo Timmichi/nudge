@@ -39,7 +39,7 @@ import SwiftUI
                 DoneHaptics.shared.play(.keptYourWord)
                 guard !reduceMotion else { return }
                 burst(at: point, big: true)
-                send(bonus, from: point, pieces: NudgeMotion.Done.bonusPieces, delay: 0.15)
+                send(bonus, from: point, pieces: NudgeMotion.Done.bonusPieces, delay: NudgeMotion.Done.bonusStarDelay)
             }
         }
     }
@@ -60,10 +60,13 @@ import SwiftUI
 
     private func send(_ amount: Int, from point: CGPoint, pieces: Int, delay: Double) {
         guard amount > 0 else { return }
+        let scatter = NudgeMotion.Done.starScatter
         stars += (0..<pieces).map { i in
             Star(
-                from: CGPoint(x: point.x + .random(in: -24...24), y: point.y + .random(in: -24...24)),
-                delay: delay + Double(i) * NudgeMotion.Done.starGap, lift: .random(in: 60...140), index: i)
+                from: CGPoint(
+                    x: point.x + .random(in: -scatter...scatter), y: point.y + .random(in: -scatter...scatter)),
+                delay: delay + Double(i) * NudgeMotion.Done.starGap, lift: .random(in: NudgeMotion.Done.starLift),
+                index: i)
         }
     }
 }
@@ -123,7 +126,8 @@ struct ParticleBurst: View {
         (0..<count).map { i in
             Particle(
                 angle: Double(i) / Double(count) * 2 * .pi + .random(in: -0.25...0.25), speed: .random(in: 0.55...1),
-                size: .random(in: 7...17), spin: .random(in: -6...6), life: .random(in: 0.8...1.3), star: i % 3 != 0,
+                size: .random(in: NudgeMotion.Done.pieceSize), spin: .random(in: -6...6), life: .random(in: 0.8...1.3),
+                star: i % 3 != 0,
                 color: i % (big ? 3 : 2), twinkle: .random(in: 0...6))
         }
     }
@@ -136,10 +140,11 @@ struct ParticleBurst: View {
                 context.addFilter(.shadow(color: NudgeColor.sparkle.opacity(0.8), radius: 4))
                 for p in particles where t < p.life {
                     let k = t / p.life
-                    let travel = power * CGFloat(p.speed) * CGFloat(1 - pow(1 - min(t / 0.45, 1), 3))
+                    let travel = power * CGFloat(p.speed) * CGFloat(1 - pow(1 - min(t / NudgeMotion.Done.flyOut, 1), 3))
                     var c = context
                     c.translateBy(
-                        x: origin.x + cos(p.angle) * travel, y: origin.y + sin(p.angle) * travel + CGFloat(140 * t * t))
+                        x: origin.x + cos(p.angle) * travel,
+                        y: origin.y + sin(p.angle) * travel + NudgeMotion.Done.fall * CGFloat(t * t))
                     c.rotate(by: .radians(p.spin * t))
                     let size = p.size * CGFloat(1 - 0.4 * k)
                     c.scaleBy(x: size, y: size)
@@ -175,9 +180,9 @@ private struct Shockwave: View {
 
     var body: some View {
         Circle()
-            .stroke(big ? NudgeColor.gold : NudgeColor.sparkle, lineWidth: out ? 1 : 6)
-            .frame(width: 60, height: 60)
-            .scaleEffect(out ? 4.5 : 0.3)
+            .stroke(big ? NudgeColor.gold : NudgeColor.sparkle, lineWidth: out ? 1 : NudgeMotion.Done.ringLine)
+            .frame(width: NudgeMotion.Done.ringSize, height: NudgeMotion.Done.ringSize)
+            .scaleEffect(out ? NudgeMotion.Done.ringGrowth : 0.3)
             .opacity(out ? 0 : 0.9)
             .position(origin)
             .onAppear { withAnimation(.easeOut(duration: NudgeMotion.Done.shockwave)) { out = true } }
@@ -199,9 +204,12 @@ private struct FlyingStar: View {
             .modifier(Arc(progress: progress, from: star.from, to: to, lift: star.lift))
             .opacity(progress >= 1 ? 0 : 1)
             .task {
-                try? await Task.sleep(for: .seconds(star.delay))
-                withAnimation(.easeIn(duration: NudgeMotion.Done.starFlight)) { progress = 1 }
-                try? await Task.sleep(for: .seconds(NudgeMotion.Done.starFlight))
+                // Gone before it lands (Today closed): no tick.
+                do {
+                    try await Task.sleep(for: .seconds(star.delay))
+                    withAnimation(.easeIn(duration: NudgeMotion.Done.starFlight)) { progress = 1 }
+                    try await Task.sleep(for: .seconds(NudgeMotion.Done.starFlight))
+                } catch { return }
                 onLand()
             }
     }
