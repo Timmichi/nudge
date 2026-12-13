@@ -88,8 +88,9 @@ struct TodayView: View {
         }
         .coordinateSpace(.named(Self.space))
         .onDisappear { effects.stop() }
-        // Undo takes the pill away: Kept your word's beat still waiting for it doesn't play.
-        .onChange(of: pill == nil) { _, gone in if gone { effects.stop() } }
+        // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
+        // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
+        .onChange(of: pill?.id) { effects.stop() }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in
