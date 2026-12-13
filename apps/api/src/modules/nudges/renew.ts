@@ -15,6 +15,9 @@ export interface RhythmBefore {
   nextRhythmDays: number | null;
   // What renew did to it: closed it (not_needed), or re-dated it (still open).
   nudge: { bubbleId: string; dueOn: string | null; did: "closed" | "redated" } | null;
+  // The rhythm renew wrote, so Undo can tell a rhythm changed since (from the rhythm sheet) and leave it be. Absent
+  // on changes saved before it was kept.
+  wrote?: { rhythmDays: number | null; rhythmDueOn: string | null; nextRhythmDays: number | null };
 }
 
 // A rhythm nudge another catch-up made unnecessary: it floats off, and the done answer says whose rhythm renewed.
@@ -104,6 +107,7 @@ export async function renewRhythms(
       rhythmDueOn: row.rhythm_due_on,
       nextRhythmDays: row.next_rhythm_days,
       nudge: null,
+      wrote: { rhythmDays: friend.rhythmDays, rhythmDueOn: friend.rhythmDueOn, nextRhythmDays: friend.nextRhythmDays },
     };
     before.push(kept);
     // last_caught_up_on is the caller's to write (it already did before F5); the rest of the rhythm is written here.
@@ -141,14 +145,30 @@ export async function renewRhythms(
 }
 
 // Undo of a catch-up dated `on`: each friend's rhythm back as it was, and their rhythm nudge reopened (or its due day
-// put back), unless a later catch-up with them still stands (Undo never erases one, as undo.ts recatchUp says), or
-// the nudge has been answered or replaced since. Runs after last_caught_up_on has been worked out again.
+// put back), unless a later catch-up with them still stands (Undo never erases one, as undo.ts recatchUp says), the
+// rhythm has been changed since (it no longer holds what renew wrote), or the nudge has been answered or replaced
+// since. Runs after last_caught_up_on has been worked out again.
 export async function restoreRhythms(db: Db, userId: string, before: RhythmBefore[], on: string): Promise<void> {
   for (const b of before) {
+    // A change saved before `wrote` was kept: restore as before.
+    const wrote = b.wrote ?? null;
     const restored = await db.query(
       `update friends set rhythm_days = $3, rhythm_due_on = $4, next_rhythm_days = $5
-       where user_id = $1 and id = $2 and (last_caught_up_on is null or last_caught_up_on < $6::date)`,
-      [userId, b.friendId, b.rhythmDays, b.rhythmDueOn, b.nextRhythmDays, on],
+       where user_id = $1 and id = $2 and (last_caught_up_on is null or last_caught_up_on < $6::date)
+         and ($7::boolean or (rhythm_days is not distinct from $8::int and rhythm_due_on is not distinct from $9::date
+                              and next_rhythm_days is not distinct from $10::int))`,
+      [
+        userId,
+        b.friendId,
+        b.rhythmDays,
+        b.rhythmDueOn,
+        b.nextRhythmDays,
+        on,
+        wrote === null,
+        wrote?.rhythmDays ?? null,
+        wrote?.rhythmDueOn ?? null,
+        wrote?.nextRhythmDays ?? null,
+      ],
     );
     if (restored.rowCount === 0 || b.nudge === null) continue;
     // Only what renew left: a closed one still not_needed, a re-dated one still open; and no other open rhythm nudge

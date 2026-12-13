@@ -120,6 +120,18 @@ describe("a catch-up renews the rhythm", () => {
     expect(await rhythmOf()).toEqual({ rhythm_days: 7, next_rhythm_days: 30 });
   });
 
+  // Review of #231: Undo never erases a later change. Keeping basketball renews Sam weekly; within Undo's 10 seconds
+  // the rhythm sheet changes him to None. Break: Undo putting weekly back over the None you just chose.
+  it("leaves a rhythm changed after the keep as you set it", async () => {
+    await weeklySam("nudge");
+    const basketball = await promiseWithSam();
+    const kept = await done(a, basketball);
+    const changed = await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: {} });
+    expect(changed.statusCode).toBe(200);
+    await undo(a, basketball, kept.json<{ changeId: string }>().changeId);
+    expect(await rhythmOf()).toEqual({ rhythm_days: null, next_rhythm_days: null });
+  });
+
   // Review of #223: Undo never erases a later catch-up (undo.ts recatchUp). Break: undoing the first of two keeps
   // reopening the nudge and putting the waiting monthly rhythm back while the second still stands.
   it("keeps the renewal when a later catch-up still stands", async () => {

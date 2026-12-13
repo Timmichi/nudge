@@ -97,8 +97,7 @@ export interface PromiseChange {
 // "Back: dinner moved to Sat" (nudge-rebuild-spec F5): the one-time line on a rhythm nudge due on `dueOn` that's back
 // on Today because a promise with them stopped covering it today. `changes` are today's, newest first: the newest
 // that took the cover away gives the words. null when none did.
-export function backLine(dueOn: string, today: string, changes: PromiseChange[]): string | null {
-  const due = { dueOn };
+export function backLine(due: { start: string; dueOn: string }, today: string, changes: PromiseChange[]): string | null {
   const ended = changes.find((c) =>
     c.kind === "moved" ? c.oldDay !== null && covers(due, c.oldDay, today) && !covers(due, c.day, today) : covers(due, c.day, today),
   );
