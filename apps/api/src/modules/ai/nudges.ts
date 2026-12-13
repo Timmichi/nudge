@@ -15,13 +15,24 @@ import { capReached, logCall, MODEL, type AiUser, type CallResult, type Db } fro
 // Sends one request to Anthropic. The server passes the SDK's (anthropicFrom); tests pass a fake.
 export type AskAnthropic = (request: MessageCreateParamsNonStreaming) => Promise<Message>;
 
-// The SDK's own quick retries (2, within seconds) for an outage, overload or timeout (6b). Null without a key (on the
-// Mac, in tests): every friend then gets a hand-written nudge. The key goes to the SDK and nowhere else.
-export function anthropicFrom(env: Record<string, string | undefined>): AskAnthropic | null {
+export interface Ai {
+  ask: AskAnthropic;
+  // Sends a problem to Sentry (the server passes reportProblem): a call Anthropic turned away that trying again won't
+  // fix, such as a bad key.
+  report: (message: string, reason: string) => void;
+}
+
+// Null without a key (on the Mac, in tests): every friend then gets a hand-written nudge. The key goes to the SDK and
+// nowhere else. The SDK makes its own quick retries (2, within seconds) for an outage, overload or timeout (6b). The
+// answer is streamed, so a long one (many friends) isn't cut off by the 60-second timeout, which covers only the wait
+// for it to start; 5 minutes in all is the most a person's night waits.
+export function anthropicFrom(env: Record<string, string | undefined>, report: Ai["report"]): Ai | null {
   const apiKey = env.ANTHROPIC_API_KEY;
   if (apiKey === undefined || apiKey === "") return null;
   const client = new Anthropic({ apiKey, maxRetries: 2, timeout: 60_000 });
-  return (request) => client.messages.create(request);
+  const ask: AskAnthropic = (request) =>
+    client.messages.stream(request, { signal: AbortSignal.timeout(5 * 60_000) }).finalMessage();
+  return { ask, report };
 }
 
 // One of the last 10 bubbles with a friend: its title, its kind and what happened to it (the bubble's state).
@@ -85,8 +96,8 @@ function requestFor(friends: FriendToWrite[]): MessageCreateParamsNonStreaming {
   }));
   return {
     model: MODEL,
-    // About 500 tokens per friend covers three short nudges; past 16,000 the answer is cut off and the list is used.
-    max_tokens: Math.min(16_000, 1_000 + 500 * friends.length),
+    // About 500 tokens per friend covers three short nudges with room to spare (they take about half that).
+    max_tokens: Math.min(64_000, 1_000 + 500 * friends.length),
     // Effort low: short answers, fast and cheap (Haiku 5.5's default is medium).
     output_config: { effort: "low", format: zodOutputFormat(Answer) },
     system: SYSTEM,
@@ -95,7 +106,7 @@ function requestFor(friends: FriendToWrite[]): MessageCreateParamsNonStreaming {
 }
 
 // The answer checked again with Zod, then each friend's first nudge that passes the checks (6a); null for a friend
-// with none. A refusal or a cut-off or malformed answer gives no nudges at all.
+// with none. A refusal, a cut-off or malformed answer, or one with no nudge that passes gives no nudges at all.
 function readAnswer(message: Message, count: number): { result: CallResult; nudges: (Nudge | null)[] } {
   if (message.stop_reason === "refusal") return { result: "refused", nudges: [] };
   const block = message.content.find((b) => b.type === "text");
@@ -113,22 +124,40 @@ function readAnswer(message: Message, count: number): { result: CallResult; nudg
     const passing = firstPassing(written);
     return passing === null ? null : { text: passing.text, details: passing.details, countsAs: passing.countsAs };
   });
-  return { result: "ok", nudges };
+  return nudges.every((n) => n === null) ? { result: "bad_answer", nudges: [] } : { result: "ok", nudges };
 }
 
-const fromList = (friend: FriendToWrite): Nudge => ({ ...fallbackFor(friend.recent.map((b) => b.title)), details: "" });
+// Each friend's nudge, from the hand-written list for any without one. The list's nudges given tonight count as the
+// newest bubbles, so two friends on the same night don't get the same one.
+function withList(friends: FriendToWrite[], written: (Nudge | null)[]): Nudge[] {
+  const tonight: string[] = [];
+  return friends.map((friend, i) => {
+    const nudge = written[i] ?? null;
+    if (nudge !== null) return nudge;
+    const listed = { ...fallbackFor([...tonight, ...friend.recent.map((b) => b.title)]), details: "" };
+    tonight.unshift(listed.text);
+    return listed;
+  });
+}
+
+// Errors where waiting may help: no connection, a timeout, too many requests, Anthropic down or overloaded.
+const waitMayHelp = (error: unknown): boolean =>
+  error instanceof Anthropic.APIConnectionError ||
+  error instanceof Anthropic.APIUserAbortError ||
+  error instanceof Anthropic.RateLimitError ||
+  error instanceof Anthropic.InternalServerError;
 
 // Tonight's rhythm nudges for one user. Every call made, or stopped by a cap, is one row in ai_calls; a failed call
 // costs nothing and doesn't count towards a cap.
 export async function writeNudges(
-  ask: AskAnthropic | null,
+  ai: Ai | null,
   db: Db,
   user: AiUser,
   friends: FriendToWrite[],
   now: Date,
 ): Promise<Written> {
-  const listOnly = (result: CallResult | null): Written => ({ result, nudges: friends.map(fromList) });
-  if (ask === null || friends.length === 0) return listOnly(null);
+  const listOnly = (result: CallResult | null): Written => ({ result, nudges: withList(friends, []) });
+  if (ai === null || friends.length === 0) return listOnly(null);
   const call = { userId: user.id, purpose: "nightly_nudges" as const, inputTokens: 0, outputTokens: 0 };
   if (await capReached(db, user, now)) {
     await logCall(db, { ...call, result: "capped" }, now);
@@ -136,15 +165,20 @@ export async function writeNudges(
   }
   let message: Message;
   try {
-    message = await ask(requestFor(friends));
+    message = await ai.ask(requestFor(friends));
   } catch (error) {
-    // Anthropic's own errors (down, overloaded, timed out, a bad key) fall back; anything else is a bug and is thrown.
+    // Anthropic's own errors fall back to the list; anything else is a bug and is thrown. One that waiting won't fix (a
+    // bad key, a request it refuses) is reported too, by its name and status only.
     if (!(error instanceof Anthropic.AnthropicError)) throw error;
+    if (!waitMayHelp(error)) {
+      const status = error instanceof Anthropic.APIError ? ` ${String(error.status)}` : "";
+      ai.report("A call to Anthropic was turned away", `${error.name}${status}`);
+    }
     await logCall(db, { ...call, result: "failed" }, now);
     return listOnly("failed");
   }
   const { result, nudges } = readAnswer(message, friends.length);
   const { input_tokens: inputTokens, output_tokens: outputTokens } = message.usage;
   await logCall(db, { ...call, inputTokens, outputTokens, result }, now);
-  return { result, nudges: friends.map((friend, i) => nudges[i] ?? fromList(friend)) };
+  return { result, nudges: withList(friends, nudges) };
 }
