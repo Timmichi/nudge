@@ -242,8 +242,9 @@ soon as a day after `rhythmDueOn` is picked; Save still works. `rhythmOverdue` p
   due day is today, the end reads "…but Noah will show as due today."
 - Overdue (it's Sat Dec 5; Sat Dec 12 is the last day that covers; Sun Dec 13 picked): "Sunday is too late to catch up
   with Noah" over "You're overdue with Noah, so pick Sat Dec 12 or earlier to get back on track. Sunday still works,
-  but Noah's nudge stays on Today until a week before." The covering week moves with each day, so the promise
-  hides the nudge from 7 days before its day (here, from Sun Dec 6).
+  but Noah's nudge stays on Today until Sun Dec 6." The covering week moves with each day, so the promise hides the
+  nudge from 7 days before its day; the line names that day, the picked day minus 7 (Tim, 2026-12-13: the exact date,
+  not "a week before").
 
 ## Screens
 
