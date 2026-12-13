@@ -27,6 +27,11 @@ struct TodayView: View {
     var pill: (id: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
     var moment: TodayStore.Moment?
+    /// Today's date, "2026-12-08": the all-clear moment plays once for it.
+    var day = ""
+    /// An answer given here is hiding its bubble while it saves (`TodayStore.answering`): only then is a board that
+    /// empties a day just cleared, not one read again with nothing left (a new day, another phone).
+    var answering = false
 
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
@@ -59,7 +64,7 @@ struct TodayView: View {
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
                         if ordered.isEmpty {
-                            AllClearView(date: date, faces: todayFaces, justCleared: justCleared)
+                            AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
                         }
                     }
                     // Centred under the strip, over the bubbles (the final frames' toast).
@@ -100,7 +105,7 @@ struct TodayView: View {
         .onChange(of: pill?.id) { effects.stop() }
         // Undo takes the pill away: Kept your word's beat still waiting for it doesn't play.
         .onChange(of: pill == nil) { _, gone in if gone { effects.stop() } }
-        .onChange(of: bubbles.isEmpty) { wasEmpty, isEmpty in justCleared = !wasEmpty && isEmpty }
+        .onChange(of: bubbles.isEmpty) { wasEmpty, isEmpty in justCleared = answering && !wasEmpty && isEmpty }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in

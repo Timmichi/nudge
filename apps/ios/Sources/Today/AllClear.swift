@@ -8,7 +8,7 @@ import SwiftUI
 /// the moment is a fade to the quiet state; its haptic plays either way.
 struct AllClearView: View {
     /// Today's date ("2026-12-08"): the moment plays once for it.
-    let date: String
+    let day: String
     /// Who is on today, done ones included.
     let faces: [StripFace]
     /// Whether this is the last bubble just answered, rather than Today opening already clear.
@@ -22,17 +22,21 @@ struct AllClearView: View {
     /// The star has blinked: the burst, made once.
     @State private var blinked = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private typealias A = NudgeMotion.AllClear
 
     var body: some View {
         ZStack {
             if let start {
                 TimelineView(.animation) { timeline in
-                    Moment(faces: Array(faces.prefix(6)), t: timeline.date.timeIntervalSince(start))
+                    Moment(
+                        faces: Array(faces.prefix(6)), heard: Self.heard(faces.map(\.name)),
+                        t: timeline.date.timeIntervalSince(start))
                 }
                 .overlay {
                     if blinked {
                         GeometryReader { geo in
-                            ParticleBurst(origin: CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.4), big: true)
+                            ParticleBurst(
+                                origin: CGPoint(x: geo.size.width / 2, y: geo.size.height * A.center), big: true)
                         }
                     }
                 }
@@ -46,7 +50,7 @@ struct AllClearView: View {
             }
         }
         .task(id: justCleared) {
-            guard justCleared, memory.firstClear(on: date) else {
+            guard justCleared, !memory.played(on: day) else {
                 // Today opened clear, or the moment already played today: the quiet words fade in, unless this turns
                 // out to be the last bubble just answered (which ends this wait).
                 try? await Task.sleep(for: .milliseconds(150))
@@ -54,18 +58,23 @@ struct AllClearView: View {
                 return
             }
             quiet = false
-            // After the last bubble's own done moment.
-            try? await Task.sleep(for: NudgeMotion.AllClear.after)
-            DoneHaptics.shared.play(.allClear)
-            guard !reduceMotion else {
-                withAnimation(NudgeMotion.settle) { quiet = true }
-                return
-            }
-            start = .now
-            try? await Task.sleep(for: .seconds(NudgeMotion.AllClear.blink))
-            blinked = true
-            try? await Task.sleep(for: .seconds(NudgeMotion.AllClear.settled - NudgeMotion.AllClear.blink))
-            try? await Task.sleep(for: NudgeMotion.AllClear.hold)
+            // Called off (an Undo, a save that failed, Today closed): nothing more plays, and it can play again today.
+            do {
+                // After the last bubble's own done moment.
+                try await Task.sleep(for: A.after)
+                DoneHaptics.shared.play(.allClear)
+                guard !reduceMotion else {
+                    memory.remember(day)
+                    withAnimation(NudgeMotion.settle) { quiet = true }
+                    return
+                }
+                start = .now
+                try await Task.sleep(for: .seconds(A.blink))
+                blinked = true
+                memory.remember(day)
+                try await Task.sleep(for: .seconds(A.settled - A.blink))
+                try await Task.sleep(for: A.hold)
+            } catch { return }
             blinked = false
             withAnimation(NudgeMotion.settle) {
                 start = nil
@@ -102,17 +111,20 @@ struct AllClearView: View {
     /// The moment `t` seconds in: bloom, gather, collapse, blink, settle (times in `NudgeMotion.AllClear`).
     private struct Moment: View {
         let faces: [StripFace]
+        /// Everyone's names, though only the first circles show.
+        let heard: String?
         let t: Double
-        typealias A = NudgeMotion.AllClear
 
         var body: some View {
             GeometryReader { geo in
-                let center = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.4)
+                let center = CGPoint(x: geo.size.width / 2, y: geo.size.height * A.center)
                 ForEach(faces.indices, id: \.self) { i in
                     let start = Double(i) / Double(faces.count) * 2 * .pi - .pi / 2
                     let shake = A.shake * (t < A.gather ? 0 : t < A.collapse ? 0.3 : 0.5)
                     FriendFace(name: faces[i].name, photo: faces[i].photo, size: A.faceSize)
-                        .scaleEffect(t < A.collapse ? min(1, 0.05 + t / 0.5) : max(0.05, 1 - (t - A.collapse) / 0.35))
+                        .scaleEffect(
+                            t < A.collapse ? min(1, 0.05 + t / A.faceIn) : max(0.05, 1 - (t - A.collapse) / A.faceOut)
+                        )
                         .opacity(t < A.blink ? 1 : 0)
                         .position(
                             x: center.x + radius * cos(start + angle) + shake * sin(t * 50 + Double(i)),
@@ -121,14 +133,14 @@ struct AllClearView: View {
                 Image(systemName: "star.fill")
                     .font(NudgeFont.pageTitle)
                     .foregroundStyle(NudgeColor.sparkle)
-                    .shadow(color: NudgeColor.gold, radius: 24)
+                    .shadow(color: NudgeColor.gold, radius: A.glow)
                     .scaleEffect(t < A.blink ? 0.01 : min(1.5, 0.01 + (t - A.blink) / (A.settle - A.blink) * 1.5))
                     .opacity(t >= A.blink && t < A.settled ? 1 : 0)
                     .position(center)
                 if t >= A.settle {
-                    Words(title: "All clear", detail: AllClearView.heard(faces.map(\.name)), big: true)
+                    Words(title: "All clear", detail: heard, big: true)
                         .opacity(min(1, (t - A.settle) / (A.settled - A.settle)))
-                        .offset(y: geo.size.height * 0.12)
+                        .offset(y: geo.size.height * A.wordsBelow)
                 }
             }
         }
@@ -136,9 +148,9 @@ struct AllClearView: View {
         /// How far the faces are from the centre: out on the bloom, a little in as they gather, to nothing on the
         /// collapse (easing in, fastest at the end).
         private var radius: CGFloat {
-            if t < A.gather { return A.bloomRadius * CGFloat(1 - pow(1 - min(t / 0.9, 1), 3)) }
+            if t < A.gather { return A.bloomRadius * CGFloat(1 - pow(1 - min(t / A.bloomed, 1), 3)) }
             if t < A.collapse {
-                return A.bloomRadius + (A.gatherRadius - A.bloomRadius) * CGFloat((t - A.gather) / 0.4)
+                return A.bloomRadius + (A.gatherRadius - A.bloomRadius) * CGFloat((t - A.gather) / A.gatherTime)
             }
             let k = min(1, (t - A.collapse) / (A.blink - A.collapse))
             return A.gatherRadius * CGFloat(1 - k * k)
@@ -148,7 +160,7 @@ struct AllClearView: View {
         private var angle: Double {
             let bloom = min(t / A.gather, 1)
             var a = .pi / 3 * bloom * bloom
-            if t > A.gather { a += 1.2 * .pi * pow(min((t - A.gather) / 0.4, 1), 2) }
+            if t > A.gather { a += 1.2 * .pi * pow(min((t - A.gather) / A.gatherTime, 1), 2) }
             if t > A.collapse { a += 2.4 * .pi * pow(min((t - A.collapse) / (A.blink - A.collapse), 1), 2) }
             return a
         }
@@ -161,10 +173,9 @@ struct AllClearMemory {
     var defaults = UserDefaults.standard
     private static let key = "allClearPlayedOn"
 
-    /// True the first time it's asked for `date`, and remembers it.
-    func firstClear(on date: String) -> Bool {
-        guard defaults.string(forKey: Self.key) != date else { return false }
-        defaults.set(date, forKey: Self.key)
-        return true
-    }
+    func played(on day: String) -> Bool { defaults.string(forKey: Self.key) == day }
+
+    /// Once the star has blinked (or, with Reduce Motion, once the haptic has played): not before, so a moment cut
+    /// short by an Undo or a failed save can still play when the day clears again.
+    func remember(_ day: String) { defaults.set(day, forKey: Self.key) }
 }

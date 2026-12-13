@@ -71,6 +71,8 @@ import SwiftUI
     /// and those saved but not yet on a board read since.
     private var serverBoard: TodayBoard?
     private var saving: Set<String> = []
+    /// An answer is hiding its bubble while it saves: a board that empties now was cleared here, not read again.
+    var answering: Bool { !saving.isEmpty }
     private var saved: Set<String> = []
 
     /// - Parameters:

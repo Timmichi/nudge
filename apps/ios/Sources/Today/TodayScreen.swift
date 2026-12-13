@@ -40,7 +40,7 @@ struct TodayScreen: View {
                         }
                     },
                     onDrop: { id, action in drop(id, on: action, board: board) },
-                    pill: pill, moment: store.moment)
+                    pill: pill, moment: store.moment, answering: store.answering)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
                 // or Friends.
@@ -123,7 +123,7 @@ extension TodayView {
         board: TodayBoard, photos: ContactPhotos, stars: Int, tab: Binding<TabBar.Tab>,
         onSettings: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
-        pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil
+        pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil, answering: Bool = false
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -147,7 +147,8 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             reminders: ("No reminders today", ""),
-            tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment)
+            tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
+            day: today?.date ?? "", answering: answering)
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title.

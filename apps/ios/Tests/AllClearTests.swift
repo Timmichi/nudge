@@ -14,14 +14,16 @@ struct AllClearTests {
         #expect(AllClearView.heard([]) == nil)
     }
 
-    /// Breaks if the moment plays again the same day (an Undo, then clearing again, or reopening the app), or stops
-    /// playing on the next day.
+    /// Breaks if the moment plays again the same day once it has played (an Undo, then clearing again, or reopening the
+    /// app), or stops playing on the next day or the same date next year.
     @Test func playsOnceADay() throws {
         let defaults = try #require(UserDefaults(suiteName: "AllClearTests"))
         defaults.removePersistentDomain(forName: "AllClearTests")
         let memory = AllClearMemory(defaults: defaults)
-        #expect(memory.firstClear(on: "Tue, Dec 8"))
-        #expect(!memory.firstClear(on: "Tue, Dec 8"))
-        #expect(memory.firstClear(on: "Wed, Dec 9"))
+        #expect(!memory.played(on: "2026-12-08"))
+        memory.remember("2026-12-08")
+        #expect(memory.played(on: "2026-12-08"))
+        #expect(!memory.played(on: "2026-12-09"))
+        #expect(!memory.played(on: "2027-12-08"))
     }
 }
