@@ -245,7 +245,7 @@ private struct BoardClip: Shape {
                 reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"),
                 // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
                 onDrop: { _, _ in })
-            sample.pips = ["basketball": 3, "birthday": 5, "job": 3, "offer": 2, "photos": 4]
+            sample.pips = ["basketball": 3, "birthday": 5, "job": 3, "offer": 2, "photos": 3]
             return sample
         }
     }

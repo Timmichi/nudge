@@ -66,6 +66,6 @@ struct HoldActionTests {
     /// Breaks if the word under a held friend's photo drifts from their pips (spec F7: 5 Close, 4 Warm, 3 Steady, 2
     /// Needs care, 1 Drifting; the motion prototype shows it under the name, which is gone, Tim 2026-12-13).
     @Test func theWordUnderThePhotoFollowsThePips() {
-        #expect((0...5).map(Standing.word) == ["Drifting", "Drifting", "Needs care", "Steady", "Warm", "Close"])
+        #expect((1...5).map(Standing.word) == ["Drifting", "Needs care", "Steady", "Warm", "Close"])
     }
 }

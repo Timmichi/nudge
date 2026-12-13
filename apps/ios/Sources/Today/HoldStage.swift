@@ -176,7 +176,7 @@ struct HoldFriend: View {
 }
 
 /// How keeping up with a friend is going, in a word, from their pips (spec F7: 5 Close, 4 Warm, 3 Steady, 2 Needs
-/// care, 1 Drifting), in their pips' colour.
+/// care, 1 Drifting).
 enum Standing {
     static func word(_ pips: Int) -> String {
         switch pips {
@@ -185,14 +185,6 @@ enum Standing {
         case 3: "Steady"
         case 2: "Needs care"
         default: "Drifting"
-        }
-    }
-
-    static func colour(_ pips: Int) -> Color {
-        switch pips {
-        case ...2: NudgeColor.pipLow
-        case 3: NudgeColor.gold
-        default: NudgeColor.sage
         }
     }
 }
