@@ -47,11 +47,16 @@ struct ComingUpView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await store.load() }
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
+            // The list runs on under the action bar and the tabs, so rows show through their glass.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                GlassEffectContainer {
+                    VStack(spacing: NudgeSpace.s) {
+                        ActionBar()
+                        TabBar(selection: $tab)
+                    }
+                }
+                .padding(.horizontal, NudgeSpace.m)
             }
-            .padding(.horizontal, NudgeSpace.m)
         }
         .background(NudgeColor.sky.ignoresSafeArea())
         .ignoresSafeArea(.keyboard)

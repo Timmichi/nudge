@@ -56,11 +56,16 @@ struct FriendsView: View {
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await store.load() }
             .overlay(alignment: .top) { donePill }
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
+            // The list runs on under the action bar and the tabs, so rows show through their glass.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                GlassEffectContainer {
+                    VStack(spacing: NudgeSpace.s) {
+                        ActionBar()
+                        TabBar(selection: $tab)
+                    }
+                }
+                .padding(.horizontal, NudgeSpace.m)
             }
-            .padding(.horizontal, NudgeSpace.m)
         }
         .background(NudgeColor.sky.ignoresSafeArea())
         // The keyboard covers the action bar and tabs rather than pushing them up over the list.
