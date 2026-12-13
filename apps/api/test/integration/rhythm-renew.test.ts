@@ -132,4 +132,13 @@ describe("a catch-up renews the rhythm", () => {
     expect(await nudgeState()).toBe("not_needed");
     expect(await rhythmOf()).toEqual({ rhythm_days: 30, next_rhythm_days: null });
   });
+
+  // CodeRabbit on #223: a promise made from the rhythm nudge keeps its nudge key, but is a promise, not the nudge.
+  // Dinner from it on Fri; Basketball today kept. Break: the dinner closed as not_needed (gone from Today).
+  it("leaves a promise made from the rhythm nudge open", async () => {
+    await weeklySam("nudge");
+    await call(a, "POST", `/v1/bubbles/${rhythmNudge}/promise`, { day: "2026-12-11" });
+    await done(a, await promiseWithSam());
+    expect(await nudgeState()).toBe("open");
+  });
 });

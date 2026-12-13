@@ -48,7 +48,7 @@ interface Row {
 }
 
 // Your friends among $2 (none in Recently deleted) with what the rhythm rules need, and their open rhythm nudge (one
-// at most: the partial unique index on nudge_key). "Sam cancelled" days as the nightly job reads them (night.ts).
+// at most: the partial unique index on nudge_key; a promise made from it keeps the key but isn't it). "Sam cancelled" days as the nightly job reads them (night.ts).
 const FRIENDS = `
   select f.id, f.first_name, f.last_name, ${firstNameShared("f")} as first_name_shared,
     f.rhythm_days, f.rhythm_due_on::text as rhythm_due_on, f.next_rhythm_days,
@@ -60,7 +60,8 @@ const FRIENDS = `
     n.id as nudge_id, n.due_on::text as nudge_due_on, n.text as nudge_text, n.written_by as nudge_written_by
   from friends f join users u on u.id = f.user_id
   left join lateral (select b.id, b.due_on, b.text, b.written_by from bubble_members p join bubbles b on b.id = p.bubble_id
-                     where p.user_id = f.user_id and p.nudge_key = 'rhythm:' || f.id and p.state = 'open') n on true
+                     where p.user_id = f.user_id and p.nudge_key = 'rhythm:' || f.id and p.state = 'open'
+                       and b.kind = 'nudge') n on true
   where f.user_id = $1 and f.id = any($2::uuid[]) and f.deleted_at is null
   order by f.id`;
 
