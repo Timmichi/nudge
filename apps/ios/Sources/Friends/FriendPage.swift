@@ -13,9 +13,11 @@ struct FriendPage: View {
     @State private var sheet: FriendSheet?
     /// A change that didn't go through, said under the section.
     @State private var problem: String?
-    /// A choice tapped and still saving, shown at once.
-    @State private var nudgesADay: Int?
-    @State private var birthdayNudges: Bool?
+    /// A choice tapped and still saving, shown at once, with the number of the tap that set it.
+    @State private var nudgesADay: Pending<Int>?
+    @State private var birthdayNudges: Pending<Bool>?
+    /// Counts taps, so a save clears its choice only when no later tap has changed it.
+    @State private var taps = 0
     /// The last change sent. Each waits for the one before, so quick taps reach the server in the order tapped.
     @State private var saving: Task<Void, Never>?
 
@@ -83,14 +85,14 @@ struct FriendPage: View {
                     subtitle: "At most this many about \(name) on one day. When it's time to catch up with \(name), "
                         + "that nudge always shows.",
                     options: [(1, "1"), (2, "2"), (3, "3")],
-                    selection: setting($nudgesADay, friend.nudgesADay) { .init(nudgesADay: $0) })
+                    selection: setting($nudgesADay, \.nudgesADay, of: friend) { .init(nudgesADay: $0) })
                 if let line = NudgesAbout.birthdayLine(friend) {
                     // The board's switch. NudgeUI has no switch row yet, so this is the system switch in the chosen colour (flagged
                     // for Tim in the PR).
                     VStack(alignment: .leading, spacing: 2) {
                         Toggle(
                             "Birthday nudges",
-                            isOn: setting($birthdayNudges, friend.birthdayNudges) { .init(birthdayNudges: $0) }
+                            isOn: setting($birthdayNudges, \.birthdayNudges, of: friend) { .init(birthdayNudges: $0) }
                         )
                         .font(NudgeFont.settingsTitle).foregroundStyle(NudgeColor.ink).tint(NudgeColor.night)
                         Text(line).font(NudgeFont.settingsSubtitle).foregroundStyle(NudgeColor.inkSoft)
@@ -118,21 +120,27 @@ struct FriendPage: View {
         }
     }
 
-    /// A choice saved as soon as it's tapped: shown at once, and back as it was if the server said no. It shows the
-    /// tapped value until the last tap's change is done.
+    /// A choice saved as soon as it's tapped: shown at once, and back as it was if the server said no. A saved choice
+    /// stays shown even if reading the list again fails.
     private func setting<Value: Equatable>(
-        _ pending: Binding<Value?>, _ saved: Value, change: @escaping (Value) -> FriendsStore.Change
+        _ pending: Binding<Pending<Value>?>, _ key: KeyPath<FriendItem, Value>, of friend: FriendItem,
+        change: @escaping (Value) -> FriendsStore.Change
     ) -> Binding<Value> {
-        Binding {
-            pending.wrappedValue ?? saved
+        let saved = { (store.all.first { $0.id == id } ?? friend)[keyPath: key] }
+        return Binding {
+            pending.wrappedValue?.value ?? saved()
         } set: { value in
-            guard value != (pending.wrappedValue ?? saved) else { return }
-            pending.wrappedValue = value
+            guard value != (pending.wrappedValue?.value ?? saved()) else { return }
+            taps += 1
+            let tap = taps
+            pending.wrappedValue = Pending(value: value, tap: tap)
             let before = saving
             saving = Task {
                 await before?.value
-                problem = await store.change(id, change(value)) ? nil : "Couldn't save that. Try again."
-                if pending.wrappedValue == value { pending.wrappedValue = nil }
+                let made = await store.change(id, change(value))
+                problem = made ? nil : "Couldn't save that. Try again."
+                guard pending.wrappedValue?.tap == tap else { return }
+                if !made || saved() == value { pending.wrappedValue = nil }
             }
         }
     }
@@ -176,4 +184,10 @@ enum NudgesAbout {
         return "\(friend.name)'s birthday is \(words). Nudge suggests planning something a week before, and saying "
             + "happy birthday on the day."
     }
+}
+
+/// A choice on the friend's page still saving.
+struct Pending<Value> {
+    let value: Value
+    let tap: Int
 }
