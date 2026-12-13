@@ -1,0 +1,118 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { capReached, logCall, type AiUser } from "../../src/modules/ai/calls.js";
+
+// The AI's caps and its log (specs/006-nudges "The nightly job and the AI"), on the real ai_calls table. The calls
+// happen in February to April 2031, which only the AI tests use and each test clears first, so the app-wide monthly
+// count starts at 0.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+// Fri Mar 14 2031, 3 PM in New York.
+const NOW = new Date("2031-03-14T19:00:00Z");
+
+const clearMonths = () =>
+  pool.query("delete from ai_calls where created_at >= '2031-02-01' and created_at < '2031-05-01'");
+beforeEach(clearMonths);
+afterAll(async () => {
+  await clearMonths();
+  await pool.end();
+});
+
+async function newUser(): Promise<AiUser> {
+  const id = randomUUID();
+  await pool.query("insert into users (id, time_zone) values ($1, 'America/New_York')", [id]);
+  return { id, timeZone: "America/New_York" };
+}
+
+// `count` calls already made at `at`, by `userId` (null: a deleted account's).
+const made = (userId: string | null, count: number, result: string, at: string) =>
+  pool.query(
+    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
+     select $1, 'nightly_nudges', 'claude-haiku-5-5', 1500, 400, 0.00035, $2, $3 from generate_series(1, $4)`,
+    [userId, result, at, count],
+  );
+
+describe("logCall", () => {
+  // Spec: $0.10 and $0.50 per million tokens, so 1,500 in and 400 out is $0.00035; the pricing page: a prompt over
+  // 100,000 tokens pays $0.50 and $2.50 for the whole request. Break: a float cost, or one price for every prompt.
+  it("log each call with its exact cost", async () => {
+    const user = await newUser();
+    const call = { userId: user.id, purpose: "nightly_nudges" as const, result: "ok" as const };
+    await logCall(pool, { ...call, inputTokens: 1500, outputTokens: 400 }, NOW);
+    await logCall(pool, { ...call, inputTokens: 100_001, outputTokens: 400 }, NOW);
+    await logCall(pool, { ...call, inputTokens: 0, outputTokens: 0, result: "capped" }, NOW);
+    const logged = await pool.query(
+      `select result, input_tokens, cost_usd::text as cost, created_at from ai_calls where user_id = $1
+       order by cost_usd desc`,
+      [user.id],
+    );
+    expect(logged.rows).toEqual([
+      { result: "ok", input_tokens: 100_001, cost: "0.0510005", created_at: NOW },
+      { result: "ok", input_tokens: 1500, cost: "0.00035", created_at: NOW },
+      { result: "capped", input_tokens: 0, cost: "0", created_at: NOW },
+    ]);
+  });
+
+  // Question G. Break: the insert refused (the account's row is gone), so a call Anthropic charged for is lost from the
+  // month's count and the night stops with an error.
+  it("log the call of an account deleted while it was out, with no owner", async () => {
+    const user = await newUser();
+    await pool.query("delete from users where id = $1", [user.id]);
+    const call = { userId: user.id, purpose: "nightly_nudges" as const, inputTokens: 1500, outputTokens: 400 };
+    await logCall(pool, { ...call, result: "ok" }, NOW);
+    const month = await pool.query("select user_id, cost_usd::text as cost from ai_calls where created_at = $1", [NOW]);
+    expect(month.rows).toEqual([{ user_id: null, cost: "0.00035" }]);
+  });
+});
+
+describe("capReached", () => {
+  // Spec: 40 calls per account a Nudge day. A refusal and a bad answer were answered (and charged), so they count.
+  // Break: no daily cap, or one that stops a call early.
+  it("stop at 40 answered calls today", async () => {
+    const user = await newUser();
+    await made(user.id, 37, "ok", "2031-03-14T13:00:00Z");
+    await made(user.id, 1, "refused", "2031-03-14T13:00:00Z");
+    await made(user.id, 1, "bad_answer", "2031-03-14T13:00:00Z");
+    expect(await capReached(pool, user, NOW)).toBe(false);
+    await made(user.id, 1, "ok", "2031-03-14T13:00:00Z");
+    expect(await capReached(pool, user, NOW)).toBe(true);
+    // Someone else's day is their own.
+    expect(await capReached(pool, await newUser(), NOW)).toBe(false);
+  });
+
+  // Break: counting failed and capped calls, so a night of outages uses up the day.
+  it("not count failed or capped calls", async () => {
+    const user = await newUser();
+    await made(user.id, 40, "failed", "2031-03-14T13:00:00Z");
+    await made(user.id, 40, "capped", "2031-03-14T13:00:00Z");
+    expect(await capReached(pool, user, NOW)).toBe(false);
+  });
+
+  // The day ends at 3 AM. Break: counting by the calendar date or the last 24 hours, so 2:30 AM's calls (the Nudge day
+  // before) use up today's.
+  it("start each day's count at 3 AM", async () => {
+    const user = await newUser();
+    await made(user.id, 40, "ok", "2031-03-14T06:30:00Z"); // 2:30 AM Mar 14 in New York: Mar 13's Nudge day
+    expect(await capReached(pool, user, new Date("2031-03-14T06:45:00Z"))).toBe(true); // 2:45 AM, still Mar 13
+    expect(await capReached(pool, user, new Date("2031-03-14T07:30:00Z"))).toBe(false); // 3:30 AM, Mar 14
+  });
+
+  // Break: one window for both counts, so the day's count starts again at midnight UTC on the 1st, part way through a
+  // Nudge day (8 PM in New York).
+  it("keep counting a day that runs into the next month", async () => {
+    const user = await newUser();
+    await made(user.id, 40, "ok", "2031-03-31T15:00:00Z"); // 11 AM Mar 31 in New York
+    expect(await capReached(pool, user, new Date("2031-04-01T01:00:00Z"))).toBe(true); // 9 PM, still Mar 31
+  });
+
+  // Spec: 20,000 a month for the whole app, deleted accounts' calls included. Break: a cap per user only, or one
+  // counting last month's calls.
+  it("stop everyone at 20,000 answered calls this month", async () => {
+    const user = await newUser();
+    await made(null, 20_000, "ok", "2031-02-28T12:00:00Z");
+    await made(null, 19_999, "ok", "2031-03-02T12:00:00Z");
+    expect(await capReached(pool, user, NOW)).toBe(false);
+    await made(null, 1, "ok", "2031-03-02T12:00:00Z");
+    expect(await capReached(pool, user, NOW)).toBe(true);
+  });
+});

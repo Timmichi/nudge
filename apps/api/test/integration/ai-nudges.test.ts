@@ -1,0 +1,249 @@
+import { randomUUID } from "node:crypto";
+import Anthropic from "@anthropic-ai/sdk";
+import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
+import pg from "pg";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { anthropicFrom, writeNudges, type Ai, type FriendToWrite } from "../../src/modules/ai/nudges.js";
+
+// Nudge's words for rhythm nudges (specs/006-nudges "The nightly job and the AI"): Anthropic is faked, ai_calls is the
+// real table. The calls happen in March 2031, which only the AI tests use and each test clears first, so the
+// app-wide monthly count starts at 0.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+// Fri Mar 14 2031, 3 PM in New York.
+const NOW = new Date("2031-03-14T19:00:00Z");
+
+const clearMonths = () =>
+  pool.query("delete from ai_calls where created_at >= '2031-03-01' and created_at < '2031-04-01'");
+beforeEach(clearMonths);
+afterAll(async () => {
+  await clearMonths();
+  await pool.end();
+});
+
+async function newUser(): Promise<{ id: string; timeZone: string }> {
+  const id = randomUUID();
+  await pool.query("insert into users (id, time_zone) values ($1, 'America/New_York')", [id]);
+  return { id, timeZone: "America/New_York" };
+}
+
+// `count` calls already made at `at` by this user.
+const made = (userId: string, count: number, result: string, at: string) =>
+  pool.query(
+    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
+     select $1, 'nightly_nudges', 'claude-haiku-5-5', 1500, 400, 0.00035, $2, $3 from generate_series(1, $4)`,
+    [userId, result, at, count],
+  );
+
+interface Logged {
+  result: string;
+  input_tokens: number;
+  output_tokens: number;
+  cost: string;
+}
+const loggedFor = async (userId: string): Promise<Logged[]> =>
+  (
+    await pool.query<Logged>(
+      "select result, input_tokens, output_tokens, cost_usd::text as cost from ai_calls where user_id = $1",
+      [userId],
+    )
+  ).rows;
+
+const noah: FriendToWrite = {
+  shortName: "Noah",
+  rhythmDays: 7,
+  dueOn: "2031-03-15",
+  recent: [{ title: "Send that playlist", countsAs: "text", outcome: "done" }],
+};
+const sam: FriendToWrite = { shortName: "Sam K.", rhythmDays: 30, dueOn: "2031-03-20", recent: [] };
+// What the hand-written list gives a friend with none of its nudges in their last 10 (fallbacks.ts: the first one),
+// and the one after it in turn.
+const fromList = { text: "Send them a photo from your day", details: "", countsAs: "text" };
+const nextFromList = { text: "Call just to hear how they are", details: "", countsAs: "call" };
+const tooLong = { text: "Send Noah the playlist from the road trip!", details: "", countsAs: "text" }; // 42 characters
+
+// Anthropic, faked: answers `reply` (or throws it), and keeps what it was sent and what was reported to Sentry.
+function fakeAnthropic(reply: Message | Error): { ai: Ai; sent: MessageCreateParamsNonStreaming[]; reported: string[] } {
+  const sent: MessageCreateParamsNonStreaming[] = [];
+  const reported: string[] = [];
+  const ai: Ai = {
+    ask: (request) => {
+      sent.push(request);
+      return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
+    },
+    report: (problem, reason) => reported.push(`${problem}: ${reason}`),
+  };
+  return { ai, sent, reported };
+}
+
+// Anthropic's server, faked at the network: a streamed answer (Server-Sent Events) of `text`, ending with
+// `stopReason`, 1,500 tokens in and 400 out. The real SDK reads it.
+function streamed(text: string, stopReason: string): typeof globalThis.fetch {
+  const start = { id: "msg_test", type: "message", role: "assistant", model: "claude-haiku-5-5", content: [] };
+  const events = [
+    { type: "message_start", message: { ...start, stop_reason: null, usage: { input_tokens: 1500, output_tokens: 1 } } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: stopReason, stop_sequence: null }, usage: { output_tokens: 400 } },
+    { type: "message_stop" },
+  ];
+  const body = events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+  return () => Promise.resolve(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+}
+
+// The spec's worked example: 1,500 tokens in and 400 out.
+const message = (answer: unknown, stopReason: Message["stop_reason"] = "end_turn"): Message =>
+  ({
+    id: "msg_test",
+    type: "message",
+    role: "assistant",
+    model: "claude-haiku-5-5",
+    content: [{ type: "text", text: typeof answer === "string" ? answer : JSON.stringify(answer), citations: null }],
+    stop_reason: stopReason,
+    stop_sequence: null,
+    usage: { input_tokens: 1500, output_tokens: 400 },
+  }) as Message;
+
+const coffee = { text: "Grab a coffee together", details: "Somewhere near his work.", countsAs: "meet_up" };
+
+describe("writeNudges", () => {
+  // Break: using the first nudge without the checks (a 41-character title reaches a bubble), or mixing up friends.
+  it("use each friend's first nudge that passes, and log the call with its exact cost", async () => {
+    const user = await newUser();
+    const anthropic = fakeAnthropic(
+      message({
+        friends: [
+          { friend: 2, nudges: [{ text: "Call to hear about the new job", details: "", countsAs: "call" }] },
+          { friend: 1, nudges: [tooLong, coffee] },
+        ],
+      }),
+    );
+    const written = await writeNudges(anthropic.ai, pool, user, [noah, sam], NOW);
+    expect(written).toEqual({
+      result: "ok",
+      nudges: [coffee, { text: "Call to hear about the new job", details: "", countsAs: "call" }],
+    });
+    // Spec: $0.10 and $0.50 per million tokens, so 1,500 in and 400 out is $0.00035.
+    expect(await loggedFor(user.id)).toEqual([{ result: "ok", input_tokens: 1500, output_tokens: 400, cost: "0.00035" }]);
+  });
+
+  // Question B. Break: sending the whole friend (a surname, a birthday) or more than the last 10 bubbles.
+  it("send only a friend's short name, rhythm, due day and last 10 bubbles", async () => {
+    const user = await newUser();
+    const anthropic = fakeAnthropic(message({ friends: [] }));
+    const bubble = { title: "Send that playlist", countsAs: "text" as const, outcome: "done" };
+    const withMore = { ...noah, lastName: "Park", birthday: { month: 3, day: 2 }, recent: Array(12).fill(bubble) };
+    await writeNudges(anthropic.ai, pool, user, [withMore], NOW);
+    const sentContent = anthropic.sent[0]?.messages[0]?.content;
+    expect(typeof sentContent === "string" ? JSON.parse(sentContent) : sentContent).toEqual({
+      friends: [{ friend: 1, name: "Noah", rhythm: "every 7 days", due: "Sat Mar 15", recent: Array(10).fill(bubble) }],
+    });
+  });
+
+  // Break: reading the answer without checking for a refusal, or retrying it.
+  it("fall back to the list on a refusal, which is logged and charged", async () => {
+    const user = await newUser();
+    const written = await writeNudges(fakeAnthropic(message("", "refusal")).ai, pool, user, [sam], NOW);
+    expect(written).toEqual({ result: "refused", nudges: [fromList] });
+    expect(await loggedFor(user.id)).toEqual([
+      { result: "refused", input_tokens: 1500, output_tokens: 400, cost: "0.00035" },
+    ]);
+  });
+
+  // Break: trusting an answer cut off at max_tokens or one that isn't the shape asked for (a crash, or no nudge), or
+  // logging as ok an answer with no nudge that passes.
+  it("fall back to the list on a bad answer", async () => {
+    const user = await newUser();
+    const bad = [
+      message('{"friends": [', "max_tokens"),
+      message({ friends: [{ friend: 1 }] }),
+      message({ friends: [{ friend: 1, nudges: [tooLong] }] }),
+    ];
+    for (const answer of bad) {
+      expect(await writeNudges(fakeAnthropic(answer).ai, pool, user, [sam], NOW)).toEqual({
+        result: "bad_answer",
+        nudges: [fromList],
+      });
+    }
+    expect((await loggedFor(user.id)).map((row) => row.result)).toEqual(["bad_answer", "bad_answer", "bad_answer"]);
+  });
+
+  // Break: letting Anthropic's error escape (the night stops for everyone), charging a call that failed, or reporting
+  // an outage that clears by itself.
+  it("fall back to the list when Anthropic is down, logging the call at no cost", async () => {
+    const user = await newUser();
+    const down = fakeAnthropic(new Anthropic.APIConnectionError({ message: "Connection error." }));
+    expect(await writeNudges(down.ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
+    expect(await loggedFor(user.id)).toEqual([{ result: "failed", input_tokens: 0, output_tokens: 0, cost: "0" }]);
+    expect(down.reported).toEqual([]);
+  });
+
+  // Break: a bad key in Railway goes unnoticed, every night using the list for everyone.
+  it("fall back to the list on a bad key, and report it", async () => {
+    const user = await newUser();
+    const error = new Anthropic.AuthenticationError(401, undefined, "invalid x-api-key", new Headers());
+    const badKey = fakeAnthropic(error);
+    expect(await writeNudges(badKey.ai, pool, user, [sam], NOW)).toEqual({ result: "failed", nudges: [fromList] });
+    expect(badKey.reported).toEqual(["A call to Anthropic was turned away: AuthenticationError 401"]);
+  });
+
+  // Break: each friend picking from the list alone, so everyone on a night without AI gets the same nudge.
+  it("give friends different nudges from the list on the same night", async () => {
+    const user = await newUser();
+    const otherSam = { ...sam, shortName: "Sam R." };
+    expect(await writeNudges(null, pool, user, [sam, otherSam], NOW)).toEqual({
+      result: null,
+      nudges: [fromList, nextFromList],
+    });
+    // Nor the one Claude wrote for another friend.
+    const onlyFirst = fakeAnthropic(message({ friends: [{ friend: 1, nudges: [fromList] }] }));
+    expect(await writeNudges(onlyFirst.ai, pool, user, [sam, otherSam], NOW)).toEqual({
+      result: "ok",
+      nudges: [fromList, nextFromList],
+    });
+  });
+
+  // Break: sending a call over a cap (capReached itself is tested in ai-calls.test.ts).
+  it("make no call at a cap, and log it as capped", async () => {
+    const user = await newUser();
+    await made(user.id, 40, "ok", "2031-03-14T13:00:00Z");
+    const anthropic = fakeAnthropic(message({ friends: [{ friend: 1, nudges: [coffee] }] }));
+    expect(await writeNudges(anthropic.ai, pool, user, [sam], NOW)).toEqual({ result: "capped", nudges: [fromList] });
+    expect(anthropic.sent).toEqual([]);
+    expect((await loggedFor(user.id)).filter((row) => row.result === "capped")).toEqual([
+      { result: "capped", input_tokens: 0, output_tokens: 0, cost: "0" },
+    ]);
+  });
+
+  // Break: letting the SDK parse the answer first, so a refusal or a cut-off answer throws and is logged as a free
+  // failed call, and reported.
+  it("read the answer itself through the real SDK, a refusal included", async () => {
+    const user = await newUser();
+    const reported: string[] = [];
+    const report = (problem: string, reason: string) => reported.push(`${problem}: ${reason}`);
+    const sdk = (fetch: typeof globalThis.fetch) => anthropicFrom({ ANTHROPIC_API_KEY: "test" }, report, fetch);
+    const answer = JSON.stringify({ friends: [{ friend: 1, nudges: [coffee] }] });
+    expect(await writeNudges(sdk(streamed(answer, "end_turn")), pool, user, [sam], NOW)).toEqual({
+      result: "ok",
+      nudges: [coffee],
+    });
+    const refusal = streamed("I can't help with that.", "refusal");
+    expect(await writeNudges(sdk(refusal), pool, user, [sam], NOW)).toEqual({ result: "refused", nudges: [fromList] });
+    const cutOff = streamed('{"friends": [', "max_tokens");
+    expect(await writeNudges(sdk(cutOff), pool, user, [sam], NOW)).toEqual({ result: "bad_answer", nudges: [fromList] });
+    expect((await loggedFor(user.id)).map((row) => `${row.result} ${row.cost}`).sort()).toEqual([
+      "bad_answer 0.00035",
+      "ok 0.00035",
+      "refused 0.00035",
+    ]);
+    expect(reported).toEqual([]);
+  });
+
+  // Break: requiring the key (the server or a test crashes on the Mac), or logging a call that was never made.
+  it("use the list without a key, logging nothing", async () => {
+    const user = await newUser();
+    expect(anthropicFrom({ ANTHROPIC_API_KEY: "" }, () => {})).toBeNull();
+    expect(await writeNudges(anthropicFrom({}, () => {}), pool, user, [sam], NOW)).toEqual({ result: null, nudges: [fromList] });
+    expect(await loggedFor(user.id)).toEqual([]);
+  });
+});

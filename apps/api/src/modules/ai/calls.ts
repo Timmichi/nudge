@@ -1,0 +1,79 @@
+// The AI's caps and its log (specs/006-nudges "The nightly job and the AI"; nudge-rebuild-spec section 5): every call
+// is one row in ai_calls with its exact cost, and a call over a cap is logged as capped and never sent.
+import type pg from "pg";
+import { todayFor, daySql } from "../../rules/day.js";
+
+export type Db = Pick<pg.Pool, "query">; // a pool, or a client inside a transaction
+
+export const MODEL = "claude-haiku-5-5";
+
+// Dollars per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (read 2026-12-13): Claude
+// Haiku 5.5 is $0.10 in and $0.50 out for a prompt of up to 100,000 tokens, $0.50 and $2.50 for a longer one (the
+// whole request at the higher prices). Strings, so the cost is worked out exactly in Postgres, never as a float.
+const PRICES = {
+  upTo100k: { input: "0.10", output: "0.50" },
+  over100k: { input: "0.50", output: "2.50" },
+};
+const LONG_PROMPT = 100_000;
+
+// 40 calls per account a Nudge day (nightly and rerolls together, back at 3 AM) and 20,000 a month for the whole app
+// (a calendar month in UTC, as Anthropic's own spend limit counts it).
+export const DAILY_CAP = 40;
+export const MONTHLY_CAP = 20_000;
+
+export type Purpose = "nightly_nudges" | "reroll";
+export type CallResult = "ok" | "failed" | "refused" | "bad_answer" | "capped";
+
+// The results that count towards a cap: Anthropic answered (and charged for it), whatever the answer was. A failed
+// call (an outage, a timeout) and a capped one cost nothing and don't count.
+const COUNTED = "('ok', 'refused', 'bad_answer')";
+
+export interface AiUser {
+  id: string;
+  timeZone: string;
+}
+
+// Whether a call for this user now would go over a cap. Two calls at once can both pass at 39; at most a call or two
+// over is fine for a cost guard, and the Anthropic Console's monthly spend limit is the hard stop behind it.
+export async function capReached(db: Db, user: AiUser, now: Date): Promise<boolean> {
+  const counts = await db.query<{ today: number; month: number }>(
+    // Each count has its own window, since a Nudge day can start in the month before. The day's looks back two days at
+    // most (a Nudge day is never longer), so it reads one user's recent rows.
+    `with since as (
+       select $3::timestamptz - interval '2 days' as day,
+              date_trunc('month', $3::timestamptz at time zone 'UTC') at time zone 'UTC' as month
+     )
+     select
+       count(*) filter (where user_id = $1 and created_at > since.day
+                        and ${daySql("created_at", "$2")} = $4::date)::int as today,
+       count(*) filter (where created_at >= since.month)::int as month
+     from ai_calls, since
+     where result in ${COUNTED} and created_at >= least(since.day, since.month)`,
+    [user.id, user.timeZone, now, todayFor(user, now).date],
+  );
+  const row = counts.rows[0];
+  if (row === undefined) throw new Error("A count always returns one row.");
+  return row.today >= DAILY_CAP || row.month >= MONTHLY_CAP;
+}
+
+export interface Call {
+  userId: string;
+  purpose: Purpose;
+  // The whole prompt's tokens. Nudge uses no prompt caching, so this is the SDK's usage.input_tokens; with caching it
+  // would have to add the cache reads and writes, which have prices of their own.
+  inputTokens: number;
+  outputTokens: number;
+  result: CallResult;
+}
+
+// Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
+// An account deleted while its call was out still has the call logged, with no owner, so it counts towards the month.
+export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
+  const price = call.inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
+  await db.query(
+    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
+     values ((select id from users where id = $1), $2, $3, $4::int, $5::int,
+             trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9)`,
+    [call.userId, call.purpose, MODEL, call.inputTokens, call.outputTokens, price.input, price.output, call.result, now],
+  );
+}

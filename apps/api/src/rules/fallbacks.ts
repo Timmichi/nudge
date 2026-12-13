@@ -39,12 +39,14 @@ const inTurn: { text: string; countsAs: CountsAs }[] = (() => {
 
 // The next hand-written nudge for a friend, from their last 10 bubbles (`recent`, newest first): the one after the
 // last of the list among them, passing over any among them, so the whole list comes round in turn. The list is longer
-// than 10, so one is always free.
-export function fallbackFor(recent: string[]): { text: string; countsAs: CountsAs } {
+// than 10, so one is always free. `tonight` holds the nudges already given to other friends tonight: they are passed
+// over too while another is free.
+export function fallbackFor(recent: string[], tonight: string[] = []): { text: string; countsAs: CountsAs } {
   const last10 = recent.slice(0, 10);
   const lastUsed = last10.map((text) => inTurn.findIndex((f) => f.text === text)).find((i) => i >= 0) ?? -1;
   const order = [...inTurn.slice(lastUsed + 1), ...inTurn.slice(0, lastUsed + 1)];
-  const next = order.find((f) => !last10.includes(f.text));
+  const free = order.filter((f) => !last10.includes(f.text));
+  const next = free.find((f) => !tonight.includes(f.text)) ?? free[0];
   if (next === undefined) throw new Error("The hand-written list must be longer than 10.");
   return next;
 }
