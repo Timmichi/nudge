@@ -1,0 +1,81 @@
+import Foundation
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// Answering a nudge on Today (spec F6, specs/006-nudges): Did it keeps it, Not today sends a rhythm nudge to tomorrow,
+/// and each leaves the board at once with Undo, the same as a promise's answers.
+@MainActor struct NudgeAnswerTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+
+    /// Today with one rhythm nudge for Noah, "Ask how the week went", counting as a call.
+    private static func today(_ open: Bool = true) -> FakeServer.Answer {
+        let nudge =
+            #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","details":"","#
+            + #""countsAs":"call","stars":40,"day":null,"time":null,"state":"open","label":"Rhythm · due today","#
+            + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
+            + #""makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","doneOn":null}]}"#
+        return .json(
+            .ok,
+            #"{"hasFriends":true,"days":[{"date":"2026-12-13","name":"Sun","bubbles":[\#(open ? nudge : "")],"#
+                + #""friends":[],"done":0,"total":1}]}"#)
+    }
+
+    private func store(then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
+        let transport = FakeServer([Self.today()] + answers)
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
+            clock: ManualClock(), retryPause: .seconds(1))
+        await store.load()
+        return (store, transport)
+    }
+
+    /// The nudge as the board has it, answered as Today's drop does.
+    private func nudge(_ store: TodayStore) throws -> PromiseItem {
+        let item = try #require(store.board?.days.first?.open.first)
+        return try #require(item.answering(on: "2026-12-13"))
+    }
+
+    // Break: a nudge has no promise card, so if answering it needs one, dropping a nudge on Did it does nothing and
+    // sends nothing (the drop's first try). Kept, it earns its stars and shows the done pill in its kind's words.
+    @Test func didItOnANudgeKeepsIt() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble("done")),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"#
+                + #""changeId":"change-1"}"#)
+        let (store, transport) = await store(then: [kept, Self.today(false)])
+        await store.keep(try nudge(store))
+        #expect(transport.requests.map(\.path).contains("/v1/bubbles/n1/done"))
+        #expect(store.pill?.kind == .done(.call, "Noah", stars: 40, keptYourWord: 0))
+        #expect(store.board?.days.first?.open.isEmpty == true)
+    }
+
+    // Break: Not today sent to the wrong endpoint, the nudge staying on the board, or no Undo with the change's id.
+    @Test func notTodayLeavesTheBoardWithUndo() async throws {
+        let answered = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble("open")),"changeId":"change-2"}"#)
+        let (store, transport) = await store(then: [answered, Self.today(false)])
+        await store.notToday(try nudge(store))
+        #expect(transport.requests.map(\.path).contains("/v1/bubbles/n1/not-today"))
+        #expect(store.pill?.kind == .note("Not today · back tomorrow", detail: "Ask how the week went"))
+        #expect(store.pill?.undo == TodayStore.Undo(bubbleId: "n1", changeId: "change-2"))
+        #expect(store.board?.days.first?.open.isEmpty == true)
+    }
+
+    // specs/006-nudges: Not today is refused on the nudge's due day. Break: the refusal leaves the nudge off the board,
+    // or says nothing about why.
+    @Test func notTodayOnItsDueDaySaysWhy() async throws {
+        let refused = FakeServer.Answer.json(.conflict, #"{"error":"due_today"}"#)
+        let (store, _) = await store(then: [refused, Self.today()])
+        await store.notToday(try nudge(store))
+        #expect(store.pill?.kind == .note("Couldn't save that", detail: "It's due today, so it can't wait."))
+        #expect(store.board?.days.first?.open.map(\.id) == ["n1"])
+    }
+
+    private static func bubble(_ state: String) -> String {
+        #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","details":"","countsAs":"call","#
+            + #""stars":40,"day":"2026-12-13","time":null,"state":"\#(state)","label":"Rhythm","line":null,"#
+            + #""place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"#
+            + #""friends":[]}"#
+    }
+}
