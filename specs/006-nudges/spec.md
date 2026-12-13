@@ -320,3 +320,5 @@ None.
 - F9 (chat) gets its own limits, separate from the nudges' 40 a day, when it's specced. A failed answer there shows
   in the chat with Try again and keeps what you typed, as chat apps do; never a hand-written stand-in.
 - The Batch API's half price, once there are enough people that cost matters more than timing.
+- The daily AI cap counts by today's time zone and today's account row, so a time-zone change mid-day, or an account
+  deleted and made again on the same day, can give a few more calls that day (the month's count is unchanged).
