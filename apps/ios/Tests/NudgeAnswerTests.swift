@@ -43,7 +43,7 @@ import Testing
         let kept = FakeServer.Answer.json(
             .ok,
             #"{"bubble":\#(Self.bubble("done")),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"#
-                + #""changeId":"change-1"}"#)
+                + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
         let (store, transport) = await store(then: [kept, Self.today(false)])
         await store.keep(try nudge(store))
         #expect(transport.requests.map(\.path).contains("/v1/bubbles/n1/done"))
