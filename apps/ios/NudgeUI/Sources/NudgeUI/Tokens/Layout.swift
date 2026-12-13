@@ -115,8 +115,16 @@ public enum NudgeMotion {
         public static let bigBurstCount = 44
         public static let bigBurstPower: CGFloat = 230
         public static let burstLife: Duration = .milliseconds(1500)
-        /// A ring pushing out from the burst: how long it takes to fade.
+        /// Each piece's size in points, how fast it falls (points per second squared), and how long it takes to fly out.
+        public static let pieceSize: ClosedRange<CGFloat> = 7...17
+        public static let fall: CGFloat = 140
+        public static let flyOut: Double = 0.45
+        /// A ring pushing out from the burst: how long it takes to fade, its size and line as it starts, and how many
+        /// times bigger it ends.
         public static let shockwave: Double = 0.6
+        public static let ringSize: CGFloat = 60
+        public static let ringLine: CGFloat = 6
+        public static let ringGrowth: CGFloat = 4.5
         /// The stars earned fly up to the stars chip: one star for every `starsPerPiece`, at least `minPieces` and at
         /// most `maxPieces`; the first leaves after `starDelay` s, the rest `starGap` s apart, each flying for `starFlight` s.
         public static let starsPerPiece = 5
@@ -125,8 +133,12 @@ public enum NudgeMotion {
         public static let starDelay: Double = 0.25
         public static let starGap: Double = 0.06
         public static let starFlight: Double = 0.55
-        /// Kept your word's bonus flies up in this many stars.
+        /// Each star starts up to `starScatter` points from the burst and arcs this high above the straight line.
+        public static let starScatter: CGFloat = 24
+        public static let starLift: ClosedRange<CGFloat> = 60...140
+        /// Kept your word's bonus flies up in this many stars, the first after `bonusStarDelay` s.
         public static let bonusPieces = 5
+        public static let bonusStarDelay: Double = 0.15
         /// How strong Kept your word's two firm taps are, 0 to 1.
         public static let bonusHaptic: Double = 1
     }
@@ -137,8 +149,18 @@ public enum NudgeMotion {
     public enum AllClear {
         /// It starts this long after the last bubble is answered, once that bubble's own done moment has played.
         public static let after: Duration = .milliseconds(1400)
-        /// The friends' circles, in points.
+        /// The friends' circles, in points; they grow in over `faceIn` s and shrink away over `faceOut` s.
         public static let faceSize: CGFloat = 58
+        public static let faceIn: Double = 0.5
+        public static let faceOut: Double = 0.35
+        /// Where it plays, as a share of Today's height, and how far below that the words sit.
+        public static let center: CGFloat = 0.4
+        public static let wordsBelow: CGFloat = 0.12
+        /// The blinking star's gold glow, in points.
+        public static let glow: CGFloat = 24
+        /// The bloom reaches its full size by this time, and gathering in takes `gatherTime` s.
+        public static let bloomed: Double = 0.9
+        public static let gatherTime: Double = 0.4
         public static let gather: Double = 1.2
         public static let collapse: Double = 1.6
         public static let blink: Double = 1.95
