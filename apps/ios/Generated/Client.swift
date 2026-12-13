@@ -4073,7 +4073,7 @@ internal struct Client: APIProtocol {
     }
     /// Staging only: clear your test data and go back to today
     ///
-    /// Deletes your bubbles and their changes, clears each friend's catch-ups, rhythm changes and any break started on a pretend day, then runs today's job. Friends, rhythms, birthdays and other breaks stay. 404 on production, where the route doesn't exist.
+    /// Deletes your bubbles and their changes, clears each friend's catch-ups, rhythm changes and any break started on a pretend day, then runs today's job. Friends, rhythms, birthdays and other breaks stay. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/start-over`.
     /// - Remark: Generated from `#/paths//v1/debug/start-over/post(startOver)`.
@@ -4165,6 +4165,28 @@ internal struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .notFound(.init(body: body))
+                case 409:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.startOver.Output.Conflict.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.startOver.Output.Conflict.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .conflict(.init(body: body))
                 default:
                     return .undocumented(
                         statusCode: response.status.code,

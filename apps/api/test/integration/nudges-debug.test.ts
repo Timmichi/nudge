@@ -84,8 +84,9 @@ describe("the staging-only nudge routes", () => {
     expect((await post(staging, a.authorization, "run-nudges")).json()).toEqual({ made: [] });
   });
 
-  // Break: Next day without the check, so pretend days reach someone else's bubble.
-  it("refuse Next day while you share a bubble with another account", async () => {
+  // Break: Next day or Start over without the check, so pretend days reach someone else's bubble, or Start over
+  // deletes your part of it.
+  it("refuse Next day and Start over while you share a bubble with another account", async () => {
     const a = await you(staging);
     const b = await you(staging);
     const bubble = await pool.query<{ id: string }>(
@@ -100,6 +101,11 @@ describe("the staging-only nudge routes", () => {
     expect(answer.statusCode).toBe(409);
     expect(answer.json()).toEqual({ error: "shares_bubbles" });
     expect(await daysAhead(a.id)).toBe(0);
+    const over = await post(staging, a.authorization, "start-over");
+    expect(over.statusCode).toBe(409);
+    expect(over.json()).toEqual({ error: "shares_bubbles" });
+    const members = await pool.query("select 1 from bubble_members where bubble_id = $1", [bubble.rows[0]?.id]);
+    expect(members.rowCount).toBe(2);
   });
 
   // Break: Start over leaving anything dated on a pretend day (the catch-up, its change, the break started then,

@@ -4,7 +4,8 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 
 export interface PretendDays {
-  // Whether you share a bubble with another account: Next day is refused then, so pretend days never reach theirs.
+  // Whether you share a bubble with another account: Next day and Start over are refused then, so pretend days never
+  // reach theirs and Start over never deletes your part of their bubble.
   sharesBubbles(userId: string): Promise<boolean>;
   // One more pretend day: your new days_ahead, or null with no account.
   nextDay(userId: string): Promise<number | null>;
@@ -35,7 +36,7 @@ export function pretendDays(pool: pg.Pool): PretendDays {
     },
     startOver(userId, realToday) {
       return inTransaction(pool, async (db) => {
-        // Holding your row, so tonight's job for you waits until this is done.
+        // Holding your row: a run of tonight's job for you saves before this or, finding days_ahead moved, not at all.
         const you = await db.query("select 1 from users where id = $1 for update", [userId]);
         if (you.rowCount !== 1) return false;
         await db.query("delete from bubble_changes where user_id = $1", [userId]);

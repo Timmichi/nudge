@@ -214,7 +214,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `PATCH /friends/:id` (F2's) | adds `nudgesADay: 1 \| 2 \| 3`, `birthdayNudges` | A friend reads with both, `rhythmDueOn`, `nextRhythm` (or absent), and `rhythmChoices` (7c): for each picker choice, `{ rhythm, dueOn?, waitsForCatchUp }` by 5a's rule, for the picker's live line. |
 | `POST /debug/run-nudges` | | Staging and the Mac only (404 in production): runs tonight's job for you now. 200 what it made. |
 | `POST /debug/next-day` | | Same rule: `days_ahead` + 1, then tonight's job. 200 your new today. |
-| `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. |
+| `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. 409 `shares_bubbles` like Next day, so it never deletes your part of someone else's bubble. |
 
 **Today** (F3's answer) gains `rerollsPaused: true` while you're at the daily limit (7b), so the dice say "More
 rerolls at 3 AM" before you tap.
@@ -325,3 +325,7 @@ None.
   deleted and made again on the same day, can give a few more calls that day (the month's count is unchanged).
 - An account with a time zone Node doesn't know is reported to Sentry by every hourly run until it's fixed; the API
   refuses such zones, so none exists today.
+- Pretend days, before task 14b puts Next day in the app: Recently deleted works out a thing's deleted day from the
+  real clock, so after 30 or more Next days it hides at once and can't be restored; it should count real days (as the
+  wipe does). A shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day whose
+  job fails keeps its step, so that day's nudges are made only by a later run.
