@@ -120,16 +120,21 @@ describe("a catch-up renews the rhythm", () => {
     expect(await rhythmOf()).toEqual({ rhythm_days: 7, next_rhythm_days: 30 });
   });
 
-  // Review of #231: Undo never erases a later change. Keeping basketball renews Sam weekly; within Undo's 10 seconds
-  // the rhythm sheet changes him to None. Break: Undo putting weekly back over the None you just chose.
-  it("leaves a rhythm changed after the keep as you set it", async () => {
+  // Review of #231: a rhythm changed after the keep is a later change, so Undo is too late (as after an edit) and
+  // nothing is half put back. Keeping basketball renews Sam weekly; within Undo's 10 seconds the rhythm sheet makes
+  // him daily. Break: Undo putting weekly back over the daily you just chose, or undoing the catch-up but leaving his
+  // due day and nudge as the catch-up made them.
+  it("is too late once the rhythm has been changed since", async () => {
     await weeklySam("nudge");
     const basketball = await promiseWithSam();
     const kept = await done(a, basketball);
-    const changed = await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: {} });
+    const changed = await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: { days: 1 } });
     expect(changed.statusCode).toBe(200);
-    await undo(a, basketball, kept.json<{ changeId: string }>().changeId);
-    expect(await rhythmOf()).toEqual({ rhythm_days: null, next_rhythm_days: null });
+    const after = await rhythmOf();
+    expect((await undo(a, basketball, kept.json<{ changeId: string }>().changeId)).json()).toEqual({ error: "too_late" });
+    expect([await rhythmOf(), await nudgeState()]).toEqual([after, "not_needed"]);
+    const stillKept = await pool.query<{ state: string }>("select state from bubble_members where bubble_id = $1", [basketball]);
+    expect(stillKept.rows.map((r) => r.state)).toEqual(["done"]);
   });
 
   // Review of #223: Undo never erases a later catch-up (undo.ts recatchUp). Break: undoing the first of two keeps

@@ -107,12 +107,14 @@ describe("a promise covering the rhythm", () => {
     expect(covers(s, "2026-12-15", "2026-12-12")).toBe(false);
   });
 
-  // Review of #231: a promise dated before this stretch's clock started (Noah last caught up Mon Dec 7) can't renew
-  // it, so it doesn't cover it. Break: Fri Dec 4's dinner, never answered, hiding Noah's nudge for every stretch after.
-  it("doesn't count a promise dated before the clock started", () => {
+  // Review of #231: a promise dated on or before the day this stretch's clock started (Noah last caught up Mon Dec 7)
+  // can't move the clock when kept, so it doesn't cover it. Break: Fri Dec 4's dinner, never answered, hiding Noah's
+  // nudge for every stretch after; or Mon Dec 7's dinner, the same catch-up as the one that started the clock.
+  it("doesn't count a promise dated on or before the day the clock started", () => {
     const s = stretch(noah, "2026-12-12");
     expect(covers(s, "2026-12-04", "2026-12-12")).toBe(false);
-    expect(covers(s, "2026-12-07", "2026-12-12")).toBe(true);
+    expect(covers(s, "2026-12-07", "2026-12-12")).toBe(false);
+    expect(covers(s, "2026-12-08", "2026-12-12")).toBe(true);
   });
 
   // Break: keeping the before-the-due-day limit once overdue, when Promise offers today to 7 days ahead; or letting

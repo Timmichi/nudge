@@ -5,7 +5,7 @@ import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble 
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
-import { restoreRhythms, type RhythmBefore } from "../nudges/renew.js";
+import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
@@ -103,6 +103,10 @@ export function undoStore(pool: pg.Pool): UndoStore {
         const { rows, friendIds } = change.old;
         // Anyone the move took off comes back; if one of them was deleted since, there's nobody to bring back.
         if (friendIds !== undefined && !(await allYourFriends(db, userId, friendIds))) return { status: "too_late" };
+        // A rhythm the catch-up renewed, changed since on the rhythm sheet, is a later change too (specs/006-nudges).
+        if (change.new.doneOn !== undefined && (await rhythmChangedSince(db, userId, change.old.rhythm ?? []))) {
+          return { status: "too_late" };
+        }
         // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
         const known = Object.keys(valuesOf(bubble));
         await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));

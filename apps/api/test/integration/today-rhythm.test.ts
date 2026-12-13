@@ -154,6 +154,8 @@ describe("a promise from before the clock started", () => {
     const caughtUp = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call" });
     expect(caughtUp.statusCode).toBe(201);
     const nudge = await rhythmNudge("2026-12-20", "2026-12-24");
+    // Added long before the dinner, so only the catch-up starts the clock after it.
+    await pool.query("update friends set created_at = $2 where id = $1", [sam, la("2026-11-01T12:00:00")]);
     accounts.clock.now = la("2026-12-20T10:00:00");
     expect(await ids()).toEqual([nudge]);
   });

@@ -15,8 +15,8 @@ export interface RhythmBefore {
   nextRhythmDays: number | null;
   // What renew did to it: closed it (not_needed), or re-dated it (still open).
   nudge: { bubbleId: string; dueOn: string | null; did: "closed" | "redated" } | null;
-  // The rhythm renew wrote, so Undo can tell a rhythm changed since (from the rhythm sheet) and leave it be. Absent
-  // on changes saved before it was kept.
+  // The rhythm renew wrote, so Undo can tell a rhythm changed since (from the rhythm sheet). Absent on changes saved
+  // before it was kept.
   wrote?: { rhythmDays: number | null; rhythmDueOn: string | null; nextRhythmDays: number | null };
 }
 
@@ -144,31 +144,32 @@ export async function renewRhythms(
   return { before, floated };
 }
 
+// Whether any of these friends' rhythm has changed since the catch-up renewed it (the rhythm sheet, within Undo's
+// 10 seconds): then Undo is too late, like any later change, rather than putting the old rhythm back over yours or
+// leaving half the catch-up undone. A change saved before `wrote` was kept, or a friend since deleted, checks nothing.
+export async function rhythmChangedSince(db: Db, userId: string, before: RhythmBefore[]): Promise<boolean> {
+  for (const b of before) {
+    if (b.wrote === undefined) continue;
+    const now = await db.query<{ same: boolean }>(
+      `select (rhythm_days is not distinct from $3::int and rhythm_due_on is not distinct from $4::date
+               and next_rhythm_days is not distinct from $5::int) as same
+       from friends where user_id = $1 and id = $2`,
+      [userId, b.friendId, b.wrote.rhythmDays, b.wrote.rhythmDueOn, b.wrote.nextRhythmDays],
+    );
+    if (now.rows[0]?.same === false) return true;
+  }
+  return false;
+}
+
 // Undo of a catch-up dated `on`: each friend's rhythm back as it was, and their rhythm nudge reopened (or its due day
-// put back), unless a later catch-up with them still stands (Undo never erases one, as undo.ts recatchUp says), the
-// rhythm has been changed since (it no longer holds what renew wrote), or the nudge has been answered or replaced
-// since. Runs after last_caught_up_on has been worked out again.
+// put back), unless a later catch-up with them still stands (Undo never erases one, as undo.ts recatchUp says), or
+// the nudge has been answered or replaced since. Runs after last_caught_up_on has been worked out again.
 export async function restoreRhythms(db: Db, userId: string, before: RhythmBefore[], on: string): Promise<void> {
   for (const b of before) {
-    // A change saved before `wrote` was kept: restore as before.
-    const wrote = b.wrote ?? null;
     const restored = await db.query(
       `update friends set rhythm_days = $3, rhythm_due_on = $4, next_rhythm_days = $5
-       where user_id = $1 and id = $2 and (last_caught_up_on is null or last_caught_up_on < $6::date)
-         and ($7::boolean or (rhythm_days is not distinct from $8::int and rhythm_due_on is not distinct from $9::date
-                              and next_rhythm_days is not distinct from $10::int))`,
-      [
-        userId,
-        b.friendId,
-        b.rhythmDays,
-        b.rhythmDueOn,
-        b.nextRhythmDays,
-        on,
-        wrote === null,
-        wrote?.rhythmDays ?? null,
-        wrote?.rhythmDueOn ?? null,
-        wrote?.nextRhythmDays ?? null,
-      ],
+       where user_id = $1 and id = $2 and (last_caught_up_on is null or last_caught_up_on < $6::date)`,
+      [userId, b.friendId, b.rhythmDays, b.rhythmDueOn, b.nextRhythmDays, on],
     );
     if (restored.rowCount === 0 || b.nudge === null) continue;
     // Only what renew left: a closed one still not_needed, a re-dated one still open; and no other open rhythm nudge
