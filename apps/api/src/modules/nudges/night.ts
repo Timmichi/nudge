@@ -9,6 +9,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { Db } from "../ai/calls.js";
 import { writeNudges, type Ai, type FriendToWrite, type RecentBubble } from "../ai/nudges.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { insertNudge } from "./birthday-nudges.js";
 
 // Someone whose day to prepare. daysAhead is Next day's (0 in production).
 export interface Person {
@@ -155,20 +156,7 @@ async function save(pool: pg.Pool, person: Person, day: string, toMake: ToMake[]
       const wanted = still.get(m.wanted.key);
       if (wanted === undefined) continue;
       const dueOn = wanted.nudgeType === "rhythm" ? wanted.dueOn : null;
-      // A millisecond apart, in the pick order: one transaction has one now(), and Today breaks ties by arrival.
-      const row = await db.query<{ bubble_id: string }>(
-        `with bubble as (
-           insert into bubbles (kind, nudge_type, text, details, counts_as, day, due_on, rerolls_left, written_by,
-                                created_at)
-           values ('nudge', $1, $2, $3, $4, $5, $6, case when $1 = 'rhythm' then 3 end, 'nudge',
-                   now() + make_interval(secs => $10::int / 1000.0))
-           returning id)
-         insert into bubble_members (bubble_id, user_id, friend_id, nudge_key)
-         select id, $7, $8, $9 from bubble returning bubble_id`,
-        [wanted.nudgeType, m.text, m.details, m.countsAs, wanted.day, dueOn, person.id, m.friendId, wanted.key, made.length],
-      );
-      const bubbleId = row.rows[0]?.bubble_id;
-      if (bubbleId === undefined) throw new Error("saving a nudge returned no row");
+      const bubbleId = await insertNudge(db, person.id, m.friendId, wanted, m, made.length);
       made.push({ bubbleId, friendId: m.friendId, nudgeType: wanted.nudgeType, text: m.text, countsAs: m.countsAs, day, dueOn });
     }
     await db.query(

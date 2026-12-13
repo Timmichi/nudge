@@ -107,3 +107,91 @@ describe("switching birthday nudges off and on", () => {
     expect([await stateOf(plan), await stateOf(sample)]).toEqual(["not_needed", "not_needed"]);
   });
 });
+
+// Sam's birthday nudges: their days and states.
+const birthdayNudgesOf = async (): Promise<{ key: string; day: string; state: string; text: string }[]> =>
+  (
+    await pool.query<{ key: string; day: string; state: string; text: string }>(
+      `select p.nudge_key as key, b.day::text as day, p.state, b.text from bubble_members p join bubbles b on b.id = p.bubble_id
+       where p.friend_id = $1 and b.nudge_type = 'birthday' order by p.nudge_key`,
+      [sam],
+    )
+  ).rows.map(({ key, day, state, text }) => ({ key: key.replace(sam, "sam"), day, state, text }));
+
+describe("changing a birthday", () => {
+  // Spec: "Changing a birthday re-dates that year's open birthday nudges"; one whose new day has passed ends
+  // not_needed; a later change giving it a day still to come re-dates that same row and reopens it. Break: a nudge
+  // left on the old date, kept after its day passed, or a second row made instead of reopening.
+  it("moves the week-before nudge with it, ends it once its day has passed, and reopens it", async () => {
+    await nudge("birthday", "2026-12-05", `birthday:${sam}:2026:before`);
+    await change({ birthday: { month: 12, day: 20 } });
+    expect(await birthdayNudgesOf()).toEqual([
+      { key: "birthday:sam:2026:before", day: "2026-12-13", state: "open", text: "Plan something special" },
+    ]);
+    // Tomorrow: under 2 days away, too late to plan (5c).
+    await change({ birthday: { month: 12, day: 11 } });
+    expect((await birthdayNudgesOf())[0]?.state).toBe("not_needed");
+    await change({ birthday: { month: 12, day: 25 } });
+    expect(await birthdayNudgesOf()).toEqual([
+      { key: "birthday:sam:2026:before", day: "2026-12-18", state: "open", text: "Plan something special" },
+    ]);
+  });
+
+  // Spec: "Clearing a birthday … ends that open birthday nudge (not_needed)". Break: a nudge for a birthday Sam no
+  // longer has.
+  it("ends the open one when the birthday is cleared", async () => {
+    await nudge("birthday", "2026-12-05", `birthday:${sam}:2026:before`);
+    await change({ removeBirthday: true });
+    expect((await birthdayNudgesOf())[0]?.state).toBe("not_needed");
+    expect(await onToday()).toEqual([]);
+  });
+
+  // Only the date moves a nudge: the year only says how old they turn. Break: a week-before nudge made late (5c)
+  // moved off the day it was made.
+  it("moves nothing when only the year changes", async () => {
+    await nudge("birthday", "2026-12-08", `birthday:${sam}:2026:before`);
+    await change({ birthday: { month: 12, day: 12, year: 1996 } });
+    expect((await birthdayNudgesOf())[0]).toMatchObject({ day: "2026-12-08", state: "open" });
+  });
+});
+
+describe("a birthday saved on the day", () => {
+  // Spec: "Saving a birthday that falls today … makes that day's 'Text happy birthday' at once". Break: nothing until
+  // next year, because tonight's run has already prepared today; or one made twice.
+  it("makes today's birthday nudge at once, and only once", async () => {
+    await change({ birthday: { month: 12, day: 10 } });
+    await change({ birthday: { month: 12, day: 10, year: 1996 } });
+    expect(await birthdayNudgesOf()).toEqual([
+      { key: "birthday:sam:2026:day", day: "2026-12-10", state: "open", text: "Text happy birthday" },
+    ]);
+    expect(await onToday()).toHaveLength(1);
+  });
+
+  // The same for a friend added with today's birthday. Break: adding skipping the rule.
+  it("makes one for a friend added today with today's birthday", async () => {
+    const added = await call(a, "POST", "/v1/friends", { firstName: "Priya", birthday: { month: 12, day: 10 } });
+    const priya = added.json<{ id: string }>().id;
+    const made = await pool.query("select 1 from bubble_members where friend_id = $1 and nudge_key like 'birthday:%:day'", [
+      priya,
+    ]);
+    expect(made.rowCount).toBe(1);
+  });
+
+  // Spec: "or on a coming day already prepared". Break: a birthday tomorrow saved after tomorrow's nudges were made
+  // getting none.
+  it("makes it for a coming day already prepared, on its own day", async () => {
+    await pool.query("update users set nudges_made_for = '2026-12-11' where id = $1", [a.id]);
+    await change({ birthday: { month: 12, day: 11 } });
+    expect(await birthdayNudgesOf()).toEqual([
+      { key: "birthday:sam:2026:day", day: "2026-12-11", state: "open", text: "Text happy birthday" },
+    ]);
+    expect(await onToday()).toEqual([]);
+  });
+
+  // "None … with birthday nudges off" (One set of rules). Break: the switch ignored when saving a birthday.
+  it("makes none with birthday nudges off", async () => {
+    await change({ birthdayNudges: false });
+    await change({ birthday: { month: 12, day: 10 } });
+    expect(await birthdayNudgesOf()).toEqual([]);
+  });
+});

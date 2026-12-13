@@ -205,7 +205,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
             deleted.find(({ friend }) => sameContact(friend, added)) ?? deleted.find(({ friend }) => sameName(friend, added));
           if (match !== undefined) return reply.code(409).send({ error: "in_recently_deleted", id: match.friend.id });
         }
-        const friend = await friends.add(request.userId, account.timeZone, added);
+        const friend = await friends.add(request.userId, account.timeZone, today.date, added);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return reply.code(201).send(present(friend, today));
       },
@@ -243,7 +243,9 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
             "change is kept in the friend's history. removeBirthday true removes the birthday. remove clears " +
             "middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) " +
             "counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing " +
-            "no answer); true brings them back, ending any whose birthday has passed. 404 for an id that " +
+            "no answer); true brings them back, ending any whose birthday has passed. A birthday change moves " +
+            "that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its " +
+            "nudge at once. 404 for an id that " +
             "isn't one of your friends.",
           security: [{ bearerAuth: [] }],
           params: FriendId,

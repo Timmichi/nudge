@@ -3,7 +3,7 @@ import { inTransaction } from "../../db.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { onBreakOn } from "../../rules/rhythm.js";
-import { endPassedBirthdayNudges } from "../nudges/birthday-nudges.js";
+import { birthdayNudgeNow, endPassedBirthdayNudges, followBirthday } from "../nudges/birthday-nudges.js";
 
 export interface Birthday {
   month: number;
@@ -74,9 +74,10 @@ export { onBreakOn };
 // Your friends (specs/003-friends). Every query is by your own user id as well as the friend's, so one account can
 // never reach another's friend: someone else's id simply isn't found. timeZone is your account's, for addedOn.
 export interface FriendStore {
-  // Adds a friend at 3 pips, with the "new friend" row of their pips history. null when you have no account yet
-  // (the app makes it with PUT /v1/me on opening).
-  add(userId: string, timeZone: string, friend: NewFriend): Promise<StoredFriend | null>;
+  // Adds a friend at 3 pips, with the "new friend" row of their pips history, and their birthday's nudge if it's
+  // today (birthdayNudgeNow). today is your local date. null when you have no account yet (the app makes it with
+  // PUT /v1/me on opening).
+  add(userId: string, timeZone: string, today: string, friend: NewFriend): Promise<StoredFriend | null>;
   find(userId: string, timeZone: string, id: string): Promise<StoredFriend | null>;
   list(userId: string, timeZone: string): Promise<StoredFriend[]>;
   // Changes a friend; a rhythm that really changes, and a break starting or ending, also write a friend_changes row, in
@@ -214,36 +215,43 @@ export const isFriendId = (id: string): boolean => uuid.test(id);
 
 export function createFriendStore(pool: pg.Pool): FriendStore {
   return {
-    async add(userId, timeZone, friend) {
-      // One statement, so the friend and their first pips row are made together or not at all. Selecting from
-      // users makes nothing when the account doesn't exist.
-      const result = await pool.query<Row>(
-        `with friend as (
-           insert into friends (user_id, name, first_name, middle_name, last_name, contact_id, rhythm_days,
-                                birthday_month, birthday_day, birthday_year)
-           select id, $11, $3, $4, $5, $6, $7, $8, $9, $10 from users where id = $1
-           returning *
-         ), first_pips as (
-           insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
-           select user_id, id, null, pips, 'new_friend' from friend
-         )
-         select ${columns} from friend f`,
-        [
-          userId,
-          timeZone,
-          friend.firstName,
-          friend.middleName,
-          friend.lastName,
-          friend.contactId,
-          friend.rhythmDays,
-          friend.birthday?.month ?? null,
-          friend.birthday?.day ?? null,
-          friend.birthday?.year ?? null,
-          joinedName(friend),
-        ],
-      );
-      const row = result.rows[0];
-      return row === undefined ? null : friendFrom(row);
+    add(userId, timeZone, today, friend) {
+      return inTransaction(pool, async (db) => {
+        // One action at a time for you, as answering and the nightly job take it, for the birthday's nudge.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        // One statement, so the friend and their first pips row are made together or not at all. Selecting from
+        // users makes nothing when the account doesn't exist.
+        const result = await db.query<Row>(
+          `with friend as (
+             insert into friends (user_id, name, first_name, middle_name, last_name, contact_id, rhythm_days,
+                                  birthday_month, birthday_day, birthday_year)
+             select id, $11, $3, $4, $5, $6, $7, $8, $9, $10 from users where id = $1
+             returning *
+           ), first_pips as (
+             insert into pip_changes (user_id, friend_id, from_pips, to_pips, reason)
+             select user_id, id, null, pips, 'new_friend' from friend
+           )
+           select ${columns} from friend f`,
+          [
+            userId,
+            timeZone,
+            friend.firstName,
+            friend.middleName,
+            friend.lastName,
+            friend.contactId,
+            friend.rhythmDays,
+            friend.birthday?.month ?? null,
+            friend.birthday?.day ?? null,
+            friend.birthday?.year ?? null,
+            joinedName(friend),
+          ],
+        );
+        const row = result.rows[0];
+        if (row === undefined) return null;
+        const added = friendFrom(row);
+        await birthdayNudgeNow(db, userId, added, today);
+        return added;
+      });
     },
     async find(userId, timeZone, id) {
       if (!isFriendId(id)) return null;
@@ -280,8 +288,11 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           break_started_on: string | null;
           break_until: string | null;
           birthday_nudges: boolean;
+          birthday_month: number | null;
+          birthday_day: number | null;
+          birthday_year: number | null;
         }>(
-          `select first_name, middle_name, last_name, rhythm_days, birthday_nudges,
+          `select first_name, middle_name, last_name, rhythm_days, birthday_nudges, birthday_month, birthday_day, birthday_year,
                   break_started_on::text as break_started_on, break_until::text as break_until
            from friends where user_id = $1 and id = $2 and deleted_at is null for update`,
           [userId, id],
@@ -363,13 +374,21 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           timeZone,
           id,
         ]);
-        const changed = after.rows[0];
-        if (changed !== undefined && changes.birthdayNudges === true && !old.birthday_nudges) {
-          await endPassedBirthdayNudges(client, userId, friendFrom(changed), today);
+        const changed = after.rows[0] === undefined ? null : friendFrom(after.rows[0]);
+        const switchedOn = changes.birthdayNudges === true && !old.birthday_nudges;
+        if (changed !== null && changes.birthday !== undefined) {
+          const was =
+            old.birthday_month === null || old.birthday_day === null
+              ? null
+              : { month: old.birthday_month, day: old.birthday_day, year: old.birthday_year };
+          await followBirthday(client, userId, id, was, changed.birthday, today);
+        }
+        if (changed !== null && switchedOn) await endPassedBirthdayNudges(client, userId, changed, today);
+        if (changed !== null && (changes.birthday !== undefined || switchedOn)) {
+          await birthdayNudgeNow(client, userId, changed, today);
         }
         await client.query("commit");
-        const row = after.rows[0];
-        return row === undefined ? null : friendFrom(row);
+        return changed;
       } catch (error) {
         await client.query("rollback");
         throw error;

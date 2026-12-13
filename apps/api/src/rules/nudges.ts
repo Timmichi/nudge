@@ -58,7 +58,11 @@ export function nextBirthday(birthday: Birthday, day: string): string {
 // The birthday nudges whose night this is. On the day: "Text happy birthday". The week before: "Plan something
 // special", made on the night 7 days before, or on a later night if it wasn't made then (a birthday or a friend added
 // late, a break, the setting full) while the birthday is still 2 or more days away (5c).
-function birthdayNudges(friend: NightFriend, day: string, keys: ReadonlySet<string>): Wanted[] {
+export function birthdayNudges(
+  friend: Pick<NightFriend, "id" | "birthday" | "birthdayNudges">,
+  day: string,
+  keys: ReadonlySet<string>,
+): Wanted[] {
   if (friend.birthday === null || !friend.birthdayNudges) return [];
   const birthday = nextBirthday(friend.birthday, day);
   const key = `birthday:${friend.id}:${birthday.slice(0, 4)}`;
