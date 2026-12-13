@@ -9,7 +9,7 @@ needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises
 1. **Wake up to Nudge's nudges.** Overnight, before your day starts, Nudge adds:
    - a **rhythm nudge** for each friend whose rhythm is about to run out, a quarter of the rhythm early (at least 1
      day, at most 7): "RHYTHM · DUE FRI", with Nudge's idea ("Send that playlist") and "This, or any catch-up by Fri";
-   - two **birthday nudges** per friend with a birthday: 7 days before ("Plan something for Saturday") and on the
+   - two **birthday nudges** per friend with a birthday: 7 days before ("Plan something special") and on the
      day ("Text happy birthday"), unless birthday nudges are off for that friend or you're taking a break from them.
 2. **Answer a rhythm nudge** from its details sheet: Did it, Promise (any day up to the due day; once overdue, the
    next 7 days) or Not today (back tomorrow; gone on the due day, with the tip). It has no Skip.
@@ -96,7 +96,7 @@ Priya's birthday Sat Dec 19):
 | A | nudge · rhythm | Send that playlist | Dec 12 | Dec 14 | nudge | 3 | Noah · open · rhythm:noah |
 | A, after Not today on Sat | | | Dec 13 | Dec 14 | | | |
 | A, after you roll twice and edit | nudge · rhythm | Ask how the climb went | Dec 13 | Dec 14 | you | 1 | (same) |
-| B | nudge · birthday | Plan something for Saturday | Dec 12 | – | nudge | – | Priya · open · birthday:priya:2026:before |
+| B | nudge · birthday | Plan something special | Dec 12 | – | nudge | – | Priya · open · birthday:priya:2026:before |
 | C, made the night of Dec 19 | nudge · birthday | Text happy birthday | Dec 19 | – | nudge | – | Priya · open · birthday:priya:2026:day |
 | D, then: dinner with Noah kept Sun | promise | Dinner | Dec 13 | – | you | – | Noah · done · – |
 | A, floated off by D | | | | | | | Noah · not_needed · rhythm:noah |
@@ -149,8 +149,8 @@ Priya's birthday Sat Dec 19):
 - **Nudges a day** counts Nudge's own nudges for that friend on the board today, except a rhythm nudge that's due or
   overdue. Over the setting, the one dated today wins, then birthday, then rhythm; the rest wait for a later night.
 - **Birthday:** Feb 29 falls on Feb 28 in other years. The day's nudge counts as Text (F5b); the week-before one
-  counts as Think of them (nothing reaches them yet, by the F5 pick order). The line: "Turns 30 on Saturday" with a
-  year, else "Birthday Saturday". Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
+  counts as Think of them (nothing reaches them yet, by the F5 pick order). The label: "BIRTHDAY · SAT" the week
+  before, none on the day; the line: "Turns 30" with a year, else none (each fact once, 2026-12-12). Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
   under 7 days before it still gets the week-before nudge if it's 2 or more days away, from the next night (5c).
   Switching a friend's birthday nudges off hides their open ones (still `open`, like a break); on again before the
   day, they're back; once the day has passed while off, they end `not_needed` (5e). The job makes each birthday nudge
@@ -220,8 +220,9 @@ rerolls at 3 AM" before you tap.
 
 **A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
 nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its day), `notToday` (`allowed`,
-`locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's become
-"BIRTHDAY · SAT" and "Turns 30 on Saturday". A promise's friends gain `rhythmDueOn`, so the app can warn before a move
+`locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's are
+"BIRTHDAY · SAT" (absent on the day) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
+birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn`, so the app can warn before a move
 past it ("Sat won't renew your rhythm with Noah (due Fri)…").
 
 ## Screens
@@ -233,7 +234,8 @@ Already final in `nudge-v1-final.pen` (built as drawn): `Sheet/details · rhythm
 apart from its new live line (5 below).
 
 Need designing first (one board in `nudge-explore-social.pen`, options for each):
-1. **The birthday nudge:** its bubble (a birthday stamp?), label and line, both nudges, with and without a year.
+1. **The birthday nudge: DECIDED 2026-12-12.** The week before: the blue nudge with a blue cake stamp. On the day: a soap
+   bubble's rainbow film and a rainbow cake on a white stamp, no label. Words above (each fact once).
 2. **`Sheet/nudges-about-friend`:** still shows "Pause nudges for Noah"; it needs Take a break instead, and the
    birthday nudges switch.
 3. **Three lines after a done:** "Met up with Noah ★ +80", the gold "Kept your word ★ +40", and "Rhythm with Noah
