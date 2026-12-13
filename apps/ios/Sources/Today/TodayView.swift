@@ -44,6 +44,9 @@ struct TodayView: View {
     @State private var holding = false
     /// The reminders tray and action bar's height: the hold stage reaches down over them to the tab bar.
     @State private var trayHeight: CGFloat = 0
+    /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
+    /// is home again.
+    @State private var clipBelow: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
@@ -70,7 +73,14 @@ struct TodayView: View {
                     stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s),
                     onOpen: onOpen, onDrop: onDrop, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
-                    onHolding: { held in withAnimation(NudgeMotion.Hold.stageFade) { holding = held } })
+                    onHolding: { held in
+                        withAnimation(NudgeMotion.Hold.stageFade) { holding = held }
+                        if held {
+                            clipBelow = trayHeight + NudgeSpace.s
+                        } else {
+                            withAnimation(NudgeMotion.Hold.clipReturn) { clipBelow = 0 }
+                        }
+                    })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
@@ -100,12 +110,20 @@ struct TodayView: View {
                                 systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
                                 label: "\(ordered.count - shown.count) more bubbles"
                             )
-                            .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
+                            // The board is centred when it's narrower than the space, so the chip moves with it.
+                            .padding(
+                                .leading,
+                                NudgeSpace.xxl
+                                    + HoldLayout.boardInset(area: geo.size, board: Self.board, scale: scale)
+                            )
+                            .padding(.bottom, NudgeSpace.s)
                         }
                     }
             }
-            // Bubbles never go under the tray; while one is held the stage reaches down over the hidden tray.
-            .clipShape(BoardClip(below: holding ? trayHeight + NudgeSpace.s : 0))
+            // Bubbles never go under the tray; while one is held the stage reaches down over the hidden tray, and a
+            // bubble let go there springs home over the tray, not under it.
+            .clipShape(BoardClip(below: clipBelow))
+            .zIndex(clipBelow > 0 ? 1 : 0)
             VStack(spacing: NudgeSpace.s) {
                 VStack(spacing: NudgeSpace.s) {
                     ReminderTray(title: reminders.title, detail: reminders.detail)
@@ -148,7 +166,7 @@ struct TodayView: View {
 private struct BoardClip: Shape {
     var below: CGFloat
 
-    /// So the clip eases back with the tray, not cutting a bubble still springing home.
+    /// So the edge moves back up gradually (`clipReturn`), not cutting a bubble still springing home.
     var animatableData: CGFloat {
         get { below }
         set { below = newValue }

@@ -92,6 +92,9 @@ public enum NudgeMotion {
         public static let heldSize: CGFloat = 150
         /// The reminders tray and action bar fade out and back in this fast.
         public static let stageFade = Animation.easeOut(duration: 0.25)
+        /// After a hold the board's edge moves back up over the tray this slowly, slow at first, so a bubble let go
+        /// low is home before the edge reaches it (the return spring takes about 0.9 s).
+        public static let clipReturn = Animation.easeIn(duration: 0.9)
         /// Over an action, its pill stays behind as a ghost at this opacity, and the other pills dim to this.
         public static let ghostOpacity: Double = 0.35
         public static let dimOpacity: Double = 0.3

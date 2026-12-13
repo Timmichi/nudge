@@ -16,9 +16,9 @@ struct FloatingBubbles: View {
     /// The space the board is drawn in, on screen: the board sits across its middle.
     let area: CGSize
     /// The hold stage on screen (`HoldLayout`): from `stageTop` below the board's top down to the tab bar.
-    var stage: CGSize = .zero
+    let stage: CGSize
     var onOpen: ((String) -> Void)?
-    /// Dropping a bubble on an action, by its id; nil when there's nothing to do (the sample), and then nothing lifts.
+    /// Dropping a bubble on an action, by its id; nil when there's nothing to do, and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
     /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
     /// word the board's middle.
