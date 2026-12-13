@@ -29,6 +29,8 @@ struct FriendItem: Identifiable, Equatable {
     /// "Nudges about Noah a day": 1, 2 or 3.
     var nudgesADay = 1
     var birthdayNudges = true
+    /// The last catch-up's day ("YYYY-MM-DD"); nil before the first.
+    var lastCaughtUpOn: String? = nil
     let birthday: Birthday?
     let pips: Int
     /// On a break today: the day they're back ("YYYY-MM-DD"), or nil for "Until I'm ready". nil when not on a break.
@@ -352,7 +354,7 @@ struct FriendGroup: Identifiable, Equatable {
             id: friend.id, name: friend.shortName, firstName: friend.firstName, middleName: friend.middleName,
             lastName: friend.lastName, contactId: friend.contactId, rhythmDays: friend.rhythmDays,
             rhythmDueOn: friend.rhythmDueOn, nextRhythm: friend.nextRhythm, nudgesADay: friend.nudgesADay,
-            birthdayNudges: friend.birthdayNudges,
+            birthdayNudges: friend.birthdayNudges, lastCaughtUpOn: friend.lastCaughtUpOn,
             birthday: friend.birthday.map { .init(month: $0.month, day: $0.day, year: $0.year) }, pips: friend.pips,
             onBreak: friend.onBreak.map { .init(until: $0.until) }, status: friend.status)
     }

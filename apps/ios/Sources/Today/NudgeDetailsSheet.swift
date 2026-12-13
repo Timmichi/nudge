@@ -1,0 +1,201 @@
+import NudgeUI
+import SwiftUI
+
+/// A nudge's details sheet (specs/006-nudges "Screens": the final `Sheet/details · rhythm nudge` and
+/// `Sheet/details · nudge`, with the colours of board "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what
+/// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Not today
+/// (a rhythm nudge) or Skip (any other), and a last row that opens "Nudges about Noah" on the friend's page. It reads
+/// the bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
+struct NudgeDetailsSheet: View {
+    let id: String
+    let store: TodayStore
+    let friends: FriendsStore
+    /// On the due day: "Noah's due today, so it can't wait…", shown after tapping the locked Not today.
+    @State private var tipShown = false
+
+    var body: some View {
+        if let today = store.board?.days.first, let item = today.open.first(where: { $0.id == id }),
+            let nudge = item.nudge
+        {
+            sheet(item, nudge: nudge, today: today.date)
+        }
+    }
+
+    private func sheet(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
+        let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
+        return NudgeSheet(eyebrow: words.eyebrow) {
+            NudgeField("What") { Text(item.title) }
+            if !nudge.details.isEmpty { NudgeField("Details") { Text(nudge.details) } }
+            if let why = words.why { WhyNudge(title: why.title, text: why.text) }
+            FieldRow(
+                systemImage: "calendar", value: words.day(today: today), trailing: words.fixed ? .link("Fixed") : .none)
+        } footer: {
+            // The tip from frame UpNext/hold-rhythm-due · tip, in the spec's words.
+            if tipShown, let name = words.name {
+                NudgeField("\(name)'s due today") {
+                    Text(
+                        "It can't wait for tomorrow. Any catch-up counts: a text, a call, a promise for today, or We "
+                            + "caught up.")
+                }
+            }
+            answers(item, nudge: nudge, today: today)
+            if let friend = friend(item) {
+                Button {
+                    store.sheet = nil
+                    store.friendPage = friend.id
+                } label: {
+                    NudgesAboutRow(name: friend.name, most: friend.nudgesADay)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// Did it and Show up now, then Not today (a rhythm nudge) or Skip.
+    @ViewBuilder private func answers(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
+        let answering = item.answering(on: today)
+        HStack(spacing: NudgeSpace.s) {
+            NudgeButton("Did it", systemImage: "checkmark") {
+                guard let answering else { return }
+                store.sheet = nil
+                Task { await store.keep(answering) }
+            }
+            // Show up now comes with F6; until then it says so, like Remind me.
+            NudgeButton("Show up now", systemImage: "paperplane", kind: .nudge) {
+                store.sheet = nil
+                store.show(.note("Show up now is coming soon", detail: nil))
+            }
+        }
+        HStack(spacing: NudgeSpace.s) {
+            switch nudge.notToday {
+            case .allowed:
+                NudgeButton("Not today", systemImage: "moon", kind: .setAside) {
+                    guard let answering else { return }
+                    store.sheet = nil
+                    Task { await store.notToday(answering) }
+                }
+            case .lockedDueToday:
+                // Due today it can't wait: a lock, and a tap says why (frame UpNext/hold-rhythm-due · tip). Not faded:
+                // a faded button here stopped taking taps.
+                NudgeButton("Not today", systemImage: "lock", kind: .setAside) { tipShown = true }
+                    .accessibilityHint("Due today, so it can't wait for tomorrow")
+            case nil:
+                NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
+                    guard let answering else { return }
+                    store.sheet = nil
+                    Task { await store.skip(answering) }
+                }
+            }
+        }
+    }
+
+    /// The friend the nudge is about, as Friends has them (their rhythm, Nudges a day).
+    private func friend(_ item: TodayBoard.Item) -> FriendItem? {
+        item.friends.first.flatMap { friend in friends.all.first { $0.id == friend.id } }
+    }
+}
+
+/// A nudge's sheet words, from the server's own (its label and line) and the friend's rhythm. Never "he" or "she": the
+/// app doesn't know.
+struct NudgeWords {
+    let item: TodayBoard.Item
+    let nudge: TodayBoard.Nudge
+    let friend: FriendItem?
+
+    /// The friend's name: Friends' copy, or the bubble's own short name before Friends has loaded.
+    var name: String? { friend?.name ?? item.friends.first?.shortName }
+
+    /// What the label says after its kind: "due Fri", "9 days overdue", "Dec 19", "today only".
+    var when: String? {
+        guard let range = item.label.range(of: " · ") else { return nil }
+        return String(item.label[range.upperBound...])
+    }
+
+    /// "Rhythm nudge · Noah · due Fri"; the sheet shows it in capitals.
+    var eyebrow: String {
+        let kind =
+            switch item.kind {
+            case .rhythm: "Rhythm nudge"
+            case .birthday, .birthdayToday: "Birthday nudge"
+            default: "Nudge"
+            }
+        return ([kind, name, when].compactMap(\.self)).joined(separator: " · ")
+    }
+
+    /// A rhythm nudge's day comes from the rhythm, and a birthday's from the birthday: only Promise picks another.
+    var fixed: Bool { nudge.day != nil }
+
+    /// "Due Fri, from your rhythm"; "Today"; "No day yet".
+    func day(today: String) -> String {
+        if item.kind == .rhythm, let when {
+            return "\(when.prefix(1).uppercased())\(when.dropFirst()), from your rhythm"
+        }
+        guard let day = nudge.day else { return "No day yet" }
+        return day == today ? "Today" : LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// Why it's here: the rhythm ("Every 2 weeks with Noah. Last caught up Nov 13. Any catch-up with Noah by Fri renews
+    /// it.") or the birthday ("Noah's birthday is Dec 19. Noah turns 30."). nil for a nudge with nothing to say yet.
+    var why: (title: String, text: String)? {
+        guard let name else { return nil }
+        switch item.kind {
+        case .rhythm:
+            var text = friend.map { "\(Rhythm.words($0.rhythmDays)) with \(name)." } ?? ""
+            if let last = friend?.lastCaughtUpOn {
+                text += " Last caught up \(LocalDay.words(last, .dateTime.month(.abbreviated).day()))."
+            }
+            // The server's line: "This, or any catch-up by Fri" (today, or none once overdue).
+            if let line = item.line, let range = line.range(of: "any catch-up") {
+                text += " Any catch-up with \(name)\(line[range.upperBound...]) renews it."
+            }
+            return ("Your rhythm", text.trimmingCharacters(in: .whitespaces))
+        case .birthday, .birthdayToday:
+            var text = when == "today" ? "It's \(name)'s birthday today." : "\(name)'s birthday is \(when ?? "soon")."
+            if let line = item.line { text += " \(name) \(line.prefix(1).lowercased())\(line.dropFirst())." }
+            return ("Why this nudge", text)
+        default:
+            return nil
+        }
+    }
+}
+
+/// Why a nudge is here, under its fields: a small title over a sentence, on the quiet field grey.
+private struct WhyNudge: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+            HStack(spacing: NudgeSpace.xs) {
+                Image(systemName: "calendar.badge.clock").font(NudgeFont.caption).accessibilityHidden(true)
+                Text(title).eyebrow(.page)
+            }
+            .foregroundStyle(NudgeColor.inkSoft)
+            Text(text).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(NudgeSpace.m)
+        .background(NudgeColor.field, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "Nudges about Noah · at most 1 a day ›": opens their page, where Nudges a day is set.
+private struct NudgesAboutRow: View {
+    let name: String
+    let most: Int
+
+    var body: some View {
+        HStack(spacing: NudgeSpace.s) {
+            Image(systemName: "slider.horizontal.3").accessibilityHidden(true)
+            Text("Nudges about \(name) · at most \(most) a day").lineLimit(1)
+            Spacer(minLength: NudgeSpace.s)
+            Image(systemName: "chevron.right").font(NudgeFont.caption).accessibilityHidden(true)
+        }
+        .font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
+        .padding(.horizontal, NudgeSpace.l)
+        .frame(minHeight: 44)
+        .background(NudgeColor.field, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
+    }
+}

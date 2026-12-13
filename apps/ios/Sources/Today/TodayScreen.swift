@@ -33,10 +33,13 @@ struct TodayScreen: View {
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, tab: $tab, onSettings: onSettings,
-                    // A promise opens its card; a nudge's sheet comes with F5 and F6.
+                    // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
-                        if let promise = board.days.first?.open.first(where: { $0.id == id })?.promise {
+                        guard let item = board.days.first?.open.first(where: { $0.id == id }) else { return }
+                        if let promise = item.promise {
                             store.sheet = .card(.edit(promise))
+                        } else if item.nudge != nil {
+                            store.sheet = .nudge(id)
                         }
                     },
                     onDrop: { id, action in drop(id, on: action, board: board) },

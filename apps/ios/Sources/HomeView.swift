@@ -102,6 +102,14 @@ struct HomeView: View {
                         async let comingUpRead: Void = comingUp.load()
                         _ = await (friendsRead, comingUpRead)
                     }
+                    // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
+                    .navigationDestination(
+                        item: Binding {
+                            today.friendPage
+                        } set: {
+                            today.friendPage = $0
+                        }
+                    ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
                             signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples,

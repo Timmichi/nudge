@@ -22,6 +22,23 @@ struct TodayBoard: Equatable, Sendable {
         let friends: [Friend]
         /// Everything its card shows, for a promise; nil for a nudge.
         let promise: PromiseItem?
+        /// What a nudge's sheet shows and allows (specs/006-nudges, "A bubble reads"); nil for a promise.
+        var nudge: Nudge? = nil
+    }
+
+    /// A nudge's own fields, for its details sheet.
+    struct Nudge: Equatable, Sendable {
+        let details: String
+        /// The day it is on ("2026-12-19"); nil for none yet.
+        let day: String?
+        /// The words are yours: you edited them, so the done answer asks "Still want to do this?".
+        let yours: Bool
+        /// Rerolls left on a rhythm nudge (3 to start); nil for any other.
+        let rerollsLeft: Int?
+        /// Not today: nil when it isn't offered (not a rhythm nudge), or offered and allowed, or locked on the due day.
+        let notToday: NotToday?
+
+        enum NotToday: Equatable, Sendable { case allowed, lockedDueToday }
     }
 
     /// A friend on a bubble.
@@ -63,6 +80,8 @@ struct TodayBoard: Equatable, Sendable {
     var asksForAFriend: Bool { !hasFriends && days.allSatisfy { $0.open.isEmpty } }
     /// Today first, then the next 6 days.
     let days: [Day]
+    /// You're at today's limit of calls to Nudge's AI: the dice say "More rerolls at 3 AM" before you tap.
+    var rerollsPaused = false
 
     /// Every contact on the board once, first seen first, to read their photos. Each day's faces include everyone on
     /// its bubbles.
@@ -89,7 +108,10 @@ struct TodayBoard: Equatable, Sendable {
                         date: day.date, name: day.name,
                         open: day.bubbles.filter { $0.state == .open }.map { bubble in
                             Item(
-                                id: bubble.id, kind: kind(bubble.kind, bubble.nudgeType), label: bubble.label,
+                                id: bubble.id,
+                                kind: bubble.birthdayToday == true
+                                    ? .birthdayToday : kind(bubble.kind, bubble.nudgeType),
+                                label: bubble.label,
                                 title: bubble.text, line: bubble.line, stars: bubble.stars,
                                 countsAs: CountsAs(rawValue: bubble.countsAs.rawValue),
                                 friends: bubble.friends.filter { $0.state == .open }.map {
@@ -104,17 +126,25 @@ struct TodayBoard: Equatable, Sendable {
                                         PromiseItem.Friend(
                                             id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
                                             state: $0.state.rawValue)
-                                    }))
+                                    }),
+                                nudge: bubble.kind == .nudge ? nudge(bubble) : nil)
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)
                         },
                         done: day.done,
                         total: day.total)
-                }))
+                },
+                rerollsPaused: body.rerollsPaused))
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
+
+    private static func nudge(_ bubble: Payload) -> Nudge {
+        Nudge(
+            details: bubble.details, day: bubble.day, yours: bubble.writtenBy == .you, rerollsLeft: bubble.rerollsLeft,
+            notToday: bubble.notToday.map { $0 == .allowed ? .allowed : .lockedDueToday })
+    }
 
     /// The stamp on the rim: a promise, or which kind of nudge.
     private static func kind(_ kind: Payload.kindPayload, _ nudgeType: Payload.nudgeTypePayload?) -> Bubble.Kind {
