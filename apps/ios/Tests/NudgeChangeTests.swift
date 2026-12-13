@@ -55,6 +55,30 @@ import Testing
         #expect(rolls.first?["kind"] as? String == "meet_up")
     }
 
+    // A roll whose answer was unreadable may have gone through. Break: trying the same roll again with a new action id
+    // uses a second roll (and a second AI call) instead of resending the first.
+    @Test func theSameRollAfterAnUnknownOutcomeIsAResend() async {
+        let (store, transport) = await store(then: [.json(.ok, "{not json"), Self.today, Self.rolled, Self.today])
+        #expect(await store.reroll("n1", .surprise) == "Couldn't reroll · Try again")
+        #expect(await store.reroll("n1", .surprise) == nil)
+        let rolls = sent(transport, to: "/v1/bubbles/n1/reroll")
+        #expect(rolls.count == 2)
+        #expect(Set(rolls.map { $0["actionId"] as? String }).count == 1)
+    }
+
+    // Break: a roll that went through (and used a roll) showing the old idea when Today's next read fails.
+    @Test func aRollShowsEvenWhenTodayCantBeRead() async {
+        let bubble = Self.bubble.replacingOccurrences(of: "Ask how the week went", with: "Grab a coffee")
+        let (store, _) = await store(then: [
+            .json(.ok, #"{"bubble":\#(bubble),"rerollsLeft":2}"#), .json(.internalServerError, "{}"),
+            .json(.internalServerError, "{}"), .json(.internalServerError, "{}"),
+        ])
+        #expect(await store.reroll("n1", .surprise) == nil)
+        let shown = store.board?.days.first?.open.first
+        #expect(shown?.title == "Grab a coffee")
+        #expect(shown?.nudge?.rerollsLeft == 2)
+    }
+
     // specs/006-nudges, "When a call fails" and "The API": each no from the server in the spec's words, and the
     // roll isn't used. Break: a reason read wrongly, or a 503 (Nudge's AI down) shown as saved or as a bare error.
     @Test(arguments: [

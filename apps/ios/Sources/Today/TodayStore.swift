@@ -86,6 +86,8 @@ import SwiftUI
     var onToday = true
     /// Pills shown so far: one that took another's place is a new one, even after it's gone.
     private(set) var pillsShown = 0
+    /// A roll whose outcome isn't known, so trying the same roll again resends it.
+    var pendingRoll: PendingRoll?
     private var saved: Set<String> = []
 
     /// - Parameters:

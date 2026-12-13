@@ -16,7 +16,10 @@ extension NudgeCalls {
     static let toldLimit = 300
 
     /// POST /bubbles/:id/reroll. `actionId` makes a resend answer the same new idea instead of rolling again.
-    static func reroll(_ api: Client, id: String, actionId: String, _ how: Reroll) async -> Saving.Answer<Saving.Saved>
+    static func reroll(_ api: Client, id: String, actionId: String, _ how: Reroll) async
+        -> Saving.Answer<
+            TodayBoard.Words
+        >
     {
         typealias Body = Operations.rerollNudge.Input.Body.jsonPayload
         var body = Body(actionId: actionId, how: .like_this)
@@ -36,7 +39,15 @@ extension NudgeCalls {
         }
         do {
             switch try await api.rerollNudge(path: .init(id: id), body: .json(body)) {
-            case .ok: return .saved(.init())
+            case .ok(let ok):
+                let rolled = try ok.body.json
+                let bubble = rolled.bubble
+                // A kind this build doesn't know reads as Meet up, as on the card (TodayBoard.Item.editableCountsAs).
+                return .saved(
+                    .init(
+                        text: bubble.text, details: bubble.details,
+                        countsAs: CountsAs(rawValue: bubble.countsAs.rawValue) ?? .meetUp, yours: false,
+                        rerollsLeft: rolled.rerollsLeft))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .serviceUnavailable(let no): return .refused((try? no.body.json.error.rawValue) ?? "nudge_unavailable")
@@ -52,9 +63,18 @@ extension TodayStore {
     /// Rolls the dice on a rhythm nudge; Today, read again, shows Nudge's new idea. Answers nil once it went through,
     /// else the words the sheet shows. A lost answer is sent again with the same action id, so it's never two rolls.
     func reroll(_ id: String, _ how: NudgeCalls.Reroll) async -> String? {
-        let actionId = UUID().uuidString
+        let roll = PendingRoll(id: id, how: how, actionId: UUID().uuidString)
+        // The same roll after one whose outcome isn't known goes with its action id: a resend, never a second roll.
+        let actionId = pendingRoll.flatMap { $0.id == id && $0.how == how ? $0.actionId : nil } ?? roll.actionId
+        pendingRoll = nil
         let answer = await Saving.send("Reroll", pause: retryPause, clock: clock) { [api] in
             await NudgeCalls.reroll(api, id: id, actionId: actionId, how)
+        }
+        switch answer {
+        case .saved(let words): show(id, words: words)
+        case .failed, .refused(Saving.unreadable):
+            pendingRoll = PendingRoll(id: id, how: how, actionId: actionId)
+        case .refused: break
         }
         // Read again either way: the rolls left and "More rerolls at 3 AM" may have changed.
         await load()
@@ -63,6 +83,13 @@ extension TodayStore {
         case .refused(let reason): return Self.rerollWhy(reason)
         case .failed: return Self.rerollWhy("failed")
         }
+    }
+
+    /// A roll sent with no answer, or none that could be read: it may have gone through.
+    struct PendingRoll: Equatable, Sendable {
+        let id: String
+        let how: NudgeCalls.Reroll
+        let actionId: String
     }
 
     /// A roll that didn't go through, in the spec's words (specs/006-nudges, "When a call fails"). The roll isn't used.
