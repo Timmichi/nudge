@@ -17,7 +17,7 @@ needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises
 4. **Change the idea:** edit the words and Save (it stays a nudge with your words), or roll the dice (3 per rhythm
    nudge): like this, from what Nudge knows, surprise me, a challenge, make it a…, tell Nudge what you want.
 5. **Any catch-up renews the rhythm:** do anything for Noah and his rhythm nudge floats off with "Rhythm with Noah
-   renewed · next due Dec 16" once the done pill's Undo is gone. A promise with him dated on or before the due day hides it, with
+   renewed · next due Dec 16" once the done pill's Undo is gone. A promise with him dated after his clock started and on or before the due day hides it, with
    a rhythm chip on that promise ("↻ Renews rhythm", F); move it past the due day and Nudge warns first, and the
    nudge comes back.
 6. **Overdue:** "RHYTHM · 9 DAYS OVERDUE", the same bubble every day until you catch up; it then closes as
@@ -134,9 +134,9 @@ Priya's birthday Sat Dec 19):
   due day; its `day` stays, so a nudge on Today stays there (2026-12-13). With none open, a change that brings the
   window to today makes its nudge the next night, like the week-before birthday nudge (5c). No limit on changes: none helps with what's due. Example, Mon Dec 14: monthly due
   Dec 24 → weekly, due Dec 21; weekly due tomorrow → monthly, still due tomorrow, monthly from the catch-up on.
-- **Covering:** an open promise with that friend dated on or before the due day, and not before their clock started
-  (one from before the last catch-up can't renew this stretch), hides the rhythm nudge and gets `renewsRhythm` for
-  them. Once overdue, an open promise with them dated today to 7 days ahead covers it (the days
+- **Covering:** an open promise with that friend dated after the day their clock started and on or before the due
+  day hides the rhythm nudge and gets `renewsRhythm` for them. One dated on or before the day the clock started (an
+  old one still open from before the last catch-up) can't move the clock when kept, so it covers nothing. Once overdue, an open promise with them dated today to 7 days ahead covers it (the days
   Promise offers then; one months away is no help, 2026-12-12): it hides the nudge and stops further overdue pips until the promise's day (`nudge-rebuild-spec.md`, Q35). It comes back the moment nothing covers it, with "Back: dinner moved to Sat" for that day.
 - **Any catch-up** (a bubble done for them, "We caught up", "I went anyway" excluded, F4) closes their open rhythm
   nudge only when it starts a new stretch whose window begins after today: `done` if it was the one done, else
