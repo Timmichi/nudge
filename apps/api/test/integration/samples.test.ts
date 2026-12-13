@@ -65,7 +65,7 @@ describe("staging samples", () => {
       "Go for a run · just you",
       "Basketball · Sam",
       "Wish a happy birthday · Priya",
-      "Ask how the week went · Sam",
+      "Ask how the week went · Priya",
       "Send that playlist · Priya",
       "Ask how the offer went · Priya",
     ]);
@@ -74,6 +74,6 @@ describe("staging samples", () => {
     expect(days[0]?.bubbles[0]?.stars).toBe(10);
     // A promise to yourself adds no one to the strip.
     expect(days[0]?.friends.map((f) => f.name)).toEqual(["Sam", "Priya"]);
-    expect(read(days[2]?.bubbles)).toEqual(["Bring some soup · Priya"]);
+    expect(read(days[2]?.bubbles)).toEqual(["Bring some soup · Sam"]);
   });
 });

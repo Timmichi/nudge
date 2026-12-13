@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { daySql } from "../../rules/day.js";
 import { bubbleState, type MemberState, type PromiseFacts } from "../../rules/promises.js";
+import type { Birthday } from "../../rules/nudges.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { BoardBubble } from "../../rules/today.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
@@ -14,6 +15,8 @@ export interface FriendOn {
   contactId: string | null;
   breakStartedOn: string | null;
   breakUntil: string | null;
+  // For a birthday nudge's words (rules/words.ts birthdayWords).
+  birthday: Birthday | null;
 }
 
 // One of your rows on a bubble: one per friend on it, or one with no friend for a promise to yourself.
@@ -36,6 +39,9 @@ export interface YourBubble extends BoardBubble {
   promisedCountsAs: CountsAs | null;
   makesUpForBubbleId: string | null;
   deletedAt: Date | null;
+  // Whose words the title is (specs/006-nudges): Nudge's until you edit it; and a rhythm nudge's rerolls left.
+  writtenBy: "nudge" | "you";
+  rerollsLeft: number | null;
   rows: YourRow[];
   // From your rows: open while anyone's is open (rules/promises.ts bubbleState), and the latest day it was done.
   state: MemberState;
@@ -54,6 +60,9 @@ type Row = Omit<YourBubble, "rows" | "state" | "doneOn"> & {
   contactId: string | null;
   breakStartedOn: string | null;
   breakUntil: string | null;
+  birthdayMonth: number | null;
+  birthdayDay: number | null;
+  birthdayYear: number | null;
 };
 
 // SQL: a promise's column, or what migration 0007's backfill puts there (a sample from the release before had none).
@@ -73,11 +82,13 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
             ${promise("b.first_day", "b.day")}::text as "firstDay",
             b.moved_at as "movedAt", ${promise("b.promised_counts_as", "b.counts_as")} as "promisedCountsAs",
             b.makes_up_for_bubble_id as "makesUpForBubbleId", b.deleted_at as "deletedAt",
+            b.written_by as "writtenBy", b.rerolls_left as "rerollsLeft",
             p.state as "rowState", p.done_on::text as "rowDoneOn",
             ${promise("p.promised_on", daySql("b.created_at", "u.time_zone"))}::text as "promisedOn",
             f.id as "friendId", f.first_name as "firstName", f.last_name as "lastName",
             ${firstNameShared("f")} as "firstNameShared", f.contact_id as "contactId",
-            f.break_started_on::text as "breakStartedOn", f.break_until::text as "breakUntil"
+            f.break_started_on::text as "breakStartedOn", f.break_until::text as "breakUntil",
+            f.birthday_month as "birthdayMonth", f.birthday_day as "birthdayDay", f.birthday_year as "birthdayYear"
      from bubble_members p
      join bubbles b on b.id = p.bubble_id
      join users u on u.id = p.user_id
@@ -92,11 +103,16 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
   const byId = new Map<string, YourBubble>();
   for (const row of result.rows) {
     const { rowState, rowDoneOn, promisedOn, friendId, firstName, lastName, firstNameShared: shared, ...rest } = row;
-    const { contactId, breakStartedOn, breakUntil, ...bubbleColumns } = rest;
+    const { contactId, breakStartedOn, breakUntil, birthdayMonth, birthdayDay, birthdayYear, ...bubbleColumns } = rest;
     const bubble = byId.get(row.id) ?? { ...bubbleColumns, rows: [], state: "open", doneOn: null };
     byId.set(row.id, bubble);
     const shortName = firstName === null ? null : shortNameOf({ firstName, lastName }, shared === true);
-    const friend = friendId === null || shortName === null ? null : { id: friendId, shortName, contactId, breakStartedOn, breakUntil };
+    const birthday =
+      birthdayMonth === null || birthdayDay === null ? null : { month: birthdayMonth, day: birthdayDay, year: birthdayYear };
+    const friend =
+      friendId === null || shortName === null
+        ? null
+        : { id: friendId, shortName, contactId, breakStartedOn, breakUntil, birthday };
     bubble.rows.push({ friend, state: rowState, doneOn: rowDoneOn, promisedOn });
   }
   return [...byId.values()].map((bubble) => {

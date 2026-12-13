@@ -4639,6 +4639,24 @@ internal enum Operations {
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
                                 internal var friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/writtenBy`.
+                                internal enum writtenByPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case nudge = "nudge"
+                                    case you = "you"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/writtenBy`.
+                                internal var writtenBy: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/rerollsLeft`.
+                                internal var rerollsLeft: Swift.Int?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/notToday`.
+                                internal enum notTodayPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case allowed = "allowed"
+                                    case locked_due_today = "locked_due_today"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/notToday`.
+                                internal var notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload?
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/birthdayToday`.
+                                internal var birthdayToday: Swift.Bool?
                                 /// Creates a new `bubblesPayloadPayload`.
                                 ///
                                 /// - Parameters:
@@ -4661,6 +4679,10 @@ internal enum Operations {
                                 ///   - makesUpForBubbleId:
                                 ///   - friends:
                                 ///   - friend:
+                                ///   - writtenBy:
+                                ///   - rerollsLeft:
+                                ///   - notToday:
+                                ///   - birthdayToday:
                                 internal init(
                                     id: Swift.String,
                                     kind: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload,
@@ -4680,7 +4702,11 @@ internal enum Operations {
                                     bonusStars: Swift.Int,
                                     makesUpForBubbleId: Swift.String? = nil,
                                     friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload,
-                                    friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil
+                                    friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil,
+                                    writtenBy: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload? = nil,
+                                    rerollsLeft: Swift.Int? = nil,
+                                    notToday: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload? = nil,
+                                    birthdayToday: Swift.Bool? = nil
                                 ) {
                                     self.id = id
                                     self.kind = kind
@@ -4701,6 +4727,10 @@ internal enum Operations {
                                     self.makesUpForBubbleId = makesUpForBubbleId
                                     self.friends = friends
                                     self.friend = friend
+                                    self.writtenBy = writtenBy
+                                    self.rerollsLeft = rerollsLeft
+                                    self.notToday = notToday
+                                    self.birthdayToday = birthdayToday
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case id
@@ -4722,6 +4752,10 @@ internal enum Operations {
                                     case makesUpForBubbleId
                                     case friends
                                     case friend
+                                    case writtenBy
+                                    case rerollsLeft
+                                    case notToday
+                                    case birthdayToday
                                 }
                                 internal init(from decoder: any Swift.Decoder) throws {
                                     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4801,6 +4835,22 @@ internal enum Operations {
                                         Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload.self,
                                         forKey: .friend
                                     )
+                                    self.writtenBy = try container.decodeIfPresent(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload.self,
+                                        forKey: .writtenBy
+                                    )
+                                    self.rerollsLeft = try container.decodeIfPresent(
+                                        Swift.Int.self,
+                                        forKey: .rerollsLeft
+                                    )
+                                    self.notToday = try container.decodeIfPresent(
+                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload.self,
+                                        forKey: .notToday
+                                    )
+                                    self.birthdayToday = try container.decodeIfPresent(
+                                        Swift.Bool.self,
+                                        forKey: .birthdayToday
+                                    )
                                     try decoder.ensureNoAdditionalProperties(knownKeys: [
                                         "id",
                                         "kind",
@@ -4820,7 +4870,11 @@ internal enum Operations {
                                         "bonusStars",
                                         "makesUpForBubbleId",
                                         "friends",
-                                        "friend"
+                                        "friend",
+                                        "writtenBy",
+                                        "rerollsLeft",
+                                        "notToday",
+                                        "birthdayToday"
                                     ])
                                 }
                             }

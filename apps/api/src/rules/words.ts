@@ -1,6 +1,7 @@
 // The words on a bubble (spec F3; F5 for the rhythm nudge's label and line; specs/004-today question D), made on the
 // server in your time zone, like the Friends list's status line. Pure: no database and no clock.
 import { isTonight } from "./day.js";
+import { nextBirthday, type Birthday } from "./nudges.js";
 import { dayNumber, type BoardBubble } from "./today.js";
 
 // Your date and hour where you are now.
@@ -64,4 +65,19 @@ export function wordsOf(bubble: BoardBubble, now: Now): Words {
   }
   // A just-in-time nudge with no day of its own is for today only (frame "NUDGE · NOAH · TODAY ONLY").
   return { label: bubble.day === null ? "Nudge · today only" : `Nudge · ${dayWord(bubble.day, now.date)}`, line: null };
+}
+
+// A birthday nudge's words (specs/006-nudges "Birthday", decided 2026-12-12; each fact said once): the label names the
+// birthday's date the week before ("Birthday · Dec 19": a weekday would read as today, being the same one), and
+// "Birthday · today" on the day, which older builds show and newer ones hide; the line is "Turns 30" with a year, else
+// none. birthdayToday marks the birthday's own nudge (the day is its birthday), drawn with the rainbow look.
+export function birthdayWords(
+  birthday: Birthday,
+  day: string,
+  today: string,
+): { label: string; line: string | null; birthdayToday: boolean } {
+  const on = nextBirthday(birthday, day);
+  const label = on === today ? "Birthday · today" : `Birthday · ${onDay(on, { month: "short", day: "numeric" })}`;
+  const line = birthday.year === null ? null : `Turns ${String(Number(on.slice(0, 4)) - birthday.year)}`;
+  return { label, line, birthdayToday: on === day };
 }

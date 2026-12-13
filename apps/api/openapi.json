@@ -2003,6 +2003,28 @@
                                     "name"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "writtenBy": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nudge",
+                                    "you"
+                                  ]
+                                },
+                                "rerollsLeft": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "notToday": {
+                                  "type": "string",
+                                  "enum": [
+                                    "allowed",
+                                    "locked_due_today"
+                                  ]
+                                },
+                                "birthdayToday": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [

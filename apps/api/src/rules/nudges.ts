@@ -49,7 +49,7 @@ export function birthdayIn(birthday: Birthday, year: number): string {
 }
 
 // The next birthday on or after `day`.
-function nextBirthday(birthday: Birthday, day: string): string {
+export function nextBirthday(birthday: Birthday, day: string): string {
   const year = Number(day.slice(0, 4));
   const thisYear = birthdayIn(birthday, year);
   return thisYear >= day ? thisYear : birthdayIn(birthday, year + 1);

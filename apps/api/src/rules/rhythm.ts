@@ -69,7 +69,7 @@ export const daysOverdue = (stretch: Stretch, today: string): number =>
 // Whether an open promise with them on promiseDay covers the rhythm: it hides the rhythm nudge and renews the rhythm
 // when kept. Before the due day, any dated on or before it; once overdue, one dated today to 7 days ahead (the days
 // Promise offers then), so a promise months away never hides an overdue friend (Tim, 2026-12-12).
-export const covers = (stretch: Stretch, promiseDay: string, today: string): boolean =>
+export const covers = (stretch: Pick<Stretch, "dueOn">, promiseDay: string, today: string): boolean =>
   today > stretch.dueOn ? promiseDay >= today && promiseDay <= addDays(today, 7) : promiseDay <= stretch.dueOn;
 
 // Not today: the rhythm nudge's new day (tomorrow), or null on its due day (its due_on), when it's locked. Overdue, it

@@ -1,8 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { covers, notToday } from "../../rules/rhythm.js";
 import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
-import type { Now } from "../../rules/words.js";
+import { birthdayWords, type Now } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { onBreakOn } from "../friends/friends.js";
 import { todayFor } from "../../rules/day.js";
@@ -23,7 +24,17 @@ const Face = Person.extend({ count: z.int() });
 
 // The shared bubble (src/modules/promises/shape.ts), plus F3's single friend: the first still on it, or null for a
 // promise to yourself. Kept so the app builds unchanged until it reads `friends` (specs/005-promises/plan.md, step 8).
-const TodayBubble = BubbleShape.extend({ friend: Person.nullable() });
+// F5 adds (specs/006-nudges "A bubble reads"): whose words the title is, a rhythm nudge's rerolls left, and whether
+// Not today is on offer (locked on its due day). Left out where they don't apply. writtenBy is always sent, but
+// optional here so the app's existing Today fixtures and readers keep working until it reads it (iOS task 12).
+const TodayBubble = BubbleShape.extend({
+  friend: Person.nullable(),
+  writtenBy: z.enum(["nudge", "you"]).optional(),
+  rerollsLeft: z.int().optional(),
+  notToday: z.enum(["allowed", "locked_due_today"]).optional(),
+  // True on a birthday's own nudge: the rainbow look, and no label (the server still sends "Birthday · today").
+  birthdayToday: z.boolean().optional(),
+});
 const Day = z.object({
   date: z.string(),
   // "Wed": the same three letters everywhere (spec F7 words).
@@ -59,7 +70,34 @@ const onBreak = (friend: FriendOn | null, today: string): boolean => friend !== 
 
 function presentToday(bubble: YourBubble, now: Now): z.infer<typeof TodayBubble> {
   const friend = firstFriend(bubble);
-  return { ...present(bubble, now), friend: friend === null ? null : personOf(friend) };
+  const rhythm = bubble.kind === "nudge" && bubble.nudgeType === "rhythm" && bubble.state === "open" && bubble.dueOn != null;
+  const birthday = bubble.nudgeType === "birthday" && bubble.day !== null ? (friend?.birthday ?? null) : null;
+  return {
+    ...present(bubble, now),
+    ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
+    friend: friend === null ? null : personOf(friend),
+    writtenBy: bubble.writtenBy,
+    ...(bubble.rerollsLeft === null ? {} : { rerollsLeft: bubble.rerollsLeft }),
+    ...(rhythm && bubble.dueOn != null
+      ? { notToday: notToday(bubble.dueOn, now.date) === null ? ("locked_due_today" as const) : ("allowed" as const) }
+      : {}),
+  };
+}
+
+// The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated on or before the
+// due day hides it; once overdue, one dated today to 7 days ahead. Hidden, it stays open and needs no answer, so it
+// never stops a day clearing; it comes back the moment nothing covers it.
+function covered(mine: YourBubble[], today: string): Set<string> {
+  const promises = mine.filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null && b.day >= today);
+  const hidden = new Set<string>();
+  for (const nudge of mine) {
+    const friend = firstFriend(nudge);
+    const dueOn = nudge.dueOn;
+    if (nudge.nudgeType !== "rhythm" || nudge.kind !== "nudge" || nudge.state !== "open" || friend === null || dueOn == null) continue;
+    const withThem = (p: YourBubble) => p.rows.some((r) => r.state === "open" && r.friend?.id === friend.id);
+    if (promises.some((p) => p.day !== null && withThem(p) && covers({ dueOn }, p.day, today))) hidden.add(nudge.id);
+  }
+  return hidden;
 }
 
 // contactId only when they have one: the answer leaves it out rather than sending null.
@@ -101,7 +139,8 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
-        const last = addDays(now.date, DAYS - 1);
+        // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
+        const last = addDays(now.date, DAYS);
         const [mine, hasFriends, rerollsPaused] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
           bubbles.hasFriends(request.userId),
@@ -113,10 +152,13 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           mine.filter((b) => b.state !== "open" && b.doneOn === now.date),
           now.date,
         );
+        const hidden = covered(mine, now.date);
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(
-            mine.filter((b) => b.state === "open" && isOnBoard(b, date, now.date, onBreak(firstFriend(b), date))),
+            mine.filter(
+              (b) => b.state === "open" && !hidden.has(b.id) && isOnBoard(b, date, now.date, onBreak(firstFriend(b), date)),
+            ),
             date,
           );
           const done = i === 0 ? doneToday : [];

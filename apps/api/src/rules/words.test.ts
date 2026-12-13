@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoardBubble } from "./today.js";
-import { clockWord, dayWord, wordsOf } from "./words.js";
+import { birthdayWords, clockWord, dayWord, wordsOf } from "./words.js";
 
 // The words on a bubble (spec F5's rhythm words; specs/004-today, question D). Break: a wrong day word, a time written
 // wrong, or a label for the wrong kind.
@@ -67,5 +67,33 @@ describe("the words on a bubble", () => {
   it("writes midnight and noon as 12", () => {
     expect(clockWord("00:00")).toBe("12 AM");
     expect(clockWord("12:05")).toBe("12:05 PM");
+  });
+});
+
+// specs/006-nudges "Birthday" (decided 2026-12-12): "BIRTHDAY · DEC 19" the week before, "Birthday · today" on the day
+// (the app hides it when birthdayToday is true), "Turns 30" with a year, else no line. Break: a weekday in the label,
+// the age off by one, birthdayToday on the week-before nudge, or Feb 29 not falling on Feb 28.
+describe("a birthday nudge's words", () => {
+  const leo = { month: 12, day: 19, year: 1996 };
+  it("names the date the week before, with the age it turns", () => {
+    expect(birthdayWords(leo, "2026-12-12", "2026-12-12")).toEqual({
+      label: "Birthday · Dec 19",
+      line: "Turns 30",
+      birthdayToday: false,
+    });
+  });
+  it("says today on the day, and marks the birthday's own nudge", () => {
+    expect(birthdayWords(leo, "2026-12-19", "2026-12-19")).toEqual({
+      label: "Birthday · today",
+      line: "Turns 30",
+      birthdayToday: true,
+    });
+  });
+  it("has no line without a year, and Feb 29 falls on Feb 28", () => {
+    expect(birthdayWords({ month: 2, day: 29, year: null }, "2027-02-21", "2027-02-21")).toEqual({
+      label: "Birthday · Feb 28",
+      line: null,
+      birthdayToday: false,
+    });
   });
 });

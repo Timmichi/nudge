@@ -339,8 +339,9 @@ describe("GET /v1/today", () => {
     await pool.query("update bubble_members set promised_on = null where bubble_id = $1", [old]);
     const sample = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Old sample");
     expect(sample).toMatchObject({ firstDay: "2026-12-08", keptYourWord: true, bonusStars: 20 });
-    // A nudge never earns the bonus. Break: a bonus shown on a nudge.
-    await bubble(a.id, sam, { kind: "nudge", nudgeType: "rhythm", text: "Ask how it went", countsAs: "meet_up", day: "2026-12-08" });
+    // A nudge never earns the bonus. Break: a bonus shown on a nudge. (Just-in-time: a rhythm nudge for Sam would be
+    // hidden behind today's promises with him, specs/006-nudges "Covering".)
+    await bubble(a.id, sam, { kind: "nudge", nudgeType: "just_in_time", text: "Ask how it went", countsAs: "meet_up", day: "2026-12-08" });
     const nudge = (await today(a.authorization)).days[0]?.bubbles.find((b) => b.text === "Ask how it went");
     expect([nudge?.keptYourWord, nudge?.bonusStars]).toEqual([false, 0]);
   });

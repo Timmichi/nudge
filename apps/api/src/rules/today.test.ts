@@ -11,7 +11,7 @@ const today = "2026-12-08"; // a Tuesday
 
 type Spec =
   | { promise: string; day?: string; time?: string; at?: number; nudgeType?: NudgeType }
-  | { nudge: string; type: NudgeType; day?: string; time?: string; at?: number };
+  | { nudge: string; type: NudgeType; day?: string; dueOn?: string; time?: string; at?: number };
 
 // `at` is minutes after a fixed moment: when the bubble arrived.
 function bubble(spec: Spec): BoardBubble {
@@ -26,7 +26,8 @@ function bubble(spec: Spec): BoardBubble {
       createdAt,
     };
   }
-  return { id: spec.nudge, kind: "nudge", nudgeType: spec.type, day: spec.day ?? null, time: spec.time ?? null, createdAt };
+  const { nudge: id, type: nudgeType, day = null, dueOn = null, time = null } = spec;
+  return { id, kind: "nudge", nudgeType, day, ...(dueOn === null ? {} : { dueOn }), time, createdAt };
 }
 
 const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] }[] = [
@@ -92,7 +93,7 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
   {
     name: "a rhythm nudge not yet due is one of Nudge's other nudges",
     bubbles: [
-      { nudge: "due-fri", type: "rhythm", day: "2026-12-11", at: 2 },
+      { nudge: "due-fri", type: "rhythm", day: today, dueOn: "2026-12-11", at: 2 },
       { nudge: "offer", type: "just_in_time", at: 1 },
     ],
     order: ["offer", "due-fri"],
@@ -128,7 +129,7 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
       { promise: "thu", day: "2026-12-10" },
       { promise: "tue", day: today },
       { nudge: "offer", type: "just_in_time" },
-      { nudge: "leo", type: "rhythm", day: "2026-12-10" },
+      { nudge: "leo", type: "rhythm", day: today, dueOn: "2026-12-10" },
     ],
     order: ["thu"],
   },
@@ -143,9 +144,13 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
     order: ["morning", "evening", "untimed"],
   },
   {
-    name: "a nudge about a later day already floats on Today",
-    bubbles: [{ nudge: "offer-thu", type: "just_in_time", day: "2026-12-10" }],
-    order: ["offer-thu"],
+    name: "a nudge from Nudge shows only from its day (specs/006-nudges)",
+    bubbles: [
+      { nudge: "offer-thu", type: "just_in_time", day: "2026-12-10" },
+      { nudge: "leo-from-thu", type: "rhythm", day: "2026-12-10", dueOn: "2026-12-12" },
+      { nudge: "offer-tue", type: "just_in_time", day: today },
+    ],
+    order: ["offer-tue"],
   },
   {
     name: "a nudge answered with Promise ranks as a promise",
@@ -167,7 +172,7 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
     name: "a birthday later this week still ranks as a birthday",
     bubbles: [
       { nudge: "offer", type: "just_in_time", at: 1 },
-      { nudge: "sue-sat", type: "birthday", day: "2026-12-12", at: 2 },
+      { nudge: "sue-sat", type: "birthday", day: today, at: 2 },
     ],
     order: ["sue-sat", "offer"],
   },
@@ -185,11 +190,11 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
     bubbles: [
       { nudge: "j2", type: "just_in_time", at: 10 },
       { promise: "p-none", at: 1 },
-      { nudge: "r-overdue", type: "rhythm", day: "2026-12-01", at: 4 },
+      { nudge: "r-overdue", type: "rhythm", day: "2026-11-29", dueOn: "2026-12-01", at: 4 },
       { nudge: "b1", type: "birthday", day: today, at: 6 },
       { promise: "p-1800", time: "18:00", at: 2 },
       { nudge: "j1", type: "just_in_time", at: 3 },
-      { nudge: "r-later", type: "rhythm", day: "2026-12-14", at: 2 },
+      { nudge: "r-later", type: "rhythm", day: "2026-12-07", dueOn: "2026-12-14", at: 2 },
       { promise: "p-0700", time: "07:00", at: 9 },
       { nudge: "r-today", type: "rhythm", day: today, at: 5 },
       { promise: "p-other-day", day: "2026-12-09" },

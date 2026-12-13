@@ -87,10 +87,11 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
         ["promise", null, "Go for a run", "play", today, "07:00", null],
         ["promise", null, "Basketball", "meet_up", today, "18:00", a],
         ["nudge", "birthday", "Wish a happy birthday", "text", today, null, c],
-        ["nudge", "rhythm", "Ask how the week went", "call", today, null, a],
+        // The rhythm nudges are for friends with no promise by their due day, which would hide them (specs/006-nudges).
+        ["nudge", "rhythm", "Ask how the week went", "call", today, null, c],
         ["nudge", "rhythm", "Send that playlist", "text", today, null, b, addDays(today, 3)],
         ["nudge", "just_in_time", "Ask how the offer went", "text", null, null, c],
-        ["promise", null, "Bring some soup", "give", addDays(today, 2), null, b],
+        ["promise", null, "Bring some soup", "give", addDays(today, 2), null, a],
       ];
       const client = await pool.connect();
       try {
