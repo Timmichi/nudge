@@ -175,7 +175,7 @@ Priya's birthday Sat Dec 19):
   never sit on the last hour of the day before. If that run is missed (a deploy), the next hour's makes them, just
   after 3 AM: the one exception. Saving a birthday that falls today, or on a coming day already prepared, makes that
   day's "Text happy birthday" at once (no AI needed), so one added on the day or at 2:30 AM isn't skipped (switching
-  birthday nudges on does the same, 2026-12-13); the
+  birthday nudges on, or a break ending, does the same, 2026-12-13); the
   week-before nudge keeps the next-night rule (5c), and a birthday already past this year waits for next year.
 - **One set of rules however a nudge is made** (the night run, a late catch-up run, a saved birthday): none during a
   break or with birthday nudges off; nudges a day applies (a birthday's own-day nudge is dated today, so it wins);
