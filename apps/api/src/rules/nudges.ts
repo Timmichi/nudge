@@ -82,6 +82,15 @@ function rhythmNudge(friend: NightFriend, day: string, rhythmOpen: boolean): Wan
   return [{ nudgeType: "rhythm", key: `rhythm:${friend.id}`, day, dueOn: stretch.dueOn }];
 }
 
+// Whether a friend's nudge of this type is off every board on `day`: a break hides all their nudges (specs/003-friends),
+// and birthday nudges switched off hide their birthday nudges (specs/006-nudges 5e). Hidden, it stays open and needs no
+// answer, so it never stops a day clearing; it's back when the break ends or the switch is on again.
+export const nudgeHidden = (
+  friend: { breakStartedOn: string | null; breakUntil: string | null; birthdayNudges: boolean },
+  nudgeType: NudgeType | null,
+  day: string,
+): boolean => onBreakOn(friend, day) || (nudgeType === "birthday" && !friend.birthdayNudges);
+
 const isDue = (dueOn: string | null, day: string): boolean => dueOn !== null && dueOn <= day;
 
 // The order when there are more than the setting allows: the one dated today (a birthday's own nudge), then the

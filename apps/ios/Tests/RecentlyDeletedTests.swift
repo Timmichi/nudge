@@ -21,7 +21,7 @@ import Testing
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}],"#
         + #""friends":[{"id":"f1","firstName":"Sam","middleName":null,"lastName":"Lee","shortName":"Sam","#
         + #""contactId":null,"rhythmDays":14,"birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"#
-        + #""status":"Rhythm due Dec 20","deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
+        + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true,"deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
 
     // Break: a list that hides who a deleted promise was with, or the day it goes for good.
     @Test func listsFriendsAndPromisesWithTheirWipeDay() async {

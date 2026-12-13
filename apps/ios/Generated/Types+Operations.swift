@@ -2650,9 +2650,9 @@ internal enum Operations {
             }
         }
     }
-    /// Change a friend's name, contact, rhythm or birthday
+    /// Change a friend's name, contact, rhythm, birthday or nudges
     ///
-    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. 404 for an id that isn't one of your friends.
+    /// Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday passed while off. 404 for an id that isn't one of your friends.
     ///
     /// - Remark: HTTP `PATCH /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/patch(changeFriend)`.
@@ -2756,6 +2756,10 @@ internal enum Operations {
                     internal typealias removePayload = [Operations.changeFriend.Input.Body.jsonPayload.removePayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/remove`.
                     internal var remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/nudgesADay`.
+                    internal var nudgesADay: Swift.Int?
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/json/birthdayNudges`.
+                    internal var birthdayNudges: Swift.Bool?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -2767,6 +2771,8 @@ internal enum Operations {
                     ///   - birthday:
                     ///   - removeBirthday:
                     ///   - remove:
+                    ///   - nudgesADay:
+                    ///   - birthdayNudges:
                     internal init(
                         firstName: Swift.String? = nil,
                         middleName: Swift.String? = nil,
@@ -2775,7 +2781,9 @@ internal enum Operations {
                         rhythm: Operations.changeFriend.Input.Body.jsonPayload.rhythmPayload? = nil,
                         birthday: Operations.changeFriend.Input.Body.jsonPayload.birthdayPayload? = nil,
                         removeBirthday: Swift.Bool? = nil,
-                        remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload? = nil
+                        remove: Operations.changeFriend.Input.Body.jsonPayload.removePayload? = nil,
+                        nudgesADay: Swift.Int? = nil,
+                        birthdayNudges: Swift.Bool? = nil
                     ) {
                         self.firstName = firstName
                         self.middleName = middleName
@@ -2785,6 +2793,8 @@ internal enum Operations {
                         self.birthday = birthday
                         self.removeBirthday = removeBirthday
                         self.remove = remove
+                        self.nudgesADay = nudgesADay
+                        self.birthdayNudges = birthdayNudges
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case firstName
@@ -2795,6 +2805,8 @@ internal enum Operations {
                         case birthday
                         case removeBirthday
                         case remove
+                        case nudgesADay
+                        case birthdayNudges
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/requestBody/content/application\/json`.
@@ -13544,6 +13556,10 @@ internal enum Operations {
                             internal var onBreak: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/status`.
                             internal var status: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/nudgesADay`.
+                            internal var nudgesADay: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthdayNudges`.
+                            internal var birthdayNudges: Swift.Bool
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/wipedOn`.
@@ -13563,6 +13579,8 @@ internal enum Operations {
                             ///   - lastCaughtUpOn:
                             ///   - onBreak:
                             ///   - status:
+                            ///   - nudgesADay:
+                            ///   - birthdayNudges:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -13578,6 +13596,8 @@ internal enum Operations {
                                 lastCaughtUpOn: Swift.String? = nil,
                                 onBreak: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload? = nil,
                                 status: Swift.String,
+                                nudgesADay: Swift.Int,
+                                birthdayNudges: Swift.Bool,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -13593,6 +13613,8 @@ internal enum Operations {
                                 self.lastCaughtUpOn = lastCaughtUpOn
                                 self.onBreak = onBreak
                                 self.status = status
+                                self.nudgesADay = nudgesADay
+                                self.birthdayNudges = birthdayNudges
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -13609,6 +13631,8 @@ internal enum Operations {
                                 case lastCaughtUpOn
                                 case onBreak
                                 case status
+                                case nudgesADay
+                                case birthdayNudges
                                 case deletedAt
                                 case wipedOn
                             }
@@ -13662,6 +13686,14 @@ internal enum Operations {
                                     Swift.String.self,
                                     forKey: .status
                                 )
+                                self.nudgesADay = try container.decode(
+                                    Swift.Int.self,
+                                    forKey: .nudgesADay
+                                )
+                                self.birthdayNudges = try container.decode(
+                                    Swift.Bool.self,
+                                    forKey: .birthdayNudges
+                                )
                                 self.deletedAt = try container.decode(
                                     Foundation.Date.self,
                                     forKey: .deletedAt
@@ -13683,6 +13715,8 @@ internal enum Operations {
                                     "lastCaughtUpOn",
                                     "onBreak",
                                     "status",
+                                    "nudgesADay",
+                                    "birthdayNudges",
                                     "deletedAt",
                                     "wipedOn"
                                 ])

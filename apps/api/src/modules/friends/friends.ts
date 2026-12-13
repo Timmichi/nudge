@@ -3,6 +3,7 @@ import { inTransaction } from "../../db.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { dayAt, daySql } from "../../rules/day.js";
 import { onBreakOn } from "../../rules/rhythm.js";
+import { endPassedBirthdayNudges } from "../nudges/birthday-nudges.js";
 
 export interface Birthday {
   month: number;
@@ -30,6 +31,9 @@ export interface Friend extends Names {
   pips: number;
   // Your local date (YYYY-MM-DD), or null before the first catch-up (F4).
   lastCaughtUpOn: string | null;
+  // "Nudges about Noah a day" (1, 2 or 3) and whether Nudge makes birthday nudges for them (specs/006-nudges, 7).
+  nudgesADay: number;
+  birthdayNudges: boolean;
 }
 
 // A friend as stored, with the local date you added them (in your time zone now), which a rhythm counts from until
@@ -58,7 +62,11 @@ export interface DeletedFriend {
 // A change to a friend: only the fields given change. middleName, lastName, contactId or birthday null removes it;
 // rhythmDays null is rhythm None.
 // onBreak starts a break until that day (null: until you're ready), or ends one today when null.
-export type FriendChanges = Partial<NewFriend> & { onBreak?: { until: string | null } | null };
+export type FriendChanges = Partial<NewFriend> & {
+  onBreak?: { until: string | null } | null;
+  nudgesADay?: number;
+  birthdayNudges?: boolean;
+};
 
 // On a break today: the rule lives with the rest of the rhythm (rules/rhythm.ts).
 export { onBreakOn };
@@ -103,6 +111,8 @@ interface Row {
   birthday_month: number | null;
   birthday_day: number | null;
   birthday_year: number | null;
+  birthday_nudges: boolean;
+  nudges_a_day: number;
   pips: number;
   last_caught_up_on: string | null;
   added_on: string;
@@ -114,7 +124,7 @@ interface Row {
 // your time zone. Read from a friends row named f. Every read of your friends adds `f.deleted_at is null`: one in
 // Recently deleted is hidden everywhere.
 const columns = `id, deleted_at, first_name, middle_name, last_name, contact_id, ${firstNameShared("f")} as first_name_shared,
-  rhythm_days, birthday_month, birthday_day, birthday_year, pips,
+  rhythm_days, birthday_month, birthday_day, birthday_year, birthday_nudges, nudges_a_day, pips,
   last_caught_up_on::text as last_caught_up_on, ${daySql("created_at", "$2")}::text as added_on,
   break_started_on::text as break_started_on, break_until::text as break_until`;
 
@@ -161,6 +171,8 @@ export function friendFrom(row: Row): StoredFriend {
         : { month: row.birthday_month, day: row.birthday_day, year: row.birthday_year },
     pips: row.pips,
     lastCaughtUpOn: row.last_caught_up_on,
+    nudgesADay: row.nudges_a_day,
+    birthdayNudges: row.birthday_nudges,
     addedOn: row.added_on,
     breakStartedOn: row.break_started_on,
     breakUntil: row.break_until,
@@ -254,6 +266,11 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       const client = await pool.connect();
       try {
         await client.query("begin");
+        // A change that touches birthday nudges takes your one-answer-at-a-time lock first, as answering and the
+        // nightly job do, so neither crosses it halfway.
+        if (changes.birthdayNudges !== undefined || changes.birthday !== undefined) {
+          await client.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        }
         // Locked, so two changes at once each log the rhythm it really changed from.
         const before = await client.query<{
           first_name: string;
@@ -262,8 +279,9 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           rhythm_days: number | null;
           break_started_on: string | null;
           break_until: string | null;
+          birthday_nudges: boolean;
         }>(
-          `select first_name, middle_name, last_name, rhythm_days,
+          `select first_name, middle_name, last_name, rhythm_days, birthday_nudges,
                   break_started_on::text as break_started_on, break_until::text as break_until
            from friends where user_id = $1 and id = $2 and deleted_at is null for update`,
           [userId, id],
@@ -295,6 +313,8 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         }
         if (changes.contactId !== undefined) set("contact_id", changes.contactId);
         if (changes.rhythmDays !== undefined) set("rhythm_days", changes.rhythmDays);
+        if (changes.nudgesADay !== undefined) set("nudges_a_day", changes.nudgesADay);
+        if (changes.birthdayNudges !== undefined) set("birthday_nudges", changes.birthdayNudges);
         if (changes.birthday !== undefined) {
           set("birthday_month", changes.birthday?.month ?? null);
           set("birthday_day", changes.birthday?.day ?? null);
@@ -343,6 +363,10 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           timeZone,
           id,
         ]);
+        const changed = after.rows[0];
+        if (changed !== undefined && changes.birthdayNudges === true && !old.birthday_nudges) {
+          await endPassedBirthdayNudges(client, userId, friendFrom(changed), today);
+        }
         await client.query("commit");
         const row = after.rows[0];
         return row === undefined ? null : friendFrom(row);

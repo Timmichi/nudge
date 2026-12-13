@@ -1,0 +1,33 @@
+// What a change to a friend's birthday nudges does to the ones already made (specs/006-nudges "Birthday"). Each runs
+// inside the friend change's transaction, after your 'keep:' lock.
+import type { Db } from "../promises/read.js";
+import { birthdayIn, type Birthday } from "../../rules/nudges.js";
+
+// Your open birthday nudges about this friend, with the year and part their key names (birthday:<friend>:<year>:<part>).
+async function openBirthdayNudges(db: Db, userId: string, friendId: string): Promise<{ id: string; year: number }[]> {
+  const result = await db.query<{ id: string; key: string }>(
+    `select p.id, p.nudge_key as key from bubble_members p join bubbles b on b.id = p.bubble_id
+     where p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'nudge' and b.nudge_type = 'birthday'
+       and p.nudge_key like 'birthday:%'`,
+    [userId, friendId],
+  );
+  return result.rows.map((r) => ({ id: r.id, year: Number(r.key.split(":")[2]) }));
+}
+
+// Switched on again (5e): a birthday nudge whose birthday passed while it was off ends `not_needed`, so it never comes
+// back late; the rest are back on Today as they were.
+export async function endPassedBirthdayNudges(
+  db: Db,
+  userId: string,
+  friend: { id: string; birthday: Birthday | null },
+  today: string,
+): Promise<void> {
+  const { birthday } = friend;
+  if (birthday === null) return;
+  const passed = (await openBirthdayNudges(db, userId, friend.id)).filter((n) => birthdayIn(birthday, n.year) < today);
+  if (passed.length === 0) return;
+  await db.query("update bubble_members set state = 'not_needed' where user_id = $1 and id = any($2::uuid[])", [
+    userId,
+    passed.map((n) => n.id),
+  ]);
+}

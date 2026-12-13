@@ -5,7 +5,7 @@ import { covers, notToday, promiseDays, renewsRhythm, stretchOf, type RhythmFrie
 import { addDays, boardOrder, isOnBoard } from "../../rules/today.js";
 import { backLine, birthdayWords, type Now, type PromiseChange } from "../../rules/words.js";
 import { Unauthorized } from "../auth/plugin.js";
-import { onBreakOn } from "../friends/friends.js";
+import { nudgeHidden } from "../../rules/nudges.js";
 import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
@@ -75,7 +75,10 @@ const dayName = (date: string): string =>
 const friendsOn = (b: YourBubble): FriendOn[] =>
   b.rows.flatMap((r) => ((b.state === "open" ? r.state === "open" : r.doneOn !== null) && r.friend !== null ? [r.friend] : []));
 const firstFriend = (bubble: YourBubble): FriendOn | null => friendsOn(bubble)[0] ?? null;
-const onBreak = (friend: FriendOn | null, today: string): boolean => friend !== null && onBreakOn(friend, today);
+const hiddenOn = (bubble: YourBubble, date: string): boolean => {
+  const friend = firstFriend(bubble);
+  return friend !== null && nudgeHidden(friend, bubble.nudgeType, date);
+};
 
 function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: Changes): z.infer<typeof TodayBubble> {
   const friend = firstFriend(bubble);
@@ -198,7 +201,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           const date = addDays(now.date, i);
           const open = boardOrder(
             mine.filter(
-              (b) => b.state === "open" && !hidden.has(b.id) && isOnBoard(b, date, now.date, onBreak(firstFriend(b), date)),
+              (b) => b.state === "open" && !hidden.has(b.id) && isOnBoard(b, date, now.date, hiddenOn(b, date)),
             ),
             date,
           );
