@@ -148,7 +148,7 @@ struct NudgeDetailsSheet: View {
     /// What can be changed on a nudge, as the promise card's fields, so a save sends only what changed.
     private static func fields(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> PromiseCalls.Fields {
         PromiseCalls.Fields(
-            text: item.title, details: nudge.details, countsAs: item.countsAs ?? .text, day: nudge.day ?? today,
+            text: item.title, details: nudge.details, countsAs: item.editableCountsAs, day: nudge.day ?? today,
             time: nil, place: "", friendIds: item.friends.map(\.id))
     }
 
