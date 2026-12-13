@@ -86,6 +86,10 @@ extension Components {
             internal var nudgesADay: Swift.Int
             /// - Remark: Generated from `#/components/schemas/FriendInput/birthdayNudges`.
             internal var birthdayNudges: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/FriendInput/rhythmDueOn`.
+            internal var rhythmDueOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FriendInput/nextRhythm`.
+            internal var nextRhythm: Swift.Int?
             /// Creates a new `FriendInput`.
             ///
             /// - Parameters:
@@ -103,6 +107,8 @@ extension Components {
             ///   - status:
             ///   - nudgesADay:
             ///   - birthdayNudges:
+            ///   - rhythmDueOn:
+            ///   - nextRhythm:
             internal init(
                 id: Swift.String,
                 firstName: Swift.String,
@@ -117,7 +123,9 @@ extension Components {
                 onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
                 status: Swift.String,
                 nudgesADay: Swift.Int,
-                birthdayNudges: Swift.Bool
+                birthdayNudges: Swift.Bool,
+                rhythmDueOn: Swift.String? = nil,
+                nextRhythm: Swift.Int? = nil
             ) {
                 self.id = id
                 self.firstName = firstName
@@ -133,6 +141,8 @@ extension Components {
                 self.status = status
                 self.nudgesADay = nudgesADay
                 self.birthdayNudges = birthdayNudges
+                self.rhythmDueOn = rhythmDueOn
+                self.nextRhythm = nextRhythm
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -149,6 +159,8 @@ extension Components {
                 case status
                 case nudgesADay
                 case birthdayNudges
+                case rhythmDueOn
+                case nextRhythm
             }
         }
         /// - Remark: Generated from `#/components/schemas/BubbleInput`.
@@ -472,6 +484,10 @@ extension Components {
             internal var nudgesADay: Swift.Int
             /// - Remark: Generated from `#/components/schemas/Friend/birthdayNudges`.
             internal var birthdayNudges: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/Friend/rhythmDueOn`.
+            internal var rhythmDueOn: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Friend/nextRhythm`.
+            internal var nextRhythm: Swift.Int?
             /// Creates a new `Friend`.
             ///
             /// - Parameters:
@@ -489,6 +505,8 @@ extension Components {
             ///   - status:
             ///   - nudgesADay:
             ///   - birthdayNudges:
+            ///   - rhythmDueOn:
+            ///   - nextRhythm:
             internal init(
                 id: Swift.String,
                 firstName: Swift.String,
@@ -503,7 +521,9 @@ extension Components {
                 onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
                 status: Swift.String,
                 nudgesADay: Swift.Int,
-                birthdayNudges: Swift.Bool
+                birthdayNudges: Swift.Bool,
+                rhythmDueOn: Swift.String? = nil,
+                nextRhythm: Swift.Int? = nil
             ) {
                 self.id = id
                 self.firstName = firstName
@@ -519,6 +539,8 @@ extension Components {
                 self.status = status
                 self.nudgesADay = nudgesADay
                 self.birthdayNudges = birthdayNudges
+                self.rhythmDueOn = rhythmDueOn
+                self.nextRhythm = nextRhythm
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -535,6 +557,8 @@ extension Components {
                 case status
                 case nudgesADay
                 case birthdayNudges
+                case rhythmDueOn
+                case nextRhythm
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -594,6 +618,14 @@ extension Components {
                     Swift.Bool.self,
                     forKey: .birthdayNudges
                 )
+                self.rhythmDueOn = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .rhythmDueOn
+                )
+                self.nextRhythm = try container.decodeIfPresent(
+                    Swift.Int.self,
+                    forKey: .nextRhythm
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "id",
                     "firstName",
@@ -608,7 +640,9 @@ extension Components {
                     "onBreak",
                     "status",
                     "nudgesADay",
-                    "birthdayNudges"
+                    "birthdayNudges",
+                    "rhythmDueOn",
+                    "nextRhythm"
                 ])
             }
         }

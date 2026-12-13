@@ -12,6 +12,7 @@ import {
   type StoredFriend,
 } from "./friends.js";
 import { todayFor, type Today } from "../../rules/day.js";
+import { changeRhythm, stretchOf } from "../../rules/rhythm.js";
 import { groups, standingOf } from "./standing.js";
 
 const BirthdayShape = z.object({
@@ -40,7 +41,16 @@ export const FriendShape = z.object({
   // "Nudges about Noah a day" and the birthday nudges switch (specs/006-nudges, 7).
   nudgesADay: z.int().min(1).max(3),
   birthdayNudges: z.boolean(),
+  // The due day of the rhythm running today; null with no rhythm or on a break (specs/006-nudges, 5a).
+  rhythmDueOn: z.string().nullable(),
+  // A "less often" rhythm waiting for the next catch-up ("Weekly · monthly after your next catch-up"), or null.
+  nextRhythm: z.int().nullable(),
 }).meta({ id: "Friend" });
+// What Save on the rhythm sheet would do for each choice, worked out here so the app never computes a due day (7c):
+// every rhythm from 1 to 365 days, then null for No rhythm.
+const RhythmChoices = z.object({
+  choices: z.array(z.object({ rhythm: z.int().nullable(), dueOn: z.string().nullable(), waitsForCatchUp: z.boolean() })),
+});
 const FriendList = z.object({
   // Always the three groups, in this order, each in its own order (nudge-rebuild-spec F2 "Who needs you").
   groups: z.array(z.object({ group: z.enum(groups), friends: z.array(FriendShape) })),
@@ -117,6 +127,16 @@ const sameName = (deleted: StoredFriend, added: NewFriend): boolean =>
 const byName = (a: StoredFriend, b: StoredFriend): number =>
   a.firstName.localeCompare(b.firstName) || (a.lastName ?? "").localeCompare(b.lastName ?? "");
 
+// What Save on the rhythm sheet would do with each choice (5a): the due day after it, and whether it waits for the
+// next catch-up.
+function rhythmChoices(friend: StoredFriend, today: string): z.infer<typeof RhythmChoices>["choices"] {
+  return [...Array.from({ length: 365 }, (_, i) => i + 1), null].map((rhythm) => {
+    const setting = changeRhythm(friend, today, rhythm);
+    const dueOn = stretchOf({ ...friend, ...setting }, today)?.dueOn ?? null;
+    return { rhythm, dueOn, waitsForCatchUp: setting.nextRhythmDays !== null };
+  });
+}
+
 // What the app sees of a friend: everything but the date added, plus the status line for today.
 export function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
   const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pips } = friend;
@@ -127,6 +147,8 @@ export function present(friend: StoredFriend, today: Today): z.infer<typeof Frie
   return {
     id, firstName, middleName, lastName, shortName, contactId,
     rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status, nudgesADay, birthdayNudges,
+    rhythmDueOn: stretchOf(friend, today.date)?.dueOn ?? null,
+    nextRhythm: friend.nextRhythmDays,
   };
 }
 
@@ -229,6 +251,30 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const friend = await friends.find(request.userId, account.timeZone, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return present(friend, todayFor(account, now()));
+      },
+    );
+
+    routes.get(
+      "/v1/friends/:id/rhythm-choices",
+      {
+        schema: {
+          operationId: "getRhythmChoices",
+          summary: "What each rhythm choice would do",
+          description:
+            "For the rhythm sheet's line above Save (specs/006-nudges 5a): for each rhythm from 1 to 365 days and " +
+            "None, the due day after Save and whether it waits for the next catch-up. 404 for an id that isn't one " +
+            "of your friends.",
+          security: [{ bearerAuth: [] }],
+          params: FriendId,
+          response: { 200: RhythmChoices, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const friend = await friends.find(request.userId, account.timeZone, request.params.id);
+        if (friend === null) return reply.code(404).send({ error: "not_found" });
+        return { choices: rhythmChoices(friend, todayFor(account, now()).date) };
       },
     );
 

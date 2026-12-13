@@ -67,6 +67,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/friends/{id}`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/delete(deleteFriend)`.
     func deleteFriend(_ input: Operations.deleteFriend.Input) async throws -> Operations.deleteFriend.Output
+    /// What each rhythm choice would do
+    ///
+    /// For the rhythm sheet's line above Save (specs/006-nudges 5a): for each rhythm from 1 to 365 days and None, the due day after Save and whether it waits for the next catch-up. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/rhythm-choices`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/rhythm-choices/get(getRhythmChoices)`.
+    func getRhythmChoices(_ input: Operations.getRhythmChoices.Input) async throws -> Operations.getRhythmChoices.Output
     /// Take a break from a friend
     ///
     /// No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for "Until I'm ready". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.
@@ -371,6 +378,21 @@ extension APIProtocol {
         headers: Operations.deleteFriend.Input.Headers = .init()
     ) async throws -> Operations.deleteFriend.Output {
         try await deleteFriend(Operations.deleteFriend.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// What each rhythm choice would do
+    ///
+    /// For the rhythm sheet's line above Save (specs/006-nudges 5a): for each rhythm from 1 to 365 days and None, the due day after Save and whether it waits for the next catch-up. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/rhythm-choices`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/rhythm-choices/get(getRhythmChoices)`.
+    internal func getRhythmChoices(
+        path: Operations.getRhythmChoices.Input.Path,
+        headers: Operations.getRhythmChoices.Input.Headers = .init()
+    ) async throws -> Operations.getRhythmChoices.Output {
+        try await getRhythmChoices(Operations.getRhythmChoices.Input(
             path: path,
             headers: headers
         ))

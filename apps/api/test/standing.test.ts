@@ -10,7 +10,7 @@ const friend = (
   addedOn = "2026-10-01",
   breakStartedOn: string | null = null,
   breakUntil: string | null = null,
-) => ({ rhythmDays, lastCaughtUpOn, addedOn, breakStartedOn, breakUntil });
+) => ({ rhythmDays, lastCaughtUpOn, addedOn, breakStartedOn, breakUntil, rhythmDueOn: null, nextRhythmDays: null, cancelledOn: [] });
 
 describe("a friend's standing", () => {
   it.each([

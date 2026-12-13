@@ -3428,6 +3428,372 @@ internal enum Operations {
             }
         }
     }
+    /// What each rhythm choice would do
+    ///
+    /// For the rhythm sheet's line above Save (specs/006-nudges 5a): for each rhythm from 1 to 365 days and None, the due day after Save and whether it waits for the next catch-up. 404 for an id that isn't one of your friends.
+    ///
+    /// - Remark: HTTP `GET /v1/friends/{id}/rhythm-choices`.
+    /// - Remark: Generated from `#/paths//v1/friends/{id}/rhythm-choices/get(getRhythmChoices)`.
+    internal enum getRhythmChoices {
+        internal static let id: Swift.String = "getRhythmChoices"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.getRhythmChoices.Input.Path
+            /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getRhythmChoices.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getRhythmChoices.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getRhythmChoices.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            internal init(
+                path: Operations.getRhythmChoices.Input.Path,
+                headers: Operations.getRhythmChoices.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choicesPayload`.
+                        internal struct choicesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choicesPayload/rhythm`.
+                            internal var rhythm: Swift.Int?
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choicesPayload/dueOn`.
+                            internal var dueOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choicesPayload/waitsForCatchUp`.
+                            internal var waitsForCatchUp: Swift.Bool
+                            /// Creates a new `choicesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - rhythm:
+                            ///   - dueOn:
+                            ///   - waitsForCatchUp:
+                            internal init(
+                                rhythm: Swift.Int? = nil,
+                                dueOn: Swift.String? = nil,
+                                waitsForCatchUp: Swift.Bool
+                            ) {
+                                self.rhythm = rhythm
+                                self.dueOn = dueOn
+                                self.waitsForCatchUp = waitsForCatchUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case rhythm
+                                case dueOn
+                                case waitsForCatchUp
+                            }
+                            internal init(from decoder: any Swift.Decoder) throws {
+                                let container = try decoder.container(keyedBy: CodingKeys.self)
+                                self.rhythm = try container.decodeIfPresent(
+                                    Swift.Int.self,
+                                    forKey: .rhythm
+                                )
+                                self.dueOn = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .dueOn
+                                )
+                                self.waitsForCatchUp = try container.decode(
+                                    Swift.Bool.self,
+                                    forKey: .waitsForCatchUp
+                                )
+                                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                    "rhythm",
+                                    "dueOn",
+                                    "waitsForCatchUp"
+                                ])
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choices`.
+                        internal typealias choicesPayload = [Operations.getRhythmChoices.Output.Ok.Body.jsonPayload.choicesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choices`.
+                        internal var choices: Operations.getRhythmChoices.Output.Ok.Body.jsonPayload.choicesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - choices:
+                        internal init(choices: Operations.getRhythmChoices.Output.Ok.Body.jsonPayload.choicesPayload) {
+                            self.choices = choices
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case choices
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.choices = try container.decode(
+                                Operations.getRhythmChoices.Output.Ok.Body.jsonPayload.choicesPayload.self,
+                                forKey: .choices
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "choices"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/application\/json`.
+                    case json(Operations.getRhythmChoices.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getRhythmChoices.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getRhythmChoices.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getRhythmChoices.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/{id}/rhythm-choices/get(getRhythmChoices)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getRhythmChoices.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getRhythmChoices.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/401/content/application\/json`.
+                    case json(Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getRhythmChoices.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getRhythmChoices.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/{id}/rhythm-choices/get(getRhythmChoices)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getRhythmChoices.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getRhythmChoices.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getRhythmChoices.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getRhythmChoices.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            let container = try decoder.container(keyedBy: CodingKeys.self)
+                            self.error = try container.decode(
+                                Operations.getRhythmChoices.Output.NotFound.Body.jsonPayload.errorPayload.self,
+                                forKey: .error
+                            )
+                            try decoder.ensureNoAdditionalProperties(knownKeys: [
+                                "error"
+                            ])
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/404/content/application\/json`.
+                    case json(Operations.getRhythmChoices.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getRhythmChoices.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getRhythmChoices.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getRhythmChoices.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/friends/{id}/rhythm-choices/get(getRhythmChoices)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getRhythmChoices.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getRhythmChoices.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Take a break from a friend
     ///
     /// No nudges, the rhythm stops and they're never overdue, until the day given (after today). Leave until out for "Until I'm ready". On a break already: moves its end. Kept in the friend's history. 400 bad_break for an end today or earlier; 404 for an id that isn't one of your friends.
@@ -13560,6 +13926,10 @@ internal enum Operations {
                             internal var nudgesADay: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthdayNudges`.
                             internal var birthdayNudges: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/rhythmDueOn`.
+                            internal var rhythmDueOn: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/nextRhythm`.
+                            internal var nextRhythm: Swift.Int?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/wipedOn`.
@@ -13581,6 +13951,8 @@ internal enum Operations {
                             ///   - status:
                             ///   - nudgesADay:
                             ///   - birthdayNudges:
+                            ///   - rhythmDueOn:
+                            ///   - nextRhythm:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -13598,6 +13970,8 @@ internal enum Operations {
                                 status: Swift.String,
                                 nudgesADay: Swift.Int,
                                 birthdayNudges: Swift.Bool,
+                                rhythmDueOn: Swift.String? = nil,
+                                nextRhythm: Swift.Int? = nil,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -13615,6 +13989,8 @@ internal enum Operations {
                                 self.status = status
                                 self.nudgesADay = nudgesADay
                                 self.birthdayNudges = birthdayNudges
+                                self.rhythmDueOn = rhythmDueOn
+                                self.nextRhythm = nextRhythm
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -13633,6 +14009,8 @@ internal enum Operations {
                                 case status
                                 case nudgesADay
                                 case birthdayNudges
+                                case rhythmDueOn
+                                case nextRhythm
                                 case deletedAt
                                 case wipedOn
                             }
@@ -13694,6 +14072,14 @@ internal enum Operations {
                                     Swift.Bool.self,
                                     forKey: .birthdayNudges
                                 )
+                                self.rhythmDueOn = try container.decodeIfPresent(
+                                    Swift.String.self,
+                                    forKey: .rhythmDueOn
+                                )
+                                self.nextRhythm = try container.decodeIfPresent(
+                                    Swift.Int.self,
+                                    forKey: .nextRhythm
+                                )
                                 self.deletedAt = try container.decode(
                                     Foundation.Date.self,
                                     forKey: .deletedAt
@@ -13717,6 +14103,8 @@ internal enum Operations {
                                     "status",
                                     "nudgesADay",
                                     "birthdayNudges",
+                                    "rhythmDueOn",
+                                    "nextRhythm",
                                     "deletedAt",
                                     "wipedOn"
                                 ])
