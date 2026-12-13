@@ -68,6 +68,15 @@ public enum NudgeMotion {
 
     /// Holding a bubble and dropping it on an action (spec F6): the motion prototype's numbers, to tune on a phone.
     public enum Hold {
+        /// Held still means the finger moves less than this, in points, before the 0.2 s are up.
+        public static let stillWithin: CGFloat = 12
+        /// The friend a held bubble is for, large behind the bubbles: their photo's size on the board, and where its
+        /// centre sits, as a share of the board's height.
+        public static let friendSize: CGFloat = 150
+        public static let friendHeight: CGFloat = 0.66
+        /// Over an action, its pill stays behind as a ghost at this opacity, and the other pills dim to this.
+        public static let ghostOpacity: Double = 0.35
+        public static let dimOpacity: Double = 0.3
         /// A lifted bubble grows to this, and is solid: the others are pushed off it, it isn't pushed.
         public static let liftScale: CGFloat = 1.08
         /// Over an action it shrinks behind the pill, so the words stay readable: drawn at this share of its lifted

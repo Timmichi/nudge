@@ -86,9 +86,12 @@ struct TodayScreen: View {
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:
-            // The bubble floats back first, then the question comes up.
+            // The bubble floats back first, then the question comes up: unless a sheet opened meanwhile, or the
+            // promise left the board.
             Task {
                 try? await Task.sleep(for: .milliseconds(300))
+                guard store.sheet == nil, store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+                else { return }
                 store.startCallOff(item, today: today.date)
             }
         }

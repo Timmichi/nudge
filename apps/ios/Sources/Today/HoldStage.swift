@@ -19,7 +19,10 @@ struct HoldStage: View {
         ZStack {
             ForEach(actions, id: \.self) { action in
                 Chip(systemImage: action.systemImage, text: action.title, label: action.title)
-                    .opacity(over == nil ? 1 : (over == action ? 0.35 : 0.3))
+                    .opacity(
+                        over == nil
+                            ? 1 : (over == action ? NudgeMotion.Hold.ghostOpacity : NudgeMotion.Hold.dimOpacity)
+                    )
                     .padding(.horizontal, NudgeSpace.page)
                     .frame(width: size.width, alignment: action.role == .done ? .trailing : .leading)
                     .position(x: size.width / 2, y: action.spot.y * size.height)
@@ -52,8 +55,8 @@ struct HoldFriend: View {
 
     var body: some View {
         if let friend = bubble.people.first {
-            PersonPhoto(name: friend.name, photo: friend.photo, size: 150 * scale)
-                .position(x: board.width * 0.5 * scale, y: board.height * 0.66 * scale)
+            PersonPhoto(name: friend.name, photo: friend.photo, size: NudgeMotion.Hold.friendSize * scale)
+                .position(x: board.width / 2 * scale, y: board.height * NudgeMotion.Hold.friendHeight * scale)
                 .transition(.opacity)
                 .allowsHitTesting(false)
         }
