@@ -204,7 +204,8 @@ struct BubblePhysics {
         guard b.id != held else { return }
         let lowest = floor - reach(b)
         if returning.contains(b.id) {
-            guard b.position.y <= lowest else { return }
+            // Back between the floor and the top before the bounds hold it again, so it springs home from either.
+            guard b.position.y <= lowest, held != nil || b.position.y >= reach(b) else { return }
             returning.remove(b.id)
         }
         if b.position.y > lowest {

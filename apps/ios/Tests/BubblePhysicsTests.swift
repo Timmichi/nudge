@@ -62,6 +62,24 @@ struct BubblePhysicsTests {
         }
     }
 
+    /// Breaks if the top bound catches the bubble just let go: dropped near the top, it would jump down to the top bound
+    /// in one frame instead of springing back to its spot.
+    @Test func letGoHighItSpringsBackInsteadOfJumping() {
+        var physics = BubblePhysics()
+        physics.arrange(["a"], on: [CGPoint(x: 200, y: 300)], entry: entry, floor: 470)
+        physics.setRadius(80, for: "a")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 200, y: 10)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        // One frame of the spring moves it a few points, not the 70 down to the top bound.
+        #expect(physics.bodies[0].position.y < 20)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect(physics.bodies[0].position.y - 80 >= 0)
+    }
+
     /// Breaks if the floor catches the bubble just let go: dropped low, it would jump up to the floor in one frame
     /// instead of springing back (spec F6: let go and it springs back to its spot).
     @Test func letGoLowItSpringsBackInsteadOfJumping() {
