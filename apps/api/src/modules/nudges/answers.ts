@@ -1,5 +1,6 @@
 import type pg from "pg";
-import { notToday, onBreakOn } from "../../rules/rhythm.js";
+import { notToday } from "../../rules/rhythm.js";
+import { nudgeHidden } from "../../rules/nudges.js";
 import { insertedId, knownAction, lockYours } from "../promises/change.js";
 import { fingerprint, readBubble, type Db, type YourBubble } from "../promises/read.js";
 import { inTransaction } from "../../db.js";
@@ -60,9 +61,10 @@ async function recordChange(
 }
 
 // Whether it's on no board today: from a later day (the job makes a day's nudges in the hour before 3 AM, Not today
-// sends one to tomorrow), or for a friend you're taking a break from (specs/003-friends).
+// sends one to tomorrow), or hidden (a break, birthday nudges off: rules/nudges.ts nudgeHidden).
 const offTheBoard = (bubble: YourBubble, today: string): boolean =>
-  (bubble.day !== null && bubble.day > today) || bubble.rows.some((r) => r.friend !== null && onBreakOn(r.friend, today));
+  (bubble.day !== null && bubble.day > today) ||
+  bubble.rows.some((r) => r.friend !== null && nudgeHidden(r.friend, bubble.nudgeType, today));
 
 // One answer at a time for you, as keeping and Undo take it, so a resend that arrives while the first is still saving
 // waits and finds it.

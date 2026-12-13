@@ -48,6 +48,8 @@ describe("adding a friend", () => {
       lastCaughtUpOn: null,
       onBreak: null,
       status: "No rhythm",
+      nudgesADay: 1,
+      birthdayNudges: true,
     });
     expect((await get(a.authorization, sam.id)).json()).toEqual(sam);
   });

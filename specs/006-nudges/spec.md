@@ -156,7 +156,9 @@ Priya's birthday Sat Dec 19):
   before (the date: a weekday would read as today, being the same one, 2026-12-12), none on the day; the line: "Turns 30" with a year, else none (each fact once, 2026-12-12). Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
   under 7 days before it still gets the week-before nudge if it's 2 or more days away, from the next night (5c).
   Switching a friend's birthday nudges off hides their open ones (still `open`, like a break); on again before the
-  day, they're back; once the day has passed while off, they end `not_needed` (5e). The job makes each birthday nudge
+  day, they're back; on again once the birthday has passed, they end `not_needed` (5e; the server doesn't keep when
+  the switch went off, so one already past when it went off ends too, 2026-12-13), and so do all of them when the
+  friend has no birthday any more. The job makes each birthday nudge
   on the night its own day starts (`day` = 7 days before, or the birthday), never earlier, so neither waits unseen.
 - **Taking a break:** no new nudges for that friend, and their open nudges leave the board until it ends (F2).
   A hidden nudge (a break, birthday nudges off) needs no answer: it never stops a day clearing.
@@ -172,7 +174,8 @@ Priya's birthday Sat Dec 19):
   starts, never during it" asks. Today shows only open nudges whose `day` is today or earlier, so the coming day's
   never sit on the last hour of the day before. If that run is missed (a deploy), the next hour's makes them, just
   after 3 AM: the one exception. Saving a birthday that falls today, or on a coming day already prepared, makes that
-  day's "Text happy birthday" at once (no AI needed), so one added on the day or at 2:30 AM isn't skipped; the
+  day's "Text happy birthday" at once (no AI needed), so one added on the day or at 2:30 AM isn't skipped (switching
+  birthday nudges on, or a break ending, does the same, 2026-12-13); the
   week-before nudge keeps the next-night rule (5c), and a birthday already past this year waits for next year.
 - **One set of rules however a nudge is made** (the night run, a late catch-up run, a saved birthday): none during a
   break or with birthday nudges off; nudges a day applies (a birthday's own-day nudge is dated today, so it wins);

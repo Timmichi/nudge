@@ -82,6 +82,10 @@ extension Components {
             internal var onBreak: Components.Schemas.FriendInput.onBreakPayload?
             /// - Remark: Generated from `#/components/schemas/FriendInput/status`.
             internal var status: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FriendInput/nudgesADay`.
+            internal var nudgesADay: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/FriendInput/birthdayNudges`.
+            internal var birthdayNudges: Swift.Bool
             /// Creates a new `FriendInput`.
             ///
             /// - Parameters:
@@ -97,6 +101,8 @@ extension Components {
             ///   - lastCaughtUpOn:
             ///   - onBreak:
             ///   - status:
+            ///   - nudgesADay:
+            ///   - birthdayNudges:
             internal init(
                 id: Swift.String,
                 firstName: Swift.String,
@@ -109,7 +115,9 @@ extension Components {
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
                 onBreak: Components.Schemas.FriendInput.onBreakPayload? = nil,
-                status: Swift.String
+                status: Swift.String,
+                nudgesADay: Swift.Int,
+                birthdayNudges: Swift.Bool
             ) {
                 self.id = id
                 self.firstName = firstName
@@ -123,6 +131,8 @@ extension Components {
                 self.lastCaughtUpOn = lastCaughtUpOn
                 self.onBreak = onBreak
                 self.status = status
+                self.nudgesADay = nudgesADay
+                self.birthdayNudges = birthdayNudges
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -137,6 +147,8 @@ extension Components {
                 case lastCaughtUpOn
                 case onBreak
                 case status
+                case nudgesADay
+                case birthdayNudges
             }
         }
         /// - Remark: Generated from `#/components/schemas/BubbleInput`.
@@ -456,6 +468,10 @@ extension Components {
             internal var onBreak: Components.Schemas.Friend.onBreakPayload?
             /// - Remark: Generated from `#/components/schemas/Friend/status`.
             internal var status: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Friend/nudgesADay`.
+            internal var nudgesADay: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Friend/birthdayNudges`.
+            internal var birthdayNudges: Swift.Bool
             /// Creates a new `Friend`.
             ///
             /// - Parameters:
@@ -471,6 +487,8 @@ extension Components {
             ///   - lastCaughtUpOn:
             ///   - onBreak:
             ///   - status:
+            ///   - nudgesADay:
+            ///   - birthdayNudges:
             internal init(
                 id: Swift.String,
                 firstName: Swift.String,
@@ -483,7 +501,9 @@ extension Components {
                 pips: Swift.Int,
                 lastCaughtUpOn: Swift.String? = nil,
                 onBreak: Components.Schemas.Friend.onBreakPayload? = nil,
-                status: Swift.String
+                status: Swift.String,
+                nudgesADay: Swift.Int,
+                birthdayNudges: Swift.Bool
             ) {
                 self.id = id
                 self.firstName = firstName
@@ -497,6 +517,8 @@ extension Components {
                 self.lastCaughtUpOn = lastCaughtUpOn
                 self.onBreak = onBreak
                 self.status = status
+                self.nudgesADay = nudgesADay
+                self.birthdayNudges = birthdayNudges
             }
             internal enum CodingKeys: String, CodingKey {
                 case id
@@ -511,6 +533,8 @@ extension Components {
                 case lastCaughtUpOn
                 case onBreak
                 case status
+                case nudgesADay
+                case birthdayNudges
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -562,6 +586,14 @@ extension Components {
                     Swift.String.self,
                     forKey: .status
                 )
+                self.nudgesADay = try container.decode(
+                    Swift.Int.self,
+                    forKey: .nudgesADay
+                )
+                self.birthdayNudges = try container.decode(
+                    Swift.Bool.self,
+                    forKey: .birthdayNudges
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "id",
                     "firstName",
@@ -574,7 +606,9 @@ extension Components {
                     "pips",
                     "lastCaughtUpOn",
                     "onBreak",
-                    "status"
+                    "status",
+                    "nudgesADay",
+                    "birthdayNudges"
                 ])
             }
         }

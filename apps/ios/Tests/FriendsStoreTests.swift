@@ -21,14 +21,14 @@ import Testing
 
     private static let friend =
         #"{"id":"f1","firstName":"Noah","shortName":"Noah","rhythmDays":14,"birthday":null,"pips":3,"#
-        + #""lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20"}"#
+        + #""lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true}"#
 
     // Break: sorting or regrouping on the phone would show a different order from the server's "Who needs you" rules
     // (question G: the server orders the list), or lose the folded break group.
     @Test func keepsTheServersGroupsAndOrder() async {
         let resting =
             #"{"id":"f2","firstName":"Ava","shortName":"Ava","rhythmDays":7,"birthday":null,"pips":2,"#
-            + #""lastCaughtUpOn":null,"onBreak":{"since":"2026-12-01","until":null},"status":"Taking a break"}"#
+            + #""lastCaughtUpOn":null,"onBreak":{"since":"2026-12-01","until":null},"status":"Taking a break","nudgesADay":1,"birthdayNudges":true}"#
         let json =
             #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
             + #"{"group":"everyone_else","friends":[\#(Self.friend)]},{"group":"taking_a_break","friends":[\#(resting)]}]}"#
@@ -49,7 +49,7 @@ import Testing
     @Test func initialsComeFromTheFirstAndLastName() async {
         let mary =
             #"{"id":"f3","firstName":"Mary Jane","lastName":"Shah","shortName":"Mary Jane","rhythmDays":7,"#
-            + #""birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20"}"#
+            + #""birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true}"#
         let json =
             #"{"groups":[{"group":"needs_you","friends":[]},{"group":"this_week","friends":[]},"#
             + #"{"group":"everyone_else","friends":[\#(mary)]},{"group":"taking_a_break","friends":[]}]}"#

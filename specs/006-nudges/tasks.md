@@ -25,7 +25,7 @@ can do.
   call answers `nudge_unavailable` with the roll kept; a resent `actionId` answers the same idea.
 - [x] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line; the birthday words and `birthdayToday`;
   Today shows a nudge only from its `day`, and hidden nudges don't stop a day clearing).
-- [ ] **10. Nudges a day and birthday nudges on a friend** (with the friends session).
+- [x] **10. Nudges a day and birthday nudges on a friend** (the server; the friend's page is task 14).
 - [x] **11. F: the design board** (spec "Screens" 1 to 5), one option set, then your picks.
 - [ ] **12. iOS: the nudge sheets and answers.** Shows: screenshots next to the final frames.
 - [ ] **13. iOS: the rhythm line, renews rhythm, back line, still want.** Shows: a screen recording.

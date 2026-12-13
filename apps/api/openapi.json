@@ -98,6 +98,14 @@
           },
           "status": {
             "type": "string"
+          },
+          "nudgesADay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "birthdayNudges": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -112,7 +120,9 @@
           "pips",
           "lastCaughtUpOn",
           "onBreak",
-          "status"
+          "status",
+          "nudgesADay",
+          "birthdayNudges"
         ]
       },
       "BubbleInput": {
@@ -356,6 +366,14 @@
           },
           "status": {
             "type": "string"
+          },
+          "nudgesADay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "birthdayNudges": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -370,7 +388,9 @@
           "pips",
           "lastCaughtUpOn",
           "onBreak",
-          "status"
+          "status",
+          "nudgesADay",
+          "birthdayNudges"
         ],
         "additionalProperties": false
       },
@@ -1293,8 +1313,8 @@
       },
       "patch": {
         "operationId": "changeFriend",
-        "summary": "Change a friend's name, contact, rhythm or birthday",
-        "description": "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. 404 for an id that isn't one of your friends.",
+        "summary": "Change a friend's name, contact, rhythm, birthday or nudges",
+        "description": "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm change is kept in the friend's history. removeBirthday true removes the birthday. remove clears middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing no answer); true brings them back, ending any whose birthday has passed. A birthday change moves that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its nudge at once. 404 for an id that isn't one of your friends.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1372,6 +1392,14 @@
                         "contactId"
                       ]
                     }
+                  },
+                  "nudgesADay": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "birthdayNudges": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -4914,6 +4942,14 @@
                           "status": {
                             "type": "string"
                           },
+                          "nudgesADay": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3
+                          },
+                          "birthdayNudges": {
+                            "type": "boolean"
+                          },
                           "deletedAt": {
                             "type": "string",
                             "format": "date-time",
@@ -4936,6 +4972,8 @@
                           "lastCaughtUpOn",
                           "onBreak",
                           "status",
+                          "nudgesADay",
+                          "birthdayNudges",
                           "deletedAt",
                           "wipedOn"
                         ],

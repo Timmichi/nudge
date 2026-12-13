@@ -58,7 +58,11 @@ export function nextBirthday(birthday: Birthday, day: string): string {
 // The birthday nudges whose night this is. On the day: "Text happy birthday". The week before: "Plan something
 // special", made on the night 7 days before, or on a later night if it wasn't made then (a birthday or a friend added
 // late, a break, the setting full) while the birthday is still 2 or more days away (5c).
-function birthdayNudges(friend: NightFriend, day: string, keys: ReadonlySet<string>): Wanted[] {
+export function birthdayNudges(
+  friend: Pick<NightFriend, "id" | "birthday" | "birthdayNudges">,
+  day: string,
+  keys: ReadonlySet<string>,
+): Wanted[] {
   if (friend.birthday === null || !friend.birthdayNudges) return [];
   const birthday = nextBirthday(friend.birthday, day);
   const key = `birthday:${friend.id}:${birthday.slice(0, 4)}`;
@@ -81,6 +85,15 @@ function rhythmNudge(friend: NightFriend, day: string, rhythmOpen: boolean): Wan
   if (stretch === null || stretch.showsFrom > day || rhythmOpen) return [];
   return [{ nudgeType: "rhythm", key: `rhythm:${friend.id}`, day, dueOn: stretch.dueOn }];
 }
+
+// Whether a friend's nudge of this type is off every board on `day`: a break hides all their nudges (specs/003-friends),
+// and birthday nudges switched off hide their birthday nudges (specs/006-nudges 5e). Hidden, it stays open and needs no
+// answer, so it never stops a day clearing; it's back when the break ends or the switch is on again.
+export const nudgeHidden = (
+  friend: { breakStartedOn: string | null; breakUntil: string | null; birthdayNudges: boolean },
+  nudgeType: NudgeType | null,
+  day: string,
+): boolean => onBreakOn(friend, day) || (nudgeType === "birthday" && !friend.birthdayNudges);
 
 const isDue = (dueOn: string | null, day: string): boolean => dueOn !== null && dueOn <= day;
 

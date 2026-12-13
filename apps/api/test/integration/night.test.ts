@@ -146,3 +146,24 @@ describe("preparing a day", () => {
     expect(await madeFor(a.id)).toBeNull();
   });
 });
+
+describe("nudges a day", () => {
+  // Spec: nudges a day counts Nudge's nudges "on the board today"; a birthday nudge hidden by the switch is on none.
+  // Break: counting it, so Noah's rhythm nudge waits behind a nudge nobody can see.
+  it("doesn't count a birthday nudge hidden by the switch", async () => {
+    const a = await person();
+    const noah = await weeklyFriend(a.id);
+    await pool.query("update friends set birthday_month = 12, birthday_day = 16, birthday_nudges = false where id = $1", [noah]);
+    const plan = await pool.query<{ id: string }>(
+      "insert into bubbles (kind, nudge_type, text, counts_as, day, written_by) values ('nudge', 'birthday', 'Plan something special', 'think_of_them', '2026-12-09', 'nudge') returning id",
+    );
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, nudge_key) values ($1, $2, $3, $4)", [
+      plan.rows[0]?.id,
+      a.id,
+      noah,
+      `birthday:${noah}:2026:before`,
+    ]);
+    const made = await createNudgeMaker(pool, null).prepare(a, "2026-12-13", NOW);
+    expect(made.map((m) => m.nudgeType)).toEqual(["rhythm"]);
+  });
+});

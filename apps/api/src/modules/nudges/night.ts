@@ -9,6 +9,7 @@ import type { CountsAs } from "../../rules/stars.js";
 import type { Db } from "../ai/calls.js";
 import { writeNudges, type Ai, type FriendToWrite, type RecentBubble } from "../ai/nudges.js";
 import { firstNameShared, shortNameOf } from "../friends/friends.js";
+import { insertNudge } from "./birthday-nudges.js";
 
 // Someone whose day to prepare. daysAhead is Next day's (0 in production).
 export interface Person {
@@ -66,7 +67,8 @@ interface FriendRow {
 
 // Your friends (none in Recently deleted) with what the rules need. $2 is the day being prepared. "Sam cancelled"
 // days are the days of promises they cancelled on (state friend_cancelled). An open rhythm nudge and every birthday
-// key count whether deleted or not, as the unique indexes on nudge_key do.
+// key count whether deleted or not, as the unique indexes on nudge_key do. A birthday nudge hidden by the switch is on no
+// board, so it doesn't count toward nudges a day.
 const FRIENDS = `
   select f.id, f.first_name, f.last_name, ${firstNameShared("f")} as first_name_shared,
     f.rhythm_days, f.rhythm_due_on::text as rhythm_due_on, f.next_rhythm_days,
@@ -83,7 +85,8 @@ const FRIENDS = `
     coalesce((select json_agg(json_build_object('nudgeType', b.nudge_type, 'dueOn', b.due_on))
               from bubble_members p join bubbles b on b.id = p.bubble_id
               where p.user_id = f.user_id and p.friend_id = f.id and p.state = 'open' and b.kind = 'nudge'
-                and b.deleted_at is null and (b.day is null or b.day <= $2::date)), '[]') as on_board
+                and b.deleted_at is null and (b.day is null or b.day <= $2::date)
+                and (b.nudge_type <> 'birthday' or f.birthday_nudges)), '[]') as on_board
   from friends f join users u on u.id = f.user_id
   where f.user_id = $1 and f.deleted_at is null
   order by f.created_at, f.id`;
@@ -153,20 +156,7 @@ async function save(pool: pg.Pool, person: Person, day: string, toMake: ToMake[]
       const wanted = still.get(m.wanted.key);
       if (wanted === undefined) continue;
       const dueOn = wanted.nudgeType === "rhythm" ? wanted.dueOn : null;
-      // A millisecond apart, in the pick order: one transaction has one now(), and Today breaks ties by arrival.
-      const row = await db.query<{ bubble_id: string }>(
-        `with bubble as (
-           insert into bubbles (kind, nudge_type, text, details, counts_as, day, due_on, rerolls_left, written_by,
-                                created_at)
-           values ('nudge', $1, $2, $3, $4, $5, $6, case when $1 = 'rhythm' then 3 end, 'nudge',
-                   now() + make_interval(secs => $10::int / 1000.0))
-           returning id)
-         insert into bubble_members (bubble_id, user_id, friend_id, nudge_key)
-         select id, $7, $8, $9 from bubble returning bubble_id`,
-        [wanted.nudgeType, m.text, m.details, m.countsAs, wanted.day, dueOn, person.id, m.friendId, wanted.key, made.length],
-      );
-      const bubbleId = row.rows[0]?.bubble_id;
-      if (bubbleId === undefined) throw new Error("saving a nudge returned no row");
+      const bubbleId = await insertNudge(db, person.id, m.friendId, wanted, m, made.length);
       made.push({ bubbleId, friendId: m.friendId, nudgeType: wanted.nudgeType, text: m.text, countsAs: m.countsAs, day, dueOn });
     }
     await db.query(

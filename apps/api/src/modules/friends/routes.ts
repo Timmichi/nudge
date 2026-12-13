@@ -37,6 +37,9 @@ export const FriendShape = z.object({
   onBreak: z.object({ since: z.string(), until: z.string().nullable() }).nullable(),
   // The row's one line, in your time zone: "Rhythm 3 days overdue", "Rhythm due Fri", "Caught up Dec 3".
   status: z.string(),
+  // "Nudges about Noah a day" and the birthday nudges switch (specs/006-nudges, 7).
+  nudgesADay: z.int().min(1).max(3),
+  birthdayNudges: z.boolean(),
 }).meta({ id: "Friend" });
 const FriendList = z.object({
   // Always the three groups, in this order, each in its own order (nudge-rebuild-spec F2 "Who needs you").
@@ -78,6 +81,9 @@ const ChangeFriend = z.object({
   birthday: BirthdayIn.optional(),
   removeBirthday: z.literal(true).optional(),
   remove: z.array(Removable).optional(),
+  // 1, 2 or 3: no "Any", more is too much (specs/006-nudges 3a).
+  nudgesADay: z.int().min(1).max(3).optional(),
+  birthdayNudges: z.boolean().optional(),
 });
 // A break until that day (a day after today); left out is "Until I'm ready".
 const TakeBreak = z.object({ until: z.iso.date().optional() });
@@ -114,13 +120,13 @@ const byName = (a: StoredFriend, b: StoredFriend): number =>
 // What the app sees of a friend: everything but the date added, plus the status line for today.
 export function present(friend: StoredFriend, today: Today): z.infer<typeof FriendShape> {
   const { id, firstName, middleName, lastName, shortName, contactId, rhythmDays, birthday, pips } = friend;
-  const { lastCaughtUpOn, breakStartedOn, breakUntil } = friend;
+  const { lastCaughtUpOn, breakStartedOn, breakUntil, nudgesADay, birthdayNudges } = friend;
   const onBreak =
     breakStartedOn !== null && onBreakOn(friend, today.date) ? { since: breakStartedOn, until: breakUntil } : null;
   const status = standingOf(friend, today).status;
   return {
     id, firstName, middleName, lastName, shortName, contactId,
-    rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status,
+    rhythmDays, birthday, pips, lastCaughtUpOn, onBreak, status, nudgesADay, birthdayNudges,
   };
 }
 
@@ -199,7 +205,7 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
             deleted.find(({ friend }) => sameContact(friend, added)) ?? deleted.find(({ friend }) => sameName(friend, added));
           if (match !== undefined) return reply.code(409).send({ error: "in_recently_deleted", id: match.friend.id });
         }
-        const friend = await friends.add(request.userId, account.timeZone, added);
+        const friend = await friends.add(request.userId, account.timeZone, today.date, added);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return reply.code(201).send(present(friend, today));
       },
@@ -231,11 +237,15 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       {
         schema: {
           operationId: "changeFriend",
-          summary: "Change a friend's name, contact, rhythm or birthday",
+          summary: "Change a friend's name, contact, rhythm, birthday or nudges",
           description:
             "Only the fields sent change. rhythm { days } sets the rhythm and rhythm {} makes it None; a rhythm " +
             "change is kept in the friend's history. removeBirthday true removes the birthday. remove clears " +
-            "middleName, lastName or contactId; sending one and removing it at once is 400. 404 for an id that " +
+            "middleName, lastName or contactId; sending one and removing it at once is 400. nudgesADay (1 to 3) " +
+            "counts from the next night. birthdayNudges false hides their open birthday nudges (still open, needing " +
+            "no answer); true brings them back, ending any whose birthday has passed. A birthday change moves " +
+            "that year's birthday nudges, or ends one whose new day has passed; a birthday that is today makes its " +
+            "nudge at once. 404 for an id that " +
             "isn't one of your friends.",
           security: [{ bearerAuth: [] }],
           params: FriendId,
@@ -257,6 +267,8 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
           else if (value !== undefined) changes[part] = value;
         }
         if (rhythm !== undefined) changes.rhythmDays = rhythm.days ?? null;
+        if (request.body.nudgesADay !== undefined) changes.nudgesADay = request.body.nudgesADay;
+        if (request.body.birthdayNudges !== undefined) changes.birthdayNudges = request.body.birthdayNudges;
         if (removeBirthday === true) changes.birthday = null;
         if (sent !== undefined) {
           changes.birthday = { month: sent.month, day: sent.day, year: sent.year ?? null };

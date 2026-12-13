@@ -17,6 +17,8 @@ export interface FriendOn {
   breakUntil: string | null;
   // For a birthday nudge's words (rules/words.ts birthdayWords).
   birthday: Birthday | null;
+  // Off hides their birthday nudges (rules/nudges.ts nudgeHidden).
+  birthdayNudges: boolean;
 }
 
 // One of your rows on a bubble: one per friend on it, or one with no friend for a promise to yourself.
@@ -63,6 +65,7 @@ type Row = Omit<YourBubble, "rows" | "state" | "doneOn"> & {
   birthdayMonth: number | null;
   birthdayDay: number | null;
   birthdayYear: number | null;
+  birthdayNudges: boolean | null;
 };
 
 // SQL: a promise's column, or what migration 0007's backfill puts there (a sample from the release before had none).
@@ -88,7 +91,8 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
             f.id as "friendId", f.first_name as "firstName", f.last_name as "lastName",
             ${firstNameShared("f")} as "firstNameShared", f.contact_id as "contactId",
             f.break_started_on::text as "breakStartedOn", f.break_until::text as "breakUntil",
-            f.birthday_month as "birthdayMonth", f.birthday_day as "birthdayDay", f.birthday_year as "birthdayYear"
+            f.birthday_month as "birthdayMonth", f.birthday_day as "birthdayDay", f.birthday_year as "birthdayYear",
+            f.birthday_nudges as "birthdayNudges"
      from bubble_members p
      join bubbles b on b.id = p.bubble_id
      join users u on u.id = p.user_id
@@ -103,7 +107,8 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
   const byId = new Map<string, YourBubble>();
   for (const row of result.rows) {
     const { rowState, rowDoneOn, promisedOn, friendId, firstName, lastName, firstNameShared: shared, ...rest } = row;
-    const { contactId, breakStartedOn, breakUntil, birthdayMonth, birthdayDay, birthdayYear, ...bubbleColumns } = rest;
+    const { contactId, breakStartedOn, breakUntil, birthdayMonth, birthdayDay, birthdayYear, birthdayNudges, ...bubbleColumns } =
+      rest;
     const bubble = byId.get(row.id) ?? { ...bubbleColumns, rows: [], state: "open", doneOn: null };
     byId.set(row.id, bubble);
     const shortName = firstName === null ? null : shortNameOf({ firstName, lastName }, shared === true);
@@ -112,7 +117,7 @@ export async function readBubbles(db: Db, userId: string, where: string, params:
     const friend =
       friendId === null || shortName === null
         ? null
-        : { id: friendId, shortName, contactId, breakStartedOn, breakUntil, birthday };
+        : { id: friendId, shortName, contactId, breakStartedOn, breakUntil, birthday, birthdayNudges: birthdayNudges ?? true };
     bubble.rows.push({ friend, state: rowState, doneOn: rowDoneOn, promisedOn });
   }
   return [...byId.values()].map((bubble) => {
