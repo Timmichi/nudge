@@ -2078,11 +2078,15 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "rerollsPaused": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "hasFriends",
-                    "days"
+                    "days",
+                    "rerollsPaused"
                   ],
                   "additionalProperties": false
                 }

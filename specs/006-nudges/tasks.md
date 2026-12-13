@@ -21,7 +21,7 @@ can do.
   Next day refused while sharing a bubble; after Start over, nothing of yours that happened (a catch-up, a done, a change) is dated after
   real today, and the only later dates are the nudges the job just made (their `due_on`) and the end of a break it kept, as it stands.
 - [x] **7. Skip and Not today, with Undo.** Shows: tests for each 409; Not today on tomorrow's board.
-- [ ] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
+- [x] **8. Reroll.** Shows: 3 then `no_rerolls_left`; `tell` sends your words; at the limit `daily_limit`; a failed
   call answers `nudge_unavailable` with the roll kept; a resent `actionId` answers the same idea.
 - [ ] **9. Today and F4's answers learn rhythm** (not_needed, renews rhythm, the rhythm line, still want, back line; the birthday words and `birthdayToday`;
   Today shows a nudge only from its `day`, and hidden nudges don't stop a day clearing).

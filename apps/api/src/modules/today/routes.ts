@@ -43,6 +43,8 @@ const Today = z.object({
   hasFriends: z.boolean(),
   // Today first, then the next 6 days.
   days: z.array(Day),
+  // You're at the daily limit of calls to Nudge's AI (specs/006-nudges 7b): the dice say "More rerolls at 3 AM".
+  rerollsPaused: z.boolean(),
 });
 const NotFound = z.object({ error: z.literal("not_found") });
 const dayName = (date: string): string =>
@@ -97,11 +99,14 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayFor(account, clock());
+        const moment = clock();
+        const now = todayFor(account, moment);
         const last = addDays(now.date, DAYS - 1);
-        const [mine, hasFriends] = await Promise.all([
+        const [mine, hasFriends, rerollsPaused] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
           bubbles.hasFriends(request.userId),
+          // The caps count real days, never Next day's pretend ones.
+          bubbles.rerollsPaused({ id: account.id, timeZone: account.timeZone }, moment),
         ]);
         // Done today, "I went anyway" included: a day it was done, and nobody's answer still open.
         const doneToday = boardOrder(
@@ -127,7 +132,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
             total: counted.length,
           };
         });
-        return { hasFriends, days };
+        return { hasFriends, days, rerollsPaused };
       },
     );
   };

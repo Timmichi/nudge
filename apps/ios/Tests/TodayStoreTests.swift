@@ -24,7 +24,7 @@ import Testing
         }
         return .json(
             .ok,
-            #"{"hasFriends":true,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[\#(promises.joined(separator: ","))],"#
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-08","name":"Tue","bubbles":[\#(promises.joined(separator: ","))],"#
                 + #""friends":[],"done":0,"total":1}]}"#)
     }
 

@@ -4968,21 +4968,27 @@ internal enum Operations {
                         internal typealias daysPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload]
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/days`.
                         internal var days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/rerollsPaused`.
+                        internal var rerollsPaused: Swift.Bool
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - hasFriends:
                         ///   - days:
+                        ///   - rerollsPaused:
                         internal init(
                             hasFriends: Swift.Bool,
-                            days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload
+                            days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload,
+                            rerollsPaused: Swift.Bool
                         ) {
                             self.hasFriends = hasFriends
                             self.days = days
+                            self.rerollsPaused = rerollsPaused
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case hasFriends
                             case days
+                            case rerollsPaused
                         }
                         internal init(from decoder: any Swift.Decoder) throws {
                             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -4994,9 +5000,14 @@ internal enum Operations {
                                 Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload.self,
                                 forKey: .days
                             )
+                            self.rerollsPaused = try container.decode(
+                                Swift.Bool.self,
+                                forKey: .rerollsPaused
+                            )
                             try decoder.ensureNoAdditionalProperties(knownKeys: [
                                 "hasFriends",
-                                "days"
+                                "days",
+                                "rerollsPaused"
                             ])
                         }
                     }

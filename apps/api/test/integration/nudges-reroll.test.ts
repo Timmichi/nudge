@@ -7,7 +7,7 @@ import type { Ai } from "../../src/modules/ai/nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// POST /v1/bubbles/:id/reroll (specs/006-nudges, "The rules", "The API", 6c, 7a, 7b).
+// POST /v1/bubbles/:id/reroll and Today's rerollsPaused (specs/006-nudges, "The rules", "The API", 6c, 7a, 7b).
 // Anthropic and the clock are faked; the database and the rest are real. What is sent to Anthropic and how its answer
 // is checked: ai-reroll.test.ts. Expected from the spec: only rhythm nudges
 // reroll, 3 times; a reroll replaces text, details and counts as and makes it Nudge's words; the day stays; at the
@@ -208,6 +208,26 @@ describe("POST /v1/bubbles/:id/reroll", () => {
     const rhythm = await nudge("rhythm");
     expect((await request(a, "PATCH", `/v1/friends/${sam}`, { rhythm: {} })).json()).toMatchObject({ rhythmDays: null });
     expect((await reroll(a, rhythm)).json()).toEqual({ error: "not_rhythm" });
+  });
+
+  // 7b and section 5: 40 calls a Nudge day, back at 3 AM. Break: a call made over the cap, the 409 missing, or Today
+  // not saying so before you tap.
+  it("answers daily_limit at 40 calls today, and Today says rerolls are paused", async () => {
+    const rhythm = await nudge("rhythm");
+    const today = async () => (await request(a, "GET", "/v1/today")).json<{ rerollsPaused: boolean }>().rerollsPaused;
+    expect(await today()).toBe(false);
+    await pool.query(
+      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
+       select $1, 'reroll', 'claude-haiku-5-5', 1500, 400, 0.00035, 'ok', $2 from generate_series(1, 40)`,
+      [a.id, la("2026-12-10T09:00:00")],
+    );
+    const limited = await reroll(a, rhythm);
+    expect([limited.statusCode, limited.json()]).toEqual([409, { error: "daily_limit" }]);
+    expect((await calls(a)).filter((r) => r !== "ok")).toEqual(["capped"]);
+    expect(await today()).toBe(true);
+    // 3 AM: a new Nudge day.
+    accounts.clock.now = la("2026-12-11T03:00:00");
+    expect(await today()).toBe(false);
   });
 
   // Spec: only rhythm nudges reroll. Break: rerolling a just-in-time nudge or a promise, or another account's nudge.

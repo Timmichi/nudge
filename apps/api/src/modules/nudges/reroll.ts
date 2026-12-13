@@ -5,7 +5,7 @@
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import type { CountsAs } from "../../rules/stars.js";
-import type { AiUser, Db } from "../ai/calls.js";
+import { capHit, type AiUser, type Db } from "../ai/calls.js";
 import type { Ai, FriendToWrite, RecentBubble } from "../ai/nudges.js";
 import { rerollNudge, type RerollHow } from "../ai/reroll.js";
 import { knownAction, lockYours } from "../promises/change.js";
@@ -33,6 +33,8 @@ export interface RerollStore {
   // Rerolls one of your rhythm nudges. `user` is your account as it really is (the caps count real days), `now` the
   // moment.
   reroll(user: AiUser, now: Date, id: string, request: RerollRequest): Promise<RerollAnswer>;
+  // Whether you're at the daily limit, so the dice say "More rerolls at 3 AM" before you tap (7b).
+  rerollsPaused(user: AiUser, now: Date): Promise<boolean>;
 }
 
 // One of your rhythm nudges with rerolls left, and how many; or why it can't be rerolled.
@@ -136,6 +138,9 @@ export function rerollStore(pool: pg.Pool, ai: Ai | null): RerollStore {
         );
         return { status: "rerolled", bubble: after, rerollsLeft: rerollsLeft - 1 };
       });
+    },
+    async rerollsPaused(user, now) {
+      return (await capHit(pool, user, now)) === "day";
     },
   };
 }

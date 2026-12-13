@@ -217,7 +217,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `POST /debug/next-day` | | Same rule: `days_ahead` + 1, then tonight's job. 200 your new today. |
 | `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. 409 `shares_bubbles` like Next day, so it never deletes your part of someone else's bubble. |
 
-**Today** (F3's answer) gains `rerollsPaused: true` while you're at the daily limit (7b), so the dice say "More
+**Today** (F3's answer) gains `rerollsPaused`, true while you're at the daily limit (7b), so the dice say "More
 rerolls at 3 AM" before you tap.
 
 **A bubble reads** (Today, F3) with, added: `writtenBy`, `rerollsLeft` (rhythm only), `renewsRhythmFor` (`[{ friendId,
