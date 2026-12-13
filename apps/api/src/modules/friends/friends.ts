@@ -309,13 +309,14 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
           rhythm_days: number | null;
           break_started_on: string | null;
           break_until: string | null;
+          next_rhythm_days: number | null;
           birthday_nudges: boolean;
           birthday_month: number | null;
           birthday_day: number | null;
           birthday_year: number | null;
         }>(
-          `select first_name, middle_name, last_name, rhythm_days, birthday_nudges, birthday_month, birthday_day, birthday_year,
-                  break_started_on::text as break_started_on, break_until::text as break_until
+          `select first_name, middle_name, last_name, rhythm_days, next_rhythm_days, birthday_nudges, birthday_month,
+                  birthday_day, birthday_year, break_started_on::text as break_started_on, break_until::text as break_until
            from friends where user_id = $1 and id = $2 and deleted_at is null for update`,
           [userId, id],
         );
@@ -378,11 +379,14 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         }
         // The rhythm by 5a (more often now, less often after the next catch-up), after any break change above.
         if (changes.rhythmDays !== undefined) await changeRhythmOf(client, userId, id, changes.rhythmDays, today);
-        if (changes.rhythmDays !== undefined && changes.rhythmDays !== old.rhythm_days) {
+        // The history keeps the rhythm you chose: one waiting for the next catch-up counts, so choosing it again logs
+        // nothing and going back to the running one logs dropping it.
+        const chosen = old.next_rhythm_days ?? old.rhythm_days;
+        if (changes.rhythmDays !== undefined && changes.rhythmDays !== chosen) {
           await client.query(
             `insert into friend_changes (user_id, friend_id, kind, from_value, to_value)
              values ($1, $2, 'rhythm', $3, $4)`,
-            [userId, id, old.rhythm_days?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
+            [userId, id, chosen?.toString() ?? null, changes.rhythmDays?.toString() ?? null],
           );
         }
         if (breakChange !== null) {

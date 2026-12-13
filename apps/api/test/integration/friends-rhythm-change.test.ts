@@ -73,6 +73,23 @@ afterAll(async () => {
 });
 
 describe("changing the rhythm", () => {
+  // Break: the history comparing with the running rhythm only, so a waiting monthly saved twice logs twice and going
+  // back to weekly logs nothing.
+  it("keeps the rhythm you chose in the history: a waiting one counts", async () => {
+    await samWith(7, "2026-12-08");
+    await change(30);
+    await change(30);
+    await change(7);
+    const history = await pool.query<{ from_value: string | null; to_value: string | null }>(
+      "select from_value, to_value from friend_changes where friend_id = $1 and kind = 'rhythm' order by at",
+      [sam],
+    );
+    expect(history.rows).toEqual([
+      { from_value: "7", to_value: "30" },
+      { from_value: "30", to_value: "7" },
+    ]);
+  });
+
   // Break: more often counted from the last catch-up (due Dec 1), or the old due day kept (Dec 24).
   it("more often applies now: monthly due Dec 24 → weekly is due Mon Dec 21", async () => {
     await samWith(30, "2026-11-24");
