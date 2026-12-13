@@ -83,14 +83,17 @@ export function createBubbleStore(pool: pg.Pool): BubbleStore {
           [userId, SAMPLE_DETAILS],
         );
         // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
-        // promise is promised today, on its day as first set, as what it counts as (specs/005-promises).
+        // promise is promised today, on its day as first set, as what it counts as (specs/005-promises). A nudge
+        // stands for Nudge's idea; a rhythm nudge is due on its day, with 3 rerolls (specs/006-nudges).
         for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId]] of samples.entries()) {
           await client.query(
             `with bubble as (
                insert into bubbles (kind, nudge_type, text, details, counts_as, day, time, created_at,
-                                    first_day, promised_counts_as)
+                                    first_day, promised_counts_as, written_by, due_on, rerolls_left)
                values ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $10::int / 1000.0),
-                       case when $1 = 'promise' then $6::date end, case when $1 = 'promise' then $5 end) returning id
+                       case when $1 = 'promise' then $6::date end, case when $1 = 'promise' then $5 end,
+                       case when $1 = 'nudge' then 'nudge' else 'you' end,
+                       case when $2 = 'rhythm' then $6::date end, case when $2 = 'rhythm' then 3 end) returning id
              )
              insert into bubble_members (bubble_id, user_id, friend_id, promised_on)
              select id, $8, $9, case when $1 = 'promise' then $11::date end from bubble`,

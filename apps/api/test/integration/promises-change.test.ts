@@ -109,7 +109,7 @@ describe("POST /v1/bubbles/:id/promise", () => {
   // Break: the nudge copied instead of becoming the promise, or no first day / promised-on date (no bonus on offer).
   it("makes the nudge the promise, and answers one already made", async () => {
     const nudge = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, nudge_type, text, counts_as) values ('nudge', 'rhythm', 'Ask how it went', 'call') returning id",
+      "insert into bubbles (kind, nudge_type, text, counts_as, due_on) values ('nudge', 'rhythm', 'Ask how it went', 'call', '2026-12-14') returning id",
     );
     const id = nudge.rows[0]?.id ?? "";
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);
@@ -125,7 +125,7 @@ describe("POST /v1/bubbles/:id/promise", () => {
   // Break: promising a nudge already answered, or a place on a kind that can't have one.
   it("refuses an answered nudge, and a place on a Call", async () => {
     const nudge = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, nudge_type, text, counts_as) values ('nudge', 'rhythm', 'Call Sam', 'call') returning id",
+      "insert into bubbles (kind, nudge_type, text, counts_as, due_on) values ('nudge', 'rhythm', 'Call Sam', 'call', '2026-12-14') returning id",
     );
     const id = nudge.rows[0]?.id ?? "";
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);

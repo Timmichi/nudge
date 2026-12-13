@@ -74,7 +74,7 @@ describe("GET /v1/coming-up", () => {
     expect((await call(a, "POST", `/v1/bubbles/${await id("Kept early")}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
     expect((await call(a, "POST", `/v1/bubbles/${await id("Called off")}/call-off`, { actionId: randomUUID() })).statusCode).toBe(200);
     const nudge = await pool.query<{ id: string }>(
-      "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'rhythm', 'A nudge', 'text', '2026-12-12') returning id",
+      "insert into bubbles (kind, nudge_type, text, counts_as, day, due_on) values ('nudge', 'rhythm', 'A nudge', 'text', '2026-12-12', '2026-12-12') returning id",
     );
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [nudge.rows[0]?.id, a.id, sam]);
     const { days } = await comingUp(a);

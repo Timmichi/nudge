@@ -21,8 +21,10 @@ const tables = async (): Promise<string[]> =>
   ).rows.map((r) => r.name);
 
 describe("every table", () => {
-  it("is checked: the list includes users, friends and the bubble tables", async () => {
-    expect(await tables()).toEqual(expect.arrayContaining(["users", "friends", "bubbles", "bubble_members", "bubble_changes"]));
+  it("is checked: the list includes users, friends, the bubble tables and ai_calls", async () => {
+    expect(await tables()).toEqual(
+      expect.arrayContaining(["users", "friends", "bubbles", "bubble_members", "bubble_changes", "ai_calls"]),
+    );
   });
 
   // Founder, 2026-12-06: "there should always be a created-at whenever something is created"; both, no exceptions.

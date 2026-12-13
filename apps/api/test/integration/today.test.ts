@@ -57,9 +57,10 @@ interface NewBubble {
 
 async function bubble(userId: string, friendId: string, b: NewBubble): Promise<string> {
   const made = await pool.query<{ id: string }>(
-    `insert into bubbles (kind, nudge_type, text, counts_as, day, time, created_at, first_day, promised_counts_as)
+    `insert into bubbles (kind, nudge_type, text, counts_as, day, time, created_at, first_day, promised_counts_as, due_on)
      values ($1, $2, $3, $4, $5, $6, timestamptz '2026-12-01T00:00:00Z' + make_interval(mins => $7),
-             case when $1 = 'promise' then $5::date end, case when $1 = 'promise' then $4 end) returning id`,
+             case when $1 = 'promise' then $5::date end, case when $1 = 'promise' then $4 end,
+             case when $2 = 'rhythm' then $5::date end) returning id`,
     [b.kind, b.nudgeType ?? null, b.text, b.countsAs ?? "text", b.day ?? null, b.time ?? null, b.at ?? 0],
   );
   await pool.query(
