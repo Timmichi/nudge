@@ -60,21 +60,6 @@ internal enum Operations {
                             case status
                             case commit
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.status = try container.decode(
-                                Operations.getHealth.Output.Ok.Body.jsonPayload.statusPayload.self,
-                                forKey: .status
-                            )
-                            self.commit = try container.decode(
-                                Swift.String.self,
-                                forKey: .commit
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "status",
-                                "commit"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/health/GET/responses/200/content/application\/json`.
                     case json(Operations.getHealth.Output.Ok.Body.jsonPayload)
@@ -204,16 +189,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case status
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.status = try container.decode(
-                                Operations.getReady.Output.Ok.Body.jsonPayload.statusPayload.self,
-                                forKey: .status
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "status"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/health/ready/GET/responses/200/content/application\/json`.
                     case json(Operations.getReady.Output.Ok.Body.jsonPayload)
@@ -291,21 +266,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case status
                             case missing
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.status = try container.decode(
-                                Operations.getReady.Output.ServiceUnavailable.Body.jsonPayload.statusPayload.self,
-                                forKey: .status
-                            )
-                            self.missing = try container.decode(
-                                [Swift.String].self,
-                                forKey: .missing
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "status",
-                                "missing"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/health/ready/GET/responses/503/content/application\/json`.
@@ -442,21 +402,6 @@ internal enum Operations {
                             case id
                             case timeZone
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.id = try container.decode(
-                                Swift.String.self,
-                                forKey: .id
-                            )
-                            self.timeZone = try container.decode(
-                                Swift.String.self,
-                                forKey: .timeZone
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "id",
-                                "timeZone"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/application\/json`.
                     case json(Operations.getMe.Output.Ok.Body.jsonPayload)
@@ -527,16 +472,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getMe.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/GET/responses/401/content/application\/json`.
                     case json(Operations.getMe.Output.Unauthorized.Body.jsonPayload)
@@ -606,16 +541,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getMe.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/GET/responses/404/content/application\/json`.
@@ -776,21 +701,6 @@ internal enum Operations {
                             case id
                             case timeZone
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.id = try container.decode(
-                                Swift.String.self,
-                                forKey: .id
-                            )
-                            self.timeZone = try container.decode(
-                                Swift.String.self,
-                                forKey: .timeZone
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "id",
-                                "timeZone"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/application\/json`.
                     case json(Operations.putMe.Output.Ok.Body.jsonPayload)
@@ -862,16 +772,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.putMe.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PUT/responses/400/content/application\/json`.
                     case json(Operations.putMe.Output.BadRequest.Body.jsonPayload)
@@ -941,16 +841,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.putMe.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PUT/responses/401/content/application\/json`.
@@ -1146,16 +1036,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteMe.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/400/content/application\/json`.
                     case json(Operations.deleteMe.Output.BadRequest.Body.jsonPayload)
@@ -1225,16 +1105,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteMe.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/401/content/application\/json`.
@@ -1306,16 +1176,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteMe.Output.Forbidden.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/403/content/application\/json`.
                     case json(Operations.deleteMe.Output.Forbidden.Body.jsonPayload)
@@ -1385,16 +1245,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteMe.Output.ServiceUnavailable.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/DELETE/responses/503/content/application\/json`.
@@ -1540,21 +1390,6 @@ internal enum Operations {
                                 case group
                                 case friends
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.group = try container.decode(
-                                    Operations.listFriends.Output.Ok.Body.jsonPayload.groupsPayloadPayload.groupPayload.self,
-                                    forKey: .group
-                                )
-                                self.friends = try container.decode(
-                                    [Components.Schemas.Friend].self,
-                                    forKey: .friends
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "group",
-                                    "friends"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/GET/responses/200/content/json/groups`.
                         internal typealias groupsPayload = [Operations.listFriends.Output.Ok.Body.jsonPayload.groupsPayloadPayload]
@@ -1569,16 +1404,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case groups
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.groups = try container.decode(
-                                Operations.listFriends.Output.Ok.Body.jsonPayload.groupsPayload.self,
-                                forKey: .groups
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "groups"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/GET/responses/200/content/application\/json`.
@@ -1650,16 +1475,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.listFriends.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/GET/responses/401/content/application\/json`.
                     case json(Operations.listFriends.Output.Unauthorized.Body.jsonPayload)
@@ -1729,16 +1544,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.listFriends.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/GET/responses/404/content/application\/json`.
@@ -2017,16 +1822,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addFriend.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/responses/400/content/application\/json`.
                     case json(Operations.addFriend.Output.BadRequest.Body.jsonPayload)
@@ -2097,16 +1892,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/responses/401/content/application\/json`.
                     case json(Operations.addFriend.Output.Unauthorized.Body.jsonPayload)
@@ -2176,16 +1961,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/responses/404/content/application\/json`.
@@ -2264,21 +2039,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                             case id
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addFriend.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            self.id = try container.decode(
-                                Swift.String.self,
-                                forKey: .id
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error",
-                                "id"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/POST/responses/409/content/application\/json`.
@@ -2480,16 +2240,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/401/content/application\/json`.
                     case json(Operations.getFriend.Output.Unauthorized.Body.jsonPayload)
@@ -2559,16 +2309,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/GET/responses/404/content/application\/json`.
@@ -2904,16 +2644,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changeFriend.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/400/content/application\/json`.
                     case json(Operations.changeFriend.Output.BadRequest.Body.jsonPayload)
@@ -2984,16 +2714,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changeFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/401/content/application\/json`.
                     case json(Operations.changeFriend.Output.Unauthorized.Body.jsonPayload)
@@ -3063,16 +2783,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changeFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/PATCH/responses/404/content/application\/json`.
@@ -3258,16 +2968,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/DELETE/responses/401/content/application\/json`.
                     case json(Operations.deleteFriend.Output.Unauthorized.Body.jsonPayload)
@@ -3337,16 +3037,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/DELETE/responses/404/content/application\/json`.
@@ -3509,26 +3199,6 @@ internal enum Operations {
                                 case dueOn
                                 case waitsForCatchUp
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.rhythm = try container.decodeIfPresent(
-                                    Swift.Int.self,
-                                    forKey: .rhythm
-                                )
-                                self.dueOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .dueOn
-                                )
-                                self.waitsForCatchUp = try container.decode(
-                                    Swift.Bool.self,
-                                    forKey: .waitsForCatchUp
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "rhythm",
-                                    "dueOn",
-                                    "waitsForCatchUp"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/json/choices`.
                         internal typealias choicesPayload = [Operations.getRhythmChoices.Output.Ok.Body.jsonPayload.choicesPayloadPayload]
@@ -3543,16 +3213,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case choices
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.choices = try container.decode(
-                                Operations.getRhythmChoices.Output.Ok.Body.jsonPayload.choicesPayload.self,
-                                forKey: .choices
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "choices"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/200/content/application\/json`.
@@ -3624,16 +3284,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/401/content/application\/json`.
                     case json(Operations.getRhythmChoices.Output.Unauthorized.Body.jsonPayload)
@@ -3703,16 +3353,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getRhythmChoices.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/rhythm-choices/GET/responses/404/content/application\/json`.
@@ -3940,16 +3580,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.takeBreak.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/break/PUT/responses/400/content/application\/json`.
                     case json(Operations.takeBreak.Output.BadRequest.Body.jsonPayload)
@@ -4020,16 +3650,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.takeBreak.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/break/PUT/responses/401/content/application\/json`.
                     case json(Operations.takeBreak.Output.Unauthorized.Body.jsonPayload)
@@ -4099,16 +3719,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.takeBreak.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/break/PUT/responses/404/content/application\/json`.
@@ -4310,16 +3920,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.endBreak.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/break/DELETE/responses/401/content/application\/json`.
                     case json(Operations.endBreak.Output.Unauthorized.Body.jsonPayload)
@@ -4389,16 +3989,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.endBreak.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/break/DELETE/responses/404/content/application\/json`.
@@ -4600,16 +4190,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.restoreFriend.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/restore/POST/responses/401/content/application\/json`.
                     case json(Operations.restoreFriend.Output.Unauthorized.Body.jsonPayload)
@@ -4679,16 +4259,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.restoreFriend.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/restore/POST/responses/404/content/application\/json`.
@@ -4937,41 +4507,6 @@ internal enum Operations {
                                         case doneOn
                                         case rhythmDueOn
                                     }
-                                    internal init(from decoder: any Swift.Decoder) throws {
-                                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                                        self.id = try container.decode(
-                                            Swift.String.self,
-                                            forKey: .id
-                                        )
-                                        self.shortName = try container.decode(
-                                            Swift.String.self,
-                                            forKey: .shortName
-                                        )
-                                        self.contactId = try container.decodeIfPresent(
-                                            Swift.String.self,
-                                            forKey: .contactId
-                                        )
-                                        self.state = try container.decode(
-                                            Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayloadPayload.statePayload.self,
-                                            forKey: .state
-                                        )
-                                        self.doneOn = try container.decodeIfPresent(
-                                            Swift.String.self,
-                                            forKey: .doneOn
-                                        )
-                                        self.rhythmDueOn = try container.decodeIfPresent(
-                                            Swift.String.self,
-                                            forKey: .rhythmDueOn
-                                        )
-                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                            "id",
-                                            "shortName",
-                                            "contactId",
-                                            "state",
-                                            "doneOn",
-                                            "rhythmDueOn"
-                                        ])
-                                    }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friends`.
                                 internal typealias friendsPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayloadPayload]
@@ -5004,26 +4539,6 @@ internal enum Operations {
                                         case id
                                         case name
                                         case contactId
-                                    }
-                                    internal init(from decoder: any Swift.Decoder) throws {
-                                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                                        self.id = try container.decode(
-                                            Swift.String.self,
-                                            forKey: .id
-                                        )
-                                        self.name = try container.decode(
-                                            Swift.String.self,
-                                            forKey: .name
-                                        )
-                                        self.contactId = try container.decodeIfPresent(
-                                            Swift.String.self,
-                                            forKey: .contactId
-                                        )
-                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                            "id",
-                                            "name",
-                                            "contactId"
-                                        ])
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
@@ -5067,21 +4582,6 @@ internal enum Operations {
                                     internal enum CodingKeys: String, CodingKey {
                                         case friendId
                                         case nextDueOn
-                                    }
-                                    internal init(from decoder: any Swift.Decoder) throws {
-                                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                                        self.friendId = try container.decode(
-                                            Swift.String.self,
-                                            forKey: .friendId
-                                        )
-                                        self.nextDueOn = try container.decode(
-                                            Swift.String.self,
-                                            forKey: .nextDueOn
-                                        )
-                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                            "friendId",
-                                            "nextDueOn"
-                                        ])
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/renewsRhythmFor`.
@@ -5198,136 +4698,6 @@ internal enum Operations {
                                     case renewsRhythmFor
                                     case backLine
                                 }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self.id = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .id
-                                    )
-                                    self.kind = try container.decode(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.kindPayload.self,
-                                        forKey: .kind
-                                    )
-                                    self.nudgeType = try container.decodeIfPresent(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.nudgeTypePayload.self,
-                                        forKey: .nudgeType
-                                    )
-                                    self.text = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .text
-                                    )
-                                    self.details = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .details
-                                    )
-                                    self.countsAs = try container.decode(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.countsAsPayload.self,
-                                        forKey: .countsAs
-                                    )
-                                    self.stars = try container.decode(
-                                        Swift.Int.self,
-                                        forKey: .stars
-                                    )
-                                    self.day = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .day
-                                    )
-                                    self.time = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .time
-                                    )
-                                    self.state = try container.decode(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.statePayload.self,
-                                        forKey: .state
-                                    )
-                                    self.label = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .label
-                                    )
-                                    self.line = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .line
-                                    )
-                                    self.place = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .place
-                                    )
-                                    self.firstDay = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .firstDay
-                                    )
-                                    self.keptYourWord = try container.decode(
-                                        Swift.Bool.self,
-                                        forKey: .keptYourWord
-                                    )
-                                    self.bonusStars = try container.decode(
-                                        Swift.Int.self,
-                                        forKey: .bonusStars
-                                    )
-                                    self.makesUpForBubbleId = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .makesUpForBubbleId
-                                    )
-                                    self.friends = try container.decode(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload.self,
-                                        forKey: .friends
-                                    )
-                                    self.friend = try container.decodeIfPresent(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload.self,
-                                        forKey: .friend
-                                    )
-                                    self.writtenBy = try container.decodeIfPresent(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload.self,
-                                        forKey: .writtenBy
-                                    )
-                                    self.rerollsLeft = try container.decodeIfPresent(
-                                        Swift.Int.self,
-                                        forKey: .rerollsLeft
-                                    )
-                                    self.notToday = try container.decodeIfPresent(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.notTodayPayload.self,
-                                        forKey: .notToday
-                                    )
-                                    self.birthdayToday = try container.decodeIfPresent(
-                                        Swift.Bool.self,
-                                        forKey: .birthdayToday
-                                    )
-                                    self.renewsRhythmFor = try container.decodeIfPresent(
-                                        Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.renewsRhythmForPayload.self,
-                                        forKey: .renewsRhythmFor
-                                    )
-                                    self.backLine = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .backLine
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "id",
-                                        "kind",
-                                        "nudgeType",
-                                        "text",
-                                        "details",
-                                        "countsAs",
-                                        "stars",
-                                        "day",
-                                        "time",
-                                        "state",
-                                        "label",
-                                        "line",
-                                        "place",
-                                        "firstDay",
-                                        "keptYourWord",
-                                        "bonusStars",
-                                        "makesUpForBubbleId",
-                                        "friends",
-                                        "friend",
-                                        "writtenBy",
-                                        "rerollsLeft",
-                                        "notToday",
-                                        "birthdayToday",
-                                        "renewsRhythmFor",
-                                        "backLine"
-                                    ])
-                                }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubbles`.
                             internal typealias bubblesPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload]
@@ -5366,31 +4736,6 @@ internal enum Operations {
                                     case name
                                     case contactId
                                     case count
-                                }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self.id = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .id
-                                    )
-                                    self.name = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .name
-                                    )
-                                    self.contactId = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .contactId
-                                    )
-                                    self.count = try container.decode(
-                                        Swift.Int.self,
-                                        forKey: .count
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "id",
-                                        "name",
-                                        "contactId",
-                                        "count"
-                                    ])
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/friends`.
@@ -5433,41 +4778,6 @@ internal enum Operations {
                                 case done
                                 case total
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.date = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .date
-                                )
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.bubbles = try container.decode(
-                                    Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayload.self,
-                                    forKey: .bubbles
-                                )
-                                self.friends = try container.decode(
-                                    Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.friendsPayload.self,
-                                    forKey: .friends
-                                )
-                                self.done = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .done
-                                )
-                                self.total = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .total
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "date",
-                                    "name",
-                                    "bubbles",
-                                    "friends",
-                                    "done",
-                                    "total"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/days`.
                         internal typealias daysPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload]
@@ -5494,26 +4804,6 @@ internal enum Operations {
                             case hasFriends
                             case days
                             case rerollsPaused
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.hasFriends = try container.decode(
-                                Swift.Bool.self,
-                                forKey: .hasFriends
-                            )
-                            self.days = try container.decode(
-                                Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload.self,
-                                forKey: .days
-                            )
-                            self.rerollsPaused = try container.decode(
-                                Swift.Bool.self,
-                                forKey: .rerollsPaused
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "hasFriends",
-                                "days",
-                                "rerollsPaused"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/application\/json`.
@@ -5585,16 +4875,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getToday.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/401/content/application\/json`.
                     case json(Operations.getToday.Output.Unauthorized.Body.jsonPayload)
@@ -5664,16 +4944,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getToday.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/404/content/application\/json`.
@@ -5989,16 +5259,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.makePromise.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/responses/400/content/application\/json`.
                     case json(Operations.makePromise.Output.BadRequest.Body.jsonPayload)
@@ -6068,16 +5328,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.makePromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/responses/401/content/application\/json`.
@@ -6149,16 +5399,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.makePromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/responses/404/content/application\/json`.
                     case json(Operations.makePromise.Output.NotFound.Body.jsonPayload)
@@ -6228,16 +5468,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.makePromise.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/responses/409/content/application\/json`.
@@ -6483,21 +5713,6 @@ internal enum Operations {
                             case bubble
                             case changeId
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.changeId = try container.decodeIfPresent(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "changeId"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/responses/200/content/application\/json`.
                     case json(Operations.changePromise.Output.Ok.Body.jsonPayload)
@@ -6569,16 +5784,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changePromise.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/responses/400/content/application\/json`.
                     case json(Operations.changePromise.Output.BadRequest.Body.jsonPayload)
@@ -6648,16 +5853,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changePromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/responses/401/content/application\/json`.
@@ -6729,16 +5924,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changePromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/responses/404/content/application\/json`.
                     case json(Operations.changePromise.Output.NotFound.Body.jsonPayload)
@@ -6809,16 +5994,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.changePromise.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/responses/409/content/application\/json`.
@@ -7004,16 +6179,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deletePromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/401/content/application\/json`.
                     case json(Operations.deletePromise.Output.Unauthorized.Body.jsonPayload)
@@ -7083,16 +6248,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deletePromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/404/content/application\/json`.
@@ -7165,16 +6320,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deletePromise.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/DELETE/responses/409/content/application\/json`.
@@ -7443,16 +6588,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.promiseNudge.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/400/content/application\/json`.
                     case json(Operations.promiseNudge.Output.BadRequest.Body.jsonPayload)
@@ -7522,16 +6657,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.promiseNudge.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/401/content/application\/json`.
@@ -7603,16 +6728,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.promiseNudge.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/404/content/application\/json`.
                     case json(Operations.promiseNudge.Output.NotFound.Body.jsonPayload)
@@ -7682,16 +6797,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.promiseNudge.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/409/content/application\/json`.
@@ -7882,21 +6987,6 @@ internal enum Operations {
                                 case kind
                                 case keptYourWord
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.kind = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .kind
-                                )
-                                self.keptYourWord = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .keptYourWord
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "kind",
-                                    "keptYourWord"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stars`.
                         internal var stars: Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload
@@ -7932,26 +7022,6 @@ internal enum Operations {
                                 case shortName
                                 case nextDueOn
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.friendId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .friendId
-                                )
-                                self.shortName = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .shortName
-                                )
-                                self.nextDueOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .nextDueOn
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "friendId",
-                                    "shortName",
-                                    "nextDueOn"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/rhythmRenewed`.
                         internal typealias rhythmRenewedPayload = [Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayloadPayload]
@@ -7978,21 +7048,6 @@ internal enum Operations {
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
                                 case text
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.bubbleId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .bubbleId
-                                )
-                                self.text = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .text
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "bubbleId",
-                                    "text"
-                                ])
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant`.
@@ -8028,41 +7083,6 @@ internal enum Operations {
                             case changeId
                             case rhythmRenewed
                             case stillWant
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.stars = try container.decode(
-                                Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload.self,
-                                forKey: .stars
-                            )
-                            self.starTotal = try container.decode(
-                                Swift.Int.self,
-                                forKey: .starTotal
-                            )
-                            self.changeId = try container.decode(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            self.rhythmRenewed = try container.decode(
-                                Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayload.self,
-                                forKey: .rhythmRenewed
-                            )
-                            self.stillWant = try container.decodeIfPresent(
-                                Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload.self,
-                                forKey: .stillWant
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "stars",
-                                "starTotal",
-                                "changeId",
-                                "rhythmRenewed",
-                                "stillWant"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/application\/json`.
@@ -8135,16 +7155,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.keepBubble.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/400/content/application\/json`.
                     case json(Operations.keepBubble.Output.BadRequest.Body.jsonPayload)
@@ -8214,16 +7224,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.keepBubble.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/401/content/application\/json`.
@@ -8295,16 +7295,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.keepBubble.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/404/content/application\/json`.
                     case json(Operations.keepBubble.Output.NotFound.Body.jsonPayload)
@@ -8375,16 +7365,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.keepBubble.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/409/content/application\/json`.
@@ -8577,21 +7557,6 @@ internal enum Operations {
                             case bubble
                             case changeId
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.changeId = try container.decode(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "changeId"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/application\/json`.
                     case json(Operations.callOffPromise.Output.Ok.Body.jsonPayload)
@@ -8663,16 +7628,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.callOffPromise.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/400/content/application\/json`.
                     case json(Operations.callOffPromise.Output.BadRequest.Body.jsonPayload)
@@ -8743,16 +7698,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.callOffPromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/401/content/application\/json`.
                     case json(Operations.callOffPromise.Output.Unauthorized.Body.jsonPayload)
@@ -8822,16 +7767,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.callOffPromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/404/content/application\/json`.
@@ -8904,16 +7839,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.callOffPromise.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/409/content/application\/json`.
@@ -9140,16 +8065,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.friendCancelled.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/responses/400/content/application\/json`.
                     case json(Operations.friendCancelled.Output.BadRequest.Body.jsonPayload)
@@ -9220,16 +8135,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.friendCancelled.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/responses/401/content/application\/json`.
                     case json(Operations.friendCancelled.Output.Unauthorized.Body.jsonPayload)
@@ -9299,16 +8204,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.friendCancelled.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/responses/404/content/application\/json`.
@@ -9381,16 +8276,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.friendCancelled.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/friend-cancelled/POST/responses/409/content/application\/json`.
@@ -9682,16 +8567,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.pickNewDay.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/responses/400/content/application\/json`.
                     case json(Operations.pickNewDay.Output.BadRequest.Body.jsonPayload)
@@ -9761,16 +8636,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.pickNewDay.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/responses/401/content/application\/json`.
@@ -9842,16 +8707,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.pickNewDay.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/responses/404/content/application\/json`.
                     case json(Operations.pickNewDay.Output.NotFound.Body.jsonPayload)
@@ -9922,16 +8777,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.pickNewDay.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/responses/409/content/application\/json`.
@@ -10150,21 +8995,6 @@ internal enum Operations {
                                 case kind
                                 case keptYourWord
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.kind = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .kind
-                                )
-                                self.keptYourWord = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .keptYourWord
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "kind",
-                                    "keptYourWord"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stars`.
                         internal var stars: Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload
@@ -10200,26 +9030,6 @@ internal enum Operations {
                                 case shortName
                                 case nextDueOn
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.friendId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .friendId
-                                )
-                                self.shortName = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .shortName
-                                )
-                                self.nextDueOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .nextDueOn
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "friendId",
-                                    "shortName",
-                                    "nextDueOn"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/rhythmRenewed`.
                         internal typealias rhythmRenewedPayload = [Operations.caughtUp.Output.Ok.Body.jsonPayload.rhythmRenewedPayloadPayload]
@@ -10246,21 +9056,6 @@ internal enum Operations {
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
                                 case text
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.bubbleId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .bubbleId
-                                )
-                                self.text = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .text
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "bubbleId",
-                                    "text"
-                                ])
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant`.
@@ -10296,41 +9091,6 @@ internal enum Operations {
                             case changeId
                             case rhythmRenewed
                             case stillWant
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.stars = try container.decode(
-                                Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload.self,
-                                forKey: .stars
-                            )
-                            self.starTotal = try container.decode(
-                                Swift.Int.self,
-                                forKey: .starTotal
-                            )
-                            self.changeId = try container.decode(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            self.rhythmRenewed = try container.decode(
-                                Operations.caughtUp.Output.Ok.Body.jsonPayload.rhythmRenewedPayload.self,
-                                forKey: .rhythmRenewed
-                            )
-                            self.stillWant = try container.decodeIfPresent(
-                                Operations.caughtUp.Output.Ok.Body.jsonPayload.stillWantPayload.self,
-                                forKey: .stillWant
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "stars",
-                                "starTotal",
-                                "changeId",
-                                "rhythmRenewed",
-                                "stillWant"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/application\/json`.
@@ -10410,21 +9170,6 @@ internal enum Operations {
                                 case kind
                                 case keptYourWord
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.kind = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .kind
-                                )
-                                self.keptYourWord = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .keptYourWord
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "kind",
-                                    "keptYourWord"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stars`.
                         internal var stars: Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload
@@ -10460,26 +9205,6 @@ internal enum Operations {
                                 case shortName
                                 case nextDueOn
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.friendId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .friendId
-                                )
-                                self.shortName = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .shortName
-                                )
-                                self.nextDueOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .nextDueOn
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "friendId",
-                                    "shortName",
-                                    "nextDueOn"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/rhythmRenewed`.
                         internal typealias rhythmRenewedPayload = [Operations.caughtUp.Output.Created.Body.jsonPayload.rhythmRenewedPayloadPayload]
@@ -10506,21 +9231,6 @@ internal enum Operations {
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
                                 case text
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.bubbleId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .bubbleId
-                                )
-                                self.text = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .text
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "bubbleId",
-                                    "text"
-                                ])
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant`.
@@ -10556,41 +9266,6 @@ internal enum Operations {
                             case changeId
                             case rhythmRenewed
                             case stillWant
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.stars = try container.decode(
-                                Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload.self,
-                                forKey: .stars
-                            )
-                            self.starTotal = try container.decode(
-                                Swift.Int.self,
-                                forKey: .starTotal
-                            )
-                            self.changeId = try container.decode(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            self.rhythmRenewed = try container.decode(
-                                Operations.caughtUp.Output.Created.Body.jsonPayload.rhythmRenewedPayload.self,
-                                forKey: .rhythmRenewed
-                            )
-                            self.stillWant = try container.decodeIfPresent(
-                                Operations.caughtUp.Output.Created.Body.jsonPayload.stillWantPayload.self,
-                                forKey: .stillWant
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "stars",
-                                "starTotal",
-                                "changeId",
-                                "rhythmRenewed",
-                                "stillWant"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/application\/json`.
@@ -10663,16 +9338,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.caughtUp.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/400/content/application\/json`.
                     case json(Operations.caughtUp.Output.BadRequest.Body.jsonPayload)
@@ -10742,16 +9407,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.caughtUp.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/401/content/application\/json`.
@@ -10823,16 +9478,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.caughtUp.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/404/content/application\/json`.
                     case json(Operations.caughtUp.Output.NotFound.Body.jsonPayload)
@@ -10902,16 +9547,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.caughtUp.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/409/content/application\/json`.
@@ -11138,16 +9773,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.undoChange.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/undo/POST/responses/400/content/application\/json`.
                     case json(Operations.undoChange.Output.BadRequest.Body.jsonPayload)
@@ -11217,16 +9842,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.undoChange.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/undo/POST/responses/401/content/application\/json`.
@@ -11298,16 +9913,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.undoChange.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/undo/POST/responses/404/content/application\/json`.
                     case json(Operations.undoChange.Output.NotFound.Body.jsonPayload)
@@ -11377,16 +9982,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.undoChange.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/undo/POST/responses/409/content/application\/json`.
@@ -11565,21 +10160,6 @@ internal enum Operations {
                             case bubble
                             case changeId
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.changeId = try container.decode(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "changeId"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/application\/json`.
                     case json(Operations.skipNudge.Output.Ok.Body.jsonPayload)
@@ -11649,16 +10229,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.skipNudge.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/400/content/application\/json`.
@@ -11730,16 +10300,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.skipNudge.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/401/content/application\/json`.
                     case json(Operations.skipNudge.Output.Unauthorized.Body.jsonPayload)
@@ -11809,16 +10369,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.skipNudge.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/404/content/application\/json`.
@@ -11890,16 +10440,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.skipNudge.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/409/content/application\/json`.
@@ -12078,21 +10618,6 @@ internal enum Operations {
                             case bubble
                             case changeId
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.changeId = try container.decode(
-                                Swift.String.self,
-                                forKey: .changeId
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "changeId"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/application\/json`.
                     case json(Operations.notTodayNudge.Output.Ok.Body.jsonPayload)
@@ -12162,16 +10687,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.notTodayNudge.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/400/content/application\/json`.
@@ -12243,16 +10758,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.notTodayNudge.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/401/content/application\/json`.
                     case json(Operations.notTodayNudge.Output.Unauthorized.Body.jsonPayload)
@@ -12322,16 +10827,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.notTodayNudge.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/404/content/application\/json`.
@@ -12404,16 +10899,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.notTodayNudge.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/409/content/application\/json`.
@@ -12631,21 +11116,6 @@ internal enum Operations {
                             case bubble
                             case rerollsLeft
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.bubble = try container.decode(
-                                Components.Schemas.Bubble.self,
-                                forKey: .bubble
-                            )
-                            self.rerollsLeft = try container.decode(
-                                Swift.Int.self,
-                                forKey: .rerollsLeft
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "bubble",
-                                "rerollsLeft"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/responses/200/content/application\/json`.
                     case json(Operations.rerollNudge.Output.Ok.Body.jsonPayload)
@@ -12715,16 +11185,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.rerollNudge.Output.BadRequest.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/responses/400/content/application\/json`.
@@ -12796,16 +11256,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.rerollNudge.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/responses/401/content/application\/json`.
                     case json(Operations.rerollNudge.Output.Unauthorized.Body.jsonPayload)
@@ -12875,16 +11325,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.rerollNudge.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/responses/404/content/application\/json`.
@@ -12959,16 +11399,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.rerollNudge.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/responses/409/content/application\/json`.
                     case json(Operations.rerollNudge.Output.Conflict.Body.jsonPayload)
@@ -13038,16 +11468,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.rerollNudge.Output.ServiceUnavailable.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/reroll/POST/responses/503/content/application\/json`.
@@ -13249,16 +11669,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.restorePromise.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/401/content/application\/json`.
                     case json(Operations.restorePromise.Output.Unauthorized.Body.jsonPayload)
@@ -13328,16 +11738,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.restorePromise.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/restore/POST/responses/404/content/application\/json`.
@@ -13572,36 +11972,6 @@ internal enum Operations {
                                     case state
                                     case doneOn
                                 }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self.id = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .id
-                                    )
-                                    self.shortName = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .shortName
-                                    )
-                                    self.contactId = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .contactId
-                                    )
-                                    self.state = try container.decode(
-                                        Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload.statePayload.self,
-                                        forKey: .state
-                                    )
-                                    self.doneOn = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .doneOn
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "id",
-                                        "shortName",
-                                        "contactId",
-                                        "state",
-                                        "doneOn"
-                                    ])
-                                }
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friends`.
                             internal typealias friendsPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload]
@@ -13699,111 +12069,6 @@ internal enum Operations {
                                 case deletedAt
                                 case wipedOn
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.id = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .id
-                                )
-                                self.kind = try container.decode(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.kindPayload.self,
-                                    forKey: .kind
-                                )
-                                self.nudgeType = try container.decodeIfPresent(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.nudgeTypePayload.self,
-                                    forKey: .nudgeType
-                                )
-                                self.text = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .text
-                                )
-                                self.details = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .details
-                                )
-                                self.countsAs = try container.decode(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.countsAsPayload.self,
-                                    forKey: .countsAs
-                                )
-                                self.stars = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .stars
-                                )
-                                self.day = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .day
-                                )
-                                self.time = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .time
-                                )
-                                self.state = try container.decode(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.statePayload.self,
-                                    forKey: .state
-                                )
-                                self.label = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .label
-                                )
-                                self.line = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .line
-                                )
-                                self.place = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .place
-                                )
-                                self.firstDay = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .firstDay
-                                )
-                                self.keptYourWord = try container.decode(
-                                    Swift.Bool.self,
-                                    forKey: .keptYourWord
-                                )
-                                self.bonusStars = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .bonusStars
-                                )
-                                self.makesUpForBubbleId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .makesUpForBubbleId
-                                )
-                                self.friends = try container.decode(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload.self,
-                                    forKey: .friends
-                                )
-                                self.deletedAt = try container.decode(
-                                    Foundation.Date.self,
-                                    forKey: .deletedAt
-                                )
-                                self.wipedOn = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .wipedOn
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "id",
-                                    "kind",
-                                    "nudgeType",
-                                    "text",
-                                    "details",
-                                    "countsAs",
-                                    "stars",
-                                    "day",
-                                    "time",
-                                    "state",
-                                    "label",
-                                    "line",
-                                    "place",
-                                    "firstDay",
-                                    "keptYourWord",
-                                    "bonusStars",
-                                    "makesUpForBubbleId",
-                                    "friends",
-                                    "deletedAt",
-                                    "wipedOn"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promises`.
                         internal typealias promisesPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload]
@@ -13853,26 +12118,6 @@ internal enum Operations {
                                     case day
                                     case year
                                 }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self.month = try container.decode(
-                                        Swift.Int.self,
-                                        forKey: .month
-                                    )
-                                    self.day = try container.decode(
-                                        Swift.Int.self,
-                                        forKey: .day
-                                    )
-                                    self.year = try container.decodeIfPresent(
-                                        Swift.Int.self,
-                                        forKey: .year
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "month",
-                                        "day",
-                                        "year"
-                                    ])
-                                }
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/birthday`.
                             internal var birthday: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload?
@@ -13901,21 +12146,6 @@ internal enum Operations {
                                 internal enum CodingKeys: String, CodingKey {
                                     case since
                                     case until
-                                }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self.since = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .since
-                                    )
-                                    self.until = try container.decodeIfPresent(
-                                        Swift.String.self,
-                                        forKey: .until
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "since",
-                                        "until"
-                                    ])
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friendsPayload/onBreak`.
@@ -14014,101 +12244,6 @@ internal enum Operations {
                                 case deletedAt
                                 case wipedOn
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.id = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .id
-                                )
-                                self.firstName = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .firstName
-                                )
-                                self.middleName = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .middleName
-                                )
-                                self.lastName = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .lastName
-                                )
-                                self.shortName = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .shortName
-                                )
-                                self.contactId = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .contactId
-                                )
-                                self.rhythmDays = try container.decodeIfPresent(
-                                    Swift.Int.self,
-                                    forKey: .rhythmDays
-                                )
-                                self.birthday = try container.decodeIfPresent(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.birthdayPayload.self,
-                                    forKey: .birthday
-                                )
-                                self.pips = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .pips
-                                )
-                                self.lastCaughtUpOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .lastCaughtUpOn
-                                )
-                                self.onBreak = try container.decodeIfPresent(
-                                    Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload.onBreakPayload.self,
-                                    forKey: .onBreak
-                                )
-                                self.status = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .status
-                                )
-                                self.nudgesADay = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .nudgesADay
-                                )
-                                self.birthdayNudges = try container.decode(
-                                    Swift.Bool.self,
-                                    forKey: .birthdayNudges
-                                )
-                                self.rhythmDueOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .rhythmDueOn
-                                )
-                                self.nextRhythm = try container.decodeIfPresent(
-                                    Swift.Int.self,
-                                    forKey: .nextRhythm
-                                )
-                                self.deletedAt = try container.decode(
-                                    Foundation.Date.self,
-                                    forKey: .deletedAt
-                                )
-                                self.wipedOn = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .wipedOn
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "id",
-                                    "firstName",
-                                    "middleName",
-                                    "lastName",
-                                    "shortName",
-                                    "contactId",
-                                    "rhythmDays",
-                                    "birthday",
-                                    "pips",
-                                    "lastCaughtUpOn",
-                                    "onBreak",
-                                    "status",
-                                    "nudgesADay",
-                                    "birthdayNudges",
-                                    "rhythmDueOn",
-                                    "nextRhythm",
-                                    "deletedAt",
-                                    "wipedOn"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/friends`.
                         internal typealias friendsPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayloadPayload]
@@ -14129,21 +12264,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case promises
                             case friends
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.promises = try container.decode(
-                                Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayload.self,
-                                forKey: .promises
-                            )
-                            self.friends = try container.decode(
-                                Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.friendsPayload.self,
-                                forKey: .friends
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "promises",
-                                "friends"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/application\/json`.
@@ -14215,16 +12335,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/401/content/application\/json`.
                     case json(Operations.getRecentlyDeleted.Output.Unauthorized.Body.jsonPayload)
@@ -14294,16 +12404,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getRecentlyDeleted.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/404/content/application\/json`.
@@ -14489,16 +12589,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/401/content/application\/json`.
                     case json(Operations.deletePromiseNow.Output.Unauthorized.Body.jsonPayload)
@@ -14568,16 +12658,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deletePromiseNow.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/bubbles/{id}/DELETE/responses/404/content/application\/json`.
@@ -14763,16 +12843,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/401/content/application\/json`.
                     case json(Operations.deleteFriendNow.Output.Unauthorized.Body.jsonPayload)
@@ -14842,16 +12912,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.deleteFriendNow.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/recently-deleted/friends/{id}/DELETE/responses/404/content/application\/json`.
@@ -15000,21 +13060,6 @@ internal enum Operations {
                                     case _type = "type"
                                     case promise
                                 }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self._type = try container.decode(
-                                        Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload._typePayload.self,
-                                        forKey: ._type
-                                    )
-                                    self.promise = try container.decode(
-                                        Components.Schemas.Bubble.self,
-                                        forKey: .promise
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "type",
-                                        "promise"
-                                    ])
-                                }
                             }
                             /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/daysPayload/items`.
                             internal typealias itemsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayloadPayload]
@@ -15039,26 +13084,6 @@ internal enum Operations {
                                 case date
                                 case name
                                 case items
-                            }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.date = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .date
-                                )
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.items = try container.decode(
-                                    Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayloadPayload.itemsPayload.self,
-                                    forKey: .items
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "date",
-                                    "name",
-                                    "items"
-                                ])
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/days`.
@@ -15105,21 +13130,6 @@ internal enum Operations {
                                         case _type = "type"
                                         case promise
                                     }
-                                    internal init(from decoder: any Swift.Decoder) throws {
-                                        let container = try decoder.container(keyedBy: CodingKeys.self)
-                                        self._type = try container.decode(
-                                            Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload._typePayload.self,
-                                            forKey: ._type
-                                        )
-                                        self.promise = try container.decode(
-                                            Components.Schemas.Bubble.self,
-                                            forKey: .promise
-                                        )
-                                        try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                            "type",
-                                            "promise"
-                                        ])
-                                    }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/daysPayload/items`.
                                 internal typealias itemsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayloadPayload]
@@ -15144,26 +13154,6 @@ internal enum Operations {
                                     case date
                                     case name
                                     case items
-                                }
-                                internal init(from decoder: any Swift.Decoder) throws {
-                                    let container = try decoder.container(keyedBy: CodingKeys.self)
-                                    self.date = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .date
-                                    )
-                                    self.name = try container.decode(
-                                        Swift.String.self,
-                                        forKey: .name
-                                    )
-                                    self.items = try container.decode(
-                                        Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayloadPayload.itemsPayload.self,
-                                        forKey: .items
-                                    )
-                                    try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                        "date",
-                                        "name",
-                                        "items"
-                                    ])
                                 }
                             }
                             /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/monthsPayload/days`.
@@ -15194,31 +13184,6 @@ internal enum Operations {
                                 case count
                                 case days
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.month = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .month
-                                )
-                                self.name = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .name
-                                )
-                                self.count = try container.decode(
-                                    Swift.Int.self,
-                                    forKey: .count
-                                )
-                                self.days = try container.decode(
-                                    Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload.daysPayload.self,
-                                    forKey: .days
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "month",
-                                    "name",
-                                    "count",
-                                    "days"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/json/months`.
                         internal typealias monthsPayload = [Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayloadPayload]
@@ -15239,21 +13204,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case days
                             case months
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.days = try container.decode(
-                                Operations.getComingUp.Output.Ok.Body.jsonPayload.daysPayload.self,
-                                forKey: .days
-                            )
-                            self.months = try container.decode(
-                                Operations.getComingUp.Output.Ok.Body.jsonPayload.monthsPayload.self,
-                                forKey: .months
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "days",
-                                "months"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/200/content/application\/json`.
@@ -15325,16 +13275,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getComingUp.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/401/content/application\/json`.
                     case json(Operations.getComingUp.Output.Unauthorized.Body.jsonPayload)
@@ -15404,16 +13344,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.getComingUp.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/coming-up/GET/responses/404/content/application\/json`.
@@ -15542,16 +13472,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case added
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.added = try container.decode(
-                                Swift.Int.self,
-                                forKey: .added
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "added"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/201/content/application\/json`.
                     case json(Operations.addSampleBubbles.Output.Created.Body.jsonPayload)
@@ -15621,16 +13541,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addSampleBubbles.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/401/content/application\/json`.
@@ -15703,16 +13613,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/404/content/application\/json`.
                     case json(Operations.addSampleBubbles.Output.NotFound.Body.jsonPayload)
@@ -15783,16 +13683,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.addSampleBubbles.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/sample-today/POST/responses/409/content/application\/json`.
@@ -15976,46 +13866,6 @@ internal enum Operations {
                                 case day
                                 case dueOn
                             }
-                            internal init(from decoder: any Swift.Decoder) throws {
-                                let container = try decoder.container(keyedBy: CodingKeys.self)
-                                self.bubbleId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .bubbleId
-                                )
-                                self.friendId = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .friendId
-                                )
-                                self.nudgeType = try container.decode(
-                                    Operations.runNudges.Output.Ok.Body.jsonPayload.madePayloadPayload.nudgeTypePayload.self,
-                                    forKey: .nudgeType
-                                )
-                                self.text = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .text
-                                )
-                                self.countsAs = try container.decode(
-                                    Operations.runNudges.Output.Ok.Body.jsonPayload.madePayloadPayload.countsAsPayload.self,
-                                    forKey: .countsAs
-                                )
-                                self.day = try container.decode(
-                                    Swift.String.self,
-                                    forKey: .day
-                                )
-                                self.dueOn = try container.decodeIfPresent(
-                                    Swift.String.self,
-                                    forKey: .dueOn
-                                )
-                                try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                    "bubbleId",
-                                    "friendId",
-                                    "nudgeType",
-                                    "text",
-                                    "countsAs",
-                                    "day",
-                                    "dueOn"
-                                ])
-                            }
                         }
                         /// - Remark: Generated from `#/paths/v1/debug/run-nudges/POST/responses/200/content/json/made`.
                         internal typealias madePayload = [Operations.runNudges.Output.Ok.Body.jsonPayload.madePayloadPayload]
@@ -16030,16 +13880,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case made
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.made = try container.decode(
-                                Operations.runNudges.Output.Ok.Body.jsonPayload.madePayload.self,
-                                forKey: .made
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "made"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/run-nudges/POST/responses/200/content/application\/json`.
@@ -16111,16 +13951,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.runNudges.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/run-nudges/POST/responses/401/content/application\/json`.
                     case json(Operations.runNudges.Output.Unauthorized.Body.jsonPayload)
@@ -16190,16 +14020,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.runNudges.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/run-nudges/POST/responses/404/content/application\/json`.
@@ -16328,16 +14148,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case today
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.today = try container.decode(
-                                Swift.String.self,
-                                forKey: .today
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "today"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/next-day/POST/responses/200/content/application\/json`.
                     case json(Operations.nextDay.Output.Ok.Body.jsonPayload)
@@ -16407,16 +14217,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.nextDay.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/next-day/POST/responses/401/content/application\/json`.
@@ -16488,16 +14288,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.nextDay.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/next-day/POST/responses/404/content/application\/json`.
                     case json(Operations.nextDay.Output.NotFound.Body.jsonPayload)
@@ -16567,16 +14357,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.nextDay.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/next-day/POST/responses/409/content/application\/json`.
@@ -16705,16 +14485,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case today
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.today = try container.decode(
-                                Swift.String.self,
-                                forKey: .today
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "today"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/start-over/POST/responses/200/content/application\/json`.
                     case json(Operations.startOver.Output.Ok.Body.jsonPayload)
@@ -16784,16 +14554,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.startOver.Output.Unauthorized.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/start-over/POST/responses/401/content/application\/json`.
@@ -16865,16 +14625,6 @@ internal enum Operations {
                         internal enum CodingKeys: String, CodingKey {
                             case error
                         }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.startOver.Output.NotFound.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
-                        }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/start-over/POST/responses/404/content/application\/json`.
                     case json(Operations.startOver.Output.NotFound.Body.jsonPayload)
@@ -16944,16 +14694,6 @@ internal enum Operations {
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case error
-                        }
-                        internal init(from decoder: any Swift.Decoder) throws {
-                            let container = try decoder.container(keyedBy: CodingKeys.self)
-                            self.error = try container.decode(
-                                Operations.startOver.Output.Conflict.Body.jsonPayload.errorPayload.self,
-                                forKey: .error
-                            )
-                            try decoder.ensureNoAdditionalProperties(knownKeys: [
-                                "error"
-                            ])
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/debug/start-over/POST/responses/409/content/application\/json`.

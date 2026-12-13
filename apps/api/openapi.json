@@ -346,8 +346,7 @@
               "month",
               "day",
               "year"
-            ],
-            "additionalProperties": false
+            ]
           },
           "pips": {
             "type": "integer",
@@ -373,8 +372,7 @@
             "required": [
               "since",
               "until"
-            ],
-            "additionalProperties": false
+            ]
           },
           "status": {
             "type": "string"
@@ -415,8 +413,7 @@
           "birthdayNudges",
           "rhythmDueOn",
           "nextRhythm"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Bubble": {
         "type": "object",
@@ -547,8 +544,7 @@
                 "shortName",
                 "state",
                 "doneOn"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         },
@@ -571,8 +567,7 @@
           "bonusStars",
           "makesUpForBubbleId",
           "friends"
-        ],
-        "additionalProperties": false
+        ]
       }
     }
   },
@@ -602,8 +597,7 @@
                   "required": [
                     "status",
                     "commit"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -632,8 +626,7 @@
                   },
                   "required": [
                     "status"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -661,8 +654,7 @@
                   "required": [
                     "status",
                     "missing"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -698,8 +690,7 @@
                   "required": [
                     "id",
                     "timeZone"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -720,8 +711,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -742,8 +732,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -796,8 +785,7 @@
                   "required": [
                     "id",
                     "timeZone"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -819,8 +807,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -841,8 +828,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -898,8 +884,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -920,8 +905,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -942,8 +926,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -964,8 +947,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1015,15 +997,13 @@
                         "required": [
                           "group",
                           "friends"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "groups"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1044,8 +1024,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1066,8 +1045,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1179,8 +1157,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1201,8 +1178,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1223,8 +1199,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1249,8 +1224,7 @@
                   "required": [
                     "error",
                     "id"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1305,8 +1279,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1327,8 +1300,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1474,8 +1446,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1496,8 +1467,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1518,8 +1488,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1565,8 +1534,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1587,8 +1555,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1647,15 +1614,13 @@
                           "rhythm",
                           "dueOn",
                           "waitsForCatchUp"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "choices"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1676,8 +1641,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1698,8 +1662,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1773,8 +1736,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1795,8 +1757,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1817,8 +1778,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1871,8 +1831,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1893,8 +1852,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1949,8 +1907,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1971,8 +1928,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2146,8 +2102,7 @@
                                       "shortName",
                                       "state",
                                       "doneOn"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   }
                                 },
                                 "friend": {
@@ -2167,8 +2122,7 @@
                                   "required": [
                                     "id",
                                     "name"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 "writtenBy": {
                                   "type": "string",
@@ -2207,8 +2161,7 @@
                                     "required": [
                                       "friendId",
                                       "nextDueOn"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   }
                                 },
                                 "backLine": {
@@ -2235,8 +2188,7 @@
                                 "makesUpForBubbleId",
                                 "friends",
                                 "friend"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "friends": {
@@ -2263,8 +2215,7 @@
                                 "id",
                                 "name",
                                 "count"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "done": {
@@ -2285,8 +2236,7 @@
                           "friends",
                           "done",
                           "total"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "rerollsPaused": {
@@ -2297,8 +2247,7 @@
                     "hasFriends",
                     "days",
                     "rerollsPaused"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2319,8 +2268,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2341,8 +2289,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2462,8 +2409,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2484,8 +2430,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2506,8 +2451,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2528,8 +2472,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2641,8 +2584,7 @@
                   },
                   "required": [
                     "bubble"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2664,8 +2606,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2686,8 +2627,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2708,8 +2648,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2731,8 +2670,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2778,8 +2716,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2800,8 +2737,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2824,8 +2760,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2929,8 +2864,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2951,8 +2885,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2973,8 +2906,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2995,8 +2927,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3079,8 +3010,7 @@
                       "required": [
                         "kind",
                         "keptYourWord"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "starTotal": {
                       "type": "integer",
@@ -3110,8 +3040,7 @@
                           "friendId",
                           "shortName",
                           "nextDueOn"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "stillWant": {
@@ -3128,8 +3057,7 @@
                       "required": [
                         "bubbleId",
                         "text"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
@@ -3139,8 +3067,7 @@
                     "changeId",
                     "rhythmRenewed",
                     "stillWant"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3162,8 +3089,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3184,8 +3110,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3206,8 +3131,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3229,8 +3153,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3306,8 +3229,7 @@
                   "required": [
                     "bubble",
                     "changeId"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3329,8 +3251,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3351,8 +3272,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3373,8 +3293,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3397,8 +3316,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3472,8 +3390,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3494,8 +3411,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3516,8 +3432,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3540,8 +3455,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3637,8 +3551,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3659,8 +3572,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3681,8 +3593,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3704,8 +3615,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3806,8 +3716,7 @@
                       "required": [
                         "kind",
                         "keptYourWord"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "starTotal": {
                       "type": "integer",
@@ -3837,8 +3746,7 @@
                           "friendId",
                           "shortName",
                           "nextDueOn"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "stillWant": {
@@ -3855,8 +3763,7 @@
                       "required": [
                         "bubbleId",
                         "text"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
@@ -3866,8 +3773,7 @@
                     "changeId",
                     "rhythmRenewed",
                     "stillWant"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3899,8 +3805,7 @@
                       "required": [
                         "kind",
                         "keptYourWord"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "starTotal": {
                       "type": "integer",
@@ -3930,8 +3835,7 @@
                           "friendId",
                           "shortName",
                           "nextDueOn"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "stillWant": {
@@ -3948,8 +3852,7 @@
                       "required": [
                         "bubbleId",
                         "text"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
@@ -3959,8 +3862,7 @@
                     "changeId",
                     "rhythmRenewed",
                     "stillWant"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -3982,8 +3884,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4004,8 +3905,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4026,8 +3926,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4048,8 +3947,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4123,8 +4021,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4145,8 +4042,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4167,8 +4063,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4189,8 +4084,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4256,8 +4150,7 @@
                   "required": [
                     "bubble",
                     "changeId"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4278,8 +4171,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4300,8 +4192,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4322,8 +4213,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4345,8 +4235,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4412,8 +4301,7 @@
                   "required": [
                     "bubble",
                     "changeId"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4434,8 +4322,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4456,8 +4343,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4478,8 +4364,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4502,8 +4387,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4600,8 +4484,7 @@
                   "required": [
                     "bubble",
                     "rerollsLeft"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4622,8 +4505,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4644,8 +4526,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4666,8 +4547,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4691,8 +4571,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4713,8 +4592,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4769,8 +4647,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4791,8 +4668,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -4949,8 +4825,7 @@
                                 "shortName",
                                 "state",
                                 "doneOn"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "deletedAt": {
@@ -4983,8 +4858,7 @@
                           "friends",
                           "deletedAt",
                           "wipedOn"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "friends": {
@@ -5044,8 +4918,7 @@
                               "month",
                               "day",
                               "year"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "pips": {
                             "type": "integer",
@@ -5071,8 +4944,7 @@
                             "required": [
                               "since",
                               "until"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "status": {
                             "type": "string"
@@ -5123,16 +4995,14 @@
                           "nextRhythm",
                           "deletedAt",
                           "wipedOn"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "promises",
                     "friends"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5153,8 +5023,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5175,8 +5044,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5224,8 +5092,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5246,8 +5113,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5295,8 +5161,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5317,8 +5182,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5373,8 +5237,7 @@
                               "required": [
                                 "type",
                                 "promise"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           }
                         },
@@ -5382,8 +5245,7 @@
                           "date",
                           "name",
                           "items"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "months": {
@@ -5431,8 +5293,7 @@
                                     "required": [
                                       "type",
                                       "promise"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   }
                                 }
                               },
@@ -5440,8 +5301,7 @@
                                 "date",
                                 "name",
                                 "items"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           }
                         },
@@ -5450,16 +5310,14 @@
                           "name",
                           "count",
                           "days"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "days",
                     "months"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5480,8 +5338,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5502,8 +5359,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5537,8 +5393,7 @@
                   },
                   "required": [
                     "added"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5559,8 +5414,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5582,8 +5436,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5605,8 +5458,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5683,15 +5535,13 @@
                           "text",
                           "countsAs",
                           "day"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "made"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5712,8 +5562,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5734,8 +5583,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5769,8 +5617,7 @@
                   },
                   "required": [
                     "today"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5791,8 +5638,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5813,8 +5659,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5835,8 +5680,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5870,8 +5714,7 @@
                   },
                   "required": [
                     "today"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5892,8 +5735,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5914,8 +5756,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -5936,8 +5777,7 @@
                   },
                   "required": [
                     "error"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }

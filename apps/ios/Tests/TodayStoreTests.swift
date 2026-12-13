@@ -58,6 +58,27 @@ import Testing
         }
     }
 
+    // A server one change ahead of this build sends fields the app doesn't know yet: on Today, on a bubble and on a
+    // friend. The app reads what it knows and skips the rest (apps/api/src/app.ts, openObjects). Break: the generated
+    // client refusing the whole answer, so Today shows an error until the phone is updated.
+    @Test func todayLoadsWhenTheServerSendsFieldsTheAppDoesntKnow() async throws {
+        let bubble = #"""
+            {"id":"p1","kind":"promise","nudgeType":null,"text":"Basketball","details":"","countsAs":"meet_up",
+             "stars":80,"day":"2026-12-08","time":null,"state":"open","label":"Promise","line":null,"place":null,
+             "firstDay":"2026-12-08","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"newOnBubble":1,
+             "friends":[{"id":"sam","shortName":"Sam","state":"open","doneOn":null,"newOnFriend":"x"}],"friend":null}
+            """#
+        let today = FakeServer.Answer.json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"newOnToday":{"a":[1]},"days":[{"date":"2026-12-08","#
+                + #""name":"Tue","bubbles":[\#(bubble)],"friends":[],"done":0,"total":1}]}"#)
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: FakeServer([today]), accessToken: { realToken }),
+            clock: clock, retryPause: .seconds(1))
+        await store.load()
+        #expect(try basketball(store).text == "Basketball")
+    }
+
     // Spec F4 6: a pill under the strip goes after 6 s (NudgeMotion.undoWindow), and a newer pill isn't cut short by
     // an older one's time. Break: a pill that stays, leaves early, or takes the next one with it.
     @Test func aPillGoesAfterSixSeconds() async {
