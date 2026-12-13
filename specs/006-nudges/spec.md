@@ -156,7 +156,9 @@ Priya's birthday Sat Dec 19):
   before (the date: a weekday would read as today, being the same one, 2026-12-12), none on the day; the line: "Turns 30" with a year, else none (each fact once, 2026-12-12). Neither rerolls (only rhythm nudges do). A birthday added (or a friend added)
   under 7 days before it still gets the week-before nudge if it's 2 or more days away, from the next night (5c).
   Switching a friend's birthday nudges off hides their open ones (still `open`, like a break); on again before the
-  day, they're back; once the day has passed while off, they end `not_needed` (5e). The job makes each birthday nudge
+  day, they're back; on again once the birthday has passed, they end `not_needed` (5e; the server doesn't keep when
+  the switch went off, so one already past when it went off ends too, 2026-12-13), and so do all of them when the
+  friend has no birthday any more. The job makes each birthday nudge
   on the night its own day starts (`day` = 7 days before, or the birthday), never earlier, so neither waits unseen.
 - **Taking a break:** no new nudges for that friend, and their open nudges leave the board until it ends (F2).
   A hidden nudge (a break, birthday nudges off) needs no answer: it never stops a day clearing.
