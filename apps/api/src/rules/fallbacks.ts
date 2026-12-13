@@ -1,0 +1,47 @@
+// The hand-written nudges (specs/006-nudges "The nightly job and the AI"): what a rhythm nudge says when the AI can't
+// help (the cap reached, Anthropic down, a refusal, a bad answer), so a rhythm nudge always comes. Verb first, under
+// 40 characters, no names (the chip already shows who). Each kind's words follow the pick order in
+// nudge-rebuild-spec ("Counts as"): a thing changes hands is Give, a job for them is Help, and so on.
+import type { CountsAs } from "./stars.js";
+
+export const fallbacks: Record<CountsAs, readonly string[]> = {
+  text: [
+    "Send them a photo from your day",
+    "Text them a song you've had on repeat",
+    "Ask how their week is going",
+    "Send a quick thinking-of-you",
+  ],
+  call: ["Call just to hear how they are", "Ring them on your walk home", "Call and catch up on the news"],
+  think_of_them: [
+    "Think of one thing you love about them",
+    "Remember a favourite day together",
+    "Wish them a good week, quietly",
+  ],
+  play: ["Play a quick online game together", "Watch the same show and swap takes", "Start a word game with them"],
+  give: ["Mail them a handwritten card", "Lend them a book you loved", "Send them a little treat"],
+  help: ["Run an errand for them", "Help with a job they've put off", "Lend a hand with something they need"],
+  meet_up: ["Grab a coffee together", "Go for a walk together", "Share a meal this week"],
+};
+
+// The list in turn, one kind after another, so two in a row are never the same kind.
+const inTurn: { text: string; countsAs: CountsAs }[] = (() => {
+  const kinds = Object.keys(fallbacks) as CountsAs[];
+  const longest = Math.max(...kinds.map((k) => fallbacks[k].length));
+  const all: { text: string; countsAs: CountsAs }[] = [];
+  for (let i = 0; i < longest; i += 1) {
+    for (const countsAs of kinds) {
+      const text = fallbacks[countsAs][i];
+      if (text !== undefined) all.push({ text, countsAs });
+    }
+  }
+  return all;
+})();
+
+// The next hand-written nudge for a friend: the first in turn that isn't among the last 10 bubbles with them
+// (`recent`, newest first); if all are, the one used longest ago.
+export function fallbackFor(recent: string[]): { text: string; countsAs: CountsAs } {
+  const last10 = recent.slice(0, 10);
+  const unused = inTurn.find((f) => !last10.includes(f.text));
+  if (unused !== undefined) return unused;
+  return inTurn.reduce((a, b) => (last10.indexOf(b.text) > last10.indexOf(a.text) ? b : a));
+}

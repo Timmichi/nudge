@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+import { fallbackFor, fallbacks } from "./fallbacks.js";
+import { checkWritten, firstPassing, nudgesFor, type NightFriend, type OnBoard } from "./nudges.js";
+import { countsAsKinds } from "./stars.js";
+import { titleFits } from "./title.js";
+
+// specs/006-nudges "Example rows": Noah weekly, last caught up Mon Dec 7, so due Mon Dec 14, shows from Sat Dec 12;
+// Priya's birthday Sat Dec 19. Every expected value below is worked out from the spec's rules by hand.
+const friend = (changes: Partial<NightFriend>): NightFriend => ({
+  id: "noah",
+  rhythmDays: null,
+  rhythmDueOn: null,
+  nextRhythmDays: null,
+  addedOn: "2026-10-01",
+  lastCaughtUpOn: null,
+  cancelledOn: [],
+  breakStartedOn: null,
+  breakUntil: null,
+  birthday: null,
+  birthdayNudges: true,
+  nudgesADay: 1,
+  ...changes,
+});
+const noah = friend({ rhythmDays: 7, lastCaughtUpOn: "2026-12-07" });
+const priya = friend({ id: "priya", birthday: { month: 12, day: 19, year: null } });
+const none = new Set<string>();
+const keysOf = (made: { key: string }[]) => made.map((m) => m.key);
+
+describe("a rhythm nudge", () => {
+  // Break: making it before its shows-from day, or a second while one is open (the key is unique among open rows).
+  it("comes on its shows-from night, due on the due day, and never twice while one is open", () => {
+    expect(nudgesFor(noah, "2026-12-11", none, [])).toEqual([]);
+    expect(nudgesFor(noah, "2026-12-12", none, [])).toEqual([
+      { nudgeType: "rhythm", key: "rhythm:noah", day: "2026-12-12", dueOn: "2026-12-14" },
+    ]);
+    expect(nudgesFor(noah, "2026-12-13", new Set(["rhythm:noah"]), [])).toEqual([]);
+  });
+
+  // Break: making nudges for a friend you're taking a break from.
+  it("doesn't come during a break, nor do birthdays", () => {
+    const resting = friend({ ...noah, birthday: { month: 12, day: 19, year: null }, breakStartedOn: "2026-12-01" });
+    expect(nudgesFor(resting, "2026-12-12", none, [])).toEqual([]);
+  });
+});
+
+describe("birthday nudges", () => {
+  // Break: the week-before nudge a day off, a missing key year, or the wrong words or kind (F5b, the pick order).
+  it("make 'Plan something special' 7 days before and 'Text happy birthday' on the day", () => {
+    expect(nudgesFor(priya, "2026-12-11", none, [])).toEqual([]);
+    expect(nudgesFor(priya, "2026-12-12", none, [])).toEqual([
+      {
+        nudgeType: "birthday",
+        key: "birthday:priya:2026:before",
+        day: "2026-12-12",
+        text: "Plan something special",
+        countsAs: "think_of_them",
+        onTheDay: false,
+      },
+    ]);
+    expect(nudgesFor(priya, "2026-12-19", new Set(["birthday:priya:2026:before"]), [])).toEqual([
+      {
+        nudgeType: "birthday",
+        key: "birthday:priya:2026:day",
+        day: "2026-12-19",
+        text: "Text happy birthday",
+        countsAs: "text",
+        onTheDay: true,
+      },
+    ]);
+  });
+
+  // Break: making an answered one again (keys hold every birthday nudge ever made), or none with the switch off.
+  it("never come twice in a year, and not at all with birthday nudges off", () => {
+    expect(nudgesFor(priya, "2026-12-13", new Set(["birthday:priya:2026:before"]), [])).toEqual([]);
+    expect(nudgesFor({ ...priya, birthdayNudges: false }, "2026-12-12", none, [])).toEqual([]);
+  });
+
+  // Break: Feb 29 skipped in other years, or kept as Feb 29 in a leap year.
+  it("fall on Feb 28 for a Feb 29 birthday outside leap years", () => {
+    const leap = { ...priya, birthday: { month: 2, day: 29, year: 2000 } };
+    expect(keysOf(nudgesFor(leap, "2027-02-21", none, []))).toEqual(["birthday:priya:2027:before"]);
+    expect(keysOf(nudgesFor(leap, "2027-02-28", none, []))).toEqual(["birthday:priya:2027:day"]);
+    expect(keysOf(nudgesFor(leap, "2028-02-29", none, []))).toEqual(["birthday:priya:2028:day"]);
+  });
+
+  // Break: keying an early-January birthday's week-before nudge to the year it's made in, not the birthday's.
+  it("key the week before by the birthday's year", () => {
+    const january = { ...priya, birthday: { month: 1, day: 3, year: null } };
+    expect(keysOf(nudgesFor(january, "2026-12-27", none, []))).toEqual(["birthday:priya:2027:before"]);
+  });
+
+  // Break: dropping 5c (no week-before nudge once the night 7 days before has passed), or making it a day away.
+  it("still make the week-before one for a birthday added late, while it's 2 or more days away", () => {
+    expect(keysOf(nudgesFor(priya, "2026-12-15", none, []))).toEqual(["birthday:priya:2026:before"]);
+    expect(keysOf(nudgesFor(priya, "2026-12-17", none, []))).toEqual(["birthday:priya:2026:before"]);
+    expect(nudgesFor(priya, "2026-12-18", none, [])).toEqual([]);
+  });
+});
+
+describe("nudges a day", () => {
+  const both = { ...noah, birthday: { month: 12, day: 19, year: null } };
+  const plan: OnBoard = { nudgeType: "birthday", dueOn: null };
+
+  // Break: ignoring the setting, or the wrong order over it (birthday before rhythm).
+  it("at 1, the birthday comes before the rhythm nudge, which waits for a later night", () => {
+    expect(keysOf(nudgesFor(both, "2026-12-12", none, []))).toEqual(["birthday:noah:2026:before"]);
+    expect(keysOf(nudgesFor({ ...both, nudgesADay: 2 }, "2026-12-12", none, []))).toEqual([
+      "birthday:noah:2026:before",
+      "rhythm:noah",
+    ]);
+    // The next night the birthday nudge is on the board, so the rhythm nudge still waits.
+    expect(nudgesFor(both, "2026-12-13", new Set(["birthday:noah:2026:before"]), [plan])).toEqual([]);
+  });
+
+  // Break: counting a due rhythm nudge against the setting, so "when Noah is due, that nudge always gets through"
+  // fails.
+  it("never holds back a rhythm nudge that's due, and doesn't count one on the board", () => {
+    expect(keysOf(nudgesFor(both, "2026-12-14", new Set(["birthday:noah:2026:before"]), [plan]))).toEqual([
+      "rhythm:noah",
+    ]);
+    const due: OnBoard = { nudgeType: "rhythm", dueOn: "2026-12-14" };
+    expect(keysOf(nudgesFor(both, "2026-12-14", new Set(["rhythm:noah"]), [due]))).toEqual(["birthday:noah:2026:before"]);
+  });
+
+  // Break: a birthday's own nudge waiting behind last week's unanswered one, so it never comes (it means nothing later).
+  it("always lets the birthday's own nudge through", () => {
+    expect(keysOf(nudgesFor(both, "2026-12-19", new Set(["birthday:noah:2026:before", "rhythm:noah"]), [plan]))).toEqual([
+      "birthday:noah:2026:day",
+    ]);
+  });
+});
+
+describe("the checks on a nudge Nudge wrote", () => {
+  // Break: letting a title over 40 characters, an empty one or a made-up kind reach a bubble.
+  it("drop one that breaks a rule, and take the first that passes", () => {
+    const good = { text: "Ask how the climb went", details: "He was nervous.", countsAs: "text" };
+    expect(checkWritten({ ...good, text: "Ask how the climbing competition went on Saturday" })).toBeNull();
+    expect(checkWritten({ ...good, text: "   " })).toBeNull();
+    expect(checkWritten({ ...good, countsAs: "hug" })).toBeNull();
+    expect(firstPassing([{ ...good, countsAs: "hug" }, { ...good, text: " Send that playlist " }, good])).toEqual({
+      text: "Send that playlist",
+      details: "He was nervous.",
+      countsAs: "text",
+    });
+  });
+});
+
+describe("the hand-written list", () => {
+  // Break: a hand-written nudge that a bubble would refuse, or a kind with too few or too many (3 to 5 each).
+  it("has 3 to 5 for every kind, each a title that fits", () => {
+    for (const kind of countsAsKinds) {
+      expect(fallbacks[kind].length).toBeGreaterThanOrEqual(3);
+      expect(fallbacks[kind].length).toBeLessThanOrEqual(5);
+      for (const text of fallbacks[kind]) expect(titleFits(text)).toBe(true);
+    }
+  });
+
+  // Break: repeating one among the last 10 bubbles with that friend instead of taking the next in turn.
+  it("takes them in turn, passing over any among the last 10 bubbles", () => {
+    const first = fallbackFor([]);
+    const second = fallbackFor([first.text]);
+    expect(second.text).not.toBe(first.text);
+    expect(second.countsAs).not.toBe(first.countsAs);
+    const old = [first.text, ...Array.from({ length: 10 }, (_, i) => `Something else ${String(i)}`)];
+    expect(fallbackFor(old.reverse())).toEqual(first);
+  });
+});

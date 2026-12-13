@@ -10,8 +10,8 @@ can do.
   count on a promise and a `due_on` on a promise.
 - [x] **2. The rhythm rules** (`rhythm.ts`). Shows: tests for weekly, 2-week and monthly windows, covering, a rhythm change each way, a move
   past the due day, "Sam cancelled" twice, a break ending, in two time zones.
-- [ ] **3. Which nudges a night makes** (`nudges.ts`, `fallbacks.ts`). Shows: nudges a day, birthdays (Feb 29), a
-  late birthday, bad ideas dropped; the hand-written ideas for **F** to read.
+- [x] **3. Which nudges a night makes** (`nudges.ts`, `fallbacks.ts`). Shows: nudges a day, birthdays (Feb 29), a
+  late birthday, bad ones dropped; the hand-written list for **F** to read.
 - [ ] **4. F: an Anthropic key for staging into Railway.** I'll give the clicks.
 - [ ] **5. The AI module and its caps.** Shows: at 40 answered calls today, or 20,000 this month, no call and a list idea; 40 failed calls
   don't count;
