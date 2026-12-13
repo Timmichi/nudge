@@ -23,7 +23,7 @@ import SwiftUI
 
     private(set) var bursts: [Burst] = []
     private(set) var stars: [Star] = []
-    /// Kept your word's beats still waiting for their gold pill: called off if Today closes first.
+    /// Kept your word's beats still waiting for their gold pill: called off if Today closes or Undo comes first.
     private var waiting: [Task<Void, Never>] = []
 
     /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle.
@@ -49,7 +49,7 @@ import SwiftUI
         }
     }
 
-    /// Today has closed: nothing still waiting plays on another screen.
+    /// Today has closed, or Undo took the pill away: nothing still waiting plays.
     func stop() {
         for task in waiting { task.cancel() }
         waiting = []
