@@ -5,8 +5,8 @@ import SwiftUI
 /// `Sheet/details · nudge`, with the colours of board "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what
 /// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Not today
 /// (a rhythm nudge) or Skip (any other), and a last row that opens "Nudges about Noah" on the friend's page. Its words
-/// are edited in place, then Save (frame `Sheet/rhythm-nudge`); a rhythm nudge's dice roll a new idea. It reads the
-/// bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
+/// are edited in place, then Save (frame `Sheet/rhythm-nudge`). It reads the bubble from Today's board by its id, so
+/// it closes by itself once the bubble is answered elsewhere.
 struct NudgeDetailsSheet: View {
     let id: String
     let store: TodayStore
@@ -16,8 +16,7 @@ struct NudgeDetailsSheet: View {
     /// Your words while you change them; nil shows the nudge's own.
     @State private var edited: PromiseCalls.Fields?
     @State private var saving = false
-    @State private var rolling = false
-    /// Why a save or a roll didn't go through ("More rerolls at 3 AM").
+    /// Why a save didn't go through ("It was already answered.").
     @State private var problem: String?
 
     var body: some View {
@@ -37,26 +36,14 @@ struct NudgeDetailsSheet: View {
             Binding {
                 draft[keyPath: path]
             } set: {
-                edited = draft
-                edited?[keyPath: path] = $0
+                var next = draft
+                next[keyPath: path] = $0
+                edited = Self.edit(next, of: original)
                 problem = nil
             }
         }
         return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow) {
             WhatField(text: field(\.text), placeholder: "What to do")
-                .overlay(alignment: .topTrailing) {
-                    if let left = nudge.rerollsLeft {
-                        NudgeDice(
-                            name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
-                            rolling: rolling
-                        ) {
-                            roll(item.id, $0)
-                        } refused: {
-                            problem = $0
-                        }
-                        .padding(NudgeSpace.s)
-                    }
-                }
             NudgeField("Details") {
                 TextField("Details", text: field(\.details), prompt: Text("Optional"), axis: .vertical)
             }
@@ -66,8 +53,9 @@ struct NudgeDetailsSheet: View {
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
                     Button(kind.title, systemImage: kind.systemImage) {
-                        edited = draft
-                        edited?.countsAs = kind
+                        var next = draft
+                        next.countsAs = kind
+                        edited = Self.edit(next, of: original)
                     }
                 }
             } label: {
@@ -171,15 +159,11 @@ struct NudgeDetailsSheet: View {
         if problem == nil { edited = nil }
     }
 
-    /// A roll replaces the words, yours included.
-    private func roll(_ id: String, _ how: NudgeCalls.Reroll) {
-        rolling = true
-        problem = nil
-        Task {
-            problem = await store.reroll(id, how)
-            rolling = false
-            if problem == nil { edited = nil }
-        }
+    /// Your words while you change them, or nil once they're back to the nudge's own: a stale edit would otherwise
+    /// outlive new words from the server (a roll, another device) and Save would put the old ones back.
+    nonisolated static func edit(_ draft: PromiseCalls.Fields, of original: PromiseCalls.Fields) -> PromiseCalls.Fields?
+    {
+        draft == original ? nil : draft
     }
 
     /// The friend the nudge is about, as Friends has them (their rhythm, Nudges a day).

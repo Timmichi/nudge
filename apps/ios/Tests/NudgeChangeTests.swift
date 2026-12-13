@@ -4,16 +4,16 @@ import Testing
 
 @testable import Nudge
 
-/// Changing a nudge's idea (specs/006-nudges, flow 4 and "The API"): rolling the dice, and saving your own words.
+/// Changing a nudge's idea (specs/006-nudges, flow 4 and "The API"): saving your own words.
 @MainActor struct NudgeChangeTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
 
     /// Today with Noah's rhythm nudge, "Ask how the week went", 3 rolls left.
-    private static let today = FakeServer.Answer.json(
-        .ok,
+    private static let todayJSON =
         #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-13","name":"Sun","bubbles":[\#(bubble)],"#
-            + #""friends":[],"done":0,"total":1}]}"#)
+        + #""friends":[],"done":0,"total":1}]}"#
+    private static let today = FakeServer.Answer.json(.ok, todayJSON)
 
     private static let bubble =
         #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","details":"","#
@@ -21,8 +21,6 @@ import Testing
         + #""line":"This, or any catch-up by Fri","place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
         + #""makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","doneOn":null}],"#
         + #""writtenBy":"nudge","rerollsLeft":3,"notToday":"allowed"}"#
-
-    private static let rolled = FakeServer.Answer.json(.ok, #"{"bubble":\#(bubble),"rerollsLeft":2}"#)
 
     private func store(then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
         let transport = FakeServer([Self.today] + answers)
@@ -40,46 +38,6 @@ import Testing
         }
     }
 
-    // spec 7a: a resend answers the same nudge. Break: a new action id per try, so an answer lost on the way back
-    // costs a second roll (and a second AI call) when the phone tries again.
-    @Test func aRerollTriedAgainIsTheSameRoll() async {
-        let (store, transport) = await store(then: [.offline, Self.rolled, Self.today])
-        let rolling = Task { await store.reroll("n1", .makeIt(.meetUp)) }
-        await clock.waitForSleepers()
-        clock.advance(by: .seconds(1))
-        #expect(await rolling.value == nil)
-        let rolls = sent(transport, to: "/v1/bubbles/n1/reroll")
-        #expect(rolls.count == 2)
-        #expect(Set(rolls.map { $0["actionId"] as? String }).count == 1)
-        #expect(rolls.first?["how"] as? String == "make_it")
-        #expect(rolls.first?["kind"] as? String == "meet_up")
-    }
-
-    // specs/006-nudges, "When a call fails" and "The API": each no from the server in the spec's words, and the
-    // roll isn't used. Break: a reason read wrongly, or a 503 (Nudge's AI down) shown as saved or as a bare error.
-    @Test(arguments: [
-        (409, "daily_limit", "More rerolls at 3 AM"),
-        (409, "no_rerolls_left", "No rerolls left on this one"),
-        (409, "not_open", "It was already answered."),
-        (409, "not_rhythm", "Only a rhythm nudge can be rerolled."),
-        (503, "nudge_unavailable", "Couldn't reroll · Try again"),
-    ])
-    func aRefusedRollSaysWhy(status: Int, error: String, words: String) async {
-        let no = FakeServer.Answer.json(.init(code: status), #"{"error":"\#(error)"}"#)
-        let (store, _) = await store(then: [no, Self.today])
-        #expect(await store.reroll("n1", .surprise) == words)
-    }
-
-    // spec "The API": Tell Nudge sends your words, at most 300 characters. Break: the words dropped (a plain roll),
-    // or a long message sent whole and refused with a 400.
-    @Test func tellNudgeSendsYourWordsUpTo300() async {
-        let (store, transport) = await store(then: [Self.rolled, Self.today])
-        _ = await store.reroll("n1", .tell("  " + String(repeating: "a", count: 320)))
-        let roll = sent(transport, to: "/v1/bubbles/n1/reroll").first
-        #expect(roll?["how"] as? String == "tell")
-        #expect((roll?["words"] as? String)?.count == 300)
-    }
-
     // spec "The API": PATCH on a nudge takes text, details and countsAs. Break: sending fields that didn't change (a
     // day, which the server refuses on a rhythm nudge as rhythm_day_fixed) or losing the edit.
     @Test func savingYourWordsSendsOnlyWhatChanged() async {
@@ -94,5 +52,31 @@ import Testing
         #expect(await store.change("n1", from: before, to: after) == nil)
         let patch = sent(transport, to: "/v1/bubbles/n1").first
         #expect(patch == ["text": "Ask about the new job"])
+    }
+
+    private static let before = PromiseCalls.Fields(
+        text: "Ask how the week went", details: "", countsAs: .call, day: "2026-12-13", time: nil, place: "",
+        friendIds: ["noah"])
+
+    // An answer that came but couldn't be read may well have saved (Saving.unreadable). Break: "Couldn't save that."
+    // for a save that went through, or a silent close for one that didn't; Today, read again, tells which.
+    @Test func anUnreadableAnswerIsCheckedAgainstToday() async {
+        var after = Self.before
+        after.text = "Ask about the new job"
+        let saved = FakeServer.Answer.json(
+            .ok, Self.todayJSON.replacingOccurrences(of: "Ask how the week went", with: "Ask about the new job"))
+        let (gone, _) = await store(then: [.json(.ok, "{not json"), saved])
+        #expect(await gone.change("n1", from: Self.before, to: after) == nil)
+        let (lost, _) = await store(then: [.json(.ok, "{not json"), Self.today])
+        #expect(await lost.change("n1", from: Self.before, to: after) == "Couldn't save · Try again")
+    }
+
+    // Break: typing a letter and deleting it leaving an edit behind, so new words from the server (a roll whose
+    // answer was lost, another device) show as stale "Edit ·" words, and Save would put the old ones back.
+    @Test func wordsBackAsTheyWereAreNoEdit() {
+        var typed = Self.before
+        typed.text += "s"
+        #expect(NudgeDetailsSheet.edit(typed, of: Self.before) == typed)
+        #expect(NudgeDetailsSheet.edit(Self.before, of: Self.before) == nil)
     }
 }
