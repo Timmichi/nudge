@@ -241,7 +241,7 @@ model AiCall {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Empty once the account is deleted: the call still counts towards the month (question G).
   userId       String?  @map("user_id") @db.Uuid
-  // nightly_ideas or reroll (F9 adds tell and draft, F8 notes).
+  // nightly_nudges or reroll (F9 adds tell and draft, F8 notes).
   purpose      String
   model        String
   inputTokens  Int      @map("input_tokens")

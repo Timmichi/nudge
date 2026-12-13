@@ -13,7 +13,7 @@ Status: DRAFT (2026-12-10), every question answered (2026-12-11). For today's us
   ahead of and behind UTC.
 - **`src/rules/nudges.ts`**: which nudges tonight makes for one person (rhythm, birthday), nudges a day, a late
   birthday (5c), the checks on an idea (40 characters by `title.ts`, a real kind).
-- **`src/rules/ideas.ts`**: the hand-written ideas (3 to 5 per kind), for the founder to read in its PR.
+- **`src/rules/fallbacks.ts`**: the hand-written ideas (3 to 5 per kind), for the founder to read in its PR.
 - **`src/modules/ai/`**: the only place that calls Anthropic (`@anthropic-ai/sdk`, new): the caps, one row in
   `ai_calls` per call, the price list, structured output checked with Zod. Tests fake Anthropic (the outside world);
   the caps are tested against the real database.
