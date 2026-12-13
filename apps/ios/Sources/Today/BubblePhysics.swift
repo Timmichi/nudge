@@ -30,6 +30,8 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
+    /// Let go low on the board: it springs back up to its spot rather than being lifted to the floor in one frame.
+    private var returning: Set<String> = []
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged.
     private var radii: [String: CGFloat] = [:]
@@ -90,6 +92,7 @@ struct BubblePhysics {
 
     /// Picks a bubble up, or with nil lets go: it springs back to its spot from wherever it was let go.
     mutating func hold(_ id: String?) {
+        if let held, id == nil { returning.insert(held) }
         held = id.flatMap { id in bodies.contains { $0.id == id } ? id : nil }
         heldPoint = held.flatMap { body($0)?.position }
         overAction = false
@@ -116,10 +119,12 @@ struct BubblePhysics {
                     isHeld
                     ? heldPoint ?? bodies[i].position
                     : CGPoint(x: bodies[i].spot.x, y: min(bodies[i].spot.y * rise, floor - bodies[i].radius * size))
-                bodies[i].velocity = .zero
                 bodies[i].scale = isHeld ? 1 : size
                 bodies[i].opacity = 1
             }
+            // A spot raised off the floor can land on a neighbour: pushed apart once, fully, then still.
+            separate(passes: 40)
+            for i in bodies.indices { bodies[i].velocity = .zero }
             return staged ? .full : .none
         }
         clock += dt
@@ -144,9 +149,19 @@ struct BubblePhysics {
             b.opacity += (1 - b.opacity) * Double(ease)
             bodies[i] = b
         }
+        separate()
+        let busy =
+            staged
+            || bodies.contains { hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || abs($0.scale - size) > 0.01 }
+        return busy ? .full : .float
+    }
+
+    /// Soft collisions, then the board's edges, a few times over, so a bubble held off the floor or the top hands the
+    /// push to its neighbour.
+    private mutating func separate(passes: Int = F.pushPasses) {
         // Soft collisions: two that overlap each move half of the way out; one pushed off the held bubble moves all
         // of the way, since the held one doesn't move.
-        for _ in 0..<F.pushPasses {
+        for _ in 0..<passes {
             for i in bodies.indices {
                 for j in bodies.indices where j > i {
                     let a = bodies[i]
@@ -177,19 +192,28 @@ struct BubblePhysics {
                     bodies[j].velocity.dy -= ny * intoA
                 }
             }
+            for i in bodies.indices { keepInside(i) }
         }
-        // Nothing pushed below the floor: it stops there, losing its downward speed.
-        for i in bodies.indices where bodies[i].id != held {
-            let lowest = floor - reach(bodies[i])
-            if bodies[i].position.y > lowest {
-                bodies[i].position.y = lowest
-                bodies[i].velocity.dy = min(bodies[i].velocity.dy, 0)
-            }
+    }
+
+    /// Keeps a bubble on the board: its bottom never below the floor (the reminders tray, spec F3), and its top never
+    /// above the board's top, where it would be cut off under the day strip, except while one is held (the rest rise
+    /// out of the way on purpose). The held one is the finger's, and one just let go springs back from wherever it was.
+    private mutating func keepInside(_ i: Int) {
+        let b = bodies[i]
+        guard b.id != held else { return }
+        let lowest = floor - reach(b)
+        if returning.contains(b.id) {
+            guard b.position.y <= lowest else { return }
+            returning.remove(b.id)
         }
-        let busy =
-            staged
-            || bodies.contains { hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || abs($0.scale - size) > 0.01 }
-        return busy ? .full : .float
+        if b.position.y > lowest {
+            bodies[i].position.y = lowest
+            bodies[i].velocity.dy = min(b.velocity.dy, 0)
+        } else if held == nil, b.position.y < reach(b), lowest >= reach(b) {
+            bodies[i].position.y = reach(b)
+            bodies[i].velocity.dy = max(b.velocity.dy, 0)
+        }
     }
 
     /// How far a bubble pushes the others: its radius at its size now, the held one lifted (and smaller over an
