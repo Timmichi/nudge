@@ -25,6 +25,13 @@ struct TodayView: View {
     var onDrop: ((String, HoldAction) -> Void)?
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
+    /// The done moment to play over the board (`TodayStore.moment`).
+    var moment: TodayStore.Moment?
+
+    /// Today's own space: where the done moment's stars burst and fly.
+    static let space = "today"
+    @State private var effects = DoneEffects()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
     /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
@@ -44,7 +51,8 @@ struct TodayView: View {
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
-                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop)
+                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop,
+                    moment: moment, onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     // Centred under the strip, over the bubbles (the final frames' toast).
@@ -77,6 +85,13 @@ struct TodayView: View {
                 TabBar(selection: tab)
             }
             .padding(.horizontal, NudgeSpace.m)
+        }
+        .coordinateSpace(.named(Self.space))
+        // Over everything, so the stars can fly from the board up to the header's stars chip.
+        .overlayPreferenceValue(StarsChipAnchor.self) { chip in
+            GeometryReader { proxy in
+                DoneEffectsLayer(effects: effects, target: chip.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
+            }
         }
         .background(NudgeColor.sky.ignoresSafeArea())
     }

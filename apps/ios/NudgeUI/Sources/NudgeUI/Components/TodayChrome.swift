@@ -37,10 +37,20 @@ public struct TodayHeader: View {
                 Chip(
                     systemImage: "flame.fill", tint: NudgeColor.coral, text: "\(streak)", label: "\(streak) day streak")
                 Chip(systemImage: "star.fill", tint: NudgeColor.gold, text: "\(stars)", label: "\(stars) stars")
+                    .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
                 Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
             }
         }
         .padding(.horizontal, NudgeSpace.page)
+    }
+}
+
+/// Where the header's stars chip is, so a screen can send stars flying into it (the done moment). Changes nothing
+/// about how the header looks.
+public struct StarsChipAnchor: PreferenceKey {
+    public static var defaultValue: Anchor<CGRect>? { nil }
+    public static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
     }
 }
 

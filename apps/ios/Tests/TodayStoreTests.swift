@@ -212,6 +212,21 @@ import Testing
         #expect(store.starTotal == 0)
     }
 
+    // The done moment (spec F3 and F7): keeping Basketball plays it with the 80 stars the bubble shows, and when the
+    // keep earns Kept your word, its +40 plays as a second beat. Break: no burst or flying stars on a keep, or Kept
+    // your word's gold beat never playing (or playing when it wasn't earned).
+    @Test func aKeepPlaysTheDoneMomentThenKeptYourWord() async throws {
+        guard case .json(let status, let body) = Self.kept else { throw CancellationError() }
+        let noBonus = FakeServer.Answer.json(
+            status, body.replacingOccurrences(of: #""keptYourWord":40"#, with: #""keptYourWord":0"#))
+        let (store, _) = await store(then: [noBonus, Self.today(), Self.kept, Self.today([])])
+        let promise = try basketball(store)
+        await store.keep(promise)
+        #expect(store.moment?.kind == .done(stars: 80))
+        await store.keep(promise)
+        #expect(store.moment?.kind == .keptYourWord(40))
+    }
+
     // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
     // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
     @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {

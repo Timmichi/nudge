@@ -37,13 +37,21 @@ struct BubblePhysics {
     /// Over an action, the held bubble shrinks behind the pill and pushes less.
     var overAction = false
 
+    /// Where the bubbles that left at the last arrange were, so a moment can play where one was.
+    private(set) var departed: [String: CGPoint] = [:]
+
     func body(_ id: String) -> Body? { bodies.first { $0.id == id } }
+
+    /// Where a bubble is, or was when it last left.
+    func position(of id: String) -> CGPoint? { body(id)?.position ?? departed[id] }
 
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
     mutating func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint) {
         let ids = Array(ids.prefix(spots.count))
+        departed = Dictionary(
+            bodies.filter { !ids.contains($0.id) }.map { ($0.id, $0.position) }, uniquingKeysWith: { a, _ in a })
         radii = radii.filter { ids.contains($0.key) }
         if let held, !ids.contains(held) { hold(nil) }
         guard !ids.isEmpty else {

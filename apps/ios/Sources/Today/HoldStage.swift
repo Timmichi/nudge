@@ -73,10 +73,10 @@ struct HoldFriend: View {
     }
     static func off() { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: NudgeMotion.Hold.offHaptic) }
 
-    /// Dropped: done plays the system success haptic (spec F3); setting aside one soft tap.
+    /// Dropped: setting aside plays one soft tap; done plays the done moment's own (`DoneEffects`).
     static func dropped(on action: HoldAction) {
         switch action.role {
-        case .done: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .done: break
         case .aside:
             UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: NudgeMotion.Hold.setAsideHaptic)
         }
