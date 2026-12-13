@@ -33,9 +33,11 @@ export interface AiUser {
   timeZone: string;
 }
 
-// Whether a call for this user now would go over a cap. Two calls at once can both pass at 39; at most a call or two
-// over is fine for a cost guard, and the Anthropic Console's monthly spend limit is the hard stop behind it.
-export async function capReached(db: Db, user: AiUser, now: Date): Promise<boolean> {
+// The cap a call for this user now would go over: the user's day (back at 3 AM) or the app's month; null for none.
+// Two calls at once can both pass at 39; at most a call or two over is fine for a cost guard, and the Anthropic
+// Console's monthly spend limit is the hard stop behind it.
+export type Cap = "day" | "month";
+export async function capHit(db: Db, user: AiUser, now: Date): Promise<Cap | null> {
   const counts = await db.query<{ today: number; month: number }>(
     // Each count has its own window, since a Nudge day can start in the month before. The day's looks back two days at
     // most (a Nudge day is never longer), so it reads one user's recent rows.
@@ -53,7 +55,7 @@ export async function capReached(db: Db, user: AiUser, now: Date): Promise<boole
   );
   const row = counts.rows[0];
   if (row === undefined) throw new Error("A count always returns one row.");
-  return row.today >= DAILY_CAP || row.month >= MONTHLY_CAP;
+  return row.month >= MONTHLY_CAP ? "month" : row.today >= DAILY_CAP ? "day" : null;
 }
 
 export interface Call {
