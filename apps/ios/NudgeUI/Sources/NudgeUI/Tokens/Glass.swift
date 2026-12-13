@@ -43,9 +43,13 @@ private struct GlassBackground<S: InsettableShape>: View {
                 )
                 // Light: iOS 26's clear Liquid Glass bends the sky behind the bubble without frosting it, so the blue
                 // shows through as in the frames (frosting greyed it). Obsidian stays bare: any glass greys it on black.
-                .modifier(LiquidGlass(shape: shape, solid: Color(hex: 0xE6F0FB), enabled: !dark))
+                .modifier(
+                    LiquidGlass(
+                        shape: shape, glass: dark ? .identity : .clear,
+                        solid: dark ? Color(hex: 0x121319) : Color(hex: 0xE6F0FB))
+                )
                 .overlay {
-                    if dark { ObsidianSpecular() } else { Shine().clipShape(shape) }
+                    if dark { ObsidianSpecular().clipShape(shape) } else { Shine().clipShape(shape) }
                 }
                 .overlay(shape.strokeBorder(dark ? obsidianRim : rim, lineWidth: dark ? 1 : 1.5))
                 .background(
@@ -67,7 +71,8 @@ private struct GlassBackground<S: InsettableShape>: View {
                         .shadow(.inner(color: .white.opacity(0.7), radius: 1.5, x: 1, y: 2))
                         .shadow(.inner(color: Color(hex: 0x7FA6D9).opacity(0.25), radius: 3, x: -1, y: -3))
                     )
-                    .modifier(LiquidGlass(shape: shape, solid: Color(hex: 0xEEF4FB)))
+                    // Regular, not clear: chips float over moving bubbles and rows, so their words need the blur.
+                    .modifier(LiquidGlass(shape: shape, glass: .regular, solid: Color(hex: 0xEEF4FB)))
                     .overlay(shape.strokeBorder(rim, lineWidth: 1))
                     .background(OutsideShadow(shape: shape, color: Color(hex: 0x2A4A7A).opacity(0.15), radius: 8, y: 6))
             }
@@ -113,22 +118,19 @@ private struct GlassBackground<S: InsettableShape>: View {
     }
 }
 
-/// iOS 26's clear Liquid Glass behind a glass recipe. With Reduce Transparency on, a solid fill instead, so the words
-/// never sit on a moving background.
+/// iOS 26's Liquid Glass behind a glass recipe (`.identity` for none). With Reduce Transparency on, a solid fill
+/// instead, so the words never sit on a moving background. One view tree either way, so switching modes never pops the
+/// fill.
 private struct LiquidGlass<S: InsettableShape>: ViewModifier {
     let shape: S
+    let glass: Glass
     let solid: Color
-    var enabled = true
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        if !enabled {
-            content
-        } else if reduceTransparency {
-            content.background(solid, in: shape)
-        } else {
-            content.glassEffect(.clear, in: shape)
-        }
+        content
+            .glassEffect(reduceTransparency ? .identity : glass, in: shape)
+            .background(reduceTransparency ? solid : .clear, in: shape)
     }
 }
 
@@ -138,7 +140,7 @@ private struct LiquidGlass<S: InsettableShape>: ViewModifier {
 private struct Shine: View {
     var body: some View {
         GeometryReader { geo in
-            let d = geo.size.width / 145
+            let d = min(geo.size.width, geo.size.height) / 145
             Ellipse().fill(.white)
                 .frame(width: 38 * d, height: 19 * d)
                 .rotationEffect(.degrees(-22))
@@ -155,8 +157,9 @@ private struct Shine: View {
 private struct ObsidianSpecular: View {
     var body: some View {
         GeometryReader { geo in
-            let inset = geo.size.width * 5 / 170
-            let thickness = (geo.size.width / 2 - inset) * 0.04
+            let side = min(geo.size.width, geo.size.height)
+            let inset = side * 5 / 170
+            let thickness = (side / 2 - inset) * 0.04
             Circle()
                 .inset(by: inset + thickness / 2)
                 .trim(from: 202.0 / 360, to: 252.0 / 360)
