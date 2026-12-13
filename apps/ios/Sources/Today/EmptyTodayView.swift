@@ -37,7 +37,7 @@ struct EmptyTodayView: View {
             }
             .padding(.horizontal, NudgeSpace.m)
         }
-        .background(NudgeColor.sky.ignoresSafeArea())
+        .nudgeSky()
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in now = Date()
         }

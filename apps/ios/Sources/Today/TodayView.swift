@@ -118,7 +118,7 @@ struct TodayView: View {
                 DoneEffectsLayer(effects: effects, target: chip.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
             }
         }
-        .background(NudgeColor.sky.ignoresSafeArea())
+        .nudgeSky()
     }
 }
 
