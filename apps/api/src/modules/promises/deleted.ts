@@ -84,7 +84,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         // before the promise is gone for good.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         await lockWithFriends(db, userId, id);
-        // Whatever its rows earned is kept first, so deleting never takes back stars.
+        // Whatever its rows earned is kept first, for a rollback to F7 task 1 (the star ledger keeps its rows).
         await db.query(
           `update users set stars_from_wiped = stars_from_wiped + (select coalesce(sum(p.stars_earned), 0) from bubble_members p
              join bubbles b on b.id = p.bubble_id where p.bubble_id = $2 and p.user_id = $1 and b.deleted_at is not null)

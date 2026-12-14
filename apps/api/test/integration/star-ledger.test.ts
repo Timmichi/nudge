@@ -138,6 +138,13 @@ describe("the star ledger", () => {
     });
   });
 
+  // "The ledger total never reads the counter" (task 2). Break: the total still adding stars_from_wiped.
+  it("gives your total from the ledger alone", async () => {
+    await caughtUp(a, sam);
+    await pool.query("update users set stars_from_wiped = stars_from_wiped + 500 where id = $1", [a.id]);
+    expect((await caughtUp(a, sam, { countsAs: "text", day: "2026-12-09" })).json()).toMatchObject({ starTotal: 50 });
+  });
+
   // Break: Start over leaving its bubbles' rows in the ledger (the ledger above today's total), or taking the stars
   // of a wiped friend with them (below it).
   it("lets Start over clear your bubbles' stars and keep what was wiped", async () => {

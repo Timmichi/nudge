@@ -24,14 +24,12 @@ export interface DoneStore {
   done(userId: string, today: string, now: Date, id: string, actionId: string, friendIds?: string[]): Promise<Kept>;
 }
 
-// Your star total: every row's stars as earned (deleted bubbles' too), plus what wiped rows had earned (until F7).
+// Your star total: what the ledger paid, wiped rows' stars included (specs/008-stars-streak, "Sums"). Never read from
+// stars_from_wiped, which is only kept up for a rollback until the contract migration.
 export async function starTotalOf(db: Db, userId: string): Promise<number> {
-  const total = await db.query<{ total: number }>(
-    `select (u.stars_from_wiped + coalesce((select sum(p.stars_earned) from bubble_members p where p.user_id = u.id), 0))::int
-            as total
-     from users u where u.id = $1`,
-    [userId],
-  );
+  const total = await db.query<{ total: number }>("select coalesce(sum(amount), 0)::int as total from star_events where user_id = $1", [
+    userId,
+  ]);
   return total.rows[0]?.total ?? 0;
 }
 

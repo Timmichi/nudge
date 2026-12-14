@@ -203,7 +203,8 @@ export function friendFrom(row: Row): StoredFriend {
 }
 
 // Wipes a friend in Recently deleted for good, inside the caller's transaction: what their rows earned is added to
-// users.stars_from_wiped first, so the star total never drops; then the friend goes, with their history and their
+// users.stars_from_wiped first (kept for a rollback to F7 task 1; the star ledger keeps their rows, so the total never
+// drops); then the friend goes, with their history and their
 // rows (cascade), and any bubble left with nobody on it (the delete_empty_bubble trigger). The friend is locked first,
 // as every change to their bubbles locks them (promises/change.ts lockWithFriends), then their bubbles in id order, so
 // two wipes sharing bubbles take them in the same order instead of the trigger's. One action at a time for you first
