@@ -193,6 +193,8 @@ struct FloatingBubbles: View {
             // The held one left (saved elsewhere, or the board read again): nothing is held any more.
             if let id = hold.id, !ids.contains(id) {
                 hold = Hold(ended: .now)
+                // The next hold measures the pills again: the layout may change before it.
+                pills = [:]
                 onOver?(nil)
                 onHolding?(false)
             }
