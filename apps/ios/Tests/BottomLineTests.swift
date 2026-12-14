@@ -83,4 +83,22 @@ struct BottomLineTests {
         #expect(BottomLine.hintDue(lastShown: back, now: try at(11, 1, 3, 1), calendar: calendar))
         #expect(BottomLine.hintDue(lastShown: try at(3, 7, 22, 0), now: try at(3, 8, 3, 30), calendar: calendar))
     }
+
+    /// Breaks if the hold hint could come back after a change of day, or the days hint came before the first drag
+    /// (CodeRabbit on #279): after a change of day there are no hints, ever.
+    @Test func afterAChangeOfDayNoHintEver() {
+        for held in [true, false] {
+            #expect(BottomLine.hint(heldOnce: held, pagedOnce: true, bubbles: true, otherDays: true) == nil)
+        }
+        #expect(BottomLine.hint(heldOnce: false, pagedOnce: false, bubbles: true, otherDays: true) == .hold)
+        #expect(BottomLine.hint(heldOnce: true, pagedOnce: false, bubbles: true, otherDays: true) == .days)
+        #expect(BottomLine.hint(heldOnce: true, pagedOnce: false, bubbles: true, otherDays: false) == nil)
+    }
+
+    /// Breaks if the hold hint shows with no bubble to hold (the last one answered from its sheet), or an empty today
+    /// keeps the days hint away while tomorrow has a promise (CodeRabbit on #276 and #279).
+    @Test func theHoldHintNeedsABubbleAndTheDaysHintDoesnt() {
+        #expect(BottomLine.hint(heldOnce: false, pagedOnce: false, bubbles: false, otherDays: true) == nil)
+        #expect(BottomLine.hint(heldOnce: true, pagedOnce: false, bubbles: false, otherDays: true) == .days)
+    }
 }

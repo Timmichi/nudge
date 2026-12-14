@@ -75,6 +75,8 @@ struct TodayView: View {
     @State private var changedDay = false
     /// The day being slid to, while the board slides: other taps and swipes wait.
     @State private var going: Int?
+    /// Counts new boards: a slide begun on the board before (midnight came mid-slide) doesn't finish on this one.
+    @State private var boardCount = 0
     @State private var boardWidth: CGFloat = 402
     /// One change of day by swiping, ever: the days hint has done its job.
     @AppStorage("today.pagedOnce") private var pagedOnce = false
@@ -151,7 +153,7 @@ struct TodayView: View {
                     // The days hint's companion: until someone has changed day, the next day peeks in at the edge.
                     .overlay(alignment: .trailing) {
                         if heldOnce && !pagedOnce && selected == 0 && shift == 0, let next = days.first {
-                            NextDayPeek(name: next.name) { go(to: 1) }
+                            NextDayPeek(name: next.name) { go(to: 1) }.allowsHitTesting(!holding)
                         }
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
@@ -220,6 +222,7 @@ struct TodayView: View {
         .onChange(of: undos) { justCleared = false }
         // A new board (the day turned over at midnight): its days are different, so start again on today.
         .onChange(of: [day] + nextDays.map(\.date)) {
+            boardCount += 1
             selected = 0
             shift = 0
             swipe = 0
@@ -234,12 +237,12 @@ struct TodayView: View {
         .nudgeSky()
     }
 
-    /// The one-time hint's words, until it has done its job: until the first hold-and-drop, "Hold a bubble…"; then,
-    /// until the first change of day, "Swipe sideways…" (spec F3).
+    /// The one-time hint's words, until it has done its job: until the first hold-and-drop, "Hold a bubble…" while
+    /// there's a bubble to hold; then, until the first change of day, "Swipe sideways…". After a change of day, none
+    /// (spec F3).
     private var hintWords: (systemImage: String, text: String)? {
-        if !heldOnce { return ("hand.tap", "Hold a bubble, then drag it to an action") }
-        if !pagedOnce && !nextDays.isEmpty { return ("hand.draw", "Swipe sideways to see other days") }
-        return nil
+        BottomLine.hint(
+            heldOnce: heldOnce, pagedOnce: pagedOnce, bubbles: !bubbles.isEmpty, otherDays: !nextDays.isEmpty)?.words
     }
 
     /// When Today opens, at most once a day and until it has done its job, the hint holds the line under the bubbles
@@ -247,7 +250,7 @@ struct TodayView: View {
     /// timed hint shows.
     private func showHint() async {
         let now = Date.now
-        guard phase == .active, hintWords != nil, !voiceOver, !bubbles.isEmpty,
+        guard phase == .active, hintWords != nil, !voiceOver,
             BottomLine.hintDue(lastShown: Date(timeIntervalSince1970: hintShownAt), now: now)
         else { return }
         hintShownAt = now.timeIntervalSince1970
@@ -295,7 +298,8 @@ struct TodayView: View {
     /// Changes day: the board slides out the way it's going, the new day's bubbles come in already in place from the
     /// other side (the prototype's `goToDay`).
     private func go(to day: Int) {
-        guard going == nil, day != selected, (0...nextDays.count).contains(day) else { return }
+        // Never while a bubble is held (a second finger on the peek): the hold ends with its own board.
+        guard going == nil, !holding, day != selected, (0...nextDays.count).contains(day) else { return }
         let forward = day > selected
         pagedOnce = true
         swipe = 0
@@ -307,10 +311,12 @@ struct TodayView: View {
             return
         }
         going = day
+        let board = boardCount
         withAnimation(.easeIn(duration: 0.14)) { shift = forward ? -boardWidth : boardWidth }
         Task {
             defer { going = nil }
             try? await Task.sleep(for: .milliseconds(150))
+            guard boardCount == board else { return }
             var instant = Transaction()
             instant.disablesAnimations = true
             withTransaction(instant) {

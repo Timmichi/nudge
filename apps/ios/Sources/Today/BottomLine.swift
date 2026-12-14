@@ -19,6 +19,25 @@ enum BottomLine: Equatable {
         return scrolled ? .backToStart : .more
     }
 
+    /// Which one-time hint is left to show: until the first hold-and-drop, the hold hint while there's a bubble to
+    /// hold; then, until the first change of day, the days hint while there are other days; after that, none ever.
+    enum Hint: Equatable {
+        case hold, days
+
+        var words: (systemImage: String, text: String) {
+            switch self {
+            case .hold: ("hand.tap", "Hold a bubble, then drag it to an action")
+            case .days: ("hand.draw", "Swipe sideways to see other days")
+            }
+        }
+    }
+
+    static func hint(heldOnce: Bool, pagedOnce: Bool, bubbles: Bool, otherDays: Bool) -> Hint? {
+        if pagedOnce { return nil }
+        if !heldOnce { return bubbles ? .hold : nil }
+        return otherDays ? .days : nil
+    }
+
     /// Nudge's day starts at 3 AM, not midnight, for every feature (spec).
     static let dayStartsAtHour = 3
 
