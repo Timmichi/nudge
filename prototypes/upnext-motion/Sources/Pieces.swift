@@ -51,7 +51,6 @@ struct Header: View {
     var onHold = false
     /// Today's friends to clear, shown small before the count in place of the date (the strip has the date).
     var faces: [FaceGroup]? = nil
-    @Environment(ChromeModel.self) private var chrome
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -114,16 +113,15 @@ struct Header: View {
         }
         .padding(.horizontal, 22)
         // A little closer to the status bar than the system's spacing.
-        .padding(.top, -8)
+        .padding(.top, -4)
     }
 
     private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 5, content: content)
             .fixedSize()
-            .padding(.horizontal, 10)
-            .frame(height: 38)
-            // In the one-bar header the chips sit inside the bar's glass, not in their own.
-            .glassEffect(chrome.oneBar ? .identity : .regular.interactive(), in: Capsule())
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .glassEffect(.regular.interactive(), in: Capsule())
     }
 }
 

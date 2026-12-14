@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: Tabs: Today, Coming up, Friends, Notes over one shared, slowly drifting backdrop
+// MARK: Tabs: Today, Coming up, Friends, Notes
 
 enum AppTab: CaseIterable {
     case today, comingUp, friends, notes
@@ -31,24 +31,32 @@ struct RootView: View {
     let resetTuning: () -> Void
     @State private var chrome = ChromeModel()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far a finger has pulled the drawer (from the left edge) or pushed it back.
+    @State private var drag: CGFloat = 0
     private let drawerWidth: CGFloat = 300
+    private var travel: CGFloat { drawerWidth - 20 }
+
+    /// 0 closed, 1 open; follows the finger while it drags.
+    private var progress: CGFloat {
+        min(max(((chrome.drawerOpen ? travel : 0) + drag) / travel, 0), 1)
+    }
 
     var body: some View {
         ZStack(alignment: .leading) {
             Color.white.ignoresSafeArea()
             // Reduce Motion: the drawer fades in over the page instead of the page sliding away.
-            if chrome.drawerOpen && !reduceMotion { Drawer() }
+            if progress > 0 && !reduceMotion { Drawer() }
             page
                 // A mask that covers the whole screen, so the sky still runs under the status bar.
-                .mask { RoundedRectangle(cornerRadius: chrome.drawerOpen && !reduceMotion ? 44 : 0).ignoresSafeArea() }
-                .shadow(color: .black.opacity(chrome.drawerOpen ? 0.18 : 0), radius: 24, x: -6)
-                .offset(x: chrome.drawerOpen && !reduceMotion ? drawerWidth - 20 : 0)
-            if chrome.drawerOpen && reduceMotion { Drawer().transition(.opacity) }
+                .mask { RoundedRectangle(cornerRadius: progress > 0 && !reduceMotion ? 44 : 0).ignoresSafeArea() }
+                .shadow(color: .black.opacity(0.18 * progress), radius: 24, x: -6)
+                .offset(x: reduceMotion ? 0 : progress * travel)
+            if progress > 0 && reduceMotion { Drawer().opacity(progress) }
         }
         .sheet(isPresented: Binding(get: { chrome.newPromise }, set: { chrome.newPromise = $0 })) { NewPromiseSheet() }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chrome.pageWidth = $0 }
         .environment(chrome)
         .sensoryFeedback(.selection, trigger: chrome.tab)
-        .animation(chromeAnimation(reduceMotion), value: chrome.drawerOpen)
     }
 
     private var page: some View {
@@ -63,25 +71,45 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .overlay {
             if chrome.input != nil {
-                Color.black.opacity(0.08).ignoresSafeArea()
+                Color.black.opacity(chrome.chatOpen ? 0.25 : 0.08).ignoresSafeArea()
                     .onTapGesture { withAnimation(chromeAnimation(reduceMotion)) { chrome.input = nil; chrome.draft = "" } }
                     .transition(.opacity)
             }
         }
         .overlay(alignment: .bottom) { BottomChrome() }
+        // Swipe in from the left edge to pull the drawer open.
+        .overlay(alignment: .leading) {
+            if !chrome.drawerOpen && chrome.input == nil {
+                Color.clear
+                    .frame(width: 20)
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                        .onChanged { drag = max($0.translation.width, 0) }
+                        .onEnded { v in
+                            finish(open: v.translation.width > travel * 0.35 || v.predictedEndTranslation.width > travel * 0.7)
+                        })
+            }
+        }
         .overlay {
-            if chrome.drawerOpen {
-                Color.black.opacity(0.22).ignoresSafeArea()
-                    .onTapGesture { close() }
-                    .gesture(DragGesture(minimumDistance: 10).onEnded { if $0.translation.width < -40 { close() } })
-                    .transition(.opacity)
+            if progress > 0 {
+                Color.black.opacity(0.22 * progress).ignoresSafeArea()
+                    .onTapGesture { finish(open: false) }
+                    .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                        .onChanged { drag = min($0.translation.width, 0) }
+                        .onEnded { v in
+                            finish(open: v.translation.width > -travel * 0.3 && v.predictedEndTranslation.width > -travel * 0.6)
+                        })
             }
         }
         .animation(chromeAnimation(reduceMotion), value: chrome.input)
     }
 
-    private func close() {
-        withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = false }
+    private func finish(open: Bool) {
+        withAnimation(chromeAnimation(reduceMotion)) {
+            chrome.drawerOpen = open
+            drag = 0
+        }
     }
 }
 
@@ -90,7 +118,10 @@ struct RootView: View {
 struct ListPage: View {
     let tab: AppTab
     @Environment(ChromeModel.self) private var chrome
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var settle: Task<Void, Never>?
+    /// Where the scroll last turned: moving 30 pt past it, one way or the other, condenses or expands the bottom.
+    @State private var anchor: CGFloat = 0
 
     /// Rows scroll under the header on the system's frosted (hard) scroll edge rather than being cut off. At the
     /// bottom they run whole under the floating glass, with no fade: only the glass blurs what's behind it.
@@ -110,7 +141,12 @@ struct ListPage: View {
         .scrollEdgeEffectHidden(true, for: .bottom)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaBar(edge: .top) { header }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            condense(at: y)
+        }
         .onScrollPhaseChange { _, phase in
+            // Condense off: the pill shrinks to an orb while the list moves, and grows back when it stops.
+            guard !chrome.condenseOnScroll else { return }
             settle?.cancel()
             if phase.isScrolling {
                 chrome.compact = true
@@ -121,21 +157,40 @@ struct ListPage: View {
                 }
             }
         }
-        .onDisappear { chrome.compact = false }
-        .background(Color.white.ignoresSafeArea())
+        .onDisappear { chrome.compact = false; chrome.condensed = false }
+        .background(PageBackground(look: chrome.pageLook).ignoresSafeArea())
+    }
+
+    /// Condense on: scrolling down a list shrinks the tabs to one circle; scrolling back up (or reaching the top)
+    /// brings them back.
+    private func condense(at y: CGFloat) {
+        guard chrome.condenseOnScroll else { return }
+        let set = { (on: Bool) in
+            guard chrome.condensed != on else { return }
+            withAnimation(chromeAnimation(reduceMotion)) { chrome.condensed = on }
+        }
+        if y < 24 {
+            set(false)
+            anchor = y
+        } else if chrome.condensed ? y > anchor : y < anchor {
+            anchor = y
+        } else if abs(y - anchor) > 30 {
+            set(y > anchor)
+            anchor = y
+        }
     }
 
     /// The same two rows as Today's header, so the photo, eyebrow, bell and title line up on every page.
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HeaderTopRow(eyebrow: eyebrow, search: tab != .notes)
+            HeaderTopRow(eyebrow: eyebrow, search: true)
             Text(tab.title)
                 .font(.system(size: 32, weight: .bold, design: .rounded))
                 .foregroundStyle(Palette.ink)
                 .frame(height: 42)
         }
         .padding(.horizontal, 22)
-        .padding(.top, -8)
+        .padding(.top, -4)
         .padding(.bottom, 10)
     }
 
@@ -163,26 +218,44 @@ struct ListPage: View {
         (nil, "Lena", "Rhythm due Dec 18", 3), (nil, "Marcus", "Rhythm due Dec 20", 5),
     ]
 
-    private var friends: some View {
-        ForEach(Array(Self.people.enumerated()).filter { matches($0.element.name) }, id: \.offset) { i, p in
-            if chrome.searchText.isEmpty && i == 0 { section("THIS WEEK · 2") }
-            if chrome.searchText.isEmpty && i == 2 { section("EVERYONE ELSE") }
-            HStack(spacing: 14) {
-                face(p.face, p.name)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
-                    Text(p.line).font(.system(size: 14)).foregroundStyle(Palette.inkSoft)
-                }
-                Spacer()
-                HStack(spacing: 3) {
-                    ForEach(0..<5, id: \.self) { k in
-                        Capsule().fill(k < p.pips ? Palette.gold : Palette.ink.opacity(0.12)).frame(width: 12, height: 4)
-                    }
-                }
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.inkSoft)
-            }
-            .padding(.vertical, 10)
+    @ViewBuilder private var friends: some View {
+        let shown = Array(Self.people.enumerated()).filter { matches($0.element.name) }
+        if chrome.searchText.isEmpty {
+            section("THIS WEEK · 2")
+            friendCard(Array(shown.prefix(2)))
+            section("EVERYONE ELSE")
+            friendCard(Array(shown.dropFirst(2)))
+        } else {
+            friendCard(shown).padding(.top, 12)
         }
+    }
+
+    private func friendCard(_ rows: [(offset: Int, element: (face: String?, name: String, line: String, pips: Int))]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.offset) { k, row in
+                let p = row.element
+                HStack(spacing: 14) {
+                    face(p.face, p.name)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.name).font(.system(size: 17, weight: .semibold)).foregroundStyle(Palette.ink)
+                        Text(p.line).font(.system(size: 14)).foregroundStyle(Palette.inkSoft)
+                    }
+                    Spacer()
+                    HStack(spacing: 3) {
+                        ForEach(0..<5, id: \.self) { i in
+                            Capsule().fill(i < p.pips ? Palette.gold : Palette.ink.opacity(0.12)).frame(width: 12, height: 4)
+                        }
+                    }
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.inkSoft)
+                }
+                .padding(.vertical, 10)
+                if k < rows.count - 1 {
+                    Rectangle().fill(Palette.ink.opacity(0.07)).frame(height: 1).padding(.leading, 58)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .pageCard(radius: 20)
     }
 
     // Coming up: promises and reminders by day, on white cards with a hairline edge.
@@ -216,8 +289,7 @@ struct ListPage: View {
                         }
                     }
                     .padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.ink.opacity(0.08), lineWidth: 1))
+                    .pageCard()
                 }
             }
         }
@@ -230,12 +302,11 @@ struct ListPage: View {
     ]
 
     private var notes: some View {
-        ForEach(Self.noteLines, id: \.self) { line in
+        ForEach(Self.noteLines.filter(matches), id: \.self) { line in
             Text(line).font(.system(size: 16)).foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.ink.opacity(0.08), lineWidth: 1))
+                .pageCard()
                 .padding(.top, 10)
         }
     }

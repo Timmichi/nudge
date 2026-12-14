@@ -10,8 +10,12 @@ struct ReminderTray: View {
     let reminders: [Reminder]
     let isToday: Bool
     @Binding var open: Bool
+    /// Folded, the slim peek shows (the Strip row); otherwise the tray opens from the reminders button.
+    let showsPeek: Bool
     let peekWidth: CGFloat
     let peekHeight: CGFloat
+    let onWhite: Bool
+    let frost: Frost
     let onComplete: (Reminder, Bool) -> Void
     let onDelete: (Reminder) -> Void
     let onOpen: (Reminder) -> Void
@@ -26,7 +30,11 @@ struct ReminderTray: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if open { panel.transition(.move(edge: .bottom).combined(with: .opacity)) } else { folded.transition(.opacity) }
+            if open {
+                panel.transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if showsPeek {
+                folded.transition(.opacity)
+            }
         }
     }
 
@@ -104,7 +112,7 @@ struct ReminderTray: View {
             .frame(height: listHeight)
         }
         .padding(14)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
+        .chromeGlass(RoundedRectangle(cornerRadius: 26), onWhite: onWhite, frost: frost, interactive: false)
     }
 
     /// Fits the rows up to five, then scrolls.
@@ -142,7 +150,7 @@ struct ReminderTray: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .chromeGlass(Capsule(), onWhite: onWhite, frost: frost)
         // Swipe up on the peek to open the tray.
         .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { v in
             if v.translation.height < -20 { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { open = true } }
