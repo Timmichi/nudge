@@ -2095,6 +2095,9 @@
                                       },
                                       "rhythmDueOn": {
                                         "type": "string"
+                                      },
+                                      "rhythmOverdue": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [

@@ -292,12 +292,13 @@ describe("GET /v1/today", () => {
     );
 
     const day = (await today(a.authorization)).days[0];
-    // An open part carries the last day the promise can move to and still renew that rhythm (specs/006-nudges): Priya's
-    // due day. Sam's cancel today renews his as if caught up (nudge-rebuild-spec F5), so his clock starts today, and a
+    // An open part carries the last day the promise can move to and still renew that rhythm (specs/006-nudges), but
+    // only while no other open promise with that friend covers too: Priya is on Basketball and Dinner, so neither
+    // warns. Sam's cancel today renews his as if caught up (nudge-rebuild-spec F5), so his clock starts today, and a
     // promise dated today can't move it: Basketball doesn't cover Sam, so his part carries none (specs/006-nudges
     // "Covering", from the review of #231).
     const samOpen = { id: sam, shortName: "Sam", state: "open", doneOn: null };
-    const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null, rhythmDueOn: "2026-12-15" };
+    const priyaOpen = { id: priya, shortName: "Priya", contactId: "priya-contact", state: "open", doneOn: null };
     const samWent = { id: sam, shortName: "Sam", state: "friend_cancelled", doneOn: "2026-12-08" };
     const samCancelled = { ...samOpen, state: "friend_cancelled" };
     expect(day?.bubbles.map((b) => [b.text, b.state, b.friend.name, b.friends])).toEqual([

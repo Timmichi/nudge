@@ -4475,6 +4475,8 @@ internal enum Operations {
                                     internal var doneOn: Swift.String?
                                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friendsPayload/rhythmDueOn`.
                                     internal var rhythmDueOn: Swift.String?
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friendsPayload/rhythmOverdue`.
+                                    internal var rhythmOverdue: Swift.Bool?
                                     /// Creates a new `friendsPayloadPayload`.
                                     ///
                                     /// - Parameters:
@@ -4484,13 +4486,15 @@ internal enum Operations {
                                     ///   - state:
                                     ///   - doneOn:
                                     ///   - rhythmDueOn:
+                                    ///   - rhythmOverdue:
                                     internal init(
                                         id: Swift.String,
                                         shortName: Swift.String,
                                         contactId: Swift.String? = nil,
                                         state: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayloadPayload.statePayload,
                                         doneOn: Swift.String? = nil,
-                                        rhythmDueOn: Swift.String? = nil
+                                        rhythmDueOn: Swift.String? = nil,
+                                        rhythmOverdue: Swift.Bool? = nil
                                     ) {
                                         self.id = id
                                         self.shortName = shortName
@@ -4498,6 +4502,7 @@ internal enum Operations {
                                         self.state = state
                                         self.doneOn = doneOn
                                         self.rhythmDueOn = rhythmDueOn
+                                        self.rhythmOverdue = rhythmOverdue
                                     }
                                     internal enum CodingKeys: String, CodingKey {
                                         case id
@@ -4506,6 +4511,7 @@ internal enum Operations {
                                         case state
                                         case doneOn
                                         case rhythmDueOn
+                                        case rhythmOverdue
                                     }
                                 }
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friends`.

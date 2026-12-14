@@ -39,8 +39,9 @@ const TodayBubble = BubbleShape.extend({
   // On a rhythm nudge back today because a promise stopped covering it: "Back: dinner moved to Sat".
   backLine: z.string().optional(),
   // On a promise that covers a friend's rhythm, that friend's (open) last day it can move to and still renew it: the
-  // due day, or once overdue today + 7 (rules/rhythm.ts promiseDays), so the app warns before a move past it.
-  friends: z.array(FriendOnShape.extend({ rhythmDueOn: z.string().optional() })),
+  // due day, or once overdue today + 7 (rules/rhythm.ts promiseDays), so the app warns before a move past it, and
+  // whether they're overdue, which picks the warning's words. Left out when another open promise with them covers too.
+  friends: z.array(FriendOnShape.extend({ rhythmDueOn: z.string().optional(), rhythmOverdue: z.boolean().optional() })),
 });
 type Rhythms = Map<string, RhythmFriend>;
 type Changes = (PromiseChange & { friendId: string })[];
@@ -80,7 +81,13 @@ const hiddenOn = (bubble: YourBubble, date: string): boolean => {
   return friend !== null && nudgeHidden(friend, bubble.nudgeType, date);
 };
 
-function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: Changes): z.infer<typeof TodayBubble> {
+function presentToday(
+  bubble: YourBubble,
+  now: Now,
+  rhythms: Rhythms,
+  changes: Changes,
+  coverers: Map<string, number>,
+): z.infer<typeof TodayBubble> {
   const friend = firstFriend(bubble);
   const rhythm = bubble.kind === "nudge" && bubble.nudgeType === "rhythm" && bubble.state === "open" && bubble.dueOn != null;
   // A promise made from a birthday nudge keeps its nudge type, but reads as a promise.
@@ -92,17 +99,19 @@ function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: C
     const next = rhythm === undefined ? null : renewsRhythm(rhythm, bubble, now.date);
     return next === null ? [] : [{ friendId: f.id, nextDueOn: next.nextDueOn }];
   });
-  const dueOn = (friendId: string): string | undefined => {
+  // Only while this promise alone keeps the rhythm: with another covering too, moving this one loses nothing.
+  const due = (friendId: string): { rhythmDueOn: string; rhythmOverdue: boolean } | undefined => {
     const rhythm = rhythms.get(friendId);
     const stretch = rhythm === undefined ? null : stretchOf(rhythm, now.date);
     if (bubble.kind !== "promise" || bubble.day === null || stretch === null || !covers(stretch, bubble.day, now.date)) return undefined;
-    return promiseDays(stretch, now.date).last;
+    if ((coverers.get(friendId) ?? 0) > 1) return undefined;
+    return { rhythmDueOn: promiseDays(stretch, now.date).last, rhythmOverdue: now.date > stretch.dueOn };
   };
   return {
     ...shown,
     friends: shown.friends.map((f) => {
-      const due = f.state === "open" ? dueOn(f.id) : undefined;
-      return due === undefined ? f : { ...f, rhythmDueOn: due };
+      const warning = f.state === "open" ? due(f.id) : undefined;
+      return warning === undefined ? f : { ...f, ...warning };
     }),
     ...(renews.length === 0 ? {} : { renewsRhythmFor: renews }),
     ...(rhythm && bubble.dueOn != null && friend !== null
@@ -134,8 +143,11 @@ const backLineOf = (start: string | null, dueOn: string, today: string, changes:
 // clock started and on or before the due day hides it (one from an earlier day too, until its check-in settles it);
 // once overdue, one dated today to 7 days ahead. Hidden, it stays open and needs no answer, so it never stops a day
 // clearing; it comes back the moment nothing covers it. `waiting` are your open promises from earlier days.
+const openPromises = (mine: YourBubble[], waiting: YourBubble[]): YourBubble[] =>
+  [...mine, ...waiting].filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
+
 function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Set<string> {
-  const promises = [...mine, ...waiting].filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
+  const promises = openPromises(mine, waiting);
   const hidden = new Set<string>();
   for (const nudge of mine) {
     const friend = firstFriend(nudge);
@@ -147,6 +159,20 @@ function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, to
     if (promises.some((p) => p.day !== null && withThem(p) && covers({ start, dueOn }, p.day, today))) hidden.add(nudge.id);
   }
   return hidden;
+}
+
+// How many of your open promises cover each friend's rhythm (the same rule as above, from each friend's own stretch).
+function coverersOf(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const promise of openPromises(mine, waiting)) {
+    for (const row of promise.rows) {
+      const rhythm = row.state === "open" && row.friend !== null ? rhythms.get(row.friend.id) : undefined;
+      const stretch = rhythm === undefined ? null : stretchOf(rhythm, today);
+      if (row.friend === null || stretch === null || promise.day === null || !covers(stretch, promise.day, today)) continue;
+      counts.set(row.friend.id, (counts.get(row.friend.id) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 // contactId only when they have one: the answer leaves it out rather than sending null.
@@ -206,6 +232,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const friendIds = new Set(mine.flatMap((b) => b.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]))));
         const rhythms = await bubbles.rhythms(request.userId, [...friendIds]);
         const hidden = covered(mine, waiting, rhythms, now.date);
+        const coverers = coverersOf(mine, waiting, rhythms, now.date);
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(
@@ -221,7 +248,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           return {
             date,
             name: dayName(date),
-            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, changes)),
+            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, changes, coverers)),
             friends: faces(counted),
             done: done.length,
             total: counted.length,

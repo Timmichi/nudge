@@ -220,8 +220,19 @@ describe("a bubble on Today reads", () => {
     expect(days[1]?.bubbles[0]).toMatchObject({
       id: dinner,
       renewsRhythmFor: [{ friendId: sam, nextDueOn: "2026-12-18" }],
-      friends: [{ id: sam, rhythmDueOn: "2026-12-11" }],
+      friends: [{ id: sam, rhythmDueOn: "2026-12-11", rhythmOverdue: false }],
     });
+  });
+
+  // Spec "A bubble reads": no warning when another open promise with Sam also covers, since moving one loses nothing.
+  // Break: the app warns about a move that still leaves Sam's rhythm kept by the other promise.
+  it("leaves out the due day when two promises cover the same friend", async () => {
+    await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-12-04T12:00:00")]);
+    await promiseOn("2026-12-10");
+    await promiseOn("2026-12-11");
+    const days = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: { friends: object[] }[] }[] }>().days;
+    expect(days[0]?.bubbles[0]?.friends[0]).not.toHaveProperty("rhythmDueOn");
+    expect(days[1]?.bubbles[0]?.friends[0]).not.toHaveProperty("rhythmOverdue");
   });
 
   // Spec: once overdue, a promise dated today to 7 days ahead covers (Promise offers those days). Sam weekly, added
@@ -231,6 +242,6 @@ describe("a bubble on Today reads", () => {
     await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-11-24T12:00:00")]);
     await promiseOn("2026-12-12");
     const days = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: object[] }[] }>().days;
-    expect(days[2]?.bubbles[0]).toMatchObject({ friends: [{ id: sam, rhythmDueOn: "2026-12-17" }] });
+    expect(days[2]?.bubbles[0]).toMatchObject({ friends: [{ id: sam, rhythmDueOn: "2026-12-17", rhythmOverdue: true }] });
   });
 });
