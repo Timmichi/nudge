@@ -31,6 +31,18 @@ struct DayPaging {
         !hasStrip || (width < 0 && atEnd) || (width > 0 && atStart)
     }
 
+    /// While the bubbles scroll: pushed past the strip's end by a clearly sideways drag, the same swipe goes on to
+    /// change day. A diagonal drag that reaches the end only bumps it.
+    static func handsOver(_ translation: CGSize, pastStripEnd: Bool) -> Bool {
+        pastStripEnd && clearlySideways(translation)
+    }
+
+    /// While changing day: the swipe (`width` since it began changing day) turned back toward bubbles that can still
+    /// scroll that way, so it goes back to scrolling them first.
+    static func turnsBack(_ width: CGFloat, hasStrip: Bool, atStart: Bool, atEnd: Bool) -> Bool {
+        width != 0 && !pastEnds(width, hasStrip: hasStrip, atStart: atStart, atEnd: atEnd)
+    }
+
     /// Far enough and clearly sideways to count as changing day.
     static func clearlySideways(_ translation: CGSize) -> Bool {
         abs(translation.width) > start && abs(translation.width) > abs(translation.height) * sideways

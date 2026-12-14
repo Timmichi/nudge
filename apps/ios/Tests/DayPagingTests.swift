@@ -41,6 +41,25 @@ struct DayPagingTests {
         #expect(!DayPaging.pages(CGSize(width: -15, height: 0), hasStrip: false, atStart: true, atEnd: true))
     }
 
+    /// Breaks if a diagonal drag that scrolls the bubbles to their end goes on to change day (CodeRabbit on #279): only a
+    /// clearly sideways one, pushed past the strip's end, does.
+    @Test func onlyAClearlySidewaysScrollGoesOnToTheNextDay() {
+        #expect(!DayPaging.handsOver(CGSize(width: -90, height: -85), pastStripEnd: true))
+        #expect(DayPaging.handsOver(CGSize(width: -90, height: -10), pastStripEnd: true))
+        #expect(!DayPaging.handsOver(CGSize(width: -90, height: -10), pastStripEnd: false))
+    }
+
+    /// Breaks if a swipe that began changing day and then turned back skips bubbles still to see (CodeRabbit on #279):
+    /// right at the strip's start, then back left, it scrolls the bubbles first. Turned back at the end, it scrolls them
+    /// back; with no strip, or still going the paging way, it keeps changing day.
+    @Test func aSwipeThatTurnsBackScrollsTheBubblesFirst() {
+        #expect(DayPaging.turnsBack(-30, hasStrip: true, atStart: true, atEnd: false))
+        #expect(!DayPaging.turnsBack(30, hasStrip: true, atStart: true, atEnd: false))
+        #expect(DayPaging.turnsBack(20, hasStrip: true, atStart: false, atEnd: true))
+        #expect(!DayPaging.turnsBack(-30, hasStrip: false, atStart: true, atEnd: true))
+        #expect(!DayPaging.turnsBack(0, hasStrip: true, atStart: true, atEnd: false))
+    }
+
     /// Breaks if another day's line loses its date or its "Planned" (frame `UpNext/other-day`).
     @Test func anotherDaySaysPlanned() {
         #expect(DayPaging.dateLine("2026-11-29") == "Sun, Nov 29 · Planned")

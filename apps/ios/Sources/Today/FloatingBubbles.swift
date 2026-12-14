@@ -339,16 +339,31 @@ struct FloatingBubbles: View {
                 guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
                 // One rule (spec Q25): bubbles that scroll go first; at their end the same swipe goes on to the next day.
                 let strip = motion.strip
+                let atStart = (strip?.scroll ?? 1) <= (strip?.minScroll ?? 1) + 0.05
+                let atEnd = strip?.atEnd ?? true
                 let pastEnds = DayPaging.pastEnds(
-                    drag.translation.width, hasStrip: strip != nil,
-                    atStart: (strip?.scroll ?? 1) <= (strip?.minScroll ?? 1) + 0.05, atEnd: strip?.atEnd ?? true)
-                // Scrolled on past the strip's end: the strip settles at its end and the same swipe goes on to change day.
+                    drag.translation.width, hasStrip: strip != nil, atStart: atStart, atEnd: atEnd)
+                // Scrolled on past the strip's end, clearly sideways: the strip settles at its end and the same swipe
+                // goes on to change day.
                 if let strip, onSwipe != nil, scrolling,
-                    strip.scroll > strip.maxScroll || strip.scroll < strip.minScroll
+                    DayPaging.handsOver(
+                        drag.translation, pastStripEnd: strip.scroll > strip.maxScroll || strip.scroll < strip.minScroll
+                    )
                 {
                     endScrolling(velocity: 0)
                     paging = true
                     pageBase = drag.translation.width
+                }
+                // Changing day, then turned back toward bubbles still to see: the board settles and they scroll first.
+                if paging,
+                    DayPaging.turnsBack(
+                        drag.translation.width - pageBase, hasStrip: strip != nil, atStart: atStart, atEnd: atEnd)
+                {
+                    paging = false
+                    onSwipe?(0, false)
+                    scrolling = true
+                    scrollBase = drag.translation.width
+                    beganScrolling()
                 }
                 if let onSwipe, paging || (!scrolling && pastEnds) {
                     if !paging {
