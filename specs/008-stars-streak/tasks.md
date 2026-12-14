@@ -3,13 +3,14 @@
 Status: DRAFT (2026-12-14). One visible behaviour per task, one small PR each. **F** marks a step only the founder can
 do. Server and iOS run as two tracks; iOS starts on fakes of the new answers and switches when the server lands.
 
-- [ ] **0. F: answer `spec.md`'s questions A to C, and OK the tables and the API.** (Tables, API, B and C done 2026-12-14; A open.)
+- [x] **0. F: answer `spec.md`'s questions A to C, and OK the tables and the API.** (2026-12-14.)
 
 Server
 - [ ] **1. The tables** (`0013_stars_streak`). Shows: the schema test; `star_events` filled from today's
   `stars_earned`, with the total unchanged; the new pip reasons accepted, an unknown one refused.
 - [ ] **2. Star limits** (`rules/stars.ts`, done, caught-up and Undo write `star_events`). Shows: fast-check
-  properties for the biggest-per-friend rule, 800 a week and 30 a day for yourself; the done answer's `noneBecause`.
+  properties for the biggest-per-friend rule, 800 a week and 30 a day for yourself; Today's live per-friend numbers
+  matching the done answer; `noneBecause` and `weekFull`.
 - [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
 - [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
@@ -29,6 +30,8 @@ iOS
 - [ ] **10. The streak going up full screen, milestones and the lost sheet** (in the motion prototype first; `Streak/lost`). Shows: the
   prototype video for the founder, then the app's.
 - [ ] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
+  Also the stars chip's "770 / 800" from 700, "· week's stars full" on the pill that reaches it, and a friend's
+  bubbles taking their new number right after a done.
 - [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.

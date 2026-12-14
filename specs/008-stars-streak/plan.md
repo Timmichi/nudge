@@ -1,6 +1,6 @@
 # 008 Stars and streak (F7): plan
 
-Status: DRAFT (2026-12-14). Tables and API OK'd; `spec.md`'s question A still open. For
+Status: DRAFT (2026-12-14). Every question answered and the tables and API OK'd. For
 today's users only (CLAUDE.md, "Build for now"). Builds on F4's done and Undo and on F5's job and Next day.
 
 ## API (`apps/api`), one stack
