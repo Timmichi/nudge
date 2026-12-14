@@ -115,6 +115,12 @@ extension ComponentsGallery {
     fileprivate var friendParts: some View {
         VStack(spacing: NudgeSpace.s) {
             SearchField("Search friends", text: $sampleSearch)
+            HStack(spacing: NudgeChrome.gap) {
+                Spacer()
+                ActionOrb {}
+                SearchButton {}
+            }
+            DockedSearchField("Search friends", text: $sampleSearch) {}
             HStack {
                 FilterChip("Who needs you", selected: true) {}
                 FilterChip("A to Z", selected: false) {}
