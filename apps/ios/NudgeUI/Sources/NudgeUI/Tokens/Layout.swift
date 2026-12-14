@@ -242,6 +242,10 @@ public enum NudgeBoard {
     /// glow, a faded bubble's rim) fade out instead of stopping on a straight line (Tim, 2026-12-13). Room for the pill's
     /// glow: it sits `NudgeSpace.s` under the edge and glows about as far as its radius.
     public static let topBleed: CGFloat = 16
+    /// While swiping to another day, its cue sits this far above the middle of the space from the day strip down to the
+    /// screen's bottom, and this far in from the screen's edge (the motion prototype's `pageCue`).
+    public static let cueRise: CGFloat = 60
+    public static let cueEdge: CGFloat = 10
 }
 
 /// The room round a star or flame and its number: the header's streak and stars chips and a bubble's "★ 40". A little

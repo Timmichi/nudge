@@ -72,6 +72,8 @@ struct TodayView: View {
     @State private var shift: CGFloat = 0
     @State private var swipe: CGFloat = 0
     @State private var armed = false
+    /// When the swipe last clicked crossing the line: the day changing just after doesn't click again.
+    @State private var lastClick = Date.distantPast
     /// Changed day at least once: the next day's bubbles appear in place rather than growing in.
     @State private var changedDay = false
     /// The day being slid to, while the board slides: other taps and swipes wait.
@@ -162,7 +164,7 @@ struct TodayView: View {
                         .allowsHitTesting(false)
                     }
                     .offset(x: shift)
-                    .overlay(alignment: .top) { cue }
+                    .overlay(alignment: swipe < 0 ? .trailing : .leading) { cue }
                     // The days hint's companion: until someone has changed day, the next day peeks in at the edge.
                     .overlay(alignment: .trailing) {
                         if heldOnce && !pagedOnce && selected == 0 && shift == 0, let next = days.first {
@@ -203,7 +205,7 @@ struct TodayView: View {
             .clipShape(BoardClip(below: clipBelow))
             .zIndex(boardInFront ? 1 : 0)
             // Room for the frame's bottom, which floats over this space.
-            Color.clear.frame(height: (chrome?.bottomHeight ?? NudgeChrome.bottomHeight) + NudgeSpace.s)
+            Color.clear.frame(height: bottomRoom)
         }
         // When Today opens, and each time the app or the tab comes back to it (maybe on a new day): the hint, if one
         // is due; and when an empty board gets its first bubbles (another device added one).
@@ -242,6 +244,9 @@ struct TodayView: View {
         .nudgeSky()
     }
 
+    /// The room under the board for the frame's bottom (the action bar, the reminders button and the tabs).
+    private var bottomRoom: CGFloat { (chrome?.bottomHeight ?? NudgeChrome.bottomHeight) + NudgeSpace.s }
+
     /// What the hold stage takes below the board: the bottom's row (the action bar and the reminders button) and the gap
     /// above it, down to the tabs.
     private var rowBelow: CGFloat { NudgeSpace.s + (chrome?.rowHeight ?? NudgeChrome.rowHeight) + NudgeChrome.gap }
@@ -277,15 +282,17 @@ struct TodayView: View {
         justCleared = false
     }
 
-    /// While swiping: the day the swipe goes to waits at the board's edge, solid once past the line.
+    /// While swiping: the day the swipe goes to waits at the screen's edge, a little above the middle of the space under
+    /// the strip (the board and the frame's bottom below it), and goes solid once past the line. The prototype's
+    /// `pageCue`: it fades in over the swipe up to the line.
     @ViewBuilder private var cue: some View {
         let paging = DayPaging(day: selected, days: nextDays.count + 1)
         if let to = paging.cue(swipe) {
             let progress = min(1, abs(swipe) / DayPaging.distance)
             DayCue(name: to == 0 ? "Today" : days[to - 1].name, forward: swipe < 0, armed: armed)
                 .opacity(progress)
-                .frame(maxWidth: .infinity, alignment: swipe < 0 ? .trailing : .leading)
-                .padding(.horizontal, NudgeSpace.m).padding(.top, NudgeSpace.xl)
+                .padding(.horizontal, NudgeBoard.cueEdge)
+                .offset(y: bottomRoom / 2 - NudgeBoard.cueRise)
         }
     }
 
@@ -299,19 +306,30 @@ struct TodayView: View {
             if to != selected {
                 go(to: to)
             } else {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { shift = 0 }
+                withAnimation(Self.snapBack) { shift = 0 }
                 swipe = 0
                 armed = false
             }
             return
         }
+        // A new swipe: the haptics get ready for its click at the line.
+        if swipe == 0 { DoneHaptics.shared.prepare() }
         shift = paging.shift(width)
         swipe = width
         if paging.armed(width) != armed {
             armed.toggle()
-            ScrollHaptics.click()
+            // Past the line a crisp click; turned back before it, a much lighter tick (the prototype's).
+            if armed {
+                DoneHaptics.shared.play(.pageClick)
+                lastClick = .now
+            } else {
+                DoneHaptics.shared.play(.pageTick)
+            }
         }
     }
+
+    /// A swipe let go before the line: the board springs back (the prototype's).
+    private static let snapBack = Animation.spring(response: 0.35, dampingFraction: 0.82)
 
     /// Changes day: the board slides out the way it's going, the new day's bubbles come in already in place from the
     /// other side (the prototype's `goToDay`).
@@ -320,6 +338,8 @@ struct TodayView: View {
         guard going == nil, !holding, day != selected, (0...nextDays.count).contains(day) else { return }
         let forward = day > selected
         pagedOnce = true
+        // The day changing clicks as it starts, unless a swipe clicked crossing the line just now (the prototype's 0.35 s).
+        if Date.now.timeIntervalSince(lastClick) > 0.35 { DoneHaptics.shared.play(.pageClick) }
         swipe = 0
         armed = false
         if reduceMotion {
@@ -337,7 +357,7 @@ struct TodayView: View {
             guard boardCount == board else { return }
             // A bubble was picked up during the slide: it stays on its own board, so the day doesn't change under it.
             guard !holding else {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { shift = 0 }
+                withAnimation(Self.snapBack) { shift = 0 }
                 going = nil
                 return
             }
@@ -348,7 +368,6 @@ struct TodayView: View {
                 selected = day
                 shift = (forward ? boardWidth : -boardWidth) / 2
             }
-            ScrollHaptics.click()
             // Other taps and swipes wait until the new board has finished sliding in.
             withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
                 shift = 0

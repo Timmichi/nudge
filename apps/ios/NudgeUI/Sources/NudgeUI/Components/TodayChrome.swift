@@ -80,6 +80,10 @@ public struct DayStrip: View {
     /// others, still saying "0 / 6", and the picked day's pill turns dark (spec F3, Q24).
     let selected: Int
     let onSelect: ((Int) -> Void)?
+    /// Every day in the strip is exactly this tall, today's wide card and the pills alike, picked or not and whoever is
+    /// on them, so changing day never changes the strip's height (Tim, 2026-12-14; the motion prototype's 64 pt). It
+    /// grows with larger text.
+    @ScaledMetric(relativeTo: .footnote) private var dayHeight: CGFloat = 64
 
     public init(
         todayFaces: [StripFace], done: Int, total: Int, days: [StripDay], selected: Int = 0,
@@ -126,13 +130,13 @@ public struct DayStrip: View {
             Button {
                 onSelect(index)
             } label: {
-                content()
+                content().frame(height: dayHeight)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected == index ? .isSelected : [])
             .id(index)
         } else {
-            content().accessibilityElement(children: .ignore).id(index)
+            content().frame(height: dayHeight).accessibilityElement(children: .ignore).id(index)
         }
     }
 
@@ -154,8 +158,8 @@ public struct DayStrip: View {
                 FaceStack(todayFaces, size: 26, countColor: .white)
             }
         }
-        .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
-        .frame(minWidth: 184)
+        .padding(.horizontal, NudgeSpace.m)
+        .frame(minWidth: 184, maxHeight: .infinity)
         .background(night, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.nightRim))
     }
@@ -172,7 +176,7 @@ public struct DayStrip: View {
                 // With nobody on it the row keeps its height, so "Today 0 / 6" stays where it always is.
                 .frame(minHeight: 20)
         }
-        .frame(minHeight: 64)
+        .frame(maxHeight: .infinity)
         .padding(.horizontal, NudgeSpace.m)
         .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
     }
@@ -186,7 +190,7 @@ public struct DayStrip: View {
                 // pill looks the same picked or not (Tim, 2026-12-13: on an empty day only the board changes).
                 .frame(minHeight: 22)
         }
-        .frame(minWidth: 62, minHeight: 64)
+        .frame(minWidth: 62, maxHeight: .infinity)
         .padding(.horizontal, 4)
         .background {
             if on {
@@ -319,8 +323,8 @@ public struct ReminderTray: View {
     .padding(.horizontal, NudgeChrome.side).nudgeSky().preferredColorScheme(.dark)
 }
 
-/// While swiping to another day: that day's name waits at the board's edge, and goes solid once the swipe has passed
-/// the line (spec Q25).
+/// While swiping to another day: that day's name waits at the screen's edge, a little above the middle, and goes solid
+/// once the swipe has passed the line (spec Q25). The motion prototype's `pageCue`, with its sizes.
 public struct DayCue: View {
     let name: String
     let forward: Bool
@@ -334,11 +338,10 @@ public struct DayCue: View {
 
     public var body: some View {
         HStack(spacing: 4) {
-            if !forward { Image(systemName: "chevron.left") }
-            Text(name)
-            if forward { Image(systemName: "chevron.right") }
+            if !forward { chevron("chevron.left") }
+            Text(name).font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+            if forward { chevron("chevron.right") }
         }
-        .font(NudgeFont.label)
         .foregroundStyle(armed ? NudgeColor.paper : NudgeColor.ink)
         .padding(.horizontal, 14).frame(minHeight: 36)
         .background(
@@ -348,6 +351,10 @@ public struct DayCue: View {
         .animation(.spring(response: 0.25, dampingFraction: 0.6), value: armed)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func chevron(_ name: String) -> some View {
+        Image(systemName: name).font(NudgeFont.body(12, .heavy, relativeTo: .caption))
     }
 }
 

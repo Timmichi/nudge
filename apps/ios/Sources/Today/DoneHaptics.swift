@@ -43,6 +43,13 @@ struct HapticPattern: Equatable {
         events: [tap(0, 0.55, 0.4), tap(0.07, 0.75, 0.55), tap(0.14, 1, 0.75), hum(0.14, 0.25, 0.7, 0.25)],
         ramps: [Ramp(time: 0.14, points: [Point(time: 0, value: 1), Point(time: 0.25, value: 0)])])
 
+    /// A day swipe crossing the line that changes day, and the day changing: a crisp click, like it snaps into place
+    /// (the prototype's `overDrop`).
+    static let pageClick = HapticPattern(events: [tap(0, NudgeMotion.Hold.overHaptic, 0.85)])
+
+    /// A day swipe turned back before the line: a much lighter tick (the prototype's `offDrop`).
+    static let pageTick = HapticPattern(events: [tap(0, NudgeMotion.Hold.offHaptic, 0.6)])
+
     /// A star landing in the stars chip: each a little stronger than the one before.
     static func starLanded(_ index: Int) -> HapticPattern {
         HapticPattern(events: [tap(0, 0.35 + 0.06 * Double(min(index, 8)), 0.8)])
@@ -98,6 +105,12 @@ struct HapticPattern: Equatable {
         engine =
             CHHapticEngine.capabilitiesForHardware().supportsHaptics ? try? CHHapticEngine() : nil
         engine?.isAutoShutdownEnabled = true
+    }
+
+    /// Starts the engine in the background ahead of a haptic due any moment (a day swipe nearing its line), so that one
+    /// plays at once rather than waiting on an engine that shut down while idle, mid-gesture.
+    func prepare() {
+        engine?.start { _ in }
     }
 
     /// Returns what's playing, so a moment called off part way can stop it (nil when silent).
