@@ -28,8 +28,9 @@ enum HoldLayout {
         switch action.role {
         case .aside: return (CGPoint(x: stage.width / 2, y: y), stage.width, .leading)
         case .done, .commit:
-            let lane = NudgeMotion.Hold.rightPillLane
-            return (CGPoint(x: stage.width - NudgeMotion.Hold.pillEdge - lane / 2, y: y), lane, .trailing)
+            // The lane spans the stage but for the margins, so a pill with large text grows left before it wraps.
+            let lane = stage.width - 2 * NudgeMotion.Hold.pillEdge
+            return (CGPoint(x: stage.width / 2, y: y), lane, .trailing)
         }
     }
 

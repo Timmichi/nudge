@@ -81,10 +81,9 @@ public enum NudgeMotion {
         public static let friendCentre = CGPoint(x: 0.5, y: 0.64)
         /// The top line ("Drag onto an action", or "Let go: …"): its middle this far below the stage's top.
         public static let bannerTop: CGFloat = 20
-        /// The action pills: the right-hand ones end this far in from the right edge, in a lane this wide. Setting
-        /// aside is tucked against the left edge.
+        /// The action pills: the right-hand ones end this far in from the right edge. Setting aside is tucked against
+        /// the left edge.
         public static let pillEdge: CGFloat = 16
-        public static let rightPillLane: CGFloat = 200
         /// While a bubble is held, the day strip dims to this.
         public static let stripDim: Double = 0.3
         /// Any bubble picked up becomes this size, in points on screen, whatever its words.

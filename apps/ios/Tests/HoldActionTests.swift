@@ -47,6 +47,15 @@ struct HoldActionTests {
         #expect(HoldLayout.banner(in: stage).x == area.width / 2)
     }
 
+    /// Breaks if a right-hand pill's words are squeezed at large text sizes (from /code-review: a 200 pt lane cut off
+    /// "Already showed up"): its lane spans the stage but for the edge margins, so it only wraps when the screen is full.
+    @Test func aRightPillHasTheWholeWidth() {
+        let stage = CGSize(width: 375, height: 560)
+        for action in [HoldAction.didIt, .promise, .showedUp] {
+            #expect(HoldLayout.pill(action, in: stage).width == stage.width - 32)
+        }
+    }
+
     /// Breaks if the held friend's photo moves off the middle again (Tim, 2026-12-13: "Why is the contact photo not
     /// centered?"; it sat right of the middle to leave room for the name, which is gone): on a wide and a narrow phone
     /// its middle is the screen's.
