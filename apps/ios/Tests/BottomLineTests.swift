@@ -1,0 +1,49 @@
+import Foundation
+import Testing
+
+@testable import Nudge
+
+/// The one line under Today's bubbles (spec F3): the hint while it's due, otherwise "N more ›" or "↺ Back to start",
+/// never two things at once.
+struct BottomLineTests {
+    /// Breaks if the hint and the pill could show together, or the hint didn't come first.
+    @Test func aDueHintComesFirst() {
+        #expect(BottomLine.showing(hintDue: true, more: true, scrolled: false, held: false) == .hint)
+        #expect(BottomLine.showing(hintDue: true, more: false, scrolled: false, held: false) == .hint)
+    }
+
+    /// Breaks if "2 more ›" didn't take the line once the hint is over, or showed with nothing more to see.
+    @Test func afterTheHintThePillSaysMoreWhenThereIsMore() {
+        #expect(BottomLine.showing(hintDue: false, more: true, scrolled: false, held: false) == .more)
+        #expect(BottomLine.showing(hintDue: false, more: false, scrolled: false, held: false) == .nothing)
+    }
+
+    /// Breaks if swiping the strip during the hint left the hint up, or the pill didn't turn into "Back to start".
+    @Test func swipingEndsTheHintAndThePillSaysBackToStart() {
+        #expect(BottomLine.showing(hintDue: true, more: true, scrolled: true, held: false) == .backToStart)
+        #expect(BottomLine.showing(hintDue: false, more: true, scrolled: true, held: false) == .backToStart)
+    }
+
+    /// Breaks if anything stayed on the line while a bubble is held.
+    @Test func holdingABubbleHidesTheLine() {
+        for due in [true, false] {
+            for more in [true, false] {
+                for scrolled in [true, false] {
+                    #expect(BottomLine.showing(hintDue: due, more: more, scrolled: scrolled, held: true) == .nothing)
+                }
+            }
+        }
+    }
+
+    /// Breaks if the hint showed twice in one day, or never came back the next day.
+    @Test func theHintIsDueAtMostOnceADay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let morning = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 8)))
+        let evening = morning.addingTimeInterval(12 * 3600)
+        let nextMorning = morning.addingTimeInterval(24 * 3600)
+        #expect(BottomLine.hintDue(lastShown: .distantPast, now: morning, calendar: calendar))
+        #expect(!BottomLine.hintDue(lastShown: morning, now: evening, calendar: calendar))
+        #expect(BottomLine.hintDue(lastShown: evening, now: nextMorning, calendar: calendar))
+    }
+}

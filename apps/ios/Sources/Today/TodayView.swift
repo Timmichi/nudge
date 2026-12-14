@@ -2,8 +2,8 @@ import NudgeUI
 import SwiftUI
 
 /// Today (spec F3): the header, the day strip, the bubbles scattered across the board, the reminders tray, the action
-/// bar and the tabs. Bubbles come in the server's order (what it costs to leave them): the first gets the biggest spot
-/// top left, the last peeks in off the right edge, and more than five shows "N more".
+/// bar and the tabs. Bubbles come in the server's order (what it costs to leave them): four or fewer sit in a cluster,
+/// the first in the biggest spot top left; five or more scroll sideways, the next one peeking in off the right edge.
 struct TodayView: View {
     let date: String
     /// The open bubbles, in the server's order.
@@ -54,19 +54,24 @@ struct TodayView: View {
     @State private var clipBelow: CGFloat = 0
     /// The board draws over the tray while bubbles can show below it, until the clip is fully home again.
     @State private var boardInFront = false
+    /// One hold-and-drop done, ever: the hint under the bubbles has done its job.
+    @AppStorage("today.heldOnce") private var heldOnce = false
+    /// When the hint last showed (seconds since 1970): at most once a day.
+    @AppStorage("today.hintShownAt") private var hintShownAt: Double = 0
+    /// The hint holds the line under the bubbles now.
+    @State private var hintOn = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
-    /// scattered layout, never a row; the last one peeks off the right edge). Each bubble is as big as its words.
+    /// Four or fewer: the board's spots, most prominent first, each bubble's centre on a 402 × 478 pt board (the final
+    /// screens' scattered layout, never a row). Each bubble is as big as its words.
     private static let spots: [CGPoint] = [
         CGPoint(x: 100, y: 100), CGPoint(x: 258, y: 300), CGPoint(x: 88, y: 330), CGPoint(x: 300, y: 104),
-        CGPoint(x: 378, y: 440),
     ]
     private static let board = CGSize(width: 402, height: 478)
 
     var body: some View {
         let ordered = bubbles
-        let shown = Array(ordered.prefix(Self.spots.count))
         VStack(spacing: 0) {
             TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
             DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
@@ -76,7 +81,7 @@ struct TodayView: View {
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
-                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
+                    bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
                     stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s), pips: pips,
                     onOpen: onOpen, onDrop: onDrop, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
@@ -94,7 +99,8 @@ struct TodayView: View {
                                 boardInFront = clipBelow > 0
                             }
                         }
-                    })
+                    },
+                    hint: hintOn ? hintWords : nil, onScroll: { hintOn = false })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
@@ -129,22 +135,6 @@ struct TodayView: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                    .overlay(alignment: .bottomLeading) {
-                        if ordered.count > shown.count, !holding {
-                            // In the gap under the third spot, clear of the bubbles.
-                            Chip(
-                                systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
-                                label: "\(ordered.count - shown.count) more bubbles"
-                            )
-                            // The board is centred when it's narrower than the space, so the chip moves with it.
-                            .padding(
-                                .leading,
-                                NudgeSpace.xxl
-                                    + HoldLayout.boardInset(area: geo.size, board: Self.board, scale: scale)
-                            )
-                            .padding(.bottom, NudgeSpace.s)
-                        }
-                    }
             }
             // Bubbles never go under the tray; while one is held the stage reaches down over the hidden tray, and a
             // bubble let go there springs home over the tray, not under it.
@@ -166,6 +156,8 @@ struct TodayView: View {
             }
             .padding(.horizontal, NudgeSpace.m)
         }
+        // When Today opens: the hint, if one is due.
+        .task(id: voiceOver) { await showHint() }
         .coordinateSpace(.named(Self.space))
         .onDisappear {
             effects.stop()
@@ -185,6 +177,25 @@ struct TodayView: View {
             }
         }
         .nudgeSky()
+    }
+
+    /// The one-time hint's words, until it has done its job.
+    private var hintWords: (systemImage: String, text: String)? {
+        heldOnce ? nil : ("hand.tap", "Hold a bubble, then drag it to an action")
+    }
+
+    /// When Today opens, at most once a day and until it has done its job, the hint holds the line under the bubbles
+    /// for `NudgeMotion.hintStays`, then fades (spec F3). With VoiceOver the bubbles name their actions instead, so no
+    /// timed hint shows.
+    private func showHint() async {
+        let now = Date.now
+        guard hintWords != nil, !voiceOver, !bubbles.isEmpty,
+            BottomLine.hintDue(lastShown: Date(timeIntervalSince1970: hintShownAt), now: now)
+        else { return }
+        hintShownAt = now.timeIntervalSince1970
+        hintOn = true
+        try? await Task.sleep(for: NudgeMotion.hintStays)
+        hintOn = false
     }
 }
 

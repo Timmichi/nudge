@@ -81,17 +81,27 @@ struct BubbleStripTests {
         #expect(s.scroll == s.scroll.rounded())
     }
 
-    /// Breaks if the back-to-the-start button's rule changes: it shows only at the end, where the line is full.
-    @Test func theEndIsWhereBackToTheStartShows() {
+    /// Breaks if the pill's rule changes (spec F3, Tim 2026-12-13): at the start it reads "N more"; scrolled on by one
+    /// bubble it's "Back to start"; at the end too; and gliding back makes it "N more" again.
+    @Test func onePillSaysMoreAtTheStartAndBackToStartOnceScrolled() {
         var s = strip(["a", "b", "c", "d", "e", "f"])
+        #expect(s.atStart)
         #expect(!s.atEnd)
+        s.dragBegan()
+        _ = s.dragChanged(1)
+        s.dragEnded(velocity: 0)
+        run(&s, seconds: 2)
+        #expect(!s.atStart)
         s.dragBegan()
         _ = s.dragChanged(2)
         s.dragEnded(velocity: 0)
         run(&s, seconds: 2)
         #expect(s.scroll == s.maxScroll)
         #expect(s.atEnd)
-        #expect(s.progress == 1)
+        #expect(!s.atStart)
+        s.glide(to: s.minScroll)
+        run(&s, seconds: 2)
+        #expect(s.atStart)
     }
 
     /// Breaks if a bubble leaving lays the strip out from scratch: everyone would shuffle. Spec F3: when one leaves, the

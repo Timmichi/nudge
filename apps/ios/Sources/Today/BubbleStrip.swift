@@ -13,8 +13,9 @@ struct BubbleStrip {
     /// The bubbles on the strip, left to right.
     private(set) var order: [String] = []
     private(set) var scroll: Double = 1
-    /// Until someone scrolls once, the peeking bubble nudges in now and then and the "N more" pill shows.
-    private(set) var teasing = true
+    /// Until someone scrolls once, the peeking bubble nudges in now and then and the "N more" pill shows. The view keeps
+    /// whether anyone ever has, so it's set false for a strip made after that.
+    var teasing = true
     /// Reduce Motion: no nudging in and no drift.
     var still = false
 
@@ -35,10 +36,10 @@ struct BubbleStrip {
 
     var minScroll: Double { 1 }
     var maxScroll: Double { Double(max(order.count - 3, 1)) }
-    /// At the end: the back-to-the-start button shows.
+    /// Near the start, the pill under the bubbles reads "N more"; scrolled on from it, "Back to start".
+    var atStart: Bool { scroll <= minScroll + 0.4 }
+    /// At the end.
     var atEnd: Bool { maxScroll > minScroll && scroll >= maxScroll - 0.4 }
-    /// How far along, 0 at the start to 1 at the end, for the line that shows while scrolling.
-    var progress: Double { min(max((scroll - minScroll) / max(maxScroll - minScroll, 1), 0), 1) }
     /// Still gliding or landing, or let go between two bubbles: the board needs full frame rate.
     var moving: Bool {
         dragging || goal != nil || landing != nil || velocity != 0 || scroll != scroll.rounded() || scroll < minScroll
