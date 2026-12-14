@@ -7,7 +7,7 @@ import Testing
 /// Today's bubbles move with soft physics (spec F3): they drift toward their place, push each other gently apart, and
 /// when one leaves, the most important takes the first spot and each of the rest the nearest open one.
 struct BubblePhysicsTests {
-    /// Today's five spots, most prominent first (TodayView's).
+    /// Five spots on the 402 × 478 pt board, most prominent first (Today's four, and one low on the right).
     private let spots = [
         CGPoint(x: 100, y: 100), CGPoint(x: 258, y: 300), CGPoint(x: 88, y: 330), CGPoint(x: 300, y: 104),
         CGPoint(x: 378, y: 440),

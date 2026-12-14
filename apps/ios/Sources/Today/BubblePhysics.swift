@@ -18,6 +18,9 @@ struct BubblePhysics {
         var velocity: CGVector = .zero
         var scale: CGFloat
         var opacity: Double
+        /// On a strip of five or more: how big it should be (a share of its own size) and how visible.
+        var size: CGFloat = 1
+        var fade: Double = 1
     }
 
     typealias F = NudgeMotion.Bubbles
@@ -57,7 +60,10 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    mutating func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity) {
+    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead.
+    mutating func arrange(
+        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, inOrder: Bool = false
+    ) {
         self.floor = floor
         let ids = Array(ids.prefix(spots.count))
         departed = Dictionary(
@@ -77,7 +83,7 @@ struct BubblePhysics {
         // is clearly cheaper rather than lower by rounding.
         var best = open
         var bestCost = Self.cost(others, open, spots)
-        for order in Self.orders(open) {
+        for order in inOrder ? [] : Self.orders(open) {
             let cost = Self.cost(others, order, spots)
             if cost < bestCost - 0.5 {
                 best = order
@@ -92,7 +98,21 @@ struct BubblePhysics {
                     opacity: still ? 1 : 0)
             body.spot = spots[slot]
             body.radius = radii[id] ?? 0
+            if !inOrder {
+                body.size = 1
+                body.fade = 1
+            }
             return body
+        }
+    }
+
+    /// The strip has moved: each bubble's spot, size and visibility now, by its id.
+    mutating func follow(_ targets: [String: (spot: CGPoint, size: CGFloat, fade: Double)]) {
+        for i in bodies.indices {
+            guard let target = targets[bodies[i].id] else { continue }
+            bodies[i].spot = target.spot
+            bodies[i].size = target.size
+            bodies[i].fade = target.fade
         }
     }
 
@@ -130,8 +150,8 @@ struct BubblePhysics {
                     isHeld
                     ? heldPoint ?? bodies[i].position
                     : CGPoint(x: bodies[i].spot.x, y: min(bodies[i].spot.y * rise, floor - bodies[i].radius * size))
-                bodies[i].scale = isHeld ? 1 : size
-                bodies[i].opacity = 1
+                bodies[i].scale = isHeld ? 1 : size * bodies[i].size
+                bodies[i].opacity = bodies[i].fade
             }
             // A spot raised off the floor can land on a neighbour: pushed apart once, fully, then still.
             separate(passes: 40)
@@ -157,14 +177,16 @@ struct BubblePhysics {
                 b.position.x += b.velocity.dx * t
                 b.position.y += b.velocity.dy * t
             }
-            b.scale += ((b.id == held ? 1 : size) - b.scale) * ease
-            b.opacity += (1 - b.opacity) * Double(ease)
+            b.scale += ((b.id == held ? 1 : size * b.size) - b.scale) * ease
+            b.opacity += (b.fade - b.opacity) * Double(ease)
             bodies[i] = b
         }
         separate()
         let busy =
             staged
-            || bodies.contains { hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || abs($0.scale - size) > 0.01 }
+            || bodies.contains {
+                hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || abs($0.scale - size * $0.size) > 0.01
+            }
         return busy ? .full : .float
     }
 
