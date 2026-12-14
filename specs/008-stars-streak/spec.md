@@ -62,9 +62,10 @@ counts on; empty on a `wiped` row, so no week counts it), created at. Unique per
 - **Wipes** keep the wiped bubble's rows (bubble emptied), so the ledger never loses stars.
 - **Moving to the ledger, in two steps.** Task 1 (`0013`): one `kind` row per existing `bubble_members.stars_earned`
   (worth and amount both what it earned), one `wiped` row per user for `users.stars_from_wiped`, and done, caught-up and
-  Undo writing `star_events` beside `stars_earned` from then on; the total, wipes and the counter work as today. Rows
-  from before `0013` count toward their week as they stand (a week already past 800 pays nothing more that week); the
-  limits apply only to awards made after it. Task 2 first reconciles the ledger with `stars_earned` for every row from
+  Undo writing `star_events` beside `stars_earned` from then on; the total, wipes and the counter work as today. The limits
+  start when task 2 ships. Stars earned before then stay as earned, even where the new rules would have paid less (two
+  things for Sam on one day keep 10 + 80): the rules are new, and nobody loses stars they were shown. Those rows count
+  toward their week as they stand (a week already past 800 pays nothing more that week). Task 2 first reconciles the ledger with `stars_earned` for every row from
   before the switch (adds what's missing, fixes what changed, removes what was undone), so anything the previous release
   wrote or undid during the deploy is caught, checks that the totals match for every user, then switches the total to
   the ledger. Every wipe path (a bubble, "Delete now", a friend) keeps adding to the counter until the contract
@@ -106,7 +107,7 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
   toward the next pip, never below 1 or above 5, "made up" cancels its own loss.
 - **`checkin.ts`**: which days wait, each one's closing time, which answers each row offers, and what Submit settles.
 - **Property tests (fast-check)**, as section 9 requires: a friend never earns more than their biggest thing in a day;
-  a week that started after `0013` never passes 800; any order of done and Undo ends with the same total as doing only what's left; the
+  a week that started after task 2 shipped never passes 800; any order of done and Undo ends with the same total as doing only what's left; the
   streak never drops after a single miss; two misses in a row always end it, and a quiet day between them doesn't count as one; every
   rule gives the same answer in UTC−10, UTC+14 and on both daylight-saving nights; nothing settles before 3 AM.
 
