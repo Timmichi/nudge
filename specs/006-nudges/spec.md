@@ -270,7 +270,8 @@ Need designing first (one board in `nudge-explore-social.pen`, options for each)
 4. **Colours on a nudge's sheet: DECIDED 2026-12-12, Show up now changed 2026-12-13.** Did it filled maroon (the one
    main button), Promise and Show up now maroon outlines (maroon is doing something for the friend), Not today and
    Skip quiet (white, soft grey edge, ink soft at medium weight); the dice blue; Fixed, Add a day, Optional and Change
-   ink soft. Save on the edit sheet stays maroon. A promise's own sheet keeps its maroon.
+   ink soft. Save on the edit sheet stays maroon. A promise's own sheet keeps its maroon, apart from Call it off
+   (and "I can't make it" on its day), which is quiet like Skip (2026-12-13).
 5. **The rhythm sheet: DECIDED 2026-12-13.** A sheet over the friend's page, opened from the Rhythm row (screen 2),
    from the rhythm line under their name, and from Friends → hold → Change rhythm. The six choices, Any rhythm (1 to
    365 days, − and +) and No rhythm; under them a line saying what Save will do, from `rhythm-choices`: "Next due Sat
