@@ -177,7 +177,9 @@ struct TodayView: View {
                         if heldOnce && !pagedOnce && selected == 0 && shift == 0 && !holding, let next = days.first {
                             NextDayPeek(name: next.name) { go(to: 1) }
                                 .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.peekRise)
-                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                                // With Reduce Motion it fades only (from CodeRabbit).
+                                .transition(
+                                    reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
