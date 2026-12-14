@@ -20,7 +20,7 @@ import Testing
     /// star has landed. Breaks if the count jumps ahead before the stars fly, counts them twice, or never catches up.
     @Test func theCountCatchesUpAsEachStarLands() {
         let effects = DoneEffects()
-        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40))
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40), counted: true)
         effects.owe(moment, reduceMotion: false)
         #expect(effects.owed == 40)
         effects.play(moment, at: CGPoint(x: 100, y: 300), reduceMotion: false)
@@ -36,7 +36,7 @@ import Testing
     /// Breaks if Reduce Motion (no stars fly) holds the count back, so the header never shows what was earned.
     @Test func withReduceMotionTheCountMovesAtOnce() {
         let effects = DoneEffects()
-        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40))
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40), counted: true)
         effects.owe(moment, reduceMotion: true)
         effects.play(moment, at: .zero, reduceMotion: true)
         #expect(effects.owed == 0)
@@ -46,11 +46,23 @@ import Testing
     /// waiting for stars that will never fly. Breaks if the header stays short by the bonus.
     @Test func aBeatCalledOffStillCountsItsBonus() async {
         let effects = DoneEffects()
-        let bonus = TodayStore.Moment(bubbleId: "p1", kind: .keptYourWord(20))
+        let bonus = TodayStore.Moment(bubbleId: "p1", kind: .keptYourWord(20), counted: true)
         effects.owe(bonus, reduceMotion: false)
         effects.play(bonus, at: .zero, reduceMotion: false)
         #expect(effects.owed == 20)
         effects.stop()
+        #expect(effects.owed == 0)
+    }
+
+    /// Two keeps close together, the older answer last: the store keeps the newer total, which doesn't have the older
+    /// answer's Kept your word bonus, yet the bonus still plays. Breaks if the header holds back stars the total never
+    /// had, so the count drops (150 to 130) and climbs back as they land.
+    @Test func aBonusTheTotalLeftOutNeverLowersTheCount() {
+        let effects = DoneEffects()
+        let bonus = TodayStore.Moment(bubbleId: "p1", kind: .keptYourWord(20), counted: false)
+        effects.owe(bonus, reduceMotion: false)
+        #expect(effects.owed == 0)
+        effects.play(bonus, at: .zero, reduceMotion: false)
         #expect(effects.owed == 0)
     }
 }

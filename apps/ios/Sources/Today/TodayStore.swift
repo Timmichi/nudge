@@ -48,6 +48,9 @@ import SwiftUI
         let id = UUID()
         let bubbleId: String
         let kind: Kind
+        /// The stars' chip total has these stars in it, so the header holds them back until they land. False for a
+        /// total the store didn't take (an older answer arriving after a newer one, or no total known yet).
+        let counted: Bool
     }
 
     private(set) var result: TodayBoard.Result?
@@ -174,7 +177,7 @@ import SwiftUI
         let leaves = friendIds.map { ids in promise.openFriends.allSatisfy { ids.contains($0.id) } } ?? true
         // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
-        moment = Moment(bubbleId: promise.id, kind: .done(stars: shown))
+        moment = Moment(bubbleId: promise.id, kind: .done(stars: shown), counted: starTotal != nil)
         await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: starTotal == nil ? 0 : shown) {
             [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
@@ -186,9 +189,11 @@ import SwiftUI
                 : .done(
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
             // Only the newest save's total counts: answers can arrive out of order.
-            if move == self.starMoves { self.starTotal = kept.starTotal }
+            let newest = move == self.starMoves
+            if newest { self.starTotal = kept.starTotal }
             if kept.keptYourWord > 0 {
-                self.moment = Moment(bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord))
+                self.moment = Moment(
+                    bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord), counted: newest)
             }
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))

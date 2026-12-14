@@ -475,7 +475,7 @@ private struct BoardClip: Shape {
                 if action.leavesTheBoard { answered.insert(id) }
                 if action.role == .done, let won = stars[id] {
                     earned += won
-                    moment = TodayStore.Moment(bubbleId: id, kind: .done(stars: won))
+                    moment = TodayStore.Moment(bubbleId: id, kind: .done(stars: won), counted: true)
                 }
             }
             today.onMenu = openDrawer

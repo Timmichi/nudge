@@ -41,7 +41,8 @@ import SwiftUI
     /// moment arrives, before it plays (which waits a turn for the bubble's last place), so the count never jumps
     /// ahead. Stars that never set off (the moment didn't play) are counted again after a moment.
     func owe(_ moment: TodayStore.Moment, reduceMotion: Bool) {
-        guard !reduceMotion else { return }
+        // Stars the total doesn't have (an older answer's bonus) aren't held back: the count would drop, then climb.
+        guard !reduceMotion, moment.counted else { return }
         switch moment.kind {
         case .done(let earned): unsent += max(earned, 0)
         case .keptYourWord(let bonus): unsent += max(bonus, 0)
@@ -61,7 +62,9 @@ import SwiftUI
             DoneHaptics.shared.play(.didIt)
             guard !reduceMotion else { return }
             burst(at: point, big: false)
-            send(earned, from: point, pieces: StarFlight.pieces(for: earned), delay: NudgeMotion.Done.starDelay)
+            send(
+                earned, counted: moment.counted, from: point, pieces: StarFlight.pieces(for: earned),
+                delay: NudgeMotion.Done.starDelay)
         case .keptYourWord(let bonus):
             // In step with the gold pill, which slides in this long after the done pill.
             let beat = UUID()
@@ -73,9 +76,9 @@ import SwiftUI
                     guard !reduceMotion else { return }
                     burst(at: point, big: true)
                     send(
-                        bonus, from: point, pieces: NudgeMotion.Done.bonusPieces,
+                        bonus, counted: moment.counted, from: point, pieces: NudgeMotion.Done.bonusPieces,
                         delay: NudgeMotion.Done.bonusStarDelay)
-                }, bonus
+                }, moment.counted ? bonus : 0
             )
         }
     }
@@ -114,16 +117,17 @@ import SwiftUI
         }
     }
 
-    private func send(_ amount: Int, from point: CGPoint, pieces: Int, delay: Double) {
+    /// `counted`: the store's total has these stars, so each carries its share of the count; otherwise they only fly.
+    private func send(_ amount: Int, counted: Bool, from point: CGPoint, pieces: Int, delay: Double) {
         guard amount > 0 else { return }
-        unsent = max(unsent - amount, 0)
+        if counted { unsent = max(unsent - amount, 0) }
         let scatter = NudgeMotion.Done.starScatter
         let batch = (0..<pieces).map { i in
             Star(
                 from: CGPoint(
                     x: point.x + .random(in: -scatter...scatter), y: point.y + .random(in: -scatter...scatter)),
                 delay: delay + Double(i) * NudgeMotion.Done.starGap, lift: .random(in: NudgeMotion.Done.starLift),
-                index: i, share: StarFlight.share(of: amount, piece: i, of: pieces))
+                index: i, share: counted ? StarFlight.share(of: amount, piece: i, of: pieces) : 0)
         }
         stars += batch
         // A star that never lands (the stars chip not laid out, the flight cut short) stops holding the count back once
