@@ -2095,6 +2095,9 @@
                                       },
                                       "rhythmDueOn": {
                                         "type": "string"
+                                      },
+                                      "rhythmOverdue": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -3051,6 +3054,9 @@
                         "bubbleId": {
                           "type": "string"
                         },
+                        "friendId": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }
@@ -3757,6 +3763,9 @@
                         "bubbleId": {
                           "type": "string"
                         },
+                        "friendId": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }
@@ -3844,6 +3853,9 @@
                       "type": "object",
                       "properties": {
                         "bubbleId": {
+                          "type": "string"
+                        },
+                        "friendId": {
                           "type": "string"
                         },
                         "text": {

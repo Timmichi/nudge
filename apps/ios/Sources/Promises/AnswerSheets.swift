@@ -20,6 +20,8 @@ struct TodaySheetView: View {
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, friends: friends)
+        case .stillWantNudge(let asked):
+            StillWantNudgeSheet(asked: asked, store: store)
         }
     }
 }
@@ -136,6 +138,42 @@ struct NewDaySheet: View {
             } else {
                 NudgeButton("Skip", kind: .quiet) { store.sheet = nil }
             }
+        }
+    }
+}
+
+/// What "Still want to do this?" asks about: your words on a rhythm nudge another catch-up renewed.
+struct StillWantNudge: Equatable {
+    let bubbleId: String
+    /// "Rhythm with Noah renewed · next due Dec 16", the sheet's top line.
+    let renewed: String
+    let text: String
+    let friend: PromiseItem.Friend
+}
+
+/// "Still want to do this?", after another catch-up renewed a rhythm nudge in your own words (the final
+/// Sheet/rhythm-kept · still want to?): Make it a promise (your words, for the same friend), Remind me (reminders come
+/// with F11, so it says so) or Skip. Swiping it away skips it. Nudge's own words just go, so they never ask.
+struct StillWantNudgeSheet: View {
+    let asked: StillWantNudge
+    let store: TodayStore
+
+    var body: some View {
+        NudgeSheet(eyebrow: asked.renewed) {
+            Text("That counted as your catch-up. Still want to do this?").font(NudgeFont.heading)
+                .foregroundStyle(NudgeColor.ink)
+            NudgeField("You wrote this on \(asked.friend.shortName)'s rhythm bubble") {
+                Text(asked.text).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
+            }
+        } footer: {
+            NudgeButton("Make it a promise", systemImage: "calendar.badge.plus") {
+                store.sheet = .card(.new([asked.friend], text: asked.text))
+            }
+            NudgeButton("Remind me", systemImage: "bell", kind: .outlined) {
+                store.sheet = nil
+                store.show(.soon)
+            }
+            NudgeButton("Skip", kind: .quiet) { store.sheet = nil }
         }
     }
 }

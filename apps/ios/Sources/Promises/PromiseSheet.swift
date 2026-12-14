@@ -7,8 +7,8 @@ import SwiftUI
 /// change shows Save; with none, the answers show. On its day only the day is locked.
 struct PromiseSheet: View {
     enum Mode {
-        /// A new promise, with these friends on it (none is just you).
-        case new([PromiseItem.Friend])
+        /// A new promise, with these friends on it (none is just you), and its words if they're already known.
+        case new([PromiseItem.Friend], text: String = "")
         case edit(PromiseItem)
         /// Promise a nudge: its words filled in, for the friend it's about, on a day you pick (from `today`).
         case fromNudge(TodayBoard.Item)
@@ -66,10 +66,11 @@ struct PromiseSheet: View {
         let fields: PromiseCalls.Fields
         let people: [PromiseItem.Friend]
         switch mode {
-        case .new(let friends):
+        case .new(let friends, let text):
             people = friends
             fields = .init(
-                text: "", details: "", countsAs: .meetUp, day: today, time: nil, place: "", friendIds: friends.map(\.id)
+                text: text, details: "", countsAs: .meetUp, day: today, time: nil, place: "",
+                friendIds: friends.map(\.id)
             )
         case .edit(let promise):
             people = promise.friends
@@ -96,6 +97,26 @@ struct PromiseSheet: View {
         if case .fromNudge(let nudge) = mode { nudge } else { nil }
     }
     private var onItsDay: Bool { promise?.day == today }
+    /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
+    /// the card's own copy doesn't.
+    private var onToday: PromiseItem? {
+        guard let promise else { return nil }
+        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
+    }
+    /// Keeping it renews a friend's rhythm: a promise that covers it (until a day past the due day is picked), one
+    /// made from a rhythm nudge (the server only takes days that cover it), or from a nudge the server says renews.
+    private var renewsRhythm: Bool {
+        if let nudge { return nudge.kind == .rhythm || nudge.renewsRhythm }
+        // Only while a friend it renews is still on it.
+        let renewing = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
+        return !renewing.isEmpty && moveWarning(for: draft.day) == nil
+    }
+
+    /// The move warning for `day`, about the friends still on it.
+    private func moveWarning(for day: String) -> MoveWarning? {
+        let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
+        return MoveWarning.of(onIt, picked: day, today: today)
+    }
     private var changed: Bool { draft != original }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -143,6 +164,10 @@ struct PromiseSheet: View {
             .buttonStyle(.plain)
             .disabled(onItsDay)
             .accessibilityIdentifier("promise-day")
+            if renewsRhythm {
+                Label("Renews rhythm", systemImage: "arrow.triangle.2.circlepath").font(NudgeFont.rowStatus)
+                    .foregroundStyle(NudgeColor.blueText)
+            }
             if let promise, promise.keptYourWord, draft.day != promise.day {
                 // Spec F4: the move sheet says it before you confirm.
                 Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
@@ -284,6 +309,9 @@ struct PromiseSheet: View {
     private var dayPage: some View {
         NudgeSheet(eyebrow: "Pick a day · \(hasWords ? draft.text : "your promise")") {
             DayPicker(selection: $pickedDay, today: today, plans: plans)
+            if let warning = moveWarning(for: pickedDay) {
+                MoveWarningLine(warning: warning)
+            }
         } footer: {
             NudgeButton("Pick \(LocalDay.words(pickedDay, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
             {

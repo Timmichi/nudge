@@ -27,11 +27,11 @@ can do.
   Today shows a nudge only from its `day`, and hidden nudges don't stop a day clearing).
 - [x] **10. Nudges a day and birthday nudges on a friend** (the server; the friend's page is task 14).
 - [x] **11. F: the design board** (spec "Screens" 1 to 5), one option set, then your picks.
-- [ ] **12. iOS: the nudge sheets and answers.** Shows: screenshots next to the final frames.
-- [ ] **13. iOS: the rhythm line, renews rhythm, back line, still want,** and the move warning (spec, "A promise's
+- [x] **12. iOS: the nudge sheets and answers.** Shows: screenshots next to the final frames.
+- [x] **13. iOS: the rhythm line, renews rhythm, back line, still want,** and the move warning (spec, "A promise's
   friends gain"), with its server part: `rhythmOverdue` on a promise's friends, and no `rhythmDueOn` when another open
   promise with that friend also covers. Shows: a screen recording.
-- [ ] **14. iOS: nudges about a friend, birthday nudges, the rhythm picker's live line.** Shows: screenshots.
+- [x] **14. iOS: nudges about a friend, birthday nudges, the rhythm picker's live line.** Shows: screenshots.
 - [ ] **14b. iOS: Next day → and Start over** in Staging builds only. Shows: a week stepped through in a recording.
 - [ ] **15. F: on your iPhone,** Nudge Staging stepping with Next day: the spec's last acceptance line.
 - [ ] **16. Close F5:** tick `spec.md`'s criteria, each with its test or your check.

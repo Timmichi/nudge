@@ -233,10 +233,9 @@ nextDueOn }]`: whose rhythm it renews, and the next due day if it's done on its 
 `locked_due_today`, or absent), and `backLine` ("Back: dinner moved to Sat") or absent. A rhythm nudge's `label` and `line` are F3's words already; a birthday nudge's are
 "BIRTHDAY · DEC 19" (on the day the server still sends "Birthday · today", so older builds keep loading, and the app hides it when `birthdayToday` is true) and "Turns 30" (absent without a year), and it reads `birthdayToday` (true on the
 birthday's own nudge), which draws the rainbow look. A promise's friends gain `rhythmDueOn` (for an overdue friend, the last day that still
-covers: today plus 7) and `rhythmOverdue` (true once today is past the rhythm's due day; added on the server with task
-13), so the app can warn before a move past it. Both are sent only while this promise is what hides the friend's rhythm
+covers: today plus 7) and `rhythmOverdue` (true once today is past the rhythm's due day), so the app can warn before a move past it. Both are sent only while this promise is what hides the friend's rhythm
 nudge: not for a promise already past the limit (moving it further loses nothing), and not when another open promise
-with that friend also covers (task 13 adds that check). The warning is a small line with a caution icon under the date picker, shown as
+with that friend also covers. The warning is a small line with a caution icon under the date picker, shown as
 soon as a day after `rhythmDueOn` is picked; Save still works. `rhythmOverdue` picks the words (copy approved
 2026-12-13):
 - Before the due day (Noah due Fri Dec 11, Sat Dec 12 picked): "Saturday is after Noah's due day" over "To keep your
@@ -356,3 +355,8 @@ None.
   `stillWant`; deleting or restoring a catch-up from Recently deleted doesn't re-date the rhythm (2b); Coming up and
   the Friends list don't hide a covered rhythm nudge or show "↻ renews rhythm"; a birthday nudge's words follow the
   friend's birthday as it is now; the back line counts real days, so it's lost after a Next day.
+- Task 13 left (2026-12-13): the move warning and "↻ Renews rhythm" on a promise's card come from Today, which reads
+  7 days ahead, so a covering promise further out (a monthly friend) shows neither, and a second covering promise
+  further out doesn't stop the warning.
+  "We caught up" from Friends renews the rhythm but doesn't yet show the renewed line or ask "Still want to do
+  this?" (its answer carries both); and with another sheet open when Undo ends, the question isn't asked.

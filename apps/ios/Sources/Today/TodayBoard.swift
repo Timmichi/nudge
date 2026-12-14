@@ -24,6 +24,8 @@ struct TodayBoard: Equatable, Sendable {
         let promise: PromiseItem?
         /// What a nudge's sheet shows and allows (specs/006-nudges, "A bubble reads"); nil for a promise.
         var nudge: Nudge? = nil
+        /// Doing it renews a friend's rhythm ("↻ Renews rhythm").
+        var renewsRhythm = false
     }
 
     /// A nudge's own fields, for its details sheet.
@@ -112,22 +114,26 @@ struct TodayBoard: Equatable, Sendable {
                                 kind: bubble.birthdayToday == true
                                     ? .birthdayToday : kind(bubble.kind, bubble.nudgeType),
                                 label: bubble.label,
-                                title: bubble.text, line: bubble.line, stars: bubble.stars,
+                                // Back today because a promise stopped covering it: "Back: dinner moved to Sat".
+                                title: bubble.text, line: bubble.backLine ?? bubble.line, stars: bubble.stars,
                                 countsAs: CountsAs(rawValue: bubble.countsAs.rawValue),
                                 friends: bubble.friends.filter { $0.state == .open }.map {
                                     Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId)
                                 },
-                                promise: PromiseItem(
-                                    id: bubble.id, isPromise: bubble.kind == .promise, text: bubble.text,
-                                    details: bubble.details, countsAs: bubble.countsAs.rawValue, day: bubble.day,
-                                    time: bubble.time, place: bubble.place, keptYourWord: bubble.keptYourWord,
-                                    state: bubble.state.rawValue,
-                                    friends: bubble.friends.map {
-                                        PromiseItem.Friend(
-                                            id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
-                                            state: $0.state.rawValue)
-                                    }),
-                                nudge: bubble.kind == .nudge ? nudge(bubble) : nil)
+                                promise: renewing(
+                                    PromiseItem(
+                                        id: bubble.id, isPromise: bubble.kind == .promise, text: bubble.text,
+                                        details: bubble.details, countsAs: bubble.countsAs.rawValue, day: bubble.day,
+                                        time: bubble.time, place: bubble.place, keptYourWord: bubble.keptYourWord,
+                                        state: bubble.state.rawValue,
+                                        friends: bubble.friends.map {
+                                            PromiseItem.Friend(
+                                                id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
+                                                state: $0.state.rawValue, rhythmDueOn: $0.rhythmDueOn,
+                                                rhythmOverdue: $0.rhythmOverdue == true)
+                                        }), bubble),
+                                nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
+                                renewsRhythm: bubble.renewsRhythmFor?.isEmpty == false)
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)
@@ -139,6 +145,12 @@ struct TodayBoard: Equatable, Sendable {
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload
+
+    private static func renewing(_ promise: PromiseItem?, _ bubble: Payload) -> PromiseItem? {
+        guard var promise else { return nil }
+        promise.renewsRhythmFor = bubble.renewsRhythmFor?.map(\.friendId) ?? []
+        return promise
+    }
 
     private static func nudge(_ bubble: Payload) -> Nudge {
         Nudge(

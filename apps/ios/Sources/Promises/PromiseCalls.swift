@@ -14,13 +14,24 @@ enum PromiseCalls {
         let changeId: String
         /// The rhythms this catch-up renewed (specs/006-nudges flow 5), for the line after the done pill.
         var renewed: [Renewed] = []
+        /// A rhythm nudge in your own words that floated off, for "Still want to do this?".
+        var stillWant: StillWant? = nil
     }
 
     /// "Rhythm with Noah renewed · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
     struct Renewed: Equatable, Sendable {
+        let friendId: String
         let name: String
         /// nil when the server doesn't know it yet.
         let nextDueOn: String?
+    }
+
+    /// What you wrote on a rhythm nudge another catch-up renewed, and whose it was.
+    struct StillWant: Equatable, Sendable {
+        let bubbleId: String
+        /// nil in an answer saved before the server named the friend: then the app doesn't ask.
+        let friendId: String?
+        let text: String
     }
 
     /// POST /bubbles/:id/done. `friendIds` only for some of its friends ("I went anyway" sends Sam's).
@@ -35,7 +46,12 @@ enum PromiseCalls {
                     Kept(
                         stars: body.stars.kind, keptYourWord: body.stars.keptYourWord, starTotal: body.starTotal,
                         changeId: body.changeId,
-                        renewed: body.rhythmRenewed.map { Renewed(name: $0.shortName, nextDueOn: $0.nextDueOn) }))
+                        renewed: body.rhythmRenewed.map {
+                            Renewed(friendId: $0.friendId, name: $0.shortName, nextDueOn: $0.nextDueOn)
+                        },
+                        stillWant: body.stillWant.map {
+                            StillWant(bubbleId: $0.bubbleId, friendId: $0.friendId, text: $0.text)
+                        }))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")

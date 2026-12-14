@@ -78,7 +78,7 @@ describe("a catch-up renews the rhythm", () => {
     const kept = await done(a, basketball);
     expect(kept.json()).toMatchObject({
       rhythmRenewed: [{ friendId: sam, shortName: "Sam", nextDueOn: "2026-12-17" }],
-      stillWant: { bubbleId: rhythmNudge, text: "Send that playlist" },
+      stillWant: { bubbleId: rhythmNudge, friendId: sam, text: "Send that playlist" },
     });
     expect(await nudgeState()).toBe("not_needed");
     expect((await onToday()).map((b) => b.id)).not.toContain(rhythmNudge);
