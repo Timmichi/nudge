@@ -179,4 +179,17 @@ struct BubbleStripTests {
         #expect(s.scroll == s.minScroll)
         #expect(!s.moving)
     }
+
+    /// Breaks if a swipe can go on to the next day while bubbles are still to see (CodeRabbit on #279): near the end,
+    /// "Back to start" already shows, but only right at the end does a swipe change day.
+    @Test func onlyRightAtTheEndDoesASwipeGoOn() {
+        var s = strip(["a", "b", "c", "d", "e", "f"])
+        s.dragBegan()
+        _ = s.dragChanged(1.7)
+        #expect(s.atEnd)
+        #expect(!s.atLast)
+        _ = s.dragChanged(2)
+        #expect(s.atLast)
+        #expect(s.atFirst == false)
+    }
 }

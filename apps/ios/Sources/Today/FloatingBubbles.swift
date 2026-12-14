@@ -339,8 +339,8 @@ struct FloatingBubbles: View {
                 guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
                 // One rule (spec Q25): bubbles that scroll go first; at their end the same swipe goes on to the next day.
                 let strip = motion.strip
-                let atStart = (strip?.scroll ?? 1) <= (strip?.minScroll ?? 1) + 0.05
-                let atEnd = strip?.atEnd ?? true
+                let atStart = strip?.atFirst ?? true
+                let atEnd = strip?.atLast ?? true
                 let pastEnds = DayPaging.pastEnds(
                     drag.translation.width, hasStrip: strip != nil, atStart: atStart, atEnd: atEnd)
                 // Scrolled on past the strip's end, clearly sideways: the strip settles at its end and the same swipe

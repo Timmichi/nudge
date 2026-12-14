@@ -38,6 +38,9 @@ struct BubbleStrip {
     var maxScroll: Double { Double(max(order.count - 3, 1)) }
     /// Near the start, the pill under the bubbles reads "N more"; scrolled on from it, "Back to start".
     var atStart: Bool { scroll <= minScroll + 0.4 }
+    /// Right at the start or the end, not just near it: a swipe that way goes on to change day (spec Q25).
+    var atFirst: Bool { scroll <= minScroll + 0.05 }
+    var atLast: Bool { scroll >= maxScroll - 0.05 }
     /// At the end.
     var atEnd: Bool { maxScroll > minScroll && scroll >= maxScroll - 0.4 }
     /// Still gliding or landing, or let go between two bubbles: the board needs full frame rate.

@@ -223,6 +223,7 @@ struct TodayView: View {
         // A new board (the day turned over at midnight): its days are different, so start again on today.
         .onChange(of: [day] + nextDays.map(\.date)) {
             boardCount += 1
+            going = nil
             selected = 0
             shift = 0
             swipe = 0
@@ -314,8 +315,8 @@ struct TodayView: View {
         let board = boardCount
         withAnimation(.easeIn(duration: 0.14)) { shift = forward ? -boardWidth : boardWidth }
         Task {
-            defer { going = nil }
             try? await Task.sleep(for: .milliseconds(150))
+            // Midnight's new board came mid-slide: it already cleared `going` and stays on today.
             guard boardCount == board else { return }
             var instant = Transaction()
             instant.disablesAnimations = true
@@ -325,7 +326,12 @@ struct TodayView: View {
                 shift = (forward ? boardWidth : -boardWidth) / 2
             }
             ScrollHaptics.click()
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { shift = 0 }
+            // Other taps and swipes wait until the new board has finished sliding in.
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) {
+                shift = 0
+            } completion: {
+                if boardCount == board { going = nil }
+            }
         }
     }
 
