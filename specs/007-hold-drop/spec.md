@@ -55,8 +55,8 @@ seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon"
 are counted per bubble (B) and any earlier draft request is recognised when resent. The log still keeps no words
 (F5 4a).
 
-**`bubbles`**: `draft_text` (the latest draft, up to 500 characters, or empty), so a lost answer can be sent again
-without another AI call: a resent `actionId` found in `ai_calls` for this bubble answers it. Your own data, like the title; cleared when the
+**`bubbles`**: `draft_text` (the latest draft, up to 500 characters, or empty) and `draft_friend_id` (whom it's
+for), so a lost answer can be sent again without another AI call. Your own data, like the title; cleared when the
 bubble is done or deleted.
 
 **`note`** and **`note_tag`**, exactly as `nudge-rebuild-spec.md` section 5 has them: a `note` per user per day
@@ -70,7 +70,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the latest saved draft (after a redo, that's the newest words), with no AI call and no draft used, even at the limit. |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` that already got a draft (an `ok` call in `ai_calls` for this bubble) answers the saved draft, with no AI call and no draft used, even at the limit; if that draft is now for another friend, 409 `draft_replaced`. A resent `actionId` whose call failed is tried again like a new one. After the bubble is done or deleted, 409 `not_open`, as F4's calls answer. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/notes/today/lines` | `actionId`, `friendIds`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
 
@@ -98,7 +98,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 ## Acceptance criteria
 
 - Tests from this spec: the draft's 409s and its count per bubble; a resent `actionId` answers the same words with
-  no AI call, even after the third draft; done from welcome back covers only the friends picked; at
+  no AI call, even after the third draft; a resend after a failed call or for a replaced friend never returns old
+  words; done from welcome back covers only the friends picked; at
   the cap no call is made; Show up now's done equals Did it (stars, rhythm renewed, Kept your word).
 - On your iPhone: each of the seven sheets from a promise and from a nudge; a real text opened with a draft; a real
   call started; directions opened; welcome back after leaving the app; Anything to remember; Remind

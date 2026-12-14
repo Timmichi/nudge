@@ -6,13 +6,13 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 ## API (`apps/api`), one small stack
 
 - **Migration `0013`**: `ai_calls.purpose` gains `text_draft`, `ai_calls.bubble_id` (uuid, nullable, ON DELETE SET
-  NULL), `ai_calls.action_id`, `bubbles.draft_text`, added NOT VALID then validated, as `0011` does. `note` and `note_tag` as section 5 of
+  NULL), `ai_calls.action_id`, `bubbles.draft_text` and `draft_friend_id`, added NOT VALID then validated, as `0011` does. `note` and `note_tag` as section 5 of
   `nudge-rebuild-spec.md` has them (one note per user per day; lines with stable ids).
-- **`src/modules/ai/`**: a `text_draft` call (the picked friend's short name, the bubble's what, details and kind; F8's notes later), structured
+- **`src/modules/ai/`**: a `text_draft` call (the picked friend's short name, the bubble's what, details and kind, and `tell` when sent; F8's notes later), structured
   output checked with Zod, the same caps and log as reroll; no words kept.
-- **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); the draft is saved on the bubble, so
-  a resent `actionId` answers it with no AI call. Into `openapi.json`, then the Swift client.
-- **`POST /v1/notes/today/lines`**: appends a line (id = `actionId`) to today's note and tags it to the friend.
+- **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); the draft and its friend are saved on the
+  bubble, so a resent `actionId` with an `ok` call answers it with no AI call (`spec.md`, The API). Into `openapi.json`, then the Swift client.
+- **`POST /v1/notes/today/lines`**: appends a line (id = `actionId`) to today's note and tags it to every friend sent.
 
 ## iOS (`apps/ios`), a second stack
 
