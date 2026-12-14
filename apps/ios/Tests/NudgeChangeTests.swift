@@ -84,22 +84,20 @@ import Testing
         #expect(store.board?.days.first?.open.first?.title == "Ask about the new job")
     }
 
-    // Break: words typed while a save is out wiped when it comes back.
-    @Test func wordsTypedDuringASaveStay() {
-        var sent = Self.before
-        sent.text = "Ask about the new job"
-        var more = sent
-        more.details = "And the commute"
-        #expect(NudgeDetailsSheet.afterSave(sent, sent: sent) == nil)
-        #expect(NudgeDetailsSheet.afterSave(more, sent: sent) == more)
+    // Break: a field you didn't touch sent back as it read when you started (changing only Details on this phone
+    // after Today read a new title from another device saved the old title over it).
+    @Test func onlyTheFieldsYouChangedAreSaved() {
+        let edit = NudgeEdit(details: "And the commute")
+        var elsewhere = Self.before
+        elsewhere.text = "Call Noah"
+        let draft = edit.applied(to: elsewhere)
+        #expect(draft.text == "Call Noah" && draft.details == "And the commute")
     }
 
     // Break: typing a letter and deleting it leaving an edit behind, so new words from the server (a roll whose
-    // answer was lost, another device) show as stale "Edit ·" words, and Save would put the old ones back.
+    // answer was lost, another device) show as stale "Edit ·" words, and Save puts the old ones back.
     @Test func wordsBackAsTheyWereAreNoEdit() {
-        var typed = Self.before
-        typed.text += "s"
-        #expect(NudgeDetailsSheet.edit(typed, of: Self.before) == typed)
-        #expect(NudgeDetailsSheet.edit(Self.before, of: Self.before) == nil)
+        #expect(NudgeEdit().isEmpty)
+        #expect(NudgeEdit(text: "Ask how the week went").applied(to: Self.before) == Self.before)
     }
 }

@@ -121,6 +121,8 @@ import SwiftUI
 
     /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
     func show(_ id: String, words: TodayBoard.Words) {
+        // A read started before this has the old words: its answer no longer counts.
+        readShown = readsStarted
         serverBoard = serverBoard?.with(id, words)
         redraw()
     }

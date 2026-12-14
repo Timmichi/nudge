@@ -13,8 +13,8 @@ struct NudgeDetailsSheet: View {
     let friends: FriendsStore
     /// On the due day: "Noah's due today, so it can't wait…", shown after tapping the locked Not today.
     @State private var tipShown = false
-    /// Your words while you change them; nil shows the nudge's own.
-    @State private var edited: PromiseCalls.Fields?
+    /// Your changes to the words, field by field; nil shows the nudge's own.
+    @State private var edit: NudgeEdit?
     @State private var saving = false
     /// Why a save didn't go through ("It was already answered.").
     @State private var problem: String?
@@ -30,32 +30,35 @@ struct NudgeDetailsSheet: View {
     private func sheet(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
         let original = Self.fields(item, nudge: nudge, today: today)
-        let draft = edited ?? original
+        let draft = edit?.applied(to: original) ?? original
         let changed = draft != original
-        let field = { (path: WritableKeyPath<PromiseCalls.Fields, String>) in
+        let field = {
+            (path: WritableKeyPath<PromiseCalls.Fields, String>, change: WritableKeyPath<NudgeEdit, String?>) in
             Binding {
                 draft[keyPath: path]
             } set: {
-                var next = draft
-                next[keyPath: path] = $0
-                edited = Self.edit(next, of: original)
+                var next = edit ?? NudgeEdit()
+                next[keyPath: change] = $0 == original[keyPath: path] ? nil : $0
+                edit = next.isEmpty ? nil : next
                 problem = nil
             }
         }
         return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow) {
-            WhatField(text: field(\.text), placeholder: "What to do")
+            // Nothing changes while a save is out, so what it sent is what you see.
+            WhatField(text: field(\.text, \.text), placeholder: "What to do").disabled(saving)
             NudgeField("Details") {
-                TextField("Details", text: field(\.details), prompt: Text("Optional"), axis: .vertical)
+                TextField("Details", text: field(\.details, \.details), prompt: Text("Optional"), axis: .vertical)
             }
+            .disabled(saving)
             if let why = words.why { WhyNudge(title: why.title, text: why.text) }
             FieldRow(
                 systemImage: "calendar", value: words.day(today: today), trailing: words.fixed ? .link("Fixed") : .none)
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
                     Button(kind.title, systemImage: kind.systemImage) {
-                        var next = draft
-                        next.countsAs = kind
-                        edited = Self.edit(next, of: original)
+                        var next = edit ?? NudgeEdit()
+                        next.countsAs = kind == original.countsAs ? nil : kind
+                        edit = next.isEmpty ? nil : next
                     }
                 }
             } label: {
@@ -70,6 +73,7 @@ struct NudgeDetailsSheet: View {
                 .padding(.horizontal, NudgeSpace.s)
             }
             .buttonStyle(.plain)
+            .disabled(saving)
         } footer: {
             if let problem { Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft) }
             // The tip from frame UpNext/hold-rhythm-due · tip, in the spec's words.
@@ -86,9 +90,10 @@ struct NudgeDetailsSheet: View {
                 }
                 .disabled(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 NudgeButton("Cancel, keep it as it was", kind: .quiet) {
-                    edited = nil
+                    edit = nil
                     problem = nil
                 }
+                .disabled(saving)
             } else {
                 answers(item, nudge: nudge, today: today)
             }
@@ -156,20 +161,7 @@ struct NudgeDetailsSheet: View {
         saving = true
         problem = await store.change(id, from: original, to: draft)
         saving = false
-        if problem == nil { edited = Self.afterSave(edited, sent: draft) }
-    }
-
-    /// What's left to save once a save of `sent` went through: nothing, unless more was typed while it was out.
-    nonisolated static func afterSave(_ edited: PromiseCalls.Fields?, sent: PromiseCalls.Fields) -> PromiseCalls.Fields?
-    {
-        edited == sent ? nil : edited
-    }
-
-    /// Your words while you change them, or nil once they're back to the nudge's own: a stale edit would otherwise
-    /// outlive new words from the server (a roll, another device) and Save would put the old ones back.
-    nonisolated static func edit(_ draft: PromiseCalls.Fields, of original: PromiseCalls.Fields) -> PromiseCalls.Fields?
-    {
-        draft == original ? nil : draft
+        if problem == nil { edit = nil }
     }
 
     /// The friend the nudge is about, as Friends has them (their rhythm, Nudges a day).

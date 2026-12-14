@@ -33,6 +33,25 @@ extension TodayStore {
     }
 }
 
+/// Your changes to a nudge's words, field by field (nil: not touched). A field you haven't touched follows the nudge
+/// as Today reads it, so a title changed on another device isn't sent back when you change only Details; a field
+/// typed back to the nudge's own is no change.
+struct NudgeEdit: Equatable {
+    var text: String?
+    var details: String?
+    var countsAs: CountsAs?
+
+    var isEmpty: Bool { text == nil && details == nil && countsAs == nil }
+
+    func applied(to fields: PromiseCalls.Fields) -> PromiseCalls.Fields {
+        var fields = fields
+        if let text { fields.text = text }
+        if let details { fields.details = details }
+        if let countsAs { fields.countsAs = countsAs }
+        return fields
+    }
+}
+
 extension TodayBoard {
     /// A nudge's idea as saved: your words, or a roll's (with the rolls it leaves).
     struct Words: Equatable, Sendable {
