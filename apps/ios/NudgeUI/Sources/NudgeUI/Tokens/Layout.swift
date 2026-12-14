@@ -138,10 +138,10 @@ public enum NudgeMotion {
         public static let stagedScale: CGFloat = 0.78
         public static let stagedRise: CGFloat = 0.72
         public static let stagedOpacity: Double = 0.16
-        /// How near, in points, the finger must be to an action's spot to be over it. The right-hand actions are
-        /// bigger pills and catch from further away.
-        public static let dropRadius: CGFloat = 80
-        public static let dropReachRight: CGFloat = 1.4
+        /// How far outside an action's pill, in points, the finger still counts as on it: a fingertip's slack, so the
+        /// pill is the target and nothing beside it is (Tim, 2026-12-14). The prototype caught from 80 pt round each
+        /// spot (112 on the right), which lit an action with the bubble clearly off its pill.
+        public static let dropSlop: CGFloat = 12
         /// Once over an action, the bubble eases onto the finger: this share of where it was grabbed is kept.
         public static let pullOverAction: CGFloat = 0.3
         /// Let go anywhere else and it springs back.

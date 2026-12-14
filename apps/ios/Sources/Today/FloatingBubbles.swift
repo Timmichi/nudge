@@ -88,11 +88,20 @@ struct FloatingBubbles: View {
         var arming = HoldArming()
         /// From the finger to the bubble's centre where it was picked up, in screen points.
         var grab: CGSize?
+        /// Where the finger has the bubble now, in this view's points: it's drawn here straight away, as the prototype
+        /// draws its drag point, not a display frame later when the physics has caught up (Tim, 2026-12-14: "sometimes
+        /// it doesn't drag properly").
+        var point: CGPoint?
+        /// The finger itself, in this view's points: what's tested against the pills.
+        var finger: CGPoint?
         /// When the last hold ended: the tap that ends a hold isn't also a tap on the bubble.
         var ended = Date.distantPast
         /// This hold, so a wait begun on an earlier one can't arm it.
         var token = UUID()
     }
+
+    /// Where the hold stage drew each action's pill, on the stage.
+    @State private var pills: [HoldAction: CGRect] = [:]
 
     private static let space = "bubbles"
 
@@ -128,14 +137,23 @@ struct FloatingBubbles: View {
                     .modifier(answers(bubble))
                     .scaleEffect(size * lift)
                     .opacity((node?.opacity ?? 0) * (hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity))
-                    .position(x: inset + position.x * scale, y: position.y * scale)
+                    .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
                     .zIndex(isHeld ? 1 : 0)
                     // Off the strip's ends, faded away: not there to touch.
                     .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
             if let held {
-                HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage)
-                    .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
+                HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage) {
+                    let actions = HoldAction.actions(for: held.kind)
+                    let wasMeasured = actions.allSatisfy { pills[$0] != nil }
+                    pills[$0] = $1
+                    // Lifted on an action and held still: no move comes, so the finger is tested as the last pill is
+                    // measured, which starts its wait. Only then: a pill that moves later doesn't retest.
+                    if !wasMeasured, actions.allSatisfy({ pills[$0] != nil }), let finger = hold.finger {
+                        aim(held, at: finger)
+                    }
+                }
+                .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -175,6 +193,8 @@ struct FloatingBubbles: View {
             // The held one left (saved elsewhere, or the board read again): nothing is held any more.
             if let id = hold.id, !ids.contains(id) {
                 hold = Hold(ended: .now)
+                // The next hold measures the pills again: the layout may change before it.
+                pills = [:]
                 onOver?(nil)
                 onHolding?(false)
             }
@@ -225,10 +245,14 @@ struct FloatingBubbles: View {
                 inPlace: arrivesInPlace && !placed)
         } else {
             motion.arrange(
-                ids, on: spots, entry: entry, floor: floor(line: hint != nil), inPlace: arrivesInPlace && !placed)
+                ids, on: spots, entry: entry, floor: floor(line: hint != nil), width: board.width,
+                inPlace: arrivesInPlace && !placed)
         }
         placed = true
     }
+
+    /// A point on the board, in the board's points, on screen in this view.
+    private func onScreen(_ point: CGPoint) -> CGPoint { CGPoint(x: inset + point.x * scale, y: point.y * scale) }
 
     private func play(_ moment: TodayStore.Moment) {
         let middle = CGPoint(x: board.width / 2, y: board.height * 0.42)
@@ -300,11 +324,27 @@ struct FloatingBubbles: View {
         // Over an action the bubble eases onto the finger, so the action it's on is clear.
         let pull = hold.over == nil ? 1 : NudgeMotion.Hold.pullOverAction
         let point = CGPoint(x: finger.x + grab.width * pull, y: finger.y + grab.height * pull)
-        let under = HoldAction.over(
-            CGPoint(x: finger.x, y: finger.y - NudgeMotion.Hold.stageTop), among: HoldAction.actions(for: bubble.kind),
-            in: stage)
-        let (live, startWait) = hold.arming.move(over: under)
-        if startWait, let under { wait(on: under, in: hold.token) }
+        hold.point = point
+        hold.finger = finger
+        aim(bubble, at: finger)
+    }
+
+    /// Tests the finger against the bubble's pills: the action under it goes live (or starts its wait), and the bubble
+    /// is moved to where the finger has it.
+    private func aim(_ bubble: Bubble, at finger: CGPoint) {
+        guard let point = hold.point else { return }
+        // Only this bubble's pills: a frame left from another kind's (Call it off) isn't one of them.
+        let actions = HoldAction.actions(for: bubble.kind)
+        let drawn = pills.filter { actions.contains($0.key) }
+        // Until the stage has drawn every pill (the first move comes with the lift, before the stage is up), nothing is
+        // tested: a pill not yet measured would read as "clear of every action" and skip the wait for one lifted on it.
+        var live = hold.over
+        if drawn.count == actions.count {
+            let under = HoldAction.over(CGPoint(x: finger.x, y: finger.y - NudgeMotion.Hold.stageTop), pills: drawn)
+            let move = hold.arming.move(over: under)
+            live = move.live
+            if move.startWait, let under { wait(on: under, in: hold.token) }
+        }
         motion.move(to: CGPoint(x: (point.x - inset) / scale, y: point.y / scale), overAction: live != nil)
         if live != hold.over { show(over: live) }
     }
@@ -329,6 +369,8 @@ struct FloatingBubbles: View {
     private func letGo(_ id: String, dropping: Bool) {
         guard hold.id == id else { return }
         let action = dropping ? hold.over : nil
+        // Measured afresh for the next hold: larger text or a new width moves the pills.
+        pills = [:]
         withAnimation(NudgeMotion.Hold.returnSpring) {
             hold = Hold(ended: .now)
             motion.hold(nil)
@@ -555,9 +597,9 @@ private struct Holdable: ViewModifier {
         wake()
     }
 
-    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, inPlace: Bool) {
+    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, width: CGFloat, inPlace: Bool) {
         strip = nil
-        physics.arrange(ids, on: spots, entry: entry, floor: floor, inPlace: inPlace)
+        physics.arrange(ids, on: spots, entry: entry, floor: floor, width: width, inPlace: inPlace)
         wake()
     }
 

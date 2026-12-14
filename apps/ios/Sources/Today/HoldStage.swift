@@ -48,18 +48,28 @@ struct HoldStage: View {
     /// The live action the bubble is over, if any.
     let over: HoldAction?
     let stage: CGSize
+    /// Where each pill is drawn on the stage: the finger is over an action only inside its pill (`HoldAction.over`).
+    var onPill: (HoldAction, CGRect) -> Void = { _, _ in }
+
+    private static let space = "holdStage"
 
     var body: some View {
         ZStack {
             ForEach(actions, id: \.self) { action in
                 let place = HoldLayout.pill(action, in: stage)
                 DropPill(action: action, ghost: over == action)
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named(Self.space))
+                    } action: {
+                        onPill(action, $0)
+                    }
                     .opacity(over == nil || over == action ? 1 : NudgeMotion.Hold.dimOpacity)
                     .frame(width: place.width, alignment: place.alignment)
                     .position(place.centre)
             }
         }
         .frame(width: stage.width, height: stage.height)
+        .coordinateSpace(.named(Self.space))
         .animation(reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring, value: over)
         .allowsHitTesting(false)
     }

@@ -33,6 +33,10 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
+    /// The board's width for a cluster of four or fewer, in the board's points: no bubble's edge goes past either side,
+    /// where the screen would cut it off (Tim, 2026-12-14). Unbounded on a strip of five or more, whose next bubble peeks
+    /// in off the right edge on purpose.
+    private(set) var width: CGFloat = .infinity
     /// Springing home after a hold ends (the one let go, and any it pushed off the board) rather than jumping to the
     /// floor or the top in one frame, with how long each has left before the bounds hold it anyway.
     private(set) var returning: [String: Double] = [:]
@@ -63,10 +67,11 @@ struct BubblePhysics {
     /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead. With `inPlace`
     /// (another day sliding in) new bubbles appear already in place instead of growing in.
     mutating func arrange(
-        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, inOrder: Bool = false,
-        inPlace: Bool = false
+        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, width: CGFloat = .infinity,
+        inOrder: Bool = false, inPlace: Bool = false
     ) {
         self.floor = floor
+        self.width = width
         let ids = Array(ids.prefix(spots.count))
         departed = Dictionary(
             bodies.filter { !ids.contains($0.id) }.map { ($0.id, $0.position) }, uniquingKeysWith: { a, _ in a })
@@ -105,6 +110,13 @@ struct BubblePhysics {
                 body.fade = 1
             }
             return body
+        }
+        // A cluster's sides hold from now on: one still past a side (the strip's peeking bubble, as five became four)
+        // springs onto the board instead of jumping there in one frame.
+        if width.isFinite {
+            for b in bodies where b.position.x < reach(b) || b.position.x > width - reach(b) {
+                returning[b.id] = H.springBack
+            }
         }
     }
 
@@ -161,7 +173,7 @@ struct BubblePhysics {
                 bodies[i].position =
                     isHeld
                     ? heldPoint ?? bodies[i].position
-                    : CGPoint(x: bodies[i].spot.x, y: min(bodies[i].spot.y * rise, floor - bodies[i].radius * size))
+                    : rest(bodies[i], rise: rise, reach: bodies[i].radius * size)
                 bodies[i].scale = isHeld ? 1 : size * bodies[i].size
                 bodies[i].opacity = bodies[i].fade
             }
@@ -181,8 +193,8 @@ struct BubblePhysics {
                 b.position = heldPoint ?? b.position
                 b.velocity = .zero
             } else {
-                // Raised if its bubble is too big to rest there and bob without reaching the floor.
-                let spot = CGPoint(x: b.spot.x, y: min(b.spot.y * rise, floor - b.radius - F.floatHeight))
+                // Raised if its bubble is too big to rest there and bob without reaching the floor; moved in off a side.
+                let spot = rest(b, rise: rise, reach: b.radius + F.floatHeight)
                 let bob = CGFloat(sin(clock * F.floatSpeed + Double(b.spot.x) * F.floatOffset)) * F.floatHeight
                 b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
                 b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
@@ -200,6 +212,16 @@ struct BubblePhysics {
                 hypot($0.velocity.dx, $0.velocity.dy) > F.busySpeed || abs($0.scale - size * $0.size) > 0.01
             }
         return busy ? .full : .float
+    }
+
+    /// Where a bubble rests: its spot, risen while one is held, but with all of it on the board: `reach` (its radius and
+    /// any bob) clear of the floor and, in a cluster, of both sides and, unless one is held, of the top.
+    private func rest(_ b: Body, rise: CGFloat, reach: CGFloat) -> CGPoint {
+        var x = b.spot.x
+        if width.isFinite, width >= 2 * reach { x = min(max(x, reach), width - reach) }
+        var y = b.spot.y * rise
+        if width.isFinite, held == nil { y = max(y, reach) }
+        return CGPoint(x: x, y: min(y, floor - reach))
     }
 
     /// Soft collisions, then the board's edges, a few times over, so a bubble held off the floor or the top hands the
@@ -242,8 +264,8 @@ struct BubblePhysics {
         }
     }
 
-    /// Keeps a bubble on the board: its bottom never below the floor (the reminders tray, spec F3), and its top never
-    /// above the board's top, where it would be cut off under the day strip, except while one is held (the rest rise
+    /// Keeps a bubble on the board: its bottom never below the floor (the reminders tray, spec F3), in a cluster its
+    /// edges never past the sides, and its top never above the board's top, where it would be cut off under the day strip, except while one is held (the rest rise
     /// out of the way on purpose). The held one is the finger's, and one just let go springs back from wherever it was.
     private mutating func keepInside(_ i: Int) {
         let b = bodies[i]
@@ -253,9 +275,20 @@ struct BubblePhysics {
             // Back between the floor and the top before the bounds hold it again, so it springs home from either; one
             // its neighbours keep out has `springBack` at most. With Reduce Motion nothing springs: it's back on its
             // spot at once, and the bounds hold it straight away.
-            let back = b.position.y <= lowest && (held != nil || b.position.y >= reach(b))
+            let back =
+                b.position.y <= lowest && (held != nil || b.position.y >= reach(b))
+                && (!width.isFinite || (b.position.x >= reach(b) && b.position.x <= width - reach(b)))
             if !still, !back, left > 0 { return }
             returning[b.id] = nil
+        }
+        if width.isFinite, width >= 2 * reach(b) {
+            if b.position.x < reach(b) {
+                bodies[i].position.x = reach(b)
+                bodies[i].velocity.dx = max(b.velocity.dx, 0)
+            } else if b.position.x > width - reach(b) {
+                bodies[i].position.x = width - reach(b)
+                bodies[i].velocity.dx = min(b.velocity.dx, 0)
+            }
         }
         if b.position.y > lowest {
             bodies[i].position.y = lowest
