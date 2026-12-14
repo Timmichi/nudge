@@ -41,6 +41,7 @@
 | Action bar | Nudge's entry at the bottom of every tab: on Today a pill, "Tell Nudge anything…", with Nudge's mark and the mic; on the other tabs a small orb with the mark. Tapping it opens the box docked on the keyboard: type or speak to make a promise, reminder or note; later, act on existing ones. Was "Tell Nudge". In components, `ActionBar`. |
 | Drawer | What the menu (≡, top left of every tab) opens, as does a swipe in from the left edge: you, your streak and stars, and Settings. |
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
+| Nudge agent | The AI behind the action bar, the chat and Ask Nudge. It only proposes; the user taps to save. On screen just "Nudge". In code `agent`. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
 | Star | Points earned only by completing a bubble. A running count. Nothing to spend them on yet. |
 | Ghost | A friend who isn't linked to you: a soft white shape with their initials, or their contact photo if they have one. |
