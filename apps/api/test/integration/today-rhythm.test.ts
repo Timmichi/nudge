@@ -228,11 +228,16 @@ describe("a bubble on Today reads", () => {
   // Break: the app warns about a move that still leaves Sam's rhythm kept by the other promise.
   it("leaves out the due day when two promises cover the same friend", async () => {
     await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-12-04T12:00:00")]);
-    await promiseOn("2026-12-10");
-    await promiseOn("2026-12-11");
-    const days = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: { friends: object[] }[] }[] }>().days;
-    expect(days[0]?.bubbles[0]?.friends[0]).not.toHaveProperty("rhythmDueOn");
-    expect(days[1]?.bubbles[0]?.friends[0]).not.toHaveProperty("rhythmOverdue");
+    const coffee = await promiseOn("2026-12-10");
+    const dinner = await promiseOn("2026-12-11");
+    type Shown = { id: string; friends: { id: string }[] };
+    const days = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: Shown[] }[] }>().days;
+    for (const [day, id] of [[0, coffee], [1, dinner]] as const) {
+      const promise = days[day]?.bubbles.find((b) => b.id === id);
+      expect(promise?.friends).toEqual([expect.objectContaining({ id: sam })]);
+      expect(promise?.friends[0]).not.toHaveProperty("rhythmDueOn");
+      expect(promise?.friends[0]).not.toHaveProperty("rhythmOverdue");
+    }
   });
 
   // Spec: once overdue, a promise dated today to 7 days ahead covers (Promise offers those days). Sam weekly, added

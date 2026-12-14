@@ -165,11 +165,13 @@ function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, to
 function coverersOf(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Map<string, number> {
   const counts = new Map<string, number>();
   for (const promise of openPromises(mine, waiting)) {
-    for (const row of promise.rows) {
-      const rhythm = row.state === "open" && row.friend !== null ? rhythms.get(row.friend.id) : undefined;
+    // Each friend once per promise, however many rows name them.
+    const friendIds = new Set(promise.rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : [])));
+    for (const friendId of friendIds) {
+      const rhythm = rhythms.get(friendId);
       const stretch = rhythm === undefined ? null : stretchOf(rhythm, today);
-      if (row.friend === null || stretch === null || promise.day === null || !covers(stretch, promise.day, today)) continue;
-      counts.set(row.friend.id, (counts.get(row.friend.id) ?? 0) + 1);
+      if (stretch === null || promise.day === null || !covers(stretch, promise.day, today)) continue;
+      counts.set(friendId, (counts.get(friendId) ?? 0) + 1);
     }
   }
   return counts;
