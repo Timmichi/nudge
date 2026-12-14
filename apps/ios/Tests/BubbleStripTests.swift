@@ -192,4 +192,18 @@ struct BubbleStripTests {
         #expect(s.atLast)
         #expect(s.atFirst == false)
     }
+
+    /// Breaks if a swipe that went on to change day leaves the strip past its end (CodeRabbit on #279): turned back, the
+    /// leftover overscroll would hand the swipe over to changing day again instead of scrolling the bubbles.
+    @Test func handingOverSettlesTheStripAtItsEnd() {
+        var s = strip(["a", "b", "c", "d", "e", "f"])
+        s.dragBegan()
+        _ = s.dragChanged(2.5)
+        #expect(s.scroll > s.maxScroll)
+        s.dragEnded(velocity: 0)
+        s.clampToEnds()
+        #expect(s.scroll == s.maxScroll)
+        #expect(s.atLast)
+        #expect(!s.moving)
+    }
 }

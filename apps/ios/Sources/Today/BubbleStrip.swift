@@ -139,6 +139,12 @@ struct BubbleStrip {
         landing = nil
     }
 
+    /// A swipe went on to change day: the strip stops right at its end, not past it.
+    mutating func clampToEnds() {
+        stop()
+        scroll = min(max(scroll, minScroll), maxScroll)
+    }
+
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
         goal = min(max(target, minScroll), maxScroll)

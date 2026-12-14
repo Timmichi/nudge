@@ -351,6 +351,8 @@ struct FloatingBubbles: View {
                     )
                 {
                     endScrolling(velocity: 0)
+                    // Settled right at its end, so a swipe turned back scrolls the bubbles and doesn't hand over again.
+                    motion.settleStrip()
                     paging = true
                     pageBase = drag.translation.width
                 }
@@ -592,6 +594,11 @@ private struct Holdable: ViewModifier {
 
     func stopScroll() {
         strip?.stop()
+        wake()
+    }
+
+    func settleStrip() {
+        strip?.clampToEnds()
         wake()
     }
 

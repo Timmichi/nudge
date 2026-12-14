@@ -134,7 +134,7 @@ struct TodayView: View {
                     onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay)
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
-                    .id(selected)
+                    .id([selected, boardCount])
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
                         Group {
@@ -224,6 +224,11 @@ struct TodayView: View {
         .onChange(of: [day] + nextDays.map(\.date)) {
             boardCount += 1
             going = nil
+            // The old board (and any swipe or hold on it) is gone: nothing is held.
+            holding = false
+            holdOver = nil
+            clipBelow = 0
+            boardInFront = false
             selected = 0
             shift = 0
             swipe = 0
@@ -318,6 +323,12 @@ struct TodayView: View {
             try? await Task.sleep(for: .milliseconds(150))
             // Midnight's new board came mid-slide: it already cleared `going` and stays on today.
             guard boardCount == board else { return }
+            // A bubble was picked up during the slide: it stays on its own board, so the day doesn't change under it.
+            guard !holding else {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { shift = 0 }
+                going = nil
+                return
+            }
             var instant = Transaction()
             instant.disablesAnimations = true
             withTransaction(instant) {
