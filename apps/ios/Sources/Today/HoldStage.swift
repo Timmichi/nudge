@@ -17,9 +17,6 @@ enum HoldLayout {
         CGSize(width: area.width, height: area.height + below - NudgeMotion.Hold.stageTop)
     }
 
-    /// The top line's middle: across the middle of the stage, whatever the board's scale.
-    static func banner(in stage: CGSize) -> CGPoint { CGPoint(x: stage.width / 2, y: NudgeMotion.Hold.bannerTop) }
-
     /// An action pill's lane: its middle, how wide it is, and where the pill sits in it. Done and commitments end
     /// `pillEdge` in from the right edge; setting aside is tucked against the left edge.
     static func pill(_ action: HoldAction, in stage: CGSize) -> (centre: CGPoint, width: CGFloat, alignment: Alignment)
@@ -43,8 +40,8 @@ enum HoldLayout {
 }
 
 /// What shows while a bubble is held (spec F6, the motion prototype's look): the actions as white pills around the
-/// friend, and the top reading "Drag onto an action". Over an action, its words move up to the top in a filled pill
-/// ("Let go: did it") and its own pill stays behind as a dashed ghost; the others dim.
+/// friend. Over an action its own pill stays behind as a dashed ghost and the others dim; its words go up to the top of
+/// the screen (`LetGoBanner`, drawn by Today).
 struct HoldStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let actions: [HoldAction]
@@ -61,10 +58,8 @@ struct HoldStage: View {
                     .frame(width: place.width, alignment: place.alignment)
                     .position(place.centre)
             }
-            LetGoBanner(over: over).position(HoldLayout.banner(in: stage))
         }
         .frame(width: stage.width, height: stage.height)
-        // With Reduce Motion the words fade in place rather than spring up.
         .animation(reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring, value: over)
         .allowsHitTesting(false)
     }
@@ -102,10 +97,11 @@ private struct DropPill: View {
     }
 }
 
-/// The top while holding: "Drag onto an action" in plain words with a drag icon (not a pill, so it never looks like
-/// one of the actions, decision log 2026-11-27), or the action itself, "Let go: …", in magenta, or dark for setting
-/// aside (spec F6).
-private struct LetGoBanner: View {
+/// The top of the screen while holding, just under the status bar like a notification (Tim, 2026-12-13): "Drag onto an
+/// action" in plain words with a drag icon (not a pill, so it never looks like one of the actions, decision log
+/// 2026-11-27), or the action itself, "Let go: …", in magenta, or dark for setting aside (spec F6). With Reduce Motion
+/// the words fade in place rather than grow.
+struct LetGoBanner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let over: HoldAction?
 

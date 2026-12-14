@@ -42,6 +42,8 @@ struct TodayView: View {
     @State private var justCleared = false
     /// A bubble is held (spec F6): the strip dims, and the tray and action bar give their space to the hold stage.
     @State private var holding = false
+    /// The live action the held bubble is over: its words show at the top of the screen.
+    @State private var holdOver: HoldAction?
     /// The reminders tray and action bar's height: the hold stage reaches down over them to the tab bar.
     @State private var trayHeight: CGFloat = 0
     /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
@@ -64,6 +66,9 @@ struct TodayView: View {
         let shown = Array(ordered.prefix(Self.spots.count))
         VStack(spacing: 0) {
             TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
+                // Gives the top of the screen to the "Let go" pill while a bubble is held.
+                .opacity(holding ? 0 : 1)
+                .allowsHitTesting(!holding)
             DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
                 .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
                 .allowsHitTesting(!holding)
@@ -75,6 +80,7 @@ struct TodayView: View {
                     stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s),
                     onOpen: onOpen, onDrop: onDrop, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
+                    onOver: { holdOver = $0 },
                     onHolding: { held in
                         withAnimation(NudgeMotion.Hold.stageFade) { holding = held }
                         if held {
@@ -147,6 +153,17 @@ struct TodayView: View {
                 TabBar(selection: tab)
             }
             .padding(.horizontal, NudgeSpace.m)
+        }
+        // While a bubble is held: "Drag onto an action", or "Let go: …", across the top of the screen just under the
+        // status bar, like a notification (Tim, 2026-12-13).
+        .overlay(alignment: .top) {
+            if holding {
+                LetGoBanner(over: holdOver).padding(.top, NudgeSpace.xs)
+                    .animation(
+                        reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring, value: holdOver
+                    )
+                    .allowsHitTesting(false)
+            }
         }
         .coordinateSpace(.named(Self.space))
         .onDisappear {

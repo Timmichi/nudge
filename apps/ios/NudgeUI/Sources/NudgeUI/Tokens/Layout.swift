@@ -71,17 +71,16 @@ public enum NudgeMotion {
         /// Held still means the finger moves less than this, in points, before the 0.2 s are up.
         public static let stillWithin: CGFloat = 12
         /// The hold stage (the motion prototype's layout): the space from `stageTop` below the board's top down to the
-        /// tab bar, the reminders tray and action bar hidden. The gap keeps the top line clear of the day strip, as in
-        /// the prototype. The friend a held bubble is for stands in it, behind the bubbles: their
+        /// tab bar, the reminders tray and action bar hidden. The gap keeps the stage clear of the day strip, as in the
+        /// prototype. The friend a held bubble is for stands in it, behind the bubbles: their
         /// photo's diameter as a share of the stage's width (at most this share of its height), and its centre as
         /// shares of the stage: across the middle, no name beside it (Tim, 2026-12-13).
         public static let stageTop: CGFloat = 48
         public static let friendWidth: CGFloat = 0.46
         public static let friendMaxHeight: CGFloat = 0.36
         public static let friendCentre = CGPoint(x: 0.5, y: 0.64)
-        /// The top line ("Drag onto an action", or "Let go: …"): its middle this far below the stage's top, and the
-        /// "Let go" pill's height.
-        public static let bannerTop: CGFloat = 20
+        /// The top line ("Drag onto an action", or "Let go: …"), at the top of the screen just under the status bar
+        /// like a notification (Tim, 2026-12-13): the "Let go" pill's height.
         public static let bannerHeight: CGFloat = 38
         /// The action pills: their height, and the right-hand ones end this far in from the right edge. Setting aside
         /// is tucked against the left edge.
