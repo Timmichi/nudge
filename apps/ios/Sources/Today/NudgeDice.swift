@@ -86,7 +86,7 @@ struct NudgeDice: View {
         }
     }
 
-    /// "⚄ New idea · 3" on the nudge blue, the count quieter than the words: tap to roll. The words say what the dice
+    /// "⚄ New idea · 3" on the nudge blue, the count in a lighter weight than the words: tap to roll. The words say what the dice
     /// do, so they're noticed (Tim, 2026-12-14).
     private var chip: some View {
         HStack(spacing: NudgeSpace.xs) {
@@ -96,7 +96,8 @@ struct NudgeDice: View {
                 Image(systemName: "dice")
             }
             Text("New idea")
-            Text(paused ? "· 3 AM" : "· \(left)").foregroundStyle(NudgeColor.blueTextSoft)
+            // Quieter by weight, not by colour, so it stays as readable as the words.
+            Text(paused ? "· 3 AM" : "· \(left)").font(NudgeFont.link)
         }
         .lineLimit(1).fixedSize()
         .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
