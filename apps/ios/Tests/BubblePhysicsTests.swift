@@ -391,4 +391,18 @@ struct BubblePhysicsTests {
             #expect(body.spot.x == body.position.x)
         }
     }
+
+    /// Breaks if a held bubble fades with the strip (CodeRabbit on #276): new bubbles arriving while it's held glide the
+    /// strip back to the start, which puts the held one past the end, and it would fade away under the finger.
+    @Test func aHeldBubbleStaysVisibleWhenTheStripMovesOn() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: spots, entry: entry, inOrder: true)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("b")
+        let gone = (spot: CGPoint(x: 500, y: 200), size: CGFloat(1), fade: 0.0)
+        physics.follow(["a": gone, "b": gone])
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect((physics.body("b")?.opacity ?? 0) > 0.99)
+        #expect((physics.body("a")?.opacity ?? 1) < 0.1)
+    }
 }

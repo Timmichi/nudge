@@ -121,7 +121,8 @@ struct BubblePhysics {
             guard let target = targets[bodies[i].id] else { continue }
             bodies[i].spot = target.spot
             bodies[i].size = target.size
-            bodies[i].fade = target.fade
+            // The held bubble stays fully visible under the finger, even if the strip moves it off an end meanwhile.
+            bodies[i].fade = bodies[i].id == held ? 1 : target.fade
         }
     }
 
