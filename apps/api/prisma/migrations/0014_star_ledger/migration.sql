@@ -3,11 +3,16 @@
 -- 0013's copy is caught; then every account's totals are checked, and the migration stops (the deploy with it, so the
 -- release before keeps running) if any differs. stars_earned and stars_from_wiped are still written until a later
 -- contract migration, so rolling back to task 1 never loses stars.
+--
+-- If it stops ("star ledger: N account(s) ..."): Prisma sends a file with a DO block as one script, so one transaction,
+-- and nothing it did stays. Prisma records the migration as failed and won't run it again until told: find the cause
+-- (the accounts whose totals differ), fix it in code (a new migration before this one, never by hand), run
+-- `prisma migrate resolve --rolled-back 0014_star_ledger` against that database, then deploy again.
 
 -- A row's stars in the ledger are its ledger rows with the same bubble and friend. A wiped bubble's rows (bubble
 -- emptied) and a wiped friend's rows (no row left) stand as they are, as stars_from_wiped holds them. Two statements,
--- each safe to run again: Prisma 7 runs them one by one, not in one transaction, and the release before keeps the
--- ledger in step meanwhile, so neither can undo the other's work.
+-- each safe to run again, and the release before keeps the ledger in step meanwhile, so neither can undo the other's
+-- work.
 -- Undone (the row has no stars) or changed (its ledger rows add up to something else, as when Undo passed an award on):
 -- its ledger rows go.
 DELETE FROM "star_events" e USING "bubble_members" p
