@@ -59,12 +59,19 @@ struct UpNextView: View {
         get { chrome.reminders }
         nonmutating set { chrome.reminders = newValue }
     }
-    @State private var trayOpen = false
+    private var trayOpen: Bool {
+        get { chrome.trayOpen }
+        nonmutating set { chrome.trayOpen = newValue }
+    }
     /// Completing reminders in a row climbs the chime's scale.
     @State private var reminderStep = 0
     @State private var lastReminderDone = Date.distantPast
-    @State private var editingReminder: Reminder?
-    @State private var editingIsNew = false
+    /// A reminder being added or opened: from the tray or the input's "+ Reminder", which live in the chrome.
+    private var editingReminder: Reminder? {
+        get { chrome.editingReminder }
+        nonmutating set { chrome.editingReminder = newValue }
+    }
+    private var editingIsNew: Bool { chrome.editingIsNew }
     @State private var showWeek = false
     @State private var showUpFor: Bubble?
     @State private var promiseFor: Bubble?
@@ -223,10 +230,8 @@ struct UpNextView: View {
         }
     }
     private let baseSize: CGFloat = 158
-    /// The floating chrome at the bottom: the Nudge entry (the orb is the taller) above the tab capsule.
-    static let chromeHeight: CGFloat = 136
-    /// Room the bottom takes (dots, the Nudge entry, the tabs): the bubbles live in the space above it.
-    private let bottomInset: CGFloat = 184
+    /// Room the bottom takes (dots, the reminders peek, the pill, the tabs): the bubbles live in the space above it.
+    private var bottomInset: CGFloat { BottomChrome.todayHeight + 48 }
     private var held: Bubble? { bubbles.first { $0.id == heldID } }
     private var staged: Bool { heldID != nil || celebration != nil }
     private var hasRiskyOpen: Bool { bubbles.contains { $0.costsStrikeTonight } }
@@ -296,9 +301,9 @@ struct UpNextView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areaFrame = $0 }
                     VStack(spacing: 10) {
                         if !staged { dots.frame(height: 28).transition(.opacity) }
-                        // The Nudge entry and the tab capsule float here (RootView's BottomChrome), one row now:
-                        // the reminders tray moved to the bell.
-                        Color.clear.frame(height: Self.chromeHeight).allowsHitTesting(false)
+                        // The reminders peek, the "Tell Nudge…" pill and the tabs float here, one glass group
+                        // (RootView's BottomChrome).
+                        Color.clear.frame(height: BottomChrome.todayHeight).allowsHitTesting(false)
                     }
                     .animation(.easeOut(duration: 0.25), value: staged)
                 }
@@ -307,6 +312,11 @@ struct UpNextView: View {
             flyingLayer
         }
         .onChange(of: staged, initial: true) { _, now in chrome.staged = now }
+        .onChange(of: selectedDay, initial: true) { _, d in chrome.trayDay = d }
+        .onAppear {
+            chrome.trayActions = TrayActions(complete: completeReminder, delete: deleteReminder,
+                                             threshold: { Haptics.shared.overDrop(t); sound { Sound.shared.overDrop() } })
+        }
         .sheet(isPresented: Binding(get: { showTuning }, set: { showTuning = $0 })) {
             TuningPanel(t: t,
                         onScenario: { sc in showTuning = false; scenario(sc) },
@@ -321,7 +331,7 @@ struct UpNextView: View {
             }
             .sheetLook(t.sheetLook)
         }
-        .sheet(item: $editingReminder) { r in
+        .sheet(item: Binding(get: { editingReminder }, set: { editingReminder = $0 })) { r in
             ReminderDetail(reminder: r, isNew: editingIsNew, plans: plans, onSave: saveReminder,
                            onDelete: { deleteReminder(r) })
         }

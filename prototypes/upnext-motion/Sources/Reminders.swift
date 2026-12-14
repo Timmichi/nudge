@@ -2,14 +2,16 @@ import SwiftUI
 
 // MARK: Reminders tray: folded by default so the bubbles float free; still says what's inside
 
-/// Opened, it lists the day's reminders in time order (the ones with no time after, in the order added),
-/// with + always at the top. Swipe right to complete (it fills green as you go, like Clear), swipe left
+/// Folded, it's a slim peek over the "Tell Nudge…" pill. Opened, it lists the day's reminders in time order (the
+/// ones with no time after, in the order added), with "Add reminder" at the end. Swipe right to complete (it fills green as you go, like Clear), swipe left
 /// to delete (all the way and let go), tap to open the details. Completed ones wait folded under "Done".
 struct ReminderTray: View {
     /// This day's reminders, already sorted; done and not done.
     let reminders: [Reminder]
     let isToday: Bool
     @Binding var open: Bool
+    let peekWidth: CGFloat
+    let peekHeight: CGFloat
     let onComplete: (Reminder, Bool) -> Void
     let onDelete: (Reminder) -> Void
     let onOpen: (Reminder) -> Void
@@ -41,13 +43,6 @@ struct ReminderTray: View {
                     .font(.system(size: 15, weight: .bold))
                     .contentTransition(.numericText())
                 Spacer()
-                // Adding lives at the top, so it never scrolls out of reach.
-                Button(action: onAdd) {
-                    Image(systemName: "plus").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Palette.maroon))
-                }
-                .buttonStyle(.plain)
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) { open = false } } label: {
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.inkSoft)
                         .frame(width: 34, height: 34)
@@ -73,7 +68,7 @@ struct ReminderTray: View {
                 VStack(spacing: 8) {
                     ForEach(todo) { r in rowView(r) }
                     if todo.isEmpty && done.isEmpty {
-                        Text("Nothing to remember this day. Tap + to add one.")
+                        Text("Nothing to remember this day.")
                             .font(.system(size: 13)).foregroundStyle(Palette.inkSoft)
                             .frame(height: 44)
                     }
@@ -91,6 +86,17 @@ struct ReminderTray: View {
                         .buttonStyle(.plain)
                         if showDone { ForEach(done) { r in rowView(r) } }
                     }
+                    Button(action: onAdd) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "plus.circle.fill").font(.system(size: 22))
+                                .foregroundStyle(Palette.maroon)
+                            Text("Add reminder").font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12).frame(height: 48)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(.vertical, 2)
             }
@@ -104,8 +110,8 @@ struct ReminderTray: View {
     /// Fits the rows up to five, then scrolls.
     private var listHeight: CGFloat {
         let rows = todo.count + (showDone ? done.count : 0)
-        let base = CGFloat(rows) * 62 + (done.isEmpty ? 0 : 38) + (todo.isEmpty && done.isEmpty ? 48 : 0)
-        return min(max(base, 40), 5 * 62 + 38)
+        let base = CGFloat(rows) * 62 + (done.isEmpty ? 0 : 38) + (todo.isEmpty && done.isEmpty ? 48 : 0) + 52
+        return min(max(base, 40), 5 * 62 + 38 + 52)
     }
 
     private func rowView(_ r: Reminder) -> some View {
@@ -118,28 +124,30 @@ struct ReminderTray: View {
                                     removal: .opacity.combined(with: .scale(scale: 0.9))))
     }
 
+    /// The slim peek: how many, and the next one's title. Tap or swipe up to open.
     private var folded: some View {
         Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { open = true } } label: {
-            HStack(spacing: 10) {
-                Image(systemName: todo.isEmpty && !done.isEmpty ? "checkmark.circle" : "bell").font(.system(size: 16, weight: .semibold))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(foldedTitle).font(.system(size: 14, weight: .bold))
-                    Text(todo.isEmpty ? (done.isEmpty ? "Tap to add one" : "\(done.count) done") : todo.map(\.title).joined(separator: " · "))
-                        .font(.system(size: 12)).foregroundStyle(Palette.inkSoft).lineLimit(1)
-                }
+            HStack(spacing: 7) {
+                Image(systemName: todo.isEmpty && !done.isEmpty ? "checkmark.circle" : "checklist")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.inkSoft)
+                (Text(foldedTitle).font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
+                 + Text(todo.first.map { " · \($0.title)" } ?? "").font(.system(size: 13)).foregroundStyle(Palette.inkSoft))
+                    .lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.inkSoft)
+                Image(systemName: "chevron.up").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.inkSoft)
             }
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 18).frame(height: 54)
+            .padding(.horizontal, 14)
+            .frame(width: peekWidth, height: peekHeight)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: Capsule())
-        // Swipe up on the folded tray to open it.
+        // Swipe up on the peek to open the tray.
         .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { v in
             if v.translation.height < -20 { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { open = true } }
         })
+        .accessibilityHint("Opens today's reminders")
     }
 
     /// Dragging the top of the open tray down folds it.
@@ -152,7 +160,7 @@ struct ReminderTray: View {
     private var foldedTitle: String {
         let n = todo.count
         if n == 0 { return done.isEmpty ? "No reminders" : "Reminders all done" }
-        return "\(n) reminder\(n == 1 ? "" : "s")\(isToday ? " today" : "")"
+        return "\(n) reminder\(n == 1 ? "" : "s")"
     }
 }
 

@@ -26,7 +26,7 @@ enum AppTab: CaseIterable {
 
 /// Each page draws its own background: Today its sky and bubbles, the others plain white. Today stays mounted
 /// (hidden, not rebuilt) so its board keeps its state; the pages swap in one frame, as in the app. The chrome (the
-/// bottom row, the bell's sheet, the drawer) lives here, above the pages, so it never restarts on a tab change.
+/// bottom group, the drawer) lives here, above the pages, so it never restarts on a tab change.
 struct RootView: View {
     let resetTuning: () -> Void
     @State private var chrome = ChromeModel()
@@ -45,6 +45,7 @@ struct RootView: View {
                 .offset(x: chrome.drawerOpen && !reduceMotion ? drawerWidth - 20 : 0)
             if chrome.drawerOpen && reduceMotion { Drawer().transition(.opacity) }
         }
+        .sheet(isPresented: Binding(get: { chrome.newPromise }, set: { chrome.newPromise = $0 })) { NewPromiseSheet() }
         .environment(chrome)
         .sensoryFeedback(.selection, trigger: chrome.tab)
         .animation(chromeAnimation(reduceMotion), value: chrome.drawerOpen)
@@ -68,18 +69,6 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { BottomChrome() }
-        .overlay(alignment: .top) {
-            if chrome.bellOpen {
-                ZStack(alignment: .top) {
-                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                        .onTapGesture { withAnimation(chromeAnimation(reduceMotion)) { chrome.bellOpen = false } }
-                    BellSheet()
-                        .padding(.horizontal, 16)
-                        .padding(.top, 44)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity))
-                }
-            }
-        }
         .overlay {
             if chrome.drawerOpen {
                 Color.black.opacity(0.22).ignoresSafeArea()
@@ -88,7 +77,6 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(chromeAnimation(reduceMotion), value: chrome.bellOpen)
         .animation(chromeAnimation(reduceMotion), value: chrome.input)
     }
 

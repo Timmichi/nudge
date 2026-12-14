@@ -1,48 +1,55 @@
 import SwiftUI
 
-// MARK: The app's chrome on every page (Liquid Glass): your photo opens the drawer, the bell drops today's
-// reminders, search on the lists, one bottom row (tabs) with the Nudge entry floating above its middle.
-
-/// Two ways to reach Nudge, to compare on the phone (switch in the drawer, under Prototype).
-enum EntryVariant: String, CaseIterable {
-    case pill = "Pill"
-    case orb = "Orb"
-}
+// MARK: The app's chrome on every page (Liquid Glass): the menu opens the drawer, search on the lists, and at the
+// bottom one glass group: Today's reminders peek, the "Tell Nudge…" pill, and the tabs.
 
 enum InputMode { case typing, voice }
+
+/// Two looks for the header's first row, to compare on the phone (switch in the drawer, under Prototype).
+enum HeaderStyle: String, CaseIterable {
+    case separate = "Separate"
+    case oneBar = "One bar"
+}
+
+/// What Today's board does when the tray completes or deletes a reminder (its haptics, sounds and undo).
+struct TrayActions {
+    var complete: (Reminder, Bool) -> Void = { _, _ in }
+    var delete: (Reminder) -> Void = { _ in }
+    var threshold: () -> Void = {}
+}
 
 @Observable final class ChromeModel {
     var tab: AppTab = .today
     var drawerOpen = false
-    var bellOpen = false
     var searchOpen = false
     var searchText = ""
     var input: InputMode?
     var draft = ""
-    var variant: EntryVariant = .pill
-    /// The pill shrinks to an orb while a list scrolls.
+    /// The pill shrinks to a small orb while a list scrolls.
     var compact = false
-    /// The orb's "Tap to type · hold to talk" shows once, until it's used.
-    var orbHintSeen = false
-    /// A bubble is held or celebrating on Today: the Nudge entry steps aside.
+    /// A bubble is held or celebrating on Today: the bottom steps aside.
     var staged = false
     var showTuning = false
     var reminders = Reminder.week
+    var trayOpen = false
+    /// The day Today's board shows; the tray holds that day's reminders.
+    var trayDay = 0
+    var editingReminder: Reminder?
+    var editingIsNew = false
+    var newPromise = false
+    var headerStyle: HeaderStyle = .separate
+    /// In the one-bar look, the row's pieces sit in one shared glass capsule rather than each in its own.
+    var oneBar: Bool { headerStyle == .oneBar }
+    @ObservationIgnored var trayActions = TrayActions()
 
-    var todayReminders: [Reminder] { Reminder.sorted(reminders.filter { $0.day == 0 }) }
-    var bellCount: Int { todayReminders.filter { !$0.done }.count }
+    var trayReminders: [Reminder] { Reminder.sorted(reminders.filter { $0.day == trayDay }) }
 
     func select(_ next: AppTab) {
         guard next != tab else { return }
         searchOpen = false
         searchText = ""
-        bellOpen = false
+        trayOpen = false
         tab = next
-    }
-
-    func toggleDone(_ r: Reminder) {
-        guard let i = reminders.firstIndex(where: { $0.id == r.id }) else { return }
-        reminders[i].done.toggle()
     }
 }
 
@@ -53,7 +60,7 @@ func chromeAnimation(_ reduceMotion: Bool) -> Animation {
 
 // MARK: Header pieces
 
-/// The menu: a plain three-line glyph, no glass behind it; opens the drawer.
+/// The menu: three lines in a glass circle, the same glass as Today's chips; opens the drawer.
 struct MenuButton: View {
     @Environment(ChromeModel.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -63,12 +70,13 @@ struct MenuButton: View {
             withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = true }
         } label: {
             Image(systemName: "line.3.horizontal")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Palette.ink)
-                .frame(height: 44)
-                .contentShape(Rectangle().inset(by: -8))
+                .frame(width: 38, height: 38)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .glassEffect(chrome.oneBar ? .identity : .regular.interactive(), in: Circle())
         .accessibilityLabel("Menu")
     }
 }
@@ -76,39 +84,6 @@ struct MenuButton: View {
 extension Palette {
     /// The header's small line: a darker blue than the label, so it reads at a glance.
     static let eyebrow = Color(red: 0.12, green: 0.27, blue: 0.55)
-}
-
-/// The bell with today's open reminders as a count; drops the reminders sheet.
-struct BellButton: View {
-    @Environment(ChromeModel.self) private var chrome
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button {
-            withAnimation(chromeAnimation(reduceMotion)) { chrome.bellOpen.toggle() }
-        } label: {
-            Image(systemName: chrome.bellOpen ? "bell.fill" : "bell")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Palette.ink)
-                .frame(width: 42, height: 42)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Circle())
-        .overlay(alignment: .topTrailing) {
-            if chrome.bellCount > 0 {
-                Text("\(chrome.bellCount)")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText())
-                    .frame(minWidth: 18, minHeight: 18)
-                    .background(Circle().fill(Palette.maroon))
-                    .offset(x: 3, y: -3)
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
-        .accessibilityLabel("Reminders, \(chrome.bellCount) left today")
-    }
 }
 
 /// A glass circle that grows into a search field (the two morph as one piece of glass).
@@ -136,9 +111,9 @@ struct SearchControl: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 42)
-                .glassEffect(.regular.interactive(), in: Capsule())
+                .padding(.horizontal, chrome.oneBar ? 8 : 14)
+                .frame(height: 38)
+                .glassEffect(chrome.oneBar ? .identity : .regular.interactive(), in: Capsule())
                 .glassEffectID("search", in: glass)
                 .onAppear { focused = true }
             } else {
@@ -146,12 +121,13 @@ struct SearchControl: View {
                     withAnimation(chromeAnimation(reduceMotion)) { chrome.searchOpen = true }
                 } label: {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Palette.ink)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 38, height: 38)
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: Circle())
+                .glassEffect(chrome.oneBar ? .identity : .regular.interactive(), in: Circle())
                 .glassEffectID("search", in: glass)
                 .accessibilityLabel("Search")
             }
@@ -159,8 +135,8 @@ struct SearchControl: View {
     }
 }
 
-/// The header's first row on every page: the menu and the small line on the left; the page's chips, search and the
-/// bell on the right. The big title sits alone on the row below, at the page margin.
+/// The header's first row on every page: the menu and the small line on the left; the page's chips or search on
+/// the right. The big title sits alone on the row below, at the page margin.
 struct HeaderTopRow<Leading: View, Trailing: View>: View {
     let eyebrow: String
     var eyebrowColor: Color = Palette.eyebrow
@@ -170,23 +146,43 @@ struct HeaderTopRow<Leading: View, Trailing: View>: View {
     @Environment(ChromeModel.self) private var chrome
 
     var body: some View {
-        HStack(spacing: 10) {
-            MenuButton()
-            if !(search && chrome.searchOpen) {
-                leading
-                Text(eyebrow)
-                    .font(.system(size: 13.5, weight: .bold)).kerning(1.1)
-                    .foregroundStyle(eyebrowColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .contentTransition(.numericText())
-                Spacer(minLength: 4)
-                trailing
+        if chrome.oneBar {
+            // One long piece of glass: the menu, the small line and the right-hand items all inside it.
+            HStack(spacing: 8) {
+                MenuButton()
+                divider
+                row
             }
-            if search { SearchControl() }
-            BellButton()
+            .padding(.horizontal, 4)
+            .frame(height: 46)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .frame(height: 44)
+        } else {
+            HStack(spacing: 10) {
+                MenuButton()
+                row
+            }
+            .frame(height: 44)
         }
-        .frame(height: 44)
+    }
+
+    @ViewBuilder private var row: some View {
+        if !(search && chrome.searchOpen) {
+            leading
+            Text(eyebrow)
+                .font(.system(size: 13.5, weight: .bold)).kerning(1.1)
+                .foregroundStyle(eyebrowColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .contentTransition(.numericText())
+            Spacer(minLength: 4)
+            trailing
+        }
+        if search { SearchControl() }
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Palette.ink.opacity(0.12)).frame(width: 1, height: 20)
     }
 }
 
@@ -196,7 +192,7 @@ extension HeaderTopRow where Leading == EmptyView, Trailing == EmptyView {
     }
 }
 
-// MARK: Bottom: the tab capsule, and the Nudge entry floating above its middle
+// MARK: Bottom: the tab capsule
 
 struct TabCapsule: View {
     @Environment(ChromeModel.self) private var chrome
@@ -228,59 +224,57 @@ struct TabCapsule: View {
             }
         }
         .padding(5)
-        .frame(height: 64)
+        .frame(height: BottomChrome.tabsHeight)
         .glassEffect(.regular.interactive(), in: Capsule())
     }
 }
 
-/// The rim of the orb: the only rainbow on it.
-private let rainbowRim = AngularGradient(
-    colors: [Color(red: 1, green: 0.45, blue: 0.55), Color(red: 1, green: 0.75, blue: 0.3), Color(red: 0.45, green: 0.85, blue: 0.55),
-             Color(red: 0.35, green: 0.65, blue: 1), Color(red: 0.7, green: 0.5, blue: 1), Color(red: 1, green: 0.45, blue: 0.55)],
-    center: .center)
+// MARK: Bottom: one glass group (the reminders peek, the pill, the tabs), or the input docked on the keyboard
 
-/// The bottom of every page: the Nudge entry above the tab capsule, or the full input with the keyboard. They are one
-/// glass container, so the pill or orb morphs into the input and back.
 struct BottomChrome: View {
     @Environment(ChromeModel.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glass
     @FocusState private var typing: Bool
-    @State private var showOrbHint = false
+
+    static let tabsHeight: CGFloat = 64
+    static let pillHeight: CGFloat = 50
+    static let peekHeight: CGFloat = 32
+    static let entryWidth: CGFloat = 280
+    /// The gap between the peek and the pill, and between the pill and the tabs.
+    static let gap: CGFloat = 8
+    /// What Today keeps clear at the bottom for this group.
+    static let todayHeight: CGFloat = peekHeight + gap + pillHeight + gap + tabsHeight
+    /// The iOS 26 keyboard's own side inset: the docked input lines up with its edges, and sits the same distance above it.
+    private let keyboardInset: CGFloat = 8
+
+    /// Today's reminders peek over the pill; never while a list scrolls, while typing, or on another page.
+    private var showsTray: Bool { chrome.tab == .today && chrome.input == nil && !chrome.compact && !chrome.staged }
 
     var body: some View {
-        GlassEffectContainer(spacing: 14) {
-            VStack(spacing: 10) {
-                if let mode = chrome.input {
-                    inputBar(mode)
-                } else {
-                    if !chrome.staged { entry.transition(.opacity) }
+        GlassEffectContainer(spacing: 12) {
+            if let mode = chrome.input {
+                input(mode)
+            } else {
+                VStack(spacing: Self.gap) {
+                    if showsTray { tray.transition(.opacity.combined(with: .move(edge: .bottom))) }
+                    if !chrome.staged { pill.transition(.opacity) }
                     TabCapsule()
                         .glassEffectID("tabs", in: glass)
                 }
             }
         }
-        // The orb's rainbow rim, drawn over the container: the container draws its glass above anything inside it.
-        .overlay(alignment: .bottom) {
-            if chrome.variant == .orb && chrome.input == nil && !chrome.staged {
-                Capsule().strokeBorder(rainbowRim, lineWidth: 2.5)
-                    .frame(width: 84, height: 62)
-                    .padding(.bottom, 64 + 10)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, chrome.input == nil ? 16 : keyboardInset)
+        .padding(.bottom, chrome.input == nil ? 0 : keyboardInset)
         .animation(chromeAnimation(reduceMotion), value: chrome.input)
         .animation(chromeAnimation(reduceMotion), value: chrome.compact)
-        .animation(chromeAnimation(reduceMotion), value: chrome.variant)
+        .animation(chromeAnimation(reduceMotion), value: chrome.trayOpen)
         .animation(.easeOut(duration: 0.25), value: chrome.staged)
         .onChange(of: chrome.input) { _, mode in typing = mode == .typing }
     }
 
     private func open(_ mode: InputMode) {
-        chrome.orbHintSeen = true
-        withAnimation(chromeAnimation(reduceMotion)) { chrome.input = mode }
+        withAnimation(chromeAnimation(reduceMotion)) { chrome.trayOpen = false; chrome.input = mode }
     }
 
     private func close() {
@@ -288,21 +282,26 @@ struct BottomChrome: View {
         withAnimation(chromeAnimation(reduceMotion)) { chrome.input = nil; chrome.draft = "" }
     }
 
-    @ViewBuilder private var entry: some View {
-        switch chrome.variant {
-        case .pill: pill
-        case .orb: orb
-        }
+    private var tray: some View {
+        @Bindable var chrome = chrome
+        return ReminderTray(reminders: chrome.trayReminders, isToday: chrome.trayDay == 0, open: $chrome.trayOpen,
+                            peekWidth: Self.entryWidth, peekHeight: Self.peekHeight,
+                            onComplete: { chrome.trayActions.complete($0, $1) },
+                            onDelete: { chrome.trayActions.delete($0) },
+                            onOpen: { chrome.editingIsNew = false; chrome.editingReminder = $0 },
+                            onAdd: { chrome.editingIsNew = true; chrome.editingReminder = Reminder(day: chrome.trayDay, title: "") },
+                            onThreshold: { chrome.trayActions.threshold() })
+            .glassEffectID("tray", in: glass)
     }
 
-    // V1: "Tell Nudge…" and a mic, in a glass pill; tap the words to type, the mic to talk. A small orb while a list scrolls.
+    // "Tell Nudge…" and a mic in a glass pill: tap the words to type, the mic to talk. A small orb while a list scrolls.
     @ViewBuilder private var pill: some View {
         if chrome.compact {
             Button { open(.typing) } label: {
-                Image(systemName: "character.cursor.ibeam")
+                Image(systemName: "sparkle")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 52, height: 52)
+                    .foregroundStyle(Palette.maroon)
+                    .frame(width: Self.pillHeight, height: Self.pillHeight)
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: Circle())
@@ -311,15 +310,10 @@ struct BottomChrome: View {
         } else {
             HStack(spacing: 0) {
                 Button { open(.typing) } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "character.cursor.ibeam").font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Palette.inkSoft)
-                        Text("Tell Nudge…").font(.system(size: 16)).foregroundStyle(Palette.inkSoft)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.leading, 18)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
+                    Text("Tell Nudge…").font(.system(size: 16)).foregroundStyle(Palette.inkSoft)
+                        .padding(.leading, 20)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Type to Nudge")
@@ -327,116 +321,113 @@ struct BottomChrome: View {
                     Image(systemName: "mic.fill")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Palette.maroon)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 40, height: 40)
                         .background(Circle().fill(Palette.maroon.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
                 .padding(.trailing, 5)
                 .accessibilityLabel("Talk to Nudge")
             }
-            .frame(width: 250, height: 52)
+            .frame(width: Self.entryWidth, height: Self.pillHeight)
             .glassEffect(.regular.interactive(), in: Capsule())
             .glassEffectID("entry", in: glass)
         }
     }
 
-    // V2: a clear glass orb, rainbow only on its rim: the left half types, the right half talks; hold anywhere to talk.
-    private var orb: some View {
-        ZStack {
-            HStack(spacing: 0) {
-                Button { open(.typing) } label: {
-                    Image(systemName: "keyboard").font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+    // MARK: The input, docked on the keyboard
+
+    /// Manual entry above the field (no AI): one obvious tap to make a promise or a reminder. The field itself is
+    /// telling Nudge.
+    private func input(_ mode: InputMode) -> some View {
+        VStack(alignment: .leading, spacing: keyboardInset) {
+            HStack(spacing: 8) {
+                chip("Promise") {
+                    close()
+                    after(0.3) { chrome.newPromise = true }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Type to Nudge")
-                Rectangle().fill(Palette.ink.opacity(0.15)).frame(width: 1, height: 26)
-                Button { open(.voice) } label: {
-                    Image(systemName: "mic.fill").font(.system(size: 15, weight: .semibold))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                chip("Reminder") {
+                    close()
+                    after(0.3) { chrome.editingIsNew = true; chrome.editingReminder = Reminder(day: chrome.trayDay, title: "") }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Talk to Nudge")
             }
-            .foregroundStyle(Palette.ink)
-            .frame(width: 84, height: 62)
-            .glassEffect(.clear.interactive(), in: Capsule())
-            .glassEffectID("entry", in: glass)
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in open(.voice) })
-        }
-        // The one-time hint sits beside the orb, so it never covers Today's own hint line above.
-        .overlay(alignment: .leading) {
-            if showOrbHint && !chrome.orbHintSeen {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Tap to type")
-                    Text("Hold to talk")
-                }
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-                .fixedSize()
-                // Past the orb's width, and further than the container's merge distance, so the two stay apart.
-                .offset(x: 84 + 18)
-                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                .allowsHitTesting(false)
-            }
-        }
-        .task(id: chrome.variant) {
-            guard chrome.variant == .orb, !chrome.orbHintSeen else { return }
-            withAnimation(.easeOut(duration: 0.3)) { showOrbHint = true }
-            try? await Task.sleep(for: .seconds(5))
-            withAnimation(.easeIn(duration: 0.4)) { showOrbHint = false }
+            .padding(.leading, 4)
+            field(mode)
         }
     }
 
-    // The full input: + makes a promise, the field, and the mic (or, talking, a listening line and stop).
-    private func inputBar(_ mode: InputMode) -> some View {
-        @Bindable var chrome = chrome
-        return HStack(spacing: 10) {
-            Button {} label: {
-                Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.ink)
-                    .frame(width: 48, height: 48)
+    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: "plus").font(.system(size: 13, weight: .bold))
+                Text(title).font(.system(size: 15, weight: .semibold))
             }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: Circle())
-            .glassEffectID("plus", in: glass)
-            .accessibilityLabel("Make a promise")
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(.white.opacity(0.6)).interactive(), in: Capsule())
+        .glassEffectID("chip-\(title)", in: glass)
+        .accessibilityLabel("New \(title.lowercased())")
+    }
 
-            HStack(spacing: 8) {
+    /// One line that grows as the words wrap, up to five, then scrolls; send (or the mic, or stop) pinned to the
+    /// bottom right. Glass with plenty of white, so the words stay crisp over whatever is behind.
+    private func field(_ mode: InputMode) -> some View {
+        @Bindable var chrome = chrome
+        return HStack(alignment: .bottom, spacing: 8) {
+            Group {
                 if mode == .voice {
-                    ListeningBars(still: reduceMotion)
-                    Text("Listening…").font(.system(size: 16)).foregroundStyle(Palette.inkSoft)
-                    Spacer(minLength: 0)
-                    Button { close() } label: {
-                        Image(systemName: "stop.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 38, height: 38).background(Circle().fill(Palette.maroon))
+                    HStack(spacing: 8) {
+                        ListeningBars(still: reduceMotion)
+                        Text("Listening…").font(.system(size: 17)).foregroundStyle(Palette.inkSoft)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Stop")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     TextField("Tell Nudge anything…", text: $chrome.draft, axis: .vertical)
-                        .font(.system(size: 16))
-                        .lineLimit(1...4)
+                        .font(.system(size: 17))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1...5)
                         .focused($typing)
-                        .submitLabel(.send)
-                        .onSubmit { close() }
-                    Button { chrome.draft.isEmpty ? withAnimation(chromeAnimation(reduceMotion)) { chrome.input = .voice } : close() } label: {
-                        Image(systemName: chrome.draft.isEmpty ? "mic.fill" : "arrow.up")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundStyle(chrome.draft.isEmpty ? Palette.maroon : .white)
-                            .frame(width: 38, height: 38)
-                            .background(Circle().fill(chrome.draft.isEmpty ? Palette.maroon.opacity(0.12) : Palette.maroon))
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(chrome.draft.isEmpty ? "Talk instead" : "Send")
                 }
             }
-            .padding(.leading, 16).padding(.trailing, 5)
-            .frame(minHeight: 48)
-            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24))
-            .glassEffectID("entry", in: glass)
+            .padding(.vertical, 10)
+            .frame(minHeight: 36)
+
+            Button(action: trailingAction(mode)) {
+                Image(systemName: trailingIcon(mode))
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(mode == .typing && chrome.draft.isEmpty ? Palette.maroon : .white)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(mode == .typing && chrome.draft.isEmpty ? Palette.maroon.opacity(0.12) : Palette.maroon))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 3)
+            .accessibilityLabel(mode == .voice ? "Stop" : chrome.draft.isEmpty ? "Talk instead" : "Send")
+        }
+        .padding(.leading, 18).padding(.trailing, 4)
+        .glassEffect(.regular.tint(.white.opacity(0.85)).interactive(), in: RoundedRectangle(cornerRadius: 21))
+        .glassEffectID("entry", in: glass)
+        .animation(chromeAnimation(reduceMotion), value: chrome.draft.isEmpty)
+    }
+
+    private func trailingIcon(_ mode: InputMode) -> String {
+        mode == .voice ? "stop.fill" : chrome.draft.isEmpty ? "mic.fill" : "arrow.up"
+    }
+
+    private func trailingAction(_ mode: InputMode) -> () -> Void {
+        if mode == .typing && chrome.draft.isEmpty {
+            return { withAnimation(chromeAnimation(reduceMotion)) { chrome.input = .voice } }
+        }
+        return close
+    }
+
+    private func after(_ seconds: Double, _ work: @escaping () -> Void) {
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            work()
         }
     }
 }
@@ -459,50 +450,48 @@ struct ListeningBars: View {
     }
 }
 
-// MARK: The bell's sheet: today's reminders, tick to complete
+// MARK: A promise made by hand (no AI): what, for whom, which day
 
-struct BellSheet: View {
-    @Environment(ChromeModel.self) private var chrome
+struct NewPromiseSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var kind = "Only you"
+    @State private var day = 0
+    @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Today's reminders").font(.system(size: 17, weight: .bold)).foregroundStyle(Palette.ink)
-                Spacer()
-                Text(chrome.bellCount == 0 ? "All done" : "\(chrome.bellCount) left")
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.inkSoft)
-                    .contentTransition(.numericText())
-            }
-            .padding(.bottom, 6)
-            if chrome.todayReminders.isEmpty {
-                Text("Nothing to remember today.").font(.system(size: 15)).foregroundStyle(Palette.inkSoft)
-            }
-            ForEach(chrome.todayReminders) { r in
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { chrome.toggleDone(r) }
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: r.done ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 22))
-                            .foregroundStyle(r.done ? Palette.maroon : Palette.inkSoft.opacity(0.6))
-                            .contentTransition(.symbolEffect(.replace))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(r.title).font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(r.done ? Palette.inkSoft : Palette.ink)
-                                .strikethrough(r.done, color: Palette.inkSoft)
-                            Text(r.time).font(.system(size: 13)).foregroundStyle(Palette.inkSoft)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 8)
-                    .contentShape(Rectangle())
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("What you'll do", text: $title)
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .focused($focused)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(r.title), \(r.time)\(r.done ? ", done" : "")")
+                Section {
+                    Picker("Who", selection: $kind) {
+                        ForEach(["Only you", "For a friend", "With a friend"], id: \.self) { Text($0) }
+                    }
+                    Picker("Day", selection: $day) {
+                        ForEach(Week.dates.indices, id: \.self) { d in
+                            Text(d == 0 ? "Today" : d == 1 ? "Tomorrow" : "\(Week.names[d]) \(Week.dates[d])").tag(d)
+                        }
+                    }
+                } footer: {
+                    Text("A promise always has a day. Keeping it earns stars.")
+                }
             }
+            .navigationTitle("New promise")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Promise") { dismiss() }
+                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear { focused = true }
         }
-        .padding(18)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30))
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -525,11 +514,13 @@ struct Drawer: View {
                 .padding(.top, 14)
             Text(verbatim: "jordan@example.com").font(.system(size: 14)).foregroundStyle(Palette.inkSoft)
             HStack(spacing: 8) {
-                Label("\(t.streakDays) days", systemImage: "flame.fill")
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
-                    .labelStyle(TintedIconLabel(tint: Palette.flame))
-                    .padding(.horizontal, 12).frame(height: 34)
-                    .glassEffect(.regular, in: Capsule())
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill").foregroundStyle(Palette.flame)
+                    Text("\(t.streakDays) days")
+                }
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
+                .padding(.horizontal, 12).frame(height: 34)
+                .glassEffect(.regular, in: Capsule())
                 HStack(spacing: 6) {
                     Image("star").resizable().scaledToFit().frame(width: 16, height: 16)
                     Text("45 stars").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -553,9 +544,9 @@ struct Drawer: View {
             Spacer()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("PROTOTYPE · NUDGE ENTRY").font(.system(size: 11, weight: .bold)).kerning(1.1).foregroundStyle(Palette.inkSoft)
-                Picker("Nudge entry", selection: $chrome.variant) {
-                    ForEach(EntryVariant.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Text("PROTOTYPE · HEADER").font(.system(size: 11, weight: .bold)).kerning(1.1).foregroundStyle(Palette.inkSoft)
+                Picker("Header", selection: $chrome.headerStyle) {
+                    ForEach(HeaderStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
@@ -585,15 +576,5 @@ struct Drawer: View {
         }
         .buttonStyle(.plain)
         .disabled(soon)
-    }
-}
-
-private struct TintedIconLabel: LabelStyle {
-    let tint: Color
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.foregroundStyle(tint)
-            configuration.title
-        }
     }
 }
