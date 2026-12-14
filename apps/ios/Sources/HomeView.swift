@@ -71,24 +71,28 @@ struct HomeView: View {
                                 },
                                 pips: friends.pips(of:))
                         }
-                        tabPage(.comingUp) {
-                            ComingUpView(
-                                store: comingUp, photos: photos, onMenu: openDrawer,
-                                onOpen: { today.sheet = .card(.edit($0)) }
-                            )
+                        // The list tabs under their one header, so going between them it stays put and its small
+                        // line rolls to the next tab's (spec 009). Today keeps its own.
+                        ZStack {
+                            tabPage(.comingUp) {
+                                ComingUpView(
+                                    store: comingUp, photos: photos, onOpen: { today.sheet = .card(.edit($0)) })
+                            }
+                            tabPage(.friends) {
+                                FriendsView(
+                                    store: friends, photos: photos, onAdd: addFriend,
+                                    onPromise: { friend in
+                                        today.sheet = .card(
+                                            .new([
+                                                .init(
+                                                    id: friend.id, shortName: friend.name, contactId: friend.contactId,
+                                                    state: "open")
+                                            ]))
+                                    })
+                            }
                         }
-                        tabPage(.friends) {
-                            FriendsView(
-                                store: friends, photos: photos, onMenu: openDrawer,
-                                onAdd: addFriend,
-                                onPromise: { friend in
-                                    today.sheet = .card(
-                                        .new([
-                                            .init(
-                                                id: friend.id, shortName: friend.name, contactId: friend.contactId,
-                                                state: "open")
-                                        ]))
-                                })
+                        .safeAreaBar(edge: .top) {
+                            ListTabsHeader(chrome: chrome, line: listLine, onMenu: openDrawer) { addFriend("") }
                         }
                     }
                     // Today's board draws its own pill under the strip. A card opened on Coming up or Friends says
@@ -258,6 +262,16 @@ struct HomeView: View {
             .opacity(shown ? 1 : 0)
             .allowsHitTesting(shown)
             .accessibilityHidden(!shown)
+    }
+
+    /// A list tab's small line, in the header over the lists.
+    private func listLine(_ tab: TabBar.Tab) -> String {
+        switch tab {
+        case .friends: friends.countLine
+        case .comingUp: comingUp.countLine
+        // Notes' page comes with F8, and Today has its own header.
+        case .notes, .today: ""
+        }
     }
 
     /// Today's board is showing, and draws the pill under its own strip.

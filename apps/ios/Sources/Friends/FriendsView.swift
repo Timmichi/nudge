@@ -11,8 +11,6 @@ struct FriendsView: View {
 
     let store: FriendsStore
     let photos: ContactPhotos
-    /// ≡: opens the drawer.
-    var onMenu: () -> Void = {}
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
@@ -41,11 +39,7 @@ struct FriendsView: View {
     private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
-        ListPage(line: countLine, title: "Friends", onMenu: onMenu) {
-            Chip(systemImage: "person.badge.plus", label: "Add a friend") { onAdd("") }
-        } pinned: {
-            donePill
-        } content: {
+        ListPage(tab: .friends, pinned: { donePill }) {
             if search.isEmpty {
                 HStack(spacing: NudgeSpace.s) {
                     FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
@@ -147,15 +141,6 @@ struct FriendsView: View {
             BreakSheet(friend: friend, store: store, taken: { breakShown = false }, close: close)
         case .remove(let friend): RemoveFriendSheet(friend: friend, store: store, close: close)
         }
-    }
-
-    /// "27 friends · 3 need you", or "Your people" until the list is read.
-    private var countLine: String {
-        guard case .loaded(let groups) = store.state else { return "Your people" }
-        let total = groups.reduce(0) { $0 + $1.friends.count }
-        let needing = groups.first { $0.kind == .needsYou }?.friends.count ?? 0
-        let friends = total == 1 ? "1 friend" : "\(total) friends"
-        return needing == 0 ? friends : "\(friends) · \(needing) need\(needing == 1 ? "s" : "") you"
     }
 
     @ViewBuilder private var content: some View {

@@ -89,6 +89,18 @@ struct ComingUpMonth: Identifiable, Equatable {
         return items.flatMap { $0.friends.compactMap(\.contactId) }.filter { seen.insert($0).inserted }
     }
 
+    /// The header's small line on Coming up: "3 promises ahead", "Nothing planned yet", or "What's ahead" until the
+    /// list is read.
+    var countLine: String {
+        guard case .loaded(let days, let months) = state else { return "What's ahead" }
+        let count = days.reduce(0) { $0 + $1.items.count } + months.reduce(0) { $0 + $1.count }
+        switch count {
+        case 0: return "Nothing planned yet"
+        case 1: return "1 promise ahead"
+        default: return "\(count) promises ahead"
+        }
+    }
+
     func load() async {
         readsStarted += 1
         let read = readsStarted
