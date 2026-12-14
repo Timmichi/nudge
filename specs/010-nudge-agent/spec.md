@@ -189,7 +189,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   A reminder card's are F11a's. A note card is one line and its friend.
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future).
   A name the agent returns that isn't one of your friends becomes "Who is Lily?" with Needed.
-- `ai_calls` gains purposes `tell`, `draft`, `tidy`, `screen`; results gain `off_topic`, `cannot_help`, `crisis`,
+- `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
