@@ -52,7 +52,8 @@ public struct ActionBar: View {
             .accessibilityLabel("Talk to Nudge")
         }
         .frame(maxWidth: .infinity)
-        .frame(height: NudgeChrome.rowHeight)
+        // At least the row's height; it grows with the largest text sizes rather than clipping its words.
+        .frame(minHeight: NudgeChrome.rowHeight)
         .nudgeChromeGlass(in: Capsule(), onSoftPage: onSoftPage)
     }
 }
@@ -219,13 +220,14 @@ public struct RemindersButton: View {
                 }
             }
             .foregroundStyle(open ? NudgeColor.maroon : NudgeColor.ink)
-            .frame(width: 66, height: NudgeChrome.rowHeight)
+            .frame(minWidth: 66, minHeight: NudgeChrome.rowHeight)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .nudgeChromeGlass(in: Capsule(), onSoftPage: false)
-        // A swipe up opens it too, like the tray it replaces.
-        .simultaneousGesture(
+        // A swipe up opens it too, like the tray it replaces. Once a finger moves, the swipe wins over the tap, so one
+        // touch never runs both (from code review).
+        .highPriorityGesture(
             DragGesture(minimumDistance: 10).onEnded { swipe in
                 if swipe.translation.height < -20 && !open { action() }
             }
