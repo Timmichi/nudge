@@ -19,12 +19,13 @@ export function sampleRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       {
         schema: {
           operationId: "addSampleBubbles",
-          summary: "Staging only: replace your sample bubbles with fresh ones",
+          summary: "Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms",
           description:
             "Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, " +
             "rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge " +
-            "is linked to its friend, and their rhythms are set to match: one due today, one in 3 days, one in 6. " +
-            "404 on production, where the route doesn't exist.",
+            "is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, " +
+            "in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge " +
+            "is replaced. 404 on production, where the route doesn't exist.",
           security: [{ bearerAuth: [] }],
           response: { 201: Added, 401: Unauthorized, 404: Problem, 409: Problem },
         },

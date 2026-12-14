@@ -150,8 +150,10 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       const client = await pool.connect();
       try {
         await client.query("begin");
-        // One fill per account at a time, so two taps at once can't each find nothing to replace and add seven.
-        await client.query("select pg_advisory_xact_lock(hashtext('sample-today:' || $1))", [userId]);
+        // Your 'keep:' lock, which every change to your bubbles and the nightly job take first: one fill at a time, so
+        // two taps at once can't each find nothing to replace and add seven, and the job can't make a rhythm nudge for
+        // a friend between the delete below and the sample that takes its place.
+        await client.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
         // Deleting your rows takes the bubbles with them (the delete_empty_bubble trigger).
         await client.query(
           `delete from bubble_members p using bubbles b
@@ -167,17 +169,19 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
            where f.user_id = $1 and f.id = r.id`,
           [userId, [...clocks.keys()], today],
         );
-        // Caught up a rhythm before the due day, with no rhythm change waiting. Their own open rhythm nudge goes, as
-        // the sample takes its place.
+        // Caught up a rhythm before the due day, with no rhythm change waiting and no break. Their own open rhythm
+        // nudge goes, as the sample takes its place; a promise made from one keeps the key, and stays.
         for (const [friendId, [rhythmDays, dueIn]] of clocks) {
           await client.query(
             `update friends set rhythm_days = $3, rhythm_due_on = null, next_rhythm_days = null,
-               last_caught_up_on = $4::date + $5::int - $3::int
+               break_started_on = null, break_until = null, last_caught_up_on = $4::date + $5::int - $3::int
              where user_id = $1 and id = $2`,
             [userId, friendId, rhythmDays, today, dueIn],
           );
           await client.query(
-            "delete from bubble_members where user_id = $1 and state = 'open' and nudge_key = 'rhythm:' || $2",
+            `delete from bubble_members p using bubbles b
+             where b.id = p.bubble_id and b.kind = 'nudge' and p.user_id = $1 and p.state = 'open'
+               and p.nudge_key = 'rhythm:' || $2`,
             [userId, friendId],
           );
         }

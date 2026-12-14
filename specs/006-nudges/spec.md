@@ -355,6 +355,8 @@ None.
   `stillWant`; deleting or restoring a catch-up from Recently deleted doesn't re-date the rhythm (2b); Coming up and
   the Friends list don't hide a covered rhythm nudge or show "↻ renews rhythm"; a birthday nudge's words follow the
   friend's birthday as it is now; the back line counts real days, so it's lost after a Next day.
+- Staging samples: a "Sam cancelled" day after the sample's catch-up still moves that friend's due day, so the
+  three due days can drift on an account with recent cancels.
 - Task 13 left (2026-12-13): the move warning and "↻ Renews rhythm" on a promise's card come from Today, which reads
   7 days ahead, so a covering promise further out (a monthly friend) shows neither, and a second covering promise
   further out doesn't stop the warning.

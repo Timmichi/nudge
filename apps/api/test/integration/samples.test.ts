@@ -114,7 +114,23 @@ describe("staging samples and rhythms", () => {
     // Tonight's job makes no second rhythm nudge for Leo or Priya: theirs are open. Sam's shows from a week before his
     // due day (a quarter of 30, at most 7), so the job makes his. Break: samples without nudge_key.
     const run = await staging.app.inject({ method: "POST", url: "/v1/debug/run-nudges", headers: { authorization } });
-    const made = run.json<{ made: { friendId: string; nudgeType: string }[] }>().made;
-    expect(made.filter((m) => m.nudgeType === "rhythm").map((m) => m.friendId)).toEqual([sam]);
+    const made = run.json<{ made: { bubbleId: string; friendId: string; nudgeType: string }[] }>().made;
+    const rhythm = made.filter((m) => m.nudgeType === "rhythm");
+    expect(rhythm.map((m) => m.friendId)).toEqual([sam]);
+
+    // A promise made from Sam's rhythm nudge keeps its key; filling again leaves it. Break: deleting by key alone.
+    const promise = rhythm[0]?.bubbleId ?? "none";
+    const promised = await staging.app.inject({
+      method: "POST",
+      url: `/v1/bubbles/${promise}/promise`,
+      headers: { authorization },
+      payload: { day: "2026-12-10" },
+    });
+    expect(promised.statusCode).toBe(200);
+    await samples(staging, authorization);
+    const read = await staging.app.inject({ method: "GET", url: "/v1/today", headers: { authorization } });
+    expect(read.json<{ days: { bubbles: { id: string }[] }[] }>().days.flatMap((d) => d.bubbles.map((b) => b.id))).toContain(
+      promise,
+    );
   });
 });
