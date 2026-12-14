@@ -42,16 +42,20 @@ public struct FieldRow: View {
             Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 .frame(width: 22).accessibilityHidden(true)
             if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).lineLimit(1) }
-            // The value keeps its room first; the quiet words around it give way.
-            Text(value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(1).layoutPriority(1)
-            Spacer(minLength: NudgeSpace.s)
+            // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
+            // value wraps onto a second line instead. The quiet label before the value gives way first.
+            Text(value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+            Spacer(minLength: 0)
             if let trailingWords {
-                Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
+                Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).fixedSize()
                 Image(systemName: trailing == .locked ? "lock" : "chevron.right").font(NudgeFont.caption)
                     .foregroundStyle(NudgeColor.inkSoft).accessibilityHidden(true)
             }
         }
         .padding(.horizontal, NudgeSpace.l)
+        // Room above and below a value on two lines; one line still sits in the 50 pt row.
+        .padding(.vertical, NudgeSpace.s)
         .frame(minHeight: 50)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
@@ -190,6 +194,8 @@ struct PromiseCardStates: View {
             FieldRow(systemImage: "calendar", value: "Tue, Dec 8")
             FieldRow(systemImage: "calendar", value: "by Sat 28", trailing: .link("Move"))
             FieldRow(systemImage: "calendar", value: "Today", trailing: .locked)
+            // A rhythm nudge's day: a long value beside a link, which wraps rather than cutting the link short.
+            FieldRow(systemImage: "calendar", value: "Due tonight, from your rhythm", trailing: .link("Fixed"))
             FieldRow(systemImage: "cup.and.saucer", label: "Counts as", value: "Meet up")
             FieldRow(systemImage: "clock", value: "Add a time", trailing: .link("Optional"))
             PlanLine(people: [.sam], title: "Holiday party · 8 PM")
