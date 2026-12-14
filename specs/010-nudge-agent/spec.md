@@ -38,7 +38,7 @@ tap. Nothing is saved, sent or changed until you tap.
    game") redrafts it. You send it yourself from Messages.
 10. **Send feedback about the app.** "The calendar is confusing", "add dark mode" → "Want to send that as
     feedback?" with a feedback card (your words, editable) → **Send feedback** opens iOS's mail sheet in the app,
-    filled in to `support@<domain>` (domain to come) with your words and the app version; you tap Send. No email
+    filled in to `support@trynudge.so` with your words and the app version; you tap Send. No email
     service of our own. "Noah's app is confusing" is about Noah, not Nudge.
 11. **See what Nudge can do.** A new or empty chat shows 3 suggestion chips, different each time, using your real
     friends where it can ("Dinner with Noah Friday at 7", "Remind me about Ana's birthday", "Ideas for Sam", "Draft
