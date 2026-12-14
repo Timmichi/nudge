@@ -86,7 +86,8 @@ struct NudgeDice: View {
         }
     }
 
-    /// "⚄ 3" on the nudge blue: tap to roll.
+    /// "⚄ New idea · 3" on the nudge blue, the count quieter than the words: tap to roll. The words say what the dice
+    /// do, so they're noticed (Tim, 2026-12-14).
     private var chip: some View {
         HStack(spacing: NudgeSpace.xs) {
             if rolling {
@@ -94,14 +95,16 @@ struct NudgeDice: View {
             } else {
                 Image(systemName: "dice")
             }
-            Text(paused ? "3 AM" : "\(left)")
+            Text("New idea")
+            Text(paused ? "· 3 AM" : "· \(left)").foregroundStyle(NudgeColor.blueTextSoft)
         }
+        .lineLimit(1).fixedSize()
         .font(NudgeFont.label).foregroundStyle(NudgeColor.blueText)
         .padding(.horizontal, NudgeSpace.m)
         .frame(minHeight: 32)
         .background(NudgeColor.blue.opacity(0.12), in: Capsule())
         .contentShape(Capsule())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(paused ? "Reroll, more at 3 AM" : "Reroll, \(left) left")
+        .accessibilityLabel(paused ? "New idea, more at 3 AM" : "New idea, \(left) left")
     }
 }

@@ -9,6 +9,7 @@ public struct WhatField: View {
     let names: [String]
     let placeholder: String
     let trailing: AnyView?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The most characters What can have, as the server checks it.
     public nonisolated static let limit = 40
@@ -38,7 +39,13 @@ public struct WhatField: View {
     }
 
     public var body: some View {
-        HStack(spacing: NudgeSpace.s) {
+        // Beside the words, or under them at the accessibility text sizes, where beside them it would leave the
+        // title only a few letters.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NudgeSpace.s))
+            : AnyLayout(HStackLayout(spacing: NudgeSpace.s))
+        layout {
             words
             if let trailing { trailing }
         }

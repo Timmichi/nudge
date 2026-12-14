@@ -33,6 +33,8 @@ public enum NudgeColor {
     /// links and controls are `inkSoft`: blue means "this is a nudge" (decided 2026-12-07). In dark, the same soft
     /// grey as `blue`.
     public static let blueText = Color(light: 0x2F5FB3, dark: 0xAEB6C8)
+    /// A quieter `blueText` beside it, for a count after words ("New idea · 3" on the reroll dice).
+    public static let blueTextSoft = Color(light: 0x2F5FB3, lightAlpha: 0.6, dark: 0xAEB6C8, darkAlpha: 0.6)
     /// Done and kept.
     public static let sage = Color(light: 0x5E9A72, dark: 0x5CC98A)
     /// Stars, birthdays and quests.
