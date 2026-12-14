@@ -19,10 +19,10 @@ final class PageHeaderJourneyTests: XCTestCase {
 
         let today = header(app, title: "Today")
         attachScreenshot(app, named: "1-today")
-        tab(app, "Coming up")
+        tab(app, "Coming up", shows: "Search coming up")
         let comingUp = header(app, title: "Coming up")
         attachScreenshot(app, named: "2-coming-up")
-        tab(app, "Friends")
+        tab(app, "Friends", shows: "Search friends")
         let friends = header(app, title: "Friends")
         attachScreenshot(app, named: "3-friends")
 
@@ -48,12 +48,14 @@ final class PageHeaderJourneyTests: XCTestCase {
         return (top ?? .null, gear ?? .null)
     }
 
+    /// Taps a tab, then waits for its page's own search field, so the frames read next are that page's, not the last.
     @MainActor
-    private func tab(_ app: XCUIApplication, _ name: String) {
+    private func tab(_ app: XCUIApplication, _ name: String, shows search: String) {
         let button = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
             .max { $0.frame.minY < $1.frame.minY }
         XCTAssertNotNil(button, "The tab bar should have \(name)")
         button?.tap()
+        XCTAssertTrue(app.textFields[search].waitForExistence(timeout: 10), "\(name) should open")
     }
 
     @MainActor
