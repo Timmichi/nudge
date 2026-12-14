@@ -34,7 +34,7 @@ struct TabCapsule: View {
         }
         .padding(5)
         .frame(height: BottomChrome.tabsHeight)
-        .chromeGlass(Capsule(), onWhite: chrome.tab != .today, frost: chrome.frost)
+        .chromeGlass(Capsule(), onWhite: chrome.tab != .today)
     }
 }
 
@@ -52,7 +52,7 @@ struct NudgeMark: View {
 // MARK: Bottom: one glass group, or the input (or search) docked on the keyboard
 //
 // Today: "Tell Nudge…" with Nudge's mark, and the reminders on its right; the tabs below.
-// The list pages: Nudge as a small orb and search, beside or above the tabs (switch: List pages).
+// The list pages: Nudge as a small orb and search, on a row above the tabs.
 
 struct BottomChrome: View {
     @Environment(ChromeModel.self) private var chrome
@@ -72,8 +72,8 @@ struct BottomChrome: View {
 
     private var onToday: Bool { chrome.tab == .today }
     private var onWhite: Bool { !onToday }
-    /// Scrolled down a list (condense on): the tabs shrink to the selected tab's circle.
-    private var condensed: Bool { chrome.condensed && chrome.condenseOnScroll && !onToday }
+    /// Scrolled down a list: the tabs shrink to the selected tab's circle.
+    private var condensed: Bool { chrome.condensed && !onToday }
     private var followsKeyboard: Bool { chrome.input != nil || chrome.searchOpen }
 
     var body: some View {
@@ -97,7 +97,6 @@ struct BottomChrome: View {
         .animation(chromeAnimation(reduceMotion), value: chrome.condensed)
         .animation(chromeAnimation(reduceMotion), value: chrome.trayOpen)
         .animation(chromeAnimation(reduceMotion), value: chrome.searchOpen)
-        .animation(chromeAnimation(reduceMotion), value: chrome.listLayout)
         .animation(.easeOut(duration: 0.25), value: chrome.staged)
         .onChange(of: chrome.input) { _, mode in typing = mode == .typing }
     }
@@ -152,7 +151,7 @@ struct BottomChrome: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: Self.rowHeight)
-        .chromeGlass(Capsule(), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(Capsule(), onWhite: onWhite)
         .glassEffectID("entry", in: glass)
     }
 
@@ -171,7 +170,7 @@ struct BottomChrome: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Capsule(), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(Capsule(), onWhite: onWhite)
         .glassEffectID("reminders", in: glass)
         .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { v in
             if v.translation.height < -20 { withAnimation(chromeAnimation(reduceMotion)) { chrome.trayOpen = true } }
@@ -183,7 +182,7 @@ struct BottomChrome: View {
         @Bindable var chrome = chrome
         return ReminderTray(reminders: chrome.trayReminders, isToday: chrome.trayDay == 0, open: $chrome.trayOpen,
                             showsPeek: false, peekWidth: 280, peekHeight: 32,
-                            onWhite: onWhite, frost: chrome.frost,
+                            onWhite: onWhite,
                             onComplete: { chrome.trayActions.complete($0, $1) },
                             onDelete: { chrome.trayActions.delete($0) },
                             onOpen: { chrome.editingIsNew = false; chrome.editingReminder = $0 },
@@ -199,13 +198,6 @@ struct BottomChrome: View {
             HStack(spacing: Self.gap) {
                 tabCircle
                 Spacer(minLength: 0)
-                orb
-                searchCircle
-            }
-        } else if chrome.listLayout == .oneRow {
-            HStack(spacing: Self.gap) {
-                TabCapsule()
-                    .glassEffectID("tabs", in: glass)
                 orb
                 searchCircle
             }
@@ -230,7 +222,7 @@ struct BottomChrome: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(Circle(), onWhite: onWhite)
         .glassEffectID("entry", in: glass)
         .accessibilityLabel("Tell Nudge")
     }
@@ -247,7 +239,7 @@ struct BottomChrome: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(Circle(), onWhite: onWhite)
         .glassEffectID("search", in: glass)
         .accessibilityLabel("Search")
     }
@@ -263,7 +255,7 @@ struct BottomChrome: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(Circle(), onWhite: onWhite)
         .glassEffectID("tabs", in: glass)
         .accessibilityLabel("Show tabs")
     }
@@ -300,7 +292,7 @@ struct BottomChrome: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Capsule(), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(Capsule(), onWhite: onWhite)
         .glassEffectID("chip-\(title)", in: glass)
         .accessibilityLabel("New \(title.lowercased())")
     }
@@ -331,7 +323,7 @@ struct BottomChrome: View {
                 .padding(.bottom, 3)
         }
         .padding(.leading, 18).padding(.trailing, 4)
-        .chromeGlass(RoundedRectangle(cornerRadius: 21), onWhite: onWhite, frost: chrome.frost)
+        .chromeGlass(RoundedRectangle(cornerRadius: 21), onWhite: onWhite)
         .glassEffectID("entry", in: glass)
     }
 }

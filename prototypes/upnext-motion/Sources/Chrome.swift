@@ -7,18 +7,14 @@ enum InputMode { case typing, voice }
 
 // Looks to compare on the phone, switched in the drawer under Prototype.
 
-/// Where Nudge and search sit on the list pages.
-enum ListLayout: String, CaseIterable {
-    /// A row above the tabs, right-aligned: Nudge's orb, then search.
-    case twoRows = "Two rows"
-    /// The tabs, Nudge's orb and search in one row.
-    case oneRow = "One row"
-}
-
-enum Frost: String, CaseIterable {
-    case light = "Light"
-    /// A strong white layer in the glass, so what's underneath barely shows.
-    case heavy = "Heavy"
+/// The ≡ button, to compare on the phone (drawer → Prototype).
+enum MenuStyle: String, CaseIterable {
+    /// The 44 pt glass circle; the collapsed bar is taller, with a soft fade at its bottom.
+    case tallerBar = "Taller bar"
+    /// A flatter 36 pt circle with a faint ink fill, no glass rim or shadow.
+    case flat = "Flat"
+    /// Just the glyph, like Apple Mail.
+    case bare = "Bare"
 }
 
 /// What Today's board does when the tray completes or deletes a reminder (its haptics, sounds and undo).
@@ -50,9 +46,7 @@ struct TrayActions {
     @ObservationIgnored var trayActions = TrayActions()
     var pageWidth: CGFloat = 402
 
-    var listLayout: ListLayout = .twoRows
-    var condenseOnScroll = true
-    var frost: Frost = .light
+    var menuStyle: MenuStyle = .tallerBar
 
     var trayReminders: [Reminder] { Reminder.sorted(reminders.filter { $0.day == trayDay }) }
     var trayLeft: Int { trayReminders.filter { !$0.done }.count }
@@ -79,16 +73,10 @@ func chromeAnimation(_ reduceMotion: Bool) -> Animation {
 // MARK: The chrome's glass
 
 extension View {
-    /// The chrome's glass. Over a white page it gets a light grey tint and a rim so it reads against the page (the way
-    /// Notion's buttons do); heavy frost fills it with white so what's behind barely shows.
-    func chromeGlass<S: Shape>(_ shape: S, onWhite: Bool, frost: Frost = .light, interactive: Bool = true) -> some View {
-        var glass = Glass.regular
-        switch (frost, onWhite) {
-        case (.light, false): break
-        case (.light, true): glass = glass.tint(Color(white: 0.5).opacity(0.12))
-        case (.heavy, false): glass = glass.tint(.white.opacity(0.8))
-        case (.heavy, true): glass = glass.tint(Color(white: 0.97).opacity(0.92))
-        }
+    /// The chrome's glass. Over a pale page it gets a light grey tint and a rim so it reads against the page (the way
+    /// Notion's buttons do).
+    func chromeGlass<S: Shape>(_ shape: S, onWhite: Bool, interactive: Bool = true) -> some View {
+        let glass = onWhite ? Glass.regular.tint(Color(white: 0.5).opacity(0.12)) : Glass.regular
         return glassEffect(interactive ? glass.interactive() : glass, in: shape)
             .overlay(shape.stroke(Color.black.opacity(onWhite ? 0.08 : 0), lineWidth: 0.75).allowsHitTesting(false))
     }
@@ -96,7 +84,7 @@ extension View {
 
 // MARK: Header pieces (44 pt, the height of Today's streak and star chips)
 
-/// The menu: three lines in a glass circle; opens the drawer.
+/// The menu: three lines that open the drawer, in one of three looks (drawer → Prototype). Always a 44 pt tap area.
 struct MenuButton: View {
     @Environment(ChromeModel.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -105,15 +93,30 @@ struct MenuButton: View {
         Button {
             withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = true }
         } label: {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(Palette.ink)
+            label
                 .frame(width: 44, height: 44)
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Circle(), onWhite: chrome.tab != .today)
         .accessibilityLabel("Menu")
+    }
+
+    @ViewBuilder private var label: some View {
+        let glyph = Image(systemName: "line.3.horizontal").foregroundStyle(Palette.ink)
+        switch chrome.menuStyle {
+        case .tallerBar:
+            glyph.font(.system(size: 19, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .chromeGlass(Circle(), onWhite: chrome.tab != .today)
+        case .flat:
+            glyph.font(.system(size: 16, weight: .semibold))
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(Palette.ink.opacity(0.06)))
+        case .bare:
+            // Flush left, so the glyph lines up with the page's margin; the rest of the 44 pt still taps.
+            glyph.font(.system(size: 20, weight: .bold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -154,7 +157,7 @@ struct SearchField: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 44)
-            .chromeGlass(Capsule(), onWhite: true, frost: chrome.frost)
+            .chromeGlass(Capsule(), onWhite: true)
             .glassEffectID("search", in: glass)
             Button("Cancel") {
                 focused = false
@@ -324,11 +327,7 @@ struct Drawer: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("PROTOTYPE").font(.system(size: 11, weight: .bold)).kerning(1.1).foregroundStyle(Palette.inkSoft)
-                    choice("List pages", $chrome.listLayout)
-                    choice("Condense on scroll", Binding(get: { chrome.condenseOnScroll ? "On" : "Off" },
-                                                         set: { chrome.condenseOnScroll = $0 == "On"; chrome.condensed = false }),
-                           options: ["On", "Off"])
-                    choice("Frost", $chrome.frost)
+                    choice("Menu button", $chrome.menuStyle)
                 }
                 .padding(.top, 26)
                 .padding(.bottom, 24)
@@ -348,16 +347,6 @@ struct Drawer: View {
             Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
             Picker(title, selection: value) {
                 ForEach(Array(V.allCases), id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-        }
-    }
-
-    private func choice(_ title: String, _ value: Binding<String>, options: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
-            Picker(title, selection: value) {
-                ForEach(options, id: \.self) { Text($0).tag($0) }
             }
             .pickerStyle(.segmented)
         }

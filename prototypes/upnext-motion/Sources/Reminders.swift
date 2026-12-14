@@ -15,7 +15,6 @@ struct ReminderTray: View {
     let peekWidth: CGFloat
     let peekHeight: CGFloat
     let onWhite: Bool
-    let frost: Frost
     let onComplete: (Reminder, Bool) -> Void
     let onDelete: (Reminder) -> Void
     let onOpen: (Reminder) -> Void
@@ -112,7 +111,7 @@ struct ReminderTray: View {
             .frame(height: listHeight)
         }
         .padding(14)
-        .chromeGlass(RoundedRectangle(cornerRadius: 26), onWhite: onWhite, frost: frost, interactive: false)
+        .chromeGlass(RoundedRectangle(cornerRadius: 26), onWhite: onWhite, interactive: false)
     }
 
     /// Fits the rows up to five, then scrolls.
@@ -150,7 +149,7 @@ struct ReminderTray: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Capsule(), onWhite: onWhite, frost: frost)
+        .chromeGlass(Capsule(), onWhite: onWhite)
         // Swipe up on the peek to open the tray.
         .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { v in
             if v.translation.height < -20 { withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { open = true } }

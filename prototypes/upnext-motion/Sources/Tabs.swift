@@ -128,8 +128,9 @@ struct ListPage: View {
     /// 0 at rest, 1 once the big title has scrolled up into the bar.
     private var collapse: CGFloat { min(max(scrolled / 50, 0), 1) }
 
-    /// Rows scroll under the header on the system's frosted (hard) scroll edge rather than being cut off. At the
-    /// bottom they run whole under the floating glass, with no fade: only the glass blurs what's behind it.
+    /// Rows scroll under the header on the system's frosted scroll edge rather than being cut off: a hard edge, or a
+    /// soft fade with the taller bar. At the bottom they run whole under the floating glass, with no fade: only the
+    /// glass blurs what's behind it.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -143,7 +144,7 @@ struct ListPage: View {
             .padding(.horizontal, 22)
         }
         .contentMargins(.bottom, 150, for: .scrollContent)
-        .scrollEdgeEffectStyle(.hard, for: .top)
+        .scrollEdgeEffectStyle(chrome.menuStyle == .tallerBar ? .soft : .hard, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaBar(edge: .top) { header }
@@ -155,10 +156,9 @@ struct ListPage: View {
         .background(PageBackground().ignoresSafeArea())
     }
 
-    /// Condense on: scrolling down a list shrinks the tabs to one circle; scrolling back up (or reaching the top)
+    /// Scrolling down a list shrinks the tabs to one circle; scrolling back up (or reaching the top)
     /// brings them back.
     private func condense(at y: CGFloat) {
-        guard chrome.condenseOnScroll else { return }
         let set = { (on: Bool) in
             guard chrome.condensed != on else { return }
             withAnimation(chromeAnimation(reduceMotion)) { chrome.condensed = on }
@@ -176,9 +176,10 @@ struct ListPage: View {
 
     /// The header collapses as the list scrolls (like iOS large titles): the big title, the list's first line, scrolls up
     /// under the frosted bar, shrinking toward the menu, while the bar's small line gives way to the title in one line.
-    /// The bar keeps one height, so the scroll never pushes on it. With Reduce Motion the title only crossfades.
+    /// The bar keeps one height, so the scroll never pushes on it; the menu and the title share one centre line, with
+    /// even room above and below inside the frosted bar. With Reduce Motion the title only crossfades.
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: titleGap) {
             MenuButton()
             ZStack(alignment: .leading) {
                 Text(eyebrow).eyebrowStyle()
@@ -191,11 +192,42 @@ struct ListPage: View {
             }
             Spacer(minLength: 4)
         }
-        .frame(height: 46)
+        .frame(height: 44)
         .padding(.horizontal, 22)
-        .padding(.top, -4)
-        .padding(.bottom, 2)
+        .padding(.top, barPadding.top)
+        .padding(.bottom, barPadding.bottom)
+        .background { if chrome.menuStyle == .tallerBar { tallBar } }
     }
+
+    /// The taller bar's frost: it comes in as the list scrolls under it and fades out at its bottom edge rather than
+    /// stopping on a line. (The system's soft edge alone is too faint to carry the glass circle.)
+    private var tallBar: some View {
+        Rectangle()
+            .fill(.regularMaterial)
+            .mask {
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 22)
+                }
+            }
+            .padding(.bottom, -14)
+            .opacity(collapse)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+    }
+
+    /// Room around the menu inside the bar, per look. The status bar's own blank strip already sits above the bar,
+    /// so the top needs less than the bottom to look even.
+    private var barPadding: (top: CGFloat, bottom: CGFloat) {
+        switch chrome.menuStyle {
+        case .tallerBar: (2, 12)
+        case .flat: (0, 6)
+        case .bare: (-2, 4)
+        }
+    }
+
+    /// The bare glyph sits flush left in its tap area, so the title follows it directly.
+    private var titleGap: CGFloat { chrome.menuStyle == .bare ? 0 : 10 }
 
     /// The bar's one-line title arrives over the last part of the collapse.
     private var fadeIn: CGFloat { min(max((collapse - 0.55) / 0.45, 0), 1) }
@@ -205,7 +237,7 @@ struct ListPage: View {
             .font(.system(size: 32, weight: .bold, design: .rounded))
             .foregroundStyle(Palette.ink)
             .scaleEffect(reduceMotion ? 1 : 1 - 0.45 * collapse, anchor: .leading)
-            .offset(x: reduceMotion ? 0 : 54 * collapse)
+            .offset(x: reduceMotion ? 0 : (44 + titleGap) * collapse)
             .opacity(1 - fadeIn)
             .frame(height: 42)
             .padding(.bottom, 10)
