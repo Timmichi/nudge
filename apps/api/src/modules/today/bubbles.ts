@@ -16,6 +16,7 @@ import { rhythmFriends } from "../nudges/renew.js";
 import type { RhythmFriend } from "../../rules/rhythm.js";
 import { daySql } from "../../rules/day.js";
 import type { PromiseChange } from "../../rules/words.js";
+import { weekParts, type Stored } from "../promises/star-events.js";
 
 // Your bubbles (specs/004-today), and making and answering promises (PromiseStore, specs/005-promises). Every query
 // starts from your own rows in bubble_members, so someone else's bubble is never read.
@@ -45,6 +46,8 @@ export interface BubbleStore
   changedToday(userId: string, today: string): Promise<(PromiseChange & { friendId: string })[]>;
   // Whether you have any friends, so Today can tell "add a friend" from a quiet day.
   hasFriends(userId: string): Promise<boolean>;
+  // Your star ledger's rows for `today`, by bubble and friend: what each bubble would still add (F7).
+  starsToday(userId: string, today: string): Promise<Stored[]>;
   // Staging only (POST /v1/debug/sample-today): replaces your open sample bubbles with seven new ones for your first
   // three friends, around `today`. null when you have no friends.
   replaceSamples(userId: string, today: string): Promise<number | null>;
@@ -96,6 +99,9 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     async hasFriends(userId) {
       const result = await pool.query("select 1 from friends where user_id = $1 and deleted_at is null limit 1", [userId]);
       return result.rowCount === 1;
+    },
+    async starsToday(userId, today) {
+      return (await weekParts(pool, userId, today)).filter((p) => p.day === today);
     },
     waiting(userId, today) {
       return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day < $2", [today]);

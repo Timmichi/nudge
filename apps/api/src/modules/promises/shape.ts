@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { bonusOnOffer, bonusStars, memberStates } from "../../rules/promises.js";
-import { countsAsKinds, starsFor } from "../../rules/stars.js";
+import { bonusOnOffer, bonusStars, memberStates, sameWords, type PromiseFacts } from "../../rules/promises.js";
+import { award, countsAsKinds, earlierFor, starsFor, type Stars } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { wordsOf, type Now } from "../../rules/words.js";
 import { factsOf, type YourBubble } from "./read.js";
+import type { Stored } from "./star-events.js";
 
 // One of your friends on a bubble ("Sam", or "Sam K." next to another Sam), with their own answer and the local date
 // it was done ("I went anyway" too). contactId is left out when they have none.
@@ -27,7 +28,9 @@ export const BubbleShape = z
     text: z.string().refine(titleFits),
     details: z.string(),
     countsAs: z.enum(countsAsKinds),
-    // What it's worth per friend (a promise to yourself: 10), before Kept your word.
+    // What it's worth per friend (a promise to yourself: 10), before Kept your word. On Today, what it would still add
+    // if done now (F7): the most any one friend on it would, after what was already done for them today (or your 30
+    // for yourself), the week's 800 left out; 0 when it would add nothing.
     stars: z.int(),
     day: z.string().nullable(),
     time: z.string().nullable(),
@@ -41,7 +44,7 @@ export const BubbleShape = z
     // A promise's day as first set; null for a nudge.
     firstDay: z.string().nullable(),
     // Keeping it now would still earn the Kept your word bonus (once it's done, the done answer says what it earned),
-    // of bonusStars per friend; 0 on a nudge.
+    // of bonusStars per friend (on Today, what it would still add, as stars); 0 on a nudge.
     keptYourWord: z.boolean(),
     bonusStars: z.int(),
     // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.
@@ -52,9 +55,27 @@ export const BubbleShape = z
   .meta({ id: "Bubble" });
 export type BubbleAnswer = z.infer<typeof BubbleShape>;
 
-export function present(bubble: YourBubble, now: Now): BubbleAnswer {
+// What doing it now would add (specs/008-stars-streak "The rules"): each friend's row is paid as a keep would pay it,
+// from what's in today's ledger but this bubble's own rows, with the week left out; the most any one of them adds.
+function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts: Stored[]): Stars {
+  const others = parts.filter((p) => p.bubbleId !== bubble.id);
+  let most: Stars = { kind: 0, keptYourWord: 0 };
+  for (const row of bubble.rows) {
+    const forYourself = row.friend === null;
+    const worth = { kind: starsFor(bubble.countsAs, forYourself), keptYourWord: bubble.firstDay === null ? 0 : bonusStars({ ...facts, forYourself }) };
+    const words = forYourself ? sameWords(bubble.text) : null;
+    const { paid } = award(worth, forYourself, { ...earlierFor(row.friend?.id ?? null, today, words, others), weekSoFar: 0 });
+    if (paid.kind + paid.keptYourWord > most.kind + most.keptYourWord) most = paid;
+  }
+  return most;
+}
+
+// A bubble as every route answers it. With `today` (Today's own answer: the ledger's rows for today), its stars are
+// what it would still add now.
+export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleAnswer {
   const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId } = bubble;
   const facts = factsOf(bubble);
+  const live = today === undefined ? null : liveStars(bubble, facts, now.date, today);
   return {
     id,
     kind,
@@ -62,7 +83,7 @@ export function present(bubble: YourBubble, now: Now): BubbleAnswer {
     text,
     details,
     countsAs,
-    stars: starsFor(countsAs, facts.forYourself),
+    stars: live?.kind ?? starsFor(countsAs, facts.forYourself),
     day,
     time,
     state,
@@ -70,7 +91,7 @@ export function present(bubble: YourBubble, now: Now): BubbleAnswer {
     place,
     firstDay,
     keptYourWord: bubble.rows.some((row) => row.state === "open" && bonusOnOffer(facts, row, now.date)),
-    bonusStars: firstDay === null ? 0 : bonusStars(facts),
+    bonusStars: live?.keptYourWord ?? (firstDay === null ? 0 : bonusStars(facts)),
     makesUpForBubbleId,
     friends: bubble.rows.flatMap(({ friend, state: answer, doneOn }) => {
       if (friend === null) return [];
