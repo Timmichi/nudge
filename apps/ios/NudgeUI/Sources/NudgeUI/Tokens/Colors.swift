@@ -85,10 +85,11 @@ public enum NudgeColor {
     public static let toastGlow = Color(light: 0x1C2742, lightAlpha: 0.4, dark: 0x000000, darkAlpha: 0.5)
     /// Words on a filled pill (magenta or dark): white in both modes.
     public static let onFill = Color(hex: 0xFFFFFF)
-    /// A pill under the day strip (the toast): ink with white words, and a white edge; in dark a lifted grey with a
-    /// hairline.
+    /// A pill under the day strip (the toast): ink with white words and no edge, only its shadow (Tim, 2026-12-14: the
+    /// white edge read as an outline, and Undo's ring already shows the time left); in dark a lifted grey with a hairline
+    /// to stand off the dark sky.
     public static let toast = Color(light: 0x1C2742, dark: 0x2A2D38)
-    public static let toastEdge = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.12)
+    public static let toastEdge = Color(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0.12)
     /// The words on a toast's white Undo, ink in both modes.
     public static let toastActionInk = Color(hex: 0x1C2742)
     /// The gold "Kept your word" pill: its lighter end, its brown words and its warm shadow.
