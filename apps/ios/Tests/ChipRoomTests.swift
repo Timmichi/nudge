@@ -24,4 +24,12 @@ struct ChipRoomTests {
         // Offered less room than it needs, as the header's row does, it still takes its own width.
         #expect(abs(width(streak, in: 40) - width(streak)) < 0.5)
     }
+
+    // Break: chips that never shrink at the accessibility sizes, pushing Settings off the right edge of an iPhone 13
+    // mini (375 pt) with a long streak and many stars.
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5])
+    func settingsStaysOnAMini(_ size: DynamicTypeSize) {
+        let header = TodayHeader(date: "SUN, NOV 29", streak: 365, stars: 2140).environment(\.dynamicTypeSize, size)
+        #expect(width(header, in: 375) <= 375.5)
+    }
 }

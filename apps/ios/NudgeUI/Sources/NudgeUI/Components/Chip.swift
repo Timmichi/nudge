@@ -6,6 +6,7 @@ public struct Chip: View {
     let text: String?
     let label: String
     let action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// - Parameters:
     ///   - text: the number next to the icon; `nil` makes a round icon button.
@@ -45,9 +46,10 @@ public struct Chip: View {
         .font(NudgeFont.chip)
         .padding(.horizontal, text == nil ? 0 : NudgeCount.chipSide)
         .frame(minWidth: 42, minHeight: 42)
-        // Always its own width, padding and all: in the header's row a chip was squeezed to about 60 pt, its art and
-        // number spilling over the padding, which is what made the streak and stars look squished (Tim, 2026-12-13).
-        .fixedSize()
+        // Its own width, padding and all: in the header's row a chip was squeezed to about 60 pt, its art and number
+        // spilling over the padding, which is what made the streak and stars look squished (Tim, 2026-12-13). At the
+        // accessibility text sizes the row can squeeze it again, so Settings stays on screen.
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
         .nudgeGlass(.chip, in: Capsule())
     }
 }
