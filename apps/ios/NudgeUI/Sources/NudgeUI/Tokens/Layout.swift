@@ -214,3 +214,11 @@ public enum NudgeMotion {
         public static let blinkSharpness: Double = 0.8
     }
 }
+
+/// Today's board of bubbles.
+public enum NudgeBoard {
+    /// How far above its top edge the board still draws, so glows and soft shadows there (the "Let go" pill's maroon
+    /// glow, a faded bubble's rim) fade out instead of stopping on a straight line (Tim, 2026-12-13). Room for the pill's
+    /// glow: it sits `NudgeSpace.s` under the edge and glows about as far as its radius.
+    public static let topBleed: CGFloat = 16
+}
