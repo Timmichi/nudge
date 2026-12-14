@@ -175,9 +175,9 @@ struct ChatLine: Identifiable {
     var cards: [Suggestion] = []
 }
 
-/// Nudge's chat about one friend today: three asks a day after its opening three, and what it has shown so far.
+/// Nudge's chat about one friend: as many asks as you like (Tim 2026-12-14), and what it has shown so far.
 struct NudgeAsks {
-    var left = 3
+    var round = 0
     var lines: [ChatLine] = []
     var seen: Set<String> = []
 }

@@ -26,7 +26,7 @@ struct NudgeIdeasChat: View {
     @FocusState private var focused: Bool
 
     private var motion: Animation { chromeAnimation(reduceMotion) }
-    private var canAsk: Bool { asks.left > 0 && !thinking }
+    private var canAsk: Bool { !thinking }
 
     /// The quick replies above the input, and how each one steers Nudge.
     private enum Reply: String, CaseIterable {
@@ -63,11 +63,6 @@ struct NudgeIdeasChat: View {
             }
             replies
             input
-            Text(asks.left == 0 ? "No asks left today · more tomorrow"
-                                : "\(asks.left) ask\(asks.left == 1 ? "" : "s") left today")
-                .font(.system(size: 12)).foregroundStyle(Palette.inkSoft)
-                .contentTransition(.numericText())
-                .padding(.top, 6).padding(.bottom, 6)
         }
         .sensoryFeedback(.selection, trigger: uses)
         .sensoryFeedback(.selection, trigger: taps)
@@ -303,10 +298,10 @@ struct NudgeIdeasChat: View {
     /// Your words go in, Nudge types for a second, then answers with three new cards that follow them.
     private func send(_ text: String, reply: String, kinds: Set<CatchUpKind> = [], vibes: Set<Vibe> = [], words: String = "") {
         guard canAsk else { return }
-        let round = 4 - asks.left
+        asks.round += 1
+        let round = asks.round
         withAnimation(motion) {
             asks.lines.append(ChatLine(fromNudge: false, text: text))
-            asks.left -= 1
         }
         Task {
             try? await Task.sleep(for: .seconds(0.3))
