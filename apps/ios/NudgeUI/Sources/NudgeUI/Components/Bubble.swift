@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One thing on Today (spec F3; the Bubble card approved 2026-11-28, its new look 2026-12-06): glass, the person chip
-/// first, then a small line, the title and the stars, sized to its words, with the stamp that says what kind it is on
-/// its edge. No rings, and no face on the edge.
+/// One thing on Today (spec F3; the Bubble card approved 2026-11-28, its look 2026-12-06, left-aligned 2026-12-13):
+/// glass, the person chip first, then a small line, the title and the stars, all on one left edge, sized to its words,
+/// with the stamp that says what kind it is on its edge. No rings, and no face on the edge.
 public struct Bubble: Identifiable, Sendable {
     public enum Kind: Sendable, Equatable {
         case promise
@@ -71,7 +71,7 @@ public struct Bubble: Identifiable, Sendable {
     }
 }
 
-/// Draws a `Bubble` as big as its words need: at least `margin` (26 pt) between every line and the edge, with the
+/// Draws a `Bubble` as big as its words need: at least `margin` (20 pt) between every line and the edge, with the
 /// wrapping that gives the smallest circle. The stamp sits on the edge, its centre on
 /// the circle at 45° top right, inside the reported size, so layouts can space bubbles by their frames.
 public struct BubbleView: View {
@@ -79,7 +79,7 @@ public struct BubbleView: View {
     @Environment(\.colorScheme) private var scheme
 
     /// The least room between the words and the edge.
-    public static let margin: CGFloat = 26
+    public static let margin: CGFloat = 20
 
     public init(_ bubble: Bubble) {
         self.bubble = bubble
@@ -126,7 +126,7 @@ public struct BubbleView: View {
             }
             .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
         }
-        .multilineTextAlignment(.center)
+        .multilineTextAlignment(.leading)
         .background {
             // Obsidian: a promise glows berry from the bottom, behind its words; berry is the only colour on Today in
             // dark.
@@ -154,8 +154,10 @@ public struct BubbleView: View {
     }
 }
 
-/// Lays a bubble's lines out in a circle, centred one under the other: tries a few widths for the lines that wrap,
-/// and keeps the one giving the smallest circle that leaves `margin` between every line's corners and the edge.
+/// Lays a bubble's lines out in a circle, one under the other on a shared left edge (2026-12-13: centring each line
+/// made short titles float in the middle). Tries a few widths for the lines that wrap and a few places for that edge
+/// (short lines leave room on the right, so the words sit a little right of centre), and keeps the one giving the
+/// smallest circle that leaves `margin` between every line's corners and the edge.
 struct CircleFit: Layout {
     let margin: CGFloat
     var spacing: CGFloat = 4
@@ -165,21 +167,32 @@ struct CircleFit: Layout {
     struct Fit {
         var width: CGFloat = 0
         var sizes: [CGSize] = []
+        /// The words' left edge, from the centre.
+        var left: CGFloat = 0
         var diameter: CGFloat = 0
     }
 
     private func fit(_ lines: Subviews, width: CGFloat) -> Fit {
         let sizes = lines.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
         let height = sizes.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, sizes.count - 1))
-        var top = -height / 2
-        var radius: CGFloat = 0
-        for size in sizes {
-            // The line's corner farthest from the centre.
-            let far = max(abs(top), abs(top + size.height))
-            radius = max(radius, (size.width / 2 * size.width / 2 + far * far).squareRoot())
-            top += size.height + spacing
+        let widest = sizes.map(\.width).max() ?? 0
+        var best = Fit()
+        // From centred on the widest line, moving right in 2 pt steps.
+        for step in 0...16 {
+            let left = -widest / 2 + CGFloat(step) * 2
+            var top = -height / 2
+            var radius: CGFloat = 0
+            for size in sizes {
+                // The line's corner farthest from the centre.
+                let far = max(abs(top), abs(top + size.height))
+                let side = max(abs(left), abs(left + size.width))
+                radius = max(radius, (side * side + far * far).squareRoot())
+                top += size.height + spacing
+            }
+            let fit = Fit(width: width, sizes: sizes, left: left, diameter: 2 * (radius + margin))
+            if best.diameter == 0 || fit.diameter < best.diameter { best = fit }
         }
-        return Fit(width: width, sizes: sizes, diameter: 2 * (radius + margin))
+        return best
     }
 
     func makeCache(subviews: Subviews) -> Fit {
@@ -195,7 +208,7 @@ struct CircleFit: Layout {
         var y = bounds.midY - height / 2
         for (line, size) in zip(subviews, cache.sizes) {
             line.place(
-                at: CGPoint(x: bounds.midX, y: y), anchor: .top,
+                at: CGPoint(x: bounds.midX + cache.left, y: y), anchor: .topLeading,
                 proposal: ProposedViewSize(width: cache.width, height: nil))
             y += size.height + spacing
         }
