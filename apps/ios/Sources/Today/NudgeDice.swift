@@ -61,9 +61,10 @@ struct NudgeDice: View {
                 } label: {
                     chip
                 }
-                .disabled(rolling)
             }
         }
+        // Both the menu and the resend: a second roll while one is on its way could unlock the words too soon.
+        .disabled(rolling)
         .alert("Tell Nudge what you want", isPresented: $telling) {
             TextField("A walk this weekend", text: $told)
             Button("Reroll") { roll(.tell(told)) }

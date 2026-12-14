@@ -16,7 +16,6 @@ struct NudgeDetailsSheet: View {
     /// Your changes to the words, field by field; nil shows the nudge's own.
     @State private var edit: NudgeEdit?
     @State private var saving = false
-    @State private var rolling = false
     /// Why a save or a roll didn't go through ("More rerolls at 3 AM").
     @State private var problem: String?
 
@@ -186,14 +185,16 @@ struct NudgeDetailsSheet: View {
 
     /// A roll replaces the words, yours included.
     private func roll(_ id: String, _ how: NudgeCalls.Reroll) {
-        rolling = true
+        guard !rolling else { return }
         problem = nil
         Task {
             problem = await store.reroll(id, how)
-            rolling = false
             if problem == nil { edit = nil }
         }
     }
+
+    /// A roll on its way (`TodayStore.rolling`), from this sheet or a resend: the words stay locked until it answers.
+    private var rolling: Bool { store.rolling != nil }
 
     /// The friend the nudge is about, as Friends has them (their rhythm, Nudges a day).
     private func friend(_ item: TodayBoard.Item) -> FriendItem? {

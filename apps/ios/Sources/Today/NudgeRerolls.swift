@@ -74,6 +74,9 @@ extension TodayStore {
     /// Rolls the dice on a rhythm nudge; Today, read again, shows Nudge's new idea. Answers nil once it went through,
     /// else the words the sheet shows. A lost answer is sent again with the same action id, so it's never two rolls.
     func reroll(_ id: String, _ how: NudgeCalls.Reroll) async -> String? {
+        guard rolling == nil else { return Self.rerollWhy("rolling") }
+        rolling = id
+        defer { rolling = nil }
         let roll = PendingRoll(id: id, how: how, actionId: UUID().uuidString)
         // The same roll after one whose outcome isn't known goes with its action id: a resend, never a second roll.
         let actionId = pendingRoll.flatMap { $0.id == id && $0.how == how ? $0.actionId : nil } ?? roll.actionId
@@ -117,6 +120,7 @@ extension TodayStore {
         case "no_rerolls_left": "No rerolls left on this one"
         case "not_open": "It was already answered."
         case "not_rhythm": "Only a rhythm nudge can be rerolled."
+        case "rolling": "Still rolling…"
         // nudge_unavailable (Nudge's AI down or capped), no answer at all, or anything else.
         default: "Couldn't reroll · Try again"
         }

@@ -88,6 +88,8 @@ import SwiftUI
     private(set) var pillsShown = 0
     /// A roll whose outcome isn't known, so trying the same roll again resends it.
     var pendingRoll: PendingRoll?
+    /// The nudge a roll is on its way for: the sheet stays locked until its answer, and no second roll starts.
+    var rolling: String?
     private var saved: Set<String> = []
 
     /// - Parameters:

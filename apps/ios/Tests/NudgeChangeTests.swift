@@ -55,6 +55,20 @@ import Testing
         #expect(rolls.first?["kind"] as? String == "meet_up")
     }
 
+    // Break: a second roll (a resend tapped again) starting while one is on its way, so the first's answer unlocks the
+    // words and the second's then wipes what was typed meanwhile.
+    @Test func noSecondRollWhileOneIsOnItsWay() async {
+        let (store, transport) = await store(then: [.offline, Self.rolled, Self.today, Self.rolled, Self.today])
+        let first = Task { await store.reroll("n1", .surprise) }
+        await clock.waitForSleepers()
+        #expect(store.rolling == "n1")
+        #expect(await store.reroll("n1", .surprise) == "Still rolling…")
+        clock.advance(by: .seconds(1))
+        #expect(await first.value == nil)
+        #expect(store.rolling == nil)
+        #expect(sent(transport, to: "/v1/bubbles/n1/reroll").count == 2)
+    }
+
     // A roll whose answer was unreadable may have gone through. Break: trying the same roll again with a new action id
     // uses a second roll (and a second AI call) instead of resending the first.
     @Test func theSameRollAfterAnUnknownOutcomeIsAResend() async {
