@@ -81,7 +81,7 @@ public struct PageHeaderBar<Trailing: View>: View {
             Spacer(minLength: NudgeSpace.xs)
             trailing
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .padding(.horizontal, NudgeChrome.headerSide)
         // The status bar's blank strip sits above the bar, so the top needs less than the bottom to look even.
         .padding(.top, 2)
