@@ -228,9 +228,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/coming-up`.
     /// - Remark: Generated from `#/paths//v1/coming-up/get(getComingUp)`.
     func getComingUp(_ input: Operations.getComingUp.Input) async throws -> Operations.getComingUp.Output
-    /// Staging only: replace your sample bubbles with fresh ones
+    /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
-    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
@@ -733,9 +733,9 @@ extension APIProtocol {
     internal func getComingUp(headers: Operations.getComingUp.Input.Headers = .init()) async throws -> Operations.getComingUp.Output {
         try await getComingUp(Operations.getComingUp.Input(headers: headers))
     }
-    /// Staging only: replace your sample bubbles with fresh ones
+    /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
-    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
