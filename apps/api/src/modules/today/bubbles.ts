@@ -124,18 +124,29 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       const b = friends.rows[1]?.id ?? a;
       const c = friends.rows[2]?.id ?? b;
       // No title holds a name: the chip shows who (decision D). The first is a promise to yourself (decision B).
-      const samples: [string, string | null, string, string, string | null, string | null, string | null, string?][] = [
+      type Sample = [string, string | null, string, string, string | null, string | null, string | null, string?];
+      const playlist = (friendId: string): Sample =>
+        ["nudge", "rhythm", "Send that playlist", "text", today, null, friendId, addDays(today, 3)];
+      const samples: Sample[] = [
         // kind, nudge type, text, counts as, day, time, friend, and a rhythm nudge's due day when it isn't its day
         ["promise", null, "Go for a run", "play", today, "07:00", null],
         ["promise", null, "Basketball", "meet_up", today, "18:00", a],
         ["nudge", "birthday", "Wish a happy birthday", "text", today, null, c],
         // The rhythm nudges are for friends with no promise by their due day, which would hide them (specs/006-nudges);
-        // with fewer than three friends they share one, and Basketball hides them.
+        // with one friend, Basketball hides it. One open rhythm nudge per friend (its nudge_key, which links it to
+        // them, as the nightly job's are), so with two friends there's no second one.
         ["nudge", "rhythm", "Ask how the week went", "call", today, null, c],
-        ["nudge", "rhythm", "Send that playlist", "text", today, null, b, addDays(today, 3)],
+        ...(b === c ? [] : [playlist(b)]),
         ["nudge", "just_in_time", "Ask how the offer went", "text", null, null, c],
         ["promise", null, "Bring some soup", "give", addDays(today, 2), null, a],
       ];
+      // Each friend's rhythm matches their sample (specs/006-nudges "The rules"), so the rhythm flows show: c is due
+      // today, so one Next day makes them overdue; b in 3 days; a in 6, which Basketball covers, so Did it renews it.
+      // As [friend, rhythm, due in days], first come first served when friends repeat.
+      const clocks = new Map<string, [number, number]>();
+      for (const [friendId, rhythmDays, dueIn] of [[c, 7, 0], [b, 14, 3], [a, 30, 6]] as const) {
+        if (!clocks.has(friendId)) clocks.set(friendId, [rhythmDays, dueIn]);
+      }
       const client = await pool.connect();
       try {
         await client.query("begin");
@@ -147,6 +158,29 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
            where p.bubble_id = b.id and p.user_id = $1 and p.state = 'open' and b.details = $2`,
           [userId, SAMPLE_DETAILS],
         );
+        // Their clock starts at their last catch-up (rules/rhythm.ts clockStart): so each is added 400 days back, a
+        // minute apart in the order they were added, so they stay your first three friends.
+        await client.query(
+          `update friends f set created_at = ($3::date - 400)::timestamptz + make_interval(mins => r.n::int)
+           from (select id, row_number() over (order by created_at, id) as n
+                 from friends where user_id = $1 and id = any($2::uuid[])) r
+           where f.user_id = $1 and f.id = r.id`,
+          [userId, [...clocks.keys()], today],
+        );
+        // Caught up a rhythm before the due day, with no rhythm change waiting. Their own open rhythm nudge goes, as
+        // the sample takes its place.
+        for (const [friendId, [rhythmDays, dueIn]] of clocks) {
+          await client.query(
+            `update friends set rhythm_days = $3, rhythm_due_on = null, next_rhythm_days = null,
+               last_caught_up_on = $4::date + $5::int - $3::int
+             where user_id = $1 and id = $2`,
+            [userId, friendId, rhythmDays, today, dueIn],
+          );
+          await client.query(
+            "delete from bubble_members where user_id = $1 and state = 'open' and nudge_key = 'rhythm:' || $2",
+            [userId, friendId],
+          );
+        }
         // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
         // promise is promised today, on its day as first set, as what it counts as (specs/005-promises). A nudge
         // is in Nudge's words; a rhythm nudge is due on its day, with 3 rerolls (specs/006-nudges).
@@ -161,8 +195,9 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
                        case when $2 = 'rhythm' then coalesce($12::date, $6::date) end,
                        case when $2 = 'rhythm' then 3 end) returning id
              )
-             insert into bubble_members (bubble_id, user_id, friend_id, promised_on)
-             select id, $8, $9, case when $1 = 'promise' then $11::date end from bubble`,
+             insert into bubble_members (bubble_id, user_id, friend_id, promised_on, nudge_key)
+             select id, $8, $9, case when $1 = 'promise' then $11::date end,
+                    case when $2 = 'rhythm' then 'rhythm:' || $9::uuid::text end from bubble`,
             [kind, nudgeType, text, SAMPLE_DETAILS, countsAs, day, time, userId, friendId, index, today, dueOn ?? null],
           );
         }

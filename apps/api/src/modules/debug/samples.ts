@@ -22,8 +22,9 @@ export function sampleRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           summary: "Staging only: replace your sample bubbles with fresh ones",
           description:
             "Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, " +
-            "rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route " +
-            "doesn't exist.",
+            "rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge " +
+            "is linked to its friend, and their rhythms are set to match: one due today, one in 3 days, one in 6. " +
+            "404 on production, where the route doesn't exist.",
           security: [{ bearerAuth: [] }],
           response: { 201: Added, 401: Unauthorized, 404: Problem, 409: Problem },
         },

@@ -230,7 +230,7 @@ internal protocol APIProtocol: Sendable {
     func getComingUp(_ input: Operations.getComingUp.Input) async throws -> Operations.getComingUp.Output
     /// Staging only: replace your sample bubbles with fresh ones
     ///
-    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and their rhythms are set to match: one due today, one in 3 days, one in 6. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.
@@ -735,7 +735,7 @@ extension APIProtocol {
     }
     /// Staging only: replace your sample bubbles with fresh ones
     ///
-    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days. 404 on production, where the route doesn't exist.
+    /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and their rhythms are set to match: one due today, one in 3 days, one in 6. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/sample-today`.
     /// - Remark: Generated from `#/paths//v1/debug/sample-today/post(addSampleBubbles)`.

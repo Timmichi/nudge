@@ -48,8 +48,9 @@ describe("staging samples", () => {
     for (const name of ["Sam", "Priya"]) {
       await staging.app.inject({ method: "POST", url: "/v1/friends", headers: { authorization }, payload: { firstName: name, rhythmDays: 7 } });
     }
-    expect((await samples(staging, authorization)).json()).toEqual({ added: 7 });
-    // Twice more at the same moment: one at a time, so still seven. Break: no lock lets both add seven.
+    // Six with two friends: Priya can have only one open rhythm nudge. Break: two, which the unique key refuses.
+    expect((await samples(staging, authorization)).json()).toEqual({ added: 6 });
+    // Twice more at the same moment: one at a time, so still six. Break: no lock lets both add seven.
     const twice = await Promise.all([samples(staging, authorization), samples(staging, authorization)]);
     expect(twice.map((r) => r.statusCode)).toEqual([201, 201]);
 
@@ -59,14 +60,13 @@ describe("staging samples", () => {
     }>();
     const read = (bubbles: { text: string; friend: { name: string } | null }[] = []) =>
       bubbles.map((b) => `${b.text} · ${b.friend?.name ?? "just you"}`);
-    // Six on today's board and the soup two days out, not twice as many; no title names the friend, and the run is a
+    // Five on today's board and the soup two days out, not twice as many; no title names the friend, and the run is a
     // promise to yourself. Break: a sample with a name in its title, or one without a friend dropped by the query.
     expect(read(days[0]?.bubbles)).toEqual([
       "Go for a run · just you",
       "Basketball · Sam",
       "Wish a happy birthday · Priya",
       "Ask how the week went · Priya",
-      "Send that playlist · Priya",
       "Ask how the offer went · Priya",
     ]);
     // A promise to yourself is a flat 10 stars (Q39, doubled 2026-12-07), though it counts as play (40). Break: stars
@@ -75,5 +75,46 @@ describe("staging samples", () => {
     // A promise to yourself adds no one to the strip.
     expect(days[0]?.friends.map((f) => f.name)).toEqual(["Sam", "Priya"]);
     expect(read(days[2]?.bubbles)).toEqual(["Bring some soup · Sam"]);
+  });
+});
+
+// Samples for task 15 on a phone (specs/006-nudges): each rhythm nudge is linked to its friend (its nudge_key, as the
+// nightly job's are), and each friend's rhythm runs to match, so the rhythm flows show within a week of Next days.
+describe("staging samples and rhythms", () => {
+  it("link each rhythm nudge to its friend, and spread their due days", async () => {
+    staging.clock.now = new Date("2026-12-08T09:00:00Z"); // Tuesday 8 December, 10 am in Paris
+    const authorization = await signedUp(staging);
+    const add = async (firstName: string) =>
+      (await staging.app.inject({ method: "POST", url: "/v1/friends", headers: { authorization }, payload: { firstName } })).json<{
+        id: string;
+      }>().id;
+    const sam = await add("Sam");
+    const priya = await add("Priya");
+    const leo = await add("Leo");
+    const ids = [sam, priya, leo];
+    const dueDays = async () => {
+      const due: Record<string, string | null> = {};
+      for (const id of ids) {
+        const res = await staging.app.inject({ method: "GET", url: `/v1/friends/${id}`, headers: { authorization } });
+        due[id] = res.json<{ rhythmDueOn: string | null }>().rhythmDueOn;
+      }
+      return due;
+    };
+    const expected = { [leo]: "2026-12-08", [priya]: "2026-12-11", [sam]: "2026-12-14" };
+
+    expect((await samples(staging, authorization)).json()).toEqual({ added: 7 });
+    // Leo is due today (overdue after one Next day), Priya in 3 days, Sam in 6, behind Basketball. Break: friends
+    // left with no rhythm, or added today, so nobody is due within a week.
+    expect(await dueDays()).toEqual(expected);
+    // Filled again, the same friends get the same days: they stay your first three, in the order you added them.
+    // Break: moving them back reorders them.
+    await samples(staging, authorization);
+    expect(await dueDays()).toEqual(expected);
+
+    // Tonight's job makes no second rhythm nudge for Leo or Priya: theirs are open. Sam's shows from a week before his
+    // due day (a quarter of 30, at most 7), so the job makes his. Break: samples without nudge_key.
+    const run = await staging.app.inject({ method: "POST", url: "/v1/debug/run-nudges", headers: { authorization } });
+    const made = run.json<{ made: { friendId: string; nudgeType: string }[] }>().made;
+    expect(made.filter((m) => m.nudgeType === "rhythm").map((m) => m.friendId)).toEqual([sam]);
   });
 });
