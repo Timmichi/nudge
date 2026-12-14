@@ -68,14 +68,30 @@ struct ComingUpView: View {
         }
     }
 
+    // The same layout as Today's and Friends' headers (a line, then the title), so the title and the gear don't move
+    // when you switch tabs.
     private var header: some View {
         HStack(alignment: .bottom) {
-            Text("Coming up").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(countLine).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+                Text("Coming up").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
             Spacer(minLength: NudgeSpace.s)
             Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
         }
         .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)
+    }
+
+    /// "3 promises ahead", "Nothing planned yet", or "What's ahead" until the list is read.
+    private var countLine: String {
+        guard case .loaded(let days, let months) = store.state else { return "What's ahead" }
+        let count = days.reduce(0) { $0 + $1.items.count } + months.reduce(0) { $0 + $1.count }
+        switch count {
+        case 0: return "Nothing planned yet"
+        case 1: return "1 promise ahead"
+        default: return "\(count) promises ahead"
+        }
     }
 
     @ViewBuilder private var content: some View {
