@@ -26,6 +26,11 @@ extension View {
     public func nudgeChromeGlass(in shape: some Shape, onSoftPage: Bool, interactive: Bool = true) -> some View {
         modifier(ChromeGlassModifier(shape: shape, onSoftPage: onSoftPage, interactive: interactive))
     }
+
+    /// The soft shadow under the bottom's glass group (spec 009): black 10% over the soft page, 5% over Today's sky.
+    public func nudgeChromeShadow(onSoftPage: Bool) -> some View {
+        shadow(color: .black.opacity(onSoftPage ? 0.1 : 0.05), radius: 14, y: 4)
+    }
 }
 
 private struct ChromeGlassModifier<S: Shape>: ViewModifier {
