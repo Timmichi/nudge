@@ -116,13 +116,13 @@ export async function forgetStars(db: Db, row: Row): Promise<void> {
 }
 
 // After Undo took the `undone` parts (keys) out of the week's ledger, each part done after them pays again from what's
-// left (rules/stars.ts repay); its ledger rows and stars_earned take the new amounts. A wiped bubble's part stands as it
-// is: its rows can't be told apart.
+// left (rules/stars.ts repay); its ledger rows and stars_earned take the new amounts. A wiped bubble's part stays as
+// it was paid (it has no bubble row to write), and still counts toward the limits.
 export async function repayAfterUndo(db: Db, userId: string, week: Stored[], undone: string[]): Promise<void> {
   let parts = week;
   for (const key of undone) {
     const at = parts.findIndex((p) => p.key === key);
-    if (at !== -1) parts = repay(parts, at);
+    if (at !== -1) parts = repay(parts, at, (p) => p.bubbleId === null);
   }
   for (const part of parts) {
     const was = week.find((p) => p.key === part.key);

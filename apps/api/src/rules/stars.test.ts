@@ -122,6 +122,19 @@ describe("Undo", () => {
     expect(repay(runs, 0)[2]).toEqual({ ...runs[3], paid: stars(10) });
   });
 
+  // A wiped bubble's part can't be written again, so what it paid still counts. Break: the wiped call worked out again
+  // and taking the week's 10 that Undo frees, so Leo's call, which could be paid, stays at 0.
+  it("keeps a part that stays as it was paid, and works the rest out after it", () => {
+    const text = part("sam", stars(10));
+    const wiped = part("priya", stars(40), stars(0));
+    const leo = part("leo", stars(40), stars(0));
+    expect(repay([part("noah", stars(790)), text, wiped, leo], 1, (p) => p === wiped)).toEqual([
+      part("noah", stars(790)),
+      wiped,
+      { ...leo, paid: stars(10) },
+    ]);
+  });
+
   // Break: rows done before it worked out again, so stars earned before the limits started lose what they kept.
   it("leaves the rows done before it as they stand", () => {
     const sam = [part("sam", stars(10)), part("sam", stars(80)), part("priya", stars(10))];

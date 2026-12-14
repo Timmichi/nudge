@@ -173,4 +173,21 @@ describe("Undo", () => {
     await undo(text, kept);
     expect(await paidFor(priyaCall, priya)).toEqual({ ledger: 10, earned: 10 });
   });
+
+  // A wiped bubble's part can't be paid again, so the 10 Undo frees go to the next one. Break: the wiped call worked
+  // out again in Undo's sums and taking the 10, so Leo's call stays at 0 and the week at 790.
+  it("passes over a wiped call and pays the next one", async () => {
+    const leo = await friend(a, "Leo");
+    await earlierThisWeek(a, 790);
+    const text = await today(a, "text", [sam]);
+    const kept = await keep(a, text);
+    const priyaCall = await today(a, "call", [priya]);
+    await keep(a, priyaCall);
+    const leoCall = await today(a, "call", [leo]);
+    await keep(a, leoCall);
+    // What a wipe does to the ledger (Delete now, a friend deleted for good): the rows stay, without their bubble.
+    await pool.query("update star_events set bubble_id = null where bubble_id = $1", [priyaCall]);
+    await undo(text, kept);
+    expect(await paidFor(leoCall, leo)).toEqual({ ledger: 10, earned: 10 });
+  });
 });
