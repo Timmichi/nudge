@@ -37,12 +37,36 @@ struct DrawerSwipeTests {
     // Break: judging the direction again at the end, so a swipe that drifts downward late shuts instead of opening.
     @Test func anAcceptedSwipeStaysAcceptedWhenItDriftsDown() {
         let start = CGPoint(x: 10, y: 400)
-        let accepted = DrawerSwipe.accepts(from: start, moved: CGSize(width: 12, height: 3), acceptedFrom: nil)
-        #expect(accepted)
         let end = CGSize(width: 120, height: 140)
-        #expect(DrawerSwipe.accepts(from: start, moved: end, acceptedFrom: start))
+        var swipe = DrawerSwipe.Swipe()
+        let accepted = swipe.moved(from: start, by: CGSize(width: 12, height: 3))
+        let drifted = swipe.moved(from: start, by: end)
+        let endedAccepted = swipe.ended(from: start, by: end)
+        #expect(accepted && drifted && endedAccepted)
         #expect(DrawerSwipe.opens(dragged: end.width, predicted: end.width))
         // A drag that was never accepted, and doesn't look like one now, still leaves the drawer alone.
-        #expect(!DrawerSwipe.accepts(from: CGPoint(x: 10, y: 300), moved: end, acceptedFrom: start))
+        var other = DrawerSwipe.Swipe()
+        let otherAccepted = other.moved(from: CGPoint(x: 10, y: 300), by: end)
+        #expect(!otherAccepted)
+    }
+
+    @Test func aCancelledSwipeIsForgotten() {
+        let start = CGPoint(x: 10, y: 400)
+        var swipe = DrawerSwipe.Swipe()
+        let accepted = swipe.moved(from: start, by: CGSize(width: 12, height: 3))
+        swipe.cancelled()
+        // Later, a scroll down from the same spot.
+        let scroll = swipe.moved(from: start, by: CGSize(width: 2, height: 140))
+        let scrollEnded = swipe.ended(from: start, by: CGSize(width: 2, height: 140))
+        #expect(accepted && !scroll && !scrollEnded)
+    }
+
+    @Test func anEndedSwipeIsForgottenToo() {
+        let start = CGPoint(x: 10, y: 400)
+        var swipe = DrawerSwipe.Swipe()
+        _ = swipe.moved(from: start, by: CGSize(width: 12, height: 3))
+        _ = swipe.ended(from: start, by: CGSize(width: 200, height: 10))
+        let scroll = swipe.moved(from: start, by: CGSize(width: 2, height: 140))
+        #expect(!scroll)
     }
 }
