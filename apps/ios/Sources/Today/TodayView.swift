@@ -96,7 +96,7 @@ struct TodayView: View {
             TodayHeader(
                 date: other.map { DayPaging.dateLine(nextDays[$0].date) } ?? date,
                 title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak, stars: stars,
-                onSettings: onSettings
+                onMenu: onSettings
             )
             .padding(.top, NudgeSpace.s)
             DayStrip(

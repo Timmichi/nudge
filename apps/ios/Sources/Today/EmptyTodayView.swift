@@ -15,7 +15,7 @@ struct EmptyTodayView: View {
         VStack(spacing: 0) {
             TodayHeader(
                 date: now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), streak: 0, stars: 0,
-                onSettings: onSettings
+                onMenu: onSettings
             )
             .padding(.top, NudgeSpace.s)
             DayStrip(todayFaces: [], done: 0, total: 0, days: nextDays)

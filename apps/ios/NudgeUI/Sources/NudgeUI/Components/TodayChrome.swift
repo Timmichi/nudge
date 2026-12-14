@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of Today: the date, the title and the chips (the Header component).
+/// The top of Today (spec 009): the menu, the date and the streak and stars chips on the first row, "Today" alone below.
 public struct TodayHeader: View {
     let date: String
     /// "Today", or another day's short name ("Sun").
@@ -8,43 +8,43 @@ public struct TodayHeader: View {
     let streak: Int
     let stars: Int
     let onTitle: () -> Void
-    let onSettings: () -> Void
+    let onMenu: () -> Void
 
     /// - Parameters:
     ///   - onTitle: tapping "Today" (opens Coming up).
-    ///   - onSettings: tapping the gear.
+    ///   - onMenu: tapping ≡ (opens the drawer).
     public init(
         date: String, title: String = "Today", streak: Int, stars: Int, onTitle: @escaping () -> Void = {},
-        onSettings: @escaping () -> Void = {}
+        onMenu: @escaping () -> Void = {}
     ) {
         self.date = date
         self.title = title
         self.streak = streak
         self.stars = stars
         self.onTitle = onTitle
-        self.onSettings = onSettings
+        self.onMenu = onMenu
     }
 
     public var body: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(date).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                Button(action: onTitle) {
-                    Text(title).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                        .contentTransition(.opacity)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: NudgeSpace.s)
-            HStack(spacing: NudgeSpace.s) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                MenuButton(onSoftPage: false, action: onMenu)
+                Text(date).eyebrow(.header).foregroundStyle(NudgeColor.headerLine).lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: NudgeSpace.xs)
                 Chip(text: "\(streak)", label: "\(streak) day streak") { StreakFlame(days: streak) }
                 Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar() }
                     .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
-                Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
             }
+            .frame(minHeight: 46)
+            Button(action: onTitle) {
+                Text(title).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                    .contentTransition(.opacity)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
         }
-        .padding(.horizontal, NudgeSpace.page)
+        .padding(.horizontal, NudgeChrome.headerSide)
     }
 }
 
