@@ -357,6 +357,7 @@ public struct NextDayPeek: View {
     let name: String
     let onTap: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabShown) private var shown
 
     public init(name: String, onTap: @escaping () -> Void) {
         self.name = name
@@ -379,7 +380,7 @@ public struct NextDayPeek: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Go to \(name)")
-        .phaseAnimator(reduceMotion ? [false] : [false, true]) { peek, out in
+        .phaseAnimator(reduceMotion || !shown ? [false] : [false, true]) { peek, out in
             peek.offset(x: out ? -10 : 0)
         } animation: { out in
             out ? .spring(response: 0.35, dampingFraction: 0.5).delay(2.2) : .easeOut(duration: 0.4)

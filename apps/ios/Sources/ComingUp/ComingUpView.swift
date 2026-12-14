@@ -29,9 +29,12 @@ struct ComingUpView: View {
     @State private var openMonths: Set<String> = []
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ChromeState.self) private var chrome
+    /// Coming up is the tab showing; it stays mounted under the others (spec 009).
+    @Environment(\.tabShown) private var shown
 
-    /// What's typed in search at the bottom (spec 009).
-    private var search: String { chrome.searchText }
+    /// What's typed in search at the bottom (spec 009). Only the tab showing filters by it, so a hidden list keeps its
+    /// rows and its scroll.
+    private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
         ListPage(line: countLine, title: "Coming up", onMenu: onMenu) {
@@ -43,8 +46,7 @@ struct ComingUpView: View {
             content
         }
         .refreshable { await store.load() }
-        // Read again on opening the tab and when the day changes: tomorrow's promises move to Today.
-        .task { await store.load() }
+        // HomeView reads it with Today. Read again when the day changes: tomorrow's promises move to Today.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in Task { await store.load() }
         }
@@ -52,7 +54,7 @@ struct ComingUpView: View {
         .task(id: store.contactIds) { await photos.load(store.contactIds) }
         // Back to Nudge, a photo may have changed in Contacts (as on Friends).
         .onChange(of: scenePhase) { old, new in
-            if old != .active && new == .active { Task { await photos.load(store.contactIds) } }
+            if shown && old != .active && new == .active { Task { await photos.load(store.contactIds) } }
         }
     }
 

@@ -23,6 +23,8 @@ struct TodayScreen: View {
     @State private var attempt = 0
     /// A dropped "Call it off" waiting to ask; leaving Today drops the question.
     @State private var callingOff: Task<Void, Never>?
+    /// Today is the tab showing; it stays mounted under the others (spec 009).
+    @Environment(\.tabShown) private var shown
 
     var body: some View {
         Group {
@@ -76,11 +78,10 @@ struct TodayScreen: View {
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
             if let board = store.board { await photos.load(board.contactIds) }
         }
-        .onAppear { store.onToday = true }
-        .onDisappear {
-            callingOff?.cancel()
-            store.leftToday()
-        }
+        // Back from a pushed page (Settings), or another tab changed to Today or away from it.
+        .onAppear { follow(shown: shown) }
+        .onChange(of: shown) { _, shown in follow(shown: shown) }
+        .onDisappear { leave() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
@@ -90,6 +91,16 @@ struct TodayScreen: View {
             try? await Task.sleep(for: .seconds(sixPM.timeIntervalSinceNow))
             if !Task.isCancelled { attempt += 1 }
         }
+    }
+
+    private func follow(shown: Bool) {
+        if shown { store.onToday = true } else { leave() }
+    }
+
+    /// Another tab took Today's place, or Today closed.
+    private func leave() {
+        callingOff?.cancel()
+        store.leftToday()
     }
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes.

@@ -43,6 +43,8 @@ struct FloatingBubbles: View {
     var arrivesInPlace = false
 
     @State private var motion = BubbleMotion()
+    /// Today is the tab showing (spec 009).
+    @Environment(\.tabShown) private var shown
     /// The board's top left in `TodayView.space`.
     @State private var origin = CGPoint.zero
     @State private var hold = Hold()
@@ -159,8 +161,9 @@ struct FloatingBubbles: View {
             origin = $0
         }
         .onChange(of: moment?.id) {
-            // A Task, so the bubble's leaving (the same change) is arranged first and its last place is known.
-            guard let moment else { return }
+            // A Task, so the bubble's leaving (the same change) is arranged first and its last place is known. Kept
+            // from a card on another tab, it doesn't play out of sight.
+            guard let moment, shown else { return }
             Task { @MainActor in play(moment) }
         }
         .onChange(of: bubbles.map(\.id), initial: true) { old, ids in
@@ -190,7 +193,10 @@ struct FloatingBubbles: View {
             endScrolling(velocity: 0)
         }
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
-        .onAppear { motion.start() }
+        // The frame loop runs only while Today shows: not under a pushed page (Settings), nor while another tab shows,
+        // where Today stays mounted (spec 009).
+        .onAppear { if shown { motion.start() } }
+        .onChange(of: shown) { _, shown in if shown { motion.start() } else { motion.stop() } }
         .onDisappear { motion.stop() }
     }
 

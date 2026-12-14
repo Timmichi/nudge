@@ -64,6 +64,8 @@ struct TodayView: View {
     @State private var hintOn = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var phase
+    /// Today is the tab showing; it stays mounted under the others (spec 009).
+    @Environment(\.tabShown) private var shown
     /// The day showing: 0 is today, 1 the first of `nextDays` (spec F3, Q25).
     @State private var selected = 0
     /// How far the board follows a swipe to another day, and the swipe itself while it lasts.
@@ -203,17 +205,12 @@ struct TodayView: View {
             // Room for the frame's bottom, which floats over this space.
             Color.clear.frame(height: (chrome?.bottomHeight ?? NudgeChrome.bottomHeight) + NudgeSpace.s)
         }
-        // When Today opens, and each time the app comes back to it (maybe on a new day): the hint, if one is due;
-        // and when an empty board gets its first bubbles (another device added one).
-        .task(id: [voiceOver, phase == .active, bubbles.isEmpty]) { await showHint() }
+        // When Today opens, and each time the app or the tab comes back to it (maybe on a new day): the hint, if one
+        // is due; and when an empty board gets its first bubbles (another device added one).
+        .task(id: [voiceOver, phase == .active, bubbles.isEmpty, shown]) { await showHint() }
         .coordinateSpace(.named(Self.space))
-        .onDisappear {
-            effects.stop()
-            // Gone mid-hold (the board failed, or a second finger took another tab): the row comes back.
-            chrome?.staged = false
-            // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
-            justCleared = false
-        }
+        .onChange(of: shown) { _, shown in if !shown { leave() } }
+        .onDisappear { leave() }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
@@ -261,13 +258,22 @@ struct TodayView: View {
     /// timed hint shows.
     private func showHint() async {
         let now = Date.now
-        guard phase == .active, hintWords != nil, !voiceOver,
+        guard shown, phase == .active, hintWords != nil, !voiceOver,
             BottomLine.hintDue(lastShown: Date(timeIntervalSince1970: hintShownAt), now: now)
         else { return }
         hintShownAt = now.timeIntervalSince1970
         hintOn = true
         try? await Task.sleep(for: NudgeMotion.hintStays)
         hintOn = false
+    }
+
+    /// Another tab took Today's place, or Today closed.
+    private func leave() {
+        effects.stop()
+        // Gone mid-hold (the board failed, or a second finger took another tab): the row comes back.
+        chrome?.staged = false
+        // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
+        justCleared = false
     }
 
     /// While swiping: the day the swipe goes to waits at the board's edge, solid once past the line.

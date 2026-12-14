@@ -21,6 +21,8 @@ struct FriendsView: View {
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ChromeState.self) private var chrome
+    /// Friends is the tab showing; it stays mounted under the others (spec 009).
+    @Environment(\.tabShown) private var shown
     @State private var sheet: FriendSheet?
     /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
     @State private var problem: String?
@@ -34,8 +36,9 @@ struct FriendsView: View {
         let name: String
     }
 
-    /// What's typed in search at the bottom (spec 009).
-    private var search: String { chrome.searchText }
+    /// What's typed in search at the bottom (spec 009). Only the tab showing filters by it, so a hidden list keeps its
+    /// rows and its scroll.
+    private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
         ListPage(line: countLine, title: "Friends", onMenu: onMenu) {
@@ -54,17 +57,17 @@ struct FriendsView: View {
             }
             content
         }
+        // HomeView reads the list with Today, so opening the tab shows it at once.
         .refreshable { await store.load() }
-        .task { await store.load() }
         // Photos are read from Contacts whenever the list changes, so a new photo there shows up here.
         .task(id: contactIds) { await photos.load(contactIds) }
         // Groups and status lines are worked out for a day ("Rhythm due today"), so read them again when the day
-        // changes and when Nudge comes back to the front (from CodeRabbit).
+        // changes and when Nudge comes back to the front on this tab (from CodeRabbit; HomeView reads it then too).
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in Task { await store.load() }
         }
         .onChange(of: scenePhase) { old, new in
-            if old != .active && new == .active {
+            if shown && old != .active && new == .active {
                 Task {
                     await store.load()
                     await photos.load(contactIds)

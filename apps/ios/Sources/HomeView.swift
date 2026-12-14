@@ -57,13 +57,27 @@ struct HomeView: View {
                     .nudgeSky()
             case .ready:
                 NavigationStack {
-                    Group {
-                        if chrome.tab == .comingUp {
+                    // Every tab's page stays mounted and fades on the frame's spring (spec 009, the motion prototype's
+                    // RootView), so the frame over them never restarts and each page keeps its scroll and state.
+                    ZStack {
+                        tabPage(.today) {
+                            TodayScreen(
+                                store: today, photos: photos, refresh: refresh, onMenu: openDrawer,
+                                onAddFriend: {
+                                    withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
+                                        chrome.select(.friends)
+                                    }
+                                    addFriend("")
+                                },
+                                pips: friends.pips(of:))
+                        }
+                        tabPage(.comingUp) {
                             ComingUpView(
                                 store: comingUp, photos: photos, onMenu: openDrawer,
                                 onOpen: { today.sheet = .card(.edit($0)) }
                             )
-                        } else if chrome.tab == .friends {
+                        }
+                        tabPage(.friends) {
                             FriendsView(
                                 store: friends, photos: photos, onMenu: openDrawer,
                                 onAdd: addFriend,
@@ -75,14 +89,6 @@ struct HomeView: View {
                                                 state: "open")
                                         ]))
                                 })
-                        } else {
-                            TodayScreen(
-                                store: today, photos: photos, refresh: refresh, onMenu: openDrawer,
-                                onAddFriend: {
-                                    chrome.select(.friends)
-                                    addFriend("")
-                                },
-                                pips: friends.pips(of:))
                         }
                     }
                     // Today's board draws its own pill under the strip. A card opened on Coming up or Friends says
@@ -110,7 +116,7 @@ struct HomeView: View {
                     // Back from Settings (samples may have been added there): load Today again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
-                    // tabs open on what's there (specs/005-promises, decision 5).
+                    // tabs open on what's there (specs/005-promises, decision 5). Opening a tab doesn't load it again.
                     .task(id: refresh) {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
@@ -235,6 +241,18 @@ struct HomeView: View {
     private func addFriend(_ name: String) {
         addFriendName = name
         addFriendShown = true
+    }
+
+    /// One tab's page, mounted whether it shows or not. A hidden one is see-through, takes no taps, is hidden from
+    /// VoiceOver, and pauses its own work (`tabShown`). The tab bar changes tabs inside the frame's spring, so the pages
+    /// crossfade on it.
+    private func tabPage(_ tab: TabBar.Tab, @ViewBuilder _ page: () -> some View) -> some View {
+        let shown = chrome.tab == tab
+        return page()
+            .environment(\.tabShown, shown)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
     }
 
     /// Today's board is showing, and draws the pill under its own strip.

@@ -18,7 +18,7 @@ final class FriendsJourneyTests: XCTestCase {
             "Signing in should land on the empty Today")
 
         // The empty Today's button opens Friends with the add sheet.
-        app.buttons["Add a friend"].firstMatch.tap()
+        addAFriendOnToday(app)
         let name = app.textFields["First name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "Add a friend should open the add sheet")
         name.typeText("Noah")
@@ -67,8 +67,7 @@ final class FriendsJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
-        XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
-        app.buttons["Add a friend"].firstMatch.tap()
+        addAFriendOnToday(app)
         app.textFields["First name"].typeText("Sam")
         app.buttons["Next"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Good friends'")).firstMatch.tap()
@@ -114,8 +113,7 @@ final class FriendsJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
-        XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
-        app.buttons["Add a friend"].firstMatch.tap()
+        addAFriendOnToday(app)
         app.textFields["First name"].typeText("Ana")
         app.buttons["Next"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch.tap()
@@ -134,6 +132,21 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(two.waitForExistence(timeout: 5), "The page should open again")
         let chosen = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: two)
         XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
+    }
+
+    /// Taps the empty Today's "Add a friend" once Today shows. Every tab's page stays loaded (spec 009) and UI tests see
+    /// the hidden ones too, so Friends has its own "Add a friend" in the list: this is the one on screen.
+    @MainActor
+    private func addAFriendOnToday(_ app: XCUIApplication) {
+        let buttons = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        var onScreen: XCUIElement?
+        while onScreen == nil && Date.now < deadline {
+            onScreen = buttons.allElementsBoundByIndex.first { $0.isHittable }
+            if onScreen == nil { sleep(1) }
+        }
+        XCTAssertNotNil(onScreen, "Should land on Today, with Add a friend")
+        onScreen?.tap()
     }
 
     @MainActor

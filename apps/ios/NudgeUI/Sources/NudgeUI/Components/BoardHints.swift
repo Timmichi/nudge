@@ -14,6 +14,7 @@ public struct StripPill: View {
     let backToStart: () -> Void
     @State private var stretched = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabShown) private var shown
 
     public init(count: Int, scrolled: Bool, teasing: Bool, backToStart: @escaping () -> Void) {
         self.count = count
@@ -34,7 +35,7 @@ public struct StripPill: View {
                 Text(words).font(NudgeFont.pill).contentTransition(reduceMotion ? .opacity : .interpolate)
                 if !scrolled {
                     Image(systemName: "chevron.right").font(NudgeFont.caption.weight(.heavy))
-                        .phaseAnimator(reduceMotion ? [false] : [false, true]) { arrow, out in
+                        .phaseAnimator(reduceMotion || !shown ? [false] : [false, true]) { arrow, out in
                             arrow.offset(x: out ? 4 : -1).opacity(out ? 0.5 : 1)
                         } animation: { _ in
                             .easeInOut(duration: 0.7)
@@ -58,10 +59,10 @@ public struct StripPill: View {
             scrolled ? "Back to the first bubbles" : "\(count) more bubbles. Swipe sideways to see them."
         )
         .accessibilityAddTraits(scrolled ? .isButton : .isStaticText)
-        .task(id: teasing && !scrolled && !reduceMotion) {
+        .task(id: teasing && !scrolled && !reduceMotion && shown) {
             stretched = false
             // Grows into words every few seconds (a glass stretch), then settles back.
-            while !Task.isCancelled && teasing && !scrolled && !reduceMotion {
+            while !Task.isCancelled && teasing && !scrolled && !reduceMotion && shown {
                 try? await Task.sleep(for: .seconds(1.2))
                 guard !Task.isCancelled else { return }
                 withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { stretched = true }
