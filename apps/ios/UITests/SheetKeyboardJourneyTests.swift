@@ -13,8 +13,15 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
-        XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
-        app.buttons["Add a friend"].firstMatch.tap()
+        // The empty Today's Add a friend: the one on screen (another can sit off it, behind the frame).
+        let addFriend = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        var onScreen: XCUIElement?
+        while onScreen == nil && Date.now < deadline {
+            onScreen = addFriend.allElementsBoundByIndex.first { $0.isHittable }
+            if onScreen == nil { sleep(1) }
+        }
+        try XCTUnwrap(onScreen, "Should land on Today, with Add a friend").tap()
         app.textFields["First name"].typeText("Jeun")
         app.buttons["Next"].tap()
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
