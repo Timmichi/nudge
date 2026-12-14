@@ -100,7 +100,7 @@ its own NudgeUI pull request.
 - **The kind stamp** sits on the edge, its centre on the circle at 45° top right, half over the edge: the maroon
   handshake for a promise, the blue calendar clock for a just-in-time nudge, the blue repeat for rhythm (the gold gift
   for a birthday, unchanged).
-- **Sized to its words**, at least 26 pt between the text and the edge; bubbles stay scattered, never in a row along
+- **Sized to its words**, at least 20 pt between the text and the edge; bubbles stay scattered, never in a row along
   the bottom.
 - **The day strip** shows small photo circles (contact photo, or initials) for who is on each day.
 
