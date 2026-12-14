@@ -125,9 +125,11 @@ way past, and each has a test.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
    all of it goes in the box, Send greys out, and the line reads "Too long for Nudge —
-   2,340 / 2,000. Shorten it, or save it as a note." with **Save as a note** (no AI call): the whole text goes into today's
-   note, split into lines at line breaks and sentence ends (each line ≤ 500, the note store's limit) and saved in
-   one request. If today's note hasn't room left (20,000 characters a day, F8), the button reads **Copy** instead
+   2,340 / 2,000. Shorten it, or save it as a note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
+   shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
+   line breaks and sentence ends (each line ≤ 500, the note store's limit). The add-line endpoint takes a list of
+   lines, each with its own `actionId`, saved all-or-nothing in one transaction; a resend answers the lines already
+   saved, so a retry never doubles them. If today's note hasn't room left (20,000 characters a day, F8), the button reads **Copy** instead
    and the line says "Today's note is full."; nothing is ever cut. A card's What ≤ 140, Details ≤ 500, a note card's
    line ≤ 280, a draft ≤ 280, Nudge's line ≤ 100. Over → the whole answer is thrown away and you see "can't help". 5
    messages a minute. After 5 blocked messages in a Nudge day (harmful, refused, or can't help; off-topic and
@@ -178,7 +180,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 |---|---|---|
 | `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ line, answer }`, answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; plus `offerNote` when the message reads like a note), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | "Tell Nudge how" on a Text draft (F6 owns the first draft) | `{ draft }` or an exit |
-| `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied) |
+| `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
 
 - A promise card's fields are the hand-made card's (F4): what, details, day, time, friends, counts as, reminder.
