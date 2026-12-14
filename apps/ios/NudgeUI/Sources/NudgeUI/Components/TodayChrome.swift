@@ -151,7 +151,7 @@ public struct DayStrip: View {
             if todayFaces.isEmpty {
                 Text("Nothing today").font(NudgeFont.caption).foregroundStyle(.white.opacity(0.75))
             } else {
-                FaceStack(todayFaces, size: 26)
+                FaceStack(todayFaces, size: 26, countColor: .white)
             }
         }
         .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
@@ -181,7 +181,7 @@ public struct DayStrip: View {
         VStack(spacing: 6) {
             Text(day.name).font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
                 .foregroundStyle(on ? .white : NudgeColor.ink)
-            FaceStack(day.faces, size: 22, limit: 2)
+            FaceStack(day.faces, size: 22, limit: 2, countColor: on ? .white : NudgeColor.inkSoft)
                 // A day with nobody on it yet keeps the row, so its name sits where every other day's does and the
                 // pill looks the same picked or not (Tim, 2026-12-13: on an empty day only the board changes).
                 .frame(minHeight: 22)
@@ -361,7 +361,7 @@ public struct TabBar: View {
             todayFaces: [StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah")], done: 1, total: 4,
             days: [
                 StripDay(id: "wed", name: "Wed", faces: [face("Leo")]),
-                StripDay(id: "thu", name: "Thu", faces: [face("Mom")]),
+                StripDay(id: "thu", name: "Thu", faces: [face("Mom"), face("Noah"), face("Leo"), face("Sam")]),
             ], selected: 2, onSelect: { _ in })
         HStack {
             DayCue(name: "Thu", forward: true, armed: false)
