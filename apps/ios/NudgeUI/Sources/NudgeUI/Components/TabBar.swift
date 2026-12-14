@@ -61,6 +61,8 @@ public struct TabBar: View {
         .padding(5)
         // At least its height; it grows with the largest text sizes rather than clipping its labels.
         .frame(minHeight: NudgeChrome.tabsHeight)
+        // Its own height, not all the room it's offered (the tabs fill their capsule).
+        .fixedSize(horizontal: false, vertical: true)
         .nudgeChromeGlass(in: Capsule(), onSoftPage: onSoftPage)
     }
 
