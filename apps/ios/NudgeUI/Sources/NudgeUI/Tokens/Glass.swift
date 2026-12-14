@@ -11,6 +11,14 @@ public enum NudgeGlass {
     case chip
     /// Sheets: frosted, floating.
     case sheet
+
+    /// The sheet glass's tint over its frosting, at its top and its bottom. Dark is Obsidian: the same black one step
+    /// lighter (0x121319). `NudgeSheet`'s footer uses the bottom one, so its backing is the sheet's own colour.
+    static func sheetTint(dark: Bool) -> (top: Color, bottom: Color) {
+        dark
+            ? (Color(hex: 0x121319).opacity(0.97), Color(hex: 0x121319).opacity(0.97))
+            : (.white.opacity(0.75), .white.opacity(0.62))
+    }
 }
 
 extension View {
@@ -133,15 +141,10 @@ private struct GlassBackground<S: InsettableShape>: View {
                 shape.strokeBorder(NudgeColor.ink.opacity(reduceTransparency ? 0.12 : 0), lineWidth: 1)
             }
         case .sheet:
-            // Dark is Obsidian: the same black one step lighter (0x121319), with a hairline.
+            // Dark is Obsidian, with a hairline.
+            let tint = NudgeGlass.sheetTint(dark: dark)
             shape
-                .fill(
-                    LinearGradient(
-                        colors: dark
-                            ? [Color(hex: 0x121319).opacity(0.97), Color(hex: 0x121319).opacity(0.97)]
-                            : [.white.opacity(0.75), .white.opacity(0.62)],
-                        startPoint: .top, endPoint: .bottom)
-                )
+                .fill(LinearGradient(colors: [tint.top, tint.bottom], startPoint: .top, endPoint: .bottom))
                 .background(.regularMaterial, in: shape)
                 .overlay(shape.strokeBorder(.white.opacity(dark ? 0.12 : 0.7), lineWidth: 1))
                 .background(
