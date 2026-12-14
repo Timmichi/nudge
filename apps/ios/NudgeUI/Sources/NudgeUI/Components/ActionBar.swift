@@ -54,6 +54,7 @@ public struct ActionBar: View {
         .frame(maxWidth: .infinity)
         // At least the row's height; it grows with the largest text sizes rather than clipping its words.
         .frame(minHeight: NudgeChrome.rowHeight)
+        .fixedSize(horizontal: false, vertical: true)
         .nudgeChromeGlass(in: Capsule(), onSoftPage: onSoftPage)
     }
 }
