@@ -128,8 +128,7 @@ struct ListPage: View {
     /// 0 at rest, 1 once the big title has scrolled up into the bar.
     private var collapse: CGFloat { min(max(scrolled / 50, 0), 1) }
 
-    /// Rows scroll under the header on the system's frosted scroll edge rather than being cut off: a hard edge, or a
-    /// soft fade with the taller bar. At the bottom they run whole under the floating glass, with no fade: only the
+    /// Rows scroll under the header's frosted bar rather than being cut off, fading out at its bottom edge. At the bottom they run whole under the floating glass, with no fade: only the
     /// glass blurs what's behind it.
     var body: some View {
         ScrollView {
@@ -144,7 +143,7 @@ struct ListPage: View {
             .padding(.horizontal, 22)
         }
         .contentMargins(.bottom, 150, for: .scrollContent)
-        .scrollEdgeEffectStyle(chrome.menuStyle == .tallerBar ? .soft : .hard, for: .top)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
         .scrollDismissesKeyboard(.immediately)
         .safeAreaBar(edge: .top) { header }
@@ -179,7 +178,7 @@ struct ListPage: View {
     /// The bar keeps one height, so the scroll never pushes on it; the menu and the title share one centre line, with
     /// even room above and below inside the frosted bar. With Reduce Motion the title only crossfades.
     private var header: some View {
-        HStack(spacing: titleGap) {
+        HStack(spacing: 10) {
             MenuButton()
             ZStack(alignment: .leading) {
                 Text(eyebrow).eyebrowStyle()
@@ -194,14 +193,15 @@ struct ListPage: View {
         }
         .frame(height: 44)
         .padding(.horizontal, 22)
-        .padding(.top, barPadding.top)
-        .padding(.bottom, barPadding.bottom)
-        .background { if chrome.menuStyle == .tallerBar { tallBar } }
+        // The status bar's own blank strip sits above the bar, so the top needs less than the bottom to look even.
+        .padding(.top, 2)
+        .padding(.bottom, 12)
+        .background { frost }
     }
 
-    /// The taller bar's frost: it comes in as the list scrolls under it and fades out at its bottom edge rather than
+    /// The bar's frost: it comes in as the list scrolls under it and fades out at its bottom edge rather than
     /// stopping on a line. (The system's soft edge alone is too faint to carry the glass circle.)
-    private var tallBar: some View {
+    private var frost: some View {
         Rectangle()
             .fill(.regularMaterial)
             .mask {
@@ -216,19 +216,6 @@ struct ListPage: View {
             .allowsHitTesting(false)
     }
 
-    /// Room around the menu inside the bar, per look. The status bar's own blank strip already sits above the bar,
-    /// so the top needs less than the bottom to look even.
-    private var barPadding: (top: CGFloat, bottom: CGFloat) {
-        switch chrome.menuStyle {
-        case .tallerBar: (2, 12)
-        case .flat: (0, 6)
-        case .bare: (-2, 4)
-        }
-    }
-
-    /// The bare glyph sits flush left in its tap area, so the title follows it directly.
-    private var titleGap: CGFloat { chrome.menuStyle == .bare ? 0 : 10 }
-
     /// The bar's one-line title arrives over the last part of the collapse.
     private var fadeIn: CGFloat { min(max((collapse - 0.55) / 0.45, 0), 1) }
 
@@ -237,7 +224,7 @@ struct ListPage: View {
             .font(.system(size: 32, weight: .bold, design: .rounded))
             .foregroundStyle(Palette.ink)
             .scaleEffect(reduceMotion ? 1 : 1 - 0.45 * collapse, anchor: .leading)
-            .offset(x: reduceMotion ? 0 : (44 + titleGap) * collapse)
+            .offset(x: reduceMotion ? 0 : 54 * collapse)
             .opacity(1 - fadeIn)
             .frame(height: 42)
             .padding(.bottom, 10)

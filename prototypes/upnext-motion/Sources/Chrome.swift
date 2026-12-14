@@ -5,18 +5,6 @@ import SwiftUI
 
 enum InputMode { case typing, voice }
 
-// Looks to compare on the phone, switched in the drawer under Prototype.
-
-/// The ≡ button, to compare on the phone (drawer → Prototype).
-enum MenuStyle: String, CaseIterable {
-    /// The 44 pt glass circle; the collapsed bar is taller, with a soft fade at its bottom.
-    case tallerBar = "Taller bar"
-    /// A flatter 36 pt circle with a faint ink fill, no glass rim or shadow.
-    case flat = "Flat"
-    /// Just the glyph, like Apple Mail.
-    case bare = "Bare"
-}
-
 /// What Today's board does when the tray completes or deletes a reminder (its haptics, sounds and undo).
 struct TrayActions {
     var complete: (Reminder, Bool) -> Void = { _, _ in }
@@ -46,7 +34,6 @@ struct TrayActions {
     @ObservationIgnored var trayActions = TrayActions()
     var pageWidth: CGFloat = 402
 
-    var menuStyle: MenuStyle = .tallerBar
 
     var trayReminders: [Reminder] { Reminder.sorted(reminders.filter { $0.day == trayDay }) }
     var trayLeft: Int { trayReminders.filter { !$0.done }.count }
@@ -84,7 +71,7 @@ extension View {
 
 // MARK: Header pieces (44 pt, the height of Today's streak and star chips)
 
-/// The menu: three lines that open the drawer, in one of three looks (drawer → Prototype). Always a 44 pt tap area.
+/// The menu: three lines in a glass circle; opens the drawer.
 struct MenuButton: View {
     @Environment(ChromeModel.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -93,30 +80,15 @@ struct MenuButton: View {
         Button {
             withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = true }
         } label: {
-            label
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(Palette.ink)
                 .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .chromeGlass(Circle(), onWhite: chrome.tab != .today)
         .accessibilityLabel("Menu")
-    }
-
-    @ViewBuilder private var label: some View {
-        let glyph = Image(systemName: "line.3.horizontal").foregroundStyle(Palette.ink)
-        switch chrome.menuStyle {
-        case .tallerBar:
-            glyph.font(.system(size: 19, weight: .semibold))
-                .frame(width: 44, height: 44)
-                .chromeGlass(Circle(), onWhite: chrome.tab != .today)
-        case .flat:
-            glyph.font(.system(size: 16, weight: .semibold))
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(Palette.ink.opacity(0.06)))
-        case .bare:
-            // Flush left, so the glyph lines up with the page's margin; the rest of the 44 pt still taps.
-            glyph.font(.system(size: 20, weight: .bold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
     }
 }
 
@@ -324,12 +296,6 @@ struct Drawer: View {
                     row("person.crop.circle", "Account") {}
                 }
                 .padding(.top, 22)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("PROTOTYPE").font(.system(size: 11, weight: .bold)).kerning(1.1).foregroundStyle(Palette.inkSoft)
-                    choice("Menu button", $chrome.menuStyle)
-                }
-                .padding(.top, 26)
                 .padding(.bottom, 24)
             }
             .padding(.horizontal, 24)
@@ -339,17 +305,6 @@ struct Drawer: View {
         .frame(width: 300, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Color.white.ignoresSafeArea())
-    }
-
-    private func choice<V: Hashable & RawRepresentable & CaseIterable>(_ title: String, _ value: Binding<V>) -> some View
-    where V.RawValue == String, V.AllCases: RandomAccessCollection {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
-            Picker(title, selection: value) {
-                ForEach(Array(V.allCases), id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-        }
     }
 
     private func row(_ icon: String, _ title: String, soon: Bool = false, action: @escaping () -> Void) -> some View {
