@@ -10,17 +10,18 @@ Server
   `stars_earned` from then on. Shows: the schema test; `star_events` filled from today's `stars_earned`, with the total
   unchanged; a done and an Undo after the migration kept in step in both; the new pip reasons accepted, an unknown one
   refused.
-- [ ] **2. Star limits** (`rules/stars.ts`; the total switches to the ledger after a check that it matches `stars_earned`). Shows: fast-check
+- [ ] **2. Star limits** (`rules/stars.ts`; the backfill re-run, then the total switches to the ledger after a check that
+  it matches, and wipes stop adding to the counter; StrykerJS set up, its report on the PR). Shows: fast-check
   properties for the biggest-per-friend rule (by worth, so the week's limit can't lower it), 800 a week and 30 a day
   for yourself, and any order of done and Undo (the week's later rows worked out again too); Today's live per-friend
   numbers matching each friend's row in the done answer below the week's limit (a bubble with two friends can show ★80
-  and pay +160 in all); `noneBecause` and `weekFull`; wiping no longer adds to `stars_from_wiped`.
+  and pay +160 in all); `noneBecause` and `weekFull`; a wipe after the switch keeps the total.
 - [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
 - [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
   rhythm length, never below 1 or above 5, made up.
 - [ ] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
-  Submit twice settles once; a day with one row unanswered is refused; B can't read or answer A's.
+  Submit twice settles once; a day with one row unanswered is refused, but a promise to yourself left blank isn't; B can't read or answer A's.
 - [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
   a day nobody came back to settles after 7 days, a day with nothing waiting settles at 3 AM, a rhythm running out costs
   its pip then, `settled_by` recorded; the provisional streak in the done answer.
@@ -40,4 +41,4 @@ iOS
 - [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
-- [ ] **14. Close F7:** tick `spec.md`'s criteria, each with its test or your check.
+- [ ] **14. Close F7:** tick `spec.md`'s criteria, each with its test or your check, and link the rules' mutation reports.

@@ -49,19 +49,25 @@ so one row per settled day is simpler than computing cleared days back from the 
 
 **`star_events`** (new): user, friend (empty for a promise to yourself), bubble (emptied if the bubble is ever wiped),
 reason (`kind` or `kept_your_word`), worth (what it was worth before the week's limit), amount (what it paid, 0 or
-more), kind (copied), source (`bubble`), day (the user's date it counts on), created at. Unique per user, bubble, friend
-and reason. The total and the week's total are sums of `amount`; a friend's day is the biggest `worth`, so a meet-up
-cut to 30 by the week's limit still counts as 80 for Sam that day. On a second, bigger thing for the same friend on the
-same day, the new row pays only the difference. Undo removes its rows and works out again, from the rows left and in done order, that friend's day and every row
-earned after it this week, in the same transaction: undo the text and the meet-up's row goes back to 80; at 790 for the
-week, undo Sam's text and Priya's call that paid 0 pays its 10. A wiped
-bubble keeps its rows (bubble emptied), so the ledger never loses stars; from `0013` on, the wipe paths (`wipe.ts`)
-stop adding to `users.stars_from_wiped`, so no star is counted twice. Migration: one `kind` row per existing
-`bubble_members.stars_earned`, worth and amount both what it earned; those rows count toward their week as they stand
-(a week already past 800 when `0013` ships pays nothing more that week), and the limits apply only to awards made after
-it. The same PR makes done, caught-up and Undo write `star_events` beside `stars_earned`, so the ledger is current from
-the day it ships; the total reads the ledger only from task 2, once a check shows both agree for every user. Until a later contract migration moves it into the ledger, the total is the ledger plus
-`users.stars_from_wiped`, as `done.ts` adds it today (expand-only, as `0006` did).
+more), kind (copied), source (`bubble`, or `wiped` for stars kept from before the ledger), day (the user's date it
+counts on; empty on a `wiped` row, so no week counts it), created at. Unique per user, bubble, friend and reason.
+
+- **Sums.** The total and the week's total are sums of `amount`. A friend's day is the biggest worth of any one bubble
+  done for them that day (its kind and Kept your word rows together), so a meet-up cut to 30 by the week's limit still
+  counts as 80 for Sam, and a text with its bonus counts as 15 whether its rows were migrated or new. A second, bigger
+  thing for the same friend that day pays only the difference.
+- **Undo** removes its rows and works out again, from the rows left and in done order, that friend's day and every row
+  earned after it this week, in the same transaction: undo the text and the meet-up's row goes back to 80; at 790 for
+  the week, undo Sam's text and Priya's call that paid 0 pays its 10.
+- **Wipes** keep the wiped bubble's rows (bubble emptied), so the ledger never loses stars.
+- **Moving to the ledger, in two steps.** Task 1 (`0013`): one `kind` row per existing `bubble_members.stars_earned`
+  (worth and amount both what it earned), one `wiped` row per user for `users.stars_from_wiped`, and done, caught-up and
+  Undo writing `star_events` beside `stars_earned` from then on; the total, wipes and the counter work as today. Rows
+  from before `0013` count toward their week as they stand (a week already past 800 pays nothing more that week); the
+  limits apply only to awards made after it. Task 2 first re-runs the backfill (it skips rows already there), so
+  anything the previous release wrote during the deploy is caught, checks that the ledger's total matches the old one
+  for every user, then switches the total to the ledger and stops the wipe paths (`wipe.ts`) adding to the counter. A
+  later contract migration drops `stars_earned` and `stars_from_wiped` (expand-only, as `0006` did).
 
 **`check_in_days`** (new): user, day, first shown at, closes at (first shown + 12 h, never past 7 days after the day
 ended), settled at, settled by (`submit`, `closed` or `unvisited`: nobody came back within 7 days). Unique per user and
@@ -108,7 +114,7 @@ An hourly job (the F5 job's queue) settles, oldest first and in one transaction 
 with nothing waiting, at once, unless an earlier day is still waiting (days always settle in date order, so pips come
 out the same whatever order things were answered in: a later finished day waits for the earlier check-in); every check-in day past its closing time; and every day 7 days old that nobody came back
 for. Submit settles the same way at once. A day with something still waiting (promises to yourself and late nudges
-aside) puts the streak "on hold": no strike and no pip until it settles.
+aside, as in Submit) puts the streak "on hold": no strike and no pip until it settles.
 
 **Before 3 AM**, today isn't settled, but the streak can already go up: when the last open thing on Today is answered on
 a day you showed up for someone, the done answer carries `streak: { days, wentUp }`, counting today as cleared. It
@@ -123,9 +129,9 @@ minute to test.
 | Route | New or changed | Answer |
 |---|---|---|
 | `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { on, from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
-| `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above) |
+| `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above). Every other answer that can clear Today (skip, not today, promise, call off, and their Undo) carries the same `streak` |
 | `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, title, kind, answers }] }`; the first read sets `first_shown_at` |
-| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer; settles those days in order and returns, per day, the pip changes, the stars and the streak |
+| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started, which may be left blank and settle as they stand; settles those days in order and returns, per day, the pip changes, the stars and the streak |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone |
 | `POST /streak/seen` | new | `{ days, lostOn }`: the app has shown this number, and the lost sheet for the loss on `lostOn` if any (ends `wentUp`; clears `streak_lost` only when its day matches) |

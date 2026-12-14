@@ -32,5 +32,6 @@ today's users only (CLAUDE.md, "Build for now"). Builds on F4's done and Undo an
 
 ## Testing
 
-- The rules: fast-check properties (section 9). The routes: integration tests on the real database, with the two-account test.
+- The rules: fast-check properties (section 9), and a StrykerJS mutation report on the changed rule files (section 9:
+  F7 brings StrykerJS; a report on risky PRs, not a gate), set up with task 2. The routes: integration tests on the real database, with the two-account test.
 - The founder steps through a week with Next day on his iPhone (task 13).
