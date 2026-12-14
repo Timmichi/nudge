@@ -19,8 +19,8 @@ export interface Stored extends Part {
   key: string;
 }
 
-// The parts of your ledger in `day`'s week, in done order (first written first). A bubble's part is its kind and
-// Kept your word rows together; a wiped bubble's rows can't be told apart, so each is a part of its own.
+// The parts of your ledger in `day`'s week, in done order (first written first). A part is a bubble's kind and Kept
+// your word rows for one friend; once the bubble is wiped, the two rows still share their friend, day and created_at.
 export async function weekParts(db: Db, userId: string, day: string): Promise<Stored[]> {
   const monday = weekOf(day);
   const rows = await db.query<{
@@ -32,8 +32,10 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
     amount: number;
     day: string;
     text: string | null;
+    created_at: string;
   }>(
-    `select e.id, e.bubble_id, e.friend_id, e.reason, e.worth, e.amount, e.day::text as day, b.text
+    `select e.id, e.bubble_id, e.friend_id, e.reason, e.worth, e.amount, e.day::text as day, b.text,
+            e.created_at::text as created_at
      from star_events e left join bubbles b on b.id = e.bubble_id
      where e.user_id = $1 and e.day between $2::date and $3::date
      order by e.created_at, e.id`,
@@ -41,7 +43,7 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
   );
   const parts = new Map<string, Stored>();
   for (const r of rows.rows) {
-    const key = r.bubble_id === null ? r.id : `${r.bubble_id} ${r.friend_id ?? ""}`;
+    const key = r.bubble_id === null ? `wiped ${r.friend_id ?? ""} ${r.day} ${r.created_at}` : `${r.bubble_id} ${r.friend_id ?? ""}`;
     const words = r.friend_id === null && r.text !== null ? sameWords(r.text) : null;
     const part = parts.get(key) ?? {
       key,
@@ -76,31 +78,28 @@ export async function payStars(
 }
 
 // A row's ledger rows and its stars_earned, as worked out: its kind row always (a row that paid nothing still has
-// one, so the ledger has every done row), its Kept your word row when there is a bonus to earn. A row already in the
-// ledger keeps its created_at, its place in done order.
+// one, so the ledger has every done row), its Kept your word row when there is a bonus to earn. Both are written at
+// once with one created_at: clock_timestamp(), not the transaction's start, as keeps take turns (the keep lock), so
+// it's done order; and shared, so the two stay one part once the bubble is wiped. A row already in the ledger keeps
+// its created_at, its place in done order.
 export async function recordStars(db: Db, row: Row, done: { worth: Stars; paid: Stars; kind: CountsAs; day: string }): Promise<void> {
-  const reasons: ["kind" | "kept_your_word", number, number][] = [
-    ["kind", done.worth.kind, done.paid.kind],
-    ["kept_your_word", done.worth.keptYourWord, done.paid.keptYourWord],
-  ];
-  for (const [reason, worth, amount] of reasons) {
-    if (reason === "kept_your_word" && worth === 0) {
-      await db.query(
-        `delete from star_events where user_id = $1 and bubble_id = $2 and friend_id is not distinct from $3::uuid
-           and reason = 'kept_your_word'`,
-        [row.userId, row.bubbleId, row.friendId],
-      );
-      continue;
-    }
-    // clock_timestamp(), not the transaction's start: keeps take turns (the keep lock), so this is done order.
+  if (done.worth.keptYourWord === 0) {
     await db.query(
-      `insert into star_events (user_id, bubble_id, friend_id, reason, worth, amount, kind, source, day, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7, 'bubble', $8, clock_timestamp())
-       on conflict (user_id, bubble_id, friend_id, reason) where bubble_id is not null
-       do update set worth = excluded.worth, amount = excluded.amount, kind = excluded.kind, day = excluded.day`,
-      [row.userId, row.bubbleId, row.friendId, reason, worth, amount, done.kind, done.day],
+      `delete from star_events where user_id = $1 and bubble_id = $2 and friend_id is not distinct from $3::uuid
+         and reason = 'kept_your_word'`,
+      [row.userId, row.bubbleId, row.friendId],
     );
   }
+  await db.query(
+    `with now as materialized (select clock_timestamp() as at)
+     insert into star_events (user_id, bubble_id, friend_id, reason, worth, amount, kind, source, day, created_at)
+     select $1, $2, $3, r.reason, r.worth, r.amount, $8, 'bubble', $9, now.at
+     from (values ('kind', $4::int, $5::int), ('kept_your_word', $6::int, $7::int)) as r (reason, worth, amount), now
+     where r.reason = 'kind' or r.worth > 0
+     on conflict (user_id, bubble_id, friend_id, reason) where bubble_id is not null
+     do update set worth = excluded.worth, amount = excluded.amount, kind = excluded.kind, day = excluded.day`,
+    [row.userId, row.bubbleId, row.friendId, done.worth.kind, done.paid.kind, done.worth.keptYourWord, done.paid.keptYourWord, done.kind, done.day],
+  );
   await db.query(
     "update bubble_members set stars_earned = $4 where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid",
     [row.bubbleId, row.userId, row.friendId, done.paid.kind + done.paid.keptYourWord],

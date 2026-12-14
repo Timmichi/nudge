@@ -106,3 +106,16 @@ describe("800 a week", () => {
     expect(starsOf(await keep(a, monday))).toMatchObject({ kind: 40, noneBecause: null });
   });
 });
+
+describe("a wiped bubble", () => {
+  // Break: Delete now splitting Sam's kept part into two (80, then 40), so his day reads 80, not 120, and the next
+  // meet-up made ahead pays its bonus's 40 again.
+  it("still counts what it paid for Sam that day", async () => {
+    const lunch = idOf(await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] }));
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
+    await call(a, "DELETE", `/v1/bubbles/${lunch}`);
+    await call(a, "DELETE", `/v1/recently-deleted/bubbles/${lunch}`);
+    const dinner = idOf(await make(a, { text: "Dinner", day: "2026-12-12", friendIds: [sam] }));
+    expect(starsOf(await keep(a, dinner))).toEqual({ kind: 0, keptYourWord: 0, noneBecause: "friend_today", weekFull: false });
+  });
+});
