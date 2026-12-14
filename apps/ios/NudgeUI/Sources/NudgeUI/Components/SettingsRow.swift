@@ -183,18 +183,10 @@ extension View {
     }
 }
 
+/// Settings stands on the plain page, like Friends and Coming up (Tim, 2026-12-13); its cards keep their edge.
 private struct SettingsBackground: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
     func body(content: Content) -> some View {
-        content.background {
-            if scheme == .dark {
-                // Obsidian's Settings stands on the same sky as the tabs, circles included.
-                NudgeSky()
-            } else {
-                NudgeColor.settingsPage.ignoresSafeArea()
-            }
-        }
+        content.nudgePlainPage()
     }
 }
 
