@@ -5,6 +5,7 @@ public struct ComponentsGallery: View {
     @State private var sheetShown: Bool
     @State private var sampleChoice = 0
     @State private var sampleSearch = ""
+    @FocusState private var sampleSearchFocused: Bool
     @State private var sampleRhythm = 14
 
     /// - Parameter showSheet: open the sample sheet straight away (for screenshots).
@@ -120,7 +121,7 @@ extension ComponentsGallery {
                 ActionOrb {}
                 SearchButton {}
             }
-            DockedSearchField("Search friends", text: $sampleSearch) {}
+            DockedSearchField("Search friends", text: $sampleSearch, focused: $sampleSearchFocused) {}
             HStack {
                 FilterChip("Who needs you", selected: true) {}
                 FilterChip("A to Z", selected: false) {}

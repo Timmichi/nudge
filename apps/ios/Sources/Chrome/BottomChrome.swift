@@ -15,6 +15,8 @@ struct BottomChrome: View {
     let onSoon: (String) -> Void
     @Namespace private var glass
     @FocusState private var typing: Bool
+    /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
+    @FocusState private var searching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var onToday: Bool { chrome.tab == .today }
@@ -27,7 +29,7 @@ struct BottomChrome: View {
             if chrome.boxOpen {
                 box
             } else if chrome.searchOpen {
-                DockedSearchField(searchPrompt, text: $chrome.searchText) {
+                DockedSearchField(searchPrompt, text: $chrome.searchText, focused: $searching) {
                     withAnimation(motion) { chrome.closeSearch() }
                 }
                 .glassEffectID("search", in: glass)
@@ -47,6 +49,8 @@ struct BottomChrome: View {
         .animation(motion, value: chrome.trayOpen)
         .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in typing = open }
+        .onChange(of: searching) { _, now in chrome.searchTyping = now }
+        .onChange(of: chrome.searchTyping) { _, now in searching = now }
         .sensoryFeedback(.selection, trigger: chrome.tab)
     }
 
