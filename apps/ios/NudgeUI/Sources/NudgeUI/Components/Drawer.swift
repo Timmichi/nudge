@@ -215,24 +215,28 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
             }
     }
 
-    /// Kept while the drawer is open, even when a finger has pushed the page all the way back, so the push still ends.
-    @ViewBuilder private func dim(_ progress: CGFloat) -> some View {
-        if isOpen || progress > 0 {
-            Color.black.opacity(0.22 * progress).ignoresSafeArea()
-                .onTapGesture { finish(open: false) }
-                .gesture(
-                    DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                        .updating($drag) { swipe, drag, _ in drag = min(swipe.translation.width, 0) }
-                        .onEnded {
-                            finish(
-                                open: DrawerSwipe.staysOpen(
-                                    dragged: $0.translation.width, predicted: $0.predictedEndTranslation.width))
-                        }
-                )
-                .accessibilityLabel("Close the menu")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { finish(open: false) }
-        }
+    /// Always there, so it slides and fades with the page on the page's own spring. Put in and taken out with the
+    /// drawer, it appeared at the page's open spot and was left there, fading, while the page came back: a dark band
+    /// that lingered after a quick close (Tim, 2026-12-14). It takes touches while the drawer is open, even when a
+    /// finger has pushed the page all the way back, so the push still ends.
+    private func dim(_ progress: CGFloat) -> some View {
+        let active = isOpen || progress > 0
+        return Color.black.opacity(0.22).opacity(progress).ignoresSafeArea()
+            .onTapGesture { finish(open: false) }
+            .gesture(
+                DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                    .updating($drag) { swipe, drag, _ in drag = min(swipe.translation.width, 0) }
+                    .onEnded {
+                        finish(
+                            open: DrawerSwipe.staysOpen(
+                                dragged: $0.translation.width, predicted: $0.predictedEndTranslation.width))
+                    }
+            )
+            .accessibilityLabel("Close the menu")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { finish(open: false) }
+            .allowsHitTesting(active)
+            .accessibilityHidden(!active)
     }
 
     private func finish(open: Bool) {
