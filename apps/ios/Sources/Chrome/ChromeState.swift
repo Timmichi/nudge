@@ -6,6 +6,11 @@ import SwiftUI
 /// bottom never restart on a tab change.
 @MainActor @Observable final class ChromeState {
     private(set) var tab = TabBar.Tab.today
+    /// The list tab showing, or the last one shown while Today shows (Friends at first). The one header over the lists
+    /// shows its words, and keeps them while it fades out to Today.
+    private(set) var listTab = TabBar.Tab.friends
+    /// How far each list has scrolled (0 at the top): the header over the lists collapses with the one showing.
+    var listScroll: [TabBar.Tab: CGFloat] = [:]
     var drawerOpen = false
     /// The box docked on the keyboard (typing to Nudge) is open.
     var boxOpen = false
@@ -45,7 +50,16 @@ import SwiftUI
         condensed = false
         trayOpen = false
         staged = false
+        let fromToday = tab == .today
         tab = next
+        guard next != .today else { return }
+        // Coming from Today the header over the lists is still hidden: it takes this tab's words at once and fades in
+        // with them, rather than rolling over from the last list's.
+        if fromToday {
+            withTransaction(\.animation, nil) { listTab = next }
+        } else {
+            listTab = next
+        }
     }
 
     func closeSearch() {

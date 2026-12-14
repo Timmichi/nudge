@@ -20,8 +20,6 @@ struct ComingUpView: View {
 
     let store: ComingUpStore
     let photos: ContactPhotos
-    /// ≡: opens the drawer.
-    var onMenu: () -> Void = {}
     /// Tapping a promise opens its card.
     var onOpen: (PromiseItem) -> Void = { _ in }
     @State private var filter = Filter.all
@@ -37,7 +35,7 @@ struct ComingUpView: View {
     private var search: String { shown ? chrome.searchText : "" }
 
     var body: some View {
-        ListPage(line: countLine, title: "Coming up", onMenu: onMenu) {
+        ListPage(tab: .comingUp) {
             HStack(spacing: NudgeSpace.s) {
                 ForEach(Filter.allCases, id: \.self) { option in
                     FilterChip(option.title, selected: filter == option) { filter = option }
@@ -59,17 +57,6 @@ struct ComingUpView: View {
         // Back to Nudge, a photo may have changed in Contacts (as on Friends).
         .onChange(of: scenePhase) { old, new in
             if old != .active && new == .active { Task { await photos.load(store.contactIds) } }
-        }
-    }
-
-    /// "3 promises ahead", "Nothing planned yet", or "What's ahead" until the list is read.
-    private var countLine: String {
-        guard case .loaded(let days, let months) = store.state else { return "What's ahead" }
-        let count = days.reduce(0) { $0 + $1.items.count } + months.reduce(0) { $0 + $1.count }
-        switch count {
-        case 0: return "Nothing planned yet"
-        case 1: return "1 promise ahead"
-        default: return "\(count) promises ahead"
         }
     }
 
