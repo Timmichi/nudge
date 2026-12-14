@@ -1,32 +1,6 @@
 import SwiftUI
 import QuartzCore
 
-// MARK: Background: one layer behind the whole screen, never clipped (F3)
-
-struct Backdrop: View {
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                LinearGradient(
-                    colors: [Color(red: 0.61, green: 0.78, blue: 0.95), Color(red: 0.84, green: 0.91, blue: 0.97), .white],
-                    startPoint: .top, endPoint: .bottom)
-                ForEach(Array(Self.circles.enumerated()), id: \.offset) { _, c in
-                    Circle()
-                        .fill(.white.opacity(0.12))
-                        .overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1))
-                        .frame(width: c.size, height: c.size)
-                        .position(x: geo.size.width * c.x, y: geo.size.height * c.y)
-                }
-            }
-        }
-        .ignoresSafeArea()
-    }
-
-    private static let circles: [(x: Double, y: Double, size: Double)] = [
-        (0.85, 0.08, 340), (0.05, 0.3, 300), (0.9, 0.55, 320), (0.15, 0.82, 260),
-    ]
-}
-
 // MARK: Header: date on its own line, title and chips on one row (header fix 1)
 
 struct Header: View {
@@ -950,10 +924,12 @@ struct NextDayPeek: View {
     }
 }
 
-// MARK: Bottom: reminders tray, Tell Nudge bar, tab bar (static, for the real proportions)
+// MARK: Bottom: reminders tray, Tell Nudge bar, tab bar (the tabs switch pages; see Tabs.swift)
 
 struct BottomBar<Tray: View>: View {
     let showStrip: Bool
+    let tab: AppTab
+    let onTab: (AppTab) -> Void
     @ViewBuilder let tray: Tray
 
     var body: some View {
@@ -975,13 +951,17 @@ struct BottomBar<Tray: View>: View {
                 .transition(.opacity)
             }
             HStack {
-                ForEach([("sparkles", "Today"), ("person.2", "Friends"), ("square.and.pencil", "Notes")], id: \.1) { icon, title in
-                    VStack(spacing: 3) {
-                        Image(systemName: icon).font(.system(size: 18))
-                        Text(title).font(.system(size: 11, weight: .semibold))
+                ForEach(AppTab.allCases, id: \.self) { item in
+                    Button { onTab(item) } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: item.icon).font(.system(size: 18))
+                            Text(item.title).font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundStyle(item == tab ? Palette.maroon : Palette.ink)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundStyle(title == "Today" ? Palette.maroon : Palette.ink)
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(.plain)
                 }
             }
             .frame(height: 58)

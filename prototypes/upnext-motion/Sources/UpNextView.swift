@@ -6,7 +6,7 @@ struct UpNextMotionApp: App {
 
     var body: some Scene {
         WindowGroup {
-            UpNextView(resetTuning: { tuning = Tuning() })
+            RootView(resetTuning: { tuning = Tuning() })
                 .environment(tuning)
                 .preferredColorScheme(.light)
         }
@@ -44,6 +44,8 @@ struct Burst: Identifiable {
 
 struct UpNextView: View {
     let resetTuning: () -> Void
+    let tab: AppTab
+    let onTab: (AppTab) -> Void
 
     @Environment(Tuning.self) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -222,7 +224,7 @@ struct UpNextView: View {
 
     var body: some View {
         ZStack {
-            Backdrop()
+            // The sky and its bubbles are RootView's DriftingBackdrop, shared by every tab.
             VStack(spacing: 10) {
                 Header(dateLine: dateLine, dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.label,
                        title: selectedDay == 0 ? "Today" : Week.short3[selectedDay],
@@ -285,7 +287,7 @@ struct UpNextView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areaFrame = $0 }
                     VStack(spacing: 10) {
                         if !staged { dots.frame(height: 28).transition(.opacity) }
-                        BottomBar(showStrip: !staged) {
+                        BottomBar(showStrip: !staged, tab: tab, onTab: onTab) {
                             ReminderTray(reminders: Reminder.sorted(reminders.filter { $0.day == selectedDay }),
                                          isToday: selectedDay == 0, open: $trayOpen,
                                          onComplete: completeReminder, onDelete: deleteReminder,
