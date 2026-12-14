@@ -32,6 +32,6 @@ can do.
   friends gain"), with its server part: `rhythmOverdue` on a promise's friends, and no `rhythmDueOn` when another open
   promise with that friend also covers. Shows: a screen recording.
 - [x] **14. iOS: nudges about a friend, birthday nudges, the rhythm picker's live line.** Shows: screenshots.
-- [ ] **14b. iOS: Next day → and Start over** in Staging builds only. Shows: a week stepped through in a recording.
+- [x] **14b. iOS: Next day → and Start over** in Staging builds only. Shows: a week stepped through in a recording.
 - [ ] **15. F: on your iPhone,** Nudge Staging stepping with Next day: the spec's last acceptance line.
 - [ ] **16. Close F5:** tick `spec.md`'s criteria, each with its test or your check.

@@ -112,7 +112,7 @@ struct HomeView: View {
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
-                            signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples,
+                            signOut: signOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted)
                     }
                 }
@@ -232,15 +232,22 @@ struct HomeView: View {
         }
     }
 
-    /// Staging and Debug builds only (specs/004-today, decision G); nil in Production, so Settings has no such row.
-    /// Today loads again when a fill finishes, even if you've already gone back to it.
-    private var addSamples: (@MainActor () async -> String)? {
+    /// Staging and Debug builds only (specs/004-today decision G, specs/006-nudges item 8); nil in Production, so
+    /// Settings has no such rows. Today loads again when each finishes, even if you've already gone back to it.
+    private var staging: StagingTools? {
         #if NUDGE_TEST_ERROR_BUTTON
-            { [api, refresh = $refresh] in
-                let message = await TodaySamples.add(using: api)
-                refresh.wrappedValue += 1
-                return message
+            let refresh = $refresh
+            func reloading(_ call: @escaping @MainActor () async -> String) -> @MainActor () async -> String {
+                {
+                    let message = await call()
+                    refresh.wrappedValue += 1
+                    return message
+                }
             }
+            return StagingTools(
+                addSamples: reloading { [api] in await TodaySamples.add(using: api) },
+                nextDay: reloading { [api] in await PretendDays.nextDay(using: api) },
+                startOver: reloading { [api] in await PretendDays.startOver(using: api) })
         #else
             nil
         #endif
