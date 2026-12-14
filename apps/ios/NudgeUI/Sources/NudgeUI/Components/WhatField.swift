@@ -8,6 +8,7 @@ public struct WhatField: View {
     @Binding var text: String
     let names: [String]
     let placeholder: String
+    let trailing: AnyView?
 
     /// The most characters What can have, as the server checks it.
     public nonisolated static let limit = 40
@@ -17,12 +18,37 @@ public struct WhatField: View {
     /// - Parameters:
     ///   - names: the first names of the friends on the chip ("Sam", "Mary Jane"), as they'd be typed.
     public init(text: Binding<String>, names: [String] = [], placeholder: String = "What will you do?") {
+        self.init(text: text, names: names, placeholder: placeholder, trailing: nil)
+    }
+
+    /// With something on the right of the card, centred on it (a rhythm nudge's dice, frame `Sheet/rhythm-nudge`). The
+    /// words stop short of it rather than run underneath.
+    public init(
+        text: Binding<String>, names: [String] = [], placeholder: String = "What will you do?",
+        @ViewBuilder trailing: () -> some View
+    ) {
+        self.init(text: text, names: names, placeholder: placeholder, trailing: AnyView(trailing()))
+    }
+
+    private init(text: Binding<String>, names: [String], placeholder: String, trailing: AnyView?) {
         _text = text
         self.names = names
         self.placeholder = placeholder
+        self.trailing = trailing
     }
 
     public var body: some View {
+        HStack(spacing: NudgeSpace.s) {
+            words
+            if let trailing { trailing }
+        }
+        .padding(NudgeSpace.m)
+        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+        .animation(NudgeMotion.settle, value: Self.namesFound(in: text, names: names))
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
             HStack {
                 Text("What").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
@@ -52,10 +78,6 @@ public struct WhatField: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(NudgeSpace.m)
-        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
-        .animation(NudgeMotion.settle, value: Self.namesFound(in: text, names: names))
     }
 
     /// "9 left" from 30 characters on, nil before.
@@ -124,6 +146,10 @@ struct WhatFieldStates: View {
             WhatField(text: $nearLimit)
             WhatField(text: $full)
             WhatField(text: $named, names: ["Sam", "Priya"])
+            // With something on its right, as a rhythm nudge's dice; the long title stops short of it.
+            WhatField(text: $full) {
+                Chip(systemImage: "dice", text: "3", label: "3 rerolls left")
+            }
         }
     }
 }
