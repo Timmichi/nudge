@@ -1,9 +1,11 @@
+import CoreGraphics
 import NudgeUI
 import Testing
 
 /// The drawer follows the finger and settles by the spec's thresholds (spec 009): open past 35% of its 280 pt travel
-/// or on a fling past 70%; once open, it closes only when pushed past 30% or flung past 60%. Break: swapping the
-/// thresholds, or a short flick snapping it open or shut, fails these.
+/// or on a fling past 70%; once open, it closes only when pushed past 30% or flung past 60%; only a sideways drag from
+/// the left 20 pt opens it. Break: swapping the thresholds, a short flick snapping it open or shut, or a scroll near the
+/// edge pulling the drawer, fails these.
 struct DrawerSwipeTests {
     @Test func followsTheFinger() {
         #expect(DrawerSwipe.progress(open: false, drag: 0) == 0)
@@ -23,5 +25,12 @@ struct DrawerSwipeTests {
         #expect(DrawerSwipe.staysOpen(dragged: -80, predicted: -150))
         #expect(!DrawerSwipe.staysOpen(dragged: -90, predicted: -90))
         #expect(!DrawerSwipe.staysOpen(dragged: -30, predicted: -170))
+    }
+
+    @Test func onlyASidewaysDragFromTheEdgeOpensIt() {
+        #expect(DrawerSwipe.startsOpening(from: CGPoint(x: 10, y: 400), moved: CGSize(width: 12, height: 3)))
+        #expect(!DrawerSwipe.startsOpening(from: CGPoint(x: 30, y: 400), moved: CGSize(width: 12, height: 3)))
+        #expect(!DrawerSwipe.startsOpening(from: CGPoint(x: 10, y: 400), moved: CGSize(width: 4, height: 20)))
+        #expect(!DrawerSwipe.startsOpening(from: CGPoint(x: 10, y: 400), moved: CGSize(width: -12, height: 0)))
     }
 }

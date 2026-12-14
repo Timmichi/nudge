@@ -107,6 +107,12 @@ public enum DrawerSwipe {
         min(max(((open ? travel : 0) + drag) / travel, 0), 1)
     }
 
+    /// A drag starts opening the drawer only from the left edge and sideways, rightward: a scroll, or a drag on a bubble
+    /// that happens to start near the edge, leaves the drawer alone.
+    public static func startsOpening(from start: CGPoint, moved: CGSize) -> Bool {
+        start.x <= edge && moved.width > 0 && moved.width > abs(moved.height)
+    }
+
     /// Opening: past 35% of the way, or flung past 70%.
     public static func opens(dragged: CGFloat, predicted: CGFloat) -> Bool {
         dragged > travel * 0.35 || predicted > travel * 0.7
@@ -142,7 +148,10 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
             NudgeColor.paper.ignoresSafeArea()
             if progress > 0 && !reduceMotion { drawer }
             content
-                .overlay(alignment: .leading) { edge }
+                // Not a strip over the page, which took every tap in the left 20 pt: a drag the page shares with
+                // what's under the finger, which only counts when it starts at the edge and runs sideways, so a tap
+                // there still reaches a row or a bubble.
+                .simultaneousGesture(edgeDrag, isEnabled: edgeSwipe && !isOpen)
                 .overlay { dim(progress) }
                 // Covers the whole screen, so Today's sky still runs under the status bar.
                 .mask { RoundedRectangle(cornerRadius: progress > 0 && !reduceMotion ? 44 : 0).ignoresSafeArea() }
@@ -157,20 +166,20 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
         .onChange(of: isOpen) { drag = 0 }
     }
 
-    @ViewBuilder private var edge: some View {
-        if edgeSwipe && !isOpen {
-            Color.clear.frame(width: DrawerSwipe.edge).contentShape(Rectangle()).ignoresSafeArea()
-                .gesture(
-                    DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                        .onChanged { drag = max($0.translation.width, 0) }
-                        .onEnded {
-                            finish(
-                                open: DrawerSwipe.opens(
-                                    dragged: $0.translation.width, predicted: $0.predictedEndTranslation.width))
-                        }
-                )
-                .accessibilityHidden(true)
-        }
+    private var edgeDrag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { swipe in
+                // Once it has started following the finger, it keeps following it.
+                guard drag > 0 || DrawerSwipe.startsOpening(from: swipe.startLocation, moved: swipe.translation)
+                else { return }
+                drag = max(swipe.translation.width, 0)
+            }
+            .onEnded { swipe in
+                guard drag > 0 else { return }
+                finish(
+                    open: DrawerSwipe.opens(
+                        dragged: swipe.translation.width, predicted: swipe.predictedEndTranslation.width))
+            }
     }
 
     /// Kept while the drawer is open, even when a finger has pushed the page all the way back, so the push still ends.
