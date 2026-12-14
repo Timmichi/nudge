@@ -19,6 +19,8 @@ import SwiftUI
             case soon
             /// A save that didn't get through; tapping it tries again.
             case couldntSave
+            /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
+            case renewed(String)
         }
 
         let id: String
@@ -62,8 +64,8 @@ import SwiftUI
     /// A friend's page to open over the tabs (a nudge's "Nudges about Noah" row), by the friend's id. HomeView shows it.
     var friendPage: String?
     let api: Client
-    private let clock: any Clock<Duration>
-    private let retryPause: Duration
+    let clock: any Clock<Duration>
+    let retryPause: Duration
     /// The saves behind "Couldn't save · Try again", each sent again with the same ids.
     private var retries: [(bubble: String?, send: () async -> Void)] = []
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored.
@@ -78,6 +80,12 @@ import SwiftUI
     private(set) var clears = 0
     /// Undos tapped: the all-clear moment stops at once, before the undone bubble is back on the board.
     private(set) var undos = 0
+    /// The renewed rhythm's line, waiting for the done pill's Undo to go; leaving Today skips it.
+    var renewing: Task<Void, Never>?
+    /// Whether Today is showing; a renewed line is only for the visit that kept the rhythm.
+    var onToday = true
+    /// Pills shown so far: one that took another's place is a new one, even after it's gone.
+    private(set) var pillsShown = 0
     private var saved: Set<String> = []
 
     /// - Parameters:
@@ -119,6 +127,14 @@ import SwiftUI
         }
     }
 
+    /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
+    func show(_ id: String, words: TodayBoard.Words) {
+        // A read started before this has the old words: its answer no longer counts.
+        readShown = readsStarted
+        serverBoard = serverBoard?.with(id, words)
+        redraw()
+    }
+
     /// Shows the server's board less the bubbles answered since.
     private func redraw() {
         if let serverBoard { result = .loaded(serverBoard.hiding(saving.union(saved))) }
@@ -127,12 +143,13 @@ import SwiftUI
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
 
-    /// Shows a pill, which goes by itself when Undo's 6 s are up (or when another takes its place).
-    func show(_ kind: Pill.Kind, undo: Undo? = nil) {
+    /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
+    func show(_ kind: Pill.Kind, undo: Undo? = nil, shownFor: Duration = NudgeMotion.undoWindow) {
         let shown = Pill(id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo)
         pill = shown
+        pillsShown += 1
         Task {
-            try? await clock.sleep(for: NudgeMotion.undoWindow)
+            try? await clock.sleep(for: shownFor)
             if pill?.id == shown.id { pill = nil }
         }
     }
@@ -171,6 +188,7 @@ import SwiftUI
             }
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
+            self.showRenewed(kept.renewed)
         }
     }
 
@@ -402,7 +420,7 @@ enum TodaySheet {
         switch self {
         case .card, .newDay: [.large]
         // A nudge's sheet fits its fields and four answers (frame Sheet/details · rhythm nudge); longer details scroll.
-        case .nudge: [.fraction(0.72), .large]
+        case .nudge: [.fraction(0.8), .large]
         case .cantMakeIt, .stillWant: [.medium]
         }
     }

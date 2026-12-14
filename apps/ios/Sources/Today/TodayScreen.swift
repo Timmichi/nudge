@@ -71,7 +71,11 @@ struct TodayScreen: View {
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
             if let board = store.board { await photos.load(board.contactIds) }
         }
-        .onDisappear { callingOff?.cancel() }
+        .onAppear { store.onToday = true }
+        .onDisappear {
+            callingOff?.cancel()
+            store.leftToday()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in attempt += 1
         }
@@ -191,6 +195,8 @@ struct TodayPill: View {
             Toast(title, detail: detail, undo: undo)
         case .soon:
             Toast("Reminders are coming soon")
+        case .renewed(let words):
+            Toast(words, systemImage: "arrow.triangle.2.circlepath")
         case .couldntSave:
             Button {
                 Task { await store.tryAgain() }
