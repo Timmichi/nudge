@@ -33,4 +33,16 @@ struct DrawerSwipeTests {
         #expect(!DrawerSwipe.startsOpening(from: CGPoint(x: 10, y: 400), moved: CGSize(width: 4, height: 20)))
         #expect(!DrawerSwipe.startsOpening(from: CGPoint(x: 10, y: 400), moved: CGSize(width: -12, height: 0)))
     }
+
+    // Break: judging the direction again at the end, so a swipe that drifts downward late shuts instead of opening.
+    @Test func anAcceptedSwipeStaysAcceptedWhenItDriftsDown() {
+        let start = CGPoint(x: 10, y: 400)
+        let accepted = DrawerSwipe.accepts(from: start, moved: CGSize(width: 12, height: 3), acceptedFrom: nil)
+        #expect(accepted)
+        let end = CGSize(width: 120, height: 140)
+        #expect(DrawerSwipe.accepts(from: start, moved: end, acceptedFrom: start))
+        #expect(DrawerSwipe.opens(dragged: end.width, predicted: end.width))
+        // A drag that was never accepted, and doesn't look like one now, still leaves the drawer alone.
+        #expect(!DrawerSwipe.accepts(from: CGPoint(x: 10, y: 300), moved: end, acceptedFrom: start))
+    }
 }

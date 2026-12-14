@@ -113,6 +113,12 @@ public enum DrawerSwipe {
         start.x <= edge && moved.width > 0 && moved.width > abs(moved.height)
     }
 
+    /// Whether a drag counts as the edge swipe: it was already accepted (it started at `acceptedFrom`), or it starts
+    /// opening now.
+    public static func accepts(from start: CGPoint, moved: CGSize, acceptedFrom: CGPoint?) -> Bool {
+        acceptedFrom == start || startsOpening(from: start, moved: moved)
+    }
+
     /// Opening: past 35% of the way, or flung past 70%.
     public static func opens(dragged: CGFloat, predicted: CGFloat) -> Bool {
         dragged > travel * 0.35 || predicted > travel * 0.7
@@ -143,6 +149,10 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
     /// back to 0 when a swipe ends or the system cancels it, and the page never stays part-way (from CodeRabbit).
     @GestureState(resetTransaction: Transaction(animation: NudgeMotion.chrome(reduceMotion: false)))
     private var drag: CGFloat = 0
+    /// Where the edge swipe that was accepted started: once accepted, it stays an edge swipe for the rest of that
+    /// gesture, however the finger drifts (from CodeRabbit). A new gesture starts somewhere else, so a cancelled one
+    /// can't carry over.
+    @State private var acceptedFrom: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -168,17 +178,23 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
     private var edgeDrag: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .updating($drag) { swipe, drag, _ in
-                // Once it has started following the finger, it keeps following it.
-                guard drag > 0 || DrawerSwipe.startsOpening(from: swipe.startLocation, moved: swipe.translation)
-                else { return }
+                guard accepts(swipe) else { return }
                 drag = max(swipe.translation.width, 0)
             }
+            .onChanged { swipe in
+                if acceptedFrom != swipe.startLocation && accepts(swipe) { acceptedFrom = swipe.startLocation }
+            }
             .onEnded { swipe in
-                guard DrawerSwipe.startsOpening(from: swipe.startLocation, moved: swipe.translation) else { return }
+                guard accepts(swipe) else { return }
+                acceptedFrom = nil
                 finish(
                     open: DrawerSwipe.opens(
                         dragged: swipe.translation.width, predicted: swipe.predictedEndTranslation.width))
             }
+    }
+
+    private func accepts(_ swipe: DragGesture.Value) -> Bool {
+        DrawerSwipe.accepts(from: swipe.startLocation, moved: swipe.translation, acceptedFrom: acceptedFrom)
     }
 
     /// Kept while the drawer is open, even when a finger has pushed the page all the way back, so the push still ends.
