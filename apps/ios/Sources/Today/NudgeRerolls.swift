@@ -57,8 +57,8 @@ extension NudgeCalls {
                 return .saved(
                     .init(
                         text: bubble.text, details: bubble.details,
-                        countsAs: CountsAs(rawValue: bubble.countsAs.rawValue) ?? .meetUp, yours: false,
-                        rerollsLeft: rolled.rerollsLeft))
+                        countsAs: CountsAs(rawValue: bubble.countsAs.rawValue) ?? .meetUp, stars: bubble.stars,
+                        yours: false, rerollsLeft: rolled.rerollsLeft))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .serviceUnavailable(let no): return .refused((try? no.body.json.error.rawValue) ?? "nudge_unavailable")

@@ -80,9 +80,11 @@ import Testing
         #expect(Set(rolls.map { $0["actionId"] as? String }).count == 1)
     }
 
-    // Break: a roll that went through (and used a roll) showing the old idea when Today's next read fails.
+    // Break: a roll that went through (and used a roll) showing the old idea, or the old kind's stars (a Call's 40 for
+    // what is now a Text), when Today's next read fails.
     @Test func aRollShowsEvenWhenTodayCantBeRead() async {
         let bubble = Self.bubble.replacingOccurrences(of: "Ask how the week went", with: "Grab a coffee")
+            .replacingOccurrences(of: #""countsAs":"call","stars":40"#, with: #""countsAs":"text","stars":10"#)
         let (store, _) = await store(then: [
             .json(.ok, #"{"bubble":\#(bubble),"rerollsLeft":2}"#), .json(.internalServerError, "{}"),
             .json(.internalServerError, "{}"), .json(.internalServerError, "{}"),
@@ -90,6 +92,7 @@ import Testing
         #expect(await store.reroll("n1", .surprise) == nil)
         let shown = store.board?.days.first?.open.first
         #expect(shown?.title == "Grab a coffee")
+        #expect(shown?.stars == 10)
         #expect(shown?.nudge?.rerollsLeft == 2)
     }
 
