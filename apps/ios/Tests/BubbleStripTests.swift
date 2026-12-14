@@ -103,4 +103,38 @@ struct BubbleStripTests {
         #expect(s.order == ["d", "a", "b", "c", "e", "f"])
         #expect(s.rearranged(["b", "c", "d", "e", "f"], at: { places[$0] }) == ["d", "b", "e", "c", "f"])
     }
+
+    /// Breaks if a slow release between two bubbles lands on the wrong one at some frame rates (CodeRabbit on #275): the
+    /// landing spring's own speed would restart the free glide. Let go at 2.4 with no speed, it lands on 2 at 30, 60
+    /// and 120 frames a second, and says it's moving until it has.
+    @Test func aSlowReleaseLandsOnTheNearestBubbleAtAnyFrameRate() {
+        for rate in [30.0, 60, 120] {
+            var s = strip(["a", "b", "c", "d", "e", "f"])
+            run(&s, seconds: 1)
+            s.dragBegan()
+            _ = s.dragChanged(1.4)
+            s.dragEnded(velocity: 0)
+            #expect(s.moving)
+            for _ in 0..<Int(rate * 2) { s.step(1 / rate) }
+            #expect(s.scroll == 2, "at \(rate) a second")
+            #expect(!s.moving)
+        }
+    }
+
+    /// Breaks if a glide keeps aiming past the end after the strip gets shorter (CodeRabbit on #275): heading for 7 of
+    /// ten, then down to six bubbles, it would still travel toward 7 before coming back to 3.
+    @Test func aGlideStaysWithinAStripThatGotShorter() {
+        var s = strip((0..<10).map { "b\($0)" })
+        s.glide(to: 7)
+        s.step(1.0 / 60)
+        s.set(BubbleStrip.firstOrder((0..<6).map { "b\($0)" }), glideToStart: false)
+        var farthest = s.scroll
+        for _ in 0..<240 {
+            s.step(1.0 / 60)
+            farthest = max(farthest, s.scroll)
+        }
+        // The glide's spring overshoots its end by a hair (about 0.01), not by four bubbles.
+        #expect(farthest <= s.maxScroll + 0.05)
+        #expect(s.scroll == s.maxScroll)
+    }
 }

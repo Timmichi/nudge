@@ -22,6 +22,8 @@ struct BubbleStrip {
     private var dragging = false
     private var dragStart: Double = 1
     private var goal: Double?
+    /// The bubble a landing springs to, kept until it settles: the spring's own speed never restarts the glide.
+    private var landing: Double?
     private var bumped = false
     private var clock: Double = 0
 
@@ -37,8 +39,11 @@ struct BubbleStrip {
     var atEnd: Bool { maxScroll > minScroll && scroll >= maxScroll - 0.4 }
     /// How far along, 0 at the start to 1 at the end, for the line that shows while scrolling.
     var progress: Double { min(max((scroll - minScroll) / max(maxScroll - minScroll, 1), 0), 1) }
-    /// Still gliding or landing: the board needs full frame rate.
-    var moving: Bool { dragging || goal != nil || velocity != 0 || scroll < minScroll || scroll > maxScroll }
+    /// Still gliding or landing, or let go between two bubbles: the board needs full frame rate.
+    var moving: Bool {
+        dragging || goal != nil || landing != nil || velocity != 0 || scroll != scroll.rounded() || scroll < minScroll
+            || scroll > maxScroll
+    }
 
     /// The strip's first order: the most important at the front (second from the left, the biggest), then the 4th on
     /// the left, the 2nd and 3rd on the right, then the 5th peeking in, the 6th…
@@ -76,7 +81,14 @@ struct BubbleStrip {
     /// New bubbles on the strip: the view lays them out (`firstOrder` or `rearranged`) and glides back to the start.
     mutating func set(_ order: [String], glideToStart: Bool) {
         self.order = order
-        if glideToStart { glide(to: minScroll) } else { scroll = min(max(scroll, minScroll), maxScroll) }
+        if glideToStart {
+            glide(to: minScroll)
+        } else {
+            // A shorter strip: where it's headed comes within the new ends too.
+            scroll = min(max(scroll, minScroll), maxScroll)
+            goal = goal.map { min(max($0, minScroll), maxScroll) }
+            landing = landing.map { min(max($0, minScroll), maxScroll) }
+        }
     }
 
     // MARK: Scrolling
@@ -86,6 +98,7 @@ struct BubbleStrip {
         teasing = false
         dragStart = scroll
         goal = nil
+        landing = nil
         bumped = false
     }
 
@@ -118,6 +131,7 @@ struct BubbleStrip {
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
         goal = min(max(target, minScroll), maxScroll)
+        landing = nil
     }
 
     /// Moves on by `dt` seconds: momentum that fades, then a soft landing on a bubble; past an end it eases back.
@@ -134,9 +148,9 @@ struct BubbleStrip {
             velocity = 0
             scroll += (end - scroll) * (1 - exp(-10 * dt))
             if abs(end - scroll) < 0.002 { scroll = end }
-        } else if abs(velocity) < 1.2 {
+        } else if let rest = landing ?? (abs(velocity) < 1.2 ? min(max(scroll.rounded(), minScroll), maxScroll) : nil) {
             // A stiff spring, so it steps in small slices to stay steady at any frame rate.
-            let rest = min(max(scroll.rounded(), minScroll), maxScroll)
+            landing = rest
             let k = pow(2 * .pi / Self.landResponse, 2)
             let c = 4 * .pi * Self.landDamping / Self.landResponse
             let h = dt / 4
@@ -155,6 +169,7 @@ struct BubbleStrip {
         scroll = place
         velocity = 0
         goal = nil
+        landing = nil
     }
 
     // MARK: Spots
