@@ -6,9 +6,11 @@ do. Server and iOS run as two tracks; iOS starts on fakes of the new answers and
 - [x] **0. F: answer `spec.md`'s questions A to C, and OK the tables and the API.** (2026-12-14.)
 
 Server
-- [ ] **1. The tables** (`0013_stars_streak`). Shows: the schema test; `star_events` filled from today's
-  `stars_earned`, with the total unchanged; the new pip reasons accepted, an unknown one refused.
-- [ ] **2. Star limits** (`rules/stars.ts`, done, caught-up and Undo write `star_events`). Shows: fast-check
+- [ ] **1. The tables** (`0013_stars_streak`), with done, caught-up and Undo writing `star_events` beside
+  `stars_earned` from then on. Shows: the schema test; `star_events` filled from today's `stars_earned`, with the total
+  unchanged; a done and an Undo after the migration kept in step in both; the new pip reasons accepted, an unknown one
+  refused.
+- [ ] **2. Star limits** (`rules/stars.ts`; the total switches to the ledger after a check that it matches `stars_earned`). Shows: fast-check
   properties for the biggest-per-friend rule (by worth, so the week's limit can't lower it), 800 a week and 30 a day
   for yourself, and any order of done and Undo (the week's later rows worked out again too); Today's live per-friend
   numbers matching each friend's row in the done answer below the week's limit (a bubble with two friends can show ★80

@@ -57,7 +57,10 @@ earned after it this week, in the same transaction: undo the text and the meet-u
 week, undo Sam's text and Priya's call that paid 0 pays its 10. A wiped
 bubble keeps its rows (bubble emptied), so the ledger never loses stars; from `0013` on, the wipe paths (`wipe.ts`)
 stop adding to `users.stars_from_wiped`, so no star is counted twice. Migration: one `kind` row per existing
-`bubble_members.stars_earned`. Until a later contract migration moves it into the ledger, the total is the ledger plus
+`bubble_members.stars_earned`, worth and amount both what it earned; those rows count toward their week as they stand
+(a week already past 800 when `0013` ships pays nothing more that week), and the limits apply only to awards made after
+it. The same PR makes done, caught-up and Undo write `star_events` beside `stars_earned`, so the ledger is current from
+the day it ships; the total reads the ledger only from task 2, once a check shows both agree for every user. Until a later contract migration moves it into the ledger, the total is the ledger plus
 `users.stars_from_wiped`, as `done.ts` adds it today (expand-only, as `0006` did).
 
 **`check_in_days`** (new): user, day, first shown at, closes at (first shown + 12 h, never past 7 days after the day
@@ -95,14 +98,15 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
   toward the next pip, never below 1 or above 5, "made up" cancels its own loss.
 - **`checkin.ts`**: which days wait, each one's closing time, which answers each row offers, and what Submit settles.
 - **Property tests (fast-check)**, as section 9 requires: a friend never earns more than their biggest thing in a day;
-  a week never passes 800; any order of done and Undo ends with the same total as doing only what's left; the
+  a week that started after `0013` never passes 800; any order of done and Undo ends with the same total as doing only what's left; the
   streak never drops after a single miss; two misses in a row always end it, and a quiet day between them doesn't count as one; every
   rule gives the same answer in UTC−10, UTC+14 and on both daylight-saving nights; nothing settles before 3 AM.
 
 ## Settling
 
 An hourly job (the F5 job's queue) settles, oldest first and in one transaction per user: every day that ended (3 AM)
-with nothing waiting, at once; every check-in day past its closing time; and every day 7 days old that nobody came back
+with nothing waiting, at once, unless an earlier day is still waiting (days always settle in date order, so pips come
+out the same whatever order things were answered in: a later finished day waits for the earlier check-in); every check-in day past its closing time; and every day 7 days old that nobody came back
 for. Submit settles the same way at once. A day with something still waiting (promises to yourself and late nudges
 aside) puts the streak "on hold": no strike and no pip until it settles.
 
