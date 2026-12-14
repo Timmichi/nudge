@@ -1,0 +1,170 @@
+# 008 Stars and streak (F7): spec
+
+Status: DRAFT (2026-12-14). The founder OK'd the tables and the API and answered A, B and C (2026-12-14).
+The behaviour comes from `nudge-rebuild-spec.md` F7 (section 8) and isn't repeated here; this file adds only what
+building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhythms and Next day (`specs/005-promises`,
+`specs/006-nudges`).
+
+## What you can do when F7 is done
+
+1. **Stars with limits.** Only the biggest thing per friend per day counts, at most 800 a week (Monday 3 AM to Monday
+   3 AM, your time) and 30 a day from promises to yourself. A friend's bubbles show what they'd still earn, live: text
+   Sam and his meet-up drops from ★80 to ★70, and its pill says "Met up with Sam ★ +70". The weekly limit never changes
+   a bubble: within 100 of it the stars chip shows "770 / 800", the pill that reaches it says "★ +30 · week's stars
+   full", and "Full week ★" plays once. The done pill still says why when nothing was added ("Noah's stars already
+   earned today", "Full week of stars").
+2. **A real streak.** The flame counts the days you showed up for someone. A day is cleared when everything on Today is
+   answered and nothing broke. Promises to yourself, and a nudge Nudge made, re-dated or reopened after the day had
+   started (not one your own Undo brought back), never stop a day clearing or put the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
+   the at-risk flame; a second miss in a row starts it over. A month with no miss gets the white-gold ring.
+3. **The check-in.** When your day ends (3 AM), nothing is decided. Open things wait, and the next open starts with
+   "Did these happen yesterday?" (or "Welcome back", a section per day, up to 7 days back). Each row has two answers,
+   and Submit settles each day in order: pips, missed days and the streak, stars, rhythms. The "2 to settle · closes 8:40 PM"
+   pill brings it back after Later.
+4. **Pips that move.** Down one for a broken promise or a rhythm running out (then one more every rhythm length while overdue), up
+   one for every three separate days you did something for that friend, at most one change per friend a day.
+5. **Moments.** Every day the streak goes up takes over the screen for a moment: the flame grows in the middle, the
+   number ticks up, and a tap dismisses it. Milestones (3, 7, 14, 30, 50, 100, 200, 365) get a bigger version. The
+   streak-lost sheet shows once, and tapping the chips opens the streak and stars sheets.
+
+Not in F7: the check-in's "Anything else happen? Tell Nudge…" understanding what you typed (F9: the line opens Tell Nudge
+as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1: Q37, answered 2026-12-14), stars buying anything (Q19, v1.1).
+
+## Built already, and what's left
+
+| Built (merged) | Still to build in F7 |
+|---|---|
+| Stars per kind, doubled (`rules/stars.ts`); the Kept your word bonus and its second beat; a promise to yourself pays 10, and the same words twice a day pay once (`rules/promises.ts`) | Once per friend a day (the biggest counts), 800 a week, 30 a day from promises to yourself; the done pill's "why no stars" line from the server |
+| The done pills and Undo (F4); Today's "done of what's still for today" count | The star ledger (`star_events`) and a total computed from it |
+| The living flame in five colours, the drawn rainbow star (#260, #285); the faded flame at 0 | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the full-screen moment each time it goes up, bigger at milestones; haptics and the fire sound |
+| `friends.pips` (a new friend starts at 3) and the `pip_changes` history (only `new_friend` so far); pips on the hold stage | Every other pip rule, written by the settling code only |
+| Rhythm renewal and overdue (F5) | A rhythm running out costs a pip when its day settles |
+| Next day and Start over (F5) | Next day moves the check-in's clocks too (below) |
+
+## The tables (migration `0013_stars_streak`; OK'd 2026-12-14)
+
+The main spec's section 6 names `star_event`, `check_in_day` and `settled_day`. `settled_days` replaced `strike`
+(OK'd 2026-12-14). The streak sheet's month shows every settled day (flame, dot or missed), not only the missed ones,
+so one row per settled day is simpler than computing cleared days back from the bubbles.
+
+**`star_events`** (new): user, friend (empty for a promise to yourself), bubble (emptied if the bubble is ever wiped),
+reason (`kind` or `kept_your_word`), worth (what it was worth before the week's limit), amount (what it paid, 0 or
+more), kind (copied), source (`bubble`, or `wiped` for stars kept from before the ledger), day (the user's date it
+counts on; empty on a `wiped` row, so no week counts it), created at. Unique per user, bubble, friend and reason.
+
+- **Sums.** The total and the week's total are sums of `amount`. A friend's day is the biggest worth of any one bubble
+  done for them that day (its kind and Kept your word rows together), so a meet-up cut to 30 by the week's limit still
+  counts as 80 for Sam, and a text with its bonus counts as 15 whether its rows were migrated or new. A second, bigger
+  thing for the same friend that day pays only the difference.
+- **Undo** removes its rows and works out again, from the rows left and in done order, that friend's day and every row
+  earned after it this week, in the same transaction: undo the text and the meet-up's row goes back to 80; at 790 for
+  the week, undo Sam's text and Priya's call that paid 0 pays its 10.
+- **Wipes** keep the wiped bubble's rows (bubble emptied), so the ledger never loses stars.
+- **Moving to the ledger, in two steps.** Task 1 (`0013`): one `kind` row per existing `bubble_members.stars_earned`
+  (worth and amount both what it earned), one `wiped` row per user for `users.stars_from_wiped`, and done, caught-up and
+  Undo writing `star_events` beside `stars_earned` from then on; the total, wipes and the counter work as today. The limits
+  start when task 2 ships. Stars earned before then stay as earned, even where the new rules would have paid less (two
+  things for Sam on one day keep 10 + 80): the rules are new, and nobody loses stars they were shown. Those rows count
+  toward their week as they stand (a week already past 800 pays nothing more that week). Task 2 first reconciles the ledger with `stars_earned` for every row from
+  before the switch (adds what's missing, fixes what changed, removes what was undone), so anything the previous release
+  wrote or undid during the deploy is caught, checks that the totals match for every user, then switches the total to
+  the ledger. Every wipe path (a bubble, "Delete now", a friend) keeps adding to the counter until the contract
+  migration, so rolling back to task 1 never loses stars; the ledger total never reads the counter. A later contract
+  migration drops `stars_earned` and `stars_from_wiped` (expand-only, as `0006` did).
+
+**`check_in_days`** (new): user, day, first shown at, closes at (first shown + 12 h, never past 7 days after the day
+ended), settled at, settled by (`submit`, `closed` or `unvisited`: nobody came back within 7 days). Unique per user and
+day. "Settled by" is the product-market-fit report's "check-in answered or closed unanswered".
+
+**`settled_days`** (new): user, day, result (`showed_up`, `quiet` or `missed`), left open (for a
+missed day: the titles of what was left or broke, copied, as `strike` would have held them; for the streak sheet's
+"Tue · missed · 'Bring Noah some soup' wasn't answered"), settled at. Unique per user and day. Append-only. The streak,
+the best streak, days showed up, the at-risk flame and the month ring are all computed from it.
+
+**`users`** gains `streak_seen` (the streak the app last showed, so the number ticks up on the next open),
+`streak_lost` (set when settling ends a streak: the day it ended, the streak it ended and the best; `POST /streak/seen`
+sends that day back and clears it only if it still matches, so the lost sheet shows once even if several days settle
+at once and the streak climbs back, and a late acknowledgement never clears a newer loss) and `full_week_shown_on` (the Monday of the week "Full week ★" last played).
+
+**`pip_changes`**: the reason CHECK gains `broken_promise`, `rhythm_ran_out`, `overdue`, `earned` and `made_up`, and a
+`bubble` column (optional). `at` is the day things happened, not when the check-in was answered.
+
+The product-market-fit report needs no other column: the done time and kind come from `bubble_changes` (kind `done`)
+and `star_events`, the check-in from `check_in_days.settled_by`, and the pip changes with their dates from `pip_changes`.
+
+## The rules (`src/rules/`, no database)
+
+- **`stars.ts`**: one function, the facts in (what you did, the friend's stars today, the week so far, your own
+  promises today, same words), the award out: amount, reason, why none (`friend_today`, `week_full`, `yourself_today`)
+  and whether it reached the week's 800. The same function gives each bubble its live number (what it would earn now,
+  leaving the week out), so the bubble and the pill agree, except at the week's limit (a ★80 bubble can pay +30 there,
+  and the pill says why). A bubble that would add nothing shows no number. Each friend on a bubble earns on their own
+  row, as today; a bubble with several friends shows the most any one of them would still add, and the pill shows
+  what was paid in all, also when only some of them were there.
+- **`streak.ts`**: a day's result from its rows; the streak from the settled days (never miss twice, quiet days skipped);
+  best, days showed up, at risk, month ring, the next milestone and the flame's colour.
+- **`pips.ts`**: a friend's change for a settled day: one at most, a loss beats a gain, a day with a loss doesn't count
+  toward the next pip, never below 1 or above 5, "made up" cancels its own loss.
+- **`checkin.ts`**: which days wait, each one's closing time, which answers each row offers, and what Submit settles.
+- **Property tests (fast-check)**, as section 9 requires: a friend never earns more than their biggest thing in a day;
+  a week that started after task 2 shipped never passes 800; any order of done and Undo ends with the same total as doing only what's left; the
+  streak never drops after a single miss; two misses in a row always end it, and a quiet day between them doesn't count as one; every
+  rule gives the same answer in UTC−10, UTC+14 and on both daylight-saving nights; nothing settles before 3 AM.
+
+## Settling
+
+An hourly job (the F5 job's queue) settles, oldest first and in one transaction per user: every day that ended (3 AM)
+with nothing waiting, at once, unless an earlier day is still waiting (days always settle in date order, so pips come
+out the same whatever order things were answered in: a later finished day waits for the earlier check-in); every check-in day past its closing time; and every day 7 days old that nobody came back
+for. Submit settles the same way at once. A day with something still waiting (promises to yourself and late nudges
+aside, as in Submit) puts the streak "on hold": no strike and no pip until it settles.
+
+**Before 3 AM**, today isn't settled, but the streak can already go up: when the last open thing on Today is answered on
+a day you showed up for someone, the done answer carries `streak: { days, wentUp }`, counting today as cleared. It
+stays provisional until the day settles, so an Undo that reopens something takes it back down.
+
+**Next day** counts as 24 hours passing: anything a check-in has already shown closes at the next Next day if it's still open, and
+a day nobody came back to settles itself after 7 Next days. So a week with a miss, a win-back and a second miss takes a
+minute to test.
+
+## The API (OK'd 2026-12-14)
+
+| Route | New or changed | Answer |
+|---|---|---|
+| `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { on, from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
+| `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above). Every other answer that can clear Today (skip, not today, promise, call off, and their Undo) carries the same `streak` |
+| `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, title, kind, answers }] }`; the first read sets `first_shown_at` |
+| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started (not one your own Undo brought back), which may be left blank and settle as they stand; settles those days in order and returns, per day, the pip changes, the stars and the streak |
+| `GET /stars` | new | this week against 800 and the values, for the stars sheet |
+| `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone |
+| `POST /streak/seen` | new | `{ days, lostOn }`: the app has shown this number, and the lost sheet for the loss on `lostOn` if any (ends `wentUp`; clears `streak_lost` only when its day matches) |
+
+Every new route has the two-account test (B never sees or answers A's check-in).
+
+## Screens (frames in `nudge-v1-final.pen`)
+
+Drawn: `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· welcome back, several days`, `Toast · to settle`,
+`Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
+`Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0`, `Tell/welcome-back · what happened`.
+
+Not drawn yet: the full-screen moment when the streak goes up, its bigger milestone version (with the colour change at
+day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
+motion, so they're tried in the motion prototype first, like Today was, then drawn on a board for the Components page.
+
+## Questions for the founder
+
+**Answered (2026-12-14):**
+- **A. Two things for the same friend on the same day:** a, the extra only ("Met up with Sam ★ +70"), with that
+  friend's other bubbles updating live so the pill matches the bubble. The weekly limit never rewrites bubbles (above).
+- **B. Pausing and grace (Q37):** a, no pause in v1. Never miss twice is the grace; the testers show whether more is needed.
+- **C. Streak moments:** every day the streak goes up takes over the screen for a moment (the flame grows, the number
+  ticks up, a tap dismisses it), and milestones get a bigger version. Tried in the motion prototype first.
+
+## Acceptance criteria
+
+- The rules above, each as a fast-check property or a test written from this spec, in time zones ahead of and behind UTC.
+- Any order of done and Undo leaves `star_events` matching what's still done; the total never goes down when a row is wiped.
+- A check-in Submit sent twice settles once; B can't read or answer A's check-in; nothing settles before 3 AM.
+- On your iPhone, with Next day: a day with a miss and the at-risk flame, the next day cleared (the streak kept), two
+  misses in a row (the lost sheet once), the check-in after three days away, a pip down for a broken promise and up after three days,
+  "Noah's stars already earned today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "week's stars full", the streak going up full screen, the streak and stars sheets (screenshots).
