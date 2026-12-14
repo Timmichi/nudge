@@ -29,29 +29,20 @@ struct ComingUpView: View {
     @State private var openMonths: Set<String> = []
     @Environment(\.scenePhase) private var scenePhase
     @Environment(ChromeState.self) private var chrome
+
     /// What's typed in search at the bottom (spec 009).
     private var search: String { chrome.searchText }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    HStack(spacing: NudgeSpace.s) {
-                        ForEach(Filter.allCases, id: \.self) { option in
-                            FilterChip(option.title, selected: filter == option) { filter = option }
-                        }
-                    }
-                    content
+        ListPage(line: countLine, title: "Coming up", onMenu: onMenu) {
+            HStack(spacing: NudgeSpace.s) {
+                ForEach(Filter.allCases, id: \.self) { option in
+                    FilterChip(option.title, selected: filter == option) { filter = option }
                 }
-                .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s).padding(.bottom, NudgeSpace.xxl)
             }
-            .scrollDismissesKeyboard(.immediately)
-            .refreshable { await store.load() }
-            // Room for the frame's bottom, which the list runs under.
-            .contentMargins(.bottom, NudgeChrome.bottomHeight + NudgeSpace.xxl, for: .scrollContent)
+            content
         }
-        .nudgeSoftPage()
+        .refreshable { await store.load() }
         // Read again on opening the tab and when the day changes: tomorrow's promises move to Today.
         .task { await store.load() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
@@ -63,21 +54,6 @@ struct ComingUpView: View {
         .onChange(of: scenePhase) { old, new in
             if old != .active && new == .active { Task { await photos.load(store.contactIds) } }
         }
-    }
-
-    // The same layout as Today's and Friends' headers (a line, then the title), so the title and the gear don't move
-    // when you switch tabs.
-    private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(countLine).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                Text("Coming up").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: NudgeSpace.s)
-            MenuButton(onSoftPage: true, action: onMenu)
-        }
-        .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)
     }
 
     /// "3 promises ahead", "Nothing planned yet", or "What's ahead" until the list is read.

@@ -39,3 +39,26 @@ import SwiftUI
         searchText = ""
     }
 }
+
+/// When a list condenses the bottom (spec 009, the prototype's rule): scrolling down 30 pt past where the scroll last
+/// turned condenses it; scrolling up 30 pt, or coming within 24 pt of the top, brings it back.
+struct CondenseRule {
+    /// Where the scroll last turned.
+    private var anchor: CGFloat = 0
+    private(set) var condensed = false
+
+    /// Feeds the list's new scroll offset (0 at the top); returns whether the bottom is condensed now.
+    mutating func scrolled(to offset: CGFloat) -> Bool {
+        if offset < 24 {
+            condensed = false
+            anchor = offset
+        } else if condensed ? offset > anchor : offset < anchor {
+            // Still going the way that set it: the turn moves along.
+            anchor = offset
+        } else if abs(offset - anchor) > 30 {
+            condensed = offset > anchor
+            anchor = offset
+        }
+        return condensed
+    }
+}
