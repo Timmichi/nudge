@@ -120,6 +120,53 @@ describe("a catch-up renews the rhythm", () => {
     expect(await rhythmOf()).toEqual({ rhythm_days: 7, next_rhythm_days: 30 });
   });
 
+  // Review of #231: a rhythm changed after the keep is a later change, so Undo is too late (as after an edit) and
+  // nothing is half put back. Keeping basketball renews Sam weekly; within Undo's 10 seconds the rhythm sheet makes
+  // him daily. Break: Undo putting weekly back over the daily you just chose, or undoing the catch-up but leaving his
+  // due day and nudge as the catch-up made them.
+  it("is too late once the rhythm has been changed since", async () => {
+    await weeklySam("nudge");
+    const basketball = await promiseWithSam();
+    const kept = await done(a, basketball);
+    const changed = await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: { days: 1 } });
+    expect(changed.statusCode).toBe(200);
+    const after = await rhythmOf();
+    expect((await undo(a, basketball, kept.json<{ changeId: string }>().changeId)).json()).toEqual({ error: "too_late" });
+    expect([await rhythmOf(), await nudgeState()]).toEqual([after, "not_needed"]);
+    const stillKept = await pool.query<{ state: string }>("select state from bubble_members where bubble_id = $1", [basketball]);
+    expect(stillKept.rows.map((r) => r.state)).toEqual(["done"]);
+  });
+
+  // Review of #258: a later catch-up with Sam rewriting his rhythm isn't a rhythm-sheet change, so Undo of an earlier,
+  // backdated one still works. Sam every 2 weeks, last caught up Tue Dec 8; the sheet makes him weekly (due Tue Dec
+  // 15); "We caught up" backdated to Mon Dec 7 moves nothing; basketball kept today restarts his clock. Break: Undo of
+  // the Dec 7 catch-up answering too_late because basketball rewrote the due day it compares.
+  it("still undoes an earlier catch-up when a later one renewed the rhythm since", async () => {
+    await weeklySam("nudge");
+    await pool.query("update friends set rhythm_days = 14, last_caught_up_on = '2026-12-08' where id = $1", [sam]);
+    expect((await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: { days: 7 } })).statusCode).toBe(200);
+    const id = randomUUID();
+    const earlier = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id, countsAs: "call", day: "2026-12-07" });
+    expect(earlier.statusCode).toBe(201);
+    expect((await done(a, await promiseWithSam())).statusCode).toBe(200);
+    const undone = await call(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: earlier.json<{ changeId: string }>().changeId });
+    expect(undone.statusCode).toBe(200);
+  });
+
+  // CodeRabbit on #258: a backdated catch-up is still too late to undo once you changed the rhythm, whatever later
+  // catch-up the dates show. Sam last caught up Tue Dec 8; "We caught up" backdated to Mon Dec 7, then the sheet makes
+  // him daily. Break: Undo going through because Dec 8 is later than Dec 7.
+  it("is too late for a backdated catch-up once the rhythm has been changed since", async () => {
+    await weeklySam("nudge");
+    await pool.query("update friends set last_caught_up_on = '2026-12-08' where id = $1", [sam]);
+    const id = randomUUID();
+    const earlier = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id, countsAs: "call", day: "2026-12-07" });
+    expect(earlier.statusCode).toBe(201);
+    expect((await call(a, "PATCH", `/v1/friends/${sam}`, { rhythm: { days: 1 } })).statusCode).toBe(200);
+    const undone = await call(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: earlier.json<{ changeId: string }>().changeId });
+    expect(undone.json()).toEqual({ error: "too_late" });
+  });
+
   // Review of #223: Undo never erases a later catch-up (undo.ts recatchUp). Break: undoing the first of two keeps
   // reopening the nudge and putting the waiting monthly rhythm back while the second still stands.
   it("keeps the renewal when a later catch-up still stands", async () => {

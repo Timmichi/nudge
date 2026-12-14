@@ -4,10 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// GET /v1/today learns rhythm (specs/006-nudges "Covering" and "A bubble reads"): a promise with Sam dated on or before
-// his due day hides his rhythm nudge (once overdue, one dated today to 7 days ahead), which then leaves the strip's
-// count too, and comes back the moment nothing covers it. A bubble reads whose words it is, a rhythm nudge's rerolls
-// left, and whether Not today is on offer. Expected answers from the spec.
+// GET /v1/today learns rhythm (specs/006-nudges "Covering" and "A bubble reads"): a promise with Sam dated after his
+// clock started and on or before his due day hides his rhythm nudge (once overdue, one dated today to 7 days ahead),
+// which then leaves the strip's count too, and comes back the moment nothing covers it. A bubble reads whose words it
+// is, a rhythm nudge's rerolls left, and whether Not today is on offer. Expected answers from the spec.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -17,9 +17,14 @@ const la = (local: string) => new Date(new Date(`${local}Z`).getTime() + 8 * 360
 let a: Signed;
 let sam: string;
 
-// An open rhythm nudge for `who` (Sam unless named), showing from `day` and due on `dueOn`.
-async function rhythmNudge(day: string, dueOn: string, who?: string): Promise<string> {
+// An open rhythm nudge for `who` (Sam unless named), showing from `day` and due on `dueOn`. Their clock is set to match:
+// added on `addedOn`, by default one rhythm (14 days, friend()'s) before the due day, as the nightly job would have
+// found them.
+async function rhythmNudge(day: string, dueOn: string, who?: string, addedOn?: string): Promise<string> {
   const friendId = who ?? sam;
+  const added = new Date(`${addedOn ?? dueOn}T12:00:00Z`);
+  if (addedOn === undefined) added.setUTCDate(added.getUTCDate() - 14);
+  await pool.query("update friends set created_at = $2 where id = $1", [friendId, la(added.toISOString().slice(0, 19))]);
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, due_on, rerolls_left, written_by)
      values ('nudge', 'rhythm', 'Send that playlist', 'text', $1, $2, 3, 'nudge') returning id`,
@@ -136,6 +141,23 @@ describe("a promise covers the rhythm nudge", () => {
     await promiseOn("2026-12-09");
     accounts.clock.now = la("2026-12-10T10:00:00");
     expect(await ids()).toEqual([]);
+  });
+});
+
+// Review of #231: a promise from before the last catch-up can't renew the stretch running now, so it doesn't cover it.
+// Dinner with Sam Wed Dec 9, never answered; "We caught up" with Sam Thu Dec 10, so he's due Thu Dec 24, in his window
+// from Sun Dec 20. Break: the old dinner hiding every rhythm nudge for Sam from then on.
+describe("a promise from before the clock started", () => {
+  it("doesn't hide the rhythm nudge", async () => {
+    accounts.clock.now = la("2026-12-09T10:00:00");
+    await promiseOn("2026-12-09");
+    accounts.clock.now = la("2026-12-10T10:00:00");
+    const caughtUp = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call" });
+    expect(caughtUp.statusCode).toBe(201);
+    // Added long before the dinner, so only the catch-up starts the clock after it.
+    const nudge = await rhythmNudge("2026-12-20", "2026-12-24", sam, "2026-11-01");
+    accounts.clock.now = la("2026-12-20T10:00:00");
+    expect(await ids()).toEqual([nudge]);
   });
 });
 

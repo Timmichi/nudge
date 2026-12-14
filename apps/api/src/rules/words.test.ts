@@ -107,18 +107,19 @@ describe("a birthday nudge's words", () => {
 // Dec 8. Break: a line for a move that still covers (or never did), the wrong day word, or a name lowercased.
 describe("the back line on a rhythm nudge", () => {
   const moved = (text: string, oldDay: string, day: string) => ({ kind: "moved" as const, text, oldDay, day, names: ["Noah"] });
+  const due = { start: "2026-11-27", dueOn: "2026-12-11" };
   it("says what took the cover away", () => {
-    expect(backLine("2026-12-11", today, [moved("Dinner", "2026-12-11", "2026-12-12")])).toBe("Back: dinner moved to Sat");
-    expect(backLine("2026-12-11", today, [{ kind: "cancelled", text: "BBQ", day: "2026-12-10", oldDay: null, names: [] }])).toBe(
+    expect(backLine(due, today, [moved("Dinner", "2026-12-11", "2026-12-12")])).toBe("Back: dinner moved to Sat");
+    expect(backLine(due, today, [{ kind: "cancelled", text: "BBQ", day: "2026-12-10", oldDay: null, names: [] }])).toBe(
       "Back: BBQ called off",
     );
     // Review of #231: a friend's name at the start stays as written.
-    expect(backLine("2026-12-11", today, [moved("Noah's drinks", "2026-12-11", "2026-12-12")])).toBe(
+    expect(backLine(due, today, [moved("Noah's drinks", "2026-12-11", "2026-12-12")])).toBe(
       "Back: Noah's drinks moved to Sat",
     );
   });
   it("says nothing for a move that still covers, or one that never did", () => {
-    expect(backLine("2026-12-11", today, [moved("Dinner", "2026-12-10", "2026-12-11")])).toBeNull();
-    expect(backLine("2026-12-11", today, [moved("Dinner", "2026-12-12", "2026-12-13")])).toBeNull();
+    expect(backLine(due, today, [moved("Dinner", "2026-12-10", "2026-12-11")])).toBeNull();
+    expect(backLine(due, today, [moved("Dinner", "2026-12-12", "2026-12-13")])).toBeNull();
   });
 });

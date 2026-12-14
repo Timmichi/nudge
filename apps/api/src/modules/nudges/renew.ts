@@ -15,6 +15,11 @@ export interface RhythmBefore {
   nextRhythmDays: number | null;
   // What renew did to it: closed it (not_needed), or re-dated it (still open).
   nudge: { bubbleId: string; dueOn: string | null; did: "closed" | "redated" } | null;
+  // How many rhythm-sheet changes (friend_changes, kind rhythm) the friend had when the catch-up renewed them, so Undo
+  // can tell one made since. A count, not the newest row: rows are only ever added, and a count doesn't depend on
+  // which transaction's clock stamped them. Catch-ups only (a "Sam cancelled" has no Undo); change rows saved before
+  // it was kept are past Undo's 10 seconds.
+  rhythmChanges?: number;
 }
 
 // A rhythm nudge another catch-up made unnecessary: it floats off, and the done answer says whose rhythm renewed.
@@ -104,6 +109,7 @@ export async function renewRhythms(
       rhythmDueOn: row.rhythm_due_on,
       nextRhythmDays: row.next_rhythm_days,
       nudge: null,
+      ...(kind === "catch_up" ? { rhythmChanges: await rhythmChangesOf(db, userId, row.id) } : {}),
     };
     before.push(kept);
     // last_caught_up_on is the caller's to write (it already did before F5); the rest of the rhythm is written here.
@@ -138,6 +144,27 @@ export async function renewRhythms(
     }
   }
   return { before, floated };
+}
+
+// How many rhythm-sheet changes a friend has. Only the rhythm sheet writes these rows (a catch-up renewing the rhythm
+// doesn't), so one more marks a change you made.
+async function rhythmChangesOf(db: Db, userId: string, friendId: string): Promise<number> {
+  const found = await db.query<{ n: number }>(
+    "select count(*)::int as n from friend_changes where user_id = $1 and friend_id = $2 and kind = 'rhythm'",
+    [userId, friendId],
+  );
+  return found.rows[0]?.n ?? 0;
+}
+
+// Whether you changed any of these friends' rhythm on the rhythm sheet since the catch-up renewed it (within Undo's
+// 10 seconds): then Undo is too late, like any later change, rather than putting the old rhythm back over yours or
+// leaving half the catch-up undone. A later catch-up writes no such row, so it never blocks Undo.
+export async function rhythmChangedSince(db: Db, userId: string, before: RhythmBefore[]): Promise<boolean> {
+  for (const b of before) {
+    if (b.rhythmChanges === undefined) continue;
+    if ((await rhythmChangesOf(db, userId, b.friendId)) > b.rhythmChanges) return true;
+  }
+  return false;
 }
 
 // Undo of a catch-up dated `on`: each friend's rhythm back as it was, and their rhythm nudge reopened (or its due day

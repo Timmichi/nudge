@@ -106,7 +106,7 @@ function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: C
     }),
     ...(renews.length === 0 ? {} : { renewsRhythmFor: renews }),
     ...(rhythm && bubble.dueOn != null && friend !== null
-      ? backLineOf(bubble.dueOn, now.date, changes.filter((c) => c.friendId === friend.id))
+      ? backLineOf(rhythmStart(rhythms, friend.id, now.date), bubble.dueOn, now.date, changes.filter((c) => c.friendId === friend.id))
       : {}),
     ...(birthday === null || bubble.day === null ? {} : birthdayWords(birthday, bubble.day, now.date)),
     friend: friend === null ? null : personOf(friend),
@@ -118,24 +118,33 @@ function presentToday(bubble: YourBubble, now: Now, rhythms: Rhythms, changes: C
   };
 }
 
-const backLineOf = (dueOn: string, today: string, changes: Changes): { backLine?: string } => {
-  const line = backLine(dueOn, today, changes);
+// When a friend's running stretch started, or null with no rhythm running (rhythm None, a break): then there's
+// nothing for a promise to cover.
+function rhythmStart(rhythms: Rhythms, friendId: string, today: string): string | null {
+  const rhythm = rhythms.get(friendId);
+  return rhythm === undefined ? null : (stretchOf(rhythm, today)?.start ?? null);
+}
+
+const backLineOf = (start: string | null, dueOn: string, today: string, changes: Changes): { backLine?: string } => {
+  const line = start === null ? null : backLine({ start, dueOn }, today, changes);
   return line === null ? {} : { backLine: line };
 };
 
-// The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated on or before the
-// due day hides it (one from an earlier day too, until its check-in settles it); once overdue, one dated today to 7
-// days ahead. Hidden, it stays open and needs no answer, so it never stops a day clearing; it comes back the moment
-// nothing covers it. `waiting` are your open promises from earlier days.
-function covered(mine: YourBubble[], waiting: YourBubble[], today: string): Set<string> {
+// The rhythm nudges an open promise covers (specs/006-nudges "Covering"): one with that friend dated after the day their
+// clock started and on or before the due day hides it (one from an earlier day too, until its check-in settles it);
+// once overdue, one dated today to 7 days ahead. Hidden, it stays open and needs no answer, so it never stops a day
+// clearing; it comes back the moment nothing covers it. `waiting` are your open promises from earlier days.
+function covered(mine: YourBubble[], waiting: YourBubble[], rhythms: Rhythms, today: string): Set<string> {
   const promises = [...mine, ...waiting].filter((b) => b.kind === "promise" && b.state === "open" && b.day !== null);
   const hidden = new Set<string>();
   for (const nudge of mine) {
     const friend = firstFriend(nudge);
     const dueOn = nudge.dueOn;
     if (nudge.nudgeType !== "rhythm" || nudge.kind !== "nudge" || nudge.state !== "open" || friend === null || dueOn == null) continue;
+    const start = rhythmStart(rhythms, friend.id, today);
+    if (start === null) continue;
     const withThem = (p: YourBubble) => p.rows.some((r) => r.state === "open" && r.friend?.id === friend.id);
-    if (promises.some((p) => p.day !== null && withThem(p) && covers({ dueOn }, p.day, today))) hidden.add(nudge.id);
+    if (promises.some((p) => p.day !== null && withThem(p) && covers({ start, dueOn }, p.day, today))) hidden.add(nudge.id);
   }
   return hidden;
 }
@@ -194,9 +203,9 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           mine.filter((b) => b.state !== "open" && b.doneOn === now.date),
           now.date,
         );
-        const hidden = covered(mine, waiting, now.date);
         const friendIds = new Set(mine.flatMap((b) => b.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]))));
         const rhythms = await bubbles.rhythms(request.userId, [...friendIds]);
+        const hidden = covered(mine, waiting, rhythms, now.date);
         const days = Array.from({ length: DAYS }, (_, i) => {
           const date = addDays(now.date, i);
           const open = boardOrder(
