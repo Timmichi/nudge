@@ -54,9 +54,9 @@ public struct Toast: View {
         guard let stars, stars > 0 else { return Text(title) }
         // Text sits an image on the baseline; lowered so the star centres on the words' capitals.
         let star = Text(RainbowStar.inline(size: starSize)).baselineOffset(-starSize * 0.16)
-        let earned = Text("\(star) +\(stars)")
-            .foregroundStyle(isGold ? words : NudgeColor.gold)
-        return Text("\(title)  \(earned)")
+        // Only the number takes the pill's tint, so nothing can paint the star one colour.
+        let count = Text("+\(stars)").foregroundStyle(isGold ? words : NudgeColor.gold)
+        return Text("\(title)  \(star) \(count)")
     }
 
     public var body: some View {

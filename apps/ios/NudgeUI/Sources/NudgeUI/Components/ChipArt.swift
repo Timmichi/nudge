@@ -119,7 +119,7 @@ public struct RainbowStar: View {
         guard let art = UIImage(named: "star", in: .module, with: nil) else { return Image(systemName: "star.fill") }
         let side = CGSize(width: size, height: size)
         let drawn = UIGraphicsImageRenderer(size: side).image { _ in art.draw(in: CGRect(origin: .zero, size: side)) }
-        return Image(uiImage: drawn)
+        return Image(uiImage: drawn).renderingMode(.original)
     }
 }
 
