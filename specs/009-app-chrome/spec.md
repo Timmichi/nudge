@@ -40,7 +40,7 @@ taken from that build, and what is left open. No server change: it is iOS only.
   veil (thin material at 55%); tapping the veil closes the box.
 - **Search:** a 44 pt field with the magnifier, a clear button and Cancel, docked like the box. With words typed and
   the keyboard put away (a tap outside, a scroll), the field stays docked at the bottom, where the keyboard was;
-  tapping it brings the keyboard back.
+  tapping it, or clearing it, brings the keyboard back.
 - **A tap outside** the reminders tray or empty search closes it on the chrome's spring, by the same morph as its own
   close, and goes no further (rule in `nudge-rebuild-spec.md`).
 - **Header:** sides 22. First row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the small line

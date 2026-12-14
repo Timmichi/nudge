@@ -51,7 +51,9 @@ public struct DockedSearchField: View {
                     .focused(focused)
                 if !text.isEmpty {
                     Button {
+                        // As in iOS's own search: clearing goes back to typing, even after the keyboard was put away.
                         text = ""
+                        focused.wrappedValue = true
                     } label: {
                         Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(
                             NudgeColor.inkSoft)
