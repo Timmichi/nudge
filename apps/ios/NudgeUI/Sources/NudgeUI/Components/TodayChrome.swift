@@ -167,6 +167,8 @@ public struct DayStrip: View {
                     .foregroundStyle(NudgeColor.ink)
             }
             FaceStack(todayFaces, size: 20, limit: 3)
+                // With nobody on it the row keeps its height, so "Today 0 / 6" stays where it always is.
+                .frame(minHeight: 20)
         }
         .frame(minHeight: 64)
         .padding(.horizontal, NudgeSpace.m)
@@ -178,6 +180,9 @@ public struct DayStrip: View {
             Text(day.name).font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
                 .foregroundStyle(on ? .white : NudgeColor.ink)
             FaceStack(day.faces, size: 22, limit: 2)
+                // A day with nobody on it yet keeps the row, so its name sits where every other day's does and the
+                // pill looks the same picked or not (Tim, 2026-12-13: on an empty day only the board changes).
+                .frame(minHeight: 22)
         }
         .frame(minWidth: 62, minHeight: 64)
         .padding(.horizontal, 4)
