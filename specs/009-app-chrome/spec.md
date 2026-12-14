@@ -22,8 +22,9 @@ taken from that build, and what is left open. No server change: it is iOS only.
   another shows, so it keeps its scroll and state, and coming back shows what was there, never a loading state. A
   hidden page takes no taps, is hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art).
   Friends, Coming up and Notes share one header bar (Today keeps its own): going between them, the menu stays put,
-  the small line rolls over to the next tab's letter by letter ("14 FRIENDS" to "3 PROMISES AHEAD"), and the title
-  crossfades in place. The bar collapses with the list showing. With Reduce Motion the small line only crossfades.
+  the small line rolls over to the next tab's letter by letter ("14 FRIENDS" to "3 PROMISES AHEAD"), and the big
+  title rolls with it ("Friends" to "Coming up"), on the same spring, as one motion (Tim, 2026-12-14). The bar
+  collapses with the list showing. With Reduce Motion the small line and the title only crossfade.
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
   at 8%, 0.75 pt. The bottom pieces share one glass group (spacing 12) with a shadow (black 10% on the soft page, 5%
   on Today; radius 14, y 4), so they morph into each other: the pill, the orb and the typing box are one piece; the
