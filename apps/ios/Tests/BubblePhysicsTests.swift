@@ -126,6 +126,45 @@ struct BubblePhysicsTests {
         #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius <= 470 + 0.01 })
     }
 
+    /// Breaks if a crowded bubble let go low never comes back above the tray (CodeRabbit on #263): its neighbours keep
+    /// it below the floor, so it would keep springing forever. Five 95 pt bubbles, the lowest let go at (378, 430): it
+    /// springs for a moment, then the floor holds it.
+    @Test func aCrowdedBubbleLetGoLowEndsAboveTheTray() {
+        var physics = BubblePhysics()
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(95, for: id) }
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("e")
+        physics.heldPoint = CGPoint(x: 378, y: 430)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius * $0.scale <= 470 + 0.01 })
+    }
+
+    /// Breaks if a neighbour the held bubble pushed off the top jumps back onto the board when it's let go (CodeRabbit
+    /// on #263): it springs back like the one let go.
+    @Test func aNeighbourPushedOffTheTopSpringsBackToo() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: [spots[0], spots[1]], entry: entry, floor: 470)
+        physics.setRadius(95, for: "a")
+        physics.setRadius(95, for: "b")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("b")
+        physics.heldPoint = CGPoint(x: 100, y: 120)
+        for _ in 0..<60 { _ = physics.step(1.0 / 60) }
+        let pushed = physics.bodies.first { $0.id == "a" }!.position.y
+        #expect(pushed < 95 * NudgeMotion.Hold.stagedScale)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        // One frame of the spring moves it a few points, not all the way down to the top bound.
+        #expect(physics.bodies.first { $0.id == "a" }!.position.y - pushed < 20)
+        for _ in 0..<180 { _ = physics.step(1.0 / 60) }
+        let a = physics.bodies.first { $0.id == "a" }!
+        #expect(a.position.y - a.radius * a.scale >= -0.01)
+    }
+
     /// Breaks if the push between overlapping bubbles is dropped: two whose spots are 10 pt apart would sit on top of
     /// each other.
     @Test func overlappingBubblesPushApart() {

@@ -30,8 +30,9 @@ struct BubblePhysics {
     /// The lowest a bubble's bottom edge may come, in the board's points: just above the reminders tray (spec F3). A
     /// spot too low for its bubble's size is raised, and a push never sends one below it. The held one is the finger's.
     private(set) var floor: CGFloat = .infinity
-    /// Let go low on the board: it springs back up to its spot rather than being lifted to the floor in one frame.
-    private var returning: Set<String> = []
+    /// Springing home after a hold ends (the one let go, and any it pushed off the board) rather than jumping to the
+    /// floor or the top in one frame, with how long each has left before the bounds hold it anyway.
+    private var returning: [String: Double] = [:]
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged.
     private var radii: [String: CGFloat] = [:]
@@ -95,7 +96,11 @@ struct BubblePhysics {
 
     /// Picks a bubble up, or with nil lets go: it springs back to its spot from wherever it was let go.
     mutating func hold(_ id: String?, radius: CGFloat? = nil) {
-        if let held, id == nil { returning.insert(held) }
+        if held != nil, id == nil {
+            for b in bodies where b.id == held || b.position.y < reach(b) || b.position.y > floor - reach(b) {
+                returning[b.id] = H.springBack
+            }
+        }
         held = id.flatMap { id in bodies.contains { $0.id == id } ? id : nil }
         heldRadius = held == nil ? nil : radius
         heldPoint = held.flatMap { body($0)?.position }
@@ -132,6 +137,7 @@ struct BubblePhysics {
             return staged ? .full : .none
         }
         clock += dt
+        returning = returning.mapValues { $0 - dt }
         let t = CGFloat(dt)
         let ease = CGFloat(1 - exp(-F.growRate * dt))
         // Springs toward each spot, bobbing gently there; the held one stays under the finger.
@@ -207,13 +213,13 @@ struct BubblePhysics {
         let b = bodies[i]
         guard b.id != held else { return }
         let lowest = floor - reach(b)
-        if returning.contains(b.id) {
-            // Back between the floor and the top before the bounds hold it again, so it springs home from either. With
-            // Reduce Motion nothing springs: it's back on its spot at once, and the bounds hold it straight away.
-            if !still {
-                guard b.position.y <= lowest, held != nil || b.position.y >= reach(b) else { return }
-            }
-            returning.remove(b.id)
+        if let left = returning[b.id] {
+            // Back between the floor and the top before the bounds hold it again, so it springs home from either; one
+            // its neighbours keep out has `springBack` at most. With Reduce Motion nothing springs: it's back on its
+            // spot at once, and the bounds hold it straight away.
+            let back = b.position.y <= lowest && (held != nil || b.position.y >= reach(b))
+            if !still, !back, left > 0 { return }
+            returning[b.id] = nil
         }
         if b.position.y > lowest {
             bodies[i].position.y = lowest
