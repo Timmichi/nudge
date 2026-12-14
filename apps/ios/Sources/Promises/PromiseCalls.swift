@@ -20,7 +20,7 @@ enum PromiseCalls {
 
     /// "Rhythm with Noah renewed · next due Dec 16": who, and their next due day ("YYYY-MM-DD").
     struct Renewed: Equatable, Sendable {
-        var friendId = ""
+        let friendId: String
         let name: String
         /// nil when the server doesn't know it yet.
         let nextDueOn: String?
