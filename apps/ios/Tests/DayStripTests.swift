@@ -43,9 +43,12 @@ struct DayStripTests {
         window.isHidden = false
         host.view.frame = window.bounds
         host.view.layoutIfNeeded()
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            host.view.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        // Drawn from the layers themselves, not from the screen: it never waits on the simulator's render server, which
+        // can stall on a busy CI runner.
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { context in
+            window.layer.render(in: context.cgContext)
         }
+        window.isHidden = true
         return image.cgImage.flatMap(Pixels.init)
     }
 }
