@@ -38,7 +38,7 @@ struct CantMakeItSheet: View {
                 .foregroundStyle(NudgeColor.inkSoft)
         } footer: {
             NudgeButton("Keep the promise") { store.sheet = nil }
-            NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {
+            NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {
                 store.sheet = nil
                 Task { await store.callOff(promise, onItsDay: true) }
             }

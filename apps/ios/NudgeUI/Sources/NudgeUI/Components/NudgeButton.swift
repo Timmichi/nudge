@@ -5,10 +5,10 @@ public struct NudgeButton: View {
     public enum Kind: Sendable {
         /// The one main action on a sheet ("Already showed up"): maroon, filled.
         case main
-        /// Other actions that do something for the friend ("Promise", "Show up now"), and "Call it off" on a promise's
-        /// sheet: white with a maroon edge (decided 2026-12-13).
+        /// Other actions that do something for the friend ("Promise", "Show up now"): white with a maroon edge (decided
+        /// 2026-12-13).
         case outlined
-        /// Setting a nudge aside ("Not today", "Skip"): white with a soft grey edge, ink-soft words at medium weight.
+        /// Setting a nudge or a promise aside ("Not today", "Skip", "Call it off"): white with a soft grey edge, ink-soft words at medium weight.
         case setAside
         /// A calm alternative ("Keep it as it was"): soft grey, filled.
         case soft
