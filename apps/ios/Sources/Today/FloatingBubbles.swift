@@ -518,7 +518,8 @@ struct FloatingBubbles: View {
                         count: max(strip.order.count - 4, 0), scrolled: showing == .backToStart,
                         teasing: strip.teasing, backToStart: { motion.glideToStart() }
                     )
-                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                    // With Reduce Motion it fades only (from CodeRabbit).
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
                 }
             case .nothing:
                 EmptyView()
