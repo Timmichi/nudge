@@ -11,16 +11,18 @@ struct FriendsView: View {
 
     let store: FriendsStore
     let photos: ContactPhotos
-    @Binding var tab: TabBar.Tab
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
     var onPromise: (FriendItem) -> Void = { _ in }
-    @State private var search = ""
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ChromeState.self) private var chrome
+    /// What's typed in search at the bottom (spec 009).
+    private var search: String { chrome.searchText }
     @State private var sheet: FriendSheet?
     /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
     @State private var problem: String?
@@ -39,7 +41,6 @@ struct FriendsView: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    SearchField("Search friends", text: $search)
                     if search.isEmpty {
                         HStack(spacing: NudgeSpace.s) {
                             FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
@@ -55,16 +56,11 @@ struct FriendsView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await store.load() }
+            // Room for the frame's bottom, which the list runs under.
+            .contentMargins(.bottom, NudgeChrome.bottomHeight + NudgeSpace.xxl, for: .scrollContent)
             .overlay(alignment: .top) { donePill }
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
-            }
-            .padding(.horizontal, NudgeSpace.m)
         }
         .nudgeSoftPage()
-        // The keyboard covers the action bar and tabs rather than pushing them up over the list.
-        .ignoresSafeArea(.keyboard)
         .task { await store.load() }
         // Photos are read from Contacts whenever the list changes, so a new photo there shows up here.
         .task(id: contactIds) { await photos.load(contactIds) }
@@ -163,7 +159,7 @@ struct FriendsView: View {
             Spacer(minLength: NudgeSpace.s)
             HStack(spacing: NudgeSpace.s) {
                 Chip(systemImage: "person.badge.plus", label: "Add a friend") { onAdd("") }
-                Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
+                MenuButton(onSoftPage: true, action: onMenu)
             }
         }
         .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)

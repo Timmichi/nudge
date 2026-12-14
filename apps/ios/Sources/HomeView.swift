@@ -16,7 +16,8 @@ struct HomeView: View {
     let signOut: () async -> Void
     @State private var account: AccountSync.Result?
     @State private var settingsShown = false
-    @State private var tab = TabBar.Tab.today
+    /// The tabs, the drawer and the bottom (spec 009).
+    @State private var chrome = ChromeState()
     @State private var friends: FriendsStore
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
@@ -36,6 +37,7 @@ struct HomeView: View {
     /// The zone the server last accepted: the one its "today" is in.
     @State private var savedZone: String?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(api: Client, isTestUser: Bool, signOut: @escaping () async -> Void) {
         self.api = api
@@ -56,14 +58,14 @@ struct HomeView: View {
             case .ready:
                 NavigationStack {
                     Group {
-                        if tab == .comingUp {
+                        if chrome.tab == .comingUp {
                             ComingUpView(
-                                store: comingUp, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
+                                store: comingUp, photos: photos, onMenu: openDrawer,
                                 onOpen: { today.sheet = .card(.edit($0)) }
                             )
-                        } else if tab == .friends {
+                        } else if chrome.tab == .friends {
                             FriendsView(
-                                store: friends, photos: photos, tab: shownTab, onSettings: { settingsShown = true },
+                                store: friends, photos: photos, onMenu: openDrawer,
                                 onAdd: addFriend,
                                 onPromise: { friend in
                                     today.sheet = .card(
@@ -75,10 +77,10 @@ struct HomeView: View {
                                 })
                         } else {
                             TodayScreen(
-                                store: today, photos: photos, refresh: refresh, tab: shownTab,
-                                onSettings: { settingsShown = true },
+                                store: today, photos: photos, refresh: refresh, tab: chrome.tabBinding,
+                                onSettings: openDrawer,
                                 onAddFriend: {
-                                    tab = .friends
+                                    chrome.select(.friends)
                                     addFriend("")
                                 },
                                 pips: friends.pips(of:))
@@ -87,13 +89,24 @@ struct HomeView: View {
                     // Today draws its own pill under the strip. A card opened on Coming up or Friends says what
                     // happened (Deleted, Moved to Sat · Undo, Couldn't save · Try again) on that tab too.
                     .overlay(alignment: .top) {
-                        if tab != .today, let pill = today.pill {
+                        if chrome.tab != .today, let pill = today.pill {
                             TodayPill(pill: pill, store: today).id(pill.id)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
+                    .appFrame(
+                        chrome: chrome, remindersLeft: nil, onReminders: { today.show(.soon) },
+                        onPromise: { today.sheet = .card(.new([])) }, onSoon: { today.show(.note($0, detail: nil)) }
+                    ) {
+                        Drawer(
+                            name: "You", initials: nil, streak: 0, stars: today.starTotal ?? 0,
+                            onSettings: {
+                                chrome.drawerOpen = false
+                                settingsShown = true
+                            })
+                    }
                     // Back from Settings (samples may have been added there): load Today again.
                     .onChange(of: settingsShown) { _, shown in if !shown { refresh += 1 } }
                     // Whenever Today loads, Friends and Coming up load too, side by side in the background, so their
@@ -224,13 +237,8 @@ struct HomeView: View {
         addFriendShown = true
     }
 
-    /// Today, Coming up and Friends are built; Notes comes with its feature, so its tab doesn't move yet.
-    private var shownTab: Binding<TabBar.Tab> {
-        Binding {
-            tab
-        } set: {
-            if $0 != .notes { tab = $0 }
-        }
+    private func openDrawer() {
+        withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.drawerOpen = true }
     }
 
     /// Staging and Debug builds only (specs/004-today decision G, specs/006-nudges item 8); nil in Production, so

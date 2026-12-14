@@ -20,22 +20,23 @@ struct ComingUpView: View {
 
     let store: ComingUpStore
     let photos: ContactPhotos
-    @Binding var tab: TabBar.Tab
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     /// Tapping a promise opens its card.
     var onOpen: (PromiseItem) -> Void = { _ in }
-    @State private var search = ""
     @State private var filter = Filter.all
     /// The later months opened, by "YYYY-MM".
     @State private var openMonths: Set<String> = []
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ChromeState.self) private var chrome
+    /// What's typed in search at the bottom (spec 009).
+    private var search: String { chrome.searchText }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    SearchField("Search coming up", text: $search)
                     HStack(spacing: NudgeSpace.s) {
                         ForEach(Filter.allCases, id: \.self) { option in
                             FilterChip(option.title, selected: filter == option) { filter = option }
@@ -47,14 +48,10 @@ struct ComingUpView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await store.load() }
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
-            }
-            .padding(.horizontal, NudgeSpace.m)
+            // Room for the frame's bottom, which the list runs under.
+            .contentMargins(.bottom, NudgeChrome.bottomHeight + NudgeSpace.xxl, for: .scrollContent)
         }
         .nudgeSoftPage()
-        .ignoresSafeArea(.keyboard)
         // Read again on opening the tab and when the day changes: tomorrow's promises move to Today.
         .task { await store.load() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
@@ -78,7 +75,7 @@ struct ComingUpView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: NudgeSpace.s)
-            Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
+            MenuButton(onSoftPage: true, action: onMenu)
         }
         .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)
     }
