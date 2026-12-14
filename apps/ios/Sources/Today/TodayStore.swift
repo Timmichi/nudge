@@ -81,10 +81,12 @@ import SwiftUI
     /// Times an answer given here took the last open bubble off Today: the all-clear moment plays for these, not for a
     /// board read again with nothing left (a new day, another phone).
     private(set) var clears = 0
-    /// Today was just cleared here and answers are still on its way: the all-clear moment waits for them, since they
+    /// Today was just cleared here and answers are still on their way: the all-clear moment waits for them, since they
     /// bring the done pills and Kept your word, which play first (spec F3). Every answer, not only the last bubble's: an
-    /// earlier keep still waiting can earn Kept your word too.
+    /// earlier keep still waiting, or a keep for some of a bubble's friends ("I went anyway"), brings its own pills.
     private(set) var clearing = false
+    /// Saves sent and not yet answered, whether or not they hide a bubble.
+    private var unanswered = 0
     /// Undos tapped: the all-clear moment stops at once, before the undone bubble is back on the board.
     private(set) var undos = 0
     /// The renewed rhythm's line, waiting for the done pill's Undo to go; leaving Today skips it.
@@ -364,10 +366,12 @@ import SwiftUI
         }
         moveStars(by: stars)
         // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
+        unanswered += 1
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
+        unanswered -= 1
         if let hiding { saving.remove(hiding) }
         // In the same turn as `then` below, which sets the answer's pill and moments.
-        if saving.isEmpty { clearing = false }
+        if unanswered == 0 { clearing = false }
         switch answer {
         case .saved(let value):
             if let hiding { saved.insert(hiding) }

@@ -266,6 +266,36 @@ import Testing
         #expect(store.moment?.kind == .keptYourWord(40))
     }
 
+    /// The same for a keep that leaves the bubble on Today: "I went anyway" for Sam is still on its way when Priya's
+    /// part, the last thing left, is kept (from CodeRabbit). Break: only answers that took a bubble off Today counted.
+    @Test func theAllClearWaitsForAWentAnywayOnItsWay() async throws {
+        let sam = #"{"id":"sam","shortName":"Sam","state":"open","doneOn":null}"#
+        guard case .json(let status, let body) = Self.today() else { throw CancellationError() }
+        let transport = FakeServer([
+            .json(
+                status,
+                body.replacingOccurrences(
+                    of: sam, with: sam + #",{"id":"priya","shortName":"Priya","state":"open","doneOn":null}"#))
+        ])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock,
+            retryPause: .seconds(1))
+        await store.load()
+        let basketball = try basketball(store)
+        // Sam's part finds no one at first, and waits to try again; the bubble stays for Priya.
+        transport.answers = [.offline]
+        let went = Task { await store.keep(basketball, friendIds: ["sam"]) }
+        await clock.waitForSleepers()
+        transport.answers = [Self.kept, Self.today([])]
+        await store.keep(basketball)
+        #expect(store.clears == 1)
+        #expect(store.clearing)
+        transport.answers = [Self.kept, Self.today([])]
+        clock.advance(by: .seconds(1))
+        await went.value
+        #expect(!store.clearing)
+    }
+
     // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
     // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
     @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {
