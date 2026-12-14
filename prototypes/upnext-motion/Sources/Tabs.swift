@@ -25,49 +25,75 @@ enum AppTab: CaseIterable {
 }
 
 /// Each page draws its own background: Today its sky and bubbles, the others plain white. Today stays mounted
-/// (hidden, not rebuilt) so its board keeps its state; the pages swap in one frame, as in the app.
+/// (hidden, not rebuilt) so its board keeps its state; the pages swap in one frame, as in the app. The chrome (the
+/// bottom row, the bell's sheet, the drawer) lives here, above the pages, so it never restarts on a tab change.
 struct RootView: View {
     let resetTuning: () -> Void
-    @State private var tab: AppTab = .today
+    @State private var chrome = ChromeModel()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let drawerWidth: CGFloat = 300
 
     var body: some View {
-        ZStack {
-            UpNextView(resetTuning: resetTuning, tab: tab, onTab: { tab = $0 })
-                .opacity(tab == .today ? 1 : 0)
-                .allowsHitTesting(tab == .today)
-            if tab != .today {
-                ListPage(tab: tab, onTab: { tab = $0 })
-            }
+        ZStack(alignment: .leading) {
+            Color.white.ignoresSafeArea()
+            // Reduce Motion: the drawer fades in over the page instead of the page sliding away.
+            if chrome.drawerOpen && !reduceMotion { Drawer() }
+            page
+                // A mask that covers the whole screen, so the sky still runs under the status bar.
+                .mask { RoundedRectangle(cornerRadius: chrome.drawerOpen && !reduceMotion ? 44 : 0).ignoresSafeArea() }
+                .shadow(color: .black.opacity(chrome.drawerOpen ? 0.18 : 0), radius: 24, x: -6)
+                .offset(x: chrome.drawerOpen && !reduceMotion ? drawerWidth - 20 : 0)
+            if chrome.drawerOpen && reduceMotion { Drawer().transition(.opacity) }
         }
-        .sensoryFeedback(.selection, trigger: tab)
+        .environment(chrome)
+        .sensoryFeedback(.selection, trigger: chrome.tab)
+        .animation(chromeAnimation(reduceMotion), value: chrome.drawerOpen)
     }
-}
 
-// MARK: Page header: the eyebrow, the big title and the settings button in the same place on every page
-
-struct PageHeader: View {
-    let eyebrow: String
-    let title: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(eyebrow)
-                .font(.system(size: 12, weight: .bold)).kerning(1.2)
-                .foregroundStyle(Palette.label)
-                .frame(height: 22)
-            HStack {
-                Text(title)
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .foregroundStyle(Palette.ink)
-                Spacer(minLength: 4)
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 42, height: 42)
-                    .glassEffect(.regular.interactive(), in: Circle())
+    private var page: some View {
+        ZStack {
+            UpNextView(resetTuning: resetTuning)
+                .opacity(chrome.tab == .today ? 1 : 0)
+                .allowsHitTesting(chrome.tab == .today)
+            if chrome.tab != .today {
+                ListPage(tab: chrome.tab)
             }
         }
-        .padding(.horizontal, 22)
+        .ignoresSafeArea(.keyboard)
+        .overlay {
+            if chrome.input != nil {
+                Color.black.opacity(0.08).ignoresSafeArea()
+                    .onTapGesture { withAnimation(chromeAnimation(reduceMotion)) { chrome.input = nil; chrome.draft = "" } }
+                    .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) { BottomChrome() }
+        .overlay(alignment: .top) {
+            if chrome.bellOpen {
+                ZStack(alignment: .top) {
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                        .onTapGesture { withAnimation(chromeAnimation(reduceMotion)) { chrome.bellOpen = false } }
+                    BellSheet()
+                        .padding(.horizontal, 16)
+                        .padding(.top, 44)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .topTrailing).combined(with: .opacity))
+                }
+            }
+        }
+        .overlay {
+            if chrome.drawerOpen {
+                Color.black.opacity(0.22).ignoresSafeArea()
+                    .onTapGesture { close() }
+                    .gesture(DragGesture(minimumDistance: 10).onEnded { if $0.translation.width < -40 { close() } })
+                    .transition(.opacity)
+            }
+        }
+        .animation(chromeAnimation(reduceMotion), value: chrome.bellOpen)
+        .animation(chromeAnimation(reduceMotion), value: chrome.input)
+    }
+
+    private func close() {
+        withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = false }
     }
 }
 
@@ -75,10 +101,11 @@ struct PageHeader: View {
 
 struct ListPage: View {
     let tab: AppTab
-    let onTab: (AppTab) -> Void
+    @Environment(ChromeModel.self) private var chrome
+    @State private var settle: Task<Void, Never>?
 
     /// Rows scroll under the header on the system's frosted (hard) scroll edge rather than being cut off. At the
-    /// bottom they run whole under the floating glass bar, with no fade: only the glass blurs what's behind it.
+    /// bottom they run whole under the floating glass, with no fade: only the glass blurs what's behind it.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -89,21 +116,52 @@ struct ListPage: View {
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.bottom, 24)
         }
+        .contentMargins(.bottom, 150, for: .scrollContent)
         .scrollEdgeEffectStyle(.hard, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
-        .safeAreaBar(edge: .top) { PageHeader(eyebrow: eyebrow, title: tab.title).padding(.bottom, 10) }
-        .safeAreaBar(edge: .bottom) { BottomBar(showStrip: true, tab: tab, onTab: onTab) { EmptyView() } }
+        .scrollDismissesKeyboard(.immediately)
+        .safeAreaBar(edge: .top) { header }
+        .onScrollPhaseChange { _, phase in
+            settle?.cancel()
+            if phase.isScrolling {
+                chrome.compact = true
+            } else {
+                settle = Task {
+                    try? await Task.sleep(for: .seconds(0.5))
+                    if !Task.isCancelled { chrome.compact = false }
+                }
+            }
+        }
+        .onDisappear { chrome.compact = false }
         .background(Color.white.ignoresSafeArea())
+    }
+
+    /// The same two rows as Today's header, so the photo, eyebrow, bell and title line up on every page.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HeaderTopRow(eyebrow: eyebrow, search: tab != .notes)
+            Text(tab.title)
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(Palette.ink)
+                .frame(height: 42)
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, -8)
+        .padding(.bottom, 10)
     }
 
     private var eyebrow: String {
         switch tab {
         case .friends: "\(Self.people.count) FRIENDS"
-        case .comingUp: "NEXT 2 WEEKS"
+        case .comingUp: "\(Self.days.flatMap(\.items).filter(\.promise).count) PROMISES AHEAD"
         default: "\(Self.noteLines.count) NOTES"
         }
+    }
+
+    private func matches(_ text: String) -> Bool {
+        let q = chrome.searchText.trimmingCharacters(in: .whitespaces)
+        return q.isEmpty || text.localizedCaseInsensitiveContains(q)
     }
 
     // Friends: who needs you first, then everyone else.
@@ -118,9 +176,9 @@ struct ListPage: View {
     ]
 
     private var friends: some View {
-        ForEach(Array(Self.people.enumerated()), id: \.offset) { i, p in
-            if i == 0 { section("THIS WEEK · 2") }
-            if i == 2 { section("EVERYONE ELSE") }
+        ForEach(Array(Self.people.enumerated()).filter { matches($0.element.name) }, id: \.offset) { i, p in
+            if chrome.searchText.isEmpty && i == 0 { section("THIS WEEK · 2") }
+            if chrome.searchText.isEmpty && i == 2 { section("EVERYONE ELSE") }
             HStack(spacing: 14) {
                 face(p.face, p.name)
                 VStack(alignment: .leading, spacing: 2) {
@@ -151,11 +209,11 @@ struct ListPage: View {
     ]
 
     private var comingUp: some View {
-        ForEach(Array(Self.days.enumerated()), id: \.offset) { _, d in
+        ForEach(Array(Self.days.enumerated()).filter { d in d.element.items.contains { matches($0.title) } }, id: \.offset) { _, d in
             Text(d.day).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink)
                 .padding(.top, 18).padding(.bottom, 8)
             VStack(spacing: 8) {
-                ForEach(Array(d.items.enumerated()), id: \.offset) { _, item in
+                ForEach(Array(d.items.enumerated()).filter { matches($0.element.title) }, id: \.offset) { _, item in
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink)

@@ -44,8 +44,6 @@ struct Burst: Identifiable {
 
 struct UpNextView: View {
     let resetTuning: () -> Void
-    let tab: AppTab
-    let onTab: (AppTab) -> Void
 
     @Environment(Tuning.self) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,7 +53,12 @@ struct UpNextView: View {
     /// The founder's real week. Today's board shows the bubbles of the day picked in the strip.
     @State private var week = Bubble.week
     @State private var selectedDay = 0
-    @State private var reminders = Reminder.week
+    @Environment(ChromeModel.self) private var chrome
+    /// Today's reminders live in the chrome, so the bell's sheet and this board share them.
+    private var reminders: [Reminder] {
+        get { chrome.reminders }
+        nonmutating set { chrome.reminders = newValue }
+    }
     @State private var trayOpen = false
     /// Completing reminders in a row climbs the chime's scale.
     @State private var reminderStep = 0
@@ -125,7 +128,11 @@ struct UpNextView: View {
     @State private var flameKick = false
     @State private var streakBurst: StreakBurst?
     @State private var starBoostAt: Date?
-    @State private var showTuning = false
+    /// Opened from the drawer's Settings.
+    private var showTuning: Bool {
+        get { chrome.showTuning }
+        nonmutating set { chrome.showTuning = newValue }
+    }
     @State private var lastHoldEnd = Date.distantPast
     @State private var shakeAmount: CGFloat = 0
     @State private var shakeTravel: CGFloat = 0
@@ -216,8 +223,10 @@ struct UpNextView: View {
         }
     }
     private let baseSize: CGFloat = 158
-    /// Room the bottom bar takes (dots, Later, Tell Nudge, tabs): the bubbles live in the space above it.
-    private let bottomInset: CGFloat = 230
+    /// The floating chrome at the bottom: the Nudge entry (the orb is the taller) above the tab capsule.
+    static let chromeHeight: CGFloat = 136
+    /// Room the bottom takes (dots, the Nudge entry, the tabs): the bubbles live in the space above it.
+    private let bottomInset: CGFloat = 184
     private var held: Bubble? { bubbles.first { $0.id == heldID } }
     private var staged: Bool { heldID != nil || celebration != nil }
     private var hasRiskyOpen: Bool { bubbles.contains { $0.costsStrikeTonight } }
@@ -226,12 +235,12 @@ struct UpNextView: View {
         ZStack {
             Backdrop()
             VStack(spacing: 10) {
-                Header(dateLine: dateLine, dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.label,
+                Header(dateLine: dateLine, dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.eyebrow,
                        title: selectedDay == 0 ? "Today" : Week.short3[selectedDay],
                        stars: stars, flameKick: false, evening: (t.evening || t.late) && hasRiskyOpen,
                        reduceMotion: reduceMotion, flickerScale: t.flickerScale, flickerAngle: t.flickerAngle,
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
-                       onSettings: { showTuning = true }, onStarChip: { starChip = $0 },
+                       onStarChip: { starChip = $0 },
                        onWeek: { showWeek = true },
                        onHold: !toSettle.isEmpty,
                        faces: facesAbove ? faceGroups : nil)
@@ -287,14 +296,9 @@ struct UpNextView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areaFrame = $0 }
                     VStack(spacing: 10) {
                         if !staged { dots.frame(height: 28).transition(.opacity) }
-                        BottomBar(showStrip: !staged, tab: tab, onTab: onTab) {
-                            ReminderTray(reminders: Reminder.sorted(reminders.filter { $0.day == selectedDay }),
-                                         isToday: selectedDay == 0, open: $trayOpen,
-                                         onComplete: completeReminder, onDelete: deleteReminder,
-                                         onOpen: { editingIsNew = false; editingReminder = $0 },
-                                         onAdd: { editingIsNew = true; editingReminder = Reminder(day: selectedDay, title: "") },
-                                         onThreshold: { Haptics.shared.overDrop(t); sound { Sound.shared.overDrop() } })
-                        }
+                        // The Nudge entry and the tab capsule float here (RootView's BottomChrome), one row now:
+                        // the reminders tray moved to the bell.
+                        Color.clear.frame(height: Self.chromeHeight).allowsHitTesting(false)
                     }
                     .animation(.easeOut(duration: 0.25), value: staged)
                 }
@@ -302,7 +306,8 @@ struct UpNextView: View {
             if t.showFPS { fpsBadge }
             flyingLayer
         }
-        .sheet(isPresented: $showTuning) {
+        .onChange(of: staged, initial: true) { _, now in chrome.staged = now }
+        .sheet(isPresented: Binding(get: { showTuning }, set: { showTuning = $0 })) {
             TuningPanel(t: t,
                         onScenario: { sc in showTuning = false; scenario(sc) },
                         onResetTuning: resetTuning,
@@ -1685,7 +1690,8 @@ struct UpNextView: View {
             Spacer()
         }
         .padding(.trailing, 20)
-        .padding(.top, 2)
+        // Below the header's first row, so it never covers the bell.
+        .padding(.top, 50)
         .allowsHitTesting(false)
     }
 }

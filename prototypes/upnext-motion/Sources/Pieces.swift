@@ -27,7 +27,7 @@ struct Backdrop: View {
     ]
 }
 
-// MARK: Header: date on its own line, title and chips on one row (header fix 1)
+// MARK: Header: the menu, the date, the chips and the bell on one row; the title alone on the next
 
 struct Header: View {
     /// "FRI, NOV 27 · 1 LEFT TODAY": the day's count is the rule, always in view.
@@ -44,7 +44,6 @@ struct Header: View {
     let streakBurst: StreakBurst?
     let starBoostAt: Date?
     let t: Tuning
-    let onSettings: () -> Void
     let onStarChip: (CGRect) -> Void
     /// Tapping the title opens the whole week in one list.
     let onWeek: () -> Void
@@ -55,32 +54,11 @@ struct Header: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
+            // Row 1: the menu and the small line; the streak and star chips and the bell on the right.
+            HeaderTopRow(eyebrow: dateLine, eyebrowColor: dateColor) {
                 if let faces { FaceStack(groups: faces, size: 20, cap: 5) }
-                Text(dateLine)
-                    .font(.system(size: 12, weight: .bold)).kerning(1.2)
-                    .foregroundStyle(dateColor)
-                    .contentTransition(.numericText())
-            }
-            .frame(height: 22)
-            HStack {
-                Button(action: onWeek) {
-                    HStack(spacing: 6) {
-                        Text(title)
-                            .font(.system(size: 32, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(Palette.ink)
-                            .contentTransition(.opacity)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Palette.inkSoft)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                Spacer(minLength: 4)
-                HStack(spacing: 8) {
+            } trailing: {
+                HStack(spacing: 6) {
                     chip {
                         Pulse(on: evening && !reduceMotion) {
                             HStack(spacing: 5) {
@@ -113,24 +91,36 @@ struct Header: View {
                             .contentTransition(.numericText())
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onStarChip($0) }
-                    Button(action: onSettings) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 16, weight: .semibold))
-                            .frame(width: 42, height: 42)
-                    }
-                    .glassEffect(.regular.interactive(), in: Circle())
                 }
                 .foregroundStyle(Palette.ink)
             }
+            // Row 2: the title alone, at the page margin.
+            Button(action: onWeek) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .foregroundStyle(Palette.ink)
+                        .contentTransition(.opacity)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.inkSoft)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(height: 42)
         }
         .padding(.horizontal, 22)
+        // A little closer to the status bar than the system's spacing.
+        .padding(.top, -8)
     }
 
     private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 5, content: content)
             .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(height: 42)
+            .padding(.horizontal, 10)
+            .frame(height: 38)
             .glassEffect(.regular.interactive(), in: Capsule())
     }
 }
@@ -947,53 +937,6 @@ struct NextDayPeek: View {
         .phaseAnimator([false, true]) { v, out in
             v.offset(x: out ? -10 : 0)
         } animation: { out in out ? .spring(response: 0.35, dampingFraction: 0.5).delay(2.2) : .easeOut(duration: 0.4) }
-    }
-}
-
-// MARK: Bottom: reminders tray, Tell Nudge bar, tab bar (the tabs switch pages; see Tabs.swift)
-
-struct BottomBar<Tray: View>: View {
-    let showStrip: Bool
-    let tab: AppTab
-    let onTab: (AppTab) -> Void
-    @ViewBuilder let tray: Tray
-
-    var body: some View {
-        VStack(spacing: 10) {
-            if showStrip {
-                tray
-                HStack(spacing: 10) {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Palette.ink)
-                        .frame(width: 50, height: 50)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                    HStack {
-                        Text("Tell Nudge anything…").font(.system(size: 15)).foregroundStyle(Palette.inkSoft)
-                        Spacer()
-                        Image(systemName: "mic.fill").foregroundStyle(Palette.maroon)
-                    }
-                    .padding(.horizontal, 18).frame(height: 50)
-                    .glassEffect(.regular.interactive(), in: Capsule())
-                }
-                .transition(.opacity)
-            }
-            HStack {
-                ForEach(AppTab.allCases, id: \.self) { item in
-                    Button { onTab(item) } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: item.icon).font(.system(size: 18))
-                            Text(item.title).font(.system(size: 11, weight: .semibold))
-                        }
-                        .foregroundStyle(item == tab ? Palette.maroon : Palette.ink)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .frame(height: 58)
-            .glassEffect(.regular, in: Capsule())
-        }
-        .padding(.horizontal, 12)
     }
 }
 
