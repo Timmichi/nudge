@@ -101,7 +101,11 @@ extension ComponentsGallery {
                 ]
             ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
-            ActionBar()
+            HStack(spacing: NudgeChrome.gap) {
+                ActionBar()
+                RemindersButton(left: 2) {}
+            }
+            ActionOrb {}
             TabBar(selection: .constant(.today))
             TabCircle(tab: .friends, onSoftPage: false) {}
         }

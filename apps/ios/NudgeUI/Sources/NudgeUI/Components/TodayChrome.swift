@@ -233,48 +233,6 @@ public struct ReminderTray: View {
     }
 }
 
-/// The action bar: + and "Tell Nudge anything…" with the mic.
-public struct ActionBar: View {
-    let onAdd: () -> Void
-    let onTell: () -> Void
-    let onSpeak: () -> Void
-
-    public init(
-        onAdd: @escaping () -> Void = {}, onTell: @escaping () -> Void = {}, onSpeak: @escaping () -> Void = {}
-    ) {
-        self.onAdd = onAdd
-        self.onTell = onTell
-        self.onSpeak = onSpeak
-    }
-
-    public var body: some View {
-        HStack(spacing: NudgeSpace.s) {
-            Button(action: onAdd) {
-                Image(systemName: "plus").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
-                    .frame(width: 52, height: 52).nudgeGlass(.chip, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add")
-            HStack {
-                Button(action: onTell) {
-                    Text("Tell Nudge anything…").font(NudgeFont.body(16, .regular, relativeTo: .body))
-                        .foregroundStyle(NudgeColor.inkSoft)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                Button(action: onSpeak) {
-                    Image(systemName: "mic.fill").foregroundStyle(NudgeColor.maroon)
-                        .frame(width: 44, height: 44).background(NudgeColor.maroon.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Speak")
-            }
-            .padding(.leading, NudgeSpace.l).padding(.trailing, 4).frame(minHeight: 52)
-            .nudgeGlass(.chip, in: Capsule())
-        }
-    }
-}
-
 #Preview("Header, today and another day") {
     VStack {
         TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45)
