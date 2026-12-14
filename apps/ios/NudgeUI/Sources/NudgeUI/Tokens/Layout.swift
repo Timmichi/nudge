@@ -74,12 +74,11 @@ public enum NudgeMotion {
         /// tab bar, the reminders tray and action bar hidden. The gap keeps the top line clear of the day strip, as in
         /// the prototype. The friend a held bubble is for stands in it, behind the bubbles: their
         /// photo's diameter as a share of the stage's width (at most this share of its height), and its centre as
-        /// shares of the stage. Their name sits at the left edge, its middle at `nameHeight` of the stage.
+        /// shares of the stage: across the middle, no name beside it (Tim, 2026-12-13).
         public static let stageTop: CGFloat = 48
         public static let friendWidth: CGFloat = 0.46
         public static let friendMaxHeight: CGFloat = 0.36
-        public static let friendCentre = CGPoint(x: 0.62, y: 0.64)
-        public static let nameHeight: CGFloat = 0.7
+        public static let friendCentre = CGPoint(x: 0.5, y: 0.64)
         /// The top line ("Drag onto an action", or "Let go: …"): its middle this far below the stage's top.
         public static let bannerTop: CGFloat = 20
         /// The action pills: the right-hand ones end this far in from the right edge, in a lane this wide. Setting

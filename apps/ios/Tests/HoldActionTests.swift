@@ -47,14 +47,12 @@ struct HoldActionTests {
         #expect(HoldLayout.banner(in: stage).x == area.width / 2)
     }
 
-    /// Breaks if the friend's name runs into their photo (in the motion prototype a long name was cut off at the left
-    /// edge): the name starts at the page margin and ends before the photo.
-    @Test func theNameEndsBeforeThePhoto() {
-        let stage = CGSize(width: 375, height: 560)
-        let photo = HoldLayout.friend(in: stage)
-        let name = HoldLayout.name(in: stage)
-        #expect(name.leading > 0)
-        #expect(name.leading + name.width < photo.centre.x - photo.size / 2)
-        #expect(name.width > 100)
+    /// Breaks if the held friend's photo moves off the middle again (Tim, 2026-12-13: "Why is the contact photo not
+    /// centered?"; it sat right of the middle to leave room for the name, which is gone): on a wide and a narrow phone
+    /// its middle is the screen's.
+    @Test func theFriendIsInTheMiddle() {
+        for stage in [CGSize(width: 402, height: 640), CGSize(width: 375, height: 560)] {
+            #expect(HoldLayout.friend(in: stage).centre.x == stage.width / 2)
+        }
     }
 }
