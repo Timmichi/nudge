@@ -25,6 +25,8 @@ struct Bubble: Identifiable, Equatable {
     var regular: Bool = false
     /// Made at least a day ahead, so keeping it plays the second beat.
     var madeAhead: Bool = false
+    /// A rhythm nudge: what doing it counts as (Text, Call…), which sets its stars.
+    var counts: CatchUpKind? = nil
 
     /// Must be done on its day: a promise, or a rhythm nudge on its due day.
     var isDue: Bool { kind == .promise ? due : kind == .rhythm && day >= (rhythmDue ?? 99) }
@@ -71,7 +73,7 @@ struct Bubble: Identifiable, Equatable {
         all.append(Bubble(friend: "sam", who: "Mathias", title: "Basketball with Mathias", label: "PROMISE · MON",
                           stars: 20, kind: .promise, day: 3, due: true, madeAhead: true))
         all.append(Bubble(friend: "noah", who: "Noah", title: "Call Noah to catch up", label: "",
-                          stars: 20, kind: .rhythm, day: 0, rhythmDue: 1))
+                          stars: 20, kind: .rhythm, day: 0, rhythmDue: 1, counts: .call))
         all.append(Bubble(friend: "leo", who: "Leo", title: "Text Leo good luck on his first day", label: "",
                           stars: 5, kind: .justInTime, day: 0))
         return all + busy(day: 2)

@@ -75,6 +75,10 @@ struct UpNextView: View {
     @State private var showWeek = false
     @State private var showUpFor: Bubble?
     @State private var promiseFor: Bubble?
+    /// A rhythm nudge's sheet (tap the bubble), what Nudge has offered for each friend today, and who lives far away.
+    @State private var editingNudge: Bubble?
+    @State private var asks: [String: NudgeAsks] = [:]
+    @State private var farAway: Set<String> = []
     /// A second skip in a row of a daily promise asks whether to end it (F12).
     @State private var confirmSkip: Bubble?
     @State private var skippedDays: Set<Int> = []
@@ -354,6 +358,12 @@ struct UpNextView: View {
                          onShowUpNow: { Task { try? await Task.sleep(for: .seconds(0.45)); showUpFor = b } })
             .sheetLook(t.sheetLook)
         }
+        .sheet(item: $editingNudge) { b in
+            NudgeSheet(bubble: b, farAway: $farAway,
+                       asks: Binding(get: { asks[b.friend] ?? NudgeAsks() }, set: { asks[b.friend] = $0 }),
+                       onSave: { title, kind in saveNudge(b, title: title, kind: kind) })
+            .sheetLook(t.sheetLook)
+        }
         .confirmationDialog("That's two skips in a row", isPresented: Binding(get: { confirmSkip != nil }, set: { if !$0 { confirmSkip = nil } }),
                             titleVisibility: .visible, presenting: confirmSkip) { b in
             Button("Skip anyway") { skip(b) }
@@ -630,6 +640,11 @@ struct UpNextView: View {
         guard heldID == nil, Date().timeIntervalSince(lastHoldEnd) > 0.3 else { return }
         if menuFor != nil { withAnimation(.easeOut(duration: 0.2)) { menuFor = nil }; return }
         Haptics.shared.offDrop(t)
+        // A rhythm nudge opens its sheet (to change what it is); the rest open the actions menu.
+        if bubble.kind == .rhythm {
+            editingNudge = bubble
+            return
+        }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { menuFor = bubble.id }
     }
 
@@ -760,6 +775,16 @@ struct UpNextView: View {
     }
 
     // MARK: Actions
+
+    /// Saving a rhythm nudge's sheet: its words, what it counts as, and that kind's stars.
+    private func saveNudge(_ bubble: Bubble, title: String, kind: CatchUpKind) {
+        guard let i = week.firstIndex(where: { $0.id == bubble.id }) else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            week[i].title = title
+            week[i].counts = kind
+            week[i].stars = kind.stars
+        }
+    }
 
     private func didIt(_ bubble: Bubble) {
         guard let index = week.firstIndex(where: { $0.id == bubble.id }) else { return }
@@ -1683,6 +1708,7 @@ struct UpNextView: View {
             allClear = nil
             celebration = nil
             undo = nil
+            asks = [:]
         }
         sim.glide(to: sim.minScroll)
     }
