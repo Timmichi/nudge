@@ -152,7 +152,11 @@ struct FloatingBubbles: View {
             Task { @MainActor in play(moment) }
         }
         .onChange(of: bubbles.map(\.id), initial: true) { old, ids in
-            arrange(ids, fresh: old.isEmpty || ids.count > old.count + 1)
+            let fresh = old.isEmpty || ids.count > old.count + 1
+            // A fresh strip mid-swipe (the board read again): the old scroll ends, and the finger's next move starts a
+            // new one on the new strip from where it is, instead of carrying the old swipe's travel onto it.
+            if fresh { endScrolling(velocity: 0) }
+            arrange(ids, fresh: fresh)
             // The held one left (saved elsewhere, or the board read again): nothing is held any more.
             if let id = hold.id, !ids.contains(id) {
                 hold = Hold(ended: .now)
