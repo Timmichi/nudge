@@ -215,19 +215,36 @@ struct CircleFit: Layout {
     }
 }
 
-/// A soap bubble's film for a birthday on its own day: the rainbow, swirling round the rim and clear in the middle so
-/// the words stay readable.
+/// A soap bubble's film for a birthday on its own day. In light, the decided frame's soft wash over the whole bubble, with
+/// a violet glow inside its lower right edge and a lavender shadow; in dark, the rainbow round the rim, clear in the
+/// middle so the words stay readable on the dark glass.
 private struct SoapFilm: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        Circle()
-            .fill(AngularGradient(colors: NudgeColor.birthdayRainbow, center: .center, angle: .degrees(-30)))
-            .opacity(0.4)
-            // Clear in the middle, full at the rim: fractions of the circle, so every size of bubble looks the same.
-            .mask(
-                EllipticalGradient(
-                    colors: [.clear, .clear, .black], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-            )
-            .allowsHitTesting(false)
+        Group {
+            if scheme == .dark {
+                Circle()
+                    .fill(AngularGradient(colors: NudgeColor.birthdayRainbow, center: .center, angle: .degrees(-30)))
+                    .opacity(0.4)
+                    // Clear in the middle, full at the rim: fractions of the circle, so every size of bubble looks the
+                    // same.
+                    .mask(
+                        EllipticalGradient(
+                            colors: [.clear, .clear, .black], center: .center, startRadiusFraction: 0,
+                            endRadiusFraction: 0.5)
+                    )
+            } else {
+                // Pink at the bottom (90°, measured clockwise from the right), as on the board.
+                Circle()
+                    .fill(
+                        AngularGradient(colors: NudgeColor.birthdayFilm, center: .center, angle: .degrees(90))
+                            .shadow(.inner(color: NudgeColor.birthdayGlow, radius: 8, x: -6, y: -9))
+                    )
+                    .shadow(color: NudgeColor.birthdayShadow, radius: 13, y: 12)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -250,14 +267,16 @@ struct Stamp: View {
             case .promise: Image("stamp-handshake", bundle: .module).resizable().scaledToFit()
             case .rhythm: Image(systemName: "arrow.triangle.2.circlepath").resizable().scaledToFit()
             case .justInTime: Image(systemName: "calendar.badge.clock").resizable().scaledToFit()
-            case .birthday, .birthdayToday: Image(systemName: "birthday.cake.fill").resizable().scaledToFit()
+            case .birthday: Image(systemName: "birthday.cake.fill").resizable().scaledToFit()
+            // An outline cake, as the decided frame draws it.
+            case .birthdayToday: Image(systemName: "birthday.cake").resizable().scaledToFit()
             }
         }
         .foregroundStyle(
             kind == .birthdayToday
                 ? AnyShapeStyle(
                     LinearGradient(
-                        colors: NudgeColor.birthdayRainbow, startPoint: .topLeading, endPoint: .bottomTrailing))
+                        colors: NudgeColor.birthdayCake, startPoint: .topLeading, endPoint: .bottomTrailing))
                 : AnyShapeStyle(scheme == .dark ? tint : .white)
         )
         .frame(width: kind == .birthdayToday ? 17 : 13, height: kind == .birthdayToday ? 17 : 13)

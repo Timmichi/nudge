@@ -99,10 +99,22 @@ public enum NudgeColor {
     /// The done moment's sparks and glow, with gold: white in both modes.
     public static let sparkle = Color(hex: 0xFFFFFF)
 
-    /// A birthday on its own day (board "Exploring · F5 birthday nudge", decided 2026-12-12): the soap-bubble film on
-    /// the bubble and the holographic cake on its stamp. The one rainbow in the app, the same in both modes.
+    /// A birthday on its own day (board "Exploring · F5 birthday nudge", decided 2026-12-12): the soap-bubble film's
+    /// rim in dark.
     public static let birthdayRainbow: [Color] = [0xFF7AB6, 0xFFB86B, 0xFFE27A, 0x7FE0A8, 0x6FB6FF, 0xB48CFF, 0xFF7AB6]
         .map { Color(hex: $0) }
+    /// The film in light, as the decided frame draws it: one soft wash over the whole bubble (pink at the bottom, then
+    /// peach, mint, sky and violet round to pink again), not a bright ring at the rim (Tim, 2026-12-13: match the
+    /// design). Dark keeps the rim of `birthdayRainbow`; the design has no dark frame.
+    public static let birthdayFilm: [Color] = [
+        (0xFF9AD5, 0.4), (0xFFD58A, 0.38), (0xB6F5A8, 0.38), (0x8AD8FF, 0.4), (0xB59BFF, 0.4), (0xFF9AD5, 0.4),
+    ]
+    .map { Color(hex: $0.0).opacity($0.1) }
+    /// The film's violet glow inside its lower right edge, and its lavender shadow.
+    public static let birthdayGlow = Color(hex: 0x9B7BF0).opacity(0.3)
+    public static let birthdayShadow = Color(hex: 0x6A4FC0).opacity(0.2)
+    /// The outline cake on its white stamp, in the decided frame's holographic gradient.
+    public static let birthdayCake: [Color] = [0xFF5FB8, 0xFFB347, 0x5BE37A, 0x3CC8FF, 0x8E6BFF].map { Color(hex: $0) }
 
     /// Today's sky: top, middle (at 55%) and bottom of the page gradient.
     public static let sky = LinearGradient(
