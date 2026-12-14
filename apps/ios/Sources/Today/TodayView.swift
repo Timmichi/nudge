@@ -385,6 +385,7 @@ private struct BoardClip: Shape {
                     StripDay(
                         id: "fri", name: "Fri",
                         faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
+                    StripDay(id: "sat", name: "Sat", faces: []),
                 ],
                 nextDays: [
                     (
@@ -420,6 +421,8 @@ private struct BoardClip: Shape {
                                 person: .init(name: "Leo")),
                         ]
                     ),
+                    // A day with nothing on it yet: only the board changes, never the header or the strip.
+                    ("2026-11-28", []),
                 ],
                 reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"),
                 // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
