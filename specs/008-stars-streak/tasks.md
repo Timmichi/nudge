@@ -10,8 +10,9 @@ Server
   `stars_earned`, with the total unchanged; the new pip reasons accepted, an unknown one refused.
 - [ ] **2. Star limits** (`rules/stars.ts`, done, caught-up and Undo write `star_events`). Shows: fast-check
   properties for the biggest-per-friend rule (by worth, so the week's limit can't lower it), 800 a week and 30 a day
-  for yourself, and any order of done and Undo; Today's live per-friend numbers matching the done answer below the
-  week's limit; `noneBecause` and `weekFull`.
+  for yourself, and any order of done and Undo (the week's later rows worked out again too); Today's live per-friend
+  numbers matching each friend's row in the done answer below the week's limit (a bubble with two friends can show ★80
+  and pay +160 in all); `noneBecause` and `weekFull`; wiping no longer adds to `stars_from_wiped`.
 - [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
 - [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each

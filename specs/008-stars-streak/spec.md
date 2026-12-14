@@ -15,7 +15,7 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    earned today", "Full week of stars").
 2. **A real streak.** The flame counts the days you showed up for someone. A day is cleared when everything on Today is
    answered and nothing broke. Promises to yourself, and a nudge Nudge made, re-dated or reopened after the day had
-   started, never stop a day clearing or put the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
+   started (not one your own Undo brought back), never stop a day clearing or put the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
    the at-risk flame; a second miss in a row starts it over. A month with no miss gets the white-gold ring.
 3. **The check-in.** When your day ends (3 AM), nothing is decided. Open things wait, and the next open starts with
    "Did these happen yesterday?" (or "Welcome back", a section per day, up to 7 days back). Each row has two answers,
@@ -52,9 +52,11 @@ reason (`kind` or `kept_your_word`), worth (what it was worth before the week's 
 more), kind (copied), source (`bubble`), day (the user's date it counts on), created at. Unique per user, bubble, friend
 and reason. The total and the week's total are sums of `amount`; a friend's day is the biggest `worth`, so a meet-up
 cut to 30 by the week's limit still counts as 80 for Sam that day. On a second, bigger thing for the same friend on the
-same day, the new row pays only the difference. Undo removes its rows and works that friend's day out again from the
-rows left, in done order, in the same transaction: undo the text and the meet-up's row goes back to 80. A wiped
-bubble keeps its rows (bubble emptied), so the ledger never loses stars. Migration: one `kind` row per existing
+same day, the new row pays only the difference. Undo removes its rows and works out again, from the rows left and in done order, that friend's day and every row
+earned after it this week, in the same transaction: undo the text and the meet-up's row goes back to 80; at 790 for the
+week, undo Sam's text and Priya's call that paid 0 pays its 10. A wiped
+bubble keeps its rows (bubble emptied), so the ledger never loses stars; from `0013` on, the wipe paths (`wipe.ts`)
+stop adding to `users.stars_from_wiped`, so no star is counted twice. Migration: one `kind` row per existing
 `bubble_members.stars_earned`. Until a later contract migration moves it into the ledger, the total is the ledger plus
 `users.stars_from_wiped`, as `done.ts` adds it today (expand-only, as `0006` did).
 
@@ -68,8 +70,9 @@ missed day: the titles of what was left or broke, copied, as `strike` would have
 the best streak, days showed up, the at-risk flame and the month ring are all computed from it.
 
 **`users`** gains `streak_seen` (the streak the app last showed, so the number ticks up on the next open),
-`streak_lost` (set when settling ends a streak: the streak it ended and the best, cleared by `POST /streak/seen`, so
-the lost sheet shows once even if several days settle at once and the streak climbs back) and `full_week_shown_on` (the Monday of the week "Full week ★" last played).
+`streak_lost` (set when settling ends a streak: the day it ended, the streak it ended and the best; `POST /streak/seen`
+sends that day back and clears it only if it still matches, so the lost sheet shows once even if several days settle
+at once and the streak climbs back, and a late acknowledgement never clears a newer loss) and `full_week_shown_on` (the Monday of the week "Full week ★" last played).
 
 **`pip_changes`**: the reason CHECK gains `broken_promise`, `rhythm_ran_out`, `overdue`, `earned` and `made_up`, and a
 `bubble` column (optional). `at` is the day things happened, not when the check-in was answered.
@@ -115,13 +118,13 @@ minute to test.
 
 | Route | New or changed | Answer |
 |---|---|---|
-| `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
+| `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { on, from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
 | `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above) |
 | `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, title, kind, answers }] }`; the first read sets `first_shown_at` |
 | `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer; settles those days in order and returns, per day, the pip changes, the stars and the streak |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone |
-| `POST /streak/seen` | new | `{ days }`: the app has shown this number and any lost sheet (ends `wentUp`, clears `streak_lost`) |
+| `POST /streak/seen` | new | `{ days, lostOn }`: the app has shown this number, and the lost sheet for the loss on `lostOn` if any (ends `wentUp`; clears `streak_lost` only when its day matches) |
 
 Every new route has the two-account test (B never sees or answers A's check-in).
 
