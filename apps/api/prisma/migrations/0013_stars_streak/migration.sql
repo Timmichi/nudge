@@ -57,7 +57,7 @@ CREATE TABLE "star_events" (
     "bubble_id" UUID,
     -- kind (the kind's stars) or kept_your_word (the bonus).
     "reason" TEXT NOT NULL,
-    -- What it was worth before the week's limit (a friend's day is its biggest worth), and what it paid. At most 120
+    -- What it was worth before any limit (a friend's day is its biggest worth), and what it paid. At most 120
     -- a row, and a total of millions a person would take thousands of years, so 32-bit is plenty.
     -- squawk-ignore prefer-bigint-over-int
     "worth" INTEGER NOT NULL,
@@ -69,7 +69,9 @@ CREATE TABLE "star_events" (
     "source" TEXT NOT NULL,
     -- Your date it counts on; empty on the wiped row, so no week counts it.
     "day" DATE,
-    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- Done order: to the microsecond, so the rows of one keep (one per friend) never tie. A part's kind and Kept your
+    -- word rows share theirs, which keeps them together once their bubble is wiped.
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "star_events_pkey" PRIMARY KEY ("id"),

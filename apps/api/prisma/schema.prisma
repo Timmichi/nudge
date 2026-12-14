@@ -290,7 +290,7 @@ model StarEvent {
   bubbleId  String?   @map("bubble_id") @db.Uuid
   // kind or kept_your_word.
   reason    String
-  // What it was worth before the week's limit (a friend's day is its biggest worth), and what it paid (0 to worth).
+  // What it was worth before any limit (a friend's day is its biggest worth), and what it paid (0 to worth).
   worth     Int
   amount    Int
   // What the bubble counted as, copied. Empty on the wiped row.
@@ -299,7 +299,8 @@ model StarEvent {
   source    String
   // Your date it counts on; empty on the wiped row.
   day       DateTime? @db.Date
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Done order, to the microsecond; a part's two rows share it.
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   bubble    Bubble?   @relation(fields: [bubbleId], references: [id], onDelete: SetNull)
