@@ -6887,7 +6887,7 @@ internal enum Operations {
     }
     /// Keep it: done today, on its day or early
     ///
-    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep earned; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
+    /// Your open answers on it (or only friendIds') become done today, each earning its stars, and each of those friends is caught up today. A friend in friendIds who cancelled is "I went anyway": stars as if for them, no catch-up. A resend with the same actionId changes nothing and answers the same. stars is what this keep paid within the limits (once per friend a day, 30 a day for yourself, 800 a week), with noneBecause when it added nothing and weekFull on the one that reached 800; starTotal is your total. 409 not_open when there's nothing open to keep; 409 in_check_in for a promise from an earlier day (F7).
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/done/post(keepBubble)`.
@@ -6978,21 +6978,39 @@ internal enum Operations {
                             internal var kind: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stars/keptYourWord`.
                             internal var keptYourWord: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stars/noneBecause`.
+                            internal enum noneBecausePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case friend_today = "friend_today"
+                                case yourself_today = "yourself_today"
+                                case week_full = "week_full"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stars/noneBecause`.
+                            internal var noneBecause: Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload.noneBecausePayload?
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stars/weekFull`.
+                            internal var weekFull: Swift.Bool?
                             /// Creates a new `starsPayload`.
                             ///
                             /// - Parameters:
                             ///   - kind:
                             ///   - keptYourWord:
+                            ///   - noneBecause:
+                            ///   - weekFull:
                             internal init(
                                 kind: Swift.Int,
-                                keptYourWord: Swift.Int
+                                keptYourWord: Swift.Int,
+                                noneBecause: Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload.noneBecausePayload? = nil,
+                                weekFull: Swift.Bool? = nil
                             ) {
                                 self.kind = kind
                                 self.keptYourWord = keptYourWord
+                                self.noneBecause = noneBecause
+                                self.weekFull = weekFull
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case kind
                                 case keptYourWord
+                                case noneBecause
+                                case weekFull
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stars`.
@@ -8873,7 +8891,7 @@ internal enum Operations {
     }
     /// We caught up: something you did with a friend, already done
     ///
-    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
+    /// A bubble of kind caught_up, done on its day (today if day is left out, else up to 6 days back; 400 otherwise), titled "Caught up" unless text is sent. It earns countsAs's stars, within the limits of the day it happened, and makes the friend's last catch-up the later of what it was and that day. The same id again: the one already made (200). 404 for an id that isn't one of your friends; 409 id_taken.
     ///
     /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
@@ -8992,21 +9010,39 @@ internal enum Operations {
                             internal var kind: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stars/keptYourWord`.
                             internal var keptYourWord: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stars/noneBecause`.
+                            internal enum noneBecausePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case friend_today = "friend_today"
+                                case yourself_today = "yourself_today"
+                                case week_full = "week_full"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stars/noneBecause`.
+                            internal var noneBecause: Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload.noneBecausePayload?
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stars/weekFull`.
+                            internal var weekFull: Swift.Bool?
                             /// Creates a new `starsPayload`.
                             ///
                             /// - Parameters:
                             ///   - kind:
                             ///   - keptYourWord:
+                            ///   - noneBecause:
+                            ///   - weekFull:
                             internal init(
                                 kind: Swift.Int,
-                                keptYourWord: Swift.Int
+                                keptYourWord: Swift.Int,
+                                noneBecause: Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload.noneBecausePayload? = nil,
+                                weekFull: Swift.Bool? = nil
                             ) {
                                 self.kind = kind
                                 self.keptYourWord = keptYourWord
+                                self.noneBecause = noneBecause
+                                self.weekFull = weekFull
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case kind
                                 case keptYourWord
+                                case noneBecause
+                                case weekFull
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stars`.
@@ -9173,21 +9209,39 @@ internal enum Operations {
                             internal var kind: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stars/keptYourWord`.
                             internal var keptYourWord: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stars/noneBecause`.
+                            internal enum noneBecausePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case friend_today = "friend_today"
+                                case yourself_today = "yourself_today"
+                                case week_full = "week_full"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stars/noneBecause`.
+                            internal var noneBecause: Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload.noneBecausePayload?
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stars/weekFull`.
+                            internal var weekFull: Swift.Bool?
                             /// Creates a new `starsPayload`.
                             ///
                             /// - Parameters:
                             ///   - kind:
                             ///   - keptYourWord:
+                            ///   - noneBecause:
+                            ///   - weekFull:
                             internal init(
                                 kind: Swift.Int,
-                                keptYourWord: Swift.Int
+                                keptYourWord: Swift.Int,
+                                noneBecause: Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload.noneBecausePayload? = nil,
+                                weekFull: Swift.Bool? = nil
                             ) {
                                 self.kind = kind
                                 self.keptYourWord = keptYourWord
+                                self.noneBecause = noneBecause
+                                self.weekFull = weekFull
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case kind
                                 case keptYourWord
+                                case noneBecause
+                                case weekFull
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stars`.

@@ -1,7 +1,9 @@
 // Promises (specs/005-promises, "The rules"): Kept your word, stars per friend, what can change on its day, calling
 // off, deleting, restoring and Undo. Pure: plain values in, plain values out, no database and no clock. Days are your
 // local dates (YYYY-MM-DD).
-import { starsFor, type CountsAs } from "./stars.js";
+import { starsFor, type CountsAs, type Stars } from "./stars.js";
+
+export type { Stars };
 
 // A promise as the rules need it.
 export interface PromiseFacts {
@@ -21,13 +23,6 @@ export interface PromiseFacts {
 export interface Row {
   promisedOn: string | null;
   doneOn: string | null;
-}
-
-export interface Stars {
-  // The kind's stars.
-  kind: number;
-  // The Kept your word bonus.
-  keptYourWord: number;
 }
 
 // Each person's answer on a bubble (bubble_members.state).

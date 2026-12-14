@@ -17,8 +17,9 @@ const unknownZone = "u.time_zone not in (select name from pg_timezone_names)";
 // every friend deleted 31 or more local days before `now`, so one deleted on Dec 10 can be restored until Jan 9 and is
 // gone on Jan 10, in each person's own time zone. Each goes in its own transaction, locked as every change locks it
 // (a promise: its friends, then it; a friend: them, then their bubbles), and only if it's still due then, so a restore
-// or "Delete now" at the same moment wins cleanly. What their rows earned is added to stars_from_wiped first. Those of
-// people whose time zone Postgres doesn't know are skipped (counted, for the log) rather than failing everyone's wipe.
+// or "Delete now" at the same moment wins cleanly. What their rows earned is added to stars_from_wiped first (kept for
+// a rollback to F7 task 1; the star ledger keeps their rows). Those of people whose time zone Postgres doesn't know are
+// skipped (counted, for the log) rather than failing everyone's wipe.
 export async function wipeRecentlyDeleted(
   pool: pg.Pool,
   now: Date,

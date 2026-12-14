@@ -11,23 +11,33 @@ datasource db {
 // set by us. Every later table's user_id references it with ON DELETE CASCADE, so deleting this row deletes
 // everything of yours.
 model User {
-  id             String         @id @db.Uuid
+  id              String         @id @db.Uuid
   // A time zone name as Node writes it (e.g. America/Los_Angeles), never an offset like +05:30.
-  timeZone       String         @map("time_zone")
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
-  friends        Friend[]
-  pipChanges     PipChange[]
-  friendChanges  FriendChange[]
-  bubbleMembers  BubbleMember[]
-  bubbleChanges  BubbleChange[]
-  // Stars of rows wiped for good (Delete now, the 30-day job), so the worked-out total never drops (until F7).
-  starsFromWiped Int            @default(0) @map("stars_from_wiped")
+  timeZone        String         @map("time_zone")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  friends         Friend[]
+  pipChanges      PipChange[]
+  friendChanges   FriendChange[]
+  bubbleMembers   BubbleMember[]
+  bubbleChanges   BubbleChange[]
+  // Stars of rows wiped for good (Delete now, the 30-day job), so the worked-out total never drops. Still added to
+  // until a later contract migration, so a rollback never loses stars; F7's ledger total never reads it.
+  starsFromWiped  Int            @default(0) @map("stars_from_wiped")
   // The last of your days the nightly nudge job finished (F5).
-  nudgesMadeFor  DateTime?      @map("nudges_made_for") @db.Date
+  nudgesMadeFor   DateTime?      @map("nudges_made_for") @db.Date
   // Next day's count, 0 or more: staging and local only, production always uses 0 (F5).
-  daysAhead      Int            @default(0) @map("days_ahead")
-  aiCalls        AiCall[]
+  daysAhead       Int            @default(0) @map("days_ahead")
+  // The streak the app last showed, so the number ticks up on the next open (F7).
+  streakSeen      Int            @default(0) @map("streak_seen")
+  // Set when settling ends a streak: {"on": the day it ended, "from": the streak it ended, "best"} (F7).
+  streakLost      Json?          @map("streak_lost")
+  // The Monday of the week "Full week ★" last played (F7).
+  fullWeekShownOn DateTime?      @map("full_week_shown_on") @db.Date
+  aiCalls         AiCall[]
+  starEvents      StarEvent[]
+  checkInDays     CheckInDay[]
+  settledDays     SettledDay[]
 
   @@map("users")
 }
@@ -85,7 +95,7 @@ model Friend {
 }
 
 // Append-only pips history, owned by the rules engine (F7); F2 writes only "new_friend". Never edited; rows go only
-// with their friend or account.
+// with their friend or account. The reasons are new_friend, broken_promise, rhythm_ran_out, overdue, earned and made_up.
 model PipChange {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -94,6 +104,8 @@ model PipChange {
   fromPips  Int?     @map("from_pips")
   toPips    Int      @map("to_pips")
   reason    String
+  // The broken promise or kept thing it was for (F7); a pointer only, emptied if the bubble is wiped.
+  bubbleId  String?  @map("bubble_id") @db.Uuid
   // When it counted (a pip change settled in a later check-in counts on the day things happened).
   at        DateTime @default(now()) @db.Timestamptz(3)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -101,9 +113,11 @@ model PipChange {
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   friend    Friend   @relation(fields: [friendId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bubble    Bubble?  @relation(fields: [bubbleId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([friendId, at])
+  @@index([bubbleId])
   @@map("pip_changes")
 }
 
@@ -170,6 +184,8 @@ model Bubble {
   updatedAt          DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   people             BubbleMember[]
   changes            BubbleChange[]
+  starEvents         StarEvent[]
+  pipChanges         PipChange[]
   makesUpFor         Bubble?        @relation("MakesUp", fields: [makesUpForBubbleId], references: [id], onDelete: SetNull)
   madeUpBy           Bubble[]       @relation("MakesUp")
 
@@ -193,7 +209,8 @@ model BubbleMember {
   doneOn      DateTime? @map("done_on") @db.Date
   // Your local date this friend was promised (F4); the API sets it on every promise row.
   promisedOn  DateTime? @map("promised_on") @db.Date
-  // What this row earned when done (kind and bonus), fixed then (F4, until F7's star records).
+  // What this row earned when done (kind and bonus), fixed then (F4). Kept in step with star_events until F7 task 2
+  // switches the total to the ledger; dropped by a later contract migration.
   starsEarned Int?      @map("stars_earned")
   // What a nudge from Nudge is for, so the job never makes it twice (F5): rhythm:<friend id>, unique among open rows,
   // or birthday:<friend id>:<year>:before|day, unique among all. Both partial unique indexes are in migration 0010
@@ -257,4 +274,76 @@ model AiCall {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("ai_calls")
+}
+
+// The star ledger (F7, specs/008-stars-streak "The tables"): one row per time stars are earned; totals are sums of
+// amount. Rows are never lost: a wiped bubble's rows keep their stars with the bubble emptied, and friend_id has no
+// foreign key, so a wiped friend's rows stay theirs. The migration (0013) adds the checks and the two partial unique
+// indexes Prisma can't say: one row per (user, bubble, friend, reason) while the bubble is there, an empty friend
+// counting as one value; one wiped row per person.
+model StarEvent {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  // Empty for a promise to yourself, and on the wiped row.
+  friendId  String?   @map("friend_id") @db.Uuid
+  // Emptied if the bubble is ever wiped.
+  bubbleId  String?   @map("bubble_id") @db.Uuid
+  // kind or kept_your_word.
+  reason    String
+  // What it was worth before any limit (a friend's day is its biggest worth), and what it paid (0 to worth).
+  worth     Int
+  amount    Int
+  // What the bubble counted as, copied. Empty on the wiped row.
+  kind      String?
+  // bubble, or wiped: the stars kept from rows wiped before the ledger.
+  source    String
+  // Your date it counts on; empty on the wiped row.
+  day       DateTime? @db.Date
+  // Done order: each part's later than the one before; a part's two rows share it.
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bubble    Bubble?   @relation(fields: [bubbleId], references: [id], onDelete: SetNull)
+
+  @@index([userId, day])
+  @@index([bubbleId])
+  @@map("star_events")
+}
+
+// One row per day that had something waiting for the check-in (F7).
+model CheckInDay {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  day          DateTime  @db.Date
+  // Empty until the check-in first shows it.
+  firstShownAt DateTime? @map("first_shown_at") @db.Timestamptz(3)
+  // First shown + 12 h, never past 7 days after the day ended.
+  closesAt     DateTime? @map("closes_at") @db.Timestamptz(3)
+  settledAt    DateTime? @map("settled_at") @db.Timestamptz(3)
+  // submit, closed or unvisited.
+  settledBy    String?   @map("settled_by")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("check_in_days")
+}
+
+// One row per settled day (F7; replaced strike). Append-only: the streak is worked out from it.
+model SettledDay {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  day       DateTime @db.Date
+  // showed_up, quiet or missed.
+  result    String
+  // For a missed day: [{"title", "how": "unanswered" | "broken"}], copied. Empty on every other day.
+  leftOpen  Json     @default("[]") @map("left_open")
+  settledAt DateTime @default(now()) @map("settled_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day])
+  @@map("settled_days")
 }

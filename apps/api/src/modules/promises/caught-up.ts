@@ -1,5 +1,4 @@
 import type pg from "pg";
-import type { Stars } from "../../rules/promises.js";
 import { starsFor } from "../../rules/stars.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { addDays } from "../../rules/today.js";
@@ -8,6 +7,7 @@ import { starTotalOf } from "./done.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { paidInAll, payStars, weekParts, type Paid } from "./star-events.js";
 import { renewedAnswer, renewRhythms, type RhythmBefore } from "../nudges/renew.js";
 
 // "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
@@ -23,7 +23,7 @@ export interface CatchUp {
 }
 
 export type CaughtUp =
-  | ({ status: "new" | "again"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string } & Renewed)
+  | ({ status: "new" | "again"; bubble: YourBubble; stars: Paid; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
   | { status: "id_taken" }
   | { status: "bad_day" };
@@ -52,6 +52,7 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
         let status: "new" | "again" = "again";
         let rhythm: RhythmBefore[] = [];
         let renewed: Renewed = { rhythmRenewed: [], stillWant: null };
+        let paid: Paid | null = null;
         const already = await readBubble(db, userId, c.id);
         if (already !== null) {
           // A resend: the same catch-up with the same friend; any other bubble of yours with that id isn't one.
@@ -68,12 +69,16 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
           const renewal = await renewRhythms(db, userId, [friendId.toLowerCase()], c.day, "catch_up", today);
           rhythm = renewal.before;
           renewed = renewedAnswer(renewal.floated);
-          // Its kind's stars, kept on the row (no Kept your word: nothing was promised).
-          await db.query(
-            `insert into bubble_members (bubble_id, user_id, friend_id, state, done_on, stars_earned)
-             values ($1, $2, $3, 'done', $4, $5)`,
-            [c.id, userId, friendId, c.day, starsFor(c.countsAs)],
-          );
+          await db.query("insert into bubble_members (bubble_id, user_id, friend_id, state, done_on) values ($1, $2, $3, 'done', $4)", [
+            c.id,
+            userId,
+            friendId,
+            c.day,
+          ]);
+          // Its kind's stars (no Kept your word: nothing was promised), within the limits of the day it happened.
+          const row = { userId, bubbleId: c.id, friendId: friendId.toLowerCase() };
+          const done = { worth: { kind: starsFor(c.countsAs), keptYourWord: 0 }, kind: c.countsAs, day: c.day, text: c.text };
+          paid = paidInAll([await payStars(db, row, done, await weekParts(db, userId, c.day))]);
           await db.query(
             `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
              where user_id = $1 and id = $2`,
@@ -93,24 +98,26 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
               userId,
               c.id,
               { rows: [{ friendId, state: "cancelled", doneOn: null, starsEarned: null }], rhythm },
-              { doneOn: c.day, caughtUp: [friendId], renewed, after: fingerprint(bubble) },
+              { doneOn: c.day, caughtUp: [friendId], renewed, stars: paid, after: fingerprint(bubble) },
               now,
             ],
           );
         }
-        const change = await db.query<{ id: string; renewed: Renewed | null; undone: boolean }>(
-          `select id, new->'renewed' as renewed, undone_at is not null as undone from bubble_changes where bubble_id = $1 and user_id = $2 and kind = 'done'
-           order by created_at limit 1`,
+        const change = await db.query<{ id: string; renewed: Renewed | null; stars: Paid | null; undone: boolean }>(
+          `select id, new->'renewed' as renewed, new->'stars' as stars, undone_at is not null as undone from bubble_changes
+           where bubble_id = $1 and user_id = $2 and kind = 'done' order by created_at limit 1`,
           [c.id, userId],
         );
         const changeId = change.rows[0]?.id;
         if (changeId === undefined) throw new Error(`catch-up ${c.id} has no change`);
-        // What its row has now (0 once undone), not worked out again.
+        // A resend answers what the first paid, and nothing once undone. One from before the limits kept only its row's
+        // stars.
         const earned = await db.query<{ stars: number | null }>(
           "select stars_earned as stars from bubble_members where bubble_id = $1 and user_id = $2",
           [c.id, userId],
         );
-        const stars = { kind: earned.rows[0]?.stars ?? 0, keptYourWord: 0 };
+        const nothing = { kind: earned.rows[0]?.stars ?? 0, keptYourWord: 0, noneBecause: null, weekFull: false };
+        const stars = change.rows[0]?.undone === true ? nothing : (change.rows[0]?.stars ?? nothing);
         // A resend answers what the first said (none kept from before F5); once undone, it renewed nothing.
         const said = change.rows[0]?.undone === true ? { rhythmRenewed: [], stillWant: null } : (change.rows[0]?.renewed ?? renewed);
         return { status, bubble, stars, starTotal: await starTotalOf(db, userId), changeId, ...said };

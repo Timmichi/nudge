@@ -9,10 +9,10 @@ export interface PretendDays {
   sharesBubbles(userId: string): Promise<boolean>;
   // One more pretend day: your new days_ahead, or null with no account.
   nextDay(userId: string): Promise<number | null>;
-  // Clears your test data: your bubbles and their changes; each friend's last catch-up, "more often" due day and
-  // waiting "less often" rhythm (a "Sam cancelled" day goes with its bubble); a break started after `realToday` (on a
-  // pretend day); nudges_made_for, and days_ahead back to 0. Friends, rhythms, birthdays and other breaks stay as
-  // they stand. False with no account.
+  // Clears your test data: your bubbles, their changes and their stars; each friend's last catch-up, "more often" due
+  // day and waiting "less often" rhythm (a "Sam cancelled" day goes with its bubble); a break started after
+  // `realToday` (on a pretend day); nudges_made_for, and days_ahead back to 0. Friends, rhythms, birthdays and other
+  // breaks stay as they stand. False with no account.
   startOver(userId: string, realToday: string): Promise<boolean>;
 }
 
@@ -49,6 +49,14 @@ export function pretendDays(pool: pg.Pool): PretendDays {
           [userId, realToday],
         );
         await db.query("delete from bubble_changes where user_id = $1", [userId]);
+        // Your rows' stars go with them, as their stars_earned does; the ledger's rows of bubbles wiped before stay,
+        // as stars_from_wiped does.
+        await db.query(
+          `delete from star_events e using bubble_members p
+           where e.user_id = $1 and p.user_id = e.user_id and p.bubble_id = e.bubble_id
+             and p.friend_id is not distinct from e.friend_id`,
+          [userId],
+        );
         await db.query("delete from bubble_members where user_id = $1", [userId]);
         await db.query("update users set nudges_made_for = null, days_ahead = 0 where id = $1", [userId]);
         return true;

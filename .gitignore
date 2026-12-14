@@ -56,3 +56,7 @@ apps/ios/Config/Local.xcconfig
 
 # ---- SwiftPM build output for tools/ ----
 tools/*/.build/
+
+# ---- StrykerJS (pnpm --filter @nudge/api mutate) ----
+apps/api/reports/
+apps/api/.stryker-tmp/

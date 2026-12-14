@@ -10,6 +10,7 @@ import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
 import { BubbleShape, FriendOnShape, present } from "../promises/shape.js";
+import type { Stored } from "../promises/star-events.js";
 import type { BubbleStore } from "./bubbles.js";
 
 // Today and the next 6 days, the days of the strip (spec F3, Q24), all in one answer so swiping between them needs no
@@ -87,12 +88,13 @@ function presentToday(
   rhythms: Rhythms,
   changes: Changes,
   coverers: Map<string, number>,
+  stars: Stored[],
 ): z.infer<typeof TodayBubble> {
   const friend = firstFriend(bubble);
   const rhythm = bubble.kind === "nudge" && bubble.nudgeType === "rhythm" && bubble.state === "open" && bubble.dueOn != null;
   // A promise made from a birthday nudge keeps its nudge type, but reads as a promise.
   const birthday = bubble.kind === "nudge" && bubble.nudgeType === "birthday" ? (friend?.birthday ?? null) : null;
-  const shown = present(bubble, now);
+  const shown = present(bubble, now, stars);
   // Only an open bubble still has something to renew.
   const renews = (bubble.state === "open" ? friendsOn(bubble) : []).flatMap((f) => {
     const rhythm = rhythms.get(f.id);
@@ -218,13 +220,14 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         const now = todayFor(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
-        const [mine, waiting, changes, hasFriends, rerollsPaused] = await Promise.all([
+        const [mine, waiting, changes, hasFriends, rerollsPaused, stars] = await Promise.all([
           bubbles.forBoards(request.userId, now.date, last),
           bubbles.waiting(request.userId, now.date),
           bubbles.changedToday(request.userId, now.date),
           bubbles.hasFriends(request.userId),
           // The caps count real days, never Next day's pretend ones.
           bubbles.rerollsPaused({ id: account.id, timeZone: account.timeZone }, moment),
+          bubbles.starsToday(request.userId, now.date),
         ]);
         // Done today, "I went anyway" included: a day it was done, and nobody's answer still open.
         const doneToday = boardOrder(
@@ -250,7 +253,7 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
           return {
             date,
             name: dayName(date),
-            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, changes, coverers)),
+            bubbles: [...open, ...done].map((b) => presentToday(b, now, rhythms, changes, coverers, stars)),
             friends: faces(counted),
             done: done.length,
             total: counted.length,
