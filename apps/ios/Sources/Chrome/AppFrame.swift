@@ -3,7 +3,8 @@ import SwiftUI
 
 extension View {
     /// Puts the app's frame around the tabs (spec 009): the bottom over every tab, a frosted veil over the page while
-    /// the box is open (tap it to close), and the drawer under the page. Only on the tabs themselves, not on a pushed
+    /// the box is open (tap it to close), a tap outside the reminders tray or search putting it away, and the drawer
+    /// under the page. Only on the tabs themselves, not on a pushed
     /// page (a friend's, Settings), so the edge swipe never fights the back swipe.
     func appFrame(
         chrome: ChromeState, remindersLeft: Int?, onPromise: @escaping () -> Void,
@@ -26,7 +27,14 @@ private struct AppFrame: ViewModifier {
     func body(content: Content) -> some View {
         content
             .ignoresSafeArea(.keyboard)
+            // With words typed in search, a tap anywhere on the page puts the keyboard away and still reaches what's
+            // there, so a result opens (spec 009, "A tap outside").
+            .simultaneousGesture(
+                TapGesture().onEnded { chrome.searchTyping = false },
+                including: chrome.searchTyping ? .all : .subviews
+            )
             .overlay { veil }
+            .overlay { outside }
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSoon: onSoon)
@@ -50,5 +58,23 @@ private struct AppFrame: ViewModifier {
                 }
                 .transition(.opacity)
         }
+    }
+
+    /// Over the page while the reminders tray or empty search is open: a tap, or the end of a drag, anywhere on it only
+    /// closes what's open, by the same morph as its own close, as with an iOS popover; the bubble or row under the
+    /// finger doesn't act (spec 009, "A tap outside"). The bottom stays above it, so its buttons still work.
+    @ViewBuilder private var outside: some View {
+        if chrome.closesOnTapOutside {
+            Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                .gesture(DragGesture(minimumDistance: 0).onEnded { _ in closeOutside() })
+                .accessibilityElement()
+                .accessibilityLabel("Close")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { closeOutside() }
+        }
+    }
+
+    private func closeOutside() {
+        withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.tappedOutside() }
     }
 }

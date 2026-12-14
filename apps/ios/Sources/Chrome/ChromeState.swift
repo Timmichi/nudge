@@ -14,6 +14,8 @@ import SwiftUI
     var searchOpen = false
     /// What's typed in search. It filters the tab that's showing and clears when you leave it.
     var searchText = ""
+    /// Search's field has the keyboard. With words typed, a tap outside puts the keyboard away and keeps the field.
+    var searchTyping = false
     /// Scrolled down a list: the tabs shrink to one circle beside the orb and search.
     var condensed = false
     /// Today's reminders tray is open, risen from the reminders button.
@@ -48,7 +50,21 @@ import SwiftUI
 
     func closeSearch() {
         searchOpen = false
+        searchTyping = false
         searchText = ""
+    }
+
+    /// What's open closes on a tap outside it, and that tap goes no further, as with an iOS popover (spec 009, "A tap
+    /// outside"): Today's reminders tray, or search with nothing typed. Search with words typed lets a tap through, so
+    /// a result still opens.
+    var closesOnTapOutside: Bool { (trayOpen && tab == .today) || (searchOpen && searchText.isEmpty) }
+
+    /// A tap outside (spec 009): the tray closes, and search puts its keyboard away; with nothing typed, search folds
+    /// back into its button.
+    func tappedOutside() {
+        trayOpen = false
+        searchTyping = false
+        if searchText.isEmpty { closeSearch() }
     }
 }
 
