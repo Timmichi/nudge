@@ -18,9 +18,11 @@ struct BottomLineTests {
         #expect(BottomLine.showing(hintDue: false, more: false, scrolled: false, held: false) == .nothing)
     }
 
-    /// Breaks if swiping the strip during the hint left the hint up, or the pill didn't turn into "Back to start".
-    @Test func swipingEndsTheHintAndThePillSaysBackToStart() {
-        #expect(BottomLine.showing(hintDue: true, more: true, scrolled: true, held: false) == .backToStart)
+    /// Breaks if a hint that starts with the strip left scrolled is hidden behind "Back to start" (CodeRabbit on #276):
+    /// its once-a-day turn would be spent unseen. A swipe ends the hint (Today clears it), and then the pill says
+    /// "Back to start".
+    @Test func aHintShowsEvenWhenScrolledAndASwipeEndsIt() {
+        #expect(BottomLine.showing(hintDue: true, more: true, scrolled: true, held: false) == .hint)
         #expect(BottomLine.showing(hintDue: false, more: true, scrolled: true, held: false) == .backToStart)
     }
 

@@ -157,8 +157,9 @@ struct TodayView: View {
             }
             .padding(.horizontal, NudgeSpace.m)
         }
-        // When Today opens, and each time the app comes back to it (maybe on a new day): the hint, if one is due.
-        .task(id: [voiceOver, phase == .active]) { await showHint() }
+        // When Today opens, and each time the app comes back to it (maybe on a new day): the hint, if one is due;
+        // and when an empty board gets its first bubbles (another device added one).
+        .task(id: [voiceOver, phase == .active, bubbles.isEmpty]) { await showHint() }
         .coordinateSpace(.named(Self.space))
         .onDisappear {
             effects.stop()

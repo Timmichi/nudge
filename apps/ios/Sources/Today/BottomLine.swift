@@ -10,11 +10,11 @@ enum BottomLine: Equatable {
     case backToStart
     case nothing
 
-    /// Holding a bubble hides the line. A hint that's due comes first, until the strip is swiped; then the strip's
-    /// pill, when there are more bubbles than fit.
+    /// Holding a bubble hides the line. A hint that's showing comes first, even with the strip left scrolled (a swipe
+    /// ends it, so it's never spent unseen); then the strip's pill, when there are more bubbles than fit.
     static func showing(hintDue: Bool, more: Bool, scrolled: Bool, held: Bool) -> BottomLine {
         if held { return .nothing }
-        if hintDue && !scrolled { return .hint }
+        if hintDue { return .hint }
         guard more else { return .nothing }
         return scrolled ? .backToStart : .more
     }
