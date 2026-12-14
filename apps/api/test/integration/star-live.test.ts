@@ -73,6 +73,16 @@ describe("Today's live star numbers", () => {
     expect(paid(await keep(a, lunch))).toEqual(expect.objectContaining({ kind: 40 + 80 }));
   });
 
+  // Break: a part already kept counted as if still to do, so the lunch shows Sam's ★80 while keeping it pays only
+  // Priya's 40 (she had a call today).
+  it("count only the parts still to do", async () => {
+    await keep(a, await today(a, "call", [priya]));
+    const lunch = await today(a, "meet_up", [sam, priya]);
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
+    expect(await shown(a, lunch)).toEqual({ stars: 40, bonusStars: 40 });
+    expect(paid(await keep(a, lunch))).toEqual(expect.objectContaining({ kind: 40 }));
+  });
+
   // "The weekly limit never changes a bubble." Break: the week's 800 taken into the bubble's number.
   it("leave the week's limit out", async () => {
     await pool.query(

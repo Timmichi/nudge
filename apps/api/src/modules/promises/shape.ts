@@ -60,7 +60,9 @@ export type BubbleAnswer = z.infer<typeof BubbleShape>;
 function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts: Stored[]): Stars {
   const others = parts.filter((p) => p.bubbleId !== bubble.id);
   let most: Stars = { kind: 0, keptYourWord: 0 };
-  for (const row of bubble.rows) {
+  // Still open, only the rows still to do: a part already kept adds nothing more.
+  const rows = bubble.state === "open" ? bubble.rows.filter((r) => r.state === "open") : bubble.rows;
+  for (const row of rows) {
     const forYourself = row.friend === null;
     const worth = { kind: starsFor(bubble.countsAs, forYourself), keptYourWord: bubble.firstDay === null ? 0 : bonusStars({ ...facts, forYourself }) };
     const words = forYourself ? sameWords(bubble.text) : null;
