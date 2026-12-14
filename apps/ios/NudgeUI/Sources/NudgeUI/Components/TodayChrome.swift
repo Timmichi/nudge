@@ -275,66 +275,6 @@ public struct ActionBar: View {
     }
 }
 
-/// The four tabs: Today, Coming up, Friends, Notes.
-public struct TabBar: View {
-    public enum Tab: String, CaseIterable, Sendable {
-        case today = "Today"
-        case comingUp = "Coming up"
-        case friends = "Friends"
-        case notes = "Notes"
-
-        var systemImage: String {
-            switch self {
-            case .today: "sparkles"
-            case .comingUp: "calendar"
-            case .friends: "person.2"
-            case .notes: "square.and.pencil"
-            }
-        }
-    }
-
-    @Binding var selection: Tab
-    @Environment(\.colorScheme) private var scheme
-
-    public init(selection: Binding<Tab>) { _selection = selection }
-
-    public var body: some View {
-        HStack {
-            ForEach(Tab.allCases, id: \.self) { tab in
-                Button {
-                    selection = tab
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: tab.systemImage).font(.system(.title3, weight: .medium))
-                        Text(tab.rawValue).font(NudgeFont.tab).fontWeight(selection == tab ? .heavy : .semibold)
-                    }
-                    .foregroundStyle(color(selected: selection == tab))
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    // Obsidian: the selected tab is white on a faint pill instead of berry.
-                    .background {
-                        if selection == tab && scheme == .dark {
-                            Capsule().fill(.white.opacity(0.09)).padding(.vertical, 4)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == tab ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, NudgeSpace.s)
-        .nudgeGlass(.chip, in: Capsule())
-    }
-
-    private func color(selected: Bool) -> Color {
-        switch (selected, scheme == .dark) {
-        case (true, false): NudgeColor.maroon
-        case (true, true): NudgeColor.ink
-        case (false, false): NudgeColor.ink
-        case (false, true): NudgeColor.quiet
-        }
-    }
-}
-
 #Preview("Header, today and another day") {
     VStack {
         TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45)
@@ -381,13 +321,6 @@ public struct TabBar: View {
     VStack {
         ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
         ActionBar()
-    }
-    .padding().background(NudgeColor.sky)
-}
-
-#Preview("Tab bar, each tab") {
-    VStack {
-        ForEach(TabBar.Tab.allCases, id: \.self) { tab in TabBar(selection: .constant(tab)) }
     }
     .padding().background(NudgeColor.sky)
 }

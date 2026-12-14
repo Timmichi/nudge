@@ -103,6 +103,7 @@ extension ComponentsGallery {
             ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
             ActionBar()
             TabBar(selection: .constant(.today))
+            TabCircle(tab: .friends, onSoftPage: false) {}
         }
     }
 
