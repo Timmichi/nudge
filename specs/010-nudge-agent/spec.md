@@ -1,10 +1,10 @@
 # 010 The Nudge agent (F9, with F11's reminder card): spec
 
-Status: DRAFT for the founder's approval. The guardrails (section "Keeping it safe") were approved by the founder on
+Status: approved by the founder on 2026-12-14. The guardrails (section "Keeping it safe") were approved by the founder on
 2026-12-14, all 12 decisions in the research report `reports/Nudge chat AI guardrails.md` (outside the repo). The
 behaviour comes from `nudge-rebuild-spec.md` F9, F11a, section 5 ("What the AI does, sees and costs") and Q26, Q29
-and Q33. Reminders (F11) are built alongside (#329); this file covers only what the agent does with them. Lines
-marked **(Claude's pick — Tim to confirm)** are defaults the founder hasn't answered yet.
+and Q33. Reminders (F11) are built alongside (#329); this file covers only what the agent does with them. Tim approved
+the rest on 2026-12-14; lines marked **(Open)** still wait for him.
 
 **The name.** "The Nudge agent" is the AI behind the action bar, the chat and every Ask Nudge pill, in documents and
 code (`agent`). On screen it is just "Nudge" ("Tell Nudge anything…", "Ask Nudge"): "agent" is an insider word.
@@ -21,7 +21,11 @@ tap. Nothing is saved, sent or changed until you tap.
 3. **Tell Nudge news.** "Noah is going to Indonesia in 4 months" → "Two things: a note, and a reminder." A note line
    tagged to Noah (**Add to notes**) and a reminder a week before he leaves (**Remind me**), each saved on its own.
 4. **Several things at once.** "Call Mom tomorrow and remind me about Ana's birthday on the 3rd" → one card each.
-5. **Change it by talking.** "Make it Sunday", "add Sam", "remind me the day before" → the same card updates.
+5. **Change it by talking, in place.** "Make it Sunday", "add Sam", "make it a call", "remind me the day before" →
+   the card already in the chat changes; no new copy is added. The changed part glows for a moment, and a one-line
+   note under your words says what changed ("Moved to Sunday") with **Undo**, so the chat still shows how the card
+   got there and any step can be taken back. A new card appears only for a new thing ("and remind me about Ana").
+   (Decided 2026-12-14, the way Claude's and ChatGPT's side documents edit in place.)
 6. **Nudge never guesses.** "Call Noah" → "When do you want to call Noah?"; the day shows as Needed and the buttons
    wait until you say or pick one.
 7. **Ask for ideas.** On a rhythm nudge (its sheet, or the top of "More ideas"): three ideas for that friend, each
@@ -35,14 +39,14 @@ tap. Nothing is saved, sent or changed until you tap.
 10. **Send feedback about the app.** "The calendar is confusing", "add dark mode" → "Want to send that as
     feedback?" with a feedback card (your words, editable) → **Send feedback** opens iOS's mail sheet in the app,
     filled in to `support@<domain>` (domain to come) with your words and the app version; you tap Send. No email
-    service of our own. "Noah's app is confusing" is about Noah, not Nudge **(Claude's pick — Tim to confirm)**.
+    service of our own. "Noah's app is confusing" is about Noah, not Nudge.
 11. **See what Nudge can do.** A new or empty chat shows 3 suggestion chips, different each time, using your real
     friends where it can ("Dinner with Noah Friday at 7", "Remind me about Ana's birthday", "Ideas for Sam", "Draft
     a text to Mom", "Send feedback about Nudge"). Tapping one fills the box; it doesn't send. The pill's placeholder
     can rotate too ("Tell Nudge anything…", "Try: remind me to call Mom Sunday"). A fixed list in code, no AI call
-    **(Claude's pick — Tim to confirm)**.
+   .
 12. **Long talking becomes a note.** When a message is long and reads like a note, Nudge offers **Save as a note**
-    beside its cards **(Claude's pick — Tim to confirm)**.
+    beside its cards.
 
 **What it won't do.** Anything else: essays, homework, code, trivia, advice, chit-chat, questions about itself.
 You get Nudge's fixed line (below), never the model's own words. It also never changes or deletes something already
@@ -63,13 +67,13 @@ decision, with their own tests).
   hold-to-talk anywhere. The box becomes a listening bar (✕, a waveform, a timer, ✓), with no words while talking.
   - Apple's speech-to-text on the phone (SpeechAnalyzer: free, the audio never leaves the phone). It is a system
     framework, not an AI service, so "never call an AI model from the phone" still holds.
-  - Up to 2 minutes; the timer stops it there, never on a pause **(Claude's pick — Tim to confirm)**.
+  - Up to 2 minutes; the timer stops it there, never on a pause.
   - After ✓ your raw words show at once; Nudge's tidied version (fillers and false starts gone, "Tuesday, no,
     Wednesday" becomes "Wednesday", friends' names spelled from your list) replaces them about a second later.
     Tidying is the only AI call (one call). Offline or over the limit, your raw words go in, marked "not tidied".
 - **One running chat:** closing Nudge keeps the conversation, and reopening shows it where you left it (check your
   notes, come back). **New chat** clears it, and it starts fresh at the new day (3 AM). Kept on the phone only; the
-  model gets the last 10 turns **(Claude's pick — Tim to confirm)**.
+  model gets the last 10 turns.
 
 ## Keeping it safe (approved 2026-12-14)
 
@@ -111,9 +115,9 @@ way past, and each has a test.
    card, idea and draft. **Report** on every AI item opens Mail to the support address with the item's id and words
    filled in (the same in-app mail sheet as feedback); the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
-9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14
-   **(Claude's pick — Tim to confirm)**); the server rejects more. Near the limit a counter shows ("1,850 /
-   2,000"). Pasted or spoken text is never cut: all of it goes in the box, Send greys out, and the line reads "Too long for Nudge —
+9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
+   the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
+   all of it goes in the box, Send greys out, and the line reads "Too long for Nudge —
    2,340 / 2,000. Shorten it, or save it as a note." with **Save as a note** (the whole text to today's note, no
    AI call). A card's What ≤ 140, Details ≤ 500, a note line ≤
    280, a draft ≤ 280, Nudge's line ≤ 100. Over → the whole answer is thrown away and you see "can't help". 5
@@ -223,5 +227,6 @@ written rubric) grades tone and quality; humans check the judge on the first run
 
 ## Later
 
+- A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
