@@ -80,7 +80,8 @@ struct HomeView: View {
                                 onAddFriend: {
                                     tab = .friends
                                     addFriend("")
-                                })
+                                },
+                                pips: friends.pips(of:))
                         }
                     }
                     // Today draws its own pill under the strip. A card opened on Coming up or Friends says what

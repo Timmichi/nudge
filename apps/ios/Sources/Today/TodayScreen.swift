@@ -17,6 +17,8 @@ struct TodayScreen: View {
     var onSettings: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
+    /// A friend's pips by their id, from Friends; nil until Friends has loaded.
+    let pips: (String) -> Int?
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
     /// A dropped "Call it off" waiting to ask; leaving Today drops the question.
@@ -44,7 +46,7 @@ struct TodayScreen: View {
                     },
                     onDrop: { id, action in drop(id, on: action, board: board) },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    undos: store.undos)
+                    undos: store.undos, pips: pips)
             case .failed:
                 // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
                 // or Friends.
@@ -134,7 +136,7 @@ extension TodayView {
         onSettings: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil, clears: Int = 0,
-        undos: Int = 0
+        undos: Int = 0, pips: (String) -> Int?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
@@ -160,6 +162,10 @@ extension TodayView {
             reminders: ("No reminders today", ""),
             tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
             day: today?.date ?? "", clears: clears, undos: undos)
+        // The friend a bubble is for is its first one; a promise to yourself has none.
+        self.pips = (today?.open ?? []).reduce(into: [:]) { all, item in
+            if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
+        }
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title.
