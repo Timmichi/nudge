@@ -20,12 +20,14 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 3. **Welcome back** (`Show up · C · welcome back`): back in Nudge the same day after Text, Call, Help or Meet up,
    "How did it go with Noah?": "We talked" (the kind's words) finishes it as done; "Didn't reach him" keeps it open
    for later today; "Not yet" just closes. On a nudge, done is Did it, and Not yet leaves it a nudge with nothing at
-   stake. The phone remembers which Show up now is waiting (nothing on the server); after 3 AM it goes to F7's
-   check-in instead.
+   stake. The phone remembers which Show up now is waiting (nothing on the server). It is only asked the same Nudge
+   day: started at 1 AM and back at 4 AM, nothing is asked or saved, and the bubble is answered like any other from
+   an earlier day (a nudge stays on Today, F5 E; a promise waits for F7's check-in, as in F4).
 4. **Anything to remember about Noah?** after "We talked" or a done on a Text, Call or Meet up: one optional line,
    Done or Skip, saved as a line in today's note tagged to that friend (C). Never after Think of them, Play, Give or
    Help.
-5. **Remind me instead** on the promise-from-drop sheet shows with F4's small "Soon" tag until reminders exist (F11).
+5. **Remind me instead** on the promise-from-drop sheet shows with F4's small "Soon" tag until reminders exist (F11);
+   never for a rhythm nudge, since a reminder can't renew the rhythm.
 
 ## Already built (F3 to F5, merged)
 
@@ -43,18 +45,20 @@ seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon"
 
 ## The tables (migration `0013`, approved 2026-12-14)
 
-**`ai_calls`**: `purpose` gains `text_draft`; new column `bubble_id` (uuid, or empty) so drafts are counted per
-bubble (B) without keeping any words (F5 4a).
+**`ai_calls`**: `purpose` gains `text_draft`; new columns `bubble_id` (uuid, or empty) and `action_id` (uuid, or
+empty), so drafts are counted per bubble (B) and a resent draft isn't counted twice, without keeping any words (F5
+4a).
 
 **`notes`** (one per user per Nudge day: `user_id`, `day`, unique together) and **`note_lines`**
 (`note_id`, `user_id`, `friend_id` or empty, `text` 1 to 500, `made_from` = `remember`, `created_at`,
-`deleted_at`). F8 adds the Notes page, typed lines and tags on top; nothing here is sent to the AI until F8.
+`deleted_at`). F8 adds the Notes page, typed lines and tags on top. Nudge reading these lines overnight to make a
+nudge comes with F8's nudges from notes (as F5 already says); until then they are only kept.
 
 ## The API (approved 2026-12-14)
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the same draft. |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` doesn't use up another draft, but its words may differ (no words are kept). |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/note-lines` | `actionId`, `friendId`, `text` | 201 the line, added to today's note. |
 
@@ -81,11 +85,12 @@ bubble (B) without keeping any words (F5 4a).
 
 ## Acceptance criteria
 
-- Tests from this spec: the draft's 409s and its count per bubble; a resent `actionId` answers the same draft; at
+- Tests from this spec: the draft's 409s and its count per bubble; a resent `actionId` uses no second draft; at
   the cap no call is made; Show up now's done equals Did it (stars, rhythm renewed, Kept your word).
 - On your iPhone: each of the seven sheets from a promise and from a nudge; a real text opened with a draft; a real
   call started; directions opened; welcome back after leaving the app; Anything to remember; Remind
-  me instead says Soon (screenshots).
+  me instead says Soon and is missing on a rhythm nudge; a Show up now started at 1 AM asks nothing at 4 AM
+  (screenshots).
 
 ## Later
 

@@ -6,12 +6,12 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 ## API (`apps/api`), one small stack
 
 - **Migration `0013`**: `ai_calls.purpose` gains `text_draft`, `ai_calls.bubble_id` (uuid, nullable, ON DELETE SET
-  NULL), added NOT VALID then validated, as `0011` does. `notes` and `note_lines` with their CHECKs
+  NULL) and `ai_calls.action_id`, added NOT VALID then validated, as `0011` does. `notes` and `note_lines` with their CHECKs
   (text 1 to 500, one note per user per day).
 - **`src/modules/ai/`**: a `text_draft` call (short name, the bubble's words and kind; F8's notes later), structured
   output checked with Zod, the same caps and log as reroll; no words kept.
-- **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); `actionId` resends
-  answer the same draft. Into `openapi.json`, then the Swift client.
+- **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); a resent `actionId`
+  isn't counted again (new words; none are kept). Into `openapi.json`, then the Swift client.
 - **`POST /v1/note-lines`**: adds a `remember` line, tagged to the friend, to today's note.
 
 ## iOS (`apps/ios`), a second stack
