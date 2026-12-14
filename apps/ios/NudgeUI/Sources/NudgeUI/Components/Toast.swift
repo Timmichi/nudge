@@ -43,14 +43,17 @@ public struct Toast: View {
         self.undo = undo
     }
 
+    /// The star in the title: as tall as the title's capitals, growing with the text size.
+    @ScaledMetric(relativeTo: .footnote) private var starSize: CGFloat = 14
+
     private var isGold: Bool { style == .gold }
     private var words: Color { isGold ? NudgeColor.goldInk : .white }
 
     /// The title, then a star and "+80", as one text so it wraps as one line of words.
     private var titleLine: Text {
         guard let stars, stars > 0 else { return Text(title) }
-        let tint = isGold ? words : NudgeColor.gold
-        let earned = Text("\(Image(systemName: "star.fill")) +\(stars)").foregroundStyle(tint)
+        let earned = Text("\(RainbowStar.inline(size: starSize)) +\(stars)")
+            .foregroundStyle(isGold ? words : NudgeColor.gold)
         return Text("\(title)  \(earned)")
     }
 

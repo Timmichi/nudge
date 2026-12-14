@@ -121,7 +121,7 @@ public struct BubbleView: View {
                     .foregroundStyle(lines)
             }
             HStack(spacing: 3) {
-                Image(systemName: "star.fill").foregroundStyle(NudgeColor.gold)
+                RainbowStar(size: 13, relativeTo: .caption)
                 Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
             }
             .font(NudgeFont.body(12, .heavy, relativeTo: .caption))

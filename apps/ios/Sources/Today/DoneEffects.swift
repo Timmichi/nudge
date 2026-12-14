@@ -208,9 +208,8 @@ private struct FlyingStar: View {
     @State private var progress: CGFloat = 0
 
     var body: some View {
-        Image(systemName: "star.fill")
-            .font(NudgeFont.chip)
-            .foregroundStyle(NudgeColor.gold)
+        // The header chip's star, at the chip's size, so it lands as the star it joins.
+        RainbowStar(size: 20, relativeTo: .callout)
             .shadow(color: NudgeColor.sparkle, radius: 3)
             .modifier(Arc(progress: progress, from: star.from, to: to, lift: star.lift))
             .opacity(progress >= 1 ? 0 : 1)

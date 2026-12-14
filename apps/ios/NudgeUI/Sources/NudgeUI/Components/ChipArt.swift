@@ -91,8 +91,40 @@ public struct StreakFlame: View {
     }
 }
 
-/// The points star: the drawn rainbow star, always glowing, with one small sparkle glinting at its tip every few
-/// seconds.
+/// The star, wherever stars show (Tim, 2026-12-13: "The star should look the same everywhere"): the drawn rainbow
+/// star, still. The header's chip glows it (`GlowingStar`); a pill puts it in its words (`RainbowStar.inline`).
+public struct RainbowStar: View {
+    @ScaledMetric private var scaled: CGFloat
+    private let size: CGFloat
+    private let scales: Bool
+
+    /// - Parameters:
+    ///   - size: at the standard text size.
+    ///   - relativeTo: the text it sits beside, so the star grows and shrinks with it; nil keeps `size` as it is
+    ///     (for a size already scaled, or a celebration drawn at a set size).
+    public init(size: CGFloat, relativeTo style: Font.TextStyle? = .body) {
+        self.size = size
+        scales = style != nil
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: style ?? .body)
+    }
+
+    public var body: some View {
+        let side = scales ? scaled : size
+        Image("star", bundle: .module).resizable().frame(width: side, height: side).accessibilityHidden(true)
+    }
+
+    /// The star as an image a `Text` can hold, `size` points square, so it wraps with the words around it.
+    /// Text draws an image at its own size, so this one is drawn at the size asked for.
+    @MainActor public static func inline(size: CGFloat) -> Image {
+        guard let art = UIImage(named: "star", in: .module, with: nil) else { return Image(systemName: "star.fill") }
+        let side = CGSize(width: size, height: size)
+        let drawn = UIGraphicsImageRenderer(size: side).image { _ in art.draw(in: CGRect(origin: .zero, size: side)) }
+        return Image(uiImage: drawn)
+    }
+}
+
+/// The points star in the header's chip: the rainbow star, always glowing, with one small sparkle glinting at its tip
+/// every few seconds.
 public struct GlowingStar: View {
     @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -108,8 +140,7 @@ public struct GlowingStar: View {
             let cycle = time.truncatingRemainder(dividingBy: 3.4)
             let glint = reduceMotion ? 0.8 : (cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0)
             ZStack {
-                Image("star", bundle: .module).resizable()
-                    .frame(width: size, height: size)
+                RainbowStar(size: size, relativeTo: nil)
                     .scaleEffect(1 + 0.03 * breathe)
                     .shadow(
                         color: Color(hex: 0xFF73BF).opacity(0.35 + 0.25 * breathe),

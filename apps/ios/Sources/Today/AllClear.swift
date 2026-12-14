@@ -144,9 +144,7 @@ struct AllClearView: View {
                             x: center.x + radius * cos(start + angle) + shake * sin(t * 50 + Double(i)),
                             y: center.y + radius * sin(start + angle) + shake * 0.6 * cos(t * 68 + Double(i)))
                 }
-                Image(systemName: "star.fill")
-                    .font(NudgeFont.pageTitle)
-                    .foregroundStyle(NudgeColor.sparkle)
+                RainbowStar(size: 36, relativeTo: .largeTitle)
                     .shadow(color: NudgeColor.gold, radius: A.glow)
                     .scaleEffect(t < A.blink ? 0.01 : min(1.5, 0.01 + (t - A.blink) / (A.settle - A.blink) * 1.5))
                     .opacity(t >= A.blink && t < A.settled ? 1 : 0)
