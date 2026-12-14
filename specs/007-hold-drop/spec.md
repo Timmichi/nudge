@@ -56,17 +56,17 @@ empty), so a lost answer can be sent again without another AI call. Your own dat
 bubble is done or deleted.
 
 **`notes`** (one per user per Nudge day: `user_id`, `day`, unique together) and **`note_lines`**
-(`note_id`, `user_id`, `friend_id` or empty, `text` 1 to 500, `made_from` = `remember`, `created_at`,
-`deleted_at`). F8 adds the Notes page, typed lines and tags on top. Nudge reading these lines overnight to make a
+(`note_id`, `user_id`, `friend_id` or empty, `text` 1 to 500, `made_from` = `remember`, `action_id` (unique per
+user, so a resend saves nothing twice), `created_at`, `deleted_at`). F8 adds the Notes page, typed lines and tags on top. Nudge reading these lines overnight to make a
 nudge comes with F8's nudges from notes (as F5 already says); until then they are only kept.
 
 ## The API (approved 2026-12-14)
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the saved draft, with no AI call and no draft used, even at the limit. |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the saved draft, with no AI call and no draft used, even at the limit. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
-| `POST /v1/note-lines` | `actionId`, `friendId`, `text` | 201 the line, added to today's note. |
+| `POST /v1/note-lines` | `actionId`, `friendId`, `text` | 201 the line, added to today's note; a resent `actionId` answers the line already saved (`note_lines.action_id`, unique per user). |
 
 ## Decided (2026-12-14)
 

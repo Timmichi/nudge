@@ -8,7 +8,7 @@ can do. Server (S) and iOS (I) run as two tracks; I1 to I3 don't need the server
   the schema test; the CHECKs refusing a 501-character line and a second note on one day.
 - [ ] **S2. The text draft** (`POST /v1/bubbles/:id/draft`). Shows: tests for each 409, the count per bubble, a
   resent `actionId` answering the saved draft with no call, even at the limit, a fake AI failure.
-- [ ] **S3. Note lines from "Anything to remember"**. Shows: a line on today's note, tagged; two accounts
+- [ ] **S3. Note lines from "Anything to remember"**. Shows: a line on today's note, tagged; a resend saves it once; two accounts
   never see each other's.
 - [ ] **I1. Show up now opens a sheet** from the hold stage (promise) and both details sheets, plus "Show up now
   instead" and the "Soon" Remind me instead (not on a rhythm nudge). Shows: screenshots next to the frames.

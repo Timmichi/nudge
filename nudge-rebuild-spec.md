@@ -193,7 +193,7 @@ REST and JSON under `/v1`. Every route requires a signed-in user and checks owne
 - `GET /today` (today and the next 6 days in one answer, with the day strip; F3)
 - `GET /coming-up` (everything ahead in one answer: repeating rules, the next 14 days, then each later month; the app filters and searches it, F4)
 - `GET /recently-deleted`, `DELETE /recently-deleted/bubbles/:id`, `DELETE /recently-deleted/friends/:id` (gone for good at once)
-- `POST /bubbles`, `PATCH /bubbles/:id`, `POST /bubbles/:id/done`, `POST /bubbles/:id/skip`, `POST /bubbles/:id/promise`, `POST /bubbles/:id/call-off`, `POST /bubbles/:id/friend-cancelled`, `POST /bubbles/:id/new-day`, `POST /bubbles/:id/undo`, `DELETE /bubbles/:id` (to Recently deleted), `POST /bubbles/:id/restore`, `POST /bubbles/:id/draft` (Text only: returns an AI draft, saves nothing)
+- `POST /bubbles`, `PATCH /bubbles/:id`, `POST /bubbles/:id/done`, `POST /bubbles/:id/skip`, `POST /bubbles/:id/promise`, `POST /bubbles/:id/call-off`, `POST /bubbles/:id/friend-cancelled`, `POST /bubbles/:id/new-day`, `POST /bubbles/:id/undo`, `DELETE /bubbles/:id` (to Recently deleted), `POST /bubbles/:id/restore`, `POST /bubbles/:id/draft` (Text only: returns an AI draft for the friend picked, and keeps only the latest one on the bubble so a lost answer can be sent again; 2026-12-14)
 - `GET /notes?from=&to=`, `PUT /notes/:date`
 - `POST /tell` (what was said in the chat in, filled-in promise, reminder or note cards out; nothing saved until confirmed on the card)
 - `POST /devices`
