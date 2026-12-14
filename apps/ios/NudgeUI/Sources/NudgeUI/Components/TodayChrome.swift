@@ -111,7 +111,9 @@ public struct DayStrip: View {
             }
             // The glass shadows reach past the strip; don't cut them off.
             .scrollClipDisabled()
-            .onChange(of: selected) { _, day in
+            // Also on opening, so a later day picked from the start is on screen; only a change glides.
+            .onChange(of: selected, initial: true) { old, day in
+                guard old != day else { return proxy.scrollTo(day) }
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { proxy.scrollTo(day) }
             }
         }
@@ -333,8 +335,12 @@ public struct TabBar: View {
     }
 }
 
-#Preview("Header") {
-    TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.vertical).background(NudgeColor.sky)
+#Preview("Header, today and another day") {
+    VStack {
+        TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45)
+        TodayHeader(date: "Thu, Nov 26", title: "Thu", streak: 41, stars: 45)
+    }
+    .padding(.vertical).background(NudgeColor.sky)
 }
 
 #Preview("Day strip, with photo circles and empty") {
@@ -361,6 +367,7 @@ public struct TabBar: View {
             DayCue(name: "Thu", forward: true, armed: false)
             DayCue(name: "Thu", forward: true, armed: true)
             DayCue(name: "Today", forward: false, armed: false)
+            DayCue(name: "Today", forward: false, armed: true)
         }
         HStack {
             Spacer()
