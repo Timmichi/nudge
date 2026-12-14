@@ -5,8 +5,8 @@ import SwiftUI
 /// `Sheet/details · nudge`, with the colours of board "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what
 /// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Not today
 /// (a rhythm nudge) or Skip (any other), and a last row that opens "Nudges about Noah" on the friend's page. Its words
-/// are edited in place, then Save (frame `Sheet/rhythm-nudge`). It reads the bubble from Today's board by its id, so
-/// it closes by itself once the bubble is answered elsewhere.
+/// are edited in place, then Save (frame `Sheet/rhythm-nudge`); a rhythm nudge's dice roll a new idea. It reads the
+/// bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
 struct NudgeDetailsSheet: View {
     let id: String
     let store: TodayStore
@@ -16,7 +16,7 @@ struct NudgeDetailsSheet: View {
     /// Your changes to the words, field by field; nil shows the nudge's own.
     @State private var edit: NudgeEdit?
     @State private var saving = false
-    /// Why a save didn't go through ("It was already answered.").
+    /// Why a save or a roll didn't go through ("More rerolls at 3 AM").
     @State private var problem: String?
 
     var body: some View {
@@ -44,12 +44,31 @@ struct NudgeDetailsSheet: View {
             }
         }
         return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow) {
-            // Nothing changes while a save is out, so what it sent is what you see.
-            WhatField(text: field(\.text, \.text), placeholder: "What to do").disabled(saving)
+            // Nothing changes while a save or a roll is out, so what it sent is what you see.
+            WhatField(text: field(\.text, \.text), placeholder: "What to do").disabled(saving || rolling)
+            // The dice get their own line under What, so they never cover a long title or its "N left" count.
+            if let left = nudge.rerollsLeft {
+                HStack {
+                    Spacer()
+                    NudgeDice(
+                        name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
+                        rolling: rolling,
+                        resend: store.pendingRoll.flatMap { lost in
+                            lost.id == item.id ? { roll(item.id, lost.how) } : nil
+                        }
+                    ) {
+                        roll(item.id, $0)
+                    } refused: {
+                        problem = $0
+                    } stillPaused: {
+                        await store.stillPaused()
+                    }
+                }
+            }
             NudgeField("Details") {
                 TextField("Details", text: field(\.details, \.details), prompt: Text("Optional"), axis: .vertical)
             }
-            .disabled(saving)
+            .disabled(saving || rolling)
             if let why = words.why { WhyNudge(title: why.title, text: why.text) }
             FieldRow(
                 systemImage: "calendar", value: words.day(today: today), trailing: words.fixed ? .link("Fixed") : .none)
@@ -73,7 +92,7 @@ struct NudgeDetailsSheet: View {
                 .padding(.horizontal, NudgeSpace.s)
             }
             .buttonStyle(.plain)
-            .disabled(saving)
+            .disabled(saving || rolling)
         } footer: {
             if let problem { Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft) }
             // The tip from frame UpNext/hold-rhythm-due · tip, in the spec's words.
@@ -93,7 +112,7 @@ struct NudgeDetailsSheet: View {
                     edit = nil
                     problem = nil
                 }
-                .disabled(saving)
+                .disabled(saving || rolling)
             } else {
                 answers(item, nudge: nudge, today: today)
             }
@@ -163,6 +182,16 @@ struct NudgeDetailsSheet: View {
         saving = false
         if problem == nil { edit = nil }
     }
+
+    /// A roll replaces the words, yours included.
+    private func roll(_ id: String, _ how: NudgeCalls.Reroll) {
+        guard !rolling else { return }
+        problem = nil
+        Task { problem = await store.reroll(id, how) { edit = nil } }
+    }
+
+    /// A roll on its way (`TodayStore.rolling`), from this sheet or a resend: the words stay locked until it answers.
+    private var rolling: Bool { store.rolling != nil }
 
     /// The friend the nudge is about, as Friends has them (their rhythm, Nudges a day).
     private func friend(_ item: TodayBoard.Item) -> FriendItem? {
