@@ -316,11 +316,16 @@ struct FloatingBubbles: View {
         hold.point = point
         // Only this bubble's pills: a frame left from another kind's (Call it off) isn't one of them.
         let actions = HoldAction.actions(for: bubble.kind)
-        let under = HoldAction.over(
-            CGPoint(x: finger.x, y: finger.y - NudgeMotion.Hold.stageTop),
-            pills: pills.filter { actions.contains($0.key) })
-        let (live, startWait) = hold.arming.move(over: under)
-        if startWait, let under { wait(on: under, in: hold.token) }
+        let drawn = pills.filter { actions.contains($0.key) }
+        // Until the stage has drawn every pill (the first move comes with the lift, before the stage is up), nothing is
+        // tested: a pill not yet measured would read as "clear of every action" and skip the wait for one lifted on it.
+        var live = hold.over
+        if drawn.count == actions.count {
+            let under = HoldAction.over(CGPoint(x: finger.x, y: finger.y - NudgeMotion.Hold.stageTop), pills: drawn)
+            let move = hold.arming.move(over: under)
+            live = move.live
+            if move.startWait, let under { wait(on: under, in: hold.token) }
+        }
         motion.move(to: CGPoint(x: (point.x - inset) / scale, y: point.y / scale), overAction: live != nil)
         if live != hold.over { show(over: live) }
     }
@@ -345,6 +350,8 @@ struct FloatingBubbles: View {
     private func letGo(_ id: String, dropping: Bool) {
         guard hold.id == id else { return }
         let action = dropping ? hold.over : nil
+        // Measured afresh for the next hold: larger text or a new width moves the pills.
+        pills = [:]
         withAnimation(NudgeMotion.Hold.returnSpring) {
             hold = Hold(ended: .now)
             motion.hold(nil)

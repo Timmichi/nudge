@@ -332,10 +332,11 @@ struct BubblePhysicsTests {
     /// left part cut off by the screen's edge. Spec F3: "a still cluster with the most important in the middle". With 1
     /// to 4 bubbles, big and small, drifting for 10 s: every bubble stays wholly on the 402 pt wide board, between its
     /// top and the floor, and a lone one stays in the middle, within its 4 pt bob.
-    @Test(arguments: [80, 110] as [CGFloat])
-    func aClusterSitsWhollyOnTheBoardWithTheFirstInTheMiddle(radius: CGFloat) {
+    /// Also with the line under the bubbles showing (the floor 60 pt higher).
+    @Test(arguments: [80, 110] as [CGFloat], [8, 60] as [CGFloat])
+    func aClusterSitsWhollyOnTheBoardWithTheFirstInTheMiddle(radius: CGFloat, under: CGFloat) {
         let board = TodayView.board
-        let floor = board.height - 8
+        let floor = board.height - under
         for count in 1...4 {
             var physics = BubblePhysics()
             let ids = (0..<count).map { "b\($0)" }
@@ -359,6 +360,25 @@ struct BubblePhysicsTests {
                 }
             }
         }
+    }
+
+    /// Breaks if a bubble let go past a side of the board jumps onto it in one frame instead of springing there (from
+    /// /code-review): let go with its centre 20 pt from the left edge, an 80 pt bubble is still near there a frame later,
+    /// and wholly on the board a second later.
+    @Test func letGoPastASideItSpringsBackOn() {
+        var physics = BubblePhysics()
+        let board = TodayView.board
+        physics.arrange(["a"], on: TodayView.spots, entry: .zero, floor: board.height - 8, width: board.width)
+        physics.setRadius(80, for: "a")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 20, y: 239)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        #expect(positions(physics)["a"]!.x < 40)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect(positions(physics)["a"]!.x >= 79.5)
     }
 
     // MARK: Dropping on an action (spec F6)

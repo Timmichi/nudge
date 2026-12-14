@@ -111,6 +111,13 @@ struct BubblePhysics {
             }
             return body
         }
+        // A cluster's sides hold from now on: one still past a side (the strip's peeking bubble, as five became four)
+        // springs onto the board instead of jumping there in one frame.
+        if width.isFinite {
+            for b in bodies where b.position.x < reach(b) || b.position.x > width - reach(b) {
+                returning[b.id] = H.springBack
+            }
+        }
     }
 
     /// Every bubble, where it is and where it rests, `dx` points to the right: the board's points start elsewhere now.
@@ -268,7 +275,9 @@ struct BubblePhysics {
             // Back between the floor and the top before the bounds hold it again, so it springs home from either; one
             // its neighbours keep out has `springBack` at most. With Reduce Motion nothing springs: it's back on its
             // spot at once, and the bounds hold it straight away.
-            let back = b.position.y <= lowest && (held != nil || b.position.y >= reach(b))
+            let back =
+                b.position.y <= lowest && (held != nil || b.position.y >= reach(b))
+                && (!width.isFinite || (b.position.x >= reach(b) && b.position.x <= width - reach(b)))
             if !still, !back, left > 0 { return }
             returning[b.id] = nil
         }
