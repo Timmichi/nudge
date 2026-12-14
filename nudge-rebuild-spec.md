@@ -512,7 +512,7 @@ Commit secrets. Delete or weaken a failing test to get green. Edit the productio
 | 0 Spec and screens | This file reviewed. One clean set of final screens made from the board. Today motion prototype tuned on a phone. | Every blocking question is decided (the answers are in `docs/history.md`). Every v1 screen and state has a named frame. The motion numbers are written into the Today spec. |
 | 1 Skeleton | New repo, CI gates, staging and production, auth, empty database, Sentry, TestFlight from CI, health checks, backup and restore. No features. | A signed-in empty app installs from TestFlight. A staged error shows in Sentry. A restore into staging has been done once. A rollback has been rehearsed (deferred, decided 2026-12-03: before anyone other than the founder installs a TestFlight build, or before the App Store launch, whichever comes first). |
 | 2 Core loop | F1 to F7, in that order. | You use it daily for a week with your real friends and nothing is lost. |
-| 3 The rest of v1 | F9, then F8, F10, F11, F12 (F9 first: Nudge's own ideas for a nudge come through its chat; Tim 2026-12-14). | All section 8 criteria pass. |
+| 3 The rest of v1 | F9 and F11 together, then F8, F10, F12 (F9 first: Nudge's own ideas for a nudge come through its chat; F11 with it, because the chat makes reminders and the reminders tray is already on Today; Tim 2026-12-14). | All section 8 criteria pass. |
 | 4 Testers | 5 to 10 people. Watch them use it; fix confusion, not requests. Measure product-market fit (below). | Each tester completes the core loop without help. |
 | 5 Social | F13 to F17. | Two testers complete a shared promise end to end on two phones. |
 
