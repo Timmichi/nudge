@@ -202,34 +202,54 @@ public struct DayStrip: View {
     }
 }
 
-/// The reminders tray, folded: the count and what's in it. Tapping it opens the tray.
+/// Today's reminders tray (spec 009, F11): it rises from the reminders button beside the action bar and folds back
+/// into it, with the chevron or a drag down on its top. The folded peek above the action bar is retired. Until F11 it
+/// holds only its title and one quiet line.
 public struct ReminderTray: View {
     let title: String
     let detail: String
-    let onOpen: () -> Void
+    let onClose: () -> Void
 
-    public init(title: String, detail: String, onOpen: @escaping () -> Void = {}) {
+    /// - Parameters:
+    ///   - title: "Reminders · 2", or "No reminders today".
+    ///   - detail: one quiet line under it ("Reminders are coming soon").
+    public init(title: String, detail: String, onClose: @escaping () -> Void) {
         self.title = title
         self.detail = detail
-        self.onOpen = onOpen
+        self.onClose = onClose
     }
 
     public var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: NudgeSpace.m) {
-                Image(systemName: "bell").font(NudgeFont.label).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(NudgeFont.label)
-                    Text(detail).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
-                }
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            Capsule().fill(NudgeColor.inkSoft.opacity(0.35)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity).frame(height: NudgeSpace.s)
+                .accessibilityHidden(true)
+            HStack(spacing: 10) {
+                Image(systemName: "checklist").font(NudgeFont.label).accessibilityHidden(true)
+                Text(title).font(NudgeFont.label).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Image(systemName: "chevron.up").font(NudgeFont.caption).accessibilityHidden(true)
+                Button(action: onClose) {
+                    Image(systemName: "chevron.down").font(NudgeFont.caption.weight(.heavy))
+                        .foregroundStyle(NudgeColor.inkSoft)
+                        .frame(width: 34, height: 34).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close reminders")
             }
             .foregroundStyle(NudgeColor.ink)
-            .padding(.horizontal, NudgeSpace.l).frame(minHeight: 54)
-            .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeSpace.xxl))
+            Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                .padding(.bottom, NudgeSpace.s)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        // A drag down on the tray folds it back into the button.
+        .gesture(
+            DragGesture(minimumDistance: 10).onEnded { swipe in
+                if swipe.translation.height > 30 { onClose() }
+            }
+        )
+        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
     }
 }
 
@@ -275,12 +295,28 @@ public struct ReminderTray: View {
     .background(NudgeColor.sky)
 }
 
-#Preview("Tray and action bar") {
-    VStack {
-        ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
-        ActionBar()
+#Preview("The tray risen from the reminders button") {
+    VStack(spacing: NudgeChrome.gap) {
+        Spacer()
+        ReminderTray(title: "No reminders today", detail: "Reminders are coming soon.") {}
+        HStack(spacing: NudgeChrome.gap) {
+            ActionBar()
+            RemindersButton(left: nil, open: true) {}
+        }
     }
-    .padding().background(NudgeColor.sky)
+    .padding(.horizontal, NudgeChrome.side).nudgeSky()
+}
+
+#Preview("The tray, dark") {
+    VStack(spacing: NudgeChrome.gap) {
+        Spacer()
+        ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
+        HStack(spacing: NudgeChrome.gap) {
+            ActionBar()
+            RemindersButton(left: 2, open: true) {}
+        }
+    }
+    .padding(.horizontal, NudgeChrome.side).nudgeSky().preferredColorScheme(.dark)
 }
 
 /// While swiping to another day: that day's name waits at the board's edge, and goes solid once the swipe has passed

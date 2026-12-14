@@ -100,7 +100,7 @@ extension ComponentsGallery {
                     StripDay(id: "fri", name: "Fri", faces: [face("Noah"), face("Leo"), face("Sam"), face("Ben")]),
                 ]
             ).padding(.horizontal, -NudgeSpace.page)
-            ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
+            ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
             HStack(spacing: NudgeChrome.gap) {
                 ActionBar()
                 RemindersButton(left: 2) {}

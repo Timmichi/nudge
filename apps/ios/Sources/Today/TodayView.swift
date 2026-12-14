@@ -191,7 +191,7 @@ struct TodayView: View {
             .zIndex(boardInFront ? 1 : 0)
             VStack(spacing: NudgeSpace.s) {
                 VStack(spacing: NudgeSpace.s) {
-                    ReminderTray(title: reminders.title, detail: reminders.detail)
+                    ReminderTray(title: reminders.title, detail: reminders.detail) {}
                     ActionBar()
                 }
                 .onGeometryChange(for: CGFloat.self) {
