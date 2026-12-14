@@ -6,22 +6,24 @@ import UIKit
 /// The day strip on a day with nobody on it (spec F3, Q25).
 @MainActor
 struct DayStripTests {
-    /// Tim, 2026-12-13: on an empty day nothing on top moves or changes, so its picked pill looks like a full day's:
-    /// the name at the top, where every day's sits. Break: the photo row collapsing for a day with nobody on it centres
-    /// the name in the pill, and the pills' top halves (where the names are) differ.
-    @Test func anEmptyDaysNameSitsWhereAFullDaysDoes() throws {
-        let empty = try #require(pixels(faces: []))
-        let full = try #require(pixels(faces: [StripFace(name: "Sam")]))
+    /// Tim, 2026-12-13: every day's name sits at the top of its pill, at the same height, whether or not anyone is on
+    /// that day, picked or not. Break: the photo row collapsing for a day with nobody on it centres the name in the
+    /// pill (a dip), and the pills' top halves (where the names are) differ.
+    @Test(arguments: [true, false])
+    func anEmptyDaysNameSitsWhereAFullDaysDoes(picked: Bool) throws {
+        let empty = try #require(pixels(faces: [], picked: picked))
+        let full = try #require(pixels(faces: [StripFace(name: "Sam")], picked: picked))
         #expect(empty.width == full.width && empty.height == full.height)
         // The bottom half differs (photos or none): the strip really drew.
         #expect(empty.rows(from: 0.55, to: 1) != full.rows(from: 0.55, to: 1))
         #expect(empty.rows(from: 0, to: 0.45) == full.rows(from: 0, to: 0.45))
     }
 
-    /// The strip on its own, Sat picked, drawn in a window as on a phone.
-    private func pixels(faces: [StripFace]) -> Pixels? {
+    /// The strip on its own, Sat picked or Today, drawn in a window as on a phone.
+    private func pixels(faces: [StripFace], picked: Bool) -> Pixels? {
         let strip = DayStrip(
-            todayFaces: [], done: 0, total: 0, days: [StripDay(id: "sat", name: "Sat", faces: faces)], selected: 1
+            todayFaces: [], done: 0, total: 0, days: [StripDay(id: "sat", name: "Sat", faces: faces)],
+            selected: picked ? 1 : 0
         )
         .frame(width: 400, height: 90)
         let host = UIHostingController(rootView: strip)
