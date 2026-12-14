@@ -94,13 +94,12 @@ struct BottomChrome: View {
                 // Condensed, the capsule becomes the circle in the list's row: one glass, the same ID.
                 if !condensed {
                     TabBar(selection: chrome.tabBinding, onSoftPage: !onToday).glassEffectID("tabs", in: glass)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            chrome.tabsHeight = $0
+                        }
                 }
-            }
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: {
-                // Today's board keeps clear of its own bottom, not a list's.
-                if chrome.tab == .today { chrome.bottomHeight = $0 }
             }
         }
     }
