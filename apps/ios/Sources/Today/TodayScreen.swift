@@ -161,7 +161,7 @@ extension TodayView {
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
-            later: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
+            nextDays: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
             reminders: ("No reminders today", ""),
             tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
             day: today?.date ?? "", clears: clears, undos: undos)

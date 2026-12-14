@@ -17,7 +17,7 @@ struct TodayView: View {
     let days: [StripDay]
     /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
     /// no other days to move to.
-    var later: [(date: String, bubbles: [Bubble])] = []
+    var nextDays: [(date: String, bubbles: [Bubble])] = []
     let reminders: (title: String, detail: String)
     /// Each bubble's friend's pips, by bubble id, from Friends: under their name while it's held. Empty until Friends
     /// has loaded.
@@ -65,7 +65,7 @@ struct TodayView: View {
     @State private var hintOn = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var phase
-    /// The day showing: 0 is today, 1 the first of `later` (spec F3, Q25).
+    /// The day showing: 0 is today, 1 the first of `nextDays` (spec F3, Q25).
     @State private var selected = 0
     /// How far the board follows a swipe to another day, and the swipe itself while it lasts.
     @State private var shift: CGFloat = 0
@@ -73,6 +73,8 @@ struct TodayView: View {
     @State private var armed = false
     /// Changed day at least once: the next day's bubbles appear in place rather than growing in.
     @State private var changedDay = false
+    /// The day being slid to, while the board slides: other taps and swipes wait.
+    @State private var going: Int?
     @State private var boardWidth: CGFloat = 402
     /// One change of day by swiping, ever: the days hint has done its job.
     @AppStorage("today.pagedOnce") private var pagedOnce = false
@@ -86,18 +88,18 @@ struct TodayView: View {
     private static let board = CGSize(width: 402, height: 478)
 
     var body: some View {
-        let other = selected > 0 && selected <= later.count ? selected - 1 : nil
-        let ordered = other.map { later[$0].bubbles } ?? bubbles
+        let other = selected > 0 && selected <= nextDays.count ? selected - 1 : nil
+        let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                date: other.map { DayPaging.dateLine(later[$0].date) } ?? date,
+                date: other.map { DayPaging.dateLine(nextDays[$0].date) } ?? date,
                 title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak, stars: stars,
                 onSettings: onSettings
             )
             .padding(.top, NudgeSpace.s)
             DayStrip(
                 todayFaces: todayFaces, done: done, total: total, days: days, selected: selected,
-                onSelect: later.isEmpty ? nil : { go(to: $0) }
+                onSelect: nextDays.isEmpty ? nil : { go(to: $0) }
             )
             .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
             .allowsHitTesting(!holding)
@@ -127,17 +129,22 @@ struct TodayView: View {
                         }
                     },
                     hint: hintOn && other == nil ? hintWords : nil, onScroll: { hintOn = false },
-                    onSwipe: later.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay)
+                    onSwipe: nextDays.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay)
                 floating
                     // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
                     .id(selected)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
-                        if ordered.isEmpty && other == nil {
-                            AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
-                        } else if ordered.isEmpty {
-                            Text("Nothing on this day yet").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                        Group {
+                            if ordered.isEmpty && other == nil {
+                                AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
+                            } else if ordered.isEmpty {
+                                Text("Nothing on this day yet").font(NudgeFont.caption)
+                                    .foregroundStyle(NudgeColor.inkSoft)
+                            }
                         }
+                        // Only to look at: a swipe over it still changes day.
+                        .allowsHitTesting(false)
                     }
                     .offset(x: shift)
                     .overlay(alignment: .top) { cue }
@@ -211,6 +218,13 @@ struct TodayView: View {
         .onChange(of: clears) { justCleared = true }
         .onChange(of: bubbles.isEmpty) { _, isEmpty in if !isEmpty { justCleared = false } }
         .onChange(of: undos) { justCleared = false }
+        // A new board (the day turned over at midnight): its days are different, so start again on today.
+        .onChange(of: [day] + nextDays.map(\.date)) {
+            selected = 0
+            shift = 0
+            swipe = 0
+            armed = false
+        }
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in
@@ -224,7 +238,7 @@ struct TodayView: View {
     /// until the first change of day, "Swipe sideways…" (spec F3).
     private var hintWords: (systemImage: String, text: String)? {
         if !heldOnce { return ("hand.tap", "Hold a bubble, then drag it to an action") }
-        if !pagedOnce && !later.isEmpty { return ("hand.draw", "Swipe sideways to see other days") }
+        if !pagedOnce && !nextDays.isEmpty { return ("hand.draw", "Swipe sideways to see other days") }
         return nil
     }
 
@@ -244,7 +258,7 @@ struct TodayView: View {
 
     /// While swiping: the day the swipe goes to waits at the board's edge, solid once past the line.
     @ViewBuilder private var cue: some View {
-        let paging = DayPaging(day: selected, days: later.count + 1)
+        let paging = DayPaging(day: selected, days: nextDays.count + 1)
         if let to = paging.cue(swipe) {
             let progress = min(1, abs(swipe) / DayPaging.distance)
             DayCue(name: to == 0 ? "Today" : days[to - 1].name, forward: swipe < 0, armed: armed)
@@ -257,7 +271,8 @@ struct TodayView: View {
     /// A sideways swipe on the board (spec Q25): the board follows heavily, clicks as it crosses the line, and on
     /// letting go changes day only past it.
     private func swiped(_ width: CGFloat, ended: Bool) {
-        let paging = DayPaging(day: selected, days: later.count + 1)
+        guard going == nil else { return }
+        let paging = DayPaging(day: selected, days: nextDays.count + 1)
         if ended {
             let to = paging.landing(width)
             if to != selected {
@@ -280,7 +295,7 @@ struct TodayView: View {
     /// Changes day: the board slides out the way it's going, the new day's bubbles come in already in place from the
     /// other side (the prototype's `goToDay`).
     private func go(to day: Int) {
-        guard day != selected, (0...later.count).contains(day) else { return }
+        guard going == nil, day != selected, (0...nextDays.count).contains(day) else { return }
         let forward = day > selected
         pagedOnce = true
         swipe = 0
@@ -291,8 +306,10 @@ struct TodayView: View {
             shift = 0
             return
         }
+        going = day
         withAnimation(.easeIn(duration: 0.14)) { shift = forward ? -boardWidth : boardWidth }
         Task {
+            defer { going = nil }
             try? await Task.sleep(for: .milliseconds(150))
             var instant = Transaction()
             instant.disablesAnimations = true
@@ -369,7 +386,7 @@ private struct BoardClip: Shape {
                         id: "fri", name: "Fri",
                         faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
                 ],
-                later: [
+                nextDays: [
                     (
                         "2026-11-25",
                         [

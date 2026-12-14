@@ -38,7 +38,8 @@ struct FloatingBubbles: View {
     /// A sideways swipe that changes day (spec Q25), with how far the finger has gone and whether it has let go; nil
     /// where there are no other days.
     var onSwipe: ((CGFloat, Bool) -> Void)?
-    /// Another day sliding in: its bubbles appear already in place instead of growing in.
+    /// Another day sliding in: its bubbles appear already in place instead of growing in (only the first time; a
+    /// bubble added later still grows in).
     var arrivesInPlace = false
 
     @State private var motion = BubbleMotion()
@@ -57,6 +58,10 @@ struct FloatingBubbles: View {
     @State private var scrollEnded = Date.distantPast
     /// This drag is changing day, not scrolling.
     @State private var paging = false
+    /// A finger is on the board: when it goes without `onEnded` (the system took the touch), a day swipe settles back.
+    @GestureState private var touching = false
+    /// The board has placed its first bubbles.
+    @State private var placed = false
     /// The board's width on screen: the strip runs the screen's whole width, even when the board is scaled to fit.
     @State private var width: CGFloat = 0
     /// One hold-and-drop done, ever: Today's hint about dragging has done its job. One scroll done, ever: the "N more"
@@ -158,6 +163,11 @@ struct FloatingBubbles: View {
             guard let moment else { return }
             Task { @MainActor in play(moment) }
         }
+        .onChange(of: touching) { _, now in
+            guard !now, paging else { return }
+            paging = false
+            onSwipe?(0, true)
+        }
         .onChange(of: bubbles.map(\.id), initial: true) { old, ids in
             let fresh = old.isEmpty || ids.count > old.count + 1
             // A fresh strip mid-swipe (the board read again): the old scroll ends, and the finger's next move starts a
@@ -203,10 +213,12 @@ struct FloatingBubbles: View {
             let zone = CGSize(width: max(board.width, width / max(scale, 0.1)), height: floor)
             motion.arrangeStrip(
                 ids, zone: zone, entry: entry, floor: floor, fresh: fresh, teasing: !scrolledOnce,
-                inPlace: arrivesInPlace)
+                inPlace: arrivesInPlace && !placed)
         } else {
-            motion.arrange(ids, on: spots, entry: entry, floor: floor(line: hint != nil), inPlace: arrivesInPlace)
+            motion.arrange(
+                ids, on: spots, entry: entry, floor: floor(line: hint != nil), inPlace: arrivesInPlace && !placed)
         }
+        placed = true
     }
 
     private func play(_ moment: TodayStore.Moment) {
@@ -328,6 +340,7 @@ struct FloatingBubbles: View {
         // In screen points: the bubbles move under the finger, so the board's own points would fight the drag.
         // It starts only past the hold's stillness, so a finger still enough to lift a bubble never scrolls first.
         DragGesture(minimumDistance: NudgeMotion.Hold.stillWithin, coordinateSpace: .global)
+            .updating($touching) { _, touching, _ in touching = true }
             .onChanged { drag in
                 guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
                 // One rule (spec Q25): bubbles that scroll go first; at their end the same swipe goes on to the next day.
