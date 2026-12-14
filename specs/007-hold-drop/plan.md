@@ -6,12 +6,12 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 ## API (`apps/api`), one small stack
 
 - **Migration `0013`**: `ai_calls.purpose` gains `text_draft`, `ai_calls.bubble_id` (uuid, nullable, ON DELETE SET
-  NULL) and `ai_calls.action_id`, added NOT VALID then validated, as `0011` does. `notes` and `note_lines` with their CHECKs
+  NULL), `bubbles.draft_text` and `draft_action_id`, added NOT VALID then validated, as `0011` does. `notes` and `note_lines` with their CHECKs
   (text 1 to 500, one note per user per day).
-- **`src/modules/ai/`**: a `text_draft` call (short name, the bubble's words and kind; F8's notes later), structured
+- **`src/modules/ai/`**: a `text_draft` call (short name, the bubble's what, details and kind; F8's notes later), structured
   output checked with Zod, the same caps and log as reroll; no words kept.
-- **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); a resent `actionId`
-  isn't counted again (new words; none are kept). Into `openapi.json`, then the Swift client.
+- **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); the draft is saved on the bubble, so
+  a resent `actionId` answers it with no AI call. Into `openapi.json`, then the Swift client.
 - **`POST /v1/note-lines`**: adds a `remember` line, tagged to the friend, to today's note.
 
 ## iOS (`apps/ios`), a second stack
@@ -21,8 +21,8 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 - **`ShowUpSheet`**, one view with a part per kind, from the seven final frames; Text uses the draft call and opens Messages
   with an `sms:` link (A); Call a `tel:` link from the contact's numbers (read on
   the phone with the existing contact access, never sent to the server); Directions an Apple Maps link.
-- **Welcome back**: the waiting Show up now kept on the phone (bubble id, kind, Nudge day), shown on the next return
-  the same Nudge day; its answers go through F4's done.
+- **Welcome back**: the waiting Show up now kept on the phone (bubble id, kind, the friends it's for, Nudge day), shown on the next return
+  the same Nudge day; its answers go through F4's done with those friend ids.
 - **Anything to remember** after We talked or a done on Text, Call, Meet up.
 - New look pieces (the draft's blue message bubble, the welcome-back sheet) go into NudgeUI in their own PR, with
   previews and screenshots, for Tim's OK (CLAUDE.md, UI components).

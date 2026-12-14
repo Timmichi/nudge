@@ -8,7 +8,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 
 1. **Hold and drop** any bubble on its actions (built, below).
 2. **Show up now** on a promise (drop it on Show up now, or the button on its sheet) or on a nudge (the button on its
-   sheet, or "Show up now instead" on the promise sheet a drop opens). One sheet per kind (frames `Show up · Text`,
+   sheet, or "Show up now instead" on the promise sheet a drop opens). Not on a promise to yourself: there's no one to
+   show up for. With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
+   sheet per kind (frames `Show up · Text`,
    `· Call`, `· Think of them`, `· Play`, `· Give`, `· Help`, `· Meet up`):
    - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit or redo (3 new drafts,
      B), then "Open Messages with the draft", as drawn (A). Nothing is ever sent for you: "we'll ask if you sent it
@@ -20,7 +22,8 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 3. **Welcome back** (`Show up · C · welcome back`): back in Nudge the same day after Text, Call, Help or Meet up,
    "How did it go with Noah?": "We talked" (the kind's words) finishes it as done; "Didn't reach him" keeps it open
    for later today; "Not yet" just closes. On a nudge, done is Did it, and Not yet leaves it a nudge with nothing at
-   stake. The phone remembers which Show up now is waiting (nothing on the server). It is only asked the same Nudge
+   stake. The phone remembers which Show up now is waiting and for which friends (nothing on the server), and done
+   covers only those friends. It is only asked the same Nudge
    day: started at 1 AM and back at 4 AM, nothing is asked or saved, and the bubble is answered like any other from
    an earlier day (a nudge stays on Today, F5 E; a promise waits for F7's check-in, as in F4).
 4. **Anything to remember about Noah?** after "We talked" or a done on a Text, Call or Meet up: one optional line,
@@ -45,9 +48,12 @@ seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon"
 
 ## The tables (migration `0013`, approved 2026-12-14)
 
-**`ai_calls`**: `purpose` gains `text_draft`; new columns `bubble_id` (uuid, or empty) and `action_id` (uuid, or
-empty), so drafts are counted per bubble (B) and a resent draft isn't counted twice, without keeping any words (F5
-4a).
+**`ai_calls`**: `purpose` gains `text_draft`; new column `bubble_id` (uuid, or empty), so drafts are counted per
+bubble (B). The log still keeps no words (F5 4a).
+
+**`bubbles`**: `draft_text` (the latest draft, up to 500 characters, or empty) and `draft_action_id` (uuid, or
+empty), so a lost answer can be sent again without another AI call. Your own data, like the title; cleared when the
+bubble is done or deleted.
 
 **`notes`** (one per user per Nudge day: `user_id`, `day`, unique together) and **`note_lines`**
 (`note_id`, `user_id`, `friend_id` or empty, `text` 1 to 500, `made_from` = `remember`, `created_at`,
@@ -58,7 +64,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` doesn't use up another draft, but its words may differ (no words are kept). |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the saved draft, with no AI call and no draft used, even at the limit. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/note-lines` | `actionId`, `friendId`, `text` | 201 the line, added to today's note. |
 
@@ -85,7 +91,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 ## Acceptance criteria
 
-- Tests from this spec: the draft's 409s and its count per bubble; a resent `actionId` uses no second draft; at
+- Tests from this spec: the draft's 409s and its count per bubble; a resent `actionId` answers the same words with
+  no AI call, even after the third draft; done from welcome back covers only the friends picked; at
   the cap no call is made; Show up now's done equals Did it (stars, rhythm renewed, Kept your word).
 - On your iPhone: each of the seven sheets from a promise and from a nudge; a real text opened with a draft; a real
   call started; directions opened; welcome back after leaving the app; Anything to remember; Remind
