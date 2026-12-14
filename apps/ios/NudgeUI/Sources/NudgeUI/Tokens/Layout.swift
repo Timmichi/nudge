@@ -95,6 +95,9 @@ public enum NudgeMotion {
         /// After a hold the board's edge moves back up over the tray this slowly, slow at first, so a bubble let go
         /// low is home before the edge reaches it (the return spring takes about 0.9 s).
         public static let clipReturn = Animation.easeIn(duration: 0.9)
+        /// A bubble let go (and any it pushed off the board) springs home for at most this long, in seconds, as long as
+        /// the clip takes; then the board's bounds hold it, even if its neighbours keep pushing.
+        public static let springBack: Double = 0.9
         /// A ghost pill's dashed edge: its width and dashes.
         public static let ghostEdge: CGFloat = 1.5
         public static let ghostDash: [CGFloat] = [4, 3]

@@ -1,4 +1,5 @@
 import CoreGraphics
+import NudgeUI
 import Testing
 
 @testable import Nudge
@@ -6,7 +7,7 @@ import Testing
 /// Today's bubbles move with soft physics (spec F3): they drift toward their place, push each other gently apart, and
 /// when one leaves, the most important takes the first spot and each of the rest the nearest open one.
 struct BubblePhysicsTests {
-    /// Today's five spots, most prominent first (TodayView's).
+    /// Five spots on the 402 × 478 pt board, most prominent first (Today's four, and one low on the right).
     private let spots = [
         CGPoint(x: 100, y: 100), CGPoint(x: 258, y: 300), CGPoint(x: 88, y: 330), CGPoint(x: 300, y: 104),
         CGPoint(x: 378, y: 440),
@@ -15,6 +16,169 @@ struct BubblePhysicsTests {
 
     private func positions(_ physics: BubblePhysics) -> [String: CGPoint] {
         Dictionary(uniqueKeysWithValues: physics.bodies.map { ($0.id, $0.position) })
+    }
+
+    /// Breaks if the floor goes (spec F3: bubbles never go under the reminders tray): the lowest spot, 440 on the
+    /// 478 pt board, would hang a big bubble's bottom half below the board, into the tray. The board scales as one to
+    /// fit the space above the tray on every phone, so its points, and this check, hold on the smallest iPhone too.
+    /// Five big bubbles (95 pt radius: a three-line title with a note), drifting for 20 s: no bottom edge ever passes
+    /// the floor, 8 pt above the tray.
+    @Test func noBubbleEverGoesBelowTheTray() {
+        var physics = BubblePhysics()
+        let floor: CGFloat = 478 - 8
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: floor)
+        for id in ids { physics.setRadius(95, for: id) }
+        var lowest: CGFloat = 0
+        var highest: CGFloat = 478
+        for _ in 0..<(20 * 60) {
+            _ = physics.step(1.0 / 60)
+            lowest = max(lowest, physics.bodies.map { $0.position.y + $0.radius * $0.scale }.max() ?? 0)
+            highest = min(highest, physics.bodies.map { $0.position.y - $0.radius * $0.scale }.min() ?? 0)
+        }
+        #expect(lowest <= floor)
+        // Crowded off the floor, none is pushed out of the top either, where the day strip would cut it off.
+        #expect(highest >= 0)
+    }
+
+    /// Breaks if Reduce Motion lifts the lowest bubble off the tray without pushing it clear of its neighbour: five
+    /// 90 pt bubbles, the lowest raised from 440 to 380, would sit 144 pt from the one at (258, 300), over its words.
+    /// Pushed apart, every two are at least as far apart as the moving board keeps them (`pushTo` of their radii).
+    @Test func withReduceMotionARaisedBubbleIsPushedClearOfItsNeighbours() {
+        var physics = BubblePhysics()
+        physics.still = true
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(90, for: id) }
+        _ = physics.step(1.0 / 60)
+        let bodies = physics.bodies
+        for i in bodies.indices {
+            for j in bodies.indices where j > i {
+                let distance = hypot(
+                    bodies[j].position.x - bodies[i].position.x, bodies[j].position.y - bodies[i].position.y)
+                #expect(distance >= 180 * NudgeMotion.Bubbles.pushTo - 1)
+            }
+            #expect(bodies[i].position.y + 90 <= 470)
+        }
+    }
+
+    /// Breaks if the top bound catches the bubble just let go: dropped near the top, it would jump down to the top bound
+    /// in one frame instead of springing back to its spot.
+    @Test func letGoHighItSpringsBackInsteadOfJumping() {
+        var physics = BubblePhysics()
+        physics.arrange(["a"], on: [CGPoint(x: 200, y: 300)], entry: entry, floor: 470)
+        physics.setRadius(80, for: "a")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 200, y: 10)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        // One frame of the spring moves it a few points, not the 70 down to the top bound.
+        #expect(physics.bodies[0].position.y < 20)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect(physics.bodies[0].position.y - 80 >= 0)
+    }
+
+    /// Breaks if the floor catches the bubble just let go: dropped low, it would jump up to the floor in one frame
+    /// instead of springing back (spec F6: let go and it springs back to its spot).
+    @Test func letGoLowItSpringsBackInsteadOfJumping() {
+        var physics = BubblePhysics()
+        physics.arrange(["a"], on: [CGPoint(x: 200, y: 300)], entry: entry, floor: 470)
+        physics.setRadius(80, for: "a")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 200, y: 430)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        // One frame of the spring moves it a few points, not the 40 to the floor.
+        #expect(physics.bodies[0].position.y > 420)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect(physics.bodies[0].position.y + 80 <= 470)
+    }
+
+    /// Breaks if Reduce Motion skips the floor: a still bubble sits right on its spot, the lowest one half under the
+    /// tray.
+    @Test func withReduceMotionNoBubbleGoesBelowTheTray() {
+        var physics = BubblePhysics()
+        physics.still = true
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(95, for: id) }
+        _ = physics.step(1.0 / 60)
+        #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius <= 470 })
+    }
+
+    /// Breaks if a bubble let go with Reduce Motion skips the floor (CodeRabbit on #263): nothing springs then, so the
+    /// floor has to hold it at once, or the push from its neighbours leaves the fifth 95 pt bubble half under the tray.
+    @Test func withReduceMotionABubbleLetGoStaysAboveTheTray() {
+        var physics = BubblePhysics()
+        physics.still = true
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(95, for: id) }
+        _ = physics.step(1.0 / 60)
+        physics.hold("e")
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius <= 470 + 0.01 })
+    }
+
+    /// Breaks if a crowded bubble let go low never comes back above the tray (CodeRabbit on #263): its neighbours keep
+    /// it below the floor, so it would keep springing forever. Five 95 pt bubbles, the lowest let go at (378, 430): it
+    /// springs for a moment, then the floor holds it.
+    @Test func aCrowdedBubbleLetGoLowEndsAboveTheTray() {
+        var physics = BubblePhysics()
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(95, for: id) }
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("e")
+        physics.heldPoint = CGPoint(x: 378, y: 430)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius * $0.scale <= 470 + 0.01 })
+    }
+
+    /// Breaks if a neighbour the held bubble pushed off the top jumps back onto the board when it's let go (CodeRabbit
+    /// on #263): it springs back like the one let go.
+    @Test func aNeighbourPushedOffTheTopSpringsBackToo() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: [spots[0], spots[1]], entry: entry, floor: 470)
+        physics.setRadius(95, for: "a")
+        physics.setRadius(95, for: "b")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("b")
+        physics.heldPoint = CGPoint(x: 100, y: 120)
+        for _ in 0..<60 { _ = physics.step(1.0 / 60) }
+        let pushed = physics.bodies.first { $0.id == "a" }!.position.y
+        #expect(pushed < 95 * NudgeMotion.Hold.stagedScale)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        // One frame of the spring moves it a few points, not all the way down to the top bound.
+        #expect(physics.bodies.first { $0.id == "a" }!.position.y - pushed < 20)
+        for _ in 0..<180 { _ = physics.step(1.0 / 60) }
+        let a = physics.bodies.first { $0.id == "a" }!
+        #expect(a.position.y - a.radius * a.scale >= -0.01)
+    }
+
+    /// Breaks if a bubble answered just after it was let go leaves its spring-back timer behind (CodeRabbit on #263):
+    /// with each drop the timers would pile up, and every frame would count them all down.
+    @Test func aBubbleThatLeavesTakesItsSpringBackWithIt() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: [spots[0], spots[1]], entry: entry, floor: 470)
+        physics.setRadius(50, for: "a")
+        physics.setRadius(50, for: "b")
+        _ = physics.step(1.0 / 60)
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 300, y: 440)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        physics.arrange(["b"], on: [spots[0], spots[1]], entry: entry, floor: 470)
+        #expect(physics.returning["a"] == nil)
     }
 
     /// Breaks if the push between overlapping bubbles is dropped: two whose spots are 10 pt apart would sit on top of
