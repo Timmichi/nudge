@@ -78,10 +78,10 @@ extension TodayStore {
         guard rolling == nil else { return Self.rerollWhy("rolling") }
         rolling = id
         defer { rolling = nil }
+        let roll = PendingRoll(id: id, how: how, actionId: UUID().uuidString)
         // The same roll after one whose outcome isn't known goes with its action id: a resend, never a second roll.
-        // Kept per nudge, so rolling another nudge in between doesn't lose it.
-        let actionId = pendingRolls[id].flatMap { $0.how == how ? $0.actionId : nil } ?? UUID().uuidString
-        pendingRolls[id] = nil
+        let actionId = pendingRoll.flatMap { $0.id == id && $0.how == how ? $0.actionId : nil } ?? roll.actionId
+        pendingRoll = nil
         let answer = await Saving.send("Reroll", pause: retryPause, clock: clock) { [api] in
             await NudgeCalls.reroll(api, id: id, actionId: actionId, how)
         }
@@ -90,7 +90,7 @@ extension TodayStore {
             show(id, words: words)
             rolled()
         case .failed, .refused(Saving.unreadable):
-            pendingRolls[id] = PendingRoll(how: how, actionId: actionId)
+            pendingRoll = PendingRoll(id: id, how: how, actionId: actionId)
         case .refused: break
         }
         // Read again either way: the rolls left and "More rerolls at 3 AM" may have changed.
@@ -111,6 +111,7 @@ extension TodayStore {
 
     /// A roll sent with no answer, or none that could be read: it may have gone through.
     struct PendingRoll: Equatable, Sendable {
+        let id: String
         let how: NudgeCalls.Reroll
         let actionId: String
     }

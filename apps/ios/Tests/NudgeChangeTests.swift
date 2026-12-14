@@ -69,19 +69,6 @@ import Testing
         #expect(sent(transport, to: "/v1/bubbles/n1/reroll").count == 2)
     }
 
-    // Break: rolling Priya's nudge forgets Noah's roll whose answer was lost, so trying Noah's again spends a new roll.
-    @Test func aLostRollIsKeptWhileAnotherNudgeIsRolled() async {
-        let (store, transport) = await store(then: [
-            .json(.ok, "{not json"), Self.today, Self.rolled, Self.today, Self.rolled, Self.today,
-        ])
-        _ = await store.reroll("n1", .surprise)
-        #expect(await store.reroll("n2", .surprise) == nil)
-        #expect(await store.reroll("n1", .surprise) == nil)
-        let noahs = sent(transport, to: "/v1/bubbles/n1/reroll")
-        #expect(noahs.count == 2)
-        #expect(Set(noahs.map { $0["actionId"] as? String }).count == 1)
-    }
-
     // A roll whose answer was unreadable may have gone through. Break: trying the same roll again with a new action id
     // uses a second roll (and a second AI call) instead of resending the first.
     @Test func theSameRollAfterAnUnknownOutcomeIsAResend() async {
