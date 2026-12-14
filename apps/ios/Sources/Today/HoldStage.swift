@@ -41,7 +41,7 @@ enum HoldLayout {
 
 /// What shows while a bubble is held (spec F6, the motion prototype's look): the actions as white pills around the
 /// friend. Over an action its own pill stays behind as a dashed ghost and the others dim; its words go up to the top of
-/// the screen (`LetGoBanner`, drawn by Today).
+/// the board, just under the day strip (`LetGoBanner`, drawn by Today).
 struct HoldStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let actions: [HoldAction]
@@ -97,10 +97,10 @@ private struct DropPill: View {
     }
 }
 
-/// The top of the screen while holding, just under the status bar like a notification (Tim, 2026-12-13): "Drag onto an
-/// action" in plain words with a drag icon (not a pill, so it never looks like one of the actions, decision log
-/// 2026-11-27), or the action itself, "Let go: …", in magenta, or dark for setting aside (spec F6). With Reduce Motion
-/// the words fade in place rather than grow.
+/// The top line while holding, centred just under the day strip (Tim, 2026-12-13): "Drag onto an action" in plain words
+/// with a drag icon (not a pill, so it never looks like one of the actions, decision log 2026-11-27), or the action
+/// itself, "Let go: …", in magenta, or dark for setting aside (spec F6). With Reduce Motion the words fade in place
+/// rather than grow.
 struct LetGoBanner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let over: HoldAction?

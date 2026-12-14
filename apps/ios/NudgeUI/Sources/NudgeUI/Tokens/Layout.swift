@@ -79,8 +79,8 @@ public enum NudgeMotion {
         public static let friendWidth: CGFloat = 0.46
         public static let friendMaxHeight: CGFloat = 0.36
         public static let friendCentre = CGPoint(x: 0.5, y: 0.64)
-        /// The top line ("Drag onto an action", or "Let go: …"), at the top of the screen just under the status bar
-        /// like a notification (Tim, 2026-12-13): the "Let go" pill's height.
+        /// The top line ("Drag onto an action", or "Let go: …"), centred just under the day strip (Tim, 2026-12-13):
+        /// the "Let go" pill's height.
         public static let bannerHeight: CGFloat = 38
         /// The action pills: their height, and the right-hand ones end this far in from the right edge. Setting aside
         /// is tucked against the left edge.

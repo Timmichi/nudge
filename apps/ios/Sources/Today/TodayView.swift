@@ -66,9 +66,6 @@ struct TodayView: View {
         let shown = Array(ordered.prefix(Self.spots.count))
         VStack(spacing: 0) {
             TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
-                // Gives the top of the screen to the "Let go" pill while a bubble is held.
-                .opacity(holding ? 0 : 1)
-                .allowsHitTesting(!holding)
             DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
                 .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
                 .allowsHitTesting(!holding)
@@ -117,6 +114,18 @@ struct TodayView: View {
                         // Only the pill animates; the bubbles move on their own, frame by frame.
                         .animation(NudgeMotion.settle, value: pill?.id)
                     }
+                    // While a bubble is held: "Drag onto an action", or "Let go: …", centred just under the day strip
+                    // (Tim, 2026-12-13), where the pill above sits otherwise.
+                    .overlay(alignment: .top) {
+                        if holding {
+                            LetGoBanner(over: holdOver).padding(.top, NudgeSpace.s)
+                                .animation(
+                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring,
+                                    value: holdOver
+                                )
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .overlay(alignment: .bottomLeading) {
                         if ordered.count > shown.count, !holding {
                             // In the gap under the third spot, clear of the bubbles.
@@ -153,17 +162,6 @@ struct TodayView: View {
                 TabBar(selection: tab)
             }
             .padding(.horizontal, NudgeSpace.m)
-        }
-        // While a bubble is held: "Drag onto an action", or "Let go: …", across the top of the screen just under the
-        // status bar, like a notification (Tim, 2026-12-13).
-        .overlay(alignment: .top) {
-            if holding {
-                LetGoBanner(over: holdOver).padding(.top, NudgeSpace.xs)
-                    .animation(
-                        reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring, value: holdOver
-                    )
-                    .allowsHitTesting(false)
-            }
         }
         .coordinateSpace(.named(Self.space))
         .onDisappear {
