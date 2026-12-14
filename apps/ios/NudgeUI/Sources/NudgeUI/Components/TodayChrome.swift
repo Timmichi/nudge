@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of Today: the date, the title and the chips (the Header component).
+/// The top of Today (spec 009): the menu, the date and the streak and stars chips on the first row, "Today" alone below.
 public struct TodayHeader: View {
     let date: String
     /// "Today", or another day's short name ("Sun").
@@ -8,43 +8,43 @@ public struct TodayHeader: View {
     let streak: Int
     let stars: Int
     let onTitle: () -> Void
-    let onSettings: () -> Void
+    let onMenu: () -> Void
 
     /// - Parameters:
     ///   - onTitle: tapping "Today" (opens Coming up).
-    ///   - onSettings: tapping the gear.
+    ///   - onMenu: tapping ≡ (opens the drawer).
     public init(
         date: String, title: String = "Today", streak: Int, stars: Int, onTitle: @escaping () -> Void = {},
-        onSettings: @escaping () -> Void = {}
+        onMenu: @escaping () -> Void = {}
     ) {
         self.date = date
         self.title = title
         self.streak = streak
         self.stars = stars
         self.onTitle = onTitle
-        self.onSettings = onSettings
+        self.onMenu = onMenu
     }
 
     public var body: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(date).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                Button(action: onTitle) {
-                    Text(title).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                        .contentTransition(.opacity)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: NudgeSpace.s)
-            HStack(spacing: NudgeSpace.s) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                MenuButton(onSoftPage: false, action: onMenu)
+                Text(date).eyebrow(.header).foregroundStyle(NudgeColor.headerLine).lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: NudgeSpace.xs)
                 Chip(text: "\(streak)", label: "\(streak) day streak") { StreakFlame(days: streak) }
                 Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar() }
                     .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
-                Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
             }
+            .frame(minHeight: 46)
+            Button(action: onTitle) {
+                Text(title).font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+                    .contentTransition(.opacity)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
         }
-        .padding(.horizontal, NudgeSpace.page)
+        .padding(.horizontal, NudgeChrome.headerSide)
     }
 }
 
@@ -202,136 +202,54 @@ public struct DayStrip: View {
     }
 }
 
-/// The reminders tray, folded: the count and what's in it. Tapping it opens the tray.
+/// Today's reminders tray (spec 009, F11): it rises from the reminders button beside the action bar and folds back
+/// into it, with the chevron or a drag down on its top. The folded peek above the action bar is retired. Until F11 it
+/// holds only its title and one quiet line.
 public struct ReminderTray: View {
     let title: String
     let detail: String
-    let onOpen: () -> Void
+    let onClose: () -> Void
 
-    public init(title: String, detail: String, onOpen: @escaping () -> Void = {}) {
+    /// - Parameters:
+    ///   - title: "Reminders · 2", or "No reminders today".
+    ///   - detail: one quiet line under it ("Reminders are coming soon").
+    public init(title: String, detail: String, onClose: @escaping () -> Void) {
         self.title = title
         self.detail = detail
-        self.onOpen = onOpen
+        self.onClose = onClose
     }
 
     public var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: NudgeSpace.m) {
-                Image(systemName: "bell").font(NudgeFont.label).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(NudgeFont.label)
-                    Text(detail).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
-                }
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            Capsule().fill(NudgeColor.inkSoft.opacity(0.35)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity).frame(height: NudgeSpace.s)
+                .accessibilityHidden(true)
+            HStack(spacing: 10) {
+                Image(systemName: "checklist").font(NudgeFont.label).accessibilityHidden(true)
+                Text(title).font(NudgeFont.label).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Image(systemName: "chevron.up").font(NudgeFont.caption).accessibilityHidden(true)
+                Button(action: onClose) {
+                    Image(systemName: "chevron.down").font(NudgeFont.caption.weight(.heavy))
+                        .foregroundStyle(NudgeColor.inkSoft)
+                        .frame(width: 34, height: 34).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close reminders")
             }
             .foregroundStyle(NudgeColor.ink)
-            .padding(.horizontal, NudgeSpace.l).frame(minHeight: 54)
-            .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeSpace.xxl))
+            Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                .padding(.bottom, NudgeSpace.s)
         }
-        .buttonStyle(.plain)
-    }
-}
-
-/// The action bar: + and "Tell Nudge anything…" with the mic.
-public struct ActionBar: View {
-    let onAdd: () -> Void
-    let onTell: () -> Void
-    let onSpeak: () -> Void
-
-    public init(
-        onAdd: @escaping () -> Void = {}, onTell: @escaping () -> Void = {}, onSpeak: @escaping () -> Void = {}
-    ) {
-        self.onAdd = onAdd
-        self.onTell = onTell
-        self.onSpeak = onSpeak
-    }
-
-    public var body: some View {
-        HStack(spacing: NudgeSpace.s) {
-            Button(action: onAdd) {
-                Image(systemName: "plus").font(NudgeFont.chip).foregroundStyle(NudgeColor.ink)
-                    .frame(width: 52, height: 52).nudgeGlass(.chip, in: Circle())
+        .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        // A drag down on the tray folds it back into the button.
+        .gesture(
+            DragGesture(minimumDistance: 10).onEnded { swipe in
+                if swipe.translation.height > 30 { onClose() }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add")
-            HStack {
-                Button(action: onTell) {
-                    Text("Tell Nudge anything…").font(NudgeFont.body(16, .regular, relativeTo: .body))
-                        .foregroundStyle(NudgeColor.inkSoft)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                Button(action: onSpeak) {
-                    Image(systemName: "mic.fill").foregroundStyle(NudgeColor.maroon)
-                        .frame(width: 44, height: 44).background(NudgeColor.maroon.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Speak")
-            }
-            .padding(.leading, NudgeSpace.l).padding(.trailing, 4).frame(minHeight: 52)
-            .nudgeGlass(.chip, in: Capsule())
-        }
-    }
-}
-
-/// The four tabs: Today, Coming up, Friends, Notes.
-public struct TabBar: View {
-    public enum Tab: String, CaseIterable, Sendable {
-        case today = "Today"
-        case comingUp = "Coming up"
-        case friends = "Friends"
-        case notes = "Notes"
-
-        var systemImage: String {
-            switch self {
-            case .today: "sparkles"
-            case .comingUp: "calendar"
-            case .friends: "person.2"
-            case .notes: "square.and.pencil"
-            }
-        }
-    }
-
-    @Binding var selection: Tab
-    @Environment(\.colorScheme) private var scheme
-
-    public init(selection: Binding<Tab>) { _selection = selection }
-
-    public var body: some View {
-        HStack {
-            ForEach(Tab.allCases, id: \.self) { tab in
-                Button {
-                    selection = tab
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: tab.systemImage).font(.system(.title3, weight: .medium))
-                        Text(tab.rawValue).font(NudgeFont.tab).fontWeight(selection == tab ? .heavy : .semibold)
-                    }
-                    .foregroundStyle(color(selected: selection == tab))
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    // Obsidian: the selected tab is white on a faint pill instead of berry.
-                    .background {
-                        if selection == tab && scheme == .dark {
-                            Capsule().fill(.white.opacity(0.09)).padding(.vertical, 4)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == tab ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, NudgeSpace.s)
-        .nudgeGlass(.chip, in: Capsule())
-    }
-
-    private func color(selected: Bool) -> Color {
-        switch (selected, scheme == .dark) {
-        case (true, false): NudgeColor.maroon
-        case (true, true): NudgeColor.ink
-        case (false, false): NudgeColor.ink
-        case (false, true): NudgeColor.quiet
-        }
+        )
+        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
     }
 }
 
@@ -377,19 +295,28 @@ public struct TabBar: View {
     .background(NudgeColor.sky)
 }
 
-#Preview("Tray and action bar") {
-    VStack {
-        ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
-        ActionBar()
+#Preview("The tray risen from the reminders button") {
+    VStack(spacing: NudgeChrome.gap) {
+        Spacer()
+        ReminderTray(title: "No reminders today", detail: "Reminders are coming soon.") {}
+        HStack(spacing: NudgeChrome.gap) {
+            ActionBar()
+            RemindersButton(left: nil, open: true) {}
+        }
     }
-    .padding().background(NudgeColor.sky)
+    .padding(.horizontal, NudgeChrome.side).nudgeSky()
 }
 
-#Preview("Tab bar, each tab") {
-    VStack {
-        ForEach(TabBar.Tab.allCases, id: \.self) { tab in TabBar(selection: .constant(tab)) }
+#Preview("The tray, dark") {
+    VStack(spacing: NudgeChrome.gap) {
+        Spacer()
+        ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
+        HStack(spacing: NudgeChrome.gap) {
+            ActionBar()
+            RemindersButton(left: 2, open: true) {}
+        }
     }
-    .padding().background(NudgeColor.sky)
+    .padding(.horizontal, NudgeChrome.side).nudgeSky().preferredColorScheme(.dark)
 }
 
 /// While swiping to another day: that day's name waits at the board's edge, and goes solid once the swipe has passed

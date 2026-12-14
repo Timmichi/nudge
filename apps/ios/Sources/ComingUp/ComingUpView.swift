@@ -20,41 +20,29 @@ struct ComingUpView: View {
 
     let store: ComingUpStore
     let photos: ContactPhotos
-    @Binding var tab: TabBar.Tab
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     /// Tapping a promise opens its card.
     var onOpen: (PromiseItem) -> Void = { _ in }
-    @State private var search = ""
     @State private var filter = Filter.all
     /// The later months opened, by "YYYY-MM".
     @State private var openMonths: Set<String> = []
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ChromeState.self) private var chrome
+
+    /// What's typed in search at the bottom (spec 009).
+    private var search: String { chrome.searchText }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    SearchField("Search coming up", text: $search)
-                    HStack(spacing: NudgeSpace.s) {
-                        ForEach(Filter.allCases, id: \.self) { option in
-                            FilterChip(option.title, selected: filter == option) { filter = option }
-                        }
-                    }
-                    content
+        ListPage(line: countLine, title: "Coming up", onMenu: onMenu) {
+            HStack(spacing: NudgeSpace.s) {
+                ForEach(Filter.allCases, id: \.self) { option in
+                    FilterChip(option.title, selected: filter == option) { filter = option }
                 }
-                .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s).padding(.bottom, NudgeSpace.xxl)
             }
-            .scrollDismissesKeyboard(.immediately)
-            .refreshable { await store.load() }
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
-            }
-            .padding(.horizontal, NudgeSpace.m)
+            content
         }
-        .nudgePlainPage()
-        .ignoresSafeArea(.keyboard)
+        .refreshable { await store.load() }
         // Read again on opening the tab and when the day changes: tomorrow's promises move to Today.
         .task { await store.load() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
@@ -66,21 +54,6 @@ struct ComingUpView: View {
         .onChange(of: scenePhase) { old, new in
             if old != .active && new == .active { Task { await photos.load(store.contactIds) } }
         }
-    }
-
-    // The same layout as Today's and Friends' headers (a line, then the title), so the title and the gear don't move
-    // when you switch tabs.
-    private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(countLine).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                Text("Coming up").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: NudgeSpace.s)
-            Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
-        }
-        .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)
     }
 
     /// "3 promises ahead", "Nothing planned yet", or "What's ahead" until the list is read.

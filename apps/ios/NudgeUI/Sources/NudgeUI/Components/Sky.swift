@@ -90,9 +90,38 @@ extension View {
         background { NudgeSky() }
     }
 
-    /// Puts the plain page behind this view, across the whole screen: Friends and Coming up. Only Today has the sky.
-    public func nudgePlainPage() -> some View {
-        background { NudgeColor.plainPage.ignoresSafeArea() }
+    /// Puts the soft page behind this view, across the whole screen: Friends, Coming up and Settings. Only Today has
+    /// the sky.
+    public func nudgeSoftPage() -> some View {
+        background { NudgeSoftPage() }
+    }
+
+    /// A white card on the soft page, with a hairline edge and a soft shadow (spec 009): Friends' groups, Coming up's
+    /// rows.
+    public func nudgeCard(radius: CGFloat = NudgeRadius.field + 2) -> some View {
+        background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(NudgeColor.cardEdge, lineWidth: 1))
+            .shadow(color: NudgeColor.cardShadow, radius: 8, y: 2)
+    }
+}
+
+/// The soft page (spec 009): a cool off-white with a faint wash of Today's sky over the top quarter, so the list tabs
+/// feel related to Today. Obsidian's near-black in dark, with no wash.
+public struct NudgeSoftPage: View {
+    public init() {}
+
+    public var body: some View {
+        NudgeColor.softPage
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [NudgeColor.skyWash.opacity(0.08), NudgeColor.skyWash.opacity(0)], startPoint: .top,
+                    endPoint: .bottom
+                )
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.25 }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -101,6 +130,17 @@ extension View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(NudgeSpace.page)
         .nudgeSky()
+}
+
+#Preview("Soft page and a card") {
+    VStack(alignment: .leading, spacing: NudgeSpace.m) {
+        Text("Friends").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
+        Text("Sam · Rhythm due Thu").font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(NudgeSpace.l).nudgeCard()
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .padding(NudgeSpace.page)
+    .nudgeSoftPage()
 }
 
 #Preview("Sky, dark") {

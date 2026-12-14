@@ -40,6 +40,8 @@ final class SignInJourneyTests: XCTestCase {
             app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
             "Signing in should land on the empty Today")
 
+        // Settings is in the drawer, behind the menu (spec 009).
+        app.buttons["Menu"].firstMatch.tap()
         app.buttons["Settings"].tap()
         let deleteRow = app.buttons["Delete account"].firstMatch
         XCTAssertTrue(deleteRow.waitForExistence(timeout: 5), "Settings should show Delete account")

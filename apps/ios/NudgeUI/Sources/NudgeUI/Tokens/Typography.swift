@@ -6,6 +6,8 @@ import SwiftUI
 public enum NudgeFont {
     /// "Today", "Coming up": page titles.
     public static let pageTitle = display(32, relativeTo: .largeTitle)
+    /// A page's title shrunk into the header bar as the list scrolls (spec 009).
+    public static let barTitle = body(17, .bold, relativeTo: .headline)
     /// A heading in the middle of a page, like the empty Today's question.
     public static let heading = display(24, relativeTo: .title2)
     /// A bubble's title at the standard size; bubbles scale it with `bubbleTitle(_:)`.
@@ -67,6 +69,8 @@ public enum NudgeFont {
 public enum EyebrowStyle {
     /// The date above "Today" and section labels: 11 pt, spaced 1.3.
     case page
+    /// The header's small line beside the menu ("MON, DEC 14"): 13.5 pt bold, spaced 1.1.
+    case header
     /// The line on top of a bubble: 8.5 pt, spaced 1.
     case bubble
     /// The line over a group of rows ("NEEDS YOU · 3"): 12 pt bold, spaced 1.2.
@@ -75,6 +79,7 @@ public enum EyebrowStyle {
     var font: Font {
         switch self {
         case .page: NudgeFont.body(11, .heavy, relativeTo: .caption2)
+        case .header: NudgeFont.body(13.5, .bold, relativeTo: .footnote)
         case .bubble: NudgeFont.body(8.5, .heavy, relativeTo: .caption2)
         case .section: NudgeFont.body(12, .bold, relativeTo: .caption)
         }
@@ -82,6 +87,7 @@ public enum EyebrowStyle {
     var tracking: CGFloat {
         switch self {
         case .page: 1.3
+        case .header: 1.1
         case .bubble: 1
         case .section: 1.2
         }

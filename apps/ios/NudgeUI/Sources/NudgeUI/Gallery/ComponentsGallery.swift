@@ -100,9 +100,14 @@ extension ComponentsGallery {
                     StripDay(id: "fri", name: "Fri", faces: [face("Noah"), face("Leo"), face("Sam"), face("Ben")]),
                 ]
             ).padding(.horizontal, -NudgeSpace.page)
-            ReminderTray(title: "2 reminders today", detail: "Pick up Sam's jersey · Gym at 6 PM")
-            ActionBar()
+            ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
+            HStack(spacing: NudgeChrome.gap) {
+                ActionBar()
+                RemindersButton(left: 2) {}
+            }
+            ActionOrb {}
             TabBar(selection: .constant(.today))
+            TabCircle(tab: .friends, onSoftPage: false) {}
         }
     }
 
@@ -110,6 +115,12 @@ extension ComponentsGallery {
     fileprivate var friendParts: some View {
         VStack(spacing: NudgeSpace.s) {
             SearchField("Search friends", text: $sampleSearch)
+            HStack(spacing: NudgeChrome.gap) {
+                Spacer()
+                ActionOrb {}
+                SearchButton {}
+            }
+            DockedSearchField("Search friends", text: $sampleSearch) {}
             HStack {
                 FilterChip("Who needs you", selected: true) {}
                 FilterChip("A to Z", selected: false) {}

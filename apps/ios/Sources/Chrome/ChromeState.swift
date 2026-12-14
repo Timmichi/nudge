@@ -1,0 +1,81 @@
+import NudgeUI
+import SwiftUI
+
+/// The app's frame around the tabs (spec 009): which tab shows, the drawer, the box and search docked on the keyboard,
+/// and whether a list has condensed the bottom. One for the app, kept by `HomeView`, so the tabs, the drawer and the
+/// bottom never restart on a tab change.
+@MainActor @Observable final class ChromeState {
+    private(set) var tab = TabBar.Tab.today
+    var drawerOpen = false
+    /// The box docked on the keyboard (typing to Nudge) is open.
+    var boxOpen = false
+    /// What's typed in the box; kept while it's closed.
+    var draft = ""
+    var searchOpen = false
+    /// What's typed in search. It filters the tab that's showing and clears when you leave it.
+    var searchText = ""
+    /// Scrolled down a list: the tabs shrink to one circle beside the orb and search.
+    var condensed = false
+    /// Today's reminders tray is open, risen from the reminders button.
+    var trayOpen = false
+    /// A bubble is held on Today: the row (the action bar and the reminders button) steps aside for the hold stage.
+    var staged = false
+    /// Today's bottom as drawn, measured so larger text sizes keep bubbles clear of it: the row, and the row with the
+    /// gap and the tabs under it.
+    var rowHeight = NudgeChrome.rowHeight
+    var bottomHeight = NudgeChrome.bottomHeight
+
+    /// The tab shown, as a binding for `TabBar`. Notes comes with its feature, so its tab doesn't move yet.
+    var tabBinding: Binding<TabBar.Tab> {
+        Binding {
+            self.tab
+        } set: {
+            self.select($0)
+        }
+    }
+
+    func select(_ next: TabBar.Tab) {
+        guard next != tab, next != .notes else { return }
+        closeSearch()
+        boxOpen = false
+        condensed = false
+        trayOpen = false
+        staged = false
+        tab = next
+    }
+
+    func closeSearch() {
+        searchOpen = false
+        searchText = ""
+    }
+}
+
+/// When a list condenses the bottom (spec 009, the prototype's rule): scrolling down 30 pt past where the scroll last
+/// turned condenses it; scrolling up 30 pt, or coming within 24 pt of the top, brings it back.
+struct CondenseRule {
+    /// Where the scroll last turned.
+    private var anchor: CGFloat = 0
+    private(set) var condensed = false
+
+    /// Feeds the list's new scroll offset (0 at the top); returns whether the bottom is condensed now.
+    mutating func scrolled(to offset: CGFloat) -> Bool {
+        if offset < 24 {
+            condensed = false
+            anchor = offset
+        } else if condensed ? offset > anchor : offset < anchor {
+            // Still going the way that set it: the turn moves along.
+            anchor = offset
+        } else if abs(offset - anchor) > 30 {
+            condensed = offset > anchor
+            anchor = offset
+        }
+        return condensed
+    }
+
+    /// The tabs brought back by hand (tapping the circle) at `offset`: the turn starts there, so a small scroll up
+    /// doesn't condense them again (from CodeRabbit).
+    mutating func expanded(at offset: CGFloat) {
+        condensed = false
+        anchor = offset
+    }
+}

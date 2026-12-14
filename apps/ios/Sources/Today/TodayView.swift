@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// Today (spec F3): the header, the day strip, the bubbles scattered across the board, the reminders tray, the action
-/// bar and the tabs. Bubbles come in the server's order (what it costs to leave them): four or fewer sit in a cluster,
+/// Today (spec F3): the header, the day strip and the bubbles scattered across the board, above the app frame's bottom
+/// (spec 009: the action bar, the reminders button and the tabs, drawn by `HomeView`). Bubbles come in the server's order (what it costs to leave them): four or fewer sit in a cluster,
 /// the first in the biggest spot top left; five or more scroll sideways, the next one peeking in off the right edge.
 struct TodayView: View {
     let date: String
@@ -18,13 +18,11 @@ struct TodayView: View {
     /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
     /// no other days to move to.
     var nextDays: [(date: String, bubbles: [Bubble])] = []
-    let reminders: (title: String, detail: String)
     /// Each bubble's friend's pips, by bubble id, from Friends: under their name while it's held. Empty until Friends
     /// has loaded.
     var pips: [String: Int] = [:]
-    /// The tab bar's selection; HomeView's, so tapping Friends switches tabs (a constant in the sample).
-    var tab: Binding<TabBar.Tab> = .constant(.today)
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
     var onOpen: ((String) -> Void)?
     /// Dropping a held bubble on an action, by its id; nil when there's nothing to do.
@@ -46,12 +44,13 @@ struct TodayView: View {
     @State private var effects = DoneEffects()
     /// The last open bubble was answered just now, with Today showing (not opened already clear).
     @State private var justCleared = false
-    /// A bubble is held (spec F6): the strip dims, and the tray and action bar give their space to the hold stage.
+    /// A bubble is held (spec F6): the strip dims, and the bottom's row (the action bar and the reminders button) gives
+    /// its space to the hold stage.
     @State private var holding = false
     /// The live action the held bubble is over: its words show at the top of the screen.
     @State private var holdOver: HoldAction?
-    /// The reminders tray and action bar's height: the hold stage reaches down over them to the tab bar.
-    @State private var trayHeight: CGFloat = 0
+    /// The app's frame (absent in the sample): told when a bubble is held, so its row steps aside.
+    @Environment(ChromeState.self) private var chrome: ChromeState?
     /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
     /// is home again.
     @State private var clipBelow: CGFloat = 0
@@ -96,9 +95,10 @@ struct TodayView: View {
             TodayHeader(
                 date: other.map { DayPaging.dateLine(nextDays[$0].date) } ?? date,
                 title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak, stars: stars,
-                onSettings: onSettings
+                onMenu: onMenu
             )
-            .padding(.top, NudgeSpace.s)
+            // The menu sits where it does on the other tabs' bars.
+            .padding(.top, 2)
             DayStrip(
                 todayFaces: todayFaces, done: done, total: total, days: days, selected: selected,
                 onSelect: nextDays.isEmpty ? nil : { go(to: $0) }
@@ -110,16 +110,22 @@ struct TodayView: View {
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
                     bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
-                    stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s), pips: pips,
+                    stage: HoldLayout.stage(area: geo.size, below: rowBelow), pips: pips,
                     onOpen: onOpen,
                     // Another day's bubbles are only for looking: answering happens on their day.
                     onDrop: other == nil ? onDrop : nil, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
                     onOver: { holdOver = $0 },
                     onHolding: { held in
-                        withAnimation(NudgeMotion.Hold.stageFade) { holding = held }
+                        withAnimation(NudgeMotion.Hold.stageFade) {
+                            holding = held
+                            if held {
+                                chrome?.staged = true
+                                chrome?.trayOpen = false
+                            }
+                        }
                         if held {
-                            clipBelow = trayHeight + NudgeSpace.s
+                            clipBelow = rowBelow
                             boardInFront = true
                         } else {
                             // Held again before it's home: stays in front.
@@ -127,6 +133,11 @@ struct TodayView: View {
                                 clipBelow = 0
                             } completion: {
                                 boardInFront = clipBelow > 0
+                                // The row comes back once the bubbles are home, so one let go over its space never
+                                // springs back under it; the tabs stay all along (from CodeRabbit).
+                                if clipBelow == 0 {
+                                    withAnimation(NudgeMotion.Hold.stageFade) { chrome?.staged = false }
+                                }
                             }
                         }
                     },
@@ -185,25 +196,12 @@ struct TodayView: View {
                         }
                     }
             }
-            // Bubbles never go under the tray; while one is held the stage reaches down over the hidden tray, and a
-            // bubble let go there springs home over the tray, not under it.
+            // Bubbles never go under the bottom's row; while one is held the stage reaches down over the hidden row, and
+            // a bubble let go there springs home over it, not under it.
             .clipShape(BoardClip(below: clipBelow))
             .zIndex(boardInFront ? 1 : 0)
-            VStack(spacing: NudgeSpace.s) {
-                VStack(spacing: NudgeSpace.s) {
-                    ReminderTray(title: reminders.title, detail: reminders.detail)
-                    ActionBar()
-                }
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.height
-                } action: {
-                    trayHeight = $0
-                }
-                .opacity(holding ? 0 : 1)
-                .allowsHitTesting(!holding)
-                TabBar(selection: tab)
-            }
-            .padding(.horizontal, NudgeSpace.m)
+            // Room for the frame's bottom, which floats over this space.
+            Color.clear.frame(height: (chrome?.bottomHeight ?? NudgeChrome.bottomHeight) + NudgeSpace.s)
         }
         // When Today opens, and each time the app comes back to it (maybe on a new day): the hint, if one is due;
         // and when an empty board gets its first bubbles (another device added one).
@@ -211,6 +209,8 @@ struct TodayView: View {
         .coordinateSpace(.named(Self.space))
         .onDisappear {
             effects.stop()
+            // Gone mid-hold (the board failed, or a second finger took another tab): the row comes back.
+            chrome?.staged = false
             // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
             justCleared = false
         }
@@ -226,6 +226,7 @@ struct TodayView: View {
             going = nil
             // The old board (and any swipe or hold on it) is gone: nothing is held.
             holding = false
+            chrome?.staged = false
             holdOver = nil
             clipBelow = 0
             boardInFront = false
@@ -242,6 +243,10 @@ struct TodayView: View {
         }
         .nudgeSky()
     }
+
+    /// What the hold stage takes below the board: the bottom's row (the action bar and the reminders button) and the gap
+    /// above it, down to the tabs.
+    private var rowBelow: CGFloat { NudgeSpace.s + (chrome?.rowHeight ?? NudgeChrome.rowHeight) + NudgeChrome.gap }
 
     /// The one-time hint's words, until it has done its job: until the first hold-and-drop, "Hold a bubble…" while
     /// there's a bubble to hold; then, until the first change of day, "Swipe sideways…". After a change of day, none
@@ -371,6 +376,35 @@ private struct BoardClip: Shape {
 }
 
 #if DEBUG
+    /// The sample Today (or the empty one) in the app's frame, as `HomeView` shows it: the bottom, the tray, the drawer.
+    struct SampleToday: View {
+        let empty: Bool
+        @State private var chrome = ChromeState()
+
+        var body: some View {
+            Group {
+                if empty {
+                    EmptyTodayView(onMenu: openDrawer)
+                } else {
+                    today
+                }
+            }
+            .appFrame(
+                chrome: chrome, remindersLeft: nil, onPromise: {}, onSoon: { _ in },
+                drawer: { Drawer(name: "You", initials: nil, streak: 41, stars: 45) { chrome.drawerOpen = false } })
+        }
+
+        private var today: TodayView {
+            var today = TodayView.sample
+            today.onMenu = openDrawer
+            return today
+        }
+
+        private func openDrawer() {
+            withAnimation(NudgeMotion.chrome(reduceMotion: false)) { chrome.drawerOpen = true }
+        }
+    }
+
     /// Sample bubbles for looking at Today before F3 has real data (debug builds only, launch argument -today).
     extension TodayView {
         static var sample: TodayView {
@@ -447,7 +481,6 @@ private struct BoardClip: Shape {
                     // A day with nothing on it yet: only the board changes, never the header or the strip.
                     ("2026-11-28", []),
                 ],
-                reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"),
                 // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
                 onDrop: { _, _ in })
             sample.pips = ["basketball": 3, "birthday": 5, "job": 3, "offer": 2, "photos": 3]

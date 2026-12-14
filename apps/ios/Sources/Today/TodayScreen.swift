@@ -13,8 +13,8 @@ struct TodayScreen: View {
     let photos: ContactPhotos
     /// Bumped by HomeView to load again.
     let refresh: Int
-    @Binding var tab: TabBar.Tab
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     /// The empty Today's "Add a friend".
     var onAddFriend: () -> Void = {}
     /// A friend's pips by their id, from Friends; nil until Friends has loaded.
@@ -31,10 +31,10 @@ struct TodayScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     .nudgeSky()
             case .loaded(let board) where board.asksForAFriend:
-                EmptyTodayView(tab: $tab, onSettings: onSettings, onAddFriend: onAddFriend)
+                EmptyTodayView(onMenu: onMenu, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
-                    board: board, photos: photos, stars: store.starTotal ?? 0, tab: $tab, onSettings: onSettings,
+                    board: board, photos: photos, stars: store.starTotal ?? 0, onMenu: onMenu,
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -50,8 +50,8 @@ struct TodayScreen: View {
                     pill: pill, moment: store.moment, clears: store.clears,
                     undos: store.undos, pips: pips)
             case .failed:
-                // Settings and the tabs stay reachable, so a board that won't load never blocks signing out, deleting
-                // or Friends.
+                // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
+                // signing out, deleting or Friends.
                 VStack(spacing: NudgeSpace.m) {
                     Spacer()
                     Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
@@ -60,11 +60,12 @@ struct TodayScreen: View {
                         attempt += 1
                     }
                     Spacer()
-                    TabBar(selection: $tab).padding(.horizontal, NudgeSpace.m)
+                    Color.clear.frame(height: NudgeChrome.bottomHeight)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .topTrailing) {
-                    Chip(systemImage: "gearshape", label: "Settings", action: onSettings).padding(NudgeSpace.page)
+                .overlay(alignment: .topLeading) {
+                    MenuButton(onSoftPage: false, action: onMenu)
+                        .padding(.horizontal, NudgeChrome.headerSide).padding(.top, 2)
                 }
                 .nudgeSky()
             }
@@ -134,8 +135,7 @@ extension TodayView {
     /// the streak reads 0 until F7 counts it (question F: shown, not hidden); the stars are the total the last keep
     /// answered with, 0 until one has (Today doesn't send it yet).
     init(
-        board: TodayBoard, photos: ContactPhotos, stars: Int, tab: Binding<TabBar.Tab>,
-        onSettings: @escaping () -> Void,
+        board: TodayBoard, photos: ContactPhotos, stars: Int, onMenu: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil, clears: Int = 0,
         undos: Int = 0, pips: (String) -> Int?
@@ -162,8 +162,7 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             nextDays: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
-            reminders: ("No reminders today", ""),
-            tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
+            onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
             day: today?.date ?? "", clears: clears, undos: undos)
         // The friend a bubble is for is its first one; a promise to yourself has none.
         self.pips = (today?.open ?? []).reduce(into: [:]) { all, item in

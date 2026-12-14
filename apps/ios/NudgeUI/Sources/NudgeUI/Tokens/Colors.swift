@@ -8,9 +8,17 @@ public enum NudgeColor {
     public static let background = Color(light: 0xEAF1F9, dark: 0x0A0B0F)
     /// A slightly deeper page, for areas set back from the background.
     public static let backgroundDeep = Color(light: 0xDCE6F2, dark: 0x060709)
-    /// Friends and Coming up stand on a plain page (Tim, 2026-12-13): white, as in their final frames, and Obsidian's
-    /// near-black in dark. Only Today has the sky.
-    public static let plainPage = Color(light: 0xFFFFFF, dark: 0x0A0B0F)
+    /// The soft page under Friends, Coming up and Settings (spec "The app's frame", 2026-12-14): a cool off-white, not
+    /// pure white, so the chrome's glass reads as glass; Obsidian's near-black in dark. Only Today has the sky.
+    public static let softPage = Color(light: 0xF5F7FA, dark: 0x0A0B0F)
+    /// The faint wash of Today's sky over the top of the soft page (light only).
+    public static let skyWash = Color(light: 0x9CC7F2, dark: 0x0A0B0F, darkAlpha: 0)
+    /// The header's small line ("MON, DEC 14", "14 FRIENDS"): a dark blue that reads at a glance.
+    public static let headerLine = Color(light: 0x1F458C, dark: 0xAEB6C8)
+    /// A white card's edge on the soft page.
+    public static let cardEdge = Color(light: 0x1C2742, lightAlpha: 0.06, dark: 0xFFFFFF, darkAlpha: 0.10)
+    /// A white card's shadow on the soft page; none on Obsidian's black.
+    public static let cardShadow = Color(light: 0x000000, lightAlpha: 0.035, dark: 0x000000, darkAlpha: 0)
     /// Cards, fields and solid buttons.
     public static let paper = Color(light: 0xFFFFFF, dark: 0x1B1D25)
     /// Main text.

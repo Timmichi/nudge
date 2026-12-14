@@ -48,6 +48,11 @@ public enum NudgeMotion {
     /// How long Today's one-time hint holds the line under the bubbles before it fades (Tim, 2026-12-13; tune it
     /// after trying it on a phone).
     public static let hintStays: Duration = .seconds(8)
+    /// The app's frame (spec 009): one spring for the tabs' sliding pill, the bottom's glass, the box, search and the
+    /// drawer; a plain fade with Reduce Motion.
+    public static func chrome(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.82)
+    }
 
     /// Today's bubbles' soft physics (spec F3): the motion prototype's numbers, to tune on a phone.
     public enum Bubbles {
@@ -242,4 +247,23 @@ public enum NudgeCount {
     public static let chipSide: CGFloat = 16
     /// Between a bubble's star and its number.
     public static let bubbleGap: CGFloat = 5
+}
+
+/// The app's frame's sizes (spec 009, from the motion prototype at 74e433d2).
+public enum NudgeChrome {
+    /// The tab capsule's height.
+    public static let tabsHeight: CGFloat = 64
+    /// The row above the tabs: the action bar's pill, the orb, the reminders and search buttons.
+    public static let rowHeight: CGFloat = 50
+    /// Between the bottom's pieces.
+    public static let gap: CGFloat = 8
+    /// The bottom's side margin.
+    public static let side: CGFloat = 16
+    /// The box and search, docked on the keyboard: this far from its sides and above it, like the keyboard's own inset.
+    public static let keyboardInset: CGFloat = 8
+    /// The header's side margin.
+    public static let headerSide: CGFloat = 22
+    /// What the bottom takes on every tab, above the home indicator: the row and the tabs. Today's board keeps clear of
+    /// it.
+    public static let bottomHeight: CGFloat = rowHeight + gap + tabsHeight
 }

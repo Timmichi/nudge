@@ -11,16 +11,16 @@ struct FriendsView: View {
 
     let store: FriendsStore
     let photos: ContactPhotos
-    @Binding var tab: TabBar.Tab
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     /// Opens the add-a-friend sheet, with what was typed in search as the name.
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
     var onPromise: (FriendItem) -> Void = { _ in }
-    @State private var search = ""
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(ChromeState.self) private var chrome
     @State private var sheet: FriendSheet?
     /// A change from the menu that didn't go through, said under the chips (from CodeRabbit).
     @State private var problem: String?
@@ -34,37 +34,27 @@ struct FriendsView: View {
         let name: String
     }
 
+    /// What's typed in search at the bottom (spec 009).
+    private var search: String { chrome.searchText }
+
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    SearchField("Search friends", text: $search)
-                    if search.isEmpty {
-                        HStack(spacing: NudgeSpace.s) {
-                            FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
-                            FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
-                        }
-                    }
-                    if let problem {
-                        Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
-                    }
-                    content
+        ListPage(line: countLine, title: "Friends", onMenu: onMenu) {
+            Chip(systemImage: "person.badge.plus", label: "Add a friend") { onAdd("") }
+        } pinned: {
+            donePill
+        } content: {
+            if search.isEmpty {
+                HStack(spacing: NudgeSpace.s) {
+                    FilterChip("Who needs you", selected: order == .whoNeedsYou) { order = .whoNeedsYou }
+                    FilterChip("A to Z", selected: order == .aToZ) { order = .aToZ }
                 }
-                .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s).padding(.bottom, NudgeSpace.xxl)
             }
-            .scrollDismissesKeyboard(.immediately)
-            .refreshable { await store.load() }
-            .overlay(alignment: .top) { donePill }
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
+            if let problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
-            .padding(.horizontal, NudgeSpace.m)
+            content
         }
-        .nudgePlainPage()
-        // The keyboard covers the action bar and tabs rather than pushing them up over the list.
-        .ignoresSafeArea(.keyboard)
+        .refreshable { await store.load() }
         .task { await store.load() }
         // Photos are read from Contacts whenever the list changes, so a new photo there shows up here.
         .task(id: contactIds) { await photos.load(contactIds) }
@@ -153,22 +143,6 @@ struct FriendsView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(countLine).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
-                Text("Friends").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: NudgeSpace.s)
-            HStack(spacing: NudgeSpace.s) {
-                Chip(systemImage: "person.badge.plus", label: "Add a friend") { onAdd("") }
-                Chip(systemImage: "gearshape", label: "Settings", action: onSettings)
-            }
-        }
-        .padding(.horizontal, NudgeSpace.page).padding(.top, NudgeSpace.s)
-    }
-
     /// "27 friends · 3 need you", or "Your people" until the list is read.
     private var countLine: String {
         guard case .loaded(let groups) = store.state else { return "Your people" }
@@ -214,12 +188,12 @@ struct FriendsView: View {
                     ListHeader(
                         group.title, count: group.kind == .everyoneElse ? nil : group.friends.count,
                         dot: group.kind == .needsYou)
-                    rows(group.friends, urgent: group.kind == .needsYou)
+                    card(group.friends, urgent: group.kind == .needsYou)
                 }
             case .aToZ:
                 let everyone = shown.flatMap(\.friends).sorted(by: Self.byName)
                 ListHeader("A to Z", count: everyone.count)
-                rows(everyone, urgent: false)
+                card(everyone, urgent: false)
             }
             if let resting = groups.first(where: { $0.kind == .takingABreak }), !resting.friends.isEmpty {
                 breakFold(resting.friends)
@@ -242,7 +216,14 @@ struct FriendsView: View {
         .buttonStyle(.plain)
         .accessibilityValue(breakShown ? "Shown" : "Folded")
         // In the server's order, unless the list is A to Z (from CodeRabbit).
-        if breakShown { rows(order == .aToZ ? friends.sorted(by: Self.byName) : friends, urgent: false) }
+        if breakShown { card(order == .aToZ ? friends.sorted(by: Self.byName) : friends, urgent: false) }
+    }
+
+    /// A group's rows on a white card (spec 009).
+    private func card(_ friends: [FriendItem], urgent: Bool) -> some View {
+        VStack(spacing: 0) { rows(friends, urgent: urgent) }
+            .padding(.horizontal, NudgeSpace.l)
+            .nudgeCard(radius: NudgeRadius.row)
     }
 
     /// Tapping a row opens the friend's page; holding it opens its menu (spec F2, flow 3).
@@ -286,7 +267,7 @@ struct FriendsView: View {
         VStack(spacing: 0) {
             if !matches.isEmpty {
                 ListHeader("Friends", count: matches.count)
-                rows(matches, urgent: false)
+                card(matches, urgent: false)
             }
         }
         if !typed.isEmpty {

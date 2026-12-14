@@ -186,7 +186,7 @@ extension View {
 /// Settings stands on the plain page, like Friends and Coming up (Tim, 2026-12-13); its cards keep their edge.
 private struct SettingsBackground: ViewModifier {
     func body(content: Content) -> some View {
-        content.nudgePlainPage()
+        content.nudgeSoftPage()
     }
 }
 

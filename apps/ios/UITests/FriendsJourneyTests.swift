@@ -40,8 +40,9 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The new friend should be in the list")
         XCTAssertTrue((row.value as? String)?.hasPrefix("Rhythm due") == true, "The row should show their rhythm")
 
-        // Search ends with "Add … as a friend", which starts the sheet with what was typed.
-        app.textFields["Search friends"].tap()
+        // Search, at the bottom (spec 009), ends with "Add … as a friend", which starts the sheet with what was typed.
+        app.buttons["Search"].tap()
+        XCTAssertTrue(app.textFields["Search friends"].waitForExistence(timeout: 5), "Search should open its field")
         app.textFields["Search friends"].typeText("Priya")
         let addTyped = app.buttons["Add “Priya” as a friend"]
         XCTAssertTrue(addTyped.waitForExistence(timeout: 5), "Search should end with Add … as a friend")
