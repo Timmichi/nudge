@@ -139,7 +139,10 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
     @Binding var isOpen: Bool
     let edgeSwipe: Bool
     let drawer: Menu
-    @State private var drag: CGFloat = 0
+    /// How far a finger has pulled the drawer open (positive) or pushed it back (negative). Gesture state, so it goes
+    /// back to 0 when a swipe ends or the system cancels it, and the page never stays part-way (from CodeRabbit).
+    @GestureState(resetTransaction: Transaction(animation: NudgeMotion.chrome(reduceMotion: false)))
+    private var drag: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
@@ -160,22 +163,18 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
             if progress > 0 && reduceMotion { drawer.opacity(progress) }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: isOpen)
-        // A drag whose view went away mid-way (typing started, or the menu closed it) never ends: drop it, so the page
-        // can't stay part-way open (from code review).
-        .onChange(of: edgeSwipe) { drag = 0 }
-        .onChange(of: isOpen) { drag = 0 }
     }
 
     private var edgeDrag: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { swipe in
+            .updating($drag) { swipe, drag, _ in
                 // Once it has started following the finger, it keeps following it.
                 guard drag > 0 || DrawerSwipe.startsOpening(from: swipe.startLocation, moved: swipe.translation)
                 else { return }
                 drag = max(swipe.translation.width, 0)
             }
             .onEnded { swipe in
-                guard drag > 0 else { return }
+                guard DrawerSwipe.startsOpening(from: swipe.startLocation, moved: swipe.translation) else { return }
                 finish(
                     open: DrawerSwipe.opens(
                         dragged: swipe.translation.width, predicted: swipe.predictedEndTranslation.width))
@@ -189,7 +188,7 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
                 .onTapGesture { finish(open: false) }
                 .gesture(
                     DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                        .onChanged { drag = min($0.translation.width, 0) }
+                        .updating($drag) { swipe, drag, _ in drag = min(swipe.translation.width, 0) }
                         .onEnded {
                             finish(
                                 open: DrawerSwipe.staysOpen(
@@ -203,10 +202,7 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
     }
 
     private func finish(open: Bool) {
-        withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) {
-            isOpen = open
-            drag = 0
-        }
+        withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { isOpen = open }
     }
 }
 
