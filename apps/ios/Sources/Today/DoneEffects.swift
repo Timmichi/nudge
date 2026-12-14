@@ -33,6 +33,9 @@ import SwiftUI
     /// Kept your word's beats still waiting for their gold pill, with the stars each will send: called off if Today
     /// closes or Undo comes first.
     private var waiting: [UUID: (task: Task<Void, Never>, stars: Int)] = [:]
+    /// When the last Kept your word beat set going plays its gold burst and stars: the all-clear moment waits for it
+    /// (spec F3). Nil once called off.
+    private(set) var bonusBeat: ContinuousClock.Instant?
 
     /// Stars already in the store's total that haven't landed in the chip yet: the header leaves them out.
     var owed: Int { unsent + stars.reduce(0) { $0 + $1.share } }
@@ -68,6 +71,7 @@ import SwiftUI
         case .keptYourWord(let bonus):
             // In step with the gold pill, which slides in this long after the done pill.
             let beat = UUID()
+            bonusBeat = .now + NudgeMotion.bonusDelay
             waiting[beat] = (
                 Task {
                     do { try await Task.sleep(for: NudgeMotion.bonusDelay) } catch { return }
@@ -89,6 +93,7 @@ import SwiftUI
         for beat in waiting.values { beat.task.cancel() }
         unsent = max(unsent - waiting.values.reduce(0) { $0 + $1.stars }, 0)
         waiting = [:]
+        bonusBeat = nil
     }
 
     /// Today has closed or another tab took its place, or the stars went back (Undo, a refused save): nothing still

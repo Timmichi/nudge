@@ -46,8 +46,8 @@ public enum NudgeMotion {
     public static let armAction: Duration = .milliseconds(300)
     /// How long Undo stays on a toast.
     public static let undoWindow: Duration = .seconds(6)
-    /// The Kept your word pill slides in this long after the done pill.
-    public static let bonusDelay: Duration = .milliseconds(400)
+    /// The Kept your word pill slides in this long after the done pill (spec F4, Tim 2026-12-14).
+    public static let bonusDelay: Duration = .milliseconds(1500)
     /// Finger travel that scrolls past one bubble.
     public static let travelPerBubble: CGFloat = 55
     /// A gentle default for things appearing and settling.

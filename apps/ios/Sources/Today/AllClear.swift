@@ -14,6 +14,10 @@ struct AllClearView: View {
     let faces: [StripFace]
     /// Whether this is the last bubble just answered, rather than Today opening already clear.
     let justCleared: Bool
+    /// The answer for that last bubble is still on its way: it brings the done pill, and Kept your word if earned.
+    var answering = false
+    /// Today's done moments: when the last answer earned Kept your word, the moment waits for its gold pill too.
+    let effects: DoneEffects
     var memory = AllClearMemory()
 
     @State private var start: Date?
@@ -50,7 +54,7 @@ struct AllClearView: View {
                 .transition(.opacity)
             }
         }
-        .task(id: justCleared) {
+        .task(id: [justCleared, answering]) {
             guard justCleared, !memory.played(on: day) else {
                 // Today opened clear, or the moment already played today: the quiet words fade in, unless this turns
                 // out to be the last bubble just answered (which ends this wait).
@@ -65,12 +69,18 @@ struct AllClearView: View {
                 return
             }
             quiet = false
+            // The moment follows the answer's pills, so it starts once the answer is in (spec F3).
+            guard !answering else { return }
             // Called off (an Undo, a save that failed, Today closed): its haptic stops, nothing more plays, and it can play
             // again today.
             var haptic: CHHapticPatternPlayer?
             do {
-                // After the last bubble's own done moment.
+                // After the done pill and the last bubble's own done moment, and when the answer earned Kept your
+                // word, after its gold pill too (set going as the answer came in), so the two never overlap.
                 try await Task.sleep(for: A.after)
+                if let beat = effects.bonusBeat, beat + A.after > .now {
+                    try await Task.sleep(until: beat + A.after, clock: .continuous)
+                }
                 haptic = DoneHaptics.shared.play(.allClear)
                 guard !reduceMotion else {
                     memory.remember(day)
