@@ -41,7 +41,10 @@ public struct Chip: View {
     private var chip: some View {
         HStack(spacing: NudgeCount.chipGap) {
             icon.accessibilityHidden(true)
-            if let text { Text(text).foregroundStyle(NudgeColor.ink).lineLimit(1) }
+            // A number rolls to its new value (the stars counting up as they land).
+            if let text {
+                Text(text).foregroundStyle(NudgeColor.ink).lineLimit(1).contentTransition(.numericText())
+            }
         }
         .font(NudgeFont.chip)
         .padding(.horizontal, text == nil ? 0 : NudgeCount.chipSide)

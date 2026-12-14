@@ -1,0 +1,56 @@
+import CoreGraphics
+import Testing
+
+@testable import Nudge
+
+/// The stars chip counts up as the flying stars land (the motion prototype's `land`): it shows the store's total less
+/// what is still on its way, and ends on the total.
+@MainActor struct StarCountTests {
+    /// Breaks if the flying stars' parts don't add up to what was earned (the last one not carrying the rest), so the
+    /// count stops short of the total, or overshoots it.
+    @Test(arguments: [40, 7, 83, 10, 3])
+    func theFlyingStarsAddUpToWhatWasEarned(earned: Int) {
+        let pieces = StarFlight.pieces(for: earned)
+        let shares = (0..<pieces).map { StarFlight.share(of: earned, piece: $0, of: pieces) }
+        #expect(shares.reduce(0, +) == earned)
+        #expect(shares.allSatisfy { $0 >= 0 })
+    }
+
+    /// Done with 40 stars: the header leaves the 40 out from the moment the store adds them, and has them all once every
+    /// star has landed. Breaks if the count jumps ahead before the stars fly, counts them twice, or never catches up.
+    @Test func theCountCatchesUpAsEachStarLands() {
+        let effects = DoneEffects()
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40))
+        effects.owe(moment, reduceMotion: false)
+        #expect(effects.owed == 40)
+        effects.play(moment, at: CGPoint(x: 100, y: 300), reduceMotion: false)
+        #expect(effects.owed == 40)
+        let flying = effects.stars
+        #expect(!flying.isEmpty)
+        for star in flying.dropLast() { effects.landed(star) }
+        #expect(effects.owed > 0 && effects.owed < 40)
+        if let last = flying.last { effects.landed(last) }
+        #expect(effects.owed == 0)
+    }
+
+    /// Breaks if Reduce Motion (no stars fly) holds the count back, so the header never shows what was earned.
+    @Test func withReduceMotionTheCountMovesAtOnce() {
+        let effects = DoneEffects()
+        let moment = TodayStore.Moment(bubbleId: "p1", kind: .done(stars: 40))
+        effects.owe(moment, reduceMotion: true)
+        effects.play(moment, at: .zero, reduceMotion: true)
+        #expect(effects.owed == 0)
+    }
+
+    /// Kept your word's beat called off (another pill took the done pill's place): its bonus counts at once instead of
+    /// waiting for stars that will never fly. Breaks if the header stays short by the bonus.
+    @Test func aBeatCalledOffStillCountsItsBonus() async {
+        let effects = DoneEffects()
+        let bonus = TodayStore.Moment(bubbleId: "p1", kind: .keptYourWord(20))
+        effects.owe(bonus, reduceMotion: false)
+        effects.play(bonus, at: .zero, reduceMotion: false)
+        #expect(effects.owed == 20)
+        effects.stop()
+        #expect(effects.owed == 0)
+    }
+}

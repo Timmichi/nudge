@@ -43,12 +43,25 @@ struct HapticPattern: Equatable {
         events: [tap(0, 0.55, 0.4), tap(0.07, 0.75, 0.55), tap(0.14, 1, 0.75), hum(0.14, 0.25, 0.7, 0.25)],
         ramps: [Ramp(time: 0.14, points: [Point(time: 0, value: 1), Point(time: 0.25, value: 0)])])
 
-    /// A day swipe crossing the line that changes day, and the day changing: a crisp click, like it snaps into place
-    /// (the prototype's `overDrop`).
-    static let pageClick = HapticPattern(events: [tap(0, NudgeMotion.Hold.overHaptic, 0.85)])
+    /// A held bubble coming over an action, a day swipe crossing the line that changes day, and the day changing: a
+    /// crisp click, like it snaps into place (the prototype's `overDrop`).
+    static let click = HapticPattern(events: [tap(0, NudgeMotion.Hold.overHaptic, 0.85)])
 
-    /// A day swipe turned back before the line: a much lighter tick (the prototype's `offDrop`).
-    static let pageTick = HapticPattern(events: [tap(0, NudgeMotion.Hold.offHaptic, 0.6)])
+    /// Leaving an action again, a day swipe turned back before the line, and tapping a bubble open: a much lighter tick
+    /// (the prototype's `offDrop`).
+    static let tick = HapticPattern(events: [tap(0, NudgeMotion.Hold.offHaptic, 0.6)])
+
+    /// Picking a bubble up: a firm thunk with a tiny rumble under it.
+    static let lift = HapticPattern(
+        events: [
+            tap(0, NudgeMotion.Hold.liftHaptic, 0.4), hum(0.01, 0.06, NudgeMotion.Hold.liftHaptic * 0.4, 0.15),
+        ])
+
+    /// Set aside (Skip, Not today, Call it off), or a drop on Promise as the bubble goes home: one soft, low tap.
+    static let setAside = HapticPattern(events: [tap(0, NudgeMotion.Hold.setAsideHaptic, 0.2)])
+
+    /// Scrolling the strip of bubbles past an end: a soft, low knock.
+    static let bump = HapticPattern(events: [tap(0, 0.3, 0.15)])
 
     /// A star landing in the stars chip: each a little stronger than the one before.
     static func starLanded(_ index: Int) -> HapticPattern {
@@ -95,8 +108,9 @@ struct HapticPattern: Equatable {
     }
 }
 
-/// Plays `HapticPattern`s through Core Haptics. Silent where the phone has no haptics (the simulator), and when one
-/// can't play: a moment must make sense without it (spec F3).
+/// Plays Today's `HapticPattern`s through Core Haptics, as the motion prototype does, so every moment mixes crisp taps
+/// with short rumbles. Silent where the phone has no haptics (the simulator), and when one can't play: a moment must
+/// make sense without it (spec F3).
 @MainActor final class DoneHaptics {
     static let shared = DoneHaptics()
     private let engine: CHHapticEngine?
@@ -104,7 +118,14 @@ struct HapticPattern: Equatable {
     private init() {
         engine =
             CHHapticEngine.capabilitiesForHardware().supportsHaptics ? try? CHHapticEngine() : nil
-        engine?.isAutoShutdownEnabled = true
+        // Kept running, as in the prototype, so a tap while dragging plays at once rather than after the engine wakes;
+        // started again if the system resets it.
+        engine?.isAutoShutdownEnabled = false
+        // Called on Core Haptics' own queue, so not on the main actor.
+        engine?.resetHandler = { @Sendable [weak self] in
+            Task { @MainActor in try? self?.engine?.start() }
+        }
+        try? engine?.start()
     }
 
     /// Starts the engine in the background ahead of a haptic due any moment (a day swipe nearing its line), so that one

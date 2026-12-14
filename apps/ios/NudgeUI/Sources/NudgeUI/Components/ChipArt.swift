@@ -128,11 +128,18 @@ public struct RainbowStar: View {
 /// every few seconds.
 public struct GlowingStar: View {
     @ScaledMetric private var size: CGFloat
+    let boostedAt: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.tabShown) private var shown
 
-    /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
-    public init(size: CGFloat = 20) { _size = ScaledMetric(wrappedValue: size, relativeTo: .callout) }
+    /// - Parameters:
+    ///   - size: at the standard text size; it grows and shrinks with the chip's number.
+    ///   - boostedAt: when stars last landed on it: it glows brighter, grows a little and three sparkles twinkle at its
+    ///     tips, then it settles over about a second (the motion prototype's).
+    public init(size: CGFloat = 20, boostedAt: Date? = nil) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .callout)
+        self.boostedAt = boostedAt
+    }
 
     public var body: some View {
         // Hidden under another tab it holds still where it is, so coming back doesn't jump.
@@ -142,25 +149,39 @@ public struct GlowingStar: View {
             // A glint for half a second every 3.4 s; held mostly lit (0.8, as in the prototype) when nothing moves.
             let cycle = time.truncatingRemainder(dividingBy: 3.4)
             let glint = reduceMotion ? 0.8 : (cycle < 0.5 ? sin(cycle / 0.5 * .pi) : 0)
+            // Up over 0.15 s as a star lands, then down over 1.2 s.
+            let since = boostedAt.map { timeline.date.timeIntervalSince($0) } ?? 99
+            let boost = reduceMotion ? 0 : (since < 0.15 ? max(since, 0) / 0.15 : max(0, 1 - (since - 0.15) / 1.2))
             ZStack {
                 RainbowStar(size: size, relativeTo: nil)
-                    .scaleEffect(1 + 0.03 * breathe)
+                    .scaleEffect(1 + 0.03 * breathe + 0.16 * boost)
                     .shadow(
-                        color: Color(hex: 0xFF73BF).opacity(0.35 + 0.25 * breathe),
-                        radius: size * (0.18 + 0.1 * breathe)
+                        color: Color(hex: 0xFF73BF).opacity(min(1, 0.35 + 0.25 * breathe + 0.45 * boost)),
+                        radius: size * (0.18 + 0.1 * breathe + 0.35 * boost)
                     )
-                    .shadow(color: Color(hex: 0xFFC73D).opacity(0.35), radius: size * 0.1)
-                Image(systemName: "sparkle")
-                    .font(.system(size: size * 0.4, weight: .bold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .white, radius: 3)
-                    .scaleEffect(0.3 + 0.9 * glint)
-                    .opacity(glint)
-                    .offset(x: size * 0.36, y: size * -0.36)
+                    .shadow(
+                        color: Color(hex: 0xFFC73D).opacity(min(1, 0.35 + 0.35 * boost)),
+                        radius: size * (0.1 + 0.2 * boost))
+                sparkle(glint, x: 0.36, y: -0.36)
+                if boost > 0 {
+                    sparkle(boost * (0.7 + 0.3 * sin(time * 20)), x: -0.42, y: -0.1)
+                    sparkle(boost * (0.7 + 0.3 * sin(time * 17 + 1)), x: 0.3, y: 0.38)
+                    sparkle(boost * (0.7 + 0.3 * sin(time * 23 + 2)), x: 0.02, y: -0.5)
+                }
             }
             .frame(width: size, height: size)
         }
         .accessibilityHidden(true)
+    }
+
+    private func sparkle(_ k: Double, x: Double, y: Double) -> some View {
+        Image(systemName: "sparkle")
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(.white)
+            .shadow(color: .white, radius: 3)
+            .scaleEffect(0.3 + 0.9 * k)
+            .opacity(k)
+            .offset(x: size * x, y: size * y)
     }
 }
 

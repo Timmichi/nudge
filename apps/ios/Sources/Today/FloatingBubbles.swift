@@ -320,9 +320,10 @@ struct FloatingBubbles: View {
 
     private func open(_ bubble: Bubble) {
         guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3, !scrolling, !paging,
-            Date.now.timeIntervalSince(scrollEnded) > 0.3
+            Date.now.timeIntervalSince(scrollEnded) > 0.3, let onOpen
         else { return }
-        onOpen?(bubble.id)
+        DoneHaptics.shared.play(.tick)
+        onOpen(bubble.id)
     }
 
     private func lift(_ bubble: Bubble) {
@@ -596,7 +597,7 @@ private struct Holdable: ViewModifier {
 
 /// One soft bump when scrolling the bubbles pushes past an end.
 @MainActor enum ScrollHaptics {
-    static func end() { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+    static func end() { DoneHaptics.shared.play(.bump) }
 }
 
 /// Runs `BubblePhysics` (and, for five or more, `BubbleStrip`) once a frame while Today shows: at up to 120 fps while

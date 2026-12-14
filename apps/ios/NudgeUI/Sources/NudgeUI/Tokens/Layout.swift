@@ -52,6 +52,9 @@ public enum NudgeMotion {
     public static let travelPerBubble: CGFloat = 55
     /// A gentle default for things appearing and settling.
     public static let settle = Animation.smooth(duration: 0.3)
+    /// The pill under the day strip springs in and eases out (the motion prototype's).
+    public static let pillIn = Animation.spring(response: 0.35, dampingFraction: 0.8)
+    public static let pillOut = Animation.easeOut(duration: 0.3)
     /// How long Today's one-time hint holds the line under the bubbles before it fades (Tim, 2026-12-13; tune it
     /// after trying it on a phone).
     public static let hintStays: Duration = .seconds(8)
@@ -272,6 +275,8 @@ public enum NudgeCount {
     public static let chipGap: CGFloat = 6
     /// Inside a chip, before the art and after the number.
     public static let chipSide: CGFloat = 16
+    /// The stars chip's star, across at the standard text size: where flying stars land.
+    public static let chipStar: CGFloat = 20
     /// Between a bubble's star and its number.
     public static let bubbleGap: CGFloat = 5
 }

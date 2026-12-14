@@ -1,6 +1,5 @@
 import NudgeUI
 import SwiftUI
-import UIKit
 
 /// Where the hold stage puts everything (spec F6, the motion prototype's layout), in points of the stage: the space
 /// from the board's top down to the tab bar, with the reminders tray and action bar hidden.
@@ -201,21 +200,16 @@ enum Standing {
 
 /// The haptics of holding and dropping (spec F6), at `NudgeMotion.Hold`'s strengths. Silent where the phone has none.
 @MainActor enum HoldHaptics {
-    static func lift() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: NudgeMotion.Hold.liftHaptic)
-    }
-    static func over() {
-        UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: NudgeMotion.Hold.overHaptic)
-    }
-    static func off() { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: NudgeMotion.Hold.offHaptic) }
+    static func lift() { DoneHaptics.shared.play(.lift) }
+    static func over() { DoneHaptics.shared.play(.click) }
+    static func off() { DoneHaptics.shared.play(.tick) }
 
-    /// Dropped: setting aside plays one soft tap; done plays the done moment's own (`DoneEffects`), and a commitment
-    /// opens its sheet.
+    /// Dropped: setting aside plays one soft tap, and so does Promise as its bubble goes home; done plays the done
+    /// moment's own (`DoneEffects`).
     static func dropped(on action: HoldAction) {
         switch action.role {
-        case .done, .commit: break
-        case .aside:
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: NudgeMotion.Hold.setAsideHaptic)
+        case .done: break
+        case .commit, .aside: DoneHaptics.shared.play(.setAside)
         }
     }
 }

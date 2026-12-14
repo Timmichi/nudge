@@ -7,20 +7,23 @@ public struct TodayHeader: View {
     let title: String
     let streak: Int
     let stars: Int
+    let starsLanded: Date?
     let onTitle: () -> Void
     let onMenu: () -> Void
 
     /// - Parameters:
+    ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
     ///   - onTitle: tapping "Today" (opens Coming up).
     ///   - onMenu: tapping ≡ (opens the drawer).
     public init(
-        date: String, title: String = "Today", streak: Int, stars: Int, onTitle: @escaping () -> Void = {},
-        onMenu: @escaping () -> Void = {}
+        date: String, title: String = "Today", streak: Int, stars: Int, starsLanded: Date? = nil,
+        onTitle: @escaping () -> Void = {}, onMenu: @escaping () -> Void = {}
     ) {
         self.date = date
         self.title = title
         self.streak = streak
         self.stars = stars
+        self.starsLanded = starsLanded
         self.onTitle = onTitle
         self.onMenu = onMenu
     }
@@ -33,7 +36,7 @@ public struct TodayHeader: View {
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: NudgeSpace.xs)
                 Chip(text: "\(streak)", label: "\(streak) day streak") { StreakFlame(days: streak) }
-                Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar() }
+                Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar(boostedAt: starsLanded) }
                     .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
             }
             .frame(minHeight: 46)
