@@ -11,6 +11,8 @@ struct NudgeDice: View {
     /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
     let paused: Bool
     let rolling: Bool
+    /// Sends again a roll whose answer was lost (`TodayStore.pendingRoll`); nil when there's none.
+    let resend: (() -> Void)?
     let roll: (NudgeCalls.Reroll) -> Void
     let refused: (String) -> Void
     /// At the day's limit: whether it still holds, read again (it lifts at 3 AM).
@@ -23,6 +25,9 @@ struct NudgeDice: View {
         Group {
             if paused || left == 0 {
                 Button {
+                    // A roll whose answer was lost may have used the last one, or today's last: the server answers
+                    // its action id before counting, so it's sent again rather than refused here.
+                    if let resend { return resend() }
                     guard left > 0 else { return refused(TodayStore.rerollWhy("no_rerolls_left")) }
                     // Past 3 AM the board reads unpaused and the menu opens on the next tap.
                     Task { if await stillPaused() { refused(TodayStore.rerollWhy("daily_limit")) } }

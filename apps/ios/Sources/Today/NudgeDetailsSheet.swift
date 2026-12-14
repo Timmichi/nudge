@@ -53,7 +53,10 @@ struct NudgeDetailsSheet: View {
                     Spacer()
                     NudgeDice(
                         name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
-                        rolling: rolling
+                        rolling: rolling,
+                        resend: store.pendingRoll.flatMap { lost in
+                            lost.id == item.id ? { roll(item.id, lost.how) } : nil
+                        }
                     ) {
                         roll(item.id, $0)
                     } refused: {
