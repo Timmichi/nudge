@@ -135,6 +135,27 @@ describe("Undo", () => {
     ]);
   });
 
+  // Break: a later part that stays counted as an earlier thing for its friend, so Sam's text (worked out again after
+  // an Undo for someone else) pays 0 under his meet-up deleted for good after it, and his day falls from 120 to 110.
+  it("doesn't count a later part that stays as an earlier thing for its friend", () => {
+    const text = part("sam", stars(10));
+    const meetUp = part("sam", stars(80, 40), stars(70, 40));
+    expect(repay([part("noah", stars(10)), text, meetUp], 0, (p) => p === meetUp)).toEqual([text, meetUp]);
+  });
+
+  // Break: what later promises to yourself that stay hold not set aside from the day's 30, so the run that repeated
+  // the undone one's words pays all 15 and the day passes 30.
+  it("sets what a later promise to yourself that stays holds aside from the 30", () => {
+    const you = (words: string, worth: Stars, paid: Stars) => part(null, worth, paid, monday, words);
+    const again = you("run", stars(10, 5), stars(0));
+    const [swim, walk] = [you("swim", stars(10), stars(10)), you("walk", stars(10), stars(10))];
+    expect(repay([you("run", stars(10), stars(10)), again, swim, walk], 0, (p) => p === swim || p === walk)).toEqual([
+      { ...again, paid: stars(10) },
+      swim,
+      walk,
+    ]);
+  });
+
   // Break: a later part still to be worked out again counted as it was paid before Undo, so Sam's second text holds
   // his day and the meet-up stays at 70.
   it("counts later parts only once they're worked out again", () => {

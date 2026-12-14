@@ -111,8 +111,9 @@ export function earlierFor(friendId: string | null, day: string, words: string |
 
 // After Undo takes out parts[undone], the parts done after it are worked out again, in done order, from what's left;
 // those before it stand as they are (stars earned before the limits started stay as earned), and so does any later
-// part that `stays` (one that can't be written again, as a wiped bubble's): what it holds counts toward the limits of
-// every part worked out again, before it or after. Each later part's worth is kept: only what it pays changes.
+// part that `stays` (one that can't be written again, as a wiped bubble's). What one holds is set aside from the 30 and
+// the 800 for every part worked out again, before it or after; but it came later, so it doesn't make an earlier part a
+// second thing for its friend or a repeat of its words. Each later part's worth is kept: only what it pays changes.
 export function repay<T extends Part>(parts: T[], undone: number, stays?: (part: T) => boolean): T[] {
   const kept = parts.slice(0, undone);
   const later = parts.slice(undone + 1);
@@ -121,8 +122,13 @@ export function repay<T extends Part>(parts: T[], undone: number, stays?: (part:
       kept.push(part);
       return;
     }
-    const held = later.slice(i + 1).filter((p) => stays?.(p) === true);
-    const { paid } = award(part.worth, part.friendId === null, earlierFor(part.friendId, part.day, part.words, [...kept, ...held]));
+    const earlier = earlierFor(part.friendId, part.day, part.words, kept);
+    const held = earlierFor(part.friendId, part.day, null, later.slice(i + 1).filter((p) => stays?.(p) === true));
+    const { paid } = award(part.worth, part.friendId === null, {
+      ...earlier,
+      yourselfToday: earlier.yourselfToday + held.yourselfToday,
+      weekSoFar: earlier.weekSoFar + held.weekSoFar,
+    });
     kept.push({ ...part, paid });
   });
   return kept;
