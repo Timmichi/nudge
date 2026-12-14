@@ -102,11 +102,7 @@ struct FloatingBubbles: View {
             Task { @MainActor in play(moment) }
         }
         .onChange(of: bubbles.map(\.id), initial: true) { _, ids in
-            // A new bubble counts as coming in from off the right edge, at half height.
-            // The board ends at the reminders tray: every bubble stays 8 pt (on screen) above its bottom.
-            motion.arrange(
-                ids, on: spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2),
-                floor: board.height - NudgeSpace.s / max(scale, 0.1))
+            arrange(ids)
             // The held one left (saved elsewhere, or the board read again): nothing is held any more.
             if let id = hold.id, !ids.contains(id) {
                 hold = Hold(ended: .now)
@@ -114,9 +110,19 @@ struct FloatingBubbles: View {
                 onHolding?(false)
             }
         }
+        // Larger text rescales the board: the floor, 8 pt above the tray on screen, moves with it.
+        .onChange(of: scale) { arrange(bubbles.map(\.id)) }
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
         .onAppear { motion.start() }
         .onDisappear { motion.stop() }
+    }
+
+    /// A new bubble counts as coming in from off the right edge, at half height. The board ends at the reminders tray:
+    /// every bubble stays 8 pt (on screen) above its bottom.
+    private func arrange(_ ids: [String]) {
+        motion.arrange(
+            ids, on: spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2),
+            floor: board.height - NudgeSpace.s / max(scale, 0.1))
     }
 
     private func play(_ moment: TodayStore.Moment) {
