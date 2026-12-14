@@ -223,9 +223,10 @@ describe("the stars migration", () => {
   });
   // A friend or bubble deleted for good while the release before still serves, at the moment of the copy. Break: the
   // copy reading the bubble before the delete commits, then its foreign key refusing it and stopping the deploy halfway.
-  it("waits for a bubble deleted at the same moment, and leaves it out", async () => {
+  it("keeps the stars of a bubble deleted at the same moment, as a wipe does", async () => {
     const migration = await readFile(new URL("../../prisma/migrations/0013_stars_streak/migration.sql", import.meta.url), "utf8");
-    const backfill = /DO \$\$[\s\S]*?\$\$;/.exec(migration)?.[0] ?? "";
+    // The copy and what follows it, up to the foreign keys checked.
+    const backfill = /INSERT INTO "star_events"[\s\S]*?VALIDATE CONSTRAINT "star_events_bubble_id_fkey";/.exec(migration)?.[0] ?? "";
     const [deleting, copying] = [new pg.Client(process.env.DATABASE_URL), new pg.Client(process.env.DATABASE_URL)];
     await Promise.all([deleting.connect(), copying.connect()]);
     const [you, lunch] = [randomUUID(), randomUUID()];
@@ -238,9 +239,8 @@ describe("the stars migration", () => {
         create table stars_race.bubble_members (bubble_id uuid not null references stars_race.bubbles(id) on delete cascade,
           user_id uuid not null references stars_race.users(id), friend_id uuid, done_on date, stars_earned int,
           updated_at timestamptz(3) not null default now());
-        create table stars_race.star_events (user_id uuid not null references stars_race.users(id), friend_id uuid,
-          bubble_id uuid references stars_race.bubbles(id) on delete set null, reason text, worth int, amount int,
-          kind text, source text, day date, created_at timestamptz(3))`);
+        create table stars_race.star_events (user_id uuid not null, friend_id uuid, bubble_id uuid, reason text,
+          worth int, amount int, kind text, source text, day date, created_at timestamptz(3))`);
       await pool.query("insert into stars_race.users values ($1, 'Europe/Paris', 0)", [you]);
       await pool.query("insert into stars_race.bubbles values ($1, 'meet_up')", [lunch]);
       await pool.query("insert into stars_race.bubble_members (bubble_id, user_id, done_on, stars_earned) values ($1, $2, '2026-12-10', 80)", [lunch, you]);
@@ -252,7 +252,7 @@ describe("the stars migration", () => {
         () => "copied",
         (e: unknown) => (e instanceof Error ? e.message : String(e)),
       );
-      // The copy has started and is waiting on the delete.
+      // The copy has read the bubble and is waiting on the delete.
       for (let i = 0; i < 200; i++) {
         const waiting = await pool.query("select 1 from pg_stat_activity where pid = $1 and wait_event_type = 'Lock'", [pid]);
         if (waiting.rowCount === 1) break;
@@ -260,7 +260,7 @@ describe("the stars migration", () => {
       }
       await deleting.query("commit");
       expect(await copied).toBe("copied");
-      expect((await pool.query("select count(*)::int as rows from stars_race.star_events")).rows[0]).toEqual({ rows: 0 });
+      expect((await pool.query("select bubble_id, amount from stars_race.star_events")).rows).toEqual([{ bubble_id: null, amount: 80 }]);
     } finally {
       await deleting.query("rollback").catch(() => undefined);
       await Promise.all([deleting.end(), copying.end()]);
