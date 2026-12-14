@@ -38,7 +38,8 @@
 | Reminder | Something to remember, for a plan or just for you. No stars, no streak. Lives in the reminders tray, never a bubble. |
 | Ping | One notification a reminder sends. A reminder has one title and any number of pings. |
 | Skip | Answering a nudge with no, for good and at no cost. Also the no on a "Still want to…?" sheet. Not today is only for rhythm nudges, which come back. |
-| Action bar | The bar at the bottom of every tab ("Tell Nudge anything…"): type or speak to make a promise, reminder or note; later, act on existing ones. Was "Tell Nudge". In components, `ActionBar`. |
+| Action bar | Nudge's entry at the bottom of every tab: on Today a pill, "Tell Nudge anything…", with Nudge's mark and the mic; on the other tabs a small orb with the mark. Tapping it opens the box docked on the keyboard: type or speak to make a promise, reminder or note; later, act on existing ones. Was "Tell Nudge". In components, `ActionBar`. |
+| Drawer | What the menu (≡, top left of every tab) opens, as does a swipe in from the left edge: you, your streak and stars, and Settings. |
 | Chat | Where Nudge answers what you sent from the action bar. It opens by itself when you send, and shows the same cards as making things by hand, filled in from what you said; you confirm there. Not chat between people. |
 | Note | One per day, plain text, lines can be tagged to a friend. |
 | Star | Points earned only by completing a bubble. A running count. Nothing to spend them on yet. |
