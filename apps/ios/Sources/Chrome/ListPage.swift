@@ -17,7 +17,7 @@ struct ListPage<Pinned: View, Content: View>: View {
     @State private var rule = CondenseRule()
 
     /// - Parameters:
-    ///   - tab: the page's tab, whose name is the big title.
+    ///   - tab: the page's tab, which its scroll is kept under for the header.
     ///   - pinned: over the top of the list, under the bar (Friends' done pill).
     init(
         tab: TabBar.Tab, @ViewBuilder pinned: () -> Pinned = { EmptyView() }, @ViewBuilder content: () -> Content
@@ -31,7 +31,12 @@ struct ListPage<Pinned: View, Content: View>: View {
         let collapse = HeaderCollapse.progress(scrolled: scrolled)
         ScrollView {
             VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                PageTitle(tab.rawValue, collapse: collapse)
+                // Every list page's title says the list tab showing, the hidden page's too. So on a tab change both
+                // titles roll to the new name in the tab's spring, in step with the header's small line: the page
+                // fading out and the page fading in show one rolling title (spec 009). A hidden page is hidden from
+                // VoiceOver, so only the title showing is read.
+                PageTitle(chrome.listTab.rawValue, collapse: collapse)
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
                 content
             }
             .padding(.horizontal, NudgeChrome.headerSide)
