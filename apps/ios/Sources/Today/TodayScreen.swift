@@ -37,10 +37,12 @@ struct TodayScreen: View {
                     board: board, photos: photos, stars: store.starTotal ?? 0, tab: $tab, onSettings: onSettings,
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
-                        guard let item = board.days.first?.open.first(where: { $0.id == id }) else { return }
+                        // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
+                        // answering happens on its day, so only today's nudge opens one.
+                        guard let item = board.days.lazy.flatMap(\.open).first(where: { $0.id == id }) else { return }
                         if let promise = item.promise {
                             store.sheet = .card(.edit(promise))
-                        } else if item.nudge != nil {
+                        } else if item.nudge != nil, board.days.first?.open.contains(where: { $0.id == id }) == true {
                             store.sheet = .nudge(id)
                         }
                     },
@@ -141,24 +143,25 @@ extension TodayView {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
         }
+        let bubble = { (item: TodayBoard.Item) in
+            Bubble(
+                id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
+                stars: item.stars,
+                // The API sends a friend's short name only, so it also gives the initials.
+                people: item.friends.map {
+                    Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
+                })
+        }
         let today = board.days.first
         self.init(
             date: Self.headerDate(today?.date ?? ""),
-            bubbles: (today?.open ?? []).map { item in
-                Bubble(
-                    id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
-                    stars: item.stars,
-                    // The API sends a friend's short name only, so it also gives the initials.
-                    people: item.friends.map {
-                        Bubble.Person(
-                            name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
-                    })
-            },
+            bubbles: (today?.open ?? []).map(bubble),
             todayFaces: (today?.faces ?? []).map(face),
             streak: 0, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
+            later: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
             reminders: ("No reminders today", ""),
             tab: tab, onSettings: onSettings, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
             day: today?.date ?? "", clears: clears, undos: undos)

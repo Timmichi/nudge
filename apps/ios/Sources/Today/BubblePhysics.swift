@@ -60,9 +60,11 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead.
+    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead. With `inPlace`
+    /// (another day sliding in) new bubbles appear already in place instead of growing in.
     mutating func arrange(
-        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, inOrder: Bool = false
+        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, inOrder: Bool = false,
+        inPlace: Bool = false
     ) {
         self.floor = floor
         let ids = Array(ids.prefix(spots.count))
@@ -94,8 +96,8 @@ struct BubblePhysics {
             var body =
                 current[id]
                 ?? Body(
-                    id: id, spot: spots[slot], position: spots[slot], scale: still ? 1 : F.growFrom,
-                    opacity: still ? 1 : 0)
+                    id: id, spot: spots[slot], position: spots[slot], scale: still || inPlace ? 1 : F.growFrom,
+                    opacity: still || inPlace ? 1 : 0)
             body.spot = spots[slot]
             body.radius = radii[id] ?? 0
             if !inOrder {

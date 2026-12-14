@@ -35,6 +35,11 @@ struct FloatingBubbles: View {
     var hint: (systemImage: String, text: String)?
     /// The strip was swiped: a hint showing ends at once.
     var onScroll: (() -> Void)?
+    /// A sideways swipe that changes day (spec Q25), with how far the finger has gone and whether it has let go; nil
+    /// where there are no other days.
+    var onSwipe: ((CGFloat, Bool) -> Void)?
+    /// Another day sliding in: its bubbles appear already in place instead of growing in.
+    var arrivesInPlace = false
 
     @State private var motion = BubbleMotion()
     /// The board's top left in `TodayView.space`.
@@ -50,6 +55,8 @@ struct FloatingBubbles: View {
     @State private var scrollBase: CGFloat = 0
     /// When the last scroll ended: the finger lifting off a swipe isn't also a tap on a bubble.
     @State private var scrollEnded = Date.distantPast
+    /// This drag is changing day, not scrolling.
+    @State private var paging = false
     /// The board's width on screen: the strip runs the screen's whole width, even when the board is scaled to fit.
     @State private var width: CGFloat = 0
     /// One hold-and-drop done, ever: Today's hint about dragging has done its job. One scroll done, ever: the "N more"
@@ -127,7 +134,7 @@ struct FloatingBubbles: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .bottom) { line.padding(.bottom, NudgeSpace.underBubbles) }
         .contentShape(Rectangle())
-        .simultaneousGesture(scrollGesture, including: motion.strip == nil ? .subviews : .all)
+        .simultaneousGesture(scrollGesture, including: motion.strip == nil && onSwipe == nil ? .subviews : .all)
         // VoiceOver's three-finger swipe moves the strip along by three bubbles.
         .accessibilityScrollAction { edge in
             guard motion.strip != nil else { return }
@@ -168,7 +175,15 @@ struct FloatingBubbles: View {
         .onChange(of: [scale, width, lineHeight, hint == nil ? 0 : 1]) {
             arrange(bubbles.map(\.id), fresh: false)
         }
-        .onChange(of: swiping) { _, now in if !now { endScrolling(velocity: 0) } }
+        // iOS cancelled the drag (the phone locked): a swipe to another day springs back, a scroll stops.
+        .onChange(of: swiping) { _, now in
+            guard !now else { return }
+            if paging {
+                paging = false
+                onSwipe?(0, true)
+            }
+            endScrolling(velocity: 0)
+        }
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
         .onAppear { motion.start() }
         .onDisappear { motion.stop() }
@@ -186,9 +201,11 @@ struct FloatingBubbles: View {
         if ids.count > 4 {
             let floor = floor(line: true)
             let zone = CGSize(width: max(board.width, width / max(scale, 0.1)), height: floor)
-            motion.arrangeStrip(ids, zone: zone, entry: entry, floor: floor, fresh: fresh, teasing: !scrolledOnce)
+            motion.arrangeStrip(
+                ids, zone: zone, entry: entry, floor: floor, fresh: fresh, teasing: !scrolledOnce,
+                inPlace: arrivesInPlace)
         } else {
-            motion.arrange(ids, on: spots, entry: entry, floor: floor(line: hint != nil))
+            motion.arrange(ids, on: spots, entry: entry, floor: floor(line: hint != nil), inPlace: arrivesInPlace)
         }
     }
 
@@ -228,7 +245,7 @@ struct FloatingBubbles: View {
     }
 
     private func open(_ bubble: Bubble) {
-        guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3, !scrolling,
+        guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3, !scrolling, !paging,
             Date.now.timeIntervalSince(scrollEnded) > 0.3
         else { return }
         onOpen?(bubble.id)
@@ -312,7 +329,21 @@ struct FloatingBubbles: View {
         // It starts only past the hold's stillness, so a finger still enough to lift a bubble never scrolls first.
         DragGesture(minimumDistance: NudgeMotion.Hold.stillWithin, coordinateSpace: .global)
             .onChanged { drag in
-                guard motion.strip != nil, hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
+                guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
+                // One rule (spec Q25): bubbles that scroll go first; at their end the same swipe goes on to the next day.
+                let strip = motion.strip
+                let pastEnds = DayPaging.pastEnds(
+                    drag.translation.width, hasStrip: strip != nil,
+                    atStart: (strip?.scroll ?? 1) <= (strip?.minScroll ?? 1) + 0.05, atEnd: strip?.atEnd ?? true)
+                if let onSwipe, paging || (!scrolling && pastEnds) {
+                    if !paging {
+                        guard DayPaging.clearlySideways(drag.translation) else { return }
+                        paging = true
+                    }
+                    onSwipe(drag.translation.width, false)
+                    return
+                }
+                guard strip != nil else { return }
                 if !scrolling {
                     // Only a sideways drag scrolls: one down the board leaves the strip and its pill be.
                     guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
@@ -324,7 +355,15 @@ struct FloatingBubbles: View {
                 if motion.scroll(by: -travel / NudgeMotion.travelPerBubble) { ScrollHaptics.end() }
             }
             .updating($swiping) { _, state, _ in state = true }
-            .onEnded { drag in endScrolling(velocity: -drag.velocity.width / NudgeMotion.travelPerBubble) }
+            .onEnded { drag in
+                if paging {
+                    paging = false
+                    scrollEnded = .now
+                    onSwipe?(drag.translation.width, true)
+                    return
+                }
+                endScrolling(velocity: -drag.velocity.width / NudgeMotion.travelPerBubble)
+            }
     }
 
     /// A scroll began, by a finger or VoiceOver: someone has scrolled once, and a hint showing ends.
@@ -436,6 +475,8 @@ private struct Holdable: ViewModifier {
 /// One soft bump when scrolling the bubbles pushes past an end.
 @MainActor enum ScrollHaptics {
     static func end() { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+    /// A swipe crossing the line that changes day, either way, and the day changing.
+    static func click() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
 /// Runs `BubblePhysics` (and, for five or more, `BubbleStrip`) once a frame while Today shows: at up to 120 fps while
@@ -468,16 +509,18 @@ private struct Holdable: ViewModifier {
         wake()
     }
 
-    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat) {
+    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, inPlace: Bool) {
         strip = nil
-        physics.arrange(ids, on: spots, entry: entry, floor: floor)
+        physics.arrange(ids, on: spots, entry: entry, floor: floor, inPlace: inPlace)
         wake()
     }
 
     /// Five or more: the bubbles go on the strip in `zone`, laid out fresh when the strip is new or many came at once,
     /// otherwise with the least movement and a glide back to the start. The same bubbles on a rescaled board keep their
     /// places and the scroll.
-    func arrangeStrip(_ ids: [String], zone: CGSize, entry: CGPoint, floor: CGFloat, fresh: Bool, teasing: Bool) {
+    func arrangeStrip(
+        _ ids: [String], zone: CGSize, entry: CGPoint, floor: CGFloat, fresh: Bool, teasing: Bool, inPlace: Bool
+    ) {
         let renew = fresh || strip == nil
         // Laid out fresh, it starts again at the start.
         var next = renew ? BubbleStrip(zone: zone) : strip ?? BubbleStrip(zone: zone)
@@ -493,7 +536,8 @@ private struct Holdable: ViewModifier {
         strip = next
         stripIDs = ids
         physics.arrange(
-            order, on: order.indices.map { next.target($0).spot }, entry: entry, floor: floor, inOrder: true)
+            order, on: order.indices.map { next.target($0).spot }, entry: entry, floor: floor, inOrder: true,
+            inPlace: inPlace)
         follow()
         wake()
     }

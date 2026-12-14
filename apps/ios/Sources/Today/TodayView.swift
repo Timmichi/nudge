@@ -15,6 +15,9 @@ struct TodayView: View {
     let done: Int
     let total: Int
     let days: [StripDay]
+    /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
+    /// no other days to move to.
+    var later: [(date: String, bubbles: [Bubble])] = []
     let reminders: (title: String, detail: String)
     /// Each bubble's friend's pips, by bubble id, from Friends: under their name while it's held. Empty until Friends
     /// has loaded.
@@ -62,6 +65,17 @@ struct TodayView: View {
     @State private var hintOn = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var phase
+    /// The day showing: 0 is today, 1 the first of `later` (spec F3, Q25).
+    @State private var selected = 0
+    /// How far the board follows a swipe to another day, and the swipe itself while it lasts.
+    @State private var shift: CGFloat = 0
+    @State private var swipe: CGFloat = 0
+    @State private var armed = false
+    /// Changed day at least once: the next day's bubbles appear in place rather than growing in.
+    @State private var changedDay = false
+    @State private var boardWidth: CGFloat = 402
+    /// One change of day by swiping, ever: the days hint has done its job.
+    @AppStorage("today.pagedOnce") private var pagedOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Four or fewer: the board's spots, most prominent first, each bubble's centre on a 402 × 478 pt board (the final
@@ -72,19 +86,30 @@ struct TodayView: View {
     private static let board = CGSize(width: 402, height: 478)
 
     var body: some View {
-        let ordered = bubbles
+        let other = selected > 0 && selected <= later.count ? selected - 1 : nil
+        let ordered = other.map { later[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
-            TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
-            DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
-                .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
-                .allowsHitTesting(!holding)
+            TodayHeader(
+                date: other.map { DayPaging.dateLine(later[$0].date) } ?? date,
+                title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak, stars: stars,
+                onSettings: onSettings
+            )
+            .padding(.top, NudgeSpace.s)
+            DayStrip(
+                todayFaces: todayFaces, done: done, total: total, days: days, selected: selected,
+                onSelect: later.isEmpty ? nil : { go(to: $0) }
+            )
+            .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
+            .allowsHitTesting(!holding)
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
                     bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
                     stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s), pips: pips,
-                    onOpen: onOpen, onDrop: onDrop, moment: moment,
+                    onOpen: onOpen,
+                    // Another day's bubbles are only for looking: answering happens on their day.
+                    onDrop: other == nil ? onDrop : nil, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
                     onOver: { holdOver = $0 },
                     onHolding: { held in
@@ -101,14 +126,28 @@ struct TodayView: View {
                             }
                         }
                     },
-                    hint: hintOn ? hintWords : nil, onScroll: { hintOn = false })
+                    hint: hintOn && other == nil ? hintWords : nil, onScroll: { hintOn = false },
+                    onSwipe: later.isEmpty ? nil : { swiped($0, ended: $1) }, arrivesInPlace: changedDay)
                 floating
+                    // A fresh board for each day: a clean swap, no bubble drifting over from the day before.
+                    .id(selected)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
-                        if ordered.isEmpty {
+                        if ordered.isEmpty && other == nil {
                             AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
+                        } else if ordered.isEmpty {
+                            Text("Nothing on this day yet").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
                         }
                     }
+                    .offset(x: shift)
+                    .overlay(alignment: .top) { cue }
+                    // The days hint's companion: until someone has changed day, the next day peeks in at the edge.
+                    .overlay(alignment: .trailing) {
+                        if heldOnce && !pagedOnce && selected == 0 && shift == 0, let next = days.first {
+                            NextDayPeek(name: next.name) { go(to: 1) }
+                        }
+                    }
+                    .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
                     // Centred under the strip, over the bubbles (the final frames' toast).
                     .overlay(alignment: .top) {
                         ZStack {
@@ -181,9 +220,12 @@ struct TodayView: View {
         .nudgeSky()
     }
 
-    /// The one-time hint's words, until it has done its job.
+    /// The one-time hint's words, until it has done its job: until the first hold-and-drop, "Hold a bubble…"; then,
+    /// until the first change of day, "Swipe sideways…" (spec F3).
     private var hintWords: (systemImage: String, text: String)? {
-        heldOnce ? nil : ("hand.tap", "Hold a bubble, then drag it to an action")
+        if !heldOnce { return ("hand.tap", "Hold a bubble, then drag it to an action") }
+        if !pagedOnce && !later.isEmpty { return ("hand.draw", "Swipe sideways to see other days") }
+        return nil
     }
 
     /// When Today opens, at most once a day and until it has done its job, the hint holds the line under the bubbles
@@ -199,6 +241,73 @@ struct TodayView: View {
         try? await Task.sleep(for: NudgeMotion.hintStays)
         hintOn = false
     }
+
+    /// While swiping: the day the swipe goes to waits at the board's edge, solid once past the line.
+    @ViewBuilder private var cue: some View {
+        let paging = DayPaging(day: selected, days: later.count + 1)
+        if let to = paging.cue(swipe) {
+            let progress = min(1, abs(swipe) / DayPaging.distance)
+            DayCue(name: to == 0 ? "Today" : days[to - 1].name, forward: swipe < 0, armed: armed)
+                .opacity(progress)
+                .frame(maxWidth: .infinity, alignment: swipe < 0 ? .trailing : .leading)
+                .padding(.horizontal, NudgeSpace.m).padding(.top, NudgeSpace.xl)
+        }
+    }
+
+    /// A sideways swipe on the board (spec Q25): the board follows heavily, clicks as it crosses the line, and on
+    /// letting go changes day only past it.
+    private func swiped(_ width: CGFloat, ended: Bool) {
+        let paging = DayPaging(day: selected, days: later.count + 1)
+        if ended {
+            let to = paging.landing(width)
+            if to != selected {
+                go(to: to)
+            } else {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { shift = 0 }
+                swipe = 0
+                armed = false
+            }
+            return
+        }
+        shift = paging.shift(width)
+        swipe = width
+        if paging.armed(width) != armed {
+            armed.toggle()
+            ScrollHaptics.click()
+        }
+    }
+
+    /// Changes day: the board slides out the way it's going, the new day's bubbles come in already in place from the
+    /// other side (the prototype's `goToDay`).
+    private func go(to day: Int) {
+        guard day != selected, (0...later.count).contains(day) else { return }
+        let forward = day > selected
+        pagedOnce = true
+        swipe = 0
+        armed = false
+        if reduceMotion {
+            changedDay = true
+            selected = day
+            shift = 0
+            return
+        }
+        withAnimation(.easeIn(duration: 0.14)) { shift = forward ? -boardWidth : boardWidth }
+        Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                changedDay = true
+                selected = day
+                shift = (forward ? boardWidth : -boardWidth) / 2
+            }
+            ScrollHaptics.click()
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { shift = 0 }
+        }
+    }
+
+    /// A strip day's short name for the title: "Sun 29" → "Sun".
+    static func shortName(_ name: String) -> String { String(name.split(separator: " ").first ?? Substring(name)) }
 }
 
 /// The board's own space, and `below` points more under it: the hold stage's, while a bubble is held.
@@ -259,6 +368,41 @@ private struct BoardClip: Shape {
                     StripDay(
                         id: "fri", name: "Fri",
                         faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
+                ],
+                later: [
+                    (
+                        "2026-11-25",
+                        [
+                            Bubble(
+                                id: "jersey", kind: .promise, eyebrow: "Promise · Wed",
+                                title: "Give Sam his jersey back",
+                                stars: 20, person: .init(name: "Sam"))
+                        ]
+                    ),
+                    (
+                        "2026-11-26",
+                        [
+                            Bubble(
+                                id: "dinner", kind: .promise, eyebrow: "Promise · Thu 7 PM", title: "Dinner with Mom",
+                                stars: 40, person: .init(name: "Mom")),
+                            Bubble(
+                                id: "interview", kind: .justInTime, eyebrow: "Nudge · Thu",
+                                title: "Wish Priya luck for her interview", stars: 10, person: .init(name: "Priya Shah")
+                            ),
+                        ]
+                    ),
+                    (
+                        "2026-11-27",
+                        [
+                            Bubble(
+                                id: "couch", kind: .promise, eyebrow: "Promise · Fri",
+                                title: "Help Noah move his couch",
+                                stars: 40, person: .init(name: "Noah")),
+                            Bubble(
+                                id: "leo", kind: .rhythm, eyebrow: "Rhythm · due Fri", title: "Call Leo", stars: 40,
+                                person: .init(name: "Leo")),
+                        ]
+                    ),
                 ],
                 reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"),
                 // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
