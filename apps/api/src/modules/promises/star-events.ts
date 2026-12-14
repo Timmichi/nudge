@@ -79,9 +79,9 @@ export async function payStars(
 
 // A row's ledger rows and its stars_earned, as worked out: its kind row always (a row that paid nothing still has
 // one, so the ledger has every done row), its Kept your word row when there is a bonus to earn. Both are written at
-// once with one created_at: clock_timestamp(), not the transaction's start, as keeps take turns (the keep lock), so
-// it's done order; and shared, so the two stay one part once the bubble is wiped. A row already in the ledger keeps
-// its created_at, its place in done order.
+// once with one created_at, so the two stay one part once the bubble is wiped. It's done order: the clock now, not
+// the transaction's start, as keeps take turns (the keep lock), and at least a millisecond after your last row, so
+// the rows of one keep (one per friend) never tie. A row already in the ledger keeps its created_at.
 export async function recordStars(db: Db, row: Row, done: { worth: Stars; paid: Stars; kind: CountsAs; day: string }): Promise<void> {
   if (done.worth.keptYourWord === 0) {
     await db.query(
@@ -91,7 +91,9 @@ export async function recordStars(db: Db, row: Row, done: { worth: Stars; paid: 
     );
   }
   await db.query(
-    `with now as materialized (select clock_timestamp() as at)
+    `with now as materialized (
+       select greatest(clock_timestamp()::timestamptz(3), (select max(created_at) from star_events where user_id = $1) + interval '1 millisecond') as at
+     )
      insert into star_events (user_id, bubble_id, friend_id, reason, worth, amount, kind, source, day, created_at)
      select $1, $2, $3, r.reason, r.worth, r.amount, $8, 'bubble', $9, now.at
      from (values ('kind', $4::int, $5::int), ('kept_your_word', $6::int, $7::int)) as r (reason, worth, amount), now
