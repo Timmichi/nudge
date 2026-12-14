@@ -33,10 +33,13 @@ struct TodayScreen: View {
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, tab: $tab, onSettings: onSettings,
-                    // A promise opens its card; a nudge's sheet comes with F5 and F6.
+                    // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
-                        if let promise = board.days.first?.open.first(where: { $0.id == id })?.promise {
+                        guard let item = board.days.first?.open.first(where: { $0.id == id }) else { return }
+                        if let promise = item.promise {
                             store.sheet = .card(.edit(promise))
+                        } else if item.nudge != nil {
+                            store.sheet = .nudge(id)
                         }
                     },
                     onDrop: { id, action in drop(id, on: action, board: board) },
@@ -82,11 +85,13 @@ struct TodayScreen: View {
 
     /// A held bubble dropped on an action: the same store call its sheet's button makes.
     private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
-        guard let today = board.days.first,
-            let item = today.open.first(where: { $0.id == id })?.answering(on: today.date)
+        guard let today = board.days.first, let bubble = today.open.first(where: { $0.id == id }),
+            let item = bubble.answering(on: today.date)
         else { return }
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
+        // The same card the sheet's Promise opens, filled in with the nudge's words.
+        case .promise: store.sheet = .card(.fromNudge(bubble))
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:

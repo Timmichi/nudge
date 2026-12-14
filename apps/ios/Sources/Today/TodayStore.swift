@@ -59,6 +59,8 @@ import SwiftUI
     var afterSave: (() async -> Void)?
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
     var sheet: TodaySheet?
+    /// A friend's page to open over the tabs (a nudge's "Nudges about Noah" row), by the friend's id. HomeView shows it.
+    var friendPage: String?
     let api: Client
     private let clock: any Clock<Duration>
     private let retryPause: Duration
@@ -110,6 +112,11 @@ import SwiftUI
         saved.subtract(settled)
         serverBoard = board
         redraw()
+        // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
+        // list, the one its sheet reads: the sheet would be empty, so it closes.
+        if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
+            sheet = nil
+        }
     }
 
     /// Shows the server's board less the bubbles answered since.
@@ -387,11 +394,15 @@ enum TodaySheet {
     case stillWant(PromiseItem)
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
+    /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
+    case nudge(String)
 
     /// How tall: the card and the day picker need the whole height; a question needs half.
     var detents: Set<PresentationDetent> {
         switch self {
         case .card, .newDay: [.large]
+        // A nudge's sheet fits its fields and four answers (frame Sheet/details · rhythm nudge); longer details scroll.
+        case .nudge: [.fraction(0.72), .large]
         case .cantMakeIt, .stillWant: [.medium]
         }
     }
@@ -399,7 +410,7 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card: nil
+        case .card, .nudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -411,6 +422,7 @@ enum TodaySheet {
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
+        case .nudge(let id): "nudge-\(id)"
         }
     }
 }
@@ -424,6 +436,6 @@ extension TodayBoard {
                 Day(
                     date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
                     done: day.done, total: day.total)
-            })
+            }, rerollsPaused: rerollsPaused)
     }
 }

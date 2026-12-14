@@ -31,4 +31,36 @@ enum NudgeCalls {
             }
         } catch { return Saving.thrown(error) }
     }
+
+    /// POST /bubbles/:id/promise: the nudge becomes your promise on that day, with the card's words. Answers the
+    /// promise as the server holds it: one an earlier try already made keeps that try's fields.
+    static func promise(_ api: Client, id: String, _ fields: PromiseCalls.Fields) async
+        -> Saving.Answer<
+            PromiseCalls.Fields
+        >
+    {
+        typealias Body = Operations.promiseNudge.Input.Body.jsonPayload
+        let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The API's kinds are the same seven words as CountsAs's.
+        guard let kind = Body.countsAsPayload(rawValue: fields.countsAs.rawValue) else {
+            return .refused("bad_request")
+        }
+        let body = Body(
+            day: fields.day, time: fields.time, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
+            details: details, countsAs: kind, place: fields.sentPlace)
+        do {
+            switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
+            case .ok(let ok):
+                guard let made = PromiseItem(try ok.body.json) else { return .refused(Saving.unreadable) }
+                // One made already and since called off (another device) isn't this promise.
+                guard made.state == "open" else { return .refused("not_open") }
+                return .saved(PromiseCalls.Fields(made))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
 }

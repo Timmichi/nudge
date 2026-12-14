@@ -18,6 +18,8 @@ struct TodaySheetView: View {
             StillWantSheet(promise: promise, store: store)
         case .newDay(let promise, let cancelled):
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
+        case .nudge(let id):
+            NudgeDetailsSheet(id: id, store: store, friends: friends)
         }
     }
 }

@@ -102,6 +102,14 @@ struct HomeView: View {
                         async let comingUpRead: Void = comingUp.load()
                         _ = await (friendsRead, comingUpRead)
                     }
+                    // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
+                    .navigationDestination(
+                        item: Binding {
+                            today.friendPage
+                        } set: {
+                            today.friendPage = $0
+                        }
+                    ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
                             signOut: signOut, deleteAccount: deleteAccount, addSamples: addSamples,
@@ -123,7 +131,13 @@ struct HomeView: View {
                 // A promise made or changed can change a friend's line ("Promise Thu"), so Friends reads again.
                 .onChange(of: today.sheet == nil) { _, closed in if closed { Task { await friends.load() } } }
                 // Every answer, move, delete or Undo that went through: Coming up reads again, once it has.
-                .task { today.afterSave = { [comingUp] in await comingUp.load() } }
+                // Friends too: a catch-up, or its Undo, changes "Last caught up" on the nudge sheet's last row.
+                .task {
+                    today.afterSave = { [comingUp, friends] in
+                        await comingUp.load()
+                        await friends.load()
+                    }
+                }
                 .onChange(of: today.sheet?.id) { if let detents = today.sheet?.detents { sheetDetents = detents } }
                 .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
                     AddFriendSheet(

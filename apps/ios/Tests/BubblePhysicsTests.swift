@@ -151,19 +151,20 @@ struct BubblePhysicsTests {
     private let board = CGSize(width: 402, height: 478)
 
     /// Breaks if the catch area is lost or the reach is wrong: over Did it's spot (80% across, 22% down) is Did it;
-    /// the middle of the board is nothing.
+    /// lower on the right, beside the chest (46% down), is Promise (spec F6); the middle of the board is nothing.
     @Test func theFingerOverAnActionPicksIt() {
         let actions = HoldAction.actions(for: .rhythm)
         #expect(HoldAction.over(CGPoint(x: 322, y: 105), among: actions, on: board) == .didIt)
+        #expect(HoldAction.over(CGPoint(x: 322, y: 220), among: actions, on: board) == .promise)
         #expect(HoldAction.over(CGPoint(x: 40, y: 200), among: actions, on: board) == .notToday)
         #expect(HoldAction.over(CGPoint(x: 200, y: 400), among: actions, on: board) == nil)
     }
 
-    /// Breaks if a nudge offers a promise's actions or the other way round: a rhythm nudge's no is Not today, any other
-    /// nudge's is Skip, and a promise's is Call it off (CLAUDE.md, "Skip").
+    /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6), a
+    /// rhythm nudge's no is Not today, any other nudge's is Skip, and a promise's is Call it off (CLAUDE.md, "Skip").
     @Test func eachKindGetsItsOwnActions() {
-        #expect(HoldAction.actions(for: .rhythm) == [.didIt, .notToday])
-        #expect(HoldAction.actions(for: .justInTime) == [.didIt, .skip])
+        #expect(HoldAction.actions(for: .rhythm) == [.didIt, .promise, .notToday])
+        #expect(HoldAction.actions(for: .justInTime) == [.didIt, .promise, .skip])
         #expect(HoldAction.actions(for: .promise) == [.showedUp, .callOff])
     }
 

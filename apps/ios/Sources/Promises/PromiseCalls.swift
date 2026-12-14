@@ -217,3 +217,14 @@ extension PromiseCalls.Fields {
             time: promise.time, place: promise.place ?? "", friendIds: promise.friends.map(\.id))
     }
 }
+
+extension PromiseCalls.Fields {
+    /// Whether a save of `other` would leave these fields as they are: words trimmed, a place only where it's
+    /// kept, anyone's order.
+    func sameAsSent(_ other: PromiseCalls.Fields) -> Bool {
+        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return trim(text) == trim(other.text) && trim(details) == trim(other.details) && countsAs == other.countsAs
+            && day == other.day && time == other.time && sentPlace == other.sentPlace
+            && Set(friendIds) == Set(other.friendIds)
+    }
+}
