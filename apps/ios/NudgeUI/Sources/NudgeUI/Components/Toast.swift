@@ -52,7 +52,9 @@ public struct Toast: View {
     /// The title, then a star and "+80", as one text so it wraps as one line of words.
     private var titleLine: Text {
         guard let stars, stars > 0 else { return Text(title) }
-        let earned = Text("\(RainbowStar.inline(size: starSize)) +\(stars)")
+        // Text sits an image on the baseline; lowered so the star centres on the words' capitals.
+        let star = Text(RainbowStar.inline(size: starSize)).baselineOffset(-starSize * 0.16)
+        let earned = Text("\(star) +\(stars)")
             .foregroundStyle(isGold ? words : NudgeColor.gold)
         return Text("\(title)  \(earned)")
     }
