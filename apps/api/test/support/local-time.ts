@@ -1,5 +1,3 @@
-// For the rules' time zone properties (src/rules/*.test.ts).
-
 // The moment the local clock reads 3 AM on a date in a time zone. The offset is read twice, the second time at the first
 // answer, so a daylight-saving change between midnight UTC and 3 AM local doesn't throw it off by an hour.
 export function localThreeAM(zone: string, date: string): number {
