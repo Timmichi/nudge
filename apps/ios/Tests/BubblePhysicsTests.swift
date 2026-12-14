@@ -165,6 +165,22 @@ struct BubblePhysicsTests {
         #expect(a.position.y - a.radius * a.scale >= -0.01)
     }
 
+    /// Breaks if a bubble answered just after it was let go leaves its spring-back timer behind (CodeRabbit on #263):
+    /// with each drop the timers would pile up, and every frame would count them all down.
+    @Test func aBubbleThatLeavesTakesItsSpringBackWithIt() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: [spots[0], spots[1]], entry: entry, floor: 470)
+        physics.setRadius(50, for: "a")
+        physics.setRadius(50, for: "b")
+        _ = physics.step(1.0 / 60)
+        physics.hold("a")
+        physics.heldPoint = CGPoint(x: 300, y: 440)
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        physics.arrange(["b"], on: [spots[0], spots[1]], entry: entry, floor: 470)
+        #expect(physics.returning["a"] == nil)
+    }
+
     /// Breaks if the push between overlapping bubbles is dropped: two whose spots are 10 pt apart would sit on top of
     /// each other.
     @Test func overlappingBubblesPushApart() {

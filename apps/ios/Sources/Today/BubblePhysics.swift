@@ -32,7 +32,7 @@ struct BubblePhysics {
     private(set) var floor: CGFloat = .infinity
     /// Springing home after a hold ends (the one let go, and any it pushed off the board) rather than jumping to the
     /// floor or the top in one frame, with how long each has left before the bounds hold it anyway.
-    private var returning: [String: Double] = [:]
+    private(set) var returning: [String: Double] = [:]
     private var clock: Double = 0
     /// Each bubble's measured radius, kept apart from the bodies: a bubble can be measured before it's arranged.
     private var radii: [String: CGFloat] = [:]
@@ -64,6 +64,8 @@ struct BubblePhysics {
             bodies.filter { !ids.contains($0.id) }.map { ($0.id, $0.position) }, uniquingKeysWith: { a, _ in a })
         radii = radii.filter { ids.contains($0.key) }
         if let held, !ids.contains(held) { hold(nil) }
+        // Only bubbles still on the board spring back: one answered just after it was let go takes its timer with it.
+        returning = returning.filter { ids.contains($0.key) }
         guard !ids.isEmpty else {
             bodies = []
             return
