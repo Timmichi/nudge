@@ -51,6 +51,18 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect((await patch(a, basketball, { day: "2026-12-12", text: "Hoops" })).json()).not.toHaveProperty("changeId");
   });
 
+  // Break: a move saved on the bubble but Today's strip or Coming up still reading the old day (or both days).
+  it("shows a moved promise on its new day, in Today's strip and in Coming up", async () => {
+    await patch(a, basketball, { day: "2026-12-13", actionId: randomUUID() });
+    type Day = { date: string; bubbles: { text: string; state: string }[] };
+    const days = (await call(a, "GET", "/v1/today")).json<{ days: Day[] }>().days;
+    const on = (date: string) => days.find((d) => d.date === date)?.bubbles.map((b) => b.text);
+    expect([on("2026-12-12"), on("2026-12-13")]).toEqual([[], ["Basketball"]]);
+    type Listed = { date: string; items: { promise: { text: string } }[] };
+    const listed = (await call(a, "GET", "/v1/coming-up")).json<{ days: Listed[] }>().days;
+    expect(listed.map((d) => [d.date, d.items.map((i) => i.promise.text)])).toEqual([["2026-12-13", ["Basketball"]]]);
+  });
+
   // Break: the day or a person's removal left open on its day, or the lock also stopping an added person or edits.
   it("locks the day and taking someone off on its day, and nothing else", async () => {
     accounts.clock.now = saturday;
@@ -120,6 +132,20 @@ describe("POST /v1/bubbles/:id/promise", () => {
     // Spec F1, two accounts: B can't promise A's nudge. Break: finding the nudge by id alone.
     const b = await signedUp("Europe/Paris");
     expect((await call(b, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-14" })).statusCode).toBe(404);
+  });
+
+  // Break: a nudge promised for another day staying on today's board, or missing from the day it was promised for.
+  it("moves a nudge promised for tomorrow off today and onto tomorrow", async () => {
+    const nudge = await pool.query<{ id: string }>(
+      "insert into bubbles (kind, nudge_type, text, counts_as, day) values ('nudge', 'just_in_time', 'Ask how it went', 'call', '2026-12-10') returning id",
+    );
+    const id = nudge.rows[0]?.id ?? "";
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id) values ($1, $2, $3)", [id, a.id, sam]);
+    await call(a, "POST", `/v1/bubbles/${id}/promise`, { day: "2026-12-11" });
+    type Day = { date: string; bubbles: { text: string; state: string }[] };
+    const days = (await call(a, "GET", "/v1/today")).json<{ days: Day[] }>().days;
+    const on = (date: string) => days.find((d) => d.date === date)?.bubbles.map((b) => b.text);
+    expect([on("2026-12-10"), on("2026-12-11")]).toEqual([[], ["Ask how it went"]]);
   });
 
   // Break: promising a nudge already answered, or a place on a kind that can't have one.
