@@ -69,8 +69,10 @@ public struct StripDay: Identifiable, Sendable {
     }
 }
 
-/// The day strip (approved 2026-11-28; photo circles 2026-12-06): today as a wide dark card with its photo
-/// circles and done / total ("Nothing today" when empty), then the next days.
+/// The day strip (approved 2026-11-28; photo circles 2026-12-06), as the motion prototype draws it (Tim, 2026-12-14:
+/// "the prototype is the spec"): today as a wide dark card with its friends' photos and done / total ("Nothing today"
+/// when empty), then the next days as glass pills with who's on them. A friend's photo on today is grey and faded until
+/// everything for them is answered, then lights up with a check.
 public struct DayStrip: View {
     let todayFaces: [StripFace]
     let done: Int
@@ -84,6 +86,10 @@ public struct DayStrip: View {
     /// on them, so changing day never changes the strip's height (Tim, 2026-12-14; the motion prototype's 64 pt). It
     /// grows with larger text.
     @ScaledMetric(relativeTo: .footnote) private var dayHeight: CGFloat = 64
+    /// The picked day as drawn: it follows `selected` with its own spring, so today's card visibly contracts into its
+    /// pill and grows back, and the dark pill moves, even when the day itself changes in one frame (the board's swap
+    /// turns animations off; the prototype's `shown`).
+    @State private var shown: Int?
 
     public init(
         todayFaces: [StripFace], done: Int, total: Int, days: [StripDay], selected: Int = 0,
@@ -100,109 +106,152 @@ public struct DayStrip: View {
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: NudgeSpace.s) {
-                    pick(0) { selected == 0 ? AnyView(todayCard) : AnyView(todayPill) }
-                        .accessibilityLabel(
-                            todayFaces.isEmpty
-                                ? "Today, nothing today"
-                                : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))")
+                HStack(spacing: 6) {
+                    day(
+                        0,
+                        label: todayFaces.isEmpty
+                            ? "Today, nothing today"
+                            : "Today, \(done) of \(total) done, \(Self.friends(todayFaces.count))"
+                    ) { on in
+                        if on { todayCard.transition(.opacity) } else { todayPill.transition(.opacity) }
+                    }
                     ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                        pick(index + 1) { AnyView(pill(day, on: selected == index + 1)) }
-                            .accessibilityLabel("\(day.name), \(Self.friends(day.faces.count))")
+                        self.day(index + 1, label: "\(day.name), \(Self.friends(day.faces.count))") { on in
+                            pill(day, on: on)
+                        }
                     }
                 }
-                .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
+                // The prototype's: 10 pt under the title, 5 above the board.
+                .padding(.top, 10).padding(.bottom, 5)
             }
+            // Lined up with the header above it.
+            .contentMargins(.horizontal, NudgeChrome.headerSide, for: .scrollContent)
             // The glass shadows reach past the strip; don't cut them off.
             .scrollClipDisabled()
-            // Also on opening, so a later day picked from the start is on screen; only a change glides.
+            // Also on opening, so a later day picked from the start is on screen; only a change springs and glides.
             .onChange(of: selected, initial: true) { old, day in
-                guard old != day else { return proxy.scrollTo(day) }
+                guard old != day, shown != nil else {
+                    shown = day
+                    return proxy.scrollTo(day)
+                }
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.85)) { shown = day }
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { proxy.scrollTo(day) }
             }
         }
-        .animation(.spring(response: 0.38, dampingFraction: 0.85), value: selected)
     }
 
-    /// A day in the strip: a button when the screen can change day, otherwise just the card.
-    @ViewBuilder private func pick(_ index: Int, _ content: () -> AnyView) -> some View {
-        if let onSelect {
-            Button {
-                onSelect(index)
-            } label: {
-                content().frame(height: dayHeight)
+    /// One day: its glass, its words and photos, and a button when the screen can change day.
+    @ViewBuilder private func day(
+        _ index: Int, label: String, @ViewBuilder content: (Bool) -> some View
+    ) -> some View {
+        let on = index == (shown ?? selected)
+        let shape = RoundedRectangle(cornerRadius: NudgeRadius.card)
+        let face = content(on).frame(height: dayHeight).contentShape(shape)
+        Group {
+            if let onSelect {
+                Button {
+                    onSelect(index)
+                } label: {
+                    face
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == index ? .isSelected : [])
+            } else {
+                face.accessibilityElement(children: .ignore)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected == index ? .isSelected : [])
-            .id(index)
-        } else {
-            content().frame(height: dayHeight).accessibilityElement(children: .ignore).id(index)
         }
+        .modifier(DayGlass(on: on, pressable: onSelect != nil, shape: shape))
+        .accessibilityLabel(label)
+        .id(index)
     }
 
-    private var night: some ShapeStyle {
-        LinearGradient(colors: [NudgeColor.night, NudgeColor.nightDeep], startPoint: .top, endPoint: .bottom)
-    }
-
+    /// Today picked: the wide card, "Today" and done / total on top, its friends' photos below.
     private var todayCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
                 Text("Today").font(NudgeFont.body(16, .bold, relativeTo: .callout)).foregroundStyle(.white)
-                Spacer(minLength: NudgeSpace.m)
-                Text("\(done) / \(total)").font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
-                    .foregroundStyle(NudgeColor.nightCount)
+                Spacer(minLength: 4)
+                if total > 0 { count(on: true) }
             }
             if todayFaces.isEmpty {
-                Text("Nothing today").font(NudgeFont.caption).foregroundStyle(.white.opacity(0.75))
+                Text("Nothing today").font(NudgeFont.body(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(.white.opacity(0.7))
             } else {
-                FaceStack(todayFaces, size: 26, countColor: .white)
+                FaceStack(todayFaces, size: 22, limit: 5, onDark: true)
             }
         }
-        .padding(.horizontal, NudgeSpace.m)
-        .frame(minWidth: 184, maxHeight: .infinity)
-        .background(night, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.nightRim))
+        .padding(.horizontal, 14)
+        .frame(minWidth: 184, maxHeight: .infinity, alignment: .leading)
     }
 
-    /// Today on another day: a pill like the others, "Today 0 / 6", its photos small and stacked.
+    /// Today on another day: a pill like the others, "Today 0 / 6", its photos small and stacked, still grey until done.
     private var todayPill: some View {
         VStack(spacing: 6) {
             HStack(spacing: 5) {
-                Text("Today").font(NudgeFont.body(13, .heavy, relativeTo: .footnote)).foregroundStyle(NudgeColor.ink)
-                Text("\(done) / \(total)").font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
-                    .foregroundStyle(NudgeColor.ink)
+                Text("Today").font(NudgeFont.body(13, .bold, relativeTo: .footnote)).foregroundStyle(NudgeColor.ink)
+                if total > 0 { count(on: false) }
             }
-            FaceStack(todayFaces, size: 20, limit: 3)
-                // With nobody on it the row keeps its height, so "Today 0 / 6" stays where it always is.
-                .frame(minHeight: 20)
+            StackedFaces(faces: todayFaces, limit: 3, dimOpen: true)
         }
+        .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
-        .padding(.horizontal, NudgeSpace.m)
-        .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+    }
+
+    /// "1 / 3": gold on the dark card, ink on the pill, and green with a check once all of today is answered. It rolls
+    /// to its new number.
+    private func count(on: Bool) -> some View {
+        let all = total > 0 && done >= total
+        return HStack(spacing: 2) {
+            if all { Image(systemName: "checkmark").font(NudgeFont.body(10, .heavy, relativeTo: .caption2)) }
+            Text("\(done) / \(total)").contentTransition(.numericText(value: Double(done)))
+        }
+        .font(NudgeFont.body(13, .bold, relativeTo: .footnote))
+        .foregroundStyle(all ? NudgeColor.sage : on ? NudgeColor.nightCount : NudgeColor.ink)
+        .animation(.snappy, value: done)
     }
 
     private func pill(_ day: StripDay, on: Bool) -> some View {
         VStack(spacing: 6) {
-            Text(day.name).font(NudgeFont.body(13, .heavy, relativeTo: .footnote))
+            Text(day.name).font(NudgeFont.body(13, .bold, relativeTo: .footnote))
                 .foregroundStyle(on ? .white : NudgeColor.ink)
-            FaceStack(day.faces, size: 22, limit: 2, countColor: on ? .white : NudgeColor.inkSoft)
-                // A day with nobody on it yet keeps the row, so its name sits where every other day's does and the
-                // pill looks the same picked or not (Tim, 2026-12-13: on an empty day only the board changes).
-                .frame(minHeight: 22)
-        }
-        .frame(minWidth: 62, maxHeight: .infinity)
-        .padding(.horizontal, 4)
-        .background {
-            if on {
-                RoundedRectangle(cornerRadius: NudgeRadius.card).fill(night)
-                    .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.nightRim))
+            if day.faces.isEmpty {
+                // A day with nobody on it yet keeps the row, so its name sits where every other day's does.
+                Text("–").font(NudgeFont.body(13, .semibold, relativeTo: .footnote))
+                    .foregroundStyle(on ? .white.opacity(0.7) : NudgeColor.inkSoft)
+                    .frame(height: 20)
+            } else {
+                StackedFaces(faces: day.faces, limit: 2, countColor: on ? .white : NudgeColor.inkSoft)
             }
         }
-        .nudgeGlass(.chip, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
+        .frame(minWidth: 62, maxHeight: .infinity)
     }
 
     private static func friends(_ count: Int) -> String {
         count == 1 ? "1 friend" : "\(count) friends"
+    }
+}
+
+/// A day's glass in the strip, as the motion prototype draws it: Liquid Glass on each day, tinted night on the picked
+/// one, flexing under the finger when it's a button (`.interactive()`). In dark mode and with Reduce Transparency the
+/// chips' own recipe, the picked day filled night.
+private struct DayGlass<S: InsettableShape>: ViewModifier {
+    let on: Bool
+    let pressable: Bool
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if scheme == .light && !reduceTransparency {
+            let glass: Glass = on ? .regular.tint(NudgeColor.night) : .regular
+            content.glassEffect(pressable ? glass.interactive() : glass, in: shape)
+        } else {
+            content
+                .background {
+                    if on { shape.fill(NudgeColor.night).overlay(shape.strokeBorder(NudgeColor.nightRim)) }
+                }
+                .nudgeGlass(.chip, in: shape)
+        }
     }
 }
 
@@ -269,7 +318,9 @@ public struct ReminderTray: View {
     let face = { (name: String) in StripFace(name: name) }
     VStack {
         DayStrip(
-            todayFaces: [StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah")], done: 1, total: 4,
+            todayFaces: [
+                StripFace(name: "Sam", count: 2, left: 2), face("Noah"), StripFace(name: "Priya Shah", left: 1),
+            ], done: 1, total: 4,
             days: [StripDay(id: "wed", name: "Wed", faces: [face("Leo")])])
         DayStrip(todayFaces: [], done: 0, total: 0, days: [StripDay(id: "wed", name: "Wed", faces: [])])
     }
@@ -280,7 +331,9 @@ public struct ReminderTray: View {
     let face = { (name: String) in StripFace(name: name) }
     VStack(spacing: NudgeSpace.l) {
         DayStrip(
-            todayFaces: [StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah")], done: 1, total: 4,
+            todayFaces: [
+                StripFace(name: "Sam", count: 2, left: 2), face("Noah"), StripFace(name: "Priya Shah", left: 1),
+            ], done: 1, total: 4,
             days: [
                 StripDay(id: "wed", name: "Wed", faces: [face("Leo")]),
                 StripDay(id: "thu", name: "Thu", faces: [face("Mom"), face("Noah"), face("Leo"), face("Sam")]),
@@ -374,7 +427,7 @@ public struct NextDayPeek: View {
     public var body: some View {
         Button(action: onTap) {
             HStack(spacing: 4) {
-                Text(name).font(NudgeFont.pill)
+                Text(name).font(NudgeFont.body(13, .bold, relativeTo: .footnote))
                 Image(systemName: "chevron.right").font(NudgeFont.caption.weight(.heavy))
             }
             .foregroundStyle(NudgeColor.ink)

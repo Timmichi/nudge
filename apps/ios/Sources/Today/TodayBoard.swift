@@ -73,6 +73,11 @@ struct TodayBoard: Equatable, Sendable {
         let faces: [Face]
         let done: Int
         let total: Int
+
+        /// How many of the day's open bubbles are for `friendID`: 0 once everything for them is answered.
+        func left(for friendID: String) -> Int {
+            open.filter { $0.friends.contains { $0.id == friendID } }.count
+        }
     }
 
     /// With no friends Today asks who you want to keep up with; with some and nothing on the board, it's a quiet day.

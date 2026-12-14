@@ -100,7 +100,7 @@ struct TodayView: View {
         let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                date: other.map { DayPaging.dateLine(nextDays[$0].date) } ?? date,
+                date: Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date)),
                 title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak, stars: stars,
                 onMenu: onMenu
             )
@@ -155,12 +155,10 @@ struct TodayView: View {
                     .id([selected, boardCount])
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
+                        // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
                             if ordered.isEmpty && other == nil {
                                 AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
-                            } else if ordered.isEmpty {
-                                Text("Nothing on this day yet").font(NudgeFont.caption)
-                                    .foregroundStyle(NudgeColor.inkSoft)
                             }
                         }
                         // Only to look at: a swipe over it still changes day.
@@ -169,9 +167,13 @@ struct TodayView: View {
                     .offset(x: shift)
                     .overlay(alignment: swipe < 0 ? .trailing : .leading) { cue }
                     // The days hint's companion: until someone has changed day, the next day peeks in at the edge.
+                    // It waits a little above the middle, as the cue does, and is gone while a bubble is held (the
+                    // prototype's); after the first change of day it slides away.
                     .overlay(alignment: .trailing) {
-                        if heldOnce && !pagedOnce && selected == 0 && shift == 0, let next = days.first {
-                            NextDayPeek(name: next.name) { go(to: 1) }.allowsHitTesting(!holding)
+                        if heldOnce && !pagedOnce && selected == 0 && shift == 0 && !holding, let next = days.first {
+                            NextDayPeek(name: next.name) { go(to: 1) }
+                                .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.peekRise)
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
@@ -295,7 +297,7 @@ struct TodayView: View {
             DayCue(name: to == 0 ? "Today" : days[to - 1].name, forward: swipe < 0, armed: armed)
                 .opacity(progress)
                 .padding(.horizontal, NudgeBoard.cueEdge)
-                .offset(y: bottomRoom / 2 - NudgeBoard.cueRise)
+                .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.cueRise)
         }
     }
 
@@ -340,11 +342,14 @@ struct TodayView: View {
         // Never while a bubble is held (a second finger on the peek): the hold ends with its own board.
         guard going == nil, !holding, day != selected, (0...nextDays.count).contains(day) else { return }
         let forward = day > selected
-        pagedOnce = true
+        // The peek slides away with the first change of day.
+        withAnimation(.easeInOut(duration: 0.35)) { pagedOnce = true }
         // The day changing clicks as it starts, unless a swipe clicked crossing the line just now (the prototype's 0.35 s).
         if Date.now.timeIntervalSince(lastClick) > 0.35 { DoneHaptics.shared.play(.pageClick) }
         swipe = 0
         armed = false
+        // The reminders tray is today's: it closes as the day changes (the prototype's).
+        chrome?.trayOpen = false
         if reduceMotion {
             changedDay = true
             selected = day
@@ -378,6 +383,13 @@ struct TodayView: View {
                 if boardCount == board { going = nil }
             }
         }
+    }
+
+    /// The small line over the title: the date alone on every day, "Tue, Dec 15" (the header shows it in capitals), as on
+    /// Today. A suffix ("· Planned") cut it off next to the chips, and the title and the strip already say which day it
+    /// is (Tim, 2026-12-14). `today` is Today's own line; `nextDays` the next days' dates ("2026-12-15").
+    static func dateLine(for selected: Int, today: String, nextDays: [String]) -> String {
+        selected > 0 && selected <= nextDays.count ? headerDate(nextDays[selected - 1]) : today
     }
 
     /// A strip day's short name for the title: "Sun 29" → "Sun".
@@ -466,11 +478,13 @@ private struct BoardClip: Shape {
                         id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 10,
                         person: .init(name: "Sam")),
                 ],
+                // Noah's bubble was done this morning: his photo is lit; the rest wait.
                 todayFaces: [
-                    StripFace(name: "Sam", count: 2), StripFace(name: "Mom"), StripFace(name: "Leo"),
-                    StripFace(name: "Priya Shah"),
+                    StripFace(name: "Sam", count: 2, left: 2), StripFace(name: "Mom", left: 1),
+                    StripFace(name: "Leo", left: 1), StripFace(name: "Priya Shah", count: 2, left: 2),
+                    StripFace(name: "Noah"),
                 ],
-                streak: 41, stars: 45, done: 0, total: 6,
+                streak: 41, stars: 45, done: 1, total: 7,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Sam")]),
                     StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya Shah"), StripFace(name: "Mom")]),

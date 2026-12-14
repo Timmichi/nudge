@@ -52,6 +52,9 @@ struct DayStripTests {
             selected: picked ? 1 : 0
         )
         .frame(width: 400)
+        // Dark: the picked day's tinted Liquid Glass (light mode) draws nothing when rendered from the layers, as this
+        // test does; dark mode draws the same words and photos on the chips' own recipe.
+        .environment(\.colorScheme, .dark)
         let host = UIHostingController(rootView: strip)
         // No safe area: the window's would push the strip down and cut its bottom off.
         host.safeAreaRegions = []

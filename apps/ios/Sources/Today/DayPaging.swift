@@ -69,8 +69,4 @@ struct DayPaging {
         let next = day + (width < 0 ? 1 : -1)
         return width == 0 || !(0..<days).contains(next) ? nil : next
     }
-
-    /// The line over the title on another day, "Sun, Nov 29 · Planned" (the header shows it in capitals), from its date
-    /// ("2026-11-29"); the title is its short name ("Sun").
-    static func dateLine(_ date: String) -> String { "\(TodayView.headerDate(date)) · Planned" }
 }

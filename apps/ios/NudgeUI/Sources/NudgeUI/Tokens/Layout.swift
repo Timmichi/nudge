@@ -246,6 +246,11 @@ public enum NudgeBoard {
     /// screen's bottom, and this far in from the screen's edge (the motion prototype's `pageCue`).
     public static let cueRise: CGFloat = 60
     public static let cueEdge: CGFloat = 10
+    /// Until someone has changed day, the next day's name peeks in this far above that middle (the prototype's).
+    public static let peekRise: CGFloat = 40
+    /// The prototype keeps this much under the strip for its pills before its board starts; the cue and the peek are
+    /// placed in the middle of the space below it, as there, so they sit at the same height on the screen.
+    public static let pillRoom: CGFloat = 55
 }
 
 /// The room round a star or flame and its number: the header's streak and stars chips and a bubble's "★ 40". A little

@@ -154,6 +154,13 @@ extension TodayView {
         let face = { (face: TodayBoard.Day.Face) in
             StripFace(name: face.name, photo: photos.photo(for: face.contactId), count: face.count)
         }
+        let today = board.days.first
+        // On today a friend's photo stays grey until none of their bubbles is open (`TodayBoard.Day.left`).
+        let todayFace = { (face: TodayBoard.Day.Face) in
+            StripFace(
+                name: face.name, photo: photos.photo(for: face.contactId), count: face.count,
+                left: today?.left(for: face.friendID) ?? 0)
+        }
         let bubble = { (item: TodayBoard.Item) in
             Bubble(
                 id: item.id, kind: item.kind, eyebrow: item.label, title: item.title, subline: item.line,
@@ -163,11 +170,10 @@ extension TodayView {
                     Bubble.Person(name: $0.shortName, shortName: $0.shortName, photo: photos.photo(for: $0.contactId))
                 })
         }
-        let today = board.days.first
         self.init(
             date: Self.headerDate(today?.date ?? ""),
             bubbles: (today?.open ?? []).map(bubble),
-            todayFaces: (today?.faces ?? []).map(face),
+            todayFaces: (today?.faces ?? []).map(todayFace),
             streak: 0, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
