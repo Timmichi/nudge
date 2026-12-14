@@ -196,7 +196,6 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
                 .offset(x: reduceMotion ? 0 : progress * DrawerSwipe.travel)
             if progress > 0 && reduceMotion { drawer.opacity(progress) }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: isOpen)
     }
 
     private var edgeDrag: some Gesture {
