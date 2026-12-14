@@ -29,7 +29,8 @@ enum PromiseCalls {
     /// What you wrote on a rhythm nudge another catch-up renewed, and whose it was.
     struct StillWant: Equatable, Sendable {
         let bubbleId: String
-        let friendId: String
+        /// nil in an answer saved before the server named the friend: then the app doesn't ask.
+        let friendId: String?
         let text: String
     }
 

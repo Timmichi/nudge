@@ -7039,7 +7039,7 @@ internal enum Operations {
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/bubbleId`.
                             internal var bubbleId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/friendId`.
-                            internal var friendId: Swift.String
+                            internal var friendId: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/text`.
                             internal var text: Swift.String
                             /// Creates a new `stillWantPayload`.
@@ -7050,7 +7050,7 @@ internal enum Operations {
                             ///   - text:
                             internal init(
                                 bubbleId: Swift.String,
-                                friendId: Swift.String,
+                                friendId: Swift.String? = nil,
                                 text: Swift.String
                             ) {
                                 self.bubbleId = bubbleId
@@ -9053,7 +9053,7 @@ internal enum Operations {
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant/bubbleId`.
                             internal var bubbleId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant/friendId`.
-                            internal var friendId: Swift.String
+                            internal var friendId: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant/text`.
                             internal var text: Swift.String
                             /// Creates a new `stillWantPayload`.
@@ -9064,7 +9064,7 @@ internal enum Operations {
                             ///   - text:
                             internal init(
                                 bubbleId: Swift.String,
-                                friendId: Swift.String,
+                                friendId: Swift.String? = nil,
                                 text: Swift.String
                             ) {
                                 self.bubbleId = bubbleId
@@ -9234,7 +9234,7 @@ internal enum Operations {
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant/bubbleId`.
                             internal var bubbleId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant/friendId`.
-                            internal var friendId: Swift.String
+                            internal var friendId: Swift.String?
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant/text`.
                             internal var text: Swift.String
                             /// Creates a new `stillWantPayload`.
@@ -9245,7 +9245,7 @@ internal enum Operations {
                             ///   - text:
                             internal init(
                                 bubbleId: Swift.String,
-                                friendId: Swift.String,
+                                friendId: Swift.String? = nil,
                                 text: Swift.String
                             ) {
                                 self.bubbleId = bubbleId

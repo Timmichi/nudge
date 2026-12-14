@@ -3063,7 +3063,6 @@
                       },
                       "required": [
                         "bubbleId",
-                        "friendId",
                         "text"
                       ]
                     }
@@ -3773,7 +3772,6 @@
                       },
                       "required": [
                         "bubbleId",
-                        "friendId",
                         "text"
                       ]
                     }
@@ -3866,7 +3864,6 @@
                       },
                       "required": [
                         "bubbleId",
-                        "friendId",
                         "text"
                       ]
                     }
