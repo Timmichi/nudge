@@ -24,7 +24,8 @@
                 return "Cleared your bubbles and catch-ups.\(today) Friends, rhythms and birthdays stayed."
             case .conflict: return sharesBubbles
             case .notFound: return notHere
-            default: return "Couldn't reach Nudge. Nothing was cleared. Try again."
+            // The server may have cleared before the answer was lost, so this never says either way.
+            default: return "Couldn't reach Nudge, so Start over may not have finished. Check Today, then try again."
             }
         }
 

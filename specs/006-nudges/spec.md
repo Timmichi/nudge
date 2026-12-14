@@ -350,7 +350,8 @@ None.
   refuses such zones, so none exists today.
 - Pretend days: a shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day
   whose job fails keeps its step: run-nudges before the next step makes that day's nudges (runs only make the day
-  they're on).
+  they're on). Restoring a friend compares their real deleted day with the pretend today, so a promise already overdue
+  when they were deleted after some Next days comes back called off instead of waiting for the check-in.
 - Task 9 left (2026-12-13): "Sam cancelled" closes the rhythm nudge but its answer doesn't carry `rhythmRenewed` or
   `stillWant`; deleting or restoring a catch-up from Recently deleted doesn't re-date the rhythm (2b); Coming up and
   the Friends list don't hide a covered rhythm nudge or show "↻ renews rhythm"; a birthday nudge's words follow the
