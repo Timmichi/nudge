@@ -166,6 +166,61 @@ final class FriendsJourneyTests: XCTestCase {
         button?.tap()
     }
 
+    // Pushed pages hide the system bar for their round ‹ button, which turned iOS's back swipe off: a swipe from the
+    // left edge goes back, from a friend's page and from Settings' own page under it. Break: the back swipe off again
+    // (the bar hidden with nothing turning it back on), or the drawer's edge swipe taking it.
+    @MainActor
+    func testASwipeFromTheLeftEdgeGoesBack() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addAFriendOnToday(app)
+        app.textFields["First name"].typeText("Jeun")
+        app.buttons["Next"].tap()
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+        app.buttons["Add Jeun"].tap()
+
+        let jeun = app.buttons["Jeun"]
+        XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Jeun should be in the list")
+        jeun.tap()
+        let page = app.buttons["Edit Jeun"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "Tapping a friend should open their page")
+        swipeFromTheLeftEdge(app)
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "The swipe should leave the friend's page")
+        XCTAssertTrue(jeun.isHittable, "The swipe should land back on Friends")
+        XCTAssertFalse(app.buttons["Settings"].exists, "The swipe should go back, not open the drawer")
+        attachScreenshot(named: "9-swiped-back")
+
+        // Settings → Recently deleted, two pages deep: each swipe goes back one.
+        // Every tab stays loaded, so the menu on screen is the one to tap.
+        app.buttons.matching(NSPredicate(format: "label == 'Menu'")).allElementsBoundByIndex.first { $0.isHittable }?
+            .tap()
+        app.buttons["Settings"].tap()
+        let deleted = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recently deleted'")).firstMatch
+        XCTAssertTrue(deleted.waitForExistence(timeout: 5), "Settings should open")
+        deleted.tap()
+        let kept = app.staticTexts["Kept for 30 days, then deleted for good."]
+        XCTAssertTrue(kept.waitForExistence(timeout: 5), "Recently deleted should open")
+        swipeFromTheLeftEdge(app)
+        XCTAssertTrue(kept.waitForNonExistence(timeout: 5), "The swipe should leave Recently deleted")
+        XCTAssertTrue(deleted.isHittable, "The swipe should land back on Settings")
+        swipeFromTheLeftEdge(app)
+        XCTAssertTrue(deleted.waitForNonExistence(timeout: 5), "The second swipe should leave Settings")
+        XCTAssertTrue(jeun.isHittable, "The second swipe should land back on Friends")
+    }
+
+    /// A swipe in from the screen's left edge, most of the way across, as a thumb does.
+    @MainActor
+    private func swipeFromTheLeftEdge(_ app: XCUIApplication) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 280, dy: 0)), withVelocity: .slow,
+            thenHoldForDuration: 0.05)
+    }
+
     @MainActor
     private func attachScreenshot(named name: String) {
         // Lets a tapped button's highlight fade, so the screenshot shows the chosen answer as it stays.
