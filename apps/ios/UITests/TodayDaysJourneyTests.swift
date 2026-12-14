@@ -24,6 +24,24 @@ final class TodayDaysJourneyTests: XCTestCase {
         XCTAssertEqual(empty, full)
     }
 
+    /// The pill row steps aside while a bubble is held (spec F6) and comes back once it's home, so a bubble let go over
+    /// its space never springs back under it. Break: the row back at once, over the returning bubble, or never back.
+    @MainActor
+    func testTheRowStepsAsideForAHoldAndComesBack() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-today", "-today.heldOnce", "YES", "-today.pagedOnce", "YES"]
+        app.launch()
+        let row = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // Hold Basketball and let it go low, over the row's space.
+        let bubble = app.coordinate(withNormalizedOffset: CGVector(dx: 0.38, dy: 0.44))
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))
+        bubble.press(forDuration: 0.6, thenDragTo: low, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertFalse(row.exists, "The row should wait for the bubble to get home")
+        XCTAssertTrue(app.buttons["Coming up"].isHittable, "The tabs should stay all along")
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "The row should come back once the bubble is home")
+    }
+
     @MainActor
     private func pick(_ day: String, in app: XCUIApplication) {
         let pill = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(day), ")).firstMatch

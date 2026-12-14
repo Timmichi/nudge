@@ -55,6 +55,22 @@ final class PageHeaderJourneyTests: XCTestCase {
         XCTAssertEqual(again.value as? String, "Call Sam", "What was typed should still be there")
     }
 
+    // Break: the empty Today never showing what its bottom says (it showed only on a board with bubbles).
+    @MainActor
+    func testTheMicOnTheEmptyTodaySaysComingSoon() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
+            "Signing in should land on the empty Today")
+        app.buttons["Talk to Nudge"].firstMatch.tap()
+        let soon = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "coming soon"))
+        XCTAssertTrue(soon.firstMatch.waitForExistence(timeout: 5), "The mic should say it's coming soon")
+        XCTAssertEqual(soon.count, 1, "Once, not twice")
+    }
+
     // Break: the edge swipe never reaching the drawer (a gesture lost under the list's own scroll) leaves it shut.
     @MainActor
     func testASwipeFromTheLeftEdgeOpensTheDrawer() {

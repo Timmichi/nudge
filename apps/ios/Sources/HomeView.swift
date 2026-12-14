@@ -85,10 +85,11 @@ struct HomeView: View {
                                 pips: friends.pips(of:))
                         }
                     }
-                    // Today draws its own pill under the strip. A card opened on Coming up or Friends says what
-                    // happened (Deleted, Moved to Sat · Undo, Couldn't save · Try again) on that tab too.
+                    // Today's board draws its own pill under the strip. A card opened on Coming up or Friends says
+                    // what happened (Deleted, Moved to Sat · Undo, Couldn't save · Try again) on that tab too, and the
+                    // bottom's "coming soon" shows over an empty or failed Today (from CodeRabbit). Once, either way.
                     .overlay(alignment: .top) {
-                        if chrome.tab != .today, let pill = today.pill {
+                        if !boardShowsPill, let pill = today.pill {
                             TodayPill(pill: pill, store: today).id(pill.id)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
                                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -234,6 +235,12 @@ struct HomeView: View {
     private func addFriend(_ name: String) {
         addFriendName = name
         addFriendShown = true
+    }
+
+    /// Today's board is showing, and draws the pill under its own strip.
+    private var boardShowsPill: Bool {
+        guard chrome.tab == .today, case .loaded(let board) = today.result else { return false }
+        return !board.asksForAFriend
     }
 
     private func openDrawer() {

@@ -119,8 +119,10 @@ struct TodayView: View {
                     onHolding: { held in
                         withAnimation(NudgeMotion.Hold.stageFade) {
                             holding = held
-                            chrome?.staged = held
-                            if held { chrome?.trayOpen = false }
+                            if held {
+                                chrome?.staged = true
+                                chrome?.trayOpen = false
+                            }
                         }
                         if held {
                             clipBelow = rowBelow
@@ -131,6 +133,11 @@ struct TodayView: View {
                                 clipBelow = 0
                             } completion: {
                                 boardInFront = clipBelow > 0
+                                // The row comes back once the bubbles are home, so one let go over its space never
+                                // springs back under it; the tabs stay all along (from CodeRabbit).
+                                if clipBelow == 0 {
+                                    withAnimation(NudgeMotion.Hold.stageFade) { chrome?.staged = false }
+                                }
                             }
                         }
                     },
@@ -382,9 +389,9 @@ private struct BoardClip: Shape {
                     today
                 }
             }
-            .appFrame(chrome: chrome, remindersLeft: nil, onPromise: {}, onSoon: { _ in }) {
-                Drawer(name: "You", initials: nil, streak: 41, stars: 45) { chrome.drawerOpen = false }
-            }
+            .appFrame(
+                chrome: chrome, remindersLeft: nil, onPromise: {}, onSoon: { _ in },
+                drawer: { Drawer(name: "You", initials: nil, streak: 41, stars: 45) { chrome.drawerOpen = false } })
         }
 
         private var today: TodayView {
