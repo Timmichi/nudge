@@ -18,9 +18,11 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one). Not linked to a
      contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no number: "Add Noah's number
      in Contacts".
-   - **Help, Meet up:** "Directions" to the place when one is set (Apple Maps).
+   - **Help, Meet up:** the button that finishes it ("I helped", "We met up", as drawn), and "Directions" to the
+     place (Apple Maps) only when one is set; with no place, the finishing button is all there is.
    - **Think of them, Play, Give:** one button that finishes it.
-3. **Welcome back** (`Show up · C · welcome back`): back in Nudge the same day after Text, Call, Help or Meet up,
+3. **Welcome back** (`Show up · C · welcome back`): back in Nudge the same day after leaving for Messages, a call or
+   Directions,
    "How did it go with Noah?": "We talked" (the kind's words) finishes it as done; "Didn't reach him" keeps it open
    for later today; "Not yet" just closes. On a nudge, done is Did it, and Not yet leaves it a nudge with nothing at
    stake. The phone remembers which Show up now is waiting and for which friends (nothing on the server), and done
@@ -56,9 +58,11 @@ bubble (B). The log still keeps no words (F5 4a).
 empty), so a lost answer can be sent again without another AI call. Your own data, like the title; cleared when the
 bubble is done or deleted.
 
-**`notes`** (one per user per Nudge day: `user_id`, `day`, unique together) and **`note_lines`**
-(`note_id`, `user_id`, `friend_id` or empty, `text` 1 to 500, `made_from` = `remember`, `action_id` (unique per
-user, so a resend saves nothing twice), `created_at`, `deleted_at`). F8 adds the Notes page, typed lines and tags on top. Nudge reading these lines overnight to make a
+**`note`** and **`note_tag`**, exactly as `nudge-rebuild-spec.md` section 5 has them: a `note` per user per day
+(title the date, body a list of lines with stable ids, `deleted_at`), and a `note_tag` (note, line id, friend,
+confirmed or suggested). A remembered line is appended to today's note (made if there's none) with the request's
+`actionId` as its line id, and tagged to the friend as confirmed; a resent `actionId` finds that line and saves
+nothing twice. F8 adds the Notes page, typed lines and suggested tags on top. Nudge reading these lines overnight to make a
 nudge comes with F8's nudges from notes (as F5 already says); until then they are only kept.
 
 ## The API (approved 2026-12-14)
@@ -67,7 +71,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 |---|---|---|
 | `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the latest saved draft (after a redo, that's the newest words), with no AI call and no draft used, even at the limit. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
-| `POST /v1/note-lines` | `actionId`, `friendId`, `text` | 201 the line, added to today's note; a resent `actionId` answers the line already saved (`note_lines.action_id`, unique per user). |
+| `POST /v1/notes/today/lines` | `actionId`, `friendId`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
 
 ## Decided (2026-12-14)
 
@@ -75,7 +79,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   draft"), and the welcome-back sheet asks how it went. The frame has no send-inside-Nudge button (checked
   2026-12-14); an in-app message sheet is under Later.
 - **B.** 3 new drafts per text, like the dice; they count toward the 40 AI uses a day.
-- **C.** "Anything to remember about Noah?" is asked now, and saved as a note line (F8's tables, built here).
+- **C.** "Anything to remember about Noah?" is asked now, and saved as a line in today's note, tagged to that friend (F8's `note` and `note_tag`, built here).
 - **D.** "Let go: did it" for every kind; the done pill afterwards says what you did ("Called Leo ★ +40"). Closes
   Q17 (g).
 - Q17 (j), expression art: nothing to decide; the contact photo stays as it is (closed).
