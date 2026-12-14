@@ -185,10 +185,20 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
             [userId, friendId],
           );
         }
+        // A friend with an open promise made from a rhythm nudge still has the key, so their rhythm sample is left out.
+        const taken = await client.query<{ friend_id: string }>(
+          `select friend_id from bubble_members
+           where user_id = $1 and state = 'open' and nudge_key like 'rhythm:%' and friend_id = any($2::uuid[])`,
+          [userId, [...clocks.keys()]],
+        );
+        const keyTaken = new Set(taken.rows.map((row) => row.friend_id));
+        const toAdd = samples.filter(
+          ([, nudgeType, , , , , friendId]) => nudgeType !== "rhythm" || friendId === null || !keyTaken.has(friendId),
+        );
         // A millisecond apart, in this order: one transaction has one now(), and Today breaks ties by arrival. A
         // promise is promised today, on its day as first set, as what it counts as (specs/005-promises). A nudge
         // is in Nudge's words; a rhythm nudge is due on its day, with 3 rerolls (specs/006-nudges).
-        for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId, dueOn]] of samples.entries()) {
+        for (const [index, [kind, nudgeType, text, countsAs, day, time, friendId, dueOn]] of toAdd.entries()) {
           await client.query(
             `with bubble as (
                insert into bubbles (kind, nudge_type, text, details, counts_as, day, time, created_at,
@@ -206,13 +216,13 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
           );
         }
         await client.query("commit");
+        return toAdd.length;
       } catch (error) {
         await client.query("rollback");
         throw error;
       } finally {
         client.release();
       }
-      return samples.length;
     },
   };
 }

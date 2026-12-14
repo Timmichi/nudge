@@ -133,4 +133,37 @@ describe("staging samples and rhythms", () => {
       promise,
     );
   });
+
+  // A promise made from Priya's own rhythm nudge keeps her key (one open per friend), so the fill leaves out her
+  // rhythm sample instead of failing, and says it added six. Break: inserting it anyway, which the unique index
+  // refuses and rolls the whole fill back.
+  it("leave out a friend's rhythm sample while a promise from their rhythm nudge is open", async () => {
+    staging.clock.now = new Date("2026-12-08T09:00:00Z"); // Tuesday 8 December, 10 am in Paris
+    const authorization = await signedUp(staging);
+    const add = async (firstName: string, rhythmDays?: number) =>
+      staging.app.inject({ method: "POST", url: "/v1/friends", headers: { authorization }, payload: { firstName, rhythmDays } });
+    const ids = [(await add("Sam")).json<{ id: string }>().id, (await add("Priya", 7)).json<{ id: string }>().id];
+    ids.push((await add("Leo")).json<{ id: string }>().id);
+    // Added on Dec 8 in this order, so Priya is the second friend, who gets "Send that playlist" (the database's clock,
+    // not the test's, sets the day a friend is added; nudges-debug does the same).
+    for (const [i, id] of ids.entries()) {
+      await pool.query("update friends set created_at = '2026-12-08T17:00:00Z'::timestamptz + make_interval(mins => $2) where id = $1", [id, i]);
+    }
+    // Priya is due Dec 15; her nudge shows two days early (a quarter of 7, rounded), so five Next days bring it.
+    for (let i = 0; i < 5; i++) {
+      await staging.app.inject({ method: "POST", url: "/v1/debug/next-day", headers: { authorization } });
+    }
+    const today = await staging.app.inject({ method: "GET", url: "/v1/today", headers: { authorization } });
+    const hers = today
+      .json<{ days: { bubbles: { id: string; friend: { name: string } | null }[] }[] }>()
+      .days[0]?.bubbles.find((b) => b.friend?.name === "Priya");
+    const promised = await staging.app.inject({
+      method: "POST",
+      url: `/v1/bubbles/${hers?.id ?? "none"}/promise`,
+      headers: { authorization },
+      payload: { day: "2026-12-14" },
+    });
+    expect(promised.statusCode).toBe(200);
+    expect((await samples(staging, authorization)).json()).toEqual({ added: 6 });
+  });
 });
