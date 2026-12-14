@@ -24,10 +24,11 @@ enum BottomLine: Equatable {
 
     /// A hint shows at most once a day: it's due again once the Nudge day it last showed in is over (at 3 AM).
     static func hintDue(lastShown: Date, now: Date, calendar: Calendar = .current) -> Bool {
-        let inNudgeDay = calendar.date(byAdding: .hour, value: -dayStartsAtHour, to: now) ?? now
-        let start =
-            calendar.date(bySettingHour: dayStartsAtHour, minute: 0, second: 0, of: inNudgeDay)
+        // Today's 3 AM by the calendar, or the day before's while it's not 3 AM yet: right on daylight-saving days too.
+        let today =
+            calendar.date(bySettingHour: dayStartsAtHour, minute: 0, second: 0, of: now)
             ?? calendar.startOfDay(for: now)
+        let start = now >= today ? today : calendar.date(byAdding: .day, value: -1, to: today) ?? today
         return lastShown < start
     }
 }

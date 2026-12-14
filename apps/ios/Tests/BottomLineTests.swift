@@ -66,4 +66,21 @@ struct BottomLineTests {
         #expect(BottomLine.hintDue(lastShown: late, now: after3, calendar: calendar))
         #expect(BottomLine.hintDue(lastShown: before3, now: after3, calendar: calendar))
     }
+
+    /// Breaks if the 3 AM turnover is found by taking 3 hours off the clock (CodeRabbit on #276): on the days the clocks
+    /// change, the turnover lands on the wrong day. Nov 1 2026 (clocks go back at 2 AM): shown at 12:30 AM, the hint isn't
+    /// due again at 2:30 AM. Mar 8 2026 (clocks go forward at 2 AM): shown the evening before, it's due at 3:30 AM.
+    @Test func theHintsDayTurnsOverAt3AMWhenTheClocksChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+            try #require(
+                calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)))
+        }
+        let back = try at(11, 1, 0, 30)
+        let backLater = back.addingTimeInterval(3 * 3600)  // 2:30 AM, after the clocks went back
+        #expect(!BottomLine.hintDue(lastShown: back, now: backLater, calendar: calendar))
+        #expect(BottomLine.hintDue(lastShown: back, now: try at(11, 1, 3, 1), calendar: calendar))
+        #expect(BottomLine.hintDue(lastShown: try at(3, 7, 22, 0), now: try at(3, 8, 3, 30), calendar: calendar))
+    }
 }
