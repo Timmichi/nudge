@@ -10,6 +10,9 @@ public enum NudgeSpace {
     public static let xxl: CGFloat = 24
     /// The page's side margin.
     public static let page: CGFloat = 20
+    /// Today: the clear gap around the line under the bubbles (the one-time hint, or the strip's pill), above the
+    /// reminders tray and below the lowest bubble; about the space between two bubbles.
+    public static let underBubbles: CGFloat = 20
 }
 
 /// Corner radii from the final screens.
@@ -42,6 +45,9 @@ public enum NudgeMotion {
     public static let travelPerBubble: CGFloat = 55
     /// A gentle default for things appearing and settling.
     public static let settle = Animation.smooth(duration: 0.3)
+    /// How long Today's one-time hint holds the line under the bubbles before it fades (Tim, 2026-12-13; tune it
+    /// after trying it on a phone).
+    public static let hintStays: Duration = .seconds(8)
 
     /// Today's bubbles' soft physics (spec F3): the motion prototype's numbers, to tune on a phone.
     public enum Bubbles {

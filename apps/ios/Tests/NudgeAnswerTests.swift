@@ -9,21 +9,32 @@ import Testing
 @MainActor struct NudgeAnswerTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
-    /// Today with one rhythm nudge for Noah, "Ask how the week went", counting as a call.
+    /// One rhythm nudge for Noah, "Ask how the week went", counting as a call, worth 40 stars.
+    private static let nudge =
+        #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","details":"","#
+        + #""countsAs":"call","stars":40,"day":null,"time":null,"state":"open","label":"Rhythm · due today","#
+        + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
+        + #""makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","doneOn":null}]}"#
+
+    /// Today with the nudge on it.
     private static func today(_ open: Bool = true) -> FakeServer.Answer {
-        let nudge =
-            #"{"id":"n1","kind":"nudge","nudgeType":"rhythm","text":"Ask how the week went","details":"","#
-            + #""countsAs":"call","stars":40,"day":null,"time":null,"state":"open","label":"Rhythm · due today","#
-            + #""line":null,"place":null,"firstDay":null,"keptYourWord":false,"bonusStars":0,"#
-            + #""makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","doneOn":null}]}"#
-        return .json(
+        .json(
             .ok,
             #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-13","name":"Sun","bubbles":[\#(open ? nudge : "")],"#
                 + #""friends":[],"done":0,"total":1}]}"#)
     }
 
-    private func store(then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
-        let transport = FakeServer([Self.today()] + answers)
+    /// Nothing today, and the nudge tomorrow.
+    private static let tomorrow = FakeServer.Answer.json(
+        .ok,
+        #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-13","name":"Sun","bubbles":[],"#
+            + #""friends":[],"done":0,"total":0},{"date":"2026-12-14","name":"Mon","bubbles":[\#(nudge)],"#
+            + #""friends":[],"done":0,"total":1}]}"#)
+
+    private func store(
+        first: FakeServer.Answer = today(), then answers: [FakeServer.Answer]
+    ) async -> (TodayStore, FakeServer) {
+        let transport = FakeServer([first] + answers)
         let store = TodayStore(
             api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
             clock: ManualClock(), retryPause: .seconds(1))
@@ -49,6 +60,19 @@ import Testing
         #expect(transport.requests.map(\.path).contains("/v1/bubbles/n1/done"))
         #expect(store.pill?.kind == .done(.call, "Noah", stars: 40, keptYourWord: 0))
         #expect(store.board?.days.first?.open.isEmpty == true)
+    }
+
+    // Break (CodeRabbit on #279): kept early from tomorrow's board, the done moment looks for its stars on today's
+    // board only, finds none, and plays with 0, so no stars fly.
+    @Test func keptFromAnotherDayItPlaysWithItsStars() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble("done")),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"#
+                + #""changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
+        let (store, _) = await store(first: Self.tomorrow, then: [kept, Self.tomorrow])
+        let item = try #require(store.board?.days.last?.open.first)
+        await store.keep(try #require(item.answering(on: "2026-12-14")))
+        #expect(store.moment?.kind == .done(stars: 40))
     }
 
     // Break: Not today sent to the wrong endpoint, the nudge staying on the board, or no Undo with the change's id.

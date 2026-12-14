@@ -73,11 +73,14 @@ public struct FaceStack: View {
     let faces: [StripFace]
     let size: CGFloat
     let limit: Int
+    /// The "+N" count's colour: soft ink on glass, white on a dark (picked) pill so it stays readable.
+    let countColor: Color
 
-    public init(_ faces: [StripFace], size: CGFloat = 26, limit: Int = 5) {
+    public init(_ faces: [StripFace], size: CGFloat = 26, limit: Int = 5, countColor: Color = NudgeColor.inkSoft) {
         self.faces = faces
         self.size = size
         self.limit = max(0, limit)
+        self.countColor = countColor
     }
 
     public var body: some View {
@@ -98,7 +101,7 @@ public struct FaceStack: View {
             }
             if faces.count > limit {
                 Text("+\(faces.count - limit)").font(NudgeFont.body(10, .heavy, relativeTo: .caption2))
-                    .foregroundStyle(NudgeColor.inkSoft).padding(.leading, size * 0.35)
+                    .foregroundStyle(countColor).padding(.leading, size * 0.35)
             }
         }
     }

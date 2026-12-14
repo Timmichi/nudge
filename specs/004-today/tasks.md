@@ -17,7 +17,7 @@ do.
   `UpNext/default` and `UpNext/other-day`.
 - [ ] **6. Five or more bubbles scroll** (`UpNext/many`). Shows: screenshots, the hint, 60 fps with 10 bubbles.
 - [ ] **7. Today's people** (`UpNext/people-open`). Shows: screenshots.
-- [ ] **8. Swipe between days.** Shows: a screen recording.
+- [x] **8. Swipe between days.** Shows: a screen recording.
 - [ ] **9. The all-clear moment and its haptic,** and the quiet all-clear until midnight. Shows: a recording; Reduce
   Motion's fade.
 - [x] **10. F: Bubble's new look** (the person chip, the stamp at 45°, sized by its words): approved 2026-12-06; its own

@@ -4,11 +4,12 @@ import SwiftUI
 
 /// Today's bubbles on the board, each where `BubblePhysics` has it this frame: drifting to its spot, bobbing there,
 /// nudging its neighbours out of the way, and moving to the nearest open spot when another leaves (spec F3). Holding
-/// one still for 0.2 s lifts it, to drag onto an action (spec F6). With Reduce Motion on they sit still on their spots.
+/// one still for 0.2 s lifts it, to drag onto an action (spec F6). Five or more scroll sideways on a strip. One line
+/// under them shows the hint, or "N more ›" and "↺ Back to start". With Reduce Motion on they sit still on their spots.
 struct FloatingBubbles: View {
-    /// The bubbles in view, most important first, one per spot.
+    /// Today's open bubbles, most important first.
     let bubbles: [Bubble]
-    /// Each spot's centre on the board, most prominent first.
+    /// Four or fewer: each spot's centre on the board, most prominent first.
     let spots: [CGPoint]
     /// The board's size in its own points, and how much it's scaled to fit the screen.
     let board: CGSize
@@ -30,12 +31,53 @@ struct FloatingBubbles: View {
     var onOver: ((HoldAction?) -> Void)?
     /// A bubble was picked up (true) or let go (false): Today hides the tray and dims the strip while one is held.
     var onHolding: ((Bool) -> Void)?
+    /// The hint, while it holds the line under the bubbles; Today picks its words and times it.
+    var hint: (systemImage: String, text: String)?
+    /// The strip was swiped: a hint showing ends at once.
+    var onScroll: (() -> Void)?
+    /// A sideways swipe that changes day (spec Q25), with how far the finger has gone and whether it has let go; nil
+    /// where there are no other days.
+    var onSwipe: ((CGFloat, Bool) -> Void)?
+    /// Another day sliding in: its bubbles appear already in place instead of growing in (only the first time; a
+    /// bubble added later still grows in).
+    var arrivesInPlace = false
 
     @State private var motion = BubbleMotion()
     /// The board's top left in `TodayView.space`.
     @State private var origin = CGPoint.zero
     @State private var hold = Hold()
+    /// Scrolling the strip with a finger now.
+    @State private var scrolling = false
+    /// A finger is on the board's sideways drag. It resets by itself if iOS cancels the drag (the phone locks), which
+    /// ends the scroll instead of leaving bubble taps blocked, and settles a day swipe back.
+    @GestureState private var swiping = false
+    /// Where the finger already was when this scroll began (in a drag that started just after a hold ended): the strip
+    /// follows only the travel after that, so it doesn't jump.
+    @State private var scrollBase: CGFloat = 0
+    /// When the last scroll ended: the finger lifting off a swipe isn't also a tap on a bubble.
+    @State private var scrollEnded = Date.distantPast
+    /// This drag is changing day, not scrolling.
+    @State private var paging = false
+    /// Where the finger was when this drag turned from scrolling into changing day: the day swipe counts from there.
+    @State private var pageBase: CGFloat = 0
+    /// The board has placed its first bubbles.
+    @State private var placed = false
+    /// The board's width on screen: the strip runs the screen's whole width, even when the board is scaled to fit.
+    @State private var width: CGFloat = 0
+    /// One hold-and-drop done, ever: Today's hint about dragging has done its job. One scroll done, ever: the "N more"
+    /// pill stops stretching and the peeking bubble stops nudging in.
+    @AppStorage("today.heldOnce") private var heldOnce = false
+    @AppStorage("today.scrolledOnce") private var scrolledOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The line under the bubbles is as tall as the strip's pill, which grows with larger text.
+    @ScaledMetric(relativeTo: .footnote) private var lineHeight: CGFloat = StripPill.height
+    /// The lowest a bubble's bottom comes, in the board's points: above the line under the bubbles, with a clear gap
+    /// above and below it, while something can show there; otherwise just above the reminders tray.
+    private func floor(line: Bool) -> CGFloat {
+        let under = line ? lineHeight + 2 * NudgeSpace.underBubbles : NudgeSpace.s
+        return board.height - under / max(scale, 0.1)
+    }
 
     /// The bubble being held and what it's over.
     private struct Hold {
@@ -53,8 +95,10 @@ struct FloatingBubbles: View {
     private static let space = "bubbles"
 
     /// How far in from the left the board starts: it's centred when the space is wider than it (a short phone, or
-    /// larger text, scales it to the height).
-    private var inset: CGFloat { HoldLayout.boardInset(area: area, board: board, scale: scale) }
+    /// larger text, scales it to the height). The strip already runs the space's whole width, so it starts at the edge.
+    private var inset: CGFloat {
+        motion.strip == nil ? HoldLayout.boardInset(area: area, board: board, scale: scale) : 0
+    }
 
     var body: some View {
         let held = bubbles.first { $0.id == hold.id }
@@ -84,13 +128,31 @@ struct FloatingBubbles: View {
                     .opacity((node?.opacity ?? 0) * (hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity))
                     .position(x: inset + position.x * scale, y: position.y * scale)
                     .zIndex(isHeld ? 1 : 0)
+                    // Off the strip's ends, faded away: not there to touch.
+                    .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
             if let held {
                 HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage)
                     .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .bottom) { line.padding(.bottom, NudgeSpace.underBubbles) }
+        .contentShape(Rectangle())
+        .simultaneousGesture(scrollGesture, including: motion.strip == nil && onSwipe == nil ? .subviews : .all)
+        // VoiceOver's three-finger swipe moves the strip along by three bubbles.
+        .accessibilityScrollAction { edge in
+            guard motion.strip != nil else { return }
+            beganScrolling()
+            _ = motion.scroll(by: edge == .leading ? -3 : 3)
+            motion.scrollEnded(velocity: 0)
+        }
         .coordinateSpace(.named(Self.space))
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .onGeometryChange(for: CGPoint.self) {
             $0.frame(in: .named(TodayView.space)).origin
         } action: {
@@ -101,8 +163,12 @@ struct FloatingBubbles: View {
             guard let moment else { return }
             Task { @MainActor in play(moment) }
         }
-        .onChange(of: bubbles.map(\.id), initial: true) { _, ids in
-            arrange(ids)
+        .onChange(of: bubbles.map(\.id), initial: true) { old, ids in
+            let fresh = old.isEmpty || ids.count > old.count + 1
+            // A fresh strip mid-swipe (the board read again): the old scroll ends, and the finger's next move starts a
+            // new one on the new strip from where it is, instead of carrying the old swipe's travel onto it.
+            if fresh { endScrolling(velocity: 0) }
+            arrange(ids, fresh: fresh)
             // The held one left (saved elsewhere, or the board read again): nothing is held any more.
             if let id = hold.id, !ids.contains(id) {
                 hold = Hold(ended: .now)
@@ -110,19 +176,44 @@ struct FloatingBubbles: View {
                 onHolding?(false)
             }
         }
-        // Larger text rescales the board: the floor, 8 pt above the tray on screen, moves with it.
-        .onChange(of: scale) { arrange(bubbles.map(\.id)) }
+        // Larger text or a new width rescales the board: the floor and the strip move with it.
+        .onChange(of: [scale, width, lineHeight, hint == nil ? 0 : 1]) {
+            arrange(bubbles.map(\.id), fresh: false)
+        }
+        // iOS cancelled the drag (the phone locked): a swipe to another day springs back, a scroll stops.
+        .onChange(of: swiping) { _, now in
+            guard !now else { return }
+            if paging {
+                paging = false
+                onSwipe?(0, true)
+            }
+            endScrolling(velocity: 0)
+        }
         .onChange(of: reduceMotion, initial: true) { _, on in motion.setStill(on) }
         .onAppear { motion.start() }
         .onDisappear { motion.stop() }
     }
 
-    /// A new bubble counts as coming in from off the right edge, at half height. The board ends at the reminders tray:
-    /// every bubble stays 8 pt (on screen) above its bottom.
-    private func arrange(_ ids: [String]) {
-        motion.arrange(
-            ids, on: spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2),
-            floor: board.height - NudgeSpace.s / max(scale, 0.1))
+    /// A new bubble counts as coming in from off the right edge, at half height. The board ends above the line under
+    /// the bubbles, over the reminders tray: no bubble goes below it. Five or more go on the strip, across the screen's
+    /// whole width.
+    private func arrange(_ ids: [String], fresh: Bool) {
+        let entry = CGPoint(x: board.width * 1.2, y: board.height / 2)
+        // From the strip (at the screen's edge) to the centred cluster, or back: the board's points start somewhere
+        // else, so every bubble moves by the difference and stays where it is on screen until it goes to its spot.
+        let next = ids.count > 4 ? 0 : HoldLayout.boardInset(area: area, board: board, scale: scale)
+        if next != inset { motion.shift(by: (inset - next) / max(scale, 0.1)) }
+        if ids.count > 4 {
+            let floor = floor(line: true)
+            let zone = CGSize(width: max(board.width, width / max(scale, 0.1)), height: floor)
+            motion.arrangeStrip(
+                ids, zone: zone, entry: entry, floor: floor, fresh: fresh, teasing: !scrolledOnce,
+                inPlace: arrivesInPlace && !placed)
+        } else {
+            motion.arrange(
+                ids, on: spots, entry: entry, floor: floor(line: hint != nil), inPlace: arrivesInPlace && !placed)
+        }
+        placed = true
     }
 
     private func play(_ moment: TodayStore.Moment) {
@@ -154,15 +245,27 @@ struct FloatingBubbles: View {
             opens: onOpen != nil,
             open: { open(bubble) },
             openNow: { onOpen?(bubble.id) },
-            drop: { onDrop?(bubble.id, $0) })
+            drop: {
+                heldOnce = true
+                onDrop?(bubble.id, $0)
+            })
     }
 
     private func open(_ bubble: Bubble) {
-        guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
+        guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3, !scrolling, !paging,
+            Date.now.timeIntervalSince(scrollEnded) > 0.3
+        else { return }
         onOpen?(bubble.id)
     }
 
     private func lift(_ bubble: Bubble) {
+        // Lifted while a scroll had begun (the finger crept, then held still), or while a flick still runs: the strip
+        // stops where it is, so the bubble under the finger doesn't slide off and fade.
+        if scrolling {
+            scrolling = false
+            motion.scrollEnded(velocity: 0)
+        }
+        motion.stopScroll()
         HoldHaptics.lift()
         onHolding?(true)
         withAnimation(NudgeMotion.Hold.returnSpring) {
@@ -219,8 +322,123 @@ struct FloatingBubbles: View {
         onHolding?(false)
         if let action {
             HoldHaptics.dropped(on: action)
+            heldOnce = true
             onDrop?(id, action)
         }
+    }
+
+    // MARK: Scrolling five or more (spec F3)
+
+    /// A sideways drag anywhere on the board scrolls the strip: 55 pt of finger travel a bubble, free and weightless,
+    /// with momentum and one soft bump at each end. Never while a bubble is held, or just after one was let go.
+    private var scrollGesture: some Gesture {
+        // In screen points: the bubbles move under the finger, so the board's own points would fight the drag.
+        // It starts only past the hold's stillness, so a finger still enough to lift a bubble never scrolls first.
+        DragGesture(minimumDistance: NudgeMotion.Hold.stillWithin, coordinateSpace: .global)
+            .onChanged { drag in
+                guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3 else { return }
+                // One rule (spec Q25): bubbles that scroll go first; at their end the same swipe goes on to the next day.
+                let strip = motion.strip
+                let atStart = strip?.atFirst ?? true
+                let atEnd = strip?.atLast ?? true
+                let pastEnds = DayPaging.pastEnds(
+                    drag.translation.width, hasStrip: strip != nil, atStart: atStart, atEnd: atEnd)
+                // Scrolled on past the strip's end, clearly sideways: the strip settles at its end and the same swipe
+                // goes on to change day.
+                if let strip, onSwipe != nil, scrolling,
+                    DayPaging.handsOver(
+                        drag.translation, pastStripEnd: strip.scroll > strip.maxScroll || strip.scroll < strip.minScroll
+                    )
+                {
+                    endScrolling(velocity: 0)
+                    // Settled right at its end, so a swipe turned back scrolls the bubbles and doesn't hand over again.
+                    motion.settleStrip()
+                    paging = true
+                    pageBase = drag.translation.width
+                }
+                // Changing day, then turned back toward bubbles still to see: the board settles and they scroll first.
+                if paging,
+                    DayPaging.turnsBack(
+                        drag.translation.width - pageBase, hasStrip: strip != nil, atStart: atStart, atEnd: atEnd)
+                {
+                    paging = false
+                    onSwipe?(0, false)
+                    scrolling = true
+                    scrollBase = drag.translation.width
+                    beganScrolling()
+                }
+                if let onSwipe, paging || (!scrolling && pastEnds) {
+                    if !paging {
+                        guard DayPaging.clearlySideways(drag.translation) else { return }
+                        paging = true
+                        pageBase = 0
+                    }
+                    onSwipe(drag.translation.width - pageBase, false)
+                    return
+                }
+                guard strip != nil else { return }
+                if !scrolling {
+                    // Only a sideways drag scrolls: one down the board leaves the strip and its pill be.
+                    guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    scrolling = true
+                    scrollBase = drag.translation.width
+                    beganScrolling()
+                }
+                let travel = drag.translation.width - scrollBase
+                if motion.scroll(by: -travel / NudgeMotion.travelPerBubble) { ScrollHaptics.end() }
+            }
+            .updating($swiping) { _, state, _ in state = true }
+            .onEnded { drag in
+                if paging {
+                    paging = false
+                    scrollEnded = .now
+                    onSwipe?(drag.translation.width - pageBase, true)
+                    return
+                }
+                endScrolling(velocity: -drag.velocity.width / NudgeMotion.travelPerBubble)
+            }
+    }
+
+    /// A scroll began, by a finger or VoiceOver: someone has scrolled once, and a hint showing ends.
+    private func beganScrolling() {
+        scrolledOnce = true
+        onScroll?()
+        motion.scrollBegan()
+    }
+
+    private func endScrolling(velocity: Double) {
+        guard scrolling else { return }
+        scrolling = false
+        scrollEnded = .now
+        motion.scrollEnded(velocity: velocity)
+    }
+
+    /// The one line under the bubbles, centred above the tray (spec F3): the hint while it's on, otherwise the strip's
+    /// pill, "N more ›" and "↺ Back to start" while scrolled. Nothing while a bubble is held. Changes fade.
+    private var line: some View {
+        let strip = motion.strip
+        let showing = BottomLine.showing(
+            hintDue: hint != nil, more: strip != nil, scrolled: !(strip?.atStart ?? true),
+            held: hold.id != nil)
+        return ZStack {
+            switch showing {
+            case .hint:
+                if let hint { HintLine(systemImage: hint.systemImage, text: hint.text).transition(.opacity) }
+            case .more, .backToStart:
+                if let strip {
+                    StripPill(
+                        count: max(strip.order.count - 4, 0), scrolled: showing == .backToStart,
+                        teasing: strip.teasing, backToStart: { motion.glideToStart() }
+                    )
+                    .transition(.opacity)
+                }
+            case .nothing:
+                EmptyView()
+            }
+        }
+        .frame(minHeight: lineHeight)
+        .padding(.horizontal, NudgeSpace.page)
+        .animation(NudgeMotion.settle, value: showing)
     }
 
 }
@@ -287,10 +505,22 @@ private struct Holdable: ViewModifier {
     }
 }
 
-/// Runs `BubblePhysics` once a frame while Today shows: at up to 120 fps while bubbles move, 30 fps while they only
-/// float, and not at all while nothing moves (Reduce Motion).
+/// One soft bump when scrolling the bubbles pushes past an end.
+@MainActor enum ScrollHaptics {
+    static func end() { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+    /// A swipe crossing the line that changes day, either way, and the day changing.
+    static func click() { UISelectionFeedbackGenerator().selectionChanged() }
+}
+
+/// Runs `BubblePhysics` (and, for five or more, `BubbleStrip`) once a frame while Today shows: at up to 120 fps while
+/// bubbles move, 30 fps while they only float, and not at all while nothing moves (Reduce Motion).
 @MainActor @Observable final class BubbleMotion: NSObject {
     private(set) var physics = BubblePhysics()
+    /// Five or more bubbles: the strip they scroll on (spec F3); nil while four or fewer sit in a cluster.
+    private(set) var strip: BubbleStrip?
+    /// The ids the strip was last laid out for, in the server's order: the same ids in a new order (one became more
+    /// important) rearrange it; the very same list (a rescale) keeps its places and the scroll.
+    @ObservationIgnored private var stripIDs: [String] = []
     @ObservationIgnored private var link: CADisplayLink?
 
     func start() {
@@ -306,11 +536,83 @@ private struct Holdable: ViewModifier {
         link = nil
     }
 
-    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat) {
-        physics.arrange(ids, on: spots, entry: entry, floor: floor)
+    /// Moves every bubble sideways by `dx` board points, where it is and where it rests.
+    func shift(by dx: CGFloat) {
+        physics.shift(by: dx)
         wake()
     }
 
+    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, inPlace: Bool) {
+        strip = nil
+        physics.arrange(ids, on: spots, entry: entry, floor: floor, inPlace: inPlace)
+        wake()
+    }
+
+    /// Five or more: the bubbles go on the strip in `zone`, laid out fresh when the strip is new or many came at once,
+    /// otherwise with the least movement and a glide back to the start. The same bubbles on a rescaled board keep their
+    /// places and the scroll.
+    func arrangeStrip(
+        _ ids: [String], zone: CGSize, entry: CGPoint, floor: CGFloat, fresh: Bool, teasing: Bool, inPlace: Bool
+    ) {
+        let renew = fresh || strip == nil
+        // Laid out fresh, it starts again at the start.
+        var next = renew ? BubbleStrip(zone: zone) : strip ?? BubbleStrip(zone: zone)
+        next.zone = zone
+        next.still = physics.still
+        next.teasing = next.teasing && teasing
+        let same = !renew && stripIDs == ids
+        let order =
+            renew
+            ? BubbleStrip.firstOrder(ids)
+            : same ? next.order : next.rearranged(ids, at: { [physics] in physics.position(of: $0) })
+        next.set(order, glideToStart: !renew && !same)
+        strip = next
+        stripIDs = ids
+        physics.arrange(
+            order, on: order.indices.map { next.target($0).spot }, entry: entry, floor: floor, inOrder: true,
+            inPlace: inPlace)
+        follow()
+        wake()
+    }
+
+    /// Scrolling the strip with a finger: began, moved `units` bubbles since it went down, let go.
+    func scrollBegan() {
+        strip?.dragBegan()
+        wake()
+    }
+
+    /// Returns true the first time the finger pushes past an end, for the soft bump.
+    func scroll(by units: Double) -> Bool {
+        defer { wake() }
+        return strip?.dragChanged(units) ?? false
+    }
+
+    func scrollEnded(velocity units: Double) {
+        strip?.dragEnded(velocity: units)
+        wake()
+    }
+
+    func stopScroll() {
+        strip?.stop()
+        wake()
+    }
+
+    func settleStrip() {
+        strip?.clampToEnds()
+        wake()
+    }
+
+    func glideToStart() {
+        guard let start = strip?.minScroll else { return }
+        strip?.glide(to: start)
+        wake()
+    }
+
+    private func follow() {
+        guard let strip else { return }
+        physics.follow(
+            Dictionary(strip.order.enumerated().map { ($1, strip.target($0)) }, uniquingKeysWith: { a, _ in a }))
+    }
     /// Picks a bubble up, or with nil lets go of it.
     func hold(_ id: String?, radius: CGFloat? = nil) {
         physics.hold(id, radius: radius)
@@ -331,6 +633,7 @@ private struct Holdable: ViewModifier {
 
     func setStill(_ still: Bool) {
         physics.still = still
+        strip?.still = still
         wake()
     }
 
@@ -338,7 +641,11 @@ private struct Holdable: ViewModifier {
 
     @objc private func tick(_ link: CADisplayLink) {
         // One frame's time, never more than a 30 fps frame, so a slow frame doesn't make a jump.
-        let pace = physics.step(min(link.targetTimestamp - link.timestamp, 1.0 / 30))
+        let dt = min(link.targetTimestamp - link.timestamp, 1.0 / 30)
+        strip?.step(dt)
+        follow()
+        var pace = physics.step(dt)
+        if strip?.moving == true { pace = .full }
         let range =
             switch pace {
             case .full: CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)

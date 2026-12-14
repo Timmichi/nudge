@@ -60,9 +60,11 @@ struct BubblePhysics {
     /// Places the bubbles on the spots, both most important first. The most important takes the first spot; each of
     /// the rest takes the open spot nearest to where it is now, for the least movement in all (a new one counts as
     /// coming from `entry`). New bubbles grow in at their spot; the ones not in `ids` are gone.
-    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead.
+    /// With `inOrder` (a strip of five or more), each bubble takes the spot at its own place instead. With `inPlace`
+    /// (another day sliding in) new bubbles appear already in place instead of growing in.
     mutating func arrange(
-        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, inOrder: Bool = false
+        _ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat = .infinity, inOrder: Bool = false,
+        inPlace: Bool = false
     ) {
         self.floor = floor
         let ids = Array(ids.prefix(spots.count))
@@ -94,8 +96,8 @@ struct BubblePhysics {
             var body =
                 current[id]
                 ?? Body(
-                    id: id, spot: spots[slot], position: spots[slot], scale: still ? 1 : F.growFrom,
-                    opacity: still ? 1 : 0)
+                    id: id, spot: spots[slot], position: spots[slot], scale: still || inPlace ? 1 : F.growFrom,
+                    opacity: still || inPlace ? 1 : 0)
             body.spot = spots[slot]
             body.radius = radii[id] ?? 0
             if !inOrder {
@@ -106,13 +108,23 @@ struct BubblePhysics {
         }
     }
 
+    /// Every bubble, where it is and where it rests, `dx` points to the right: the board's points start elsewhere now.
+    mutating func shift(by dx: CGFloat) {
+        for i in bodies.indices {
+            bodies[i].position.x += dx
+            bodies[i].spot.x += dx
+        }
+        heldPoint?.x += dx
+    }
+
     /// The strip has moved: each bubble's spot, size and visibility now, by its id.
     mutating func follow(_ targets: [String: (spot: CGPoint, size: CGFloat, fade: Double)]) {
         for i in bodies.indices {
             guard let target = targets[bodies[i].id] else { continue }
             bodies[i].spot = target.spot
             bodies[i].size = target.size
-            bodies[i].fade = target.fade
+            // The held bubble stays fully visible under the finger, even if the strip moves it off an end meanwhile.
+            bodies[i].fade = bodies[i].id == held ? 1 : target.fade
         }
     }
 

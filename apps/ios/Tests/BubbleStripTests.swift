@@ -81,17 +81,27 @@ struct BubbleStripTests {
         #expect(s.scroll == s.scroll.rounded())
     }
 
-    /// Breaks if the back-to-the-start button's rule changes: it shows only at the end, where the line is full.
-    @Test func theEndIsWhereBackToTheStartShows() {
+    /// Breaks if the pill's rule changes (spec F3, Tim 2026-12-13): at the start it reads "N more"; scrolled on by one
+    /// bubble it's "Back to start"; at the end too; and gliding back makes it "N more" again.
+    @Test func onePillSaysMoreAtTheStartAndBackToStartOnceScrolled() {
         var s = strip(["a", "b", "c", "d", "e", "f"])
+        #expect(s.atStart)
         #expect(!s.atEnd)
+        s.dragBegan()
+        _ = s.dragChanged(1)
+        s.dragEnded(velocity: 0)
+        run(&s, seconds: 2)
+        #expect(!s.atStart)
         s.dragBegan()
         _ = s.dragChanged(2)
         s.dragEnded(velocity: 0)
         run(&s, seconds: 2)
         #expect(s.scroll == s.maxScroll)
         #expect(s.atEnd)
-        #expect(s.progress == 1)
+        #expect(!s.atStart)
+        s.glide(to: s.minScroll)
+        run(&s, seconds: 2)
+        #expect(s.atStart)
     }
 
     /// Breaks if a bubble leaving lays the strip out from scratch: everyone would shuffle. Spec F3: when one leaves, the
@@ -136,5 +146,64 @@ struct BubbleStripTests {
         // The glide's spring overshoots its end by a hair (about 0.01), not by four bubbles.
         #expect(farthest <= s.maxScroll + 0.05)
         #expect(s.scroll == s.maxScroll)
+    }
+
+    /// Breaks if lifting a bubble after a flick leaves the strip running on (CodeRabbit on #276): the held bubble would
+    /// slide toward an end and fade away under the finger. Stopped, it only settles onto the nearest bubble.
+    @Test func liftingABubbleStopsAFlick() {
+        var s = strip((0..<10).map { "b\($0)" })
+        s.dragBegan()
+        _ = s.dragChanged(0.2)
+        s.dragEnded(velocity: 6)
+        s.step(1.0 / 60)
+        let stoppedAt = s.scroll
+        s.stop()
+        run(&s, seconds: 2)
+        #expect(abs(s.scroll - stoppedAt) <= 0.5)
+        #expect(!s.moving)
+    }
+
+    /// Breaks if the strip still glides, coasts or springs with Reduce Motion on (CodeRabbit on #276): going back to
+    /// the start and letting go of a flick each finish in one frame.
+    @Test func withReduceMotionTheStripMovesInOneFrame() {
+        var s = strip((0..<10).map { "b\($0)" })
+        s.still = true
+        s.dragBegan()
+        _ = s.dragChanged(3.3)
+        s.dragEnded(velocity: 6)
+        s.step(1.0 / 60)
+        #expect(s.scroll == 4)
+        #expect(!s.moving)
+        s.glide(to: s.minScroll)
+        s.step(1.0 / 60)
+        #expect(s.scroll == s.minScroll)
+        #expect(!s.moving)
+    }
+
+    /// Breaks if a swipe can go on to the next day while bubbles are still to see (CodeRabbit on #279): near the end,
+    /// "Back to start" already shows, but only right at the end does a swipe change day.
+    @Test func onlyRightAtTheEndDoesASwipeGoOn() {
+        var s = strip(["a", "b", "c", "d", "e", "f"])
+        s.dragBegan()
+        _ = s.dragChanged(1.7)
+        #expect(s.atEnd)
+        #expect(!s.atLast)
+        _ = s.dragChanged(2)
+        #expect(s.atLast)
+        #expect(s.atFirst == false)
+    }
+
+    /// Breaks if a swipe that went on to change day leaves the strip past its end (CodeRabbit on #279): turned back, the
+    /// leftover overscroll would hand the swipe over to changing day again instead of scrolling the bubbles.
+    @Test func handingOverSettlesTheStripAtItsEnd() {
+        var s = strip(["a", "b", "c", "d", "e", "f"])
+        s.dragBegan()
+        _ = s.dragChanged(2.5)
+        #expect(s.scroll > s.maxScroll)
+        s.dragEnded(velocity: 0)
+        s.clampToEnds()
+        #expect(s.scroll == s.maxScroll)
+        #expect(s.atLast)
+        #expect(!s.moving)
     }
 }

@@ -13,9 +13,10 @@ struct BubbleStrip {
     /// The bubbles on the strip, left to right.
     private(set) var order: [String] = []
     private(set) var scroll: Double = 1
-    /// Until someone scrolls once, the peeking bubble nudges in now and then and the "N more" pill shows.
-    private(set) var teasing = true
-    /// Reduce Motion: no nudging in and no drift.
+    /// Until someone scrolls once, the peeking bubble nudges in now and then and the "N more" pill shows. The view keeps
+    /// whether anyone ever has, so it's set false for a strip made after that.
+    var teasing = true
+    /// Reduce Motion: no nudging in and no drift, and a scroll or a glide ends at its place at once.
     var still = false
 
     private var velocity: Double = 0
@@ -35,10 +36,13 @@ struct BubbleStrip {
 
     var minScroll: Double { 1 }
     var maxScroll: Double { Double(max(order.count - 3, 1)) }
-    /// At the end: the back-to-the-start button shows.
+    /// Near the start, the pill under the bubbles reads "N more"; scrolled on from it, "Back to start".
+    var atStart: Bool { scroll <= minScroll + 0.4 }
+    /// Right at the start or the end, not just near it: a swipe that way goes on to change day (spec Q25).
+    var atFirst: Bool { scroll <= minScroll + 0.05 }
+    var atLast: Bool { scroll >= maxScroll - 0.05 }
+    /// At the end.
     var atEnd: Bool { maxScroll > minScroll && scroll >= maxScroll - 0.4 }
-    /// How far along, 0 at the start to 1 at the end, for the line that shows while scrolling.
-    var progress: Double { min(max((scroll - minScroll) / max(maxScroll - minScroll, 1), 0), 1) }
     /// Still gliding or landing, or let go between two bubbles: the board needs full frame rate.
     var moving: Bool {
         dragging || goal != nil || landing != nil || velocity != 0 || scroll != scroll.rounded() || scroll < minScroll
@@ -128,6 +132,19 @@ struct BubbleStrip {
         velocity = min(max(units, -6), 6)
     }
 
+    /// A bubble was lifted: the strip stops where it is, and only settles onto the nearest bubble.
+    mutating func stop() {
+        velocity = 0
+        goal = nil
+        landing = nil
+    }
+
+    /// A swipe went on to change day: the strip stops right at its end, not past it.
+    mutating func clampToEnds() {
+        stop()
+        scroll = min(max(scroll, minScroll), maxScroll)
+    }
+
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
         goal = min(max(target, minScroll), maxScroll)
@@ -138,6 +155,8 @@ struct BubbleStrip {
     mutating func step(_ dt: Double) {
         clock += dt
         guard !dragging else { return }
+        // Reduce Motion: no glide, coasting or spring; it's at its place in one frame.
+        if still { return land(on: goal ?? min(max(scroll.rounded(), minScroll), maxScroll)) }
         if let g = goal {
             velocity += ((g - scroll) * 30 - velocity * 9) * dt
             scroll += velocity * dt

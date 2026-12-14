@@ -1,0 +1,60 @@
+import XCTest
+
+/// Moving between days on Today's sample (spec F3, Q25), without the API.
+final class TodayDaysJourneyTests: XCTestCase {
+    /// Tim, 2026-12-13: on a day with nothing on it, only the board changes; the date line, the title, the chips and the
+    /// day strip stay exactly where they are on a full day. Break: an empty day's pill or header laid out differently
+    /// (its name centred in the pill, a shorter title row) moves a frame here.
+    @MainActor
+    func testAnEmptyDayMovesNothingOnTop() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-today", "-today.heldOnce", "YES", "-today.pagedOnce", "YES"]
+        app.launch()
+        // Sat is the sample's empty day, off the screen's edge until another day is picked (today's card contracts to a
+        // pill). Picking it scrolls the strip to show it; Fri, picked next, is already in view, so the strip stays put
+        // and the two compare like for like.
+        pick("Thu", in: app)
+        pick("Sat", in: app)
+        XCTAssertTrue(app.staticTexts["Nothing on this day yet"].exists)
+        let empty = topFrames(app, day: "Sat", date: "Nov 28")
+        pick("Fri", in: app)
+        XCTAssertFalse(app.staticTexts["Nothing on this day yet"].exists)
+        let full = topFrames(app, day: "Fri", date: "Nov 27")
+        XCTAssertEqual(empty.count, 10)
+        XCTAssertEqual(empty, full)
+    }
+
+    @MainActor
+    private func pick(_ day: String, in app: XCUIApplication) {
+        let pill = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(day), ")).firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        pill.tap()
+        // The board slides and the strip springs: let them settle.
+        sleep(2)
+    }
+
+    @MainActor
+    private func any(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// The header's date line, title and three chips, and the strip's five days, top to bottom and left to right.
+    @MainActor
+    private func topFrames(_ app: XCUIApplication, day: String, date: String) -> [CGRect] {
+        let dateLine = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", date)).firstMatch
+        let header = [
+            dateLine, app.buttons[day], any(app, "41 day streak"), any(app, "45 stars"), any(app, "Settings"),
+        ]
+        let strip = ["Today", "Wed", "Thu", "Fri", "Sat"].map {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\($0), ")).firstMatch
+        }
+        return (header + strip).enumerated().map { index, element in
+            XCTAssertTrue(element.exists, "\(element)")
+            // The date line and the title are only as wide as their words ("Sat" and "Fri"): where they start and how
+            // tall they are must match.
+            var frame = element.frame
+            if index < 2 { frame.size.width = 0 }
+            return frame
+        }
+    }
+}
