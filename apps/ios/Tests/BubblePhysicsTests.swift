@@ -110,6 +110,22 @@ struct BubblePhysicsTests {
         #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius <= 470 })
     }
 
+    /// Breaks if a bubble let go with Reduce Motion skips the floor (CodeRabbit on #263): nothing springs then, so the
+    /// floor has to hold it at once, or the push from its neighbours leaves the fifth 95 pt bubble half under the tray.
+    @Test func withReduceMotionABubbleLetGoStaysAboveTheTray() {
+        var physics = BubblePhysics()
+        physics.still = true
+        let ids = ["a", "b", "c", "d", "e"]
+        physics.arrange(ids, on: spots, entry: entry, floor: 470)
+        for id in ids { physics.setRadius(95, for: id) }
+        _ = physics.step(1.0 / 60)
+        physics.hold("e")
+        _ = physics.step(1.0 / 60)
+        physics.hold(nil)
+        _ = physics.step(1.0 / 60)
+        #expect(physics.bodies.allSatisfy { $0.position.y + $0.radius <= 470 + 0.01 })
+    }
+
     /// Breaks if the push between overlapping bubbles is dropped: two whose spots are 10 pt apart would sit on top of
     /// each other.
     @Test func overlappingBubblesPushApart() {
