@@ -1,9 +1,10 @@
 import NudgeUI
 import SwiftUI
 
-/// The bottom of every tab (spec 009), one glass group so its pieces morph into each other: on Today the action bar's
-/// pill and the reminders button over the tabs, the reminders tray rising from the button; on the other tabs Nudge's orb and search over the tabs, or all in one
-/// row once the list has condensed. The box and search ride up on the keyboard; the rest stays at the bottom.
+/// The bottom of every tab (spec 009), one glass group so its pieces morph into each other: one tab bar for every tab;
+/// above it on Today the action bar's pill and the reminders button, the reminders tray rising from the button; on the
+/// other tabs Nudge's orb and search, or all in one row once the list has condensed. The box and search ride up on the
+/// keyboard; the rest stays at the bottom.
 struct BottomChrome: View {
     @Bindable var chrome: ChromeState
     /// The reminders button's number; nil hides it (until F11).
@@ -17,6 +18,8 @@ struct BottomChrome: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var onToday: Bool { chrome.tab == .today }
+    /// Only a list condenses its bottom.
+    private var condensed: Bool { chrome.condensed && !onToday }
     private var docked: Bool { chrome.boxOpen || chrome.searchOpen }
 
     var body: some View {
@@ -29,10 +32,8 @@ struct BottomChrome: View {
                 }
                 .glassEffectID("search", in: glass)
                 .padding(.horizontal, NudgeSpace.xs)
-            } else if onToday {
-                today
             } else {
-                list
+                bottom
             }
         }
         .nudgeChromeShadow(onSoftPage: !onToday)
@@ -69,9 +70,13 @@ struct BottomChrome: View {
         onSoon(words)
     }
 
-    private var today: some View {
+    /// The bottom when nothing is docked on the keyboard. One `TabBar` for every tab, never rebuilt on a tab change, so
+    /// its pill slides to and from Today as it does between the lists, and the capsule itself stays put; only its tint
+    /// follows the page. Only the row above it changes, its pieces morphing into each other: the action bar's pill and
+    /// the orb, the reminders button and search.
+    private var bottom: some View {
         VStack(spacing: NudgeChrome.gap) {
-            if chrome.trayOpen {
+            if onToday && chrome.trayOpen {
                 // Until F11 there are no reminders to list.
                 ReminderTray(title: "No reminders today", detail: "Reminders are coming soon.") {
                     withAnimation(motion) { chrome.trayOpen = false }
@@ -81,57 +86,60 @@ struct BottomChrome: View {
                 .transition(.scale(scale: 0.2, anchor: .bottomTrailing).combined(with: .opacity))
             }
             VStack(spacing: NudgeChrome.gap) {
-                // A held bubble's stage takes the row's space (spec F6). Glass ignores opacity, so the row goes and
-                // its space stays, keeping the tabs where they are.
-                if chrome.staged {
-                    Color.clear.frame(height: chrome.rowHeight)
+                if onToday {
+                    todayRow
                 } else {
-                    HStack(spacing: NudgeChrome.gap) {
-                        ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
-                            .glassEffectID("entry", in: glass)
-                        RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
-                            withAnimation(motion) { chrome.trayOpen.toggle() }
-                        }
-                        .glassEffectID("button", in: glass)
-                    }
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.size.height
-                    } action: {
-                        chrome.rowHeight = $0
-                    }
+                    listRow
                 }
-                TabBar(selection: chrome.tabBinding).glassEffectID("tabs", in: glass)
+                // Condensed, the capsule becomes the circle in the list's row: one glass, the same ID.
+                if !condensed {
+                    TabBar(selection: chrome.tabBinding, onSoftPage: !onToday).glassEffectID("tabs", in: glass)
+                }
             }
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: {
-                chrome.bottomHeight = $0
+                // Today's board keeps clear of its own bottom, not a list's.
+                if chrome.tab == .today { chrome.bottomHeight = $0 }
             }
         }
     }
 
-    @ViewBuilder private var list: some View {
-        if chrome.condensed {
+    /// Today's row: the action bar's pill and the reminders button.
+    @ViewBuilder private var todayRow: some View {
+        // A held bubble's stage takes the row's space (spec F6). Glass ignores opacity, so the row goes and its space
+        // stays, keeping the tabs where they are.
+        if chrome.staged {
+            Color.clear.frame(height: chrome.rowHeight)
+        } else {
             HStack(spacing: NudgeChrome.gap) {
+                ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
+                    .glassEffectID("entry", in: glass)
+                RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
+                    withAnimation(motion) { chrome.trayOpen.toggle() }
+                }
+                // Search's glass: going to a list, the button becomes the search button.
+                .glassEffectID("search", in: glass)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                chrome.rowHeight = $0
+            }
+        }
+    }
+
+    /// A list's row: Nudge's orb and search at the right, and once the list has condensed, the tabs' circle at the left.
+    private var listRow: some View {
+        HStack(spacing: NudgeChrome.gap) {
+            if condensed {
                 TabCircle(tab: chrome.tab) { withAnimation(motion) { chrome.condensed = false } }
                     .glassEffectID("tabs", in: glass)
-                Spacer(minLength: 0)
-                orbAndSearch
             }
-        } else {
-            VStack(spacing: NudgeChrome.gap) {
-                HStack(spacing: NudgeChrome.gap) {
-                    Spacer(minLength: 0)
-                    orbAndSearch
-                }
-                TabBar(selection: chrome.tabBinding, onSoftPage: true).glassEffectID("tabs", in: glass)
-            }
+            Spacer(minLength: 0)
+            ActionOrb(action: openBox).glassEffectID("entry", in: glass)
+            SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
         }
-    }
-
-    @ViewBuilder private var orbAndSearch: some View {
-        ActionOrb(action: openBox).glassEffectID("entry", in: glass)
-        SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
     }
 
     private var box: some View {
