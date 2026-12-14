@@ -100,14 +100,26 @@ extension TodayStore {
     /// The renewed rhythm's line, once the done pill's Undo is gone (never over it, so at most two pills: the done
     /// pill and Kept your word), for 3 s (specs/006-nudges, decision 3); not after an Undo, which took the renewal
     /// back, nor when another pill has taken its place, nor once you've left Today (`leftToday`).
-    func showRenewed(_ renewed: [PromiseCalls.Renewed]) {
+    ///
+    /// When the rhythm nudge that floated off had your own words, the line is the top of a sheet instead, asking once
+    /// "Still want to do this?" (the final Sheet/rhythm-kept · still want to?); with another sheet open, just the line.
+    func showRenewed(_ renewed: [PromiseCalls.Renewed], stillWant: PromiseCalls.StillWant? = nil) {
         guard onToday, let words = Self.renewedWords(renewed) else { return }
         let undone = undos
         let shown = pillsShown
         renewing = Task {
             do { try await clock.sleep(for: NudgeMotion.undoWindow) } catch { return }
             guard !Task.isCancelled, undos == undone, pillsShown == shown else { return }
-            show(.renewed(words), shownFor: .seconds(3))
+            if let stillWant, sheet == nil, let friend = renewed.first(where: { $0.friendId == stillWant.friendId }) {
+                let contactId = board?.days.lazy.flatMap(\.faces).first { $0.friendID == friend.friendId }?.contactId
+                sheet = .stillWantNudge(
+                    StillWantNudge(
+                        bubbleId: stillWant.bubbleId, renewed: words, text: stillWant.text,
+                        friend: PromiseItem.Friend(
+                            id: friend.friendId, shortName: friend.name, contactId: contactId, state: "open")))
+            } else {
+                show(.renewed(words), shownFor: .seconds(3))
+            }
         }
     }
 

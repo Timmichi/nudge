@@ -226,11 +226,11 @@ export async function changeRhythmOf(
 // Dec 16"), and the first floated one in your own words, for "Still want to do this?" (Nudge's own words just go).
 export function renewedAnswer(floated: Floated[]): {
   rhythmRenewed: { friendId: string; shortName: string; nextDueOn: string | null }[];
-  stillWant: { bubbleId: string; text: string } | null;
+  stillWant: { bubbleId: string; friendId: string; text: string } | null;
 } {
   const yours = floated.find((f) => f.writtenBy === "you");
   return {
     rhythmRenewed: floated.map(({ friendId, shortName, nextDueOn }) => ({ friendId, shortName, nextDueOn })),
-    stillWant: yours === undefined ? null : { bubbleId: yours.bubbleId, text: yours.text },
+    stillWant: yours === undefined ? null : { bubbleId: yours.bubbleId, friendId: yours.friendId, text: yours.text },
   };
 }

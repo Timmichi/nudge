@@ -7,8 +7,8 @@ import SwiftUI
 /// change shows Save; with none, the answers show. On its day only the day is locked.
 struct PromiseSheet: View {
     enum Mode {
-        /// A new promise, with these friends on it (none is just you).
-        case new([PromiseItem.Friend])
+        /// A new promise, with these friends on it (none is just you), and its words if they're already known.
+        case new([PromiseItem.Friend], text: String = "")
         case edit(PromiseItem)
         /// Promise a nudge: its words filled in, for the friend it's about, on a day you pick (from `today`).
         case fromNudge(TodayBoard.Item)
@@ -66,10 +66,11 @@ struct PromiseSheet: View {
         let fields: PromiseCalls.Fields
         let people: [PromiseItem.Friend]
         switch mode {
-        case .new(let friends):
+        case .new(let friends, let text):
             people = friends
             fields = .init(
-                text: "", details: "", countsAs: .meetUp, day: today, time: nil, place: "", friendIds: friends.map(\.id)
+                text: text, details: "", countsAs: .meetUp, day: today, time: nil, place: "",
+                friendIds: friends.map(\.id)
             )
         case .edit(let promise):
             people = promise.friends

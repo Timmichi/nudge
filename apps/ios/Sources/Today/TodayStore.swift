@@ -192,7 +192,7 @@ import SwiftUI
             }
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
-            self.showRenewed(kept.renewed)
+            self.showRenewed(kept.renewed, stillWant: kept.stillWant)
         }
     }
 
@@ -414,6 +414,8 @@ enum TodaySheet {
     case cantMakeIt(PromiseItem)
     /// Right after a call-off: Pick a new day, Remind me or Skip.
     case stillWant(PromiseItem)
+    /// After another catch-up renewed a rhythm nudge in your own words: Make it a promise, Remind me or Skip.
+    case stillWantNudge(StillWantNudge)
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
@@ -425,14 +427,14 @@ enum TodaySheet {
         case .card, .newDay: [.large]
         // A nudge's sheet fits its fields and four answers (frame Sheet/details · rhythm nudge); longer details scroll.
         case .nudge: [.fraction(0.8), .large]
-        case .cantMakeIt, .stillWant: [.medium]
+        case .cantMakeIt, .stillWant, .stillWantNudge: [.medium]
         }
     }
 
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .nudge: nil
+        case .card, .nudge, .stillWantNudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -445,6 +447,7 @@ enum TodaySheet {
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .nudge(let id): "nudge-\(id)"
+        case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }
     }
 }

@@ -3054,12 +3054,16 @@
                         "bubbleId": {
                           "type": "string"
                         },
+                        "friendId": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "bubbleId",
+                        "friendId",
                         "text"
                       ]
                     }
@@ -3760,12 +3764,16 @@
                         "bubbleId": {
                           "type": "string"
                         },
+                        "friendId": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "bubbleId",
+                        "friendId",
                         "text"
                       ]
                     }
@@ -3849,12 +3857,16 @@
                         "bubbleId": {
                           "type": "string"
                         },
+                        "friendId": {
+                          "type": "string"
+                        },
                         "text": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "bubbleId",
+                        "friendId",
                         "text"
                       ]
                     }

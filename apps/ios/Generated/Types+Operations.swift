@@ -7038,22 +7038,28 @@ internal enum Operations {
                         internal struct stillWantPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/bubbleId`.
                             internal var bubbleId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/friendId`.
+                            internal var friendId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant/text`.
                             internal var text: Swift.String
                             /// Creates a new `stillWantPayload`.
                             ///
                             /// - Parameters:
                             ///   - bubbleId:
+                            ///   - friendId:
                             ///   - text:
                             internal init(
                                 bubbleId: Swift.String,
+                                friendId: Swift.String,
                                 text: Swift.String
                             ) {
                                 self.bubbleId = bubbleId
+                                self.friendId = friendId
                                 self.text = text
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
+                                case friendId
                                 case text
                             }
                         }
@@ -9046,22 +9052,28 @@ internal enum Operations {
                         internal struct stillWantPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant/bubbleId`.
                             internal var bubbleId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant/friendId`.
+                            internal var friendId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant/text`.
                             internal var text: Swift.String
                             /// Creates a new `stillWantPayload`.
                             ///
                             /// - Parameters:
                             ///   - bubbleId:
+                            ///   - friendId:
                             ///   - text:
                             internal init(
                                 bubbleId: Swift.String,
+                                friendId: Swift.String,
                                 text: Swift.String
                             ) {
                                 self.bubbleId = bubbleId
+                                self.friendId = friendId
                                 self.text = text
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
+                                case friendId
                                 case text
                             }
                         }
@@ -9221,22 +9233,28 @@ internal enum Operations {
                         internal struct stillWantPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant/bubbleId`.
                             internal var bubbleId: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant/friendId`.
+                            internal var friendId: Swift.String
                             /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant/text`.
                             internal var text: Swift.String
                             /// Creates a new `stillWantPayload`.
                             ///
                             /// - Parameters:
                             ///   - bubbleId:
+                            ///   - friendId:
                             ///   - text:
                             internal init(
                                 bubbleId: Swift.String,
+                                friendId: Swift.String,
                                 text: Swift.String
                             ) {
                                 self.bubbleId = bubbleId
+                                self.friendId = friendId
                                 self.text = text
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case bubbleId
+                                case friendId
                                 case text
                             }
                         }

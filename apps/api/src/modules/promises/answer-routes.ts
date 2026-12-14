@@ -16,7 +16,8 @@ const Renewal = {
   // says "Rhythm with Noah renewed · next due Dec 16". nextDueOn is null with no rhythm running (during a break).
   rhythmRenewed: z.array(z.object({ friendId: z.string(), shortName: z.string(), nextDueOn: z.string().nullable() })),
   // The first of those rhythm nudges in your own words, for "Still want to do this?"; Nudge's own just go.
-  stillWant: z.object({ bubbleId: z.string(), text: z.string() }).nullable(),
+  // friendId: whose rhythm nudge it was, so the app can promise it for them.
+  stillWant: z.object({ bubbleId: z.string(), friendId: z.string(), text: z.string() }).nullable(),
 };
 // What keeping it earned (the kind's stars and the Kept your word bonus, for every friend on it), your total now,
 // the change, for Undo, and what it renewed.
