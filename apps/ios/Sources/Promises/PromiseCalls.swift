@@ -145,6 +145,13 @@ enum PromiseCalls {
     static func change(
         _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
     ) async -> Saving.Answer<String?> {
+        await changed(api, id: id, actionId: actionId, from: before, to: after).map(\.changeId)
+    }
+
+    /// `change`, answering the server's whole answer: the bubble as it now is, and the move's change id.
+    static func changed(
+        _ api: Client, id: String, actionId: String, from before: Fields, to after: Fields
+    ) async -> Saving.Answer<Operations.changePromise.Output.Ok.Body.jsonPayload> {
         typealias Body = Operations.changePromise.Input.Body.jsonPayload
         var body = Body()
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -172,7 +179,7 @@ enum PromiseCalls {
         if after.friendIds != before.friendIds { body.friendIds = after.friendIds }
         do {
             switch try await api.changePromise(path: .init(id: id), body: .json(body)) {
-            case .ok(let ok): return .saved(try ok.body.json.changeId)
+            case .ok(let ok): return .saved(try ok.body.json)
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")

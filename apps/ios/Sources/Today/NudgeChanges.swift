@@ -7,29 +7,37 @@ extension TodayStore {
     func change(_ id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields) async -> String? {
         let actionId = UUID().uuidString
         let answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
-            await PromiseCalls.change(api, id: id, actionId: actionId, from: before, to: after)
+            await PromiseCalls.changed(api, id: id, actionId: actionId, from: before, to: after)
         }
-        let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        if case .saved = answer {
-            show(id, words: .init(text: trim(after.text), details: trim(after.details), countsAs: after.countsAs))
+        // The nudge as the server now has it (newer words from elsewhere included, and the stars its kind is worth).
+        if case .saved(let saved) = answer {
+            let bubble = saved.bubble
+            show(
+                id,
+                words: .init(
+                    text: bubble.text, details: bubble.details,
+                    countsAs: CountsAs(rawValue: bubble.countsAs.rawValue) ?? after.countsAs, stars: bubble.stars,
+                    yours: bubble.text != before.text || board?.item(id)?.nudge?.yours == true))
         }
         await load()
         switch answer {
         case .saved: return nil
         // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
-        case .refused(Saving.unreadable): return shows(id, after) ? nil : "Couldn't save · Try again"
+        case .refused(Saving.unreadable): return shows(id, before, after) ? nil : "Couldn't save · Try again"
         case .refused("not_open"): return "Couldn't save that. It was already answered."
         case .refused: return "Couldn't save that."
         case .failed: return "Couldn't save · Try again"
         }
     }
 
-    /// Whether Today shows the nudge with these words, as a save sends them (trimmed).
-    private func shows(_ id: String, _ fields: PromiseCalls.Fields) -> Bool {
+    /// Whether Today shows the nudge with what the save changed (trimmed, as sent); the rest may have changed
+    /// elsewhere.
+    private func shows(_ id: String, _ before: PromiseCalls.Fields, _ after: PromiseCalls.Fields) -> Bool {
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard let item = board?.days.first?.open.first(where: { $0.id == id }) else { return false }
-        return item.title == trim(fields.text) && item.nudge?.details == trim(fields.details)
-            && item.countsAs == fields.countsAs
+        guard let item = board?.item(id) else { return false }
+        return (trim(after.text) == trim(before.text) || item.title == trim(after.text))
+            && (trim(after.details) == trim(before.details) || item.nudge?.details == trim(after.details))
+            && (after.countsAs == before.countsAs || item.countsAs == after.countsAs)
     }
 }
 
@@ -58,9 +66,13 @@ extension TodayBoard {
         let text: String
         let details: String
         let countsAs: CountsAs
+        var stars: Int?
         var yours = true
         var rerollsLeft: Int?
     }
+
+    /// Today's open bubble with this id.
+    func item(_ id: String) -> Item? { days.first?.open.first { $0.id == id } }
 
     /// This board with one nudge's words changed.
     func with(_ id: String, _ words: Words) -> TodayBoard {
@@ -73,7 +85,8 @@ extension TodayBoard {
                         guard item.id == id, let nudge = item.nudge else { return item }
                         return Item(
                             id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
-                            stars: item.stars, countsAs: words.countsAs, friends: item.friends, promise: item.promise,
+                            stars: words.stars ?? item.stars, countsAs: words.countsAs, friends: item.friends,
+                            promise: item.promise,
                             nudge: Nudge(
                                 details: words.details, day: nudge.day, yours: words.yours,
                                 rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday))

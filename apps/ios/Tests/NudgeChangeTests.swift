@@ -69,19 +69,35 @@ import Testing
         #expect(await gone.change("n1", from: Self.before, to: after) == nil)
         let (lost, _) = await store(then: [.json(.ok, "{not json"), Self.today])
         #expect(await lost.change("n1", from: Self.before, to: after) == "Couldn't save · Try again")
+        // Only what the save changed is checked: Details saved while the title changed elsewhere went through.
+        var details = Self.before
+        details.details = "And the commute"
+        let both = FakeServer.Answer.json(
+            .ok,
+            Self.todayJSON.replacingOccurrences(of: "Ask how the week went", with: "Call Noah")
+                .replacingOccurrences(of: #""details":"""#, with: #""details":"And the commute""#))
+        let (elsewhere, _) = await store(then: [.json(.ok, "{not json"), both])
+        #expect(await elsewhere.change("n1", from: Self.before, to: details) == nil)
     }
 
     // Break: a save that went through shown with the old words when Today's next read fails, so the sheet looks
-    // unsaved (and Save would send it again).
+    // unsaved (and Save would send it again); or shown with what this phone sent rather than what the server holds
+    // (a title changed elsewhere put back, the old kind's stars).
     @Test func savedWordsShowWhenTodayCantBeRead() async {
         var after = Self.before
-        after.text = "Ask about the new job "
+        after.details = "And the commute"
+        after.countsAs = .text
+        let held = Self.bubble.replacingOccurrences(of: "Ask how the week went", with: "Call Noah")
+            .replacingOccurrences(of: #""details":"""#, with: #""details":"And the commute""#)
+            .replacingOccurrences(of: #""countsAs":"call","stars":40"#, with: #""countsAs":"text","stars":10"#)
         let (store, _) = await store(then: [
-            .json(.ok, #"{"bubble":\#(Self.bubble),"changeId":null}"#), .json(.internalServerError, "{}"),
+            .json(.ok, #"{"bubble":\#(held),"changeId":null}"#), .json(.internalServerError, "{}"),
             .json(.internalServerError, "{}"), .json(.internalServerError, "{}"),
         ])
         #expect(await store.change("n1", from: Self.before, to: after) == nil)
-        #expect(store.board?.days.first?.open.first?.title == "Ask about the new job")
+        let shown = store.board?.days.first?.open.first
+        #expect(shown?.title == "Call Noah" && shown?.nudge?.details == "And the commute")
+        #expect(shown?.countsAs == .text && shown?.stars == 10)
     }
 
     // Break: a field you didn't touch sent back as it read when you started (changing only Details on this phone
