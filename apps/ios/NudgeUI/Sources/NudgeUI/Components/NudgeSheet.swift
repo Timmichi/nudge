@@ -6,6 +6,10 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     let eyebrow: String?
     let content: Content
     let footer: Footer
+    /// Where the fields end and the buttons start, on screen. The fields run under the buttons when they end lower:
+    /// with the keyboard up, or a sheet longer than the screen.
+    @State private var fieldsBottom: CGFloat = 0
+    @State private var footerTop: CGFloat = .infinity
 
     /// - Parameters:
     ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label.
@@ -28,15 +32,44 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, NudgeSpace.xl)
             .padding(.top, NudgeSpace.xxl)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).maxY
+            } action: {
+                fieldsBottom = $0
+            }
         }
         .scrollBounceBehavior(.basedOnSize)
-        // The buttons stay at the bottom while the fields scroll above them.
+        // The buttons stay at the bottom, above the keyboard when it's up, while the fields scroll above them. When
+        // fields run under them, they get the sheet's own backing, so no words show through and no tap lands on a
+        // field hidden behind them; scrolling brings every field up above them. With nothing under them, no backing,
+        // so the sheet looks as it always has.
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: NudgeSpace.s) { footer }
                 .padding(.horizontal, NudgeSpace.xl)
                 .padding(.top, NudgeSpace.s)
                 .padding(.bottom, NudgeSpace.xl)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .global).minY
+                } action: {
+                    footerTop = $0
+                }
+                .background { if fieldsBottom > footerTop + 1 { SheetFooterBacking() } }
         }
+    }
+}
+
+/// Behind a sheet's buttons when fields run under them: the sheet's frosting and tint, so it reads as the sheet itself,
+/// with a hairline on top where the fields go under. Down to the sheet's bottom edge, never into the keyboard.
+private struct SheetFooterBacking: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Rectangle()
+            .fill(NudgeGlass.sheetTint(dark: scheme == .dark).bottom)
+            .background(.regularMaterial)
+            .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
+            .ignoresSafeArea(.container, edges: .bottom)
+            .accessibilityHidden(true)
     }
 }
 
