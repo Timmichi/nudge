@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The page behind Nudge's screens (spec F3: "the gradient and backdrop circles are one layer behind the whole screen,
+/// The page behind Today (spec F3: "the gradient and backdrop circles are one layer behind the whole screen,
 /// header and bottom bar included"; the final Today frame and `Obsidian/today`): the sky's gradient with four big
 /// faint circles, and in light four tiny bubbles too. It fills the whole screen, safe areas included, so nothing stops
 /// at a hard line.
@@ -88,6 +88,11 @@ extension View {
     /// Puts the sky (gradient and backdrop circles) behind this view, across the whole screen.
     public func nudgeSky() -> some View {
         background { NudgeSky() }
+    }
+
+    /// Puts the plain page behind this view, across the whole screen: Friends and Coming up. Only Today has the sky.
+    public func nudgePlainPage() -> some View {
+        background { NudgeColor.plainPage.ignoresSafeArea() }
     }
 }
 
