@@ -151,6 +151,10 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
             if progress > 0 && reduceMotion { drawer.opacity(progress) }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: isOpen)
+        // A drag whose view went away mid-way (typing started, or the menu closed it) never ends: drop it, so the page
+        // can't stay part-way open (from code review).
+        .onChange(of: edgeSwipe) { drag = 0 }
+        .onChange(of: isOpen) { drag = 0 }
     }
 
     @ViewBuilder private var edge: some View {
@@ -169,8 +173,9 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
         }
     }
 
+    /// Kept while the drawer is open, even when a finger has pushed the page all the way back, so the push still ends.
     @ViewBuilder private func dim(_ progress: CGFloat) -> some View {
-        if progress > 0 {
+        if isOpen || progress > 0 {
             Color.black.opacity(0.22 * progress).ignoresSafeArea()
                 .onTapGesture { finish(open: false) }
                 .gesture(
