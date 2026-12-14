@@ -31,7 +31,7 @@ struct NudgeDetailsSheet: View {
                 systemImage: "calendar", value: words.day(today: today), trailing: words.fixed ? .link("Fixed") : .none)
         } footer: {
             // The tip from frame UpNext/hold-rhythm-due · tip, in the spec's words.
-            if tipShown, let name = words.name {
+            if tipShown, nudge.notToday == .lockedDueToday, let name = words.name {
                 NudgeField("\(name)'s due today") {
                     Text(
                         "It can't wait for tomorrow. Any catch-up counts: a text, a call, a promise for today, or We "
