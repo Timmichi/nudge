@@ -19,12 +19,13 @@ export type Deleted = { status: "deleted" } | { status: "not_found" } | { status
 export interface DeletedStore {
   // Moves an open promise, before its day, to Recently deleted. Already there: nothing new.
   remove(userId: string, today: string, now: Date, id: string): Promise<Deleted>;
-  // Brings it back; one whose day has passed comes back called off, so restoring never breaks a promise. Not
-  // deleted: answered as it is.
-  restore(userId: string, timeZone: string, today: string, id: string): Promise<YourBubble | null>;
+  // Brings it back; one whose day has passed (by `today`) comes back called off, so restoring never breaks a promise.
+  // Not deleted: answered as it is. null from its wipe day on, counted in real days (`realToday`, no Next days), as
+  // the wipe counts them.
+  restore(userId: string, timeZone: string, today: string, realToday: string, id: string): Promise<YourBubble | null>;
   // Your promises in Recently deleted, newest first, with the day each was deleted in `timeZone`; none past its wipe day
-  // (`today`), whether or not the job has run yet.
-  recentlyDeleted(userId: string, timeZone: string, today: string): Promise<DeletedPromise[]>;
+  // (by `realToday`, as restore), whether or not the job has run yet.
+  recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedPromise[]>;
   // Gone for good ("Delete now"); false when it isn't yours or isn't in Recently deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
 }
@@ -45,7 +46,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         return { status: "deleted" };
       });
     },
-    restore(userId, timeZone, today, id) {
+    restore(userId, timeZone, today, realToday, id) {
       return inTransaction(pool, async (db) => {
         if (!isBubbleId(id)) return null;
         await lockWithFriends(db, userId, id);
@@ -53,7 +54,7 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         if (bubble === null || bubble.deletedAt === null || bubble.day === null) return bubble;
         // From its wipe day on it's gone, whether or not the job has run yet.
         // (In the same time zone `today` was worked out in.)
-        if (today >= wipedOn(dayAt(timeZone, bubble.deletedAt).date)) return null;
+        if (realToday >= wipedOn(dayAt(timeZone, bubble.deletedAt).date)) return null;
         await db.query("update bubbles set deleted_at = null where id = $1", [bubble.id]);
         for (const state of new Set(bubble.rows.map((r) => r.state))) {
           const after = restoredState(state, bubble.day, today);
@@ -68,13 +69,13 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         return reread(db, userId, bubble.id);
       });
     },
-    async recentlyDeleted(userId, timeZone, today) {
+    async recentlyDeleted(userId, timeZone, realToday) {
       const bubbles = await readBubbles(pool, userId, "b.deleted_at is not null");
       return bubbles
         .flatMap((bubble) => (bubble.deletedAt === null ? [] : [{ bubble, deletedAt: bubble.deletedAt }]))
         .sort((a, b) => b.deletedAt.getTime() - a.deletedAt.getTime())
         .map(({ bubble, deletedAt }) => ({ bubble, deletedAt, deletedOn: dayAt(timeZone, deletedAt).date }))
-        .filter(({ deletedOn }) => wipedOn(deletedOn) > today);
+        .filter(({ deletedOn }) => wipedOn(deletedOn) > realToday);
     },
     deleteNow(userId, id) {
       return inTransaction(pool, async (db) => {

@@ -24,7 +24,8 @@ let sam: string;
 let leo: string;
 
 beforeAll(async () => {
-  accounts = await testAccounts(pool);
+  // Staging's, which reads pretend days (Next day), for the real-days test.
+  accounts = await testAccounts(pool, { stagingRoutes: true });
 });
 
 beforeEach(async () => {
@@ -53,6 +54,19 @@ describe("GET /v1/recently-deleted", () => {
     expect((await deletedFriends(a)).map((f) => f.id)).toEqual([leo]);
     await call(a, "POST", `/v1/friends/${leo}/restore`);
     expect(await deletedFriends(a)).toEqual([]);
+  });
+});
+
+describe("Recently deleted and Next day", () => {
+  // It counts real days, as the wipe does (specs/006-nudges, "Pretend days"): a month of Next days neither hides Sam,
+  // nor stops adding him again from offering him back, nor stops Restore. Break: any of the three using the pretend
+  // today.
+  it("counts real days, whatever Next day says", async () => {
+    await call(a, "DELETE", `/v1/friends/${sam}`);
+    await pool.query("update users set days_ahead = 31 where id = $1", [a.id]);
+    expect((await deletedFriends(a)).map((f) => f.id)).toEqual([sam]);
+    expect((await call(a, "POST", "/v1/friends", { firstName: "Sam" })).json()).toEqual({ error: "in_recently_deleted", id: sam });
+    expect((await call(a, "POST", `/v1/friends/${sam}/restore`)).statusCode).toBe(200);
   });
 });
 

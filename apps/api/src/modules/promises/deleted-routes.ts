@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { FriendStore } from "../friends/friends.js";
 import { FriendShape, present as presentFriend } from "../friends/routes.js";
-import { todayFor } from "../../rules/day.js";
+import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
@@ -71,8 +71,11 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayFor(account, clock());
-        const bubble = await bubbles.restore(request.userId, account.timeZone, now.date, request.params.id);
+        const moment = clock();
+        const now = todayFor(account, moment);
+        // Recently deleted counts real days, so Next day never hides something early (specs/006-nudges).
+        const real = dayAt(account.timeZone, moment).date;
+        const bubble = await bubbles.restore(request.userId, account.timeZone, now.date, real, request.params.id);
         if (bubble === null) return reply.code(404).send({ error: "not_found" });
         return present(bubble, now);
       },
@@ -93,10 +96,13 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayFor(account, clock());
+        const moment = clock();
+        const now = todayFor(account, moment);
+        // Real days, as restore and the wipe count them.
+        const real = dayAt(account.timeZone, moment).date;
         const [deleted, deletedFriends] = await Promise.all([
-          bubbles.recentlyDeleted(request.userId, account.timeZone, now.date),
-          friends.recentlyDeleted(request.userId, account.timeZone, now.date),
+          bubbles.recentlyDeleted(request.userId, account.timeZone, real),
+          friends.recentlyDeleted(request.userId, account.timeZone, real),
         ]);
         return {
           promises: deleted.map(({ bubble, deletedAt, deletedOn }) => ({

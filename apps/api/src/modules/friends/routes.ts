@@ -11,7 +11,7 @@ import {
   type NewFriend,
   type StoredFriend,
 } from "./friends.js";
-import { todayFor, type Today } from "../../rules/day.js";
+import { dayAt, todayFor, type Today } from "../../rules/day.js";
 import { changeRhythm, stretchOf } from "../../rules/rhythm.js";
 import { groups, standingOf } from "./standing.js";
 
@@ -219,9 +219,11 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const added: NewFriend = { firstName, middleName, lastName, contactId, rhythmDays, birthday };
-        const today = todayFor(account, now());
+        const moment = now();
+        const today = todayFor(account, moment);
         if (request.body.startFresh !== true) {
-          const deleted = await friends.recentlyDeleted(request.userId, account.timeZone, today.date);
+          // Real days, as Recently deleted counts them.
+          const deleted = await friends.recentlyDeleted(request.userId, account.timeZone, dayAt(account.timeZone, moment).date);
           // The same contact first, then the same name; each newest first, so the one deleted last is offered.
           const match =
             deleted.find(({ friend }) => sameContact(friend, added)) ?? deleted.find(({ friend }) => sameName(friend, added));
@@ -430,8 +432,11 @@ export function friendsRoutes(friends: FriendStore, users: UserStore, now: () =>
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const today = todayFor(account, now());
-        const friend = await friends.restore(request.userId, account.timeZone, today.date, request.params.id);
+        const moment = now();
+        const today = todayFor(account, moment);
+        // Real days for the wipe day, as Recently deleted counts them; `today` for the promises' days.
+        const real = dayAt(account.timeZone, moment).date;
+        const friend = await friends.restore(request.userId, account.timeZone, today.date, real, request.params.id);
         if (friend === null) return reply.code(404).send({ error: "not_found" });
         return present(friend, today);
       },

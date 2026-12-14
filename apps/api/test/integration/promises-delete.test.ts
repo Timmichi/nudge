@@ -24,7 +24,8 @@ let sam: string;
 let basketball: string;
 
 beforeAll(async () => {
-  accounts = await testAccounts(pool);
+  // Staging's, which reads pretend days (Next day), for the real-days test.
+  accounts = await testAccounts(pool, { stagingRoutes: true });
 });
 
 beforeEach(async () => {
@@ -75,6 +76,16 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     accounts.clock.now = at("2026-12-13");
     expect((await restore(a, basketball)).json()).toMatchObject({ state: "cancelled" });
     expect(await recentlyDeleted(a)).toEqual([]);
+  });
+
+  // Recently deleted counts real days, as the wipe does (specs/006-nudges, "Pretend days"), so a month of Next days
+  // neither hides it nor stops Restore; its day has passed by then, so it comes back called off. Break: the list or
+  // restore using the pretend today.
+  it("counts real days, whatever Next day says", async () => {
+    await remove(a, basketball);
+    await pool.query("update users set days_ahead = 31 where id = $1", [a.id]);
+    expect((await recentlyDeleted(a)).map((p) => p.id)).toEqual([basketball]);
+    expect((await restore(a, basketball)).json()).toMatchObject({ id: basketball, state: "cancelled" });
   });
 
   // Spec: a wipe adds the rows' stars to users.stars_from_wiped first. Break: Delete now taking Sam's early keep back.
