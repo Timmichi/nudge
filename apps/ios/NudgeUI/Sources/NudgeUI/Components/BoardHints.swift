@@ -27,11 +27,11 @@ public struct StripPill: View {
             HStack(spacing: 5) {
                 if scrolled {
                     Image(systemName: "arrow.counterclockwise").font(NudgeFont.pillDetail.weight(.bold))
-                        .transition(.blurReplace)
+                        .transition(swap)
                 } else if stretched {
-                    Image(systemName: "hand.draw").font(NudgeFont.pillDetail.weight(.bold)).transition(.blurReplace)
+                    Image(systemName: "hand.draw").font(NudgeFont.pillDetail.weight(.bold)).transition(swap)
                 }
-                Text(words).font(NudgeFont.pill).contentTransition(.interpolate)
+                Text(words).font(NudgeFont.pill).contentTransition(reduceMotion ? .opacity : .interpolate)
                 if !scrolled {
                     Image(systemName: "chevron.right").font(NudgeFont.caption.weight(.heavy))
                         .phaseAnimator(reduceMotion ? [false] : [false, true]) { arrow, out in
@@ -39,7 +39,7 @@ public struct StripPill: View {
                         } animation: { _ in
                             .easeInOut(duration: 0.7)
                         }
-                        .transition(.blurReplace)
+                        .transition(swap)
                 }
             }
             .foregroundStyle(NudgeColor.ink)
@@ -52,7 +52,7 @@ public struct StripPill: View {
         .buttonStyle(.plain)
         // "6 more" is only a sign (swipe the bubbles); only "Back to start" is a button.
         .allowsHitTesting(scrolled)
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: scrolled)
+        .animation(reduceMotion ? NudgeMotion.settle : .spring(response: 0.4, dampingFraction: 0.8), value: scrolled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             scrolled ? "Back to the first bubbles" : "\(count) more bubbles. Swipe sideways to see them."
@@ -71,6 +71,9 @@ public struct StripPill: View {
             }
         }
     }
+
+    /// Its parts blur into each other as it changes; with Reduce Motion they only fade.
+    private var swap: AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
 
     private var words: String {
         if scrolled { return "Back to start" }

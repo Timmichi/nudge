@@ -16,7 +16,7 @@ struct BubbleStrip {
     /// Until someone scrolls once, the peeking bubble nudges in now and then and the "N more" pill shows. The view keeps
     /// whether anyone ever has, so it's set false for a strip made after that.
     var teasing = true
-    /// Reduce Motion: no nudging in and no drift.
+    /// Reduce Motion: no nudging in and no drift, and a scroll or a glide ends at its place at once.
     var still = false
 
     private var velocity: Double = 0
@@ -129,6 +129,13 @@ struct BubbleStrip {
         velocity = min(max(units, -6), 6)
     }
 
+    /// A bubble was lifted: the strip stops where it is, and only settles onto the nearest bubble.
+    mutating func stop() {
+        velocity = 0
+        goal = nil
+        landing = nil
+    }
+
     /// Glides to a place on the strip: back to the start, or after a bubble is done.
     mutating func glide(to target: Double) {
         goal = min(max(target, minScroll), maxScroll)
@@ -139,6 +146,8 @@ struct BubbleStrip {
     mutating func step(_ dt: Double) {
         clock += dt
         guard !dragging else { return }
+        // Reduce Motion: no glide, coasting or spring; it's at its place in one frame.
+        if still { return land(on: goal ?? min(max(scroll.rounded(), minScroll), maxScroll)) }
         if let g = goal {
             velocity += ((g - scroll) * 30 - velocity * 9) * dt
             scroll += velocity * dt

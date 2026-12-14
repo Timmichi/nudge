@@ -147,4 +147,36 @@ struct BubbleStripTests {
         #expect(farthest <= s.maxScroll + 0.05)
         #expect(s.scroll == s.maxScroll)
     }
+
+    /// Breaks if lifting a bubble after a flick leaves the strip running on (CodeRabbit on #276): the held bubble would
+    /// slide toward an end and fade away under the finger. Stopped, it only settles onto the nearest bubble.
+    @Test func liftingABubbleStopsAFlick() {
+        var s = strip((0..<10).map { "b\($0)" })
+        s.dragBegan()
+        _ = s.dragChanged(0.2)
+        s.dragEnded(velocity: 6)
+        s.step(1.0 / 60)
+        let stoppedAt = s.scroll
+        s.stop()
+        run(&s, seconds: 2)
+        #expect(abs(s.scroll - stoppedAt) <= 0.5)
+        #expect(!s.moving)
+    }
+
+    /// Breaks if the strip still glides, coasts or springs with Reduce Motion on (CodeRabbit on #276): going back to
+    /// the start and letting go of a flick each finish in one frame.
+    @Test func withReduceMotionTheStripMovesInOneFrame() {
+        var s = strip((0..<10).map { "b\($0)" })
+        s.still = true
+        s.dragBegan()
+        _ = s.dragChanged(3.3)
+        s.dragEnded(velocity: 6)
+        s.step(1.0 / 60)
+        #expect(s.scroll == 4)
+        #expect(!s.moving)
+        s.glide(to: s.minScroll)
+        s.step(1.0 / 60)
+        #expect(s.scroll == s.minScroll)
+        #expect(!s.moving)
+    }
 }

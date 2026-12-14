@@ -106,6 +106,15 @@ struct BubblePhysics {
         }
     }
 
+    /// Every bubble, where it is and where it rests, `dx` points to the right: the board's points start elsewhere now.
+    mutating func shift(by dx: CGFloat) {
+        for i in bodies.indices {
+            bodies[i].position.x += dx
+            bodies[i].spot.x += dx
+        }
+        heldPoint?.x += dx
+    }
+
     /// The strip has moved: each bubble's spot, size and visibility now, by its id.
     mutating func follow(_ targets: [String: (spot: CGPoint, size: CGFloat, fade: Double)]) {
         for i in bodies.indices {

@@ -376,4 +376,19 @@ struct BubblePhysicsTests {
         let live = arming.move(over: .skip).live
         #expect(live == .skip)
     }
+
+    /// Breaks if a shift moves where the bubbles are but not where they rest (CodeRabbit on #276): when the strip turns
+    /// back into a cluster the board's points start elsewhere, and every bubble would slide 50 pt sideways at once.
+    @Test func aShiftMovesEachBubbleAndItsSpotTogether() {
+        var physics = BubblePhysics()
+        physics.still = true
+        physics.arrange(["a", "b"], on: spots, entry: entry)
+        let before = positions(physics)
+        physics.shift(by: -50)
+        _ = physics.step(1.0 / 60)
+        for body in physics.bodies {
+            #expect(body.position.x == (before[body.id]?.x ?? 0) - 50)
+            #expect(body.spot.x == body.position.x)
+        }
+    }
 }

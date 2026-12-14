@@ -61,6 +61,7 @@ struct TodayView: View {
     /// The hint holds the line under the bubbles now.
     @State private var hintOn = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Four or fewer: the board's spots, most prominent first, each bubble's centre on a 402 × 478 pt board (the final
@@ -156,8 +157,8 @@ struct TodayView: View {
             }
             .padding(.horizontal, NudgeSpace.m)
         }
-        // When Today opens: the hint, if one is due.
-        .task(id: voiceOver) { await showHint() }
+        // When Today opens, and each time the app comes back to it (maybe on a new day): the hint, if one is due.
+        .task(id: [voiceOver, phase == .active]) { await showHint() }
         .coordinateSpace(.named(Self.space))
         .onDisappear {
             effects.stop()
@@ -189,7 +190,7 @@ struct TodayView: View {
     /// timed hint shows.
     private func showHint() async {
         let now = Date.now
-        guard hintWords != nil, !voiceOver, !bubbles.isEmpty,
+        guard phase == .active, hintWords != nil, !voiceOver, !bubbles.isEmpty,
             BottomLine.hintDue(lastShown: Date(timeIntervalSince1970: hintShownAt), now: now)
         else { return }
         hintShownAt = now.timeIntervalSince1970
