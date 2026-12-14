@@ -77,11 +77,9 @@ export async function payStars(
   return paid;
 }
 
-// A row's ledger rows and its stars_earned, as worked out: its kind row always (a row that paid nothing still has
-// one, so the ledger has every done row), its Kept your word row when there is a bonus to earn. Both are written at
-// once with one created_at, so the two stay one part once the bubble is wiped. It's done order: the clock now, not
-// the transaction's start, as keeps take turns (the keep lock), and at least a millisecond after your last row, so
-// the rows of one keep (one per friend) never tie. A row already in the ledger keeps its created_at.
+// A row's ledger rows and stars_earned: its kind row always (so the ledger has every done row), its Kept your word row
+// when there's a bonus to earn. One created_at for both (one part, even once wiped), in done order: the clock (keeps
+// take turns, the keep lock), at least 1 ms after your last row so one keep's rows never tie; kept on a resend.
 export async function recordStars(db: Db, row: Row, done: { worth: Stars; paid: Stars; kind: CountsAs; day: string }): Promise<void> {
   if (done.worth.keptYourWord === 0) {
     await db.query(
