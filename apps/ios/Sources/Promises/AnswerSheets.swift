@@ -90,6 +90,7 @@ struct NewDaySheet: View {
     let photos: ContactPhotos
     @State private var day: String?
     @State private var calendarShown = false
+    @Environment(\.nudgeSheetExpanded) private var expanded
 
     private var today: String { store.board?.days.first?.date ?? promise.day }
 
@@ -116,6 +117,8 @@ struct NewDaySheet: View {
                 NudgeButton("Another date…", systemImage: "calendar", kind: .outlined) {
                     if day == nil { day = LocalDay.adding(1, to: today) }
                     calendarShown = true
+                    // Full height for the month, so paging to a month with six weeks doesn't move the arrows.
+                    expanded?.wrappedValue = true
                 }
                 .fixedSize()
             }

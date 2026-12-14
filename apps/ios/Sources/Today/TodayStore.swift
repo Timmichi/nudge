@@ -439,12 +439,13 @@ enum TodaySheet {
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
 
-    /// How tall: the card and the day picker need the whole height; a question, and a nudge's fields and four answers
-    /// (frame Sheet/details · rhythm nudge), are as tall as what's on them.
+    /// How tall: the card needs the whole height; a question, Pick a new day's seven days (full height once "Another
+    /// date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge), are as
+    /// tall as what's on them.
     var height: NudgeSheetHeight {
         switch self {
-        case .card, .newDay: .full
-        case .nudge, .cantMakeIt, .stillWant, .stillWantNudge: .fit
+        case .card: .full
+        case .nudge, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
         }
     }
 

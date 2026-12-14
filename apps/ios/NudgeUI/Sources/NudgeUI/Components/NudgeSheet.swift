@@ -14,11 +14,10 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     /// with the keyboard up, or a sheet longer than the screen.
     @State private var fieldsBottom: CGFloat = 0
     @State private var footerTop: CGFloat = .infinity
-    /// How tall the fields and the buttons are, for a sheet that fits what's on it.
+    /// How tall the fields and the buttons are, for a sheet that fits what's on it: the sheet's height is exactly
+    /// these two, as the system puts the home indicator's strip below it.
     @State private var fieldsHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
-    /// The sheet's own safe area under the buttons (the home indicator's), which the system adds below them.
-    @State private var bottomInset: CGFloat = 0
     /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
     /// days) but never shrinks while it's open, so it doesn't move under the finger while you type (Save taking the
     /// place of a nudge's four answers).
@@ -75,11 +74,17 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
             .padding(.top, NudgeSheetSpace.top)
             // With the footer's own top padding, the gap from the last field to the first button.
             .padding(.bottom, NudgeSheetSpace.toButtons - NudgeSpace.s)
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .global)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).maxY
             } action: {
-                fieldsBottom = $0.maxY
-                fieldsHeight = $0.height
+                fieldsBottom = $0
+            }
+            // In the sheet's own points: a short sheet floats a little smaller than the screen, so its size on
+            // screen is less than the height it asks for.
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                fieldsHeight = $0
             }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -92,22 +97,20 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
                 .padding(.horizontal, NudgeSheetSpace.side)
                 .padding(.top, NudgeSpace.s)
                 .padding(.bottom, NudgeSheetSpace.bottom)
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .global).minY
                 } action: {
-                    footerTop = $0.minY
-                    footerHeight = $0.height
+                    footerTop = $0
                 }
-                .background { if fieldsBottom > footerTop + 1 { SheetFooterBacking() } }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    footerHeight = $0
+                }
+                // The fields' own bottom margin can sit under the buttons' top margin with nothing to hide.
+                .background { if fieldsBottom > footerTop + NudgeSheetSpace.toButtons { SheetFooterBacking() } }
         }
-        .onGeometryChange(for: CGFloat.self) {
-            $0.safeAreaInsets.bottom
-        } action: { inset in
-            // The keyboard isn't part of the sheet's height: with it up, the sheet rides above it (anything taller than
-            // the home indicator's strip is the keyboard).
-            if inset < NudgeSheet.keyboardAtLeast { bottomInset = inset }
-        }
-        .onChange(of: fieldsHeight + footerHeight + bottomInset, initial: true) { _, height in
+        .onChange(of: fieldsHeight + footerHeight, initial: true) { _, height in
             guard fieldsHeight > 0 && footerHeight > 0 && height > tallest else { return }
             tallest = height
             fit?.wrappedValue = height
@@ -125,11 +128,6 @@ extension NudgeSheet where Content == EmptyView {
             eyebrow: eyebrow, eyebrowEnd: eyebrowEnd, title: title, message: message, content: { EmptyView() },
             footer: footer)
     }
-}
-
-extension NudgeSheet {
-    /// A bottom safe area this tall or more is the keyboard's.
-    fileprivate static var keyboardAtLeast: CGFloat { 100 }
 }
 
 /// A sheet's eyebrow on one line: its words end in "…" before the end part gives way.
@@ -157,13 +155,16 @@ public enum NudgeSheetHeight: Sendable {
     /// As tall as what's on it, with no empty band above or below the buttons (Tim, 2026-12-14). A sheet taller than
     /// the screen opens at full height and scrolls.
     case fit
-    /// Full height: the promise card (with its Pick a day and Who is it with?), Pick a new day, adding a friend.
+    /// Full height: the promise card (with its Pick a day and Who is it with?), adding a friend.
     case full
 }
 
 extension EnvironmentValues {
     /// Where a sheet presented with `.nudgeSheet(height: .fit)` writes how tall its content is.
     @Entry var nudgeSheetFit: Binding<CGFloat>?
+    /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise
+    /// make the sheet grow under the finger (Pick a new day's month calendar). Nil in a sheet that's already full.
+    @Entry public var nudgeSheetExpanded: Binding<Bool>?
 }
 
 /// Behind a sheet's buttons when fields run under them: the sheet's frosting and tint, so it reads as the sheet itself,
@@ -235,6 +236,7 @@ private struct SheetHeight<Sheet: View>: View {
     var body: some View {
         sheet
             .environment(\.nudgeSheetFit, height == .fit ? $content : nil)
+            .environment(\.nudgeSheetExpanded, height == .fit ? $expanded : nil)
             // The choice follows the offered heights in the same update, so it's never one the sheet doesn't offer.
             .presentationDetents(
                 [fitted, .large],
