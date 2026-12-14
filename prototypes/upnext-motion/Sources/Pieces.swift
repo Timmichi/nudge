@@ -1,6 +1,32 @@
 import SwiftUI
 import QuartzCore
 
+// MARK: Background: one layer behind the whole screen, never clipped (F3)
+
+struct Backdrop: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.61, green: 0.78, blue: 0.95), Color(red: 0.84, green: 0.91, blue: 0.97), .white],
+                    startPoint: .top, endPoint: .bottom)
+                ForEach(Array(Self.circles.enumerated()), id: \.offset) { _, c in
+                    Circle()
+                        .fill(.white.opacity(0.12))
+                        .overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1))
+                        .frame(width: c.size, height: c.size)
+                        .position(x: geo.size.width * c.x, y: geo.size.height * c.y)
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private static let circles: [(x: Double, y: Double, size: Double)] = [
+        (0.85, 0.08, 340), (0.05, 0.3, 300), (0.9, 0.55, 320), (0.15, 0.82, 260),
+    ]
+}
+
 // MARK: Header: date on its own line, title and chips on one row (header fix 1)
 
 struct Header: View {

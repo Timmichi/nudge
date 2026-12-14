@@ -224,7 +224,7 @@ struct UpNextView: View {
 
     var body: some View {
         ZStack {
-            // The sky and its bubbles are RootView's DriftingBackdrop, shared by every tab.
+            Backdrop()
             VStack(spacing: 10) {
                 Header(dateLine: dateLine, dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.label,
                        title: selectedDay == 0 ? "Today" : Week.short3[selectedDay],

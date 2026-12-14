@@ -24,95 +24,22 @@ enum AppTab: CaseIterable {
     }
 }
 
-/// The backdrop lives above the tab switch, so changing tabs never restarts it: its bubbles keep drifting through
-/// the switch. Today stays mounted (hidden, not rebuilt) so its board keeps its state.
+/// Each page draws its own background: Today its sky and bubbles, the others plain white. Today stays mounted
+/// (hidden, not rebuilt) so its board keeps its state; the pages swap in one frame, as in the app.
 struct RootView: View {
     let resetTuning: () -> Void
     @State private var tab: AppTab = .today
-    /// Animated on its own, so the sky cross-fades while the pages themselves swap in one frame, as in the app.
-    @State private var sky = true
 
     var body: some View {
         ZStack {
-            DriftingBackdrop(sky: sky)
-            UpNextView(resetTuning: resetTuning, tab: tab, onTab: select)
+            UpNextView(resetTuning: resetTuning, tab: tab, onTab: { tab = $0 })
                 .opacity(tab == .today ? 1 : 0)
                 .allowsHitTesting(tab == .today)
             if tab != .today {
-                ListPage(tab: tab, onTab: select)
+                ListPage(tab: tab, onTab: { tab = $0 })
             }
         }
         .sensoryFeedback(.selection, trigger: tab)
-    }
-
-    private func select(_ next: AppTab) {
-        guard next != tab else { return }
-        tab = next
-        withAnimation(.easeInOut(duration: 0.35)) { sky = next == .today }
-    }
-}
-
-/// One layer behind the whole screen, never clipped (F3). Big faint bubbles drifting on a slow loop (one turn a minute, a few dozen points), on every tab. On Today they sit
-/// on the blue sky in white; on the plain pages the sky fades to white and they turn a light blue-grey, fainter.
-/// Reduce Motion: they stay put.
-struct DriftingBackdrop: View {
-    let sky: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                Color.white
-                LinearGradient(
-                    colors: [Color(red: 0.61, green: 0.78, blue: 0.95), Color(red: 0.84, green: 0.91, blue: 0.97), .white],
-                    startPoint: .top, endPoint: .bottom)
-                    .opacity(sky ? 1 : 0)
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { ctx in
-                    let time = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
-                    ZStack {
-                        ForEach(Self.circles.indices, id: \.self) { i in
-                            let c = Self.circles[i]
-                            let drift = Self.drift(c, time)
-                            ZStack {
-                                Circle()
-                                    .fill(.white.opacity(0.12))
-                                    .overlay(Circle().stroke(.white.opacity(0.45), lineWidth: 1))
-                                    .opacity(sky ? 1 : 0)
-                                Circle()
-                                    .fill(Color(red: 0.86, green: 0.91, blue: 0.97).opacity(0.22))
-                                    .overlay(Circle().stroke(Color(red: 0.64, green: 0.72, blue: 0.84).opacity(0.35), lineWidth: 1))
-                                    .opacity(sky ? 0 : 1)
-                            }
-                            .frame(width: c.size, height: c.size)
-                            .position(x: geo.size.width * c.x + drift.width, y: geo.size.height * c.y + drift.height)
-                        }
-                    }
-                }
-            }
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-
-    private struct Drifter {
-        let x: Double, y: Double, size: Double
-        /// How far it wanders each way, in points, and where in the minute it starts.
-        let reach: Double, phase: Double
-    }
-
-    private static let loop: Double = 60
-
-    private static let circles: [Drifter] = [
-        Drifter(x: 0.85, y: 0.08, size: 340, reach: 34, phase: 0.0),
-        Drifter(x: 0.05, y: 0.30, size: 300, reach: 40, phase: 0.27),
-        Drifter(x: 0.90, y: 0.55, size: 320, reach: 30, phase: 0.55),
-        Drifter(x: 0.15, y: 0.82, size: 260, reach: 38, phase: 0.8),
-    ]
-
-    /// A slow ellipse: x and y on the same one-minute loop, a quarter turn apart.
-    private static func drift(_ c: Drifter, _ time: Double) -> CGSize {
-        let a = (time / loop + c.phase) * 2 * .pi
-        return CGSize(width: c.reach * sin(a), height: c.reach * 0.7 * cos(a))
     }
 }
 
@@ -150,23 +77,25 @@ struct ListPage: View {
     let tab: AppTab
     let onTab: (AppTab) -> Void
 
+    /// Rows scroll under the header and the bottom bar, which sit on the system's frosted scroll edge
+    /// rather than cutting the rows off.
     var body: some View {
-        VStack(spacing: 10) {
-            PageHeader(eyebrow: eyebrow, title: tab.title)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    switch tab {
-                    case .friends: friends
-                    case .comingUp: comingUp
-                    default: notes
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                switch tab {
+                case .friends: friends
+                case .comingUp: comingUp
+                default: notes
                 }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 24)
             }
-            .scrollContentBackground(.hidden)
-            BottomBar(showStrip: true, tab: tab, onTab: onTab) { EmptyView() }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 24)
         }
+        .scrollEdgeEffectStyle(.hard, for: .top)
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .safeAreaBar(edge: .top) { PageHeader(eyebrow: eyebrow, title: tab.title).padding(.bottom, 10) }
+        .safeAreaBar(edge: .bottom) { BottomBar(showStrip: true, tab: tab, onTab: onTab) { EmptyView() } }
+        .background(Color.white.ignoresSafeArea())
     }
 
     private var eyebrow: String {
