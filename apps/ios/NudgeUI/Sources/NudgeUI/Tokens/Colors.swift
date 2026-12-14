@@ -8,6 +8,9 @@ public enum NudgeColor {
     public static let background = Color(light: 0xEAF1F9, dark: 0x0A0B0F)
     /// A slightly deeper page, for areas set back from the background.
     public static let backgroundDeep = Color(light: 0xDCE6F2, dark: 0x060709)
+    /// Friends and Coming up stand on a plain page (Tim, 2026-12-13): white, as in their final frames, and Obsidian's
+    /// near-black in dark. Only Today has the sky.
+    public static let plainPage = Color(light: 0xFFFFFF, dark: 0x0A0B0F)
     /// Cards, fields and solid buttons.
     public static let paper = Color(light: 0xFFFFFF, dark: 0x1B1D25)
     /// Main text.

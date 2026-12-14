@@ -41,6 +41,8 @@ public struct PromiseRow: View {
         .padding(.horizontal, NudgeSpace.m).padding(.vertical, 10)
         .frame(minHeight: 64)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
+        // A hairline, so the white card still reads on Coming up's plain white page.
+        .overlay { RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.chipEdge, lineWidth: 1) }
         .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.row))
         .accessibilityElement(children: .ignore)
         // Every name, since the title shortens several to "Sam +2".
@@ -132,9 +134,9 @@ struct ComingUpRowsStates: View {
 }
 
 #Preview("Coming up rows") {
-    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.sky)
+    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.plainPage)
 }
 
 #Preview("Coming up rows, dark") {
-    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.sky).preferredColorScheme(.dark)
+    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.plainPage).preferredColorScheme(.dark)
 }
