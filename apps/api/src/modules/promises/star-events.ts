@@ -17,6 +17,9 @@ interface Row {
 export interface Stored extends Part {
   bubbleId: string | null;
   key: string;
+  // Its bubble or its row was wiped (Delete now, a friend deleted for good): there's no stars_earned left to write, so
+  // Undo leaves what it paid as it is.
+  stays: boolean;
 }
 
 // The parts of your ledger in `day`'s week, in done order (first written first). A part is a bubble's kind and Kept
@@ -33,10 +36,12 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
     day: string;
     text: string | null;
     created_at: string;
+    stays: boolean;
   }>(
     `select e.id, e.bubble_id, e.friend_id, e.reason, e.worth, e.amount, e.day::text as day, b.text,
-            e.created_at::text as created_at
+            e.created_at::text as created_at, m.user_id is null as stays
      from star_events e left join bubbles b on b.id = e.bubble_id
+       left join bubble_members m on m.bubble_id = e.bubble_id and m.user_id = e.user_id and m.friend_id is not distinct from e.friend_id
      where e.user_id = $1 and e.day between $2::date and $3::date
      order by e.created_at, e.id`,
     [userId, monday, addDays(monday, 6)],
@@ -53,6 +58,7 @@ export async function weekParts(db: Db, userId: string, day: string): Promise<St
       worth: { kind: 0, keptYourWord: 0 },
       paid: { kind: 0, keptYourWord: 0 },
       words,
+      stays: r.stays,
     };
     const field = r.reason === "kind" ? "kind" : "keptYourWord";
     part.worth[field] += r.worth;
@@ -72,7 +78,7 @@ export async function payStars(
 ): Promise<Award> {
   const words = row.friendId === null ? sameWords(done.text) : null;
   const paid = award(done.worth, row.friendId === null, earlierFor(row.friendId, done.day, words, week));
-  week.push({ key: `${row.bubbleId} ${row.friendId ?? ""}`, bubbleId: row.bubbleId, friendId: row.friendId, day: done.day, worth: done.worth, paid: paid.paid, words });
+  week.push({ key: `${row.bubbleId} ${row.friendId ?? ""}`, bubbleId: row.bubbleId, friendId: row.friendId, day: done.day, worth: done.worth, paid: paid.paid, words, stays: false });
   await recordStars(db, row, { ...done, paid: paid.paid });
   return paid;
 }
@@ -116,17 +122,17 @@ export async function forgetStars(db: Db, row: Row): Promise<void> {
 }
 
 // After Undo took the `undone` parts (keys) out of the week's ledger, each part done after them pays again from what's
-// left (rules/stars.ts repay); its ledger rows and stars_earned take the new amounts. A wiped bubble's part stays as
-// it was paid (it has no bubble row to write), and still counts toward the limits.
+// left (rules/stars.ts repay); its ledger rows and stars_earned take the new amounts. A wiped part stays as it was
+// paid (it has no stars_earned to write), and still counts toward the limits.
 export async function repayAfterUndo(db: Db, userId: string, week: Stored[], undone: string[]): Promise<void> {
   let parts = week;
   for (const key of undone) {
     const at = parts.findIndex((p) => p.key === key);
-    if (at !== -1) parts = repay(parts, at, (p) => p.bubbleId === null);
+    if (at !== -1) parts = repay(parts, at, (p) => p.stays);
   }
   for (const part of parts) {
     const was = week.find((p) => p.key === part.key);
-    if (part.bubbleId === null || was === undefined) continue;
+    if (part.stays || was === undefined) continue;
     if (was.paid.kind === part.paid.kind && was.paid.keptYourWord === part.paid.keptYourWord) continue;
     for (const [reason, amount] of [["kind", part.paid.kind], ["kept_your_word", part.paid.keptYourWord]] as const) {
       await db.query(

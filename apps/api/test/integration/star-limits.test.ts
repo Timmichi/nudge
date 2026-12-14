@@ -190,4 +190,26 @@ describe("Undo", () => {
     await undo(text, kept);
     expect(await paidFor(leoCall, leo)).toEqual({ ledger: 10, earned: 10 });
   });
+
+  // A friend deleted for good whose group bubble lives on: their part has no stars_earned left. Break: Undo paying
+  // Priya's part the 10 it frees, in the ledger only, so a rollback (stars_earned) shows 790 and the ledger 800.
+  it("passes over a deleted friend's part of a group call", async () => {
+    const leo = await friend(a, "Leo");
+    await earlierThisWeek(a, 790);
+    // Earned for a friend since wiped: in the rollback's total too.
+    await pool.query("update users set stars_from_wiped = 790 where id = $1", [a.id]);
+    const text = await today(a, "text", [sam]);
+    const kept = await keep(a, text);
+    await keep(a, await today(a, "call", [priya, leo]));
+    await call(a, "DELETE", `/v1/friends/${priya}`);
+    await call(a, "DELETE", `/v1/recently-deleted/friends/${priya}`);
+    await undo(text, kept);
+    const totals = await pool.query(
+      `select (select sum(amount)::int from star_events where user_id = $1) as ledger,
+              (select stars_from_wiped + (select coalesce(sum(stars_earned), 0)::int from bubble_members where user_id = $1)
+               from users where id = $1) as earned`,
+      [a.id],
+    );
+    expect(totals.rows[0]).toEqual({ ledger: 800, earned: 800 });
+  });
 });
