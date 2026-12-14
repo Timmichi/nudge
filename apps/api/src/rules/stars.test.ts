@@ -122,17 +122,35 @@ describe("Undo", () => {
     expect(repay(runs, 0)[2]).toEqual({ ...runs[3], paid: stars(10) });
   });
 
-  // A wiped bubble's part can't be written again, so what it paid still counts. Break: the wiped call worked out again
-  // and taking the week's 10 that Undo frees, so Leo's call, which could be paid, stays at 0.
+  // A wiped bubble's part can't be written again, so what it paid still counts, once. Break: the wiped call worked out
+  // again and taking the week's 10 that Undo frees, or counted twice, so Leo's call, which could be paid, stays at 0.
   it("keeps a part that stays as it was paid, and works the rest out after it", () => {
     const text = part("sam", stars(10));
-    const wiped = part("priya", stars(40), stars(0));
+    const wiped = part("priya", stars(40), stars(10));
     const leo = part("leo", stars(40), stars(0));
-    expect(repay([part("noah", stars(790)), text, wiped, leo], 1, (p) => p === wiped)).toEqual([
-      part("noah", stars(790)),
+    expect(repay([part("noah", stars(780)), text, wiped, leo], 1, (p) => p === wiped)).toEqual([
+      part("noah", stars(780)),
       wiped,
       { ...leo, paid: stars(10) },
     ]);
+  });
+
+  // Break: a later part still to be worked out again counted as it was paid before Undo, so Sam's second text holds
+  // his day and the meet-up stays at 70.
+  it("counts later parts only once they're worked out again", () => {
+    const meetUp = part("sam", stars(80), stars(70));
+    const again = part("sam", stars(10), stars(0));
+    expect(repay([part("sam", stars(10)), meetUp, again], 0)).toEqual([{ ...meetUp, paid: stars(80) }, again]);
+  });
+
+  // Break: a part that stays counted only for the parts after it, so one before it takes the stars it holds and the
+  // week passes 800 (770, a run paid 10 then undone, "run" again worth 15 that paid 0, a call that paid the last 20).
+  it("counts what a later part that stays holds, for the parts before it", () => {
+    const noah = part("noah", stars(770));
+    const run = part(null, stars(10), stars(10), monday, "run");
+    const again = part(null, stars(10, 5), stars(0), monday, "run");
+    const call = part("leo", stars(40), stars(20));
+    expect(repay([noah, run, again, call], 1, (p) => p === call)).toEqual([noah, { ...again, paid: stars(10) }, call]);
   });
 
   // Break: rows done before it worked out again, so stars earned before the limits started lose what they kept.
