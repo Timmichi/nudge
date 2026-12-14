@@ -137,6 +137,9 @@ struct HomeView: View {
                             signOut: signOut, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted)
                     }
+                    // Pushed pages (a friend's, Settings, Recently deleted) hide the system bar; the edge swipe still
+                    // goes back from each of them.
+                    .swipeBack()
                 }
                 .nudgeSheet(
                     isPresented: Binding {
