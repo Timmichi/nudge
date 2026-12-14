@@ -48,7 +48,8 @@ The main spec's section 6 names `star_event`, `check_in_day` and `settled_day`. 
 so one row per settled day is simpler than computing cleared days back from the bubbles.
 
 **`star_events`** (new): user, friend (empty for a promise to yourself), bubble (emptied if the bubble is ever wiped),
-reason (`kind` or `kept_your_word`), worth (what it was worth before the week's limit), amount (what it paid, 0 or
+reason (`kind` or `kept_your_word`), worth (what it was worth before any limit: the kind's stars or the bonus, so a
+friend's day can be its biggest thing and an Undo can pass a same-words award on), amount (what it paid, 0 or
 more), kind (copied), source (`bubble`, or `wiped` for stars kept from before the ledger), day (the user's date it
 counts on; empty on a `wiped` row, so no week counts it), created at. Unique per user, bubble, friend and reason.
 
@@ -95,8 +96,8 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
 ## The rules (`src/rules/`, no database)
 
 - **`stars.ts`**: one function, the facts in (what you did, the friend's stars today, the week so far, your own
-  promises today, same words), the award out: amount, reason, why none (`friend_today`, `week_full`, `yourself_today`)
-  and whether it reached the week's 800. The same function gives each bubble its live number (what it would earn now,
+  promises today, same words), the award out: amount, reason, why none (`friend_today`, `week_full`, `yourself_today`;
+  the last also for the same words already paid that day) and whether it reached the week's 800. The same function gives each bubble its live number (what it would earn now,
   leaving the week out), so the bubble and the pill agree, except at the week's limit (a ★80 bubble can pay +30 there,
   and the pill says why). A bubble that would add nothing shows no number. Each friend on a bubble earns on their own
   row, as today; a bubble with several friends shows the most any one of them would still add, and the pill shows
