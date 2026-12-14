@@ -106,7 +106,9 @@ struct PromiseSheet: View {
     /// made from a rhythm nudge (the server only takes days that cover it), or from a nudge the server says renews.
     private var renewsRhythm: Bool {
         if let nudge { return nudge.kind == .rhythm || nudge.renewsRhythm }
-        return (onToday?.renewsRhythm ?? promise?.renewsRhythm ?? false) && moveWarning(for: draft.day) == nil
+        // Only while a friend it renews is still on it.
+        let renewing = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
+        return !renewing.isEmpty && moveWarning(for: draft.day) == nil
     }
 
     /// The move warning for `day`, about the friends still on it.

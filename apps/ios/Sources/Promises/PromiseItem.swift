@@ -32,8 +32,8 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     let state: String
     /// In the order they were put on; none for a promise to yourself.
     let friends: [Friend]
-    /// Keeping it renews a friend's rhythm ("↻ Renews rhythm"; Today only).
-    var renewsRhythm = false
+    /// The friends whose rhythm keeping it renews ("↻ Renews rhythm"; Today only).
+    var renewsRhythmFor: [String] = []
 
     var isForYourself: Bool { friends.isEmpty }
     /// Friends whose part is still open: the ones it can be kept or called off for.
