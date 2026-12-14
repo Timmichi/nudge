@@ -1,0 +1,34 @@
+# 008 Stars and streak (F7): tasks
+
+Status: DRAFT (2026-12-14). One visible behaviour per task, one small PR each. **F** marks a step only the founder can
+do. Server and iOS run as two tracks; iOS starts on fakes of the new answers and switches when the server lands.
+
+- [ ] **0. F: answer `spec.md`'s questions A to C, and OK the tables and the API.**
+
+Server
+- [ ] **1. The tables** (`0013_stars_streak`). Shows: the schema test; `star_events` filled from today's
+  `stars_earned`, with the total unchanged; the new pip reasons accepted, an unknown one refused.
+- [ ] **2. Star limits** (`rules/stars.ts`, done, caught-up and Undo write `star_events`). Shows: fast-check
+  properties for the biggest-per-friend rule, 800 a week and 30 a day for yourself; the done answer's `noneBecause`.
+- [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
+  ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
+- [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
+  rhythm length, never below 1 or above 5, made up.
+- [ ] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
+  Submit twice settles once; a day with one row unanswered is refused; B can't read or answer A's.
+- [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
+  a day nobody came back to settles after 7 days, a rhythm running out costs its pip then, `settled_by` recorded.
+- [ ] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
+  `wentUp` and `lost` once each, then gone after `seen`.
+
+iOS
+- [ ] **8. The check-in sheet and the "to settle" pill** (frames `Sheet/check-in · …`, `Toast · to settle`). Shows:
+  screenshots of yesterday, several days, after a No and Later.
+- [ ] **9. The streak chip's states** (at risk, on hold, the evening pulse, the month ring; drawn in the motion prototype
+  first). Shows: a video for the founder before the app PR.
+- [ ] **10. The streak going up, milestones and the lost sheet** (question C; `Streak/lost`). Shows: a video and screenshots.
+- [ ] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
+- [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
+
+- [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
+- [ ] **14. Close F7:** tick `spec.md`'s criteria, each with its test or your check.
