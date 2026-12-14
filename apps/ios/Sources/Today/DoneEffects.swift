@@ -55,6 +55,14 @@ import SwiftUI
         waiting = []
     }
 
+    /// Today has closed or another tab took its place: nothing still waiting plays, and stars in flight and bursts go,
+    /// so no landing ticks play out of sight (from CodeRabbit). Today stays mounted under the other tabs (spec 009).
+    func clear() {
+        stop()
+        stars = []
+        bursts = []
+    }
+
     func landed(_ star: Star) {
         DoneHaptics.shared.play(.starLanded(star.index))
         stars.removeAll { $0.id == star.id }

@@ -270,7 +270,7 @@ struct TodayView: View {
 
     /// Another tab took Today's place, or Today closed.
     private func leave() {
-        effects.stop()
+        effects.clear()
         // Gone mid-hold (the board failed, or a second finger took another tab): the row comes back.
         chrome?.staged = false
         // An all-clear cut short by leaving Today doesn't start again on coming back: only a new clear plays it.
