@@ -14,7 +14,8 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    full", and "Full week ★" plays once. The done pill still says why when nothing was added ("Noah's stars already
    earned today", "Full week of stars").
 2. **A real streak.** The flame counts the days you showed up for someone. A day is cleared when everything on Today is
-   answered and nothing broke. Never miss twice: one missed day leaves the streak as it is, and the day after shows
+   answered and nothing broke. Promises to yourself, and a nudge Nudge made, re-dated or reopened after the day had
+   started, never stop a day clearing or put the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
    the at-risk flame; a second miss in a row starts it over. A month with no miss gets the white-gold ring.
 3. **The check-in.** When your day ends (3 AM), nothing is decided. Open things wait, and the next open starts with
    "Did these happen yesterday?" (or "Welcome back", a section per day, up to 7 days back). Each row has two answers,
@@ -47,12 +48,15 @@ The main spec's section 6 names `star_event`, `check_in_day` and `settled_day`. 
 so one row per settled day is simpler than computing cleared days back from the bubbles.
 
 **`star_events`** (new): user, friend (empty for a promise to yourself), bubble (emptied if the bubble is ever wiped),
-reason (`kind` or `kept_your_word`), amount (0 or more), kind (copied), source (`bubble`), day (the user's date it counts on),
-created at. Unique per user, bubble, friend and reason. A ledger: the total, the week's total and a friend's day are
-sums. On a second, bigger thing for the same friend on the same day, the new row pays only the difference, so the
-day's sum is always the biggest. Undo deletes its rows in the same transaction. Migration: one `kind` row per
-existing `bubble_members.stars_earned`, plus `users.stars_from_wiped` kept as it is until a later contract migration
-drops both (expand-only, as `0006` did).
+reason (`kind` or `kept_your_word`), worth (what it was worth before the week's limit), amount (what it paid, 0 or
+more), kind (copied), source (`bubble`), day (the user's date it counts on), created at. Unique per user, bubble, friend
+and reason. The total and the week's total are sums of `amount`; a friend's day is the biggest `worth`, so a meet-up
+cut to 30 by the week's limit still counts as 80 for Sam that day. On a second, bigger thing for the same friend on the
+same day, the new row pays only the difference. Undo removes its rows and works that friend's day out again from the
+rows left, in done order, in the same transaction: undo the text and the meet-up's row goes back to 80. A wiped
+bubble keeps its rows (bubble emptied), so the ledger never loses stars. Migration: one `kind` row per existing
+`bubble_members.stars_earned`. Until a later contract migration moves it into the ledger, the total is the ledger plus
+`users.stars_from_wiped`, as `done.ts` adds it today (expand-only, as `0006` did).
 
 **`check_in_days`** (new): user, day, first shown at, closes at (first shown + 12 h, never past 7 days after the day
 ended), settled at, settled by (`submit`, `closed` or `unvisited`: nobody came back within 7 days). Unique per user and
@@ -63,8 +67,9 @@ missed day: the titles of what was left or broke, copied, as `strike` would have
 "Tue · missed · 'Bring Noah some soup' wasn't answered"), settled at. Unique per user and day. Append-only. The streak,
 the best streak, days showed up, the at-risk flame and the month ring are all computed from it.
 
-**`users`** gains `streak_seen` (the streak the app last showed: the number ticks up, or the lost sheet shows, when the
-real streak differs) and `full_week_shown_on` (the Monday of the week "Full week ★" last played).
+**`users`** gains `streak_seen` (the streak the app last showed, so the number ticks up on the next open),
+`streak_lost` (set when settling ends a streak: the streak it ended and the best, cleared by `POST /streak/seen`, so
+the lost sheet shows once even if several days settle at once and the streak climbs back) and `full_week_shown_on` (the Monday of the week "Full week ★" last played).
 
 **`pip_changes`**: the reason CHECK gains `broken_promise`, `rhythm_ran_out`, `overdue`, `earned` and `made_up`, and a
 `bubble` column (optional). `at` is the day things happened, not when the check-in was answered.
@@ -77,7 +82,10 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
 - **`stars.ts`**: one function, the facts in (what you did, the friend's stars today, the week so far, your own
   promises today, same words), the award out: amount, reason, why none (`friend_today`, `week_full`, `yourself_today`)
   and whether it reached the week's 800. The same function gives each bubble its live number (what it would earn now,
-  leaving the week out), so the bubble and the pill can't disagree. A bubble that would add nothing shows no number.
+  leaving the week out), so the bubble and the pill agree, except at the week's limit (a ★80 bubble can pay +30 there,
+  and the pill says why). A bubble that would add nothing shows no number. Each friend on a bubble earns on their own
+  row, as today; a bubble with several friends shows the most any one of them would still add, and the pill shows
+  what was paid in all, also when only some of them were there.
 - **`streak.ts`**: a day's result from its rows; the streak from the settled days (never miss twice, quiet days skipped);
   best, days showed up, at risk, month ring, the next milestone and the flame's colour.
 - **`pips.ts`**: a friend's change for a settled day: one at most, a loss beats a gain, a day with a loss doesn't count
@@ -90,9 +98,14 @@ and `star_events`, the check-in from `check_in_days.settled_by`, and the pip cha
 
 ## Settling
 
-An hourly job (the F5 job's queue) settles every check-in day past its closing time, and every day 7 days old that nobody
-came back for, oldest first, in one transaction per user. Submit settles the same way at once. A day with something
-still waiting puts the streak "on hold": no strike and no pip until it settles.
+An hourly job (the F5 job's queue) settles, oldest first and in one transaction per user: every day that ended (3 AM)
+with nothing waiting, at once; every check-in day past its closing time; and every day 7 days old that nobody came back
+for. Submit settles the same way at once. A day with something still waiting (promises to yourself and late nudges
+aside) puts the streak "on hold": no strike and no pip until it settles.
+
+**Before 3 AM**, today isn't settled, but the streak can already go up: when the last open thing on Today is answered on
+a day you showed up for someone, the done answer carries `streak: { days, wentUp }`, counting today as cleared. It
+stays provisional until the day settles, so an Undo that reopens something takes it back down.
 
 **Next day** counts as 24 hours passing: anything a check-in has already shown closes at the next Next day if it's still open, and
 a day nobody came back to settles itself after 7 Next days. So a week with a miss, a win-back and a second miss takes a
@@ -103,12 +116,12 @@ minute to test.
 | Route | New or changed | Answer |
 |---|---|---|
 | `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
-| `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events` |
+| `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above) |
 | `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, title, kind, answers }] }`; the first read sets `first_shown_at` |
 | `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer; settles those days in order and returns, per day, the pip changes, the stars and the streak |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone |
-| `POST /streak/seen` | new | `{ days }`: the app has shown this number (ends `wentUp` and `lost`) |
+| `POST /streak/seen` | new | `{ days }`: the app has shown this number and any lost sheet (ends `wentUp`, clears `streak_lost`) |
 
 Every new route has the two-account test (B never sees or answers A's check-in).
 

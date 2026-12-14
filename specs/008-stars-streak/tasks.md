@@ -9,8 +9,9 @@ Server
 - [ ] **1. The tables** (`0013_stars_streak`). Shows: the schema test; `star_events` filled from today's
   `stars_earned`, with the total unchanged; the new pip reasons accepted, an unknown one refused.
 - [ ] **2. Star limits** (`rules/stars.ts`, done, caught-up and Undo write `star_events`). Shows: fast-check
-  properties for the biggest-per-friend rule, 800 a week and 30 a day for yourself; Today's live per-friend numbers
-  matching the done answer; `noneBecause` and `weekFull`.
+  properties for the biggest-per-friend rule (by worth, so the week's limit can't lower it), 800 a week and 30 a day
+  for yourself, and any order of done and Undo; Today's live per-friend numbers matching the done answer below the
+  week's limit; `noneBecause` and `weekFull`.
 - [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
 - [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
@@ -18,7 +19,8 @@ Server
 - [ ] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
   Submit twice settles once; a day with one row unanswered is refused; B can't read or answer A's.
 - [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
-  a day nobody came back to settles after 7 days, a rhythm running out costs its pip then, `settled_by` recorded.
+  a day nobody came back to settles after 7 days, a day with nothing waiting settles at 3 AM, a rhythm running out costs
+  its pip then, `settled_by` recorded; the provisional streak in the done answer.
 - [ ] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
   `wentUp` and `lost` once each, then gone after `seen`.
 
