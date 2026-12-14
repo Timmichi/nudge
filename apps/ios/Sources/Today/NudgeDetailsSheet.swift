@@ -44,12 +44,11 @@ struct NudgeDetailsSheet: View {
             }
         }
         return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow) {
-            // Nothing changes while a save or a roll is out, so what it sent is what you see.
-            WhatField(text: field(\.text, \.text), placeholder: "What to do").disabled(saving || rolling)
-            // The dice get their own line under What, so they never cover a long title or its "N left" count.
-            if let left = nudge.rerollsLeft {
-                HStack {
-                    Spacer()
+            // A rhythm nudge's dice sit in the What card, on its right (frame `Sheet/rhythm-nudge`); the words stop
+            // short of them, so a long title or its "N left" count is never covered. Nothing changes while a save or
+            // a roll is out, so what it sent is what you see.
+            WhatField(text: field(\.text, \.text), placeholder: "What to do") {
+                if let left = nudge.rerollsLeft {
                     NudgeDice(
                         name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
                         rolling: rolling,
@@ -65,6 +64,7 @@ struct NudgeDetailsSheet: View {
                     }
                 }
             }
+            .disabled(saving || rolling)
             NudgeField("Details") {
                 TextField("Details", text: field(\.details, \.details), prompt: Text("Optional"), axis: .vertical)
             }
