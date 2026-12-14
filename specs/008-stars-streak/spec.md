@@ -1,6 +1,6 @@
 # 008 Stars and streak (F7): spec
 
-Status: DRAFT (2026-12-14). Three questions for the founder (below). The tables and the API need his OK before building.
+Status: DRAFT (2026-12-14). The founder OK'd the tables and the API and answered B and C (2026-12-14); A is still open.
 The behaviour comes from `nudge-rebuild-spec.md` F7 (section 8) and isn't repeated here; this file adds only what
 building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhythms and Next day (`specs/005-promises`,
 `specs/006-nudges`).
@@ -19,11 +19,12 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    pill brings it back after Later.
 4. **Pips that move.** Down one for a broken promise or a rhythm running out (then one more every rhythm length while overdue), up
    one for every three separate days you did something for that friend, at most one change per friend a day.
-5. **Moments.** The flame swells when the streak goes up, the milestones (3, 7, 14, 30, 50, 100, 200, 365) are bigger,
-   the streak-lost sheet shows once, and tapping the chips opens the streak and stars sheets.
+5. **Moments.** Every day the streak goes up takes over the screen for a moment: the flame grows in the middle, the
+   number ticks up, and a tap dismisses it. Milestones (3, 7, 14, 30, 50, 100, 200, 365) get a bigger version. The
+   streak-lost sheet shows once, and tapping the chips opens the streak and stars sheets.
 
 Not in F7: the check-in's "Anything else happen? Tell Nudge…" understanding what you typed (F9: the line opens Tell Nudge
-as it is today), the "closes in 1 hour" notification (F11), pausing (question B), stars buying anything (Q19, v1.1).
+as it is today), the "closes in 1 hour" notification (F11), pausing (none in v1: Q37, answered 2026-12-14), stars buying anything (Q19, v1.1).
 
 ## Built already, and what's left
 
@@ -31,15 +32,15 @@ as it is today), the "closes in 1 hour" notification (F11), pausing (question B)
 |---|---|
 | Stars per kind, doubled (`rules/stars.ts`); the Kept your word bonus and its second beat; a promise to yourself pays 10, and the same words twice a day pay once (`rules/promises.ts`) | Once per friend a day (the biggest counts), 800 a week, 30 a day from promises to yourself; the done pill's "why no stars" line from the server |
 | The done pills and Undo (F4); Today's "done of what's still for today" count | The star ledger (`star_events`) and a total computed from it |
-| The living flame in five colours, the drawn rainbow star (#260, #285); the faded flame at 0 | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the moments when it goes up and at milestones; haptics and the fire sound |
+| The living flame in five colours, the drawn rainbow star (#260, #285); the faded flame at 0 | A real streak number; the at-risk, on-hold and evening-pulse states; the month ring; the full-screen moment each time it goes up, bigger at milestones; haptics and the fire sound |
 | `friends.pips` (a new friend starts at 3) and the `pip_changes` history (only `new_friend` so far); pips on the hold stage | Every other pip rule, written by the settling code only |
 | Rhythm renewal and overdue (F5) | A rhythm running out costs a pip when its day settles |
 | Next day and Start over (F5) | Next day moves the check-in's clocks too (below) |
 
-## The tables (migration `0013_stars_streak`; for the founder's OK)
+## The tables (migration `0013_stars_streak`; OK'd 2026-12-14)
 
-The main spec's section 6 already names `star_event`, `check_in_day` and `strike`. One change is proposed: `settled_days`
-replaces `strike`. The streak sheet's month shows every settled day (flame, dot or missed), not only the missed ones,
+The main spec's section 6 names `star_event`, `check_in_day` and `settled_day`. `settled_days` replaced `strike`
+(OK'd 2026-12-14). The streak sheet's month shows every settled day (flame, dot or missed), not only the missed ones,
 so one row per settled day is simpler than computing cleared days back from the bubbles.
 
 **`star_events`** (new): user, friend (empty for a promise to yourself), bubble (emptied if the bubble is ever wiped),
@@ -54,7 +55,7 @@ drops both (expand-only, as `0006` did).
 ended), settled at, settled by (`submit`, `closed` or `unvisited`: nobody came back within 7 days). Unique per user and
 day. "Settled by" is the product-market-fit report's "check-in answered or closed unanswered".
 
-**`settled_days`** (new; replaces `strike`): user, day, result (`showed_up`, `quiet` or `missed`), left open (for a
+**`settled_days`** (new): user, day, result (`showed_up`, `quiet` or `missed`), left open (for a
 missed day: the titles of what was left or broke, copied, as `strike` would have held them; for the streak sheet's
 "Tue · missed · 'Bring Noah some soup' wasn't answered"), settled at. Unique per user and day. Append-only. The streak,
 the best streak, days showed up, the at-risk flame and the month ring are all computed from it.
@@ -92,7 +93,7 @@ still waiting puts the streak "on hold": no strike and no pip until it settles.
 a day nobody came back to settles itself after 7 Next days. So a week with a miss, a win-back and a second miss takes a
 minute to test.
 
-## The API (for the founder's OK)
+## The API (OK'd 2026-12-14)
 
 | Route | New or changed | Answer |
 |---|---|---|
@@ -112,11 +113,13 @@ Drawn: `Sheet/check-in · open`, `· picking`, `· ready`, `· after a No`, `· 
 `Notify/check-in-closing` (F11), `Sheet/streak`, `Sheet/streak · missed day`, `Streak/lost`, `Sheet/stars`,
 `Celebrate/done · stars full`, `Celebrate/did-it · stars already earned`, `Header · streak at 0`, `Tell/welcome-back · what happened`.
 
-Not drawn yet: the header chip at risk and on hold, the evening pulse, the month ring on the chip, the streak going up,
-and a milestone. These are motion, so they're drawn in the motion prototype first, like Today was, unless the founder wants
-them on a board (and question C decides whether a milestone takes the full screen).
+Not drawn yet: the full-screen moment when the streak goes up, its bigger milestone version (with the colour change at
+day 7, 30, 100 and 365), the header chip at risk and on hold, the evening pulse, and the month ring on the chip. They're
+motion, so they're tried in the motion prototype first, like Today was, then drawn on a board for the Components page.
 
 ## Questions for the founder
+
+Still open: A.
 
 **A. Two things for the same friend on the same day.** Only the biggest earns. You text Sam (+10), then meet up with him
 (worth 80). What does the second done pill say?
@@ -124,17 +127,10 @@ them on a board (and question C decides whether a milestone takes the full scree
 - b. "Met up with Sam ★ +80", and the 10 from the text quietly comes off your total.
 - c. "Met up with Sam ★ +80" with a second line, "Replaces the 10 from texting Sam".
 
-**B. Pausing and grace (Q37).** What happens if you go on holiday?
-- a. No pause in v1. Never miss twice is the grace, the check-in goes back 7 days, and Take a break covers a friend.
-  We watch for "nagging" with the testers. (Recommended: build for now, and the testers will tell us.)
-- b. An "Away" switch in Settings, up to 14 days: those days are quiet (no miss, no streak), rhythm clocks stop, promises stay.
-- c. One free "freeze" a month that turns a missed day into a quiet one, like Duolingo's streak freeze.
-
-**C. Milestones on the full screen?** The main spec leaves this to F7.
-- a. On the flame only, bigger, with four wisps and a stronger haptic (as the spec says now).
-- b. The big ones (30, 100, 365) take the full screen for a moment; the others stay on the flame. (Recommended: rare enough
-  to feel special, and they never get in the way.)
-- c. Every milestone takes the full screen.
+**Answered (2026-12-14):**
+- **B. Pausing and grace (Q37):** a, no pause in v1. Never miss twice is the grace; the testers show whether more is needed.
+- **C. Streak moments:** every day the streak goes up takes over the screen for a moment (the flame grows, the number
+  ticks up, a tap dismisses it), and milestones get a bigger version. Tried in the motion prototype first.
 
 ## Acceptance criteria
 
@@ -143,4 +139,4 @@ them on a board (and question C decides whether a milestone takes the full scree
 - A check-in Submit sent twice settles once; B can't read or answer A's check-in; nothing settles before 3 AM.
 - On your iPhone, with Next day: a day with a miss and the at-risk flame, the next day cleared (the streak kept), two
   misses in a row (the lost sheet once), the check-in after three days away, a pip down for a broken promise and up after three days,
-  "Noah's stars already earned today", the streak and stars sheets (screenshots).
+  "Noah's stars already earned today", the streak going up full screen, the streak and stars sheets (screenshots).

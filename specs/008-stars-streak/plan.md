@@ -1,6 +1,6 @@
 # 008 Stars and streak (F7): plan
 
-Status: DRAFT (2026-12-14), waiting on `spec.md`'s questions and the founder's OK of the tables and the API. For
+Status: DRAFT (2026-12-14). Tables and API OK'd; `spec.md`'s question A still open. For
 today's users only (CLAUDE.md, "Build for now"). Builds on F4's done and Undo and on F5's job and Next day.
 
 ## API (`apps/api`), one stack
@@ -25,8 +25,9 @@ today's users only (CLAUDE.md, "Build for now"). Builds on F4's done and Undo an
   existing `Toast` with its own words. No new NudgeUI component unless the frames need one, and then in its own PR.
 - **Streak chip**: `StreakFlame` gains the at-risk, on-hold and pulse states and the month ring, tried in the motion
   prototype first, then a NudgeUI PR with a preview of every state.
-- **Moments**: the wisps, the swell and milestones on the flame (and the full screen if question C says so), with
-  haptics and the fire sound. Reduce Motion: only the number changes.
+- **Moments**: the streak going up takes the full screen each time (the flame grows, wisps, the number ticks up, a tap
+  dismisses it), bigger at milestones, with haptics and the fire sound, tried in the motion prototype first. Reduce
+  Motion: only the number changes, in the chip.
 - **Sheets**: streak (the month from `GET /streak`), stars, and streak lost, from the drawn frames.
 
 ## Testing

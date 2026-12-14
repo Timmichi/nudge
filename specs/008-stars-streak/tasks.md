@@ -3,7 +3,7 @@
 Status: DRAFT (2026-12-14). One visible behaviour per task, one small PR each. **F** marks a step only the founder can
 do. Server and iOS run as two tracks; iOS starts on fakes of the new answers and switches when the server lands.
 
-- [ ] **0. F: answer `spec.md`'s questions A to C, and OK the tables and the API.**
+- [ ] **0. F: answer `spec.md`'s questions A to C, and OK the tables and the API.** (Tables, API, B and C done 2026-12-14; A open.)
 
 Server
 - [ ] **1. The tables** (`0013_stars_streak`). Shows: the schema test; `star_events` filled from today's
@@ -26,7 +26,8 @@ iOS
   screenshots of yesterday, several days, after a No and Later.
 - [ ] **9. The streak chip's states** (at risk, on hold, the evening pulse, the month ring; drawn in the motion prototype
   first). Shows: a video for the founder before the app PR.
-- [ ] **10. The streak going up, milestones and the lost sheet** (question C; `Streak/lost`). Shows: a video and screenshots.
+- [ ] **10. The streak going up full screen, milestones and the lost sheet** (in the motion prototype first; `Streak/lost`). Shows: the
+  prototype video for the founder, then the app's.
 - [ ] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
 - [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
 
