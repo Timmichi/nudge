@@ -52,8 +52,8 @@ taken from that build, and what is left open. No server change: it is iOS only.
 
 - What sending from the box does: F9 (the action bar's chat). Until then, send and the mic say "Telling Nudge is
   coming soon", as Reminders does today.
-- The reminders tray's insides and "＋ Reminder": F11. Until then the reminders button shows no number and says
-  "Reminders are coming soon".
+- The reminders tray's insides and "＋ Reminder": F11. Until then the reminders button shows no number, and the tray
+  it opens says "No reminders today" and "Reminders are coming soon".
 - Notes' page: F8. Its tab still doesn't open.
 
 ## Open (asked in the PR, defaults used until answered)

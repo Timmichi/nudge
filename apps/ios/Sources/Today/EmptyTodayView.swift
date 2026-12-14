@@ -7,17 +7,17 @@ import SwiftUI
 struct EmptyTodayView: View {
     /// Today's date; moves on at midnight while the app stays open.
     @State private var now = Date()
-    @Binding var tab: TabBar.Tab
-    var onSettings: () -> Void = {}
+    /// ≡: opens the drawer.
+    var onMenu: () -> Void = {}
     var onAddFriend: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
             TodayHeader(
                 date: now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), streak: 0, stars: 0,
-                onMenu: onSettings
+                onMenu: onMenu
             )
-            .padding(.top, NudgeSpace.s)
+            .padding(.top, 2)
             DayStrip(todayFaces: [], done: 0, total: 0, days: nextDays)
             Spacer()
             VStack(spacing: NudgeSpace.m) {
@@ -31,11 +31,8 @@ struct EmptyTodayView: View {
             }
             .padding(.horizontal, NudgeSpace.xxl * 2)
             Spacer()
-            VStack(spacing: NudgeSpace.s) {
-                ActionBar()
-                TabBar(selection: $tab)
-            }
-            .padding(.horizontal, NudgeSpace.m)
+            // Room for the app frame's bottom.
+            Color.clear.frame(height: NudgeChrome.bottomHeight)
         }
         .nudgeSky()
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
@@ -53,4 +50,4 @@ struct EmptyTodayView: View {
     }
 }
 
-#Preview("Empty Today") { EmptyTodayView(tab: .constant(.today)) }
+#Preview("Empty Today") { EmptyTodayView() }

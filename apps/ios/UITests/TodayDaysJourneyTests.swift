@@ -43,7 +43,7 @@ final class TodayDaysJourneyTests: XCTestCase {
     private func topFrames(_ app: XCUIApplication, day: String, date: String) -> [CGRect] {
         let dateLine = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", date)).firstMatch
         let header = [
-            dateLine, app.buttons[day], any(app, "41 day streak"), any(app, "45 stars"), any(app, "Settings"),
+            dateLine, app.buttons[day], any(app, "41 day streak"), any(app, "45 stars"), any(app, "Menu"),
         ]
         let strip = ["Today", "Wed", "Thu", "Fri", "Sat"].map {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\($0), ")).firstMatch

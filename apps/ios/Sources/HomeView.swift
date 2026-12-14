@@ -77,8 +77,7 @@ struct HomeView: View {
                                 })
                         } else {
                             TodayScreen(
-                                store: today, photos: photos, refresh: refresh, tab: chrome.tabBinding,
-                                onSettings: openDrawer,
+                                store: today, photos: photos, refresh: refresh, onMenu: openDrawer,
                                 onAddFriend: {
                                     chrome.select(.friends)
                                     addFriend("")
@@ -97,8 +96,8 @@ struct HomeView: View {
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .appFrame(
-                        chrome: chrome, remindersLeft: nil, onReminders: { today.show(.soon) },
-                        onPromise: { today.sheet = .card(.new([])) }, onSoon: { today.show(.note($0, detail: nil)) }
+                        chrome: chrome, remindersLeft: nil, onPromise: { today.sheet = .card(.new([])) },
+                        onSoon: { today.show(.note($0, detail: nil)) }
                     ) {
                         Drawer(
                             name: "You", initials: nil, streak: 0, stars: today.starTotal ?? 0,

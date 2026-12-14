@@ -50,11 +50,7 @@ struct NudgeApp: App {
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
             } else if CommandLine.arguments.contains("-today") {
-                if CommandLine.arguments.contains("-empty") {
-                    EmptyTodayView(tab: .constant(.today))
-                } else {
-                    TodayView.sample
-                }
+                SampleToday(empty: CommandLine.arguments.contains("-empty"))
             } else if CommandLine.arguments.contains("-settings") {
                 SettingsView(
                     signOut: {}, deleteAccount: { .failed }, showDeleteSheet: CommandLine.arguments.contains("-sheet")

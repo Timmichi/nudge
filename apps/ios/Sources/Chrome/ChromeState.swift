@@ -16,6 +16,14 @@ import SwiftUI
     var searchText = ""
     /// Scrolled down a list: the tabs shrink to one circle beside the orb and search.
     var condensed = false
+    /// Today's reminders tray is open, risen from the reminders button.
+    var trayOpen = false
+    /// A bubble is held on Today: the row (the action bar and the reminders button) steps aside for the hold stage.
+    var staged = false
+    /// Today's bottom as drawn, measured so larger text sizes keep bubbles clear of it: the row, and the row with the
+    /// gap and the tabs under it.
+    var rowHeight = NudgeChrome.rowHeight
+    var bottomHeight = NudgeChrome.bottomHeight
 
     /// The tab shown, as a binding for `TabBar`. Notes comes with its feature, so its tab doesn't move yet.
     var tabBinding: Binding<TabBar.Tab> {
@@ -31,6 +39,8 @@ import SwiftUI
         closeSearch()
         boxOpen = false
         condensed = false
+        trayOpen = false
+        staged = false
         tab = next
     }
 

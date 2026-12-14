@@ -2,13 +2,12 @@ import NudgeUI
 import SwiftUI
 
 /// The bottom of every tab (spec 009), one glass group so its pieces morph into each other: on Today the action bar's
-/// pill and the reminders button over the tabs; on the other tabs Nudge's orb and search over the tabs, or all in one
+/// pill and the reminders button over the tabs, the reminders tray rising from the button; on the other tabs Nudge's orb and search over the tabs, or all in one
 /// row once the list has condensed. The box and search ride up on the keyboard; the rest stays at the bottom.
 struct BottomChrome: View {
     @Bindable var chrome: ChromeState
     /// The reminders button's number; nil hides it (until F11).
     let remindersLeft: Int?
-    let onReminders: () -> Void
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
     /// What isn't built yet says so (sending and talking until F9, reminders until F11).
@@ -44,6 +43,8 @@ struct BottomChrome: View {
         .animation(motion, value: chrome.boxOpen)
         .animation(motion, value: chrome.searchOpen)
         .animation(motion, value: chrome.condensed)
+        .animation(motion, value: chrome.trayOpen)
+        .animation(NudgeMotion.Hold.stageFade, value: chrome.staged)
         .onChange(of: chrome.boxOpen) { _, open in typing = open }
         .sensoryFeedback(.selection, trigger: chrome.tab)
     }
@@ -55,7 +56,10 @@ struct BottomChrome: View {
     }
 
     private func openBox() {
-        withAnimation(motion) { chrome.boxOpen = true }
+        withAnimation(motion) {
+            chrome.trayOpen = false
+            chrome.boxOpen = true
+        }
     }
 
     /// What isn't built yet says so. The box closes first, keeping what was typed, so its frost never hides the words
@@ -67,13 +71,42 @@ struct BottomChrome: View {
 
     private var today: some View {
         VStack(spacing: NudgeChrome.gap) {
-            HStack(spacing: NudgeChrome.gap) {
-                ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
-                    .glassEffectID("entry", in: glass)
-                RemindersButton(left: remindersLeft, action: onReminders)
-                    .glassEffectID("reminders", in: glass)
+            if chrome.trayOpen {
+                // Until F11 there are no reminders to list.
+                ReminderTray(title: "No reminders today", detail: "Reminders are coming soon.") {
+                    withAnimation(motion) { chrome.trayOpen = false }
+                }
+                .glassEffectID("reminders", in: glass)
+                // Rises out of the button, bottom right, and folds back into it.
+                .transition(.scale(scale: 0.2, anchor: .bottomTrailing).combined(with: .opacity))
             }
-            TabBar(selection: chrome.tabBinding).glassEffectID("tabs", in: glass)
+            VStack(spacing: NudgeChrome.gap) {
+                // A held bubble's stage takes the row's space (spec F6). Glass ignores opacity, so the row goes and
+                // its space stays, keeping the tabs where they are.
+                if chrome.staged {
+                    Color.clear.frame(height: chrome.rowHeight)
+                } else {
+                    HStack(spacing: NudgeChrome.gap) {
+                        ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
+                            .glassEffectID("entry", in: glass)
+                        RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
+                            withAnimation(motion) { chrome.trayOpen.toggle() }
+                        }
+                        .glassEffectID("button", in: glass)
+                    }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        chrome.rowHeight = $0
+                    }
+                }
+                TabBar(selection: chrome.tabBinding).glassEffectID("tabs", in: glass)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                chrome.bottomHeight = $0
+            }
         }
     }
 
