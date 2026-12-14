@@ -11,7 +11,7 @@ struct NudgeDice: View {
     /// At the daily limit (Today's `rerollsPaused`): "More rerolls at 3 AM".
     let paused: Bool
     let rolling: Bool
-    /// Sends again a roll whose answer was lost (`TodayStore.pendingRoll`); nil when there's none.
+    /// Sends again a roll whose answer was lost (`TodayStore.pendingRolls`); nil when there's none.
     let resend: (() -> Void)?
     let roll: (NudgeCalls.Reroll) -> Void
     let refused: (String) -> Void

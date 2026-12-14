@@ -86,8 +86,8 @@ import SwiftUI
     var onToday = true
     /// Pills shown so far: one that took another's place is a new one, even after it's gone.
     private(set) var pillsShown = 0
-    /// A roll whose outcome isn't known, so trying the same roll again resends it.
-    var pendingRoll: PendingRoll?
+    /// Rolls whose outcome isn't known, by nudge id, so trying the same roll again resends it.
+    var pendingRolls: [String: PendingRoll] = [:]
     /// The nudge a roll is on its way for: the sheet stays locked until its answer, and no second roll starts.
     var rolling: String?
     private var saved: Set<String> = []
