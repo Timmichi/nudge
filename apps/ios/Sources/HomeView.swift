@@ -22,8 +22,8 @@ struct HomeView: View {
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
     @State private var recentlyDeleted: RecentlyDeletedStore
-    /// The open sheet's heights, kept while it closes so it doesn't change size on the way out.
-    @State private var sheetDetents: Set<PresentationDetent> = [.medium]
+    /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
+    @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
     @State private var addFriendShown = false
     /// The name the add-a-friend sheet starts with: what was typed in search, or nothing.
@@ -151,7 +151,7 @@ struct HomeView: View {
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
-                    detents: today.sheet?.detents ?? sheetDetents
+                    height: today.sheet?.height ?? sheetHeight
                 ) {
                     if let sheet = today.sheet {
                         TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)
@@ -167,8 +167,8 @@ struct HomeView: View {
                         await friends.load()
                     }
                 }
-                .onChange(of: today.sheet?.id) { if let detents = today.sheet?.detents { sheetDetents = detents } }
-                .nudgeSheet(isPresented: $addFriendShown, detents: [.large]) {
+                .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }
+                .nudgeSheet(isPresented: $addFriendShown, height: .full) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)
                     ) { addFriendShown = false }

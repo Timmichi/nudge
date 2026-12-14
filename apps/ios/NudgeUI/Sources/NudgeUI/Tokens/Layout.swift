@@ -15,6 +15,28 @@ public enum NudgeSpace {
     public static let underBubbles: CGFloat = 20
 }
 
+/// The space in every sheet, so each one is laid out the same (Tim, 2026-12-14: "not a good consistency on these
+/// cards"). `NudgeSheet` applies them; a sheet's own content only uses `between` and `buttonGap`.
+public enum NudgeSheetSpace {
+    /// The sheet's side margin, for its words and its buttons.
+    public static let side: CGFloat = 20
+    /// From the sheet's top edge to the eyebrow; the grabber sits in it.
+    public static let top: CGFloat = 24
+    /// Eyebrow to title.
+    public static let eyebrowToTitle: CGFloat = 8
+    /// Title to the words under it.
+    public static let titleToMessage: CGFloat = 8
+    /// Between the rest: the words to the first field, field to field, and the eyebrow to the first field on a sheet
+    /// with no title.
+    public static let between: CGFloat = 12
+    /// The last thing above the buttons to the first button.
+    public static let toButtons: CGFloat = 24
+    /// Between buttons, stacked or side by side.
+    public static let buttonGap: CGFloat = 10
+    /// Under the last button, above the bottom's safe area.
+    public static let bottom: CGFloat = 20
+}
+
 /// Corner radii from the final screens.
 public enum NudgeRadius {
     /// Sheets.

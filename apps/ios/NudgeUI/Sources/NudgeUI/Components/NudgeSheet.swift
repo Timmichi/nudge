@@ -1,41 +1,85 @@
 import SwiftUI
 
 /// The one sheet frame every sheet uses (decided 2026-11-28): frosted glass, the system grabber, rounded 44, and the
-/// sheet's own content above a footer of buttons. Present it with `.nudgeSheet(isPresented:)`.
+/// sheet's own content above a footer of buttons. Every gap comes from `NudgeSheetSpace`, so every sheet is laid out
+/// the same (Tim, 2026-12-14). Present it with `.nudgeSheet(isPresented:)`, which makes it as tall as what's on it.
 public struct NudgeSheet<Content: View, Footer: View>: View {
     let eyebrow: String?
+    let eyebrowEnd: String?
+    let title: String?
+    let message: String?
     let content: Content
     let footer: Footer
     /// Where the fields end and the buttons start, on screen. The fields run under the buttons when they end lower:
     /// with the keyboard up, or a sheet longer than the screen.
     @State private var fieldsBottom: CGFloat = 0
     @State private var footerTop: CGFloat = .infinity
+    /// How tall the fields and the buttons are, for a sheet that fits what's on it.
+    @State private var fieldsHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+    /// The sheet's own safe area under the buttons (the home indicator's), which the system adds below them.
+    @State private var bottomInset: CGFloat = 0
+    /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
+    /// days) but never shrinks while it's open, so it doesn't move under the finger while you type (Save taking the
+    /// place of a nudge's four answers).
+    @State private var tallest: CGFloat = 0
+    @Environment(\.nudgeSheetFit) private var fit
 
     /// - Parameters:
-    ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label.
-    ///   - content: fields and rows.
+    ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label. Always one
+    ///     line: when it's too long it ends in "…".
+    ///   - eyebrowEnd: the eyebrow's last part, which always shows whole after it ("with Jeun · Today" after a long
+    ///     promise's words).
+    ///   - title: the question or heading ("Call off this promise?").
+    ///   - message: the words under the title, in ink soft.
+    ///   - content: fields and rows, under the title and words.
     ///   - footer: one main button; or two side by side; or a main button and a quiet link under it.
-    public init(eyebrow: String? = nil, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+    public init(
+        eyebrow: String? = nil, eyebrowEnd: String? = nil, title: String? = nil, message: String? = nil,
+        @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
+    ) {
         self.eyebrow = eyebrow
+        self.eyebrowEnd = eyebrowEnd
+        self.title = title
+        self.message = message
         self.content = content()
         self.footer = footer()
     }
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                if let eyebrow {
-                    Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
+            VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
+                if eyebrow != nil || title != nil || message != nil {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if eyebrow != nil || eyebrowEnd != nil {
+                            SheetEyebrow(words: eyebrow, end: eyebrowEnd)
+                        }
+                        if let title {
+                            Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        if let message {
+                            Text(message).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, NudgeSheetSpace.titleToMessage)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, NudgeSpace.xl)
-            .padding(.top, NudgeSpace.xxl)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).maxY
+            .padding(.horizontal, NudgeSheetSpace.side)
+            .padding(.top, NudgeSheetSpace.top)
+            // With the footer's own top padding, the gap from the last field to the first button.
+            .padding(.bottom, NudgeSheetSpace.toButtons - NudgeSpace.s)
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
             } action: {
-                fieldsBottom = $0
+                fieldsBottom = $0.maxY
+                fieldsHeight = $0.height
             }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -44,18 +88,82 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
         // field hidden behind them; scrolling brings every field up above them. With nothing under them, no backing,
         // so the sheet looks as it always has.
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: NudgeSpace.s) { footer }
-                .padding(.horizontal, NudgeSpace.xl)
+            VStack(spacing: NudgeSheetSpace.buttonGap) { footer }
+                .padding(.horizontal, NudgeSheetSpace.side)
                 .padding(.top, NudgeSpace.s)
-                .padding(.bottom, NudgeSpace.xl)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.frame(in: .global).minY
+                .padding(.bottom, NudgeSheetSpace.bottom)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
                 } action: {
-                    footerTop = $0
+                    footerTop = $0.minY
+                    footerHeight = $0.height
                 }
                 .background { if fieldsBottom > footerTop + 1 { SheetFooterBacking() } }
         }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.safeAreaInsets.bottom
+        } action: { inset in
+            // The keyboard isn't part of the sheet's height: with it up, the sheet rides above it (anything taller than
+            // the home indicator's strip is the keyboard).
+            if inset < NudgeSheet.keyboardAtLeast { bottomInset = inset }
+        }
+        .onChange(of: fieldsHeight + footerHeight + bottomInset, initial: true) { _, height in
+            guard fieldsHeight > 0 && footerHeight > 0 && height > tallest else { return }
+            tallest = height
+            fit?.wrappedValue = height
+        }
     }
+}
+
+extension NudgeSheet where Content == EmptyView {
+    /// A question with only its words and buttons ("Call off this promise?").
+    public init(
+        eyebrow: String? = nil, eyebrowEnd: String? = nil, title: String? = nil, message: String? = nil,
+        @ViewBuilder footer: () -> Footer
+    ) {
+        self.init(
+            eyebrow: eyebrow, eyebrowEnd: eyebrowEnd, title: title, message: message, content: { EmptyView() },
+            footer: footer)
+    }
+}
+
+extension NudgeSheet {
+    /// A bottom safe area this tall or more is the keyboard's.
+    fileprivate static var keyboardAtLeast: CGFloat { 100 }
+}
+
+/// A sheet's eyebrow on one line: its words end in "…" before the end part gives way.
+private struct SheetEyebrow: View {
+    let words: String?
+    let end: String?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if let words {
+                Text(end == nil ? words : words + " ").eyebrow(.page).lineLimit(1).truncationMode(.tail)
+            }
+            if let end {
+                Text(end).eyebrow(.page).lineLimit(1).layoutPriority(1)
+            }
+        }
+        .foregroundStyle(NudgeColor.inkSoft)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// How tall a sheet opens. Either way it can be swiped up to full height.
+public enum NudgeSheetHeight: Sendable {
+    /// As tall as what's on it, with no empty band above or below the buttons (Tim, 2026-12-14). A sheet taller than
+    /// the screen opens at full height and scrolls.
+    case fit
+    /// Full height: the promise card (with its Pick a day and Who is it with?), Pick a new day, adding a friend.
+    case full
+}
+
+extension EnvironmentValues {
+    /// Where a sheet presented with `.nudgeSheet(height: .fit)` writes how tall its content is.
+    @Entry var nudgeSheetFit: Binding<CGFloat>?
 }
 
 /// Behind a sheet's buttons when fields run under them: the sheet's frosting and tint, so it reads as the sheet itself,
@@ -97,15 +205,13 @@ public struct NudgeField<Value: View>: View {
 }
 
 extension View {
-    /// Presents `sheet` as Nudge's frosted, floating sheet. A sheet with a long list of answers opens at full height
-    /// (`detents: [.large]`), so its buttons never sit over the answers.
+    /// Presents `sheet` as Nudge's frosted, floating sheet: as tall as what's on it (`.fit`), or at full height for a
+    /// sheet that lists or picks (`.full`), so its buttons never sit over the answers.
     public func nudgeSheet<Sheet: View>(
-        isPresented: Binding<Bool>, detents: Set<PresentationDetent> = [.medium, .large],
-        @ViewBuilder sheet: @escaping () -> Sheet
+        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, @ViewBuilder sheet: @escaping () -> Sheet
     ) -> some View {
         self.sheet(isPresented: isPresented) {
-            sheet()
-                .presentationDetents(detents)
+            SheetHeight(height: height, sheet: sheet())
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
                 .presentationContentInteraction(.scrolls)
@@ -117,7 +223,37 @@ extension View {
     }
 }
 
-#Preview("Sheet") {
+/// The sheet's detents: its content's own height and full height, or full height only. Until the content has been
+/// measured, half height.
+private struct SheetHeight<Sheet: View>: View {
+    let height: NudgeSheetHeight
+    let sheet: Sheet
+    @State private var content: CGFloat = 0
+    /// Swiped up to full height: it stays there, whatever its content does.
+    @State private var expanded = false
+
+    var body: some View {
+        sheet
+            .environment(\.nudgeSheetFit, height == .fit ? $content : nil)
+            // The choice follows the offered heights in the same update, so it's never one the sheet doesn't offer.
+            .presentationDetents(
+                [fitted, .large],
+                selection: Binding {
+                    expanded ? .large : fitted
+                } set: {
+                    expanded = $0 == .large && fitted != .large
+                })
+    }
+
+    private var fitted: PresentationDetent {
+        switch height {
+        case .full: .large
+        case .fit: content > 0 ? .height(content) : .medium
+        }
+    }
+}
+
+#Preview("Sheet · fields") {
     @Previewable @State var shown = true
     NudgeColor.sky.ignoresSafeArea()
         .nudgeSheet(isPresented: $shown) {
@@ -126,11 +262,59 @@ extension View {
                 NudgeField("Details") { Text("Saturday morning. Bring the car and the big boxes.") }
             } footer: {
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
-                HStack(spacing: NudgeSpace.s) {
+                HStack(spacing: NudgeSheetSpace.buttonGap) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
-                    NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}
+                    NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
                 }
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
+            }
+        }
+}
+
+#Preview("Sheet · question, long eyebrow") {
+    @Previewable @State var shown = true
+    NudgeColor.sky.ignoresSafeArea()
+        .nudgeSheet(isPresented: $shown) {
+            NudgeSheet(
+                eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
+                title: "Call off this promise?",
+                message: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
+            ) {
+                NudgeButton("Keep the promise") {}
+                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+            }
+        }
+}
+
+#Preview("Sheet · question, quiet links") {
+    @Previewable @State var shown = true
+    NudgeColor.sky.ignoresSafeArea()
+        .nudgeSheet(isPresented: $shown) {
+            NudgeSheet(
+                eyebrow: "Basketball with Sam", eyebrowEnd: "· Called off", title: "Still want to?",
+                message: "Not today, but maybe another day this week?"
+            ) {
+                NudgeButton("Pick a new day") {}
+                HStack(spacing: NudgeSpace.xl) {
+                    NudgeButton("Remind me", kind: .quiet) {}
+                    NudgeButton("Skip", kind: .quiet) {}
+                }
+            }
+        }
+}
+
+#Preview("Sheet · full height") {
+    @Previewable @State var shown = true
+    NudgeColor.sky.ignoresSafeArea()
+        .nudgeSheet(isPresented: $shown, height: .full) {
+            NudgeSheet(eyebrow: "Who is it with?") {
+                ForEach(["Jeun", "Noah", "Priya", "Sam"], id: \.self) { name in
+                    NudgeField("Friend") { Text(name) }
+                }
+            } footer: {
+                NudgeButton("Done · Just you", systemImage: "checkmark") {}
+                NudgeButton("Cancel", kind: .quiet) {}
             }
         }
 }

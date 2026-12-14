@@ -131,7 +131,7 @@ struct NudgeDetailsSheet: View {
     /// Did it and Show up now, then Promise and Not today (a rhythm nudge) or Skip.
     @ViewBuilder private func answers(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let answering = item.answering(on: today)
-        HStack(spacing: NudgeSpace.s) {
+        HStack(spacing: NudgeSheetSpace.buttonGap) {
             NudgeButton("Did it", systemImage: "checkmark") {
                 guard let answering else { return }
                 store.sheet = nil
@@ -143,7 +143,7 @@ struct NudgeDetailsSheet: View {
                 store.show(.note("Show up now is coming soon", detail: nil))
             }
         }
-        HStack(spacing: NudgeSpace.s) {
+        HStack(spacing: NudgeSheetSpace.buttonGap) {
             NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
                 store.sheet = .card(.fromNudge(item))
             }

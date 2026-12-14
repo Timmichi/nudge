@@ -27,7 +27,7 @@ struct RecentlyDeletedView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.load() }
         .refreshable { await store.load() }
-        .nudgeSheet(isPresented: sheetShown, detents: [.medium]) {
+        .nudgeSheet(isPresented: sheetShown) {
             if let chosen { RestoreSheet(thing: chosen, store: store) { self.chosen = nil } }
         }
     }
@@ -83,9 +83,7 @@ private struct RestoreSheet: View {
     private var busy: Bool { running != nil }
 
     var body: some View {
-        NudgeSheet(eyebrow: "Recently deleted") {
-            Text(thing.title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            Text(explanation).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+        NudgeSheet(eyebrow: "Recently deleted", title: thing.title, message: explanation) {
             if failed {
                 Text("Couldn't do that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }

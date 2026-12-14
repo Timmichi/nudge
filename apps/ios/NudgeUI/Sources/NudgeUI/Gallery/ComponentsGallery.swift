@@ -3,6 +3,7 @@ import SwiftUI
 /// Every component in its states, for review and for the debug-build gallery (spec Q28).
 public struct ComponentsGallery: View {
     @State private var sheetShown: Bool
+    @State private var questionShown = false
     @State private var sampleChoice = 0
     @State private var sampleSearch = ""
     @FocusState private var sampleSearchFocused: Bool
@@ -41,6 +42,8 @@ public struct ComponentsGallery: View {
                 }
                 NudgeButton("Keep it as it was", kind: .soft) {}
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
+                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
                 Text("A nudge's sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeSheetActions()
                 NudgeButton("Saving", isLoading: true) {}
@@ -64,6 +67,7 @@ public struct ComponentsGallery: View {
                 friendParts
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
+                NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }
             }
             .padding(NudgeSpace.page)
         }
@@ -74,11 +78,22 @@ public struct ComponentsGallery: View {
                 NudgeField("Details") { Text("Saturday morning. Bring the car and the big boxes.") }
             } footer: {
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
-                HStack(spacing: NudgeSpace.s) {
+                HStack(spacing: NudgeSheetSpace.buttonGap) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
                     NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
                 }
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
+            }
+        }
+        .nudgeSheet(isPresented: $questionShown) {
+            NudgeSheet(
+                eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",
+                title: "Call off this promise?",
+                message: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't."
+            ) {
+                NudgeButton("Keep the promise") {}
+                NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
+                NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
             }
         }
     }

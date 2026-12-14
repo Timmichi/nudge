@@ -71,7 +71,7 @@ struct FriendsView: View {
                 }
             }
         }
-        .nudgeSheet(isPresented: sheetShown, detents: sheetDetents) {
+        .nudgeSheet(isPresented: sheetShown) {
             if let sheet { sheetView(sheet) }
         }
         .navigationDestination(item: $opened) { id in FriendPage(id: id, store: store, photos: photos) }
@@ -117,11 +117,6 @@ struct FriendsView: View {
                 await store.undo(shown.made)
                 ? nil : "Couldn't undo catching up with \(shown.name). It's still saved."
         }
-    }
-
-    /// Only Remove is short enough for half height; the others list answers and open at full height.
-    private var sheetDetents: Set<PresentationDetent> {
-        if case .remove = sheet { [.medium, .large] } else { [.large] }
     }
 
     @ViewBuilder private func sheetView(_ shown: FriendSheet) -> some View {

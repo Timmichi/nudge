@@ -19,17 +19,43 @@ public struct NudgeButton: View {
     }
 
     let title: String
+    let detail: String?
     let systemImage: String?
+    let person: Bubble.Person?
     let kind: Kind
     let isLoading: Bool
     let action: () -> Void
 
+    /// - Parameters:
+    ///   - detail: a small second line under the title, saying what the choice costs ("Counts as broken", "No
+    ///     penalty"). The button grows to fit it.
     public init(
-        _ title: String, systemImage: String? = nil, kind: Kind = .main, isLoading: Bool = false,
+        _ title: String, detail: String? = nil, systemImage: String? = nil, kind: Kind = .main,
+        isLoading: Bool = false, action: @escaping () -> Void
+    ) {
+        self.init(
+            title, detail: detail, systemImage: systemImage, person: nil, kind: kind, isLoading: isLoading,
+            action: action)
+    }
+
+    /// A choice about a friend ("Jeun cancelled"), with their face (contact photo, or their ghost) before the words.
+    public init(
+        _ title: String, detail: String? = nil, person: Bubble.Person, kind: Kind = .main, isLoading: Bool = false,
         action: @escaping () -> Void
     ) {
+        self.init(
+            title, detail: detail, systemImage: nil, person: person, kind: kind, isLoading: isLoading,
+            action: action)
+    }
+
+    private init(
+        _ title: String, detail: String?, systemImage: String?, person: Bubble.Person?, kind: Kind,
+        isLoading: Bool, action: @escaping () -> Void
+    ) {
         self.title = title
+        self.detail = detail
         self.systemImage = systemImage
+        self.person = person
         self.kind = kind
         self.isLoading = isLoading
         self.action = action
@@ -41,33 +67,50 @@ public struct NudgeButton: View {
         Button(role: kind == .danger ? .destructive : nil) {
             if !isLoading { action() }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: detail == nil ? 6 : NudgeSpace.s) {
                 if isLoading {
                     ProgressView().tint(kind.foreground)
+                } else if let person {
+                    FriendFace(name: person.name, photo: person.photo, size: NudgeButton.faceSize)
                 } else if let systemImage {
-                    Image(systemName: systemImage).font(kind == .setAside ? NudgeFont.buttonQuiet : NudgeFont.button)
-                        .accessibilityHidden(true)
+                    Image(systemName: systemImage).font(font).accessibilityHidden(true)
                 }
-                Text(title).font(kind == .setAside ? NudgeFont.buttonQuiet : NudgeFont.button)
+                if let detail {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title).font(font)
+                        Text(detail).font(NudgeFont.caption).foregroundStyle(kind.detail)
+                    }
+                    .multilineTextAlignment(.leading)
+                } else {
+                    Text(title).font(font)
+                }
             }
             .frame(maxWidth: kind == .quiet ? nil : .infinity)
         }
-        .buttonStyle(NudgeButtonStyle(kind: kind))
+        .buttonStyle(NudgeButtonStyle(kind: kind, tall: detail != nil))
         // Busy, not unavailable: it ignores taps without fading.
         .allowsHitTesting(!isLoading)
         .accessibilityAddTraits(isLoading ? .updatesFrequently : [])
     }
+
+    private var font: Font { kind == .setAside ? NudgeFont.buttonQuiet : NudgeFont.button }
+
+    /// A friend's face before a button's words.
+    static let faceSize: CGFloat = 28
 }
 
 private struct NudgeButtonStyle: ButtonStyle {
     let kind: NudgeButton.Kind
+    /// With a second line: taller, with room above and below the two lines.
+    let tall: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         configuration.label
             .foregroundStyle(kind.foreground)
-            .frame(minHeight: 44)
+            .frame(minHeight: tall ? 54 : 44)
+            .padding(.vertical, tall ? NudgeSpace.xs : 0)
             .padding(.horizontal, kind == .quiet ? 0 : NudgeSpace.l)
             .background {
                 switch kind {
@@ -98,18 +141,27 @@ extension NudgeButton.Kind {
         case .quiet, .setAside: NudgeColor.inkSoft
         }
     }
+
+    /// A second line's colour: quieter than the title.
+    fileprivate var detail: Color {
+        switch self {
+        case .main, .danger: .white.opacity(0.85)
+        case .outlined: NudgeColor.maroon.opacity(0.8)
+        case .soft, .quiet, .setAside: NudgeColor.inkSoft.opacity(0.8)
+        }
+    }
 }
 
 /// A nudge's sheet's four actions: Did it the one main button, Show up now and Promise maroon outlines (they do
 /// something for the friend), Not today quiet (decided 2026-12-13).
 struct NudgeSheetActions: View {
     var body: some View {
-        VStack(spacing: NudgeSpace.s) {
-            HStack(spacing: NudgeSpace.s) {
+        VStack(spacing: NudgeSheetSpace.buttonGap) {
+            HStack(spacing: NudgeSheetSpace.buttonGap) {
                 NudgeButton("Did it", systemImage: "checkmark") {}
                 NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
             }
-            HStack(spacing: NudgeSpace.s) {
+            HStack(spacing: NudgeSheetSpace.buttonGap) {
                 NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {}
                 NudgeButton("Not today", systemImage: "moon", kind: .setAside) {}
             }
@@ -123,11 +175,13 @@ struct NudgeSheetActions: View {
         NudgeButton("Delete account", systemImage: "trash", kind: .danger) {}
         HStack(spacing: NudgeSpace.s) {
             NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
-            NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}
+            NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
         }
         NudgeButton("Keep it as it was", kind: .soft) {}
         NudgeButton("Make it a reminder instead", kind: .quiet) {}
         NudgeSheetActions()
+        NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {}
+        NudgeButton("Jeun cancelled", detail: "No penalty", person: .init(name: "Jeun"), kind: .setAside) {}
         NudgeButton("Saving", kind: .main, isLoading: true) {}
         NudgeButton("Can't tap me", kind: .main) {}.disabled(true)
     }
