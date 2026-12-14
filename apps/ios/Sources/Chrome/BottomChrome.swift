@@ -58,10 +58,17 @@ struct BottomChrome: View {
         withAnimation(motion) { chrome.boxOpen = true }
     }
 
+    /// What isn't built yet says so. The box closes first, keeping what was typed, so its frost never hides the words
+    /// (from CodeRabbit).
+    private func soon(_ words: String) {
+        withAnimation(motion) { chrome.boxOpen = false }
+        onSoon(words)
+    }
+
     private var today: some View {
         VStack(spacing: NudgeChrome.gap) {
             HStack(spacing: NudgeChrome.gap) {
-                ActionBar(onType: openBox, onSpeak: { onSoon("Talking to Nudge is coming soon") })
+                ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
                     .glassEffectID("entry", in: glass)
                 RemindersButton(left: remindersLeft, action: onReminders)
                     .glassEffectID("reminders", in: glass)
@@ -101,9 +108,9 @@ struct BottomChrome: View {
                 withAnimation(motion) { chrome.boxOpen = false }
                 onPromise()
             },
-            onReminder: { onSoon("Reminders are coming soon") },
-            onSpeak: { onSoon("Talking to Nudge is coming soon") },
-            onSend: { onSoon("Telling Nudge is coming soon") }
+            onReminder: { soon("Reminders are coming soon") },
+            onSpeak: { soon("Talking to Nudge is coming soon") },
+            onSend: { soon("Telling Nudge is coming soon") }
         )
         .glassEffectID("entry", in: glass)
         // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set again

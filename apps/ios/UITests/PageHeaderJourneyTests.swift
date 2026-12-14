@@ -27,6 +27,34 @@ final class PageHeaderJourneyTests: XCTestCase {
         XCTAssertEqual(friends.menu, comingUp.menu, "The menu should sit in one place")
     }
 
+    // Break: the box staying open when Send says it's not built yet, so its frost covers the words (from CodeRabbit), or
+    // closing it throwing away what was typed.
+    @MainActor
+    func testSendSaysComingSoonAboveTheBoxAndKeepsTheWords() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
+            "Signing in should land on the empty Today")
+        tab(app, "Friends")
+        app.buttons["Tell Nudge anything"].firstMatch.tap()
+        let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The box should open")
+        field.typeText("Call Sam")
+        app.buttons["Send"].tap()
+        let soon = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "coming soon")).firstMatch
+        XCTAssertTrue(soon.waitForExistence(timeout: 5), "Send should say it's coming soon")
+        XCTAssertTrue(soon.isHittable, "The words should be above everything, not under the box's frost")
+        XCTAssertFalse(app.buttons["Send"].exists, "The box should close")
+        attachScreenshot(app, named: "soon-above")
+        app.buttons["Tell Nudge anything"].firstMatch.tap()
+        let again = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        XCTAssertEqual(again.value as? String, "Call Sam", "What was typed should still be there")
+    }
+
     // Break: the edge swipe never reaching the drawer (a gesture lost under the list's own scroll) leaves it shut.
     @MainActor
     func testASwipeFromTheLeftEdgeOpensTheDrawer() {
