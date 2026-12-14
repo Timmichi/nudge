@@ -1,0 +1,65 @@
+# 009 The app's frame (every tab): spec
+
+Status: DECIDED by the founder on 2026-12-14 in the motion prototype (branch `motion-prototype` at `74e433d2`; the
+rules are in `nudge-rebuild-spec.md`, "The app's frame on every tab"). This file adds the numbers building needs,
+taken from that build, and what is left open. No server change: it is iOS only.
+
+## What changes for you
+
+1. **A menu instead of the gear.** ≡ at the top left of every tab (or a swipe in from the left edge) opens the
+   drawer: you, your streak and stars, Invite a friend (later), Help and feedback, Settings.
+2. **Today's bottom:** "Tell Nudge anything…" and the reminders button beside it, then the tabs.
+3. **Friends, Coming up and Notes:** the soft page; nothing to tap at the top; the title shrinks into the bar as you
+   scroll; at the bottom right, Nudge's orb and search above the tabs; the tabs shrink to one circle while you
+   scroll down.
+4. **Typing** happens in a box docked on the keyboard, with "＋ Promise" and "＋ Reminder" above it.
+5. **Search** is a roomy field docked on the keyboard; the tabs stay put.
+
+## Numbers (from the prototype; to tune on a phone)
+
+- **Motion:** one spring for the chrome, response 0.42 s, damping 0.82; with Reduce Motion an ease of 0.2 s. A tab
+  change plays the selection haptic. Today stays loaded while another tab shows, so its board keeps its state.
+- **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
+  at 8%, 0.75 pt. The bottom pieces share one glass group (spacing 12) with a shadow (black 10% on the soft page, 5%
+  on Today; radius 14, y 4), so they morph into each other: the pill, the orb and the typing box are one piece; the
+  search button and the search field are one; the tab capsule and its condensed circle are one.
+- **Soft page:** light 0xF5F7FA with Today's sky at 8% fading to nothing over the top quarter; dark stays 0x0A0B0F.
+  Cards: white, a 1 pt edge of ink at 6%, a soft shadow (black 3.5%, radius 8, y 2), radius 18 (20 for a group).
+- **Bottom:** 16 pt from the sides. Tab capsule 64 tall, 5 inside; icon 18 (semibold when picked), label 11
+  semibold; picked tab maroon on a pill of ink at 7%, the others ink. Row items 50 tall with 8 between.
+  - Today: the pill (Nudge's mark, "Tell Nudge anything…" at 16 in ink soft, the mic in a 40 pt circle of maroon at
+    12%), then the reminders button (66 × 50: a checklist and the number left), then the tabs.
+  - The other tabs: the orb (50) and the search button (50) at the right, above the tabs. Scrolling down 30 pt past
+    where the scroll last turned condenses; scrolling up 30 pt, or being within 24 pt of the top, expands; a new tab
+    starts expanded. Condensed: the tab's circle on the left, the orb and search on the right, one row.
+- **Typing:** docked 8 pt above the keyboard and 8 pt from its sides; the chips (36 tall, 15 semibold, 14 inside)
+  above the box; the box radius 21, text 17, 1 to 5 lines then it scrolls; its round 36 pt button: the mic (maroon on
+  maroon 12%) while empty, send (white on maroon) with words, stop while listening. The page under it gets a frosted
+  veil (thin material at 55%); tapping the veil closes the box.
+- **Search:** a 44 pt field with the magnifier, a clear button and Cancel, docked like the box.
+- **Header:** sides 22. First row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the small line
+  (13.5 bold, letter spacing 1.1, a dark blue), and on Today the streak and stars chips (44 tall). Title 32 bold
+  rounded. On the other tabs the title is the list's first line: over the first 50 pt of scroll it shrinks to 55%
+  and slides 54 pt toward the menu, the small line fades over the first half, and the bar's one-line title (17
+  semibold) fades in over the last 45%, rising 6 pt. The bar frosts in with it (regular material, reaching 14 pt below
+  the bar and fading over its last 22 pt). With Reduce Motion the titles only crossfade.
+- **Drawer:** 300 wide; the page slides 280 right with rounded corners (44), a shadow and a dim of black 22% at
+  most. An edge swipe starts in the left 20 pt; it opens past 35% of the way or on a fling past 70%, and closes the
+  same way back (30%, 60%). Your photo (72, glass), name (22 bold rounded), the streak and stars chips (34 tall),
+  then the rows.
+
+## Not in this feature
+
+- What sending from the box does: F9 (the action bar's chat). Until then, send and the mic say "Telling Nudge is
+  coming soon", as Reminders does today.
+- The reminders tray's insides and "＋ Reminder": F11. Until then the reminders button shows no number and says
+  "Reminders are coming soon".
+- Notes' page: F8. Its tab still doesn't open.
+
+## Open (asked in the PR, defaults used until answered)
+
+- A. **Add a friend** has been a button in Friends' header. Default: it stays there, at the right of the first row,
+  as the one exception to "nothing to tap up top", since it's rarely used; search still ends with "Add … as a friend".
+- B. **The drawer's name and photo:** Nudge doesn't know your name today (Sign in with Apple may not share it).
+  Default: your initials from Apple if shared, else a plain person symbol, and "You".
+- C. **Dark mode:** the prototype is light only. Default: the same layout, with Obsidian's glass and page.
