@@ -102,13 +102,17 @@ struct PromiseSheet: View {
         guard let promise else { return nil }
         return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
     }
-    /// Keeping it renews a friend's rhythm: a promise that covers it, or one made from a rhythm nudge (the server only
-    /// takes days that cover it).
-    private var renewsRhythm: Bool { onToday?.renewsRhythm ?? promise?.renewsRhythm ?? (nudge?.kind == .rhythm) }
-    /// The move warning for the day being picked, about the friends still on it.
-    private var moveWarning: MoveWarning? {
+    /// Keeping it renews a friend's rhythm: a promise that covers it (until a day past the due day is picked), one
+    /// made from a rhythm nudge (the server only takes days that cover it), or from a nudge the server says renews.
+    private var renewsRhythm: Bool {
+        if let nudge { return nudge.kind == .rhythm || nudge.renewsRhythm }
+        return (onToday?.renewsRhythm ?? promise?.renewsRhythm ?? false) && moveWarning(for: draft.day) == nil
+    }
+
+    /// The move warning for `day`, about the friends still on it.
+    private func moveWarning(for day: String) -> MoveWarning? {
         let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
-        return MoveWarning.of(onIt, picked: pickedDay, today: today)
+        return MoveWarning.of(onIt, picked: day, today: today)
     }
     private var changed: Bool { draft != original }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -302,7 +306,7 @@ struct PromiseSheet: View {
     private var dayPage: some View {
         NudgeSheet(eyebrow: "Pick a day · \(hasWords ? draft.text : "your promise")") {
             DayPicker(selection: $pickedDay, today: today, plans: plans)
-            if let warning = moveWarning {
+            if let warning = moveWarning(for: pickedDay) {
                 MoveWarningLine(warning: warning)
             }
         } footer: {
