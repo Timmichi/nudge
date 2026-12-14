@@ -119,7 +119,8 @@ Priya's birthday Sat Dec 19):
   stay as they stand (a break ended or moved on a pretend day keeps that change: it's a test account, and keeping
   every old value isn't worth a history table). **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
   account, so pretend days never reach someone else's data. The daily AI cap counts real days, so after 40 steps in
-  one real day ideas come from the hand-written list.
+  one real day ideas come from the hand-written list. Recently deleted counts real days too, as its wipe does, so
+  Next days never hide or wipe something early.
 - **The clock** starts at the latest of: the last catch-up (`last_caught_up_on`), the day you added them, the end of
   a break, and a "Sam cancelled" day, but a "Sam cancelled" only counts if the catch-up before it wasn't also one
   (F4: once in a row). **Due day** = start + rhythm. **Shows from** = due day − a quarter of the rhythm, rounded,
@@ -347,10 +348,9 @@ None.
   deleted and made again on the same day, can give a few more calls that day (the month's count is unchanged).
 - An account with a time zone Node doesn't know is reported to Sentry by every hourly run until it's fixed; the API
   refuses such zones, so none exists today.
-- Pretend days, before task 14b puts Next day in the app: Recently deleted works out a thing's deleted day from the
-  real clock, so after 30 or more Next days it hides at once and can't be restored; it should count real days (as the
-  wipe does). A shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day whose
-  job fails keeps its step: run-nudges before the next step makes that day's nudges (runs only make the day they're on).
+- Pretend days: a shared bubble made after stepping ahead (sharing is v1.1) still carries a pretend day. A Next day
+  whose job fails keeps its step: run-nudges before the next step makes that day's nudges (runs only make the day
+  they're on).
 - Task 9 left (2026-12-13): "Sam cancelled" closes the rhythm nudge but its answer doesn't carry `rhythmRenewed` or
   `stillWant`; deleting or restoring a catch-up from Recently deleted doesn't re-date the rhythm (2b); Coming up and
   the Friends list don't hide a covered rhythm nudge or show "↻ renews rhythm"; a birthday nudge's words follow the

@@ -95,11 +95,12 @@ export interface FriendStore {
   remove(userId: string, now: Date, id: string): Promise<"deleted" | "not_found">;
   // Brings a friend back from Recently deleted with everything of theirs; a part of a promise whose day passed while
   // they were hidden comes back called off, so restoring never breaks a promise. Not deleted: answered as they are.
-  // null when they aren't your friend or their wipe day (in `timeZone`, on `today`) has come.
-  restore(userId: string, timeZone: string, today: string, id: string): Promise<StoredFriend | null>;
+  // null when they aren't your friend or their wipe day (in `timeZone`) has come, counted in real days (`realToday`,
+  // no Next days) as the wipe counts them; `today` is the day the promises' days are compared with.
+  restore(userId: string, timeZone: string, today: string, realToday: string, id: string): Promise<StoredFriend | null>;
   // Your friends in Recently deleted, newest first, with the day each was deleted in `timeZone`; none past their wipe
-  // day (`today`), whether or not the job has run yet.
-  recentlyDeleted(userId: string, timeZone: string, today: string): Promise<DeletedFriend[]>;
+  // day (by `realToday`, as restore), whether or not the job has run yet.
+  recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedFriend[]>;
   // Gone for good ("Delete now"), their stars kept (wipeFriend); false when they aren't yours or aren't in Recently
   // deleted.
   deleteNow(userId: string, id: string): Promise<boolean>;
@@ -424,7 +425,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         client.release();
       }
     },
-    async recentlyDeleted(userId, timeZone, today) {
+    async recentlyDeleted(userId, timeZone, realToday) {
       const result = await pool.query<Row>(
         `select ${columns} from friends f where user_id = $1 and deleted_at is not null order by deleted_at desc, id`,
         [userId, timeZone],
@@ -432,7 +433,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       return result.rows
         .flatMap((row) => (row.deleted_at === null ? [] : [{ friend: friendFrom(row), deletedAt: row.deleted_at }]))
         .map(({ friend, deletedAt }) => ({ friend, deletedAt, deletedOn: dayAt(timeZone, deletedAt).date }))
-        .filter(({ deletedOn }) => wipedOn(deletedOn) > today);
+        .filter(({ deletedOn }) => wipedOn(deletedOn) > realToday);
     },
     async deleteNow(userId, id) {
       if (!isFriendId(id)) return false;
@@ -447,7 +448,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
       );
       return result.rowCount === 1 ? "deleted" : "not_found";
     },
-    restore(userId, timeZone, today, id) {
+    restore(userId, timeZone, today, realToday, id) {
       if (!isFriendId(id)) return Promise.resolve(null);
       return inTransaction(pool, async (db) => {
         // Locked, so the wipe or "Delete now" at the same moment either finds them back or wipes them first.
@@ -457,7 +458,7 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         );
         const deletedAt = found.rows[0]?.deleted_at;
         // From their wipe day on they're gone, whether or not the job has run yet.
-        if (deletedAt === undefined || (deletedAt !== null && today >= wipedOn(dayAt(timeZone, deletedAt).date))) {
+        if (deletedAt === undefined || (deletedAt !== null && realToday >= wipedOn(dayAt(timeZone, deletedAt).date))) {
           return null;
         }
         if (deletedAt !== null) {
