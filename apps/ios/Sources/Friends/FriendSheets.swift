@@ -37,8 +37,7 @@ private struct FriendSheetFrame<Content: View>: View {
     @State private var failed = false
 
     var body: some View {
-        NudgeSheet(eyebrow: eyebrow) {
-            Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet(eyebrow: eyebrow, title: title) {
             // Locked while saving, so what's saved is what's shown (from CodeRabbit).
             content().disabled(isSaving)
             if failed {

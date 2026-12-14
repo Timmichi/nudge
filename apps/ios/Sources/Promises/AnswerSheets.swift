@@ -13,7 +13,7 @@ struct TodaySheetView: View {
         case .card(let mode):
             PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
         case .cantMakeIt(let promise):
-            CantMakeItSheet(promise: promise, store: store)
+            CantMakeItSheet(promise: promise, store: store, photos: photos)
         case .stillWant(let promise):
             StillWantSheet(promise: promise, store: store)
         case .newDay(let promise, let cancelled):
@@ -28,30 +28,44 @@ struct TodaySheetView: View {
 
 /// "I can't make it", on its day (spec F4, "Editing" and section 5; the final Sheet/call-off): calling it off today
 /// counts as broken, so it asks first, with Keep the promise as the main button. "Sam cancelled" (one for each friend
-/// still on it) costs nothing. A promise to yourself has no "… cancelled". The pip and streak lines are F7's.
+/// still on it, with their face and "No penalty") costs nothing; Call it off says it "Counts as broken". Both are
+/// bordered options, never maroon (Tim, 2026-12-14). A promise to yourself has no "… cancelled". The pip and streak
+/// lines are F7's.
 struct CantMakeItSheet: View {
     let promise: PromiseItem
     let store: TodayStore
+    let photos: ContactPhotos
 
     var body: some View {
-        NudgeSheet(eyebrow: "\(promise.withWhom) · Today") {
-            Text("Call off this promise?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            Text("It's today, so calling it off counts as a broken promise.").font(NudgeFont.text)
-                .foregroundStyle(NudgeColor.inkSoft)
-        } footer: {
+        NudgeSheet(
+            eyebrow: promise.text, eyebrowEnd: promise.eyebrowEnd("Today"), title: "Call off this promise?",
+            message: Self.message(friends: promise.openFriends.map(\.shortName))
+        ) {
             NudgeButton("Keep the promise") { store.sheet = nil }
-            NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {
-                store.sheet = nil
-                Task { await store.callOff(promise, onItsDay: true) }
-            }
             ForEach(promise.openFriends, id: \.id) { friend in
-                NudgeButton("\(friend.shortName) cancelled", kind: .quiet) {
+                NudgeButton(
+                    "\(friend.shortName) cancelled", detail: "No penalty",
+                    person: Bubble.Person(name: friend.shortName, photo: photos.photo(for: friend.contactId)),
+                    kind: .setAside
+                ) {
                     // The next sheet opens once it's saved, so "Went anyway" or a new day can't reach Nudge first.
                     store.sheet = nil
                     Task { await store.friendCancelled(promise, friend: friend) }
                 }
             }
+            NudgeButton("Call it off", detail: "Counts as broken", systemImage: "xmark", kind: .setAside) {
+                store.sheet = nil
+                Task { await store.callOff(promise, onItsDay: true) }
+            }
         }
+    }
+
+    /// Both outcomes in one line: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't." A
+    /// promise to yourself has no one to cancel.
+    static func message(friends names: [String]) -> String {
+        guard let last = names.last else { return "It's today, so calling it off counts as broken." }
+        let who = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " or " + last
+        return "It's today, so calling it off counts as broken. If \(who) cancelled, it doesn't."
     }
 }
 
@@ -62,11 +76,10 @@ struct StillWantSheet: View {
     let store: TodayStore
 
     var body: some View {
-        NudgeSheet(eyebrow: "\(promise.withWhom) · Called off") {
-            Text("Still want to?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            Text("Not today, but maybe another day this week?").font(NudgeFont.text)
-                .foregroundStyle(NudgeColor.inkSoft)
-        } footer: {
+        NudgeSheet(
+            eyebrow: promise.text, eyebrowEnd: promise.eyebrowEnd("Called off"), title: "Still want to?",
+            message: "Not today, but maybe another day this week?"
+        ) {
             NudgeButton("Pick a new day") { store.sheet = .newDay(promise, cancelled: nil) }
             HStack(spacing: NudgeSpace.xl) {
                 NudgeButton("Remind me", kind: .quiet) {
@@ -95,15 +108,12 @@ struct NewDaySheet: View {
     private var today: String { store.board?.days.first?.date ?? promise.day }
 
     var body: some View {
-        NudgeSheet(eyebrow: "\(promise.withWhom) · \(cancelled.map { "\($0.shortName) cancelled" } ?? "Called off")") {
-            if let cancelled {
-                Text("\(cancelled.shortName) can't make it. Another day?").font(NudgeFont.heading)
-                    .foregroundStyle(NudgeColor.ink)
-                Text("Plans change. Pick one that works for you both.").font(NudgeFont.text)
-                    .foregroundStyle(NudgeColor.inkSoft)
-            } else {
-                Text("Pick a new day").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            }
+        NudgeSheet(
+            eyebrow: promise.text,
+            eyebrowEnd: promise.eyebrowEnd(cancelled.map { "\($0.shortName) cancelled" } ?? "Called off"),
+            title: cancelled.map { "\($0.shortName) can't make it. Another day?" } ?? "Pick a new day",
+            message: cancelled == nil ? nil : "Plans change. Pick one that works for you both."
+        ) {
             if calendarShown {
                 DayPicker(
                     selection: Binding {
@@ -162,9 +172,7 @@ struct StillWantNudgeSheet: View {
     let store: TodayStore
 
     var body: some View {
-        NudgeSheet(eyebrow: asked.renewed) {
-            Text("That counted as your catch-up. Still want to do this?").font(NudgeFont.heading)
-                .foregroundStyle(NudgeColor.ink)
+        NudgeSheet(eyebrow: asked.renewed, title: "That counted as your catch-up. Still want to do this?") {
             NudgeField("You wrote this on \(asked.friend.shortName)'s rhythm bubble") {
                 Text(asked.text).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
             }
