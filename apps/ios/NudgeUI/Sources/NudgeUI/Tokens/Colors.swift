@@ -74,6 +74,17 @@ public enum NudgeColor {
     /// The soft shadow under a face (board "Circle, medium, soft shadow", picked 2026-12-07) and under a pill.
     public static let softShadow = Color(light: 0x1C2742, lightAlpha: 0.25, dark: 0x000000, darkAlpha: 0.6)
 
+    /// Hold and drop (spec F6, the motion prototype): an action pill, its ghost left behind while its words are up
+    /// top, the ghost's dashed edge, and the pill's soft shadow.
+    public static let dropPill = Color(light: 0xFFFFFF, lightAlpha: 0.9, dark: 0xFFFFFF, darkAlpha: 0.14)
+    public static let dropGhost = Color(light: 0xFFFFFF, lightAlpha: 0.15, dark: 0xFFFFFF, darkAlpha: 0.05)
+    public static let dropGhostEdge = Color(light: 0x5E6A85, lightAlpha: 0.6, dark: 0xAEB6C8, darkAlpha: 0.6)
+    public static let dropShadow = Color(light: 0x000000, lightAlpha: 0.08, dark: 0x000000, darkAlpha: 0.3)
+    /// The "Let go" pill's glow: magenta's, or the dark pill's.
+    public static let maroonGlow = Color(light: 0xB3264F, lightAlpha: 0.4, dark: 0x000000, darkAlpha: 0.5)
+    public static let toastGlow = Color(light: 0x1C2742, lightAlpha: 0.4, dark: 0x000000, darkAlpha: 0.5)
+    /// Words on a filled pill (magenta or dark): white in both modes.
+    public static let onFill = Color(hex: 0xFFFFFF)
     /// A pill under the day strip (the toast): ink with white words, and a white edge; in dark a lifted grey with a
     /// hairline.
     public static let toast = Color(light: 0x1C2742, dark: 0x2A2D38)

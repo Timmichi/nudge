@@ -16,11 +16,10 @@ struct HoldActionTests {
     }
 
     /// Breaks if the hold stage goes off centre again (Tim, 2026-12-13: the top line and pills sat left of the middle
-    /// whenever the board was scaled to the height): on a wide and a narrow phone the top line is across the middle,
-    /// Did it and Promise end 16 pt in from the right edge, and setting aside starts at the left edge.
+    /// whenever the board was scaled to the height): on a wide and a narrow phone Did it and Promise end 16 pt in from
+    /// the right edge, and setting aside starts at the left edge.
     @Test func theStageIsCentredOnTheScreen() {
         for stage in [CGSize(width: 402, height: 640), CGSize(width: 375, height: 560)] {
-            #expect(HoldLayout.banner(in: stage).x == stage.width / 2)
             for action in [HoldAction.didIt, .promise] {
                 let pill = HoldLayout.pill(action, in: stage)
                 #expect(pill.centre.x + pill.width / 2 == stage.width - 16)
@@ -34,7 +33,7 @@ struct HoldActionTests {
 
     /// Breaks if the board or the stage is drawn from the left edge again (the root of the off-centre stage, Tim
     /// 2026-12-13): on a 13 mini the board is scaled to the height (0.84), so it's narrower than the screen. It sits
-    /// across the middle, and the stage spans the whole width, so its top line is in the middle of the screen.
+    /// across the middle, and the stage spans the whole width, so its pills sit from the screen's own edges.
     @Test func onAShortPhoneTheBoardAndStageAreCentred() {
         let board = CGSize(width: 402, height: 478)
         let area = CGSize(width: 375, height: 400)
@@ -44,7 +43,6 @@ struct HoldActionTests {
         #expect(inset > 10)
         let stage = HoldLayout.stage(area: area, below: 120)
         #expect(stage.width == area.width)
-        #expect(HoldLayout.banner(in: stage).x == area.width / 2)
     }
 
     /// Breaks if a right-hand pill's words are squeezed at large text sizes (from /code-review: a 200 pt lane cut off

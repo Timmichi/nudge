@@ -42,6 +42,8 @@ struct TodayView: View {
     @State private var justCleared = false
     /// A bubble is held (spec F6): the strip dims, and the tray and action bar give their space to the hold stage.
     @State private var holding = false
+    /// The live action the held bubble is over: its words show at the top of the screen.
+    @State private var holdOver: HoldAction?
     /// The reminders tray and action bar's height: the hold stage reaches down over them to the tab bar.
     @State private var trayHeight: CGFloat = 0
     /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
@@ -75,6 +77,7 @@ struct TodayView: View {
                     stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s),
                     onOpen: onOpen, onDrop: onDrop, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
+                    onOver: { holdOver = $0 },
                     onHolding: { held in
                         withAnimation(NudgeMotion.Hold.stageFade) { holding = held }
                         if held {
@@ -110,6 +113,18 @@ struct TodayView: View {
                         .allowsHitTesting(!holding)
                         // Only the pill animates; the bubbles move on their own, frame by frame.
                         .animation(NudgeMotion.settle, value: pill?.id)
+                    }
+                    // While a bubble is held: "Drag onto an action", or "Let go: …", centred just under the day strip
+                    // (Tim, 2026-12-13), where the pill above sits otherwise.
+                    .overlay(alignment: .top) {
+                        if holding {
+                            LetGoBanner(over: holdOver).padding(.top, NudgeSpace.s)
+                                .animation(
+                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring,
+                                    value: holdOver
+                                )
+                                .allowsHitTesting(false)
+                        }
                     }
                     .overlay(alignment: .bottomLeading) {
                         if ordered.count > shown.count, !holding {
