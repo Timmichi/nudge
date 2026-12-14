@@ -23,6 +23,28 @@ struct DayStripTests {
         #expect(names < 0.002, "\(names) of the names' half differs")
     }
 
+    /// Tim, 2026-12-14: changing day never changes the strip's height, on today, a full day, a crowded day and an empty
+    /// one, with or without anyone on today. Break: today's wide card standing taller than the pills (its own padding
+    /// around bigger photos), so the strip shrinks as soon as another day is picked and grows back on today.
+    @Test(arguments: [true, false])
+    func theStripIsAsTallOnEveryDay(anyoneToday: Bool) {
+        let today = anyoneToday ? [StripFace(name: "Sam", count: 2), StripFace(name: "Noah")] : []
+        let crowd = ["Mom", "Noah", "Leo", "Sam", "Priya Shah"].map { StripFace(name: $0) }
+        let days = [
+            StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Leo", count: 3)]),
+            StripDay(id: "thu", name: "Thu", faces: crowd),
+            StripDay(id: "sat", name: "Sat", faces: []),
+        ]
+        let heights = (0...days.count).map { selected in
+            let strip = DayStrip(
+                todayFaces: today, done: 0, total: today.count, days: days, selected: selected, onSelect: { _ in }
+            )
+            .frame(width: 400)
+            return UIHostingController(rootView: strip).sizeThatFits(in: CGSize(width: 400, height: 400)).height
+        }
+        #expect(Set(heights).count == 1, "Heights on Today, Wed, Thu and Sat: \(heights)")
+    }
+
     /// The strip on its own, Sat picked or Today, drawn in a window as on a phone.
     private func pixels(faces: [StripFace], picked: Bool) -> Pixels? {
         let strip = DayStrip(

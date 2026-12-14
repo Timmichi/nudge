@@ -523,8 +523,6 @@ private struct Holdable: ViewModifier {
 /// One soft bump when scrolling the bubbles pushes past an end.
 @MainActor enum ScrollHaptics {
     static func end() { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
-    /// A swipe crossing the line that changes day, either way, and the day changing.
-    static func click() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
 /// Runs `BubblePhysics` (and, for five or more, `BubbleStrip`) once a frame while Today shows: at up to 120 fps while
