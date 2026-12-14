@@ -162,4 +162,22 @@ import Testing
         card.place = "The café"
         #expect(saved.sameAsSent(card))
     }
+
+    // Break: "Promised" for a promise already made and since called off on another device (the server answers it as
+    // it is).
+    @Test func aPromiseCalledOffElsewhereIsNotPromised() async {
+        let calledOff =
+            #"{"id":"n1","kind":"promise","nudgeType":null,"text":"Call Noah","details":"","countsAs":"call","#
+            + #""stars":40,"day":"2026-12-14","time":null,"state":"cancelled","label":"Promise","line":null,"#
+            + #""place":null,"firstDay":"2026-12-14","keptYourWord":false,"bonusStars":0,"makesUpForBubbleId":null,"#
+            + #""friends":[]}"#
+        let api = APIClient.make(
+            config: config, transport: FakeServer([.json(.ok, calledOff)]), accessToken: { realToken })
+        let fields = PromiseCalls.Fields(
+            text: "Call Noah", details: "", countsAs: .call, day: "2026-12-14", time: nil, place: "", friendIds: [])
+        guard case .refused("not_open") = await NudgeCalls.promise(api, id: "n1", fields) else {
+            Issue.record("A called-off promise should be refused as not open")
+            return
+        }
+    }
 }

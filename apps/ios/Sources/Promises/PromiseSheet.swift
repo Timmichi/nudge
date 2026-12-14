@@ -357,7 +357,9 @@ struct PromiseSheet: View {
             // The server answers a promise already made (by a try whose answer was lost) as it is: whatever it holds
             // that the card doesn't goes as a change.
             if case .saved(let saved) = promised, !saved.sameAsSent(draft) {
-                answer = await change(nudge.id, since: saved)
+                // Its own action id: it's set against what the server holds now, so a lost one is never resent, and
+                // reusing the card's could replay an earlier move.
+                answer = await change(nudge.id, since: saved, actionId: UUID().uuidString)
             } else {
                 answer = promised.map { _ -> String? in nil }
             }
@@ -368,7 +370,7 @@ struct PromiseSheet: View {
             }
             if case .saved(false) = made, let first = sent, first != draft {
                 // An earlier try had made it with what it sent then: change it to what the card says now.
-                answer = await change(newId, since: first)
+                answer = await change(newId, since: first, actionId: actionId)
             } else {
                 answer = made.map { _ -> String? in nil }
             }
@@ -405,9 +407,13 @@ struct PromiseSheet: View {
     }
 
     /// Changes what the server holds into what the card says now.
-    private func change(_ id: String, since first: PromiseCalls.Fields) async -> Saving.Answer<String?> {
+    private func change(_ id: String, since first: PromiseCalls.Fields, actionId: String) async
+        -> Saving.Answer<
+            String?
+        >
+    {
         await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
-            [api = store.api, actionId, draft] in
+            [api = store.api, draft] in
             await PromiseCalls.change(api, id: id, actionId: actionId, from: first, to: draft)
         }
         .map { _ -> String? in nil }
