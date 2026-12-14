@@ -1,18 +1,18 @@
 import type pg from "pg";
-import { sameWords, starsOf, type Stars } from "../../rules/promises.js";
-import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
+import { starsOf } from "../../rules/promises.js";
+import { fingerprint, factsOf, readBubble, type Db, type YourBubble } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
-import { recordStars } from "./star-events.js";
+import { paidInAll, payStars, weekParts, type Paid } from "./star-events.js";
 import { renewedAnswer, renewRhythms } from "../nudges/renew.js";
 
 type Renewed = ReturnType<typeof renewedAnswer>;
 
 // Keeping a bubble (POST /v1/bubbles/:id/done): what it earned, your total now, and the change, for Undo.
 export type Kept =
-  | ({ status: "done"; bubble: YourBubble; stars: Stars; starTotal: number; changeId: string } & Renewed)
+  | ({ status: "done"; bubble: YourBubble; stars: Paid; starTotal: number; changeId: string } & Renewed)
   | { status: "not_found" }
   | { status: "not_open" | "in_check_in" | "bad_request" };
 
@@ -33,25 +33,9 @@ export async function starTotalOf(db: Db, userId: string): Promise<number> {
   return total.rows[0]?.total ?? 0;
 }
 
-// What a row kept today earns: its kind's stars and Kept your word; a promise to yourself whose words were already paid
-// for that day (another bubble's row) earns nothing. Your own row is paid as one, even next to a friend's part kept
-// before they were deleted and brought back after the promise became "Just you".
-async function award(db: Db, userId: string, bubble: YourBubble, row: YourRow, today: string): Promise<Stars> {
-  const facts = { ...factsOf(bubble), forYourself: row.friend === null };
-  if (facts.forYourself) {
-    const paid = await db.query<{ text: string }>(
-      `select b.text from bubble_members p join bubbles b on b.id = p.bubble_id
-       where p.user_id = $1 and p.friend_id is null and p.done_on = $2 and p.stars_earned > 0 and b.id <> $3`,
-      [userId, today, bubble.id],
-    );
-    if (paid.rows.some((r) => sameWords(r.text) === sameWords(bubble.text))) return { kind: 0, keptYourWord: 0 };
-  }
-  return starsOf(facts, { ...row, doneOn: today });
-}
-
 // The answer to a keep already made with this action id: the bubble now, the stars that keep earned, your total.
 async function again(db: Db, userId: string, change: { id: string; bubbleId: string }): Promise<Kept> {
-  const recorded = await db.query<{ stars: Stars | null; renewed: Renewed | null }>(
+  const recorded = await db.query<{ stars: Paid | null; renewed: Renewed | null }>(
     "select new->'stars' as stars, new->'renewed' as renewed from bubble_changes where id = $1",
     [change.id],
   );
@@ -90,20 +74,22 @@ export function doneStore(pool: pg.Pool): DoneStore {
         if (rows.some((r) => r.state === "friend_cancelled" && madeUp.includes(r.friend?.id ?? ""))) return { status: "not_open" };
         // An open promise from an earlier day waits for the check-in (F7).
         if (bubble.kind === "promise" && bubble.day !== null && bubble.day < today) return { status: "in_check_in" };
-        const stars: Stars = { kind: 0, keptYourWord: 0 };
+        // Each row is paid within the limits (specs/008-stars-streak "The rules"), from what's worth before them: its
+        // kind's stars and Kept your word. Your own row is paid as one, even next to a friend's part kept before they
+        // were deleted and brought back after the promise became "Just you".
+        const week = await weekParts(db, userId, today);
+        const awards = [];
         for (const row of rows) {
-          const earned = await award(db, userId, bubble, row, today);
-          stars.kind += earned.kind;
-          stars.keptYourWord += earned.keptYourWord;
           await db.query(
-            `update bubble_members set state = case when state = 'open' then 'done' else state end, done_on = $4,
-                    stars_earned = $5
+            `update bubble_members set state = case when state = 'open' then 'done' else state end, done_on = $4
              where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
-            [bubble.id, userId, row.friend?.id ?? null, today, earned.kind + earned.keptYourWord],
+            [bubble.id, userId, row.friend?.id ?? null, today],
           );
+          const worth = starsOf({ ...factsOf(bubble), forYourself: row.friend === null }, { ...row, doneOn: today });
           const part = { userId, bubbleId: bubble.id, friendId: row.friend?.id ?? null };
-          await recordStars(db, part, { stars: earned, kind: bubble.countsAs, day: today });
+          awards.push(await payStars(db, part, { worth, kind: bubble.countsAs, day: today, text: bubble.text }, week));
         }
+        const stars = paidInAll(awards);
         // Keeping it is a catch-up with each friend kept with; "I went anyway" isn't (decision 13).
         const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
         // Read before last_caught_up_on moves, so the rules see each friend as they were.

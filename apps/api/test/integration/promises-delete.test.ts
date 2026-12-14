@@ -99,7 +99,8 @@ describe("DELETE /v1/bubbles/:id and Recently deleted", () => {
     // A resend of that keep now finds it deleted. Break: answering 200 with it as if live.
     expect((await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId, friendIds: [sam] })).statusCode).toBe(404);
     await call(a, "DELETE", `/v1/recently-deleted/bubbles/${lunch}`);
-    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
+    // Coffee with Priya, not Sam: Sam's stars for today are already earned (F7, once per friend a day).
+    const coffee = (await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [priya] })).json<{ id: string }>().id;
     expect((await call(a, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 130 });
   });
 

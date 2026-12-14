@@ -1,0 +1,108 @@
+import { randomUUID } from "node:crypto";
+import type { LightMyRequestResponse } from "fastify";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// The star limits in the done and "We caught up" answers (specs/008-stars-streak "The rules" and "The API"; spec F7).
+// Expected values are the spec's: a Text 10, a Call 40, a Meet up 80; once per friend a day (the biggest counts, a
+// bigger thing pays the difference); 30 a day from promises to yourself; 800 a week, Monday to Sunday.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
+const idOf = (res: LightMyRequestResponse) => res.json<{ id: string }>().id;
+const keep = (who: Signed, id: string, actionId: string = randomUUID()) => call(who, "POST", `/v1/bubbles/${id}/done`, { actionId });
+const caughtUp = (who: Signed, friendId: string, body: object) =>
+  call(who, "POST", `/v1/friends/${friendId}/caught-up`, { id: randomUUID(), ...body });
+const starsOf = (res: LightMyRequestResponse) => res.json<{ stars: object }>().stars;
+// Something for `friends` today, made on its day (no Kept your word).
+const today = (who: Signed, countsAs: string, friendIds: string[], text = "Hi") =>
+  make(who, { text, countsAs, day: "2026-12-10", friendIds }).then(idOf);
+// What the week has already paid, as if earned on Monday for a friend since wiped.
+const earlierThisWeek = (who: Signed, amount: number) =>
+  pool.query(
+    `insert into star_events (user_id, friend_id, reason, worth, amount, kind, source, day)
+     values ($1, gen_random_uuid(), 'kind', $2, $2, 'meet_up', 'bubble', '2026-12-07')`,
+    [who.id, amount],
+  );
+
+// Thursday 10 December 2026, 10 am in Paris; the week started on Monday the 7th.
+let a: Signed;
+let sam: string;
+let priya: string;
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+beforeEach(async () => {
+  accounts.clock.now = new Date("2026-12-10T09:00:00Z");
+  a = await signedUp("Europe/Paris");
+  [sam, priya] = [await friend(a, "Sam"), await friend(a, "Priya")];
+});
+
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+describe("once per friend a day", () => {
+  // "Text Sam and his meet-up drops from ★80 to ★70, and its pill says 'Met up with Sam ★ +70'." Break: the meet-up
+  // paid in full, or the text's 10 counted toward Priya.
+  it("pays a bigger thing for Sam the difference, and Priya hers in full", async () => {
+    await keep(a, await today(a, "text", [sam]));
+    const meetUp = await keep(a, await today(a, "meet_up", [sam, priya]));
+    expect(starsOf(meetUp)).toEqual({ kind: 70 + 80, keptYourWord: 0, noneBecause: null, weekFull: false });
+    expect(meetUp.json()).toMatchObject({ starTotal: 160 });
+  });
+
+  // "Noah's stars already earned today." Break: a smaller thing paid, the pill given no reason, or a resend saying
+  // something else.
+  it("pays nothing for a smaller thing, and says why, a resend too", async () => {
+    await keep(a, await today(a, "meet_up", [sam]));
+    const text = await today(a, "text", [sam]);
+    const actionId = randomUUID();
+    const kept = await keep(a, text, actionId);
+    expect(starsOf(kept)).toEqual({ kind: 0, keptYourWord: 0, noneBecause: "friend_today", weekFull: false });
+    expect(starsOf(await keep(a, text, actionId))).toEqual(starsOf(kept));
+  });
+
+  // "We caught up" "counts on the day it happened: ... stars within that day's per-friend limit". Break: a catch-up
+  // judged against today instead of its own day.
+  it("judges a catch-up by the day it happened", async () => {
+    await caughtUp(a, sam, { countsAs: "call", day: "2026-12-08" });
+    expect(starsOf(await caughtUp(a, sam, { countsAs: "text", day: "2026-12-08" }))).toMatchObject({ kind: 0, noneBecause: "friend_today" });
+    expect(starsOf(await caughtUp(a, sam, { countsAs: "text", day: "2026-12-09" }))).toMatchObject({ kind: 10, noneBecause: null });
+  });
+});
+
+describe("30 a day from promises to yourself", () => {
+  // Break: the limit missing, or the same words paid twice.
+  it("pays 30 at most, the same words once", async () => {
+    const yours = (text: string) => today(a, "play", [], text);
+    const kept = [];
+    for (const text of ["Run", "run", "Read", "Swim", "Walk"]) kept.push(starsOf(await keep(a, await yours(text))));
+    expect(kept).toEqual([
+      { kind: 10, keptYourWord: 0, noneBecause: null, weekFull: false },
+      { kind: 0, keptYourWord: 0, noneBecause: "yourself_today", weekFull: false },
+      { kind: 10, keptYourWord: 0, noneBecause: null, weekFull: false },
+      { kind: 10, keptYourWord: 0, noneBecause: null, weekFull: false },
+      { kind: 0, keptYourWord: 0, noneBecause: "yourself_today", weekFull: false },
+    ]);
+  });
+});
+
+describe("800 a week", () => {
+  // "Met up with Sam ★ +30 · week's stars full", then "Full week of stars". Break: the week's limit missing, weekFull
+  // missing on the one that reaches it, or set again after.
+  it("pays what's left on the one that reaches 800, then nothing, and starts again on Monday", async () => {
+    await earlierThisWeek(a, 770);
+    expect(starsOf(await keep(a, await today(a, "meet_up", [sam])))).toEqual({ kind: 30, keptYourWord: 0, noneBecause: null, weekFull: true });
+    expect(starsOf(await keep(a, await today(a, "call", [priya])))).toEqual({ kind: 0, keptYourWord: 0, noneBecause: "week_full", weekFull: false });
+    // Monday the 14th, 3 AM in Paris: a new week.
+    accounts.clock.now = new Date("2026-12-14T02:00:00Z");
+    const monday = await make(a, { text: "Call", countsAs: "call", day: "2026-12-14", friendIds: [priya] }).then(idOf);
+    expect(starsOf(await keep(a, monday))).toMatchObject({ kind: 40, noneBecause: null });
+  });
+});

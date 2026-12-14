@@ -59,12 +59,7 @@ async function passOnAward(db: Db, userId: string, undone: YourBubble, doneOn: s
   const row = next?.rows.find((r) => r.friend === null);
   if (next === null || row === undefined) return;
   const earned = starsOf(factsOf(next), row);
-  await db.query("update bubble_members set stars_earned = $3 where bubble_id = $1 and user_id = $2 and friend_id is null", [
-    next.id,
-    userId,
-    earned.kind + earned.keptYourWord,
-  ]);
-  await recordStars(db, { userId, bubbleId: next.id, friendId: null }, { stars: earned, kind: next.countsAs, day: doneOn });
+  await recordStars(db, { userId, bubbleId: next.id, friendId: null }, { worth: earned, paid: earned, kind: next.countsAs, day: doneOn });
 }
 
 export function undoStore(pool: pg.Pool): UndoStore {

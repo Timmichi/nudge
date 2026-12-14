@@ -1,49 +1,131 @@
-// The star ledger (specs/008-stars-streak, "The tables"). Until task 2 switches the total to it, every write of a row's
-// stars_earned writes that row's star_events too, in the same transaction, so the two never disagree.
-import type { Stars } from "../../rules/promises.js";
-import type { CountsAs } from "../../rules/stars.js";
+// The star ledger (specs/008-stars-streak, "The tables"): what every done row was worth and paid, read for the limits
+// and the total. Every write of a row's stars_earned writes that row's star_events too, in the same transaction, so a
+// rollback to task 1 (which reads stars_earned) sees the same total.
+import { sameWords } from "../../rules/promises.js";
+import { addDays } from "../../rules/today.js";
+import { award, earlierFor, weekOf, type Award, type CountsAs, type NoneBecause, type Part, type Stars } from "../../rules/stars.js";
 import type { Db } from "./read.js";
 
 // One of your rows on a bubble: the friend it's for, or null for a promise to yourself.
-interface Part {
+interface Row {
   userId: string;
   bubbleId: string;
   friendId: string | null;
 }
 
-// What that row earned when done: its kind's stars and Kept your word, on the day it was done. Worth and amount are
-// both what it earned (the limits come with task 2). A row that earned nothing still gets its kind row, at 0, so the
-// ledger has every done row; the bonus row only when there is a bonus. A row already in the ledger keeps its own (and
-// its created_at, its place in done order) with the new amounts.
-export async function recordStars(db: Db, part: Part, earned: { stars: Stars; kind: CountsAs; day: string }): Promise<void> {
-  const reasons: ["kind" | "kept_your_word", number][] = [
-    ["kind", earned.stars.kind],
-    ["kept_your_word", earned.stars.keptYourWord],
+// A part of the ledger as it was read: its bubble (null once wiped) and when it was first written, for done order.
+export interface Stored extends Part {
+  bubbleId: string | null;
+  key: string;
+}
+
+// The parts of your ledger in `day`'s week, in done order (first written first). A bubble's part is its kind and
+// Kept your word rows together; a wiped bubble's rows can't be told apart, so each is a part of its own.
+export async function weekParts(db: Db, userId: string, day: string): Promise<Stored[]> {
+  const monday = weekOf(day);
+  const rows = await db.query<{
+    id: string;
+    bubble_id: string | null;
+    friend_id: string | null;
+    reason: "kind" | "kept_your_word";
+    worth: number;
+    amount: number;
+    day: string;
+    text: string | null;
+  }>(
+    `select e.id, e.bubble_id, e.friend_id, e.reason, e.worth, e.amount, e.day::text as day, b.text
+     from star_events e left join bubbles b on b.id = e.bubble_id
+     where e.user_id = $1 and e.day between $2::date and $3::date
+     order by e.created_at, e.id`,
+    [userId, monday, addDays(monday, 6)],
+  );
+  const parts = new Map<string, Stored>();
+  for (const r of rows.rows) {
+    const key = r.bubble_id === null ? r.id : `${r.bubble_id} ${r.friend_id ?? ""}`;
+    const words = r.friend_id === null && r.text !== null ? sameWords(r.text) : null;
+    const part = parts.get(key) ?? {
+      key,
+      bubbleId: r.bubble_id,
+      friendId: r.friend_id,
+      day: r.day,
+      worth: { kind: 0, keptYourWord: 0 },
+      paid: { kind: 0, keptYourWord: 0 },
+      words,
+    };
+    const field = r.reason === "kind" ? "kind" : "keptYourWord";
+    part.worth[field] += r.worth;
+    part.paid[field] += r.amount;
+    parts.set(key, part);
+  }
+  return [...parts.values()];
+}
+
+// Pays a row done on `day` (worth: what it's worth before any limit) within the limits, given the week's parts so
+// far, which it joins. Writes its ledger rows and its stars_earned.
+export async function payStars(
+  db: Db,
+  row: Row,
+  done: { worth: Stars; kind: CountsAs; day: string; text: string },
+  week: Stored[],
+): Promise<Award> {
+  const words = row.friendId === null ? sameWords(done.text) : null;
+  const paid = award(done.worth, row.friendId === null, earlierFor(row.friendId, done.day, words, week));
+  week.push({ key: `${row.bubbleId} ${row.friendId ?? ""}`, bubbleId: row.bubbleId, friendId: row.friendId, day: done.day, worth: done.worth, paid: paid.paid, words });
+  await recordStars(db, row, { ...done, paid: paid.paid });
+  return paid;
+}
+
+// A row's ledger rows and its stars_earned, as worked out: its kind row always (a row that paid nothing still has
+// one, so the ledger has every done row), its Kept your word row when there is a bonus to earn. A row already in the
+// ledger keeps its created_at, its place in done order.
+export async function recordStars(db: Db, row: Row, done: { worth: Stars; paid: Stars; kind: CountsAs; day: string }): Promise<void> {
+  const reasons: ["kind" | "kept_your_word", number, number][] = [
+    ["kind", done.worth.kind, done.paid.kind],
+    ["kept_your_word", done.worth.keptYourWord, done.paid.keptYourWord],
   ];
-  for (const [reason, amount] of reasons) {
-    if (reason === "kept_your_word" && amount === 0) {
+  for (const [reason, worth, amount] of reasons) {
+    if (reason === "kept_your_word" && worth === 0) {
       await db.query(
         `delete from star_events where user_id = $1 and bubble_id = $2 and friend_id is not distinct from $3::uuid
            and reason = 'kept_your_word'`,
-        [part.userId, part.bubbleId, part.friendId],
+        [row.userId, row.bubbleId, row.friendId],
       );
       continue;
     }
+    // clock_timestamp(), not the transaction's start: keeps take turns (the keep lock), so this is done order.
     await db.query(
-      `insert into star_events (user_id, bubble_id, friend_id, reason, worth, amount, kind, source, day)
-       values ($1, $2, $3, $4, $5, $5, $6, 'bubble', $7)
+      `insert into star_events (user_id, bubble_id, friend_id, reason, worth, amount, kind, source, day, created_at)
+       values ($1, $2, $3, $4, $5, $6, $7, 'bubble', $8, clock_timestamp())
        on conflict (user_id, bubble_id, friend_id, reason) where bubble_id is not null
        do update set worth = excluded.worth, amount = excluded.amount, kind = excluded.kind, day = excluded.day`,
-      [part.userId, part.bubbleId, part.friendId, reason, amount, earned.kind, earned.day],
+      [row.userId, row.bubbleId, row.friendId, reason, worth, amount, done.kind, done.day],
     );
   }
+  await db.query(
+    "update bubble_members set stars_earned = $4 where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid",
+    [row.bubbleId, row.userId, row.friendId, done.paid.kind + done.paid.keptYourWord],
+  );
 }
 
 // That row's stars taken back (Undo): its rows leave the ledger.
-export async function forgetStars(db: Db, part: Part): Promise<void> {
+export async function forgetStars(db: Db, row: Row): Promise<void> {
   await db.query("delete from star_events where user_id = $1 and bubble_id = $2 and friend_id is not distinct from $3::uuid", [
-    part.userId,
-    part.bubbleId,
-    part.friendId,
+    row.userId,
+    row.bubbleId,
+    row.friendId,
   ]);
+}
+
+// What a keep's rows paid in all, for the done answer: the stars, why none were added when none were (the week's 800
+// first, as the pill says "Full week of stars"), and whether one of them reached the 800.
+export interface Paid extends Stars {
+  noneBecause: NoneBecause | null;
+  weekFull: boolean;
+}
+export function paidInAll(awards: Award[]): Paid {
+  const kind = awards.reduce((total, a) => total + a.paid.kind, 0);
+  const keptYourWord = awards.reduce((total, a) => total + a.paid.keptYourWord, 0);
+  const why = awards.map((a) => a.noneBecause);
+  const noneBecause = kind + keptYourWord > 0 ? null : why.includes("week_full") ? "week_full" : (why[0] ?? null);
+  return { kind, keptYourWord, noneBecause, weekFull: awards.some((a) => a.weekFull) };
 }
