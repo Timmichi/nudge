@@ -10,8 +10,8 @@ Server
   `stars_earned` from then on. Shows: the schema test; `star_events` filled from today's `stars_earned`, with the total
   unchanged; a done and an Undo after the migration kept in step in both; the new pip reasons accepted, an unknown one
   refused.
-- [ ] **2. Star limits** (`rules/stars.ts`; the backfill re-run, then the total switches to the ledger after a check that
-  it matches, and wipes stop adding to the counter; StrykerJS set up, its report on the PR). Shows: fast-check
+- [ ] **2. Star limits** (`rules/stars.ts`; the ledger reconciled with `stars_earned`, then the total switches to the
+  ledger after a check that it matches; wipes keep the old counter for rollback; StrykerJS set up, its report on the PR). Shows: fast-check
   properties for the biggest-per-friend rule (by worth, so the week's limit can't lower it), 800 a week and 30 a day
   for yourself, and any order of done and Undo (the week's later rows worked out again too); Today's live per-friend
   numbers matching each friend's row in the done answer below the week's limit (a bubble with two friends can show ★80

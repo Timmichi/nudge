@@ -64,10 +64,12 @@ counts on; empty on a `wiped` row, so no week counts it), created at. Unique per
   (worth and amount both what it earned), one `wiped` row per user for `users.stars_from_wiped`, and done, caught-up and
   Undo writing `star_events` beside `stars_earned` from then on; the total, wipes and the counter work as today. Rows
   from before `0013` count toward their week as they stand (a week already past 800 pays nothing more that week); the
-  limits apply only to awards made after it. Task 2 first re-runs the backfill (it skips rows already there), so
-  anything the previous release wrote during the deploy is caught, checks that the ledger's total matches the old one
-  for every user, then switches the total to the ledger and stops the wipe paths (`wipe.ts`) adding to the counter. A
-  later contract migration drops `stars_earned` and `stars_from_wiped` (expand-only, as `0006` did).
+  limits apply only to awards made after it. Task 2 first reconciles the ledger with `stars_earned` for every row from
+  before the switch (adds what's missing, fixes what changed, removes what was undone), so anything the previous release
+  wrote or undid during the deploy is caught, checks that the totals match for every user, then switches the total to
+  the ledger. Every wipe path (a bubble, "Delete now", a friend) keeps adding to the counter until the contract
+  migration, so rolling back to task 1 never loses stars; the ledger total never reads the counter. A later contract
+  migration drops `stars_earned` and `stars_from_wiped` (expand-only, as `0006` did).
 
 **`check_in_days`** (new): user, day, first shown at, closes at (first shown + 12 h, never past 7 days after the day
 ended), settled at, settled by (`submit`, `closed` or `unvisited`: nobody came back within 7 days). Unique per user and
@@ -131,7 +133,7 @@ minute to test.
 | `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { on, from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
 | `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above). Every other answer that can clear Today (skip, not today, promise, call off, and their Undo) carries the same `streak` |
 | `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, title, kind, answers }] }`; the first read sets `first_shown_at` |
-| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started, which may be left blank and settle as they stand; settles those days in order and returns, per day, the pip changes, the stars and the streak |
+| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started (not one your own Undo brought back), which may be left blank and settle as they stand; settles those days in order and returns, per day, the pip changes, the stars and the streak |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone |
 | `POST /streak/seen` | new | `{ days, lostOn }`: the app has shown this number, and the lost sheet for the loss on `lostOn` if any (ends `wentUp`; clears `streak_lost` only when its day matches) |
