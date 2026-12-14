@@ -71,6 +71,7 @@ struct TodayScreen: View {
             // Read from Contacts on every load (opening, coming to the front), so a new photo there shows up here.
             if let board = store.board { await photos.load(board.contactIds) }
         }
+        .onAppear { store.onToday = true }
         .onDisappear {
             callingOff?.cancel()
             store.leftToday()

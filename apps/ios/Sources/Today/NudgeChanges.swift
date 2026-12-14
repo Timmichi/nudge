@@ -99,19 +99,23 @@ extension TodayStore {
     /// The renewed rhythm's line, once the done pill's Undo is gone (never over it, so at most two pills: the done
     /// pill and Kept your word), for 3 s (specs/006-nudges, decision 3); not after an Undo, which took the renewal
     /// back, nor when another pill has taken its place, nor once you've left Today (`leftToday`).
-    func showRenewed(_ renewed: [PromiseCalls.Renewed], after done: String?) {
-        guard let words = Self.renewedWords(renewed) else { return }
+    func showRenewed(_ renewed: [PromiseCalls.Renewed]) {
+        guard onToday, let words = Self.renewedWords(renewed) else { return }
         let undone = undos
+        let shown = pillsShown
         renewing = Task {
             do { try await clock.sleep(for: NudgeMotion.undoWindow) } catch { return }
-            guard !Task.isCancelled, undos == undone, pill == nil || pill?.id == done else { return }
+            guard !Task.isCancelled, undos == undone, pillsShown == shown else { return }
             show(.renewed(words), shownFor: .seconds(3))
         }
     }
 
     /// Today closed (another tab): a renewed rhythm's line still waiting isn't shown (the spec: "leaving Today first
     /// skips it").
-    func leftToday() { renewing?.cancel() }
+    func leftToday() {
+        onToday = false
+        renewing?.cancel()
+    }
 
     /// "Rhythm with Noah renewed · next due Dec 16"; for two or more, "Rhythms with Noah & Sam renewed".
     nonisolated static func renewedWords(_ renewed: [PromiseCalls.Renewed]) -> String? {

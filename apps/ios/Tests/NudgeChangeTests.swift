@@ -117,58 +117,69 @@ import Testing
         #expect(NudgeEdit(text: "Ask how the week went").applied(to: Self.before) == Self.before)
     }
 
+    /// Noah's rhythm nudge kept with Did it, which renews his rhythm (next due Dec 27); `then` answers what follows.
+    private func keptNoah(then answers: [FakeServer.Answer] = [], before: (TodayStore) -> Void = { _ in }) async throws
+        -> TodayStore
+    {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
+                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
+        )
+        let (store, _) = await store(then: [kept, Self.today] + answers)
+        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
+        before(store)
+        await store.keep(item)
+        return store
+    }
+
+    private static let renewed = TodayStore.Pill.Kind.renewed("Rhythm with Noah renewed · next due Dec 27")
+
+    /// Six seconds on, once the done pill's timer and the renewed line's are both waiting, and the line has had its go.
+    private func undoWindowPasses(_ store: TodayStore, waiting: Int = 2) async {
+        await clock.waitForSleepers(waiting)
+        clock.advance(by: NudgeMotion.undoWindow)
+        await store.renewing?.value
+    }
+
     // Board "F5 done pills" (DECIDED 2026-12-12): after Did it, "Rhythm with Noah renewed · next due Dec 27" shows
     // once the done pill's Undo is gone, never over it. Break: shown at once (covering Undo), or never.
     @Test func theRenewedRhythmShowsAfterTheDonePill() async throws {
-        let kept = FakeServer.Answer.json(
-            .ok,
-            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
-                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
-        )
-        let (store, _) = await store(then: [kept, Self.today])
-        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
-        await store.keep(item)
+        let store = try await keptNoah()
         #expect(store.pill?.kind == .done(.call, "Noah", stars: 40, keptYourWord: 0))
-        let renewed = TodayStore.Pill.Kind.renewed("Rhythm with Noah renewed · next due Dec 27")
-        await clock.waitForSleepers(2)
-        clock.advance(by: NudgeMotion.undoWindow)
-        for _ in 0..<1000 where store.pill?.kind != renewed { await Task.yield() }
-        #expect(store.pill?.kind == renewed)
+        await undoWindowPasses(store)
+        #expect(store.pill?.kind == Self.renewed)
     }
 
-    // The spec: "leaving Today first skips it". Break: the line showing over Friends 6 s after you switched tabs.
+    // The spec: "leaving Today first skips it". Break: the line showing over Friends 6 s after you switched tabs, or
+    // when the save came back after you had left.
     @Test func noRenewedRhythmAfterLeavingToday() async throws {
-        let kept = FakeServer.Answer.json(
-            .ok,
-            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
-                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
-        )
-        let (store, _) = await store(then: [kept, Self.today])
-        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
-        await store.keep(item)
-        store.leftToday()
-        await clock.waitForSleepers(1)
-        clock.advance(by: NudgeMotion.undoWindow)
-        for _ in 0..<1000 { await Task.yield() }
-        #expect(store.pill?.kind != .renewed("Rhythm with Noah renewed · next due Dec 27"))
+        let left = try await keptNoah()
+        left.leftToday()
+        await undoWindowPasses(left)
+        #expect(left.pill?.kind != Self.renewed)
+        let leftFirst = try await keptNoah(before: { $0.leftToday() })
+        #expect(leftFirst.renewing == nil)
+    }
+
+    // Break: the line showing after another pill took the done pill's place and has gone by itself (a pill that
+    // replaced it, then left, isn't the done pill).
+    @Test func noRenewedRhythmAfterAnotherPill() async throws {
+        let store = try await keptNoah()
+        store.show(.note("Skipped", detail: nil), shownFor: .seconds(1))
+        await clock.waitForSleepers(3)
+        clock.advance(by: .seconds(1))
+        await undoWindowPasses(store, waiting: 2)
+        #expect(store.pill?.kind != Self.renewed)
     }
 
     // An Undo takes the renewal back too. Break: the line still shows 6 s later for a rhythm that wasn't renewed.
     @Test func noRenewedRhythmAfterUndo() async throws {
-        let kept = FakeServer.Answer.json(
-            .ok,
-            #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
-                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
-        )
         let undone = FakeServer.Answer.json(.ok, #"{"bubble":\#(Self.bubble)}"#)
-        let (store, _) = await store(then: [kept, Self.today, undone, Self.today])
-        let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
-        await store.keep(item)
+        let store = try await keptNoah(then: [undone, Self.today])
         let undo = try #require(store.pill?.undo)
         await store.undo(undo)
-        await clock.waitForSleepers(2)
-        clock.advance(by: NudgeMotion.undoWindow)
-        for _ in 0..<1000 { await Task.yield() }
+        await undoWindowPasses(store)
         #expect(store.pill == nil)
     }
 }

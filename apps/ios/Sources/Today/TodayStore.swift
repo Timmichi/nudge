@@ -82,6 +82,10 @@ import SwiftUI
     private(set) var undos = 0
     /// The renewed rhythm's line, waiting for the done pill's Undo to go; leaving Today skips it.
     var renewing: Task<Void, Never>?
+    /// Whether Today is showing; a renewed line is only for the visit that kept the rhythm.
+    var onToday = true
+    /// Pills shown so far: one that took another's place is a new one, even after it's gone.
+    private(set) var pillsShown = 0
     private var saved: Set<String> = []
 
     /// - Parameters:
@@ -143,6 +147,7 @@ import SwiftUI
     func show(_ kind: Pill.Kind, undo: Undo? = nil, shownFor: Duration = NudgeMotion.undoWindow) {
         let shown = Pill(id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo)
         pill = shown
+        pillsShown += 1
         Task {
             try? await clock.sleep(for: shownFor)
             if pill?.id == shown.id { pill = nil }
@@ -183,7 +188,7 @@ import SwiftUI
             }
             self.show(
                 done, undo: Self.undo(promise.id, kept.changeId, stars: kept.stars + kept.keptYourWord, since: started))
-            self.showRenewed(kept.renewed, after: self.pill?.id)
+            self.showRenewed(kept.renewed)
         }
     }
 
