@@ -1,11 +1,11 @@
 import type pg from "pg";
-import { canUndo, sameWords, starsOf, type MemberState } from "../../rules/promises.js";
+import { canUndo, type MemberState } from "../../rules/promises.js";
 import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
-import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from "./read.js";
+import { fingerprint, isBubbleId, type Db, type YourBubble } from "./read.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
-import { forgetStars, recordStars } from "./star-events.js";
+import { forgetStars, repayAfterUndo, weekParts } from "./star-events.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
@@ -40,26 +40,6 @@ async function recatchUp(db: Db, userId: string, friendIds: string[]): Promise<v
      where f.user_id = $1 and f.id = any($2::uuid[])`,
     [userId, friendIds],
   );
-}
-
-// When a promise to yourself that was paid is undone, the next one with the same words kept that day (paid nothing)
-// gets its own award, bonus only if it earned one.
-async function passOnAward(db: Db, userId: string, undone: YourBubble, doneOn: string): Promise<void> {
-  // The one kept first after it (its done row written first), not in Recently deleted.
-  const others = await db.query<{ id: string; text: string }>(
-    `select b.id, b.text from bubble_members p join bubbles b on b.id = p.bubble_id
-     where p.user_id = $1 and p.friend_id is null and p.done_on = $2 and p.stars_earned = 0 and b.id <> $3
-       and b.deleted_at is null
-     order by p.updated_at, b.id`,
-    [userId, doneOn, undone.id],
-  );
-  const nextId = others.rows.find((b) => sameWords(b.text) === sameWords(undone.text))?.id;
-  const next = nextId === undefined ? null : await readBubble(db, userId, nextId);
-  // Your own row only: a restored friend's part beside it keeps what it earned.
-  const row = next?.rows.find((r) => r.friend === null);
-  if (next === null || row === undefined) return;
-  const earned = starsOf(factsOf(next), row);
-  await recordStars(db, { userId, bubbleId: next.id, friendId: null }, { worth: earned, paid: earned, kind: next.countsAs, day: doneOn });
 }
 
 export function undoStore(pool: pg.Pool): UndoStore {
@@ -119,12 +99,9 @@ export function undoStore(pool: pg.Pool): UndoStore {
             );
           }
         }
-        // Whether a promise to yourself being undone holds its words' award now (kept paid, or passed on to it).
-        const held = await db.query<{ stars: number | null }>(
-          "select stars_earned as stars from bubble_members where bubble_id = $1 and user_id = $2 and friend_id is null",
-          [bubble.id, userId],
-        );
-        const heldAward = (held.rows[0]?.stars ?? 0) > 0;
+        // A keep's or catch-up's week, read before its rows leave the ledger, so the rows done after it this week can
+        // be worked out again from what's left.
+        const week = change.kind === "done" && change.new.doneOn !== undefined ? await weekParts(db, userId, change.new.doneOn) : null;
         for (const row of rows ?? []) {
           await db.query(
             `update bubble_members set state = $4, done_on = $5, stars_earned = $6
@@ -136,9 +113,9 @@ export function undoStore(pool: pg.Pool): UndoStore {
         }
         await recatchUp(db, userId, change.new.caughtUp ?? []);
         if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
-        // A paid promise to yourself undone: the next one with its words that day gets its award.
-        const self = bubble.rows.find((r) => r.friend === null && r.doneOn !== null);
-        if (change.kind === "done" && heldAward && self?.doneOn) await passOnAward(db, userId, bubble, self.doneOn);
+        // Every row done after it this week pays again from what's left: the meet-up after an undone text goes back
+        // to 80, a call stopped by the week's 800 pays, the next promise to yourself with the same words is paid.
+        if (week !== null) await repayAfterUndo(db, userId, week, (rows ?? []).map((r) => `${bubble.id} ${r.friendId?.toLowerCase() ?? ""}`));
         await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);
         return { status: "undone", bubble: await reread(db, userId, bubble.id) };
       });

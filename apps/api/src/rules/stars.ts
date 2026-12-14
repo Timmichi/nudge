@@ -112,7 +112,7 @@ export function earlierFor(friendId: string | null, day: string, words: string |
 // After Undo takes out parts[undone], the parts done after it are worked out again, in done order, from what's left;
 // those before it stand as they are (stars earned before the limits started stay as earned). Each later part's worth
 // is kept: only what it pays changes.
-export function repay(parts: Part[], undone: number): Part[] {
+export function repay<T extends Part>(parts: T[], undone: number): T[] {
   const kept = parts.slice(0, undone);
   for (const part of parts.slice(undone + 1)) {
     const { paid } = award(part.worth, part.friendId === null, earlierFor(part.friendId, part.day, part.words, kept));

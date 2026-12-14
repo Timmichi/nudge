@@ -3,7 +3,7 @@
 // rollback to task 1 (which reads stars_earned) sees the same total.
 import { sameWords } from "../../rules/promises.js";
 import { addDays } from "../../rules/today.js";
-import { award, earlierFor, weekOf, type Award, type CountsAs, type NoneBecause, type Part, type Stars } from "../../rules/stars.js";
+import { award, earlierFor, repay, weekOf, type Award, type CountsAs, type NoneBecause, type Part, type Stars } from "../../rules/stars.js";
 import type { Db } from "./read.js";
 
 // One of your rows on a bubble: the friend it's for, or null for a promise to yourself.
@@ -113,6 +113,33 @@ export async function forgetStars(db: Db, row: Row): Promise<void> {
     row.bubbleId,
     row.friendId,
   ]);
+}
+
+// After Undo took the `undone` parts (keys) out of the week's ledger, each part done after them pays again from what's
+// left (rules/stars.ts repay); its ledger rows and stars_earned take the new amounts. A wiped bubble's part stands as it
+// is: its rows can't be told apart.
+export async function repayAfterUndo(db: Db, userId: string, week: Stored[], undone: string[]): Promise<void> {
+  let parts = week;
+  for (const key of undone) {
+    const at = parts.findIndex((p) => p.key === key);
+    if (at !== -1) parts = repay(parts, at);
+  }
+  for (const part of parts) {
+    const was = week.find((p) => p.key === part.key);
+    if (part.bubbleId === null || was === undefined) continue;
+    if (was.paid.kind === part.paid.kind && was.paid.keptYourWord === part.paid.keptYourWord) continue;
+    for (const [reason, amount] of [["kind", part.paid.kind], ["kept_your_word", part.paid.keptYourWord]] as const) {
+      await db.query(
+        `update star_events set amount = $5
+         where user_id = $1 and bubble_id = $2 and friend_id is not distinct from $3::uuid and reason = $4`,
+        [userId, part.bubbleId, part.friendId, reason, amount],
+      );
+    }
+    await db.query(
+      "update bubble_members set stars_earned = $4 where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid",
+      [part.bubbleId, userId, part.friendId, part.paid.kind + part.paid.keptYourWord],
+    );
+  }
 }
 
 // What a keep's rows paid in all, for the done answer: the stars, why none were added when none were (the week's 800

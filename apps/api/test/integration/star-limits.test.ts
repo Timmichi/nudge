@@ -136,3 +136,41 @@ describe("a wiped bubble", () => {
     expect(starsOf(await keep(a, dinner))).toEqual({ kind: 0, keptYourWord: 0, noneBecause: "friend_today", weekFull: false });
   });
 });
+
+describe("Undo", () => {
+  const undo = (id: string, res: LightMyRequestResponse) =>
+    call(a, "POST", `/v1/bubbles/${id}/undo`, { changeId: res.json<{ changeId: string }>().changeId });
+  // What a bubble's row for a friend has now, in the ledger and in stars_earned (kept equal for a rollback).
+  const paidFor = async (bubbleId: string, friendId: string) => {
+    const row = await pool.query<{ ledger: number; earned: number }>(
+      `select (select sum(amount)::int from star_events where bubble_id = $1 and friend_id = $2) as ledger,
+              (select stars_earned from bubble_members where bubble_id = $1 and friend_id = $2) as earned`,
+      [bubbleId, friendId],
+    );
+    return row.rows[0];
+  };
+
+  // "Undo the text and the meet-up's row goes back to 80." Break: Undo working out only the undone row, so the
+  // meet-up keeps paying 70 for a day with nothing else for Sam.
+  it("gives the meet-up its 80 back when the text before it is undone", async () => {
+    const text = await today(a, "text", [sam]);
+    const kept = await keep(a, text);
+    const meetUp = await today(a, "meet_up", [sam]);
+    await keep(a, meetUp);
+    expect(await paidFor(meetUp, sam)).toEqual({ ledger: 70, earned: 70 });
+    await undo(text, kept);
+    expect(await paidFor(meetUp, sam)).toEqual({ ledger: 80, earned: 80 });
+  });
+
+  // "At 790 for the week, undo Sam's text and Priya's call that paid 0 pays its 10." Break: Undo working out only
+  // Sam's day, not the week's later rows.
+  it("pays a call the week's limit stopped, once the text before it is undone", async () => {
+    await earlierThisWeek(a, 790);
+    const text = await today(a, "text", [sam]);
+    const kept = await keep(a, text);
+    const priyaCall = await today(a, "call", [priya]);
+    expect(starsOf(await keep(a, priyaCall))).toMatchObject({ kind: 0, noneBecause: "week_full" });
+    await undo(text, kept);
+    expect(await paidFor(priyaCall, priya)).toEqual({ ledger: 10, earned: 10 });
+  });
+});
