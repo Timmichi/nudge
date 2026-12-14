@@ -80,6 +80,18 @@ import Testing
         #expect(Set(rolls.map { $0["actionId"] as? String }).count == 1)
     }
 
+    // Break: the sheet keeping its draft over the new idea until Today's reread (slow on a bad line) comes back.
+    @Test func theRolledIdeaShowsBeforeTodayIsReadAgain() async {
+        let (store, transport) = await store(then: [Self.rolled, Self.today])
+        var todayReadsWhenRolled: Int?
+        let answer = await store.reroll("n1", .surprise) {
+            todayReadsWhenRolled = transport.requests.filter { $0.path == "/v1/today" }.count
+        }
+        #expect(answer == nil)
+        #expect(todayReadsWhenRolled == 1)
+        #expect(transport.requests.filter { $0.path == "/v1/today" }.count == 2)
+    }
+
     // Break: a roll that went through (and used a roll) showing the old idea, or the old kind's stars (a Call's 40 for
     // what is now a Text), when Today's next read fails.
     @Test func aRollShowsEvenWhenTodayCantBeRead() async {

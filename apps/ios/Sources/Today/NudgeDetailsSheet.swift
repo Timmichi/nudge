@@ -187,10 +187,7 @@ struct NudgeDetailsSheet: View {
     private func roll(_ id: String, _ how: NudgeCalls.Reroll) {
         guard !rolling else { return }
         problem = nil
-        Task {
-            problem = await store.reroll(id, how)
-            if problem == nil { edit = nil }
-        }
+        Task { problem = await store.reroll(id, how) { edit = nil } }
     }
 
     /// A roll on its way (`TodayStore.rolling`), from this sheet or a resend: the words stay locked until it answers.

@@ -73,7 +73,8 @@ extension NudgeCalls {
 extension TodayStore {
     /// Rolls the dice on a rhythm nudge; Today, read again, shows Nudge's new idea. Answers nil once it went through,
     /// else the words the sheet shows. A lost answer is sent again with the same action id, so it's never two rolls.
-    func reroll(_ id: String, _ how: NudgeCalls.Reroll) async -> String? {
+    /// `rolled` runs as the new idea shows, before Today is read again: the sheet drops its draft there, not after.
+    func reroll(_ id: String, _ how: NudgeCalls.Reroll, rolled: () -> Void = {}) async -> String? {
         guard rolling == nil else { return Self.rerollWhy("rolling") }
         rolling = id
         defer { rolling = nil }
@@ -85,7 +86,9 @@ extension TodayStore {
             await NudgeCalls.reroll(api, id: id, actionId: actionId, how)
         }
         switch answer {
-        case .saved(let words): show(id, words: words)
+        case .saved(let words):
+            show(id, words: words)
+            rolled()
         case .failed, .refused(Saving.unreadable):
             pendingRoll = PendingRoll(id: id, how: how, actionId: actionId)
         case .refused: break
