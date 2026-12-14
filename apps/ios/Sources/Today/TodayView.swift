@@ -38,6 +38,8 @@ struct TodayView: View {
     /// Times an answer given here took the last open bubble off Today (`TodayStore.clears`): only these play the
     /// all-clear moment, not a board read again with nothing left (a new day, another phone).
     var clears = 0
+    /// The answer that cleared Today is still on its way (`TodayStore.clearing`).
+    var clearing = false
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
 
@@ -162,7 +164,9 @@ struct TodayView: View {
                         // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
                             if ordered.isEmpty && other == nil {
-                                AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
+                                AllClearView(
+                                    day: day, faces: todayFaces, justCleared: justCleared, answering: clearing,
+                                    effects: effects)
                             }
                         }
                         // Only to look at: a swipe over it still changes day.

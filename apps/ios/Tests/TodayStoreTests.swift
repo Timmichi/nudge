@@ -239,6 +239,33 @@ import Testing
         #expect(answered.clears == 1)
     }
 
+    /// The all-clear moment waits for every answer still on its way when Today is cleared, since any of them can bring
+    /// Kept your word, which plays first (spec F3). Break: the moment free to start once the last bubble's own answer
+    /// is in while an earlier keep's is still coming, or held back for good after them.
+    @Test func theAllClearWaitsForEveryAnswerOnItsWay() async throws {
+        let transport = FakeServer([Self.today(["p1", "p2"])])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }), clock: clock,
+            retryPause: .seconds(1))
+        await store.load()
+        let open = try #require(store.board?.days.first).open.compactMap(\.promise)
+        // p1's first try finds no one, and it waits to try again.
+        transport.answers = [.offline]
+        let first = Task { await store.keep(open[0]) }
+        await clock.waitForSleepers()
+        // Meanwhile p2, the last one on Today, is kept and saved.
+        transport.answers = [Self.kept, Self.today(["p1"])]
+        await store.keep(open[1])
+        #expect(store.clears == 1)
+        #expect(store.clearing)
+        // p1 gets through, with Kept your word: only now may the all-clear start.
+        transport.answers = [Self.kept, Self.today([])]
+        clock.advance(by: .seconds(1))
+        await first.value
+        #expect(!store.clearing)
+        #expect(store.moment?.kind == .keptYourWord(40))
+    }
+
     // Spec "The API", call-off: on its day only with countsAsBroken (the midnight guard); before it, without.
     // Break: a free call-off sent at 11:59 PM breaking the promise, or "I can't make it" refused with would_break.
     @Test func callingOffOnItsDaySaysItCountsAsBroken() async throws {

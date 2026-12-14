@@ -51,7 +51,7 @@ struct TodayScreen: View {
                     onDrop: { id, action in drop(id, on: action, board: board) },
                     onLift: { afterDrop?.cancel() },
                     pill: pill, moment: store.moment, clears: store.clears,
-                    undos: store.undos, pips: pips)
+                    clearing: store.clearing, undos: store.undos, pips: pips)
             case .failed:
                 // The menu (Settings) and the frame's tabs stay reachable, so a board that won't load never blocks
                 // signing out, deleting or Friends.
@@ -159,7 +159,7 @@ extension TodayView {
         board: TodayBoard, photos: ContactPhotos, stars: Int, onMenu: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
-        clears: Int = 0,
+        clears: Int = 0, clearing: Bool = false,
         undos: Int = 0, pips: (String) -> Int?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
@@ -191,7 +191,7 @@ extension TodayView {
             },
             nextDays: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
             onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, pill: pill, moment: moment,
-            day: today?.date ?? "", clears: clears, undos: undos)
+            day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
         // The friend a bubble is for is its first one; a promise to yourself has none.
         self.pips = (today?.open ?? []).reduce(into: [:]) { all, item in
             if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
