@@ -49,6 +49,10 @@ private struct AppFrame: ViewModifier {
                 }
                 .accessibilityLabel("Close")
                 .accessibilityAddTraits(.isButton)
+                // VoiceOver closes it directly, rather than tapping the veil's middle, where the box may sit.
+                .accessibilityAction {
+                    withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.boxOpen = false }
+                }
                 .transition(.opacity)
         }
     }
