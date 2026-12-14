@@ -13,6 +13,8 @@ struct ListPage<Trailing: View, Pinned: View, Content: View>: View {
     let content: Content
     @Environment(ChromeState.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// This page is the tab showing; it stays mounted under the others (spec 009).
+    @Environment(\.tabShown) private var shown
     /// How far the list has scrolled.
     @State private var scrolled: CGFloat = 0
     @State private var rule = CondenseRule()
@@ -55,15 +57,19 @@ struct ListPage<Trailing: View, Pinned: View, Content: View>: View {
             $0.contentOffset.y + $0.contentInsets.top
         } action: { _, offset in
             scrolled = offset
+            // Only the page showing condenses the bottom (a hidden list moves when it reads again and gets shorter).
+            guard shown else { return }
             let condensed = rule.scrolled(to: offset)
             if chrome.condensed != condensed {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.condensed = condensed }
             }
         }
-        // The circle brought the tabs back: the rule starts again from here.
+        // The circle brought the tabs back: the rule starts again from here. So it does on coming back to this tab,
+        // whose tabs always show at first.
         .onChange(of: chrome.condensed) { _, condensed in
             if !condensed && rule.condensed { rule.expanded(at: scrolled) }
         }
+        .onChange(of: shown) { _, shown in if shown { rule.expanded(at: scrolled) } }
         .nudgeSoftPage()
     }
 }

@@ -30,6 +30,13 @@ public enum NudgeRadius {
 }
 
 /// Motion numbers from the motion prototype, written in spec F3 and F6.
+extension EnvironmentValues {
+    /// This tab's page is the one showing. The app keeps every tab's page mounted (spec 009), so a hidden page keeps its
+    /// scroll and state; while this is false, art that moves on its own (the header's flame and star, the strip's
+    /// hints) holds still, as with Reduce Motion, so a hidden page draws nothing. True outside the tabs (previews).
+    @Entry public var tabShown = true
+}
+
 public enum NudgeMotion {
     /// A bubble landing in place after a scroll: 0.2 s, damping 0.7.
     public static let land = Animation.spring(response: 0.2, dampingFraction: 0.7)

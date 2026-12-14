@@ -18,7 +18,7 @@ final class FriendsJourneyTests: XCTestCase {
             "Signing in should land on the empty Today")
 
         // The empty Today's button opens Friends with the add sheet.
-        app.buttons["Add a friend"].firstMatch.tap()
+        addAFriendOnToday(app)
         let name = app.textFields["First name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "Add a friend should open the add sheet")
         name.typeText("Noah")
@@ -39,6 +39,14 @@ final class FriendsJourneyTests: XCTestCase {
         let row = app.buttons["Noah"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The new friend should be in the list")
         XCTAssertTrue((row.value as? String)?.hasPrefix("Rhythm due") == true, "The row should show their rhythm")
+
+        // Today stays loaded under Friends (spec 009) and reads again after the change: no longer the empty Today.
+        // Break: Today kept as it was when you left it, still asking for a first friend.
+        tab(app, "Today")
+        let emptyToday = app.staticTexts["Add a friend and Nudge will put a few things to do for them here each day."]
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: emptyToday)
+        wait(for: [gone], timeout: 10)
+        tab(app, "Friends")
 
         // Search, at the bottom (spec 009), ends with "Add … as a friend", which starts the sheet with what was typed.
         app.buttons["Search"].tap()
@@ -67,8 +75,7 @@ final class FriendsJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
-        XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
-        app.buttons["Add a friend"].firstMatch.tap()
+        addAFriendOnToday(app)
         app.textFields["First name"].typeText("Sam")
         app.buttons["Next"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Good friends'")).firstMatch.tap()
@@ -114,8 +121,7 @@ final class FriendsJourneyTests: XCTestCase {
         app.launchArguments = ["--reset-session"]
         app.launch()
         app.buttons["test-sign-in-button"].tap()
-        XCTAssertTrue(app.buttons["Add a friend"].firstMatch.waitForExistence(timeout: 20), "Should land on Today")
-        app.buttons["Add a friend"].firstMatch.tap()
+        addAFriendOnToday(app)
         app.textFields["First name"].typeText("Ana")
         app.buttons["Next"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch.tap()
@@ -134,6 +140,30 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(two.waitForExistence(timeout: 5), "The page should open again")
         let chosen = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: two)
         XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 10), .completed, "Nudges a day should still be 2")
+    }
+
+    /// Taps the empty Today's "Add a friend" once Today shows. Every tab's page stays loaded (spec 009) and UI tests see
+    /// the hidden ones too, so Friends has its own "Add a friend" in the list: this is the one on screen.
+    @MainActor
+    private func addAFriendOnToday(_ app: XCUIApplication) {
+        let buttons = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        var onScreen: XCUIElement?
+        while onScreen == nil && Date.now < deadline {
+            onScreen = buttons.allElementsBoundByIndex.first { $0.isHittable }
+            if onScreen == nil { sleep(1) }
+        }
+        XCTAssertNotNil(onScreen, "Should land on Today, with Add a friend")
+        onScreen?.tap()
+    }
+
+    /// Taps a tab: the lowest button with its name (Today's day card is called Today too).
+    @MainActor
+    private func tab(_ app: XCUIApplication, _ name: String) {
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }
+        XCTAssertNotNil(button, "The tab bar should have \(name)")
+        button?.tap()
     }
 
     @MainActor

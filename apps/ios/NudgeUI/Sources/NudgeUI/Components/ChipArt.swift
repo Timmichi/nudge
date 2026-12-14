@@ -13,6 +13,7 @@ public struct StreakFlame: View {
     let days: Int
     @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabShown) private var shown
 
     /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
     public init(days: Int, size: CGFloat = 20) {
@@ -22,7 +23,7 @@ public struct StreakFlame: View {
 
     public var body: some View {
         let tier = Tier(days: days)
-        let still = reduceMotion || days == 0
+        let still = reduceMotion || !shown || days == 0
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { timeline in
             let time = still ? 0 : timeline.date.timeIntervalSinceReferenceDate
             let sway = noise(time, 3.1, 7.7, 13.3)
@@ -128,12 +129,14 @@ public struct RainbowStar: View {
 public struct GlowingStar: View {
     @ScaledMetric private var size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.tabShown) private var shown
 
     /// - Parameter size: at the standard text size; it grows and shrinks with the chip's number.
     public init(size: CGFloat = 20) { _size = ScaledMetric(wrappedValue: size, relativeTo: .callout) }
 
     public var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+        // Hidden under another tab it holds still where it is, so coming back doesn't jump.
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !shown)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             let breathe = 0.5 + 0.5 * sin(time * 1.7)
             // A glint for half a second every 3.4 s; held mostly lit (0.8, as in the prototype) when nothing moves.

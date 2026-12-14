@@ -87,6 +87,27 @@ final class PageHeaderJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5), "The drawer should open, with Settings")
     }
 
+    // spec 009: every tab's page stays loaded while another shows, so it keeps its state. Break: a page built afresh
+    // on each tab change (one `if` per tab, as before) forgets the filter picked on it.
+    @MainActor
+    func testATabKeepsWhatYouPickedThroughAnotherTab() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Who do you want to keep up with?"].waitForExistence(timeout: 20),
+            "Signing in should land on the empty Today")
+        tab(app, "Coming up")
+        app.buttons["Reminders"].firstMatch.tap()
+        let soon = app.staticTexts["Reminders are coming soon."]
+        XCTAssertTrue(soon.waitForExistence(timeout: 5), "The Reminders filter should show")
+
+        tab(app, "Friends")
+        tab(app, "Coming up")
+        XCTAssertTrue(soon.waitForExistence(timeout: 2), "Coming up should still be on Reminders")
+    }
+
     /// The page's big title (the topmost element with that label; the tab bar has one too, at the bottom) and the menu.
     @MainActor
     private func header(_ app: XCUIApplication, title: String) -> (title: CGRect, menu: CGRect) {

@@ -18,7 +18,9 @@ taken from that build, and what is left open. No server change: it is iOS only.
 ## Numbers (from the prototype; to tune on a phone)
 
 - **Motion:** one spring for the chrome, response 0.42 s, damping 0.82; with Reduce Motion an ease of 0.2 s. A tab
-  change plays the selection haptic. Today stays loaded while another tab shows, so its board keeps its state.
+  change crossfades the pages on that spring and plays the selection haptic. Every tab's page stays loaded while
+  another shows, so it keeps its scroll and state, and coming back shows what was there, never a loading state. A
+  hidden page takes no taps, is hidden from VoiceOver and pauses its own motion (Today's bubbles, its header art).
 - **Glass:** iOS 26 Liquid Glass, regular. Over the soft page: tinted grey (50%) at 12% plus a hairline rim of ink
   at 8%, 0.75 pt. The bottom pieces share one glass group (spacing 12) with a shadow (black 10% on the soft page, 5%
   on Today; radius 14, y 4), so they morph into each other: the pill, the orb and the typing box are one piece; the

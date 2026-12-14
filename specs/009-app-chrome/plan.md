@@ -18,8 +18,8 @@ redesigned. For today's users only (CLAUDE.md, "Build for now").
 ## App (`apps/ios/Sources`), stacked on the components
 
 - **`HomeView`** becomes the root that owns the chrome, as the prototype's `RootView` does: the drawer, the bottom
-  group over every tab, Settings opened from the drawer. Screens stop drawing their own action bar and tabs. Today
-  stays mounted while another tab shows.
+  group over every tab, Settings opened from the drawer. Screens stop drawing their own action bar and tabs. Every
+  tab's page stays mounted while another shows, faded out on the chrome spring, as in the prototype's `RootView`.
 - **Today:** the new header; the pill and the reminders button; the board keeps clear of the bottom row (its height is
   a NudgeUI constant), and holding a bubble still hides the pill row and the reminders button (F6).
 - **Friends and Coming up:** the soft page, the collapsing header (scroll offset → progress), search from the
