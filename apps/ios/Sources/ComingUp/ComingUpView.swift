@@ -53,7 +53,7 @@ struct ComingUpView: View {
             }
             .padding(.horizontal, NudgeSpace.m)
         }
-        .nudgePlainPage()
+        .nudgeSoftPage()
         .ignoresSafeArea(.keyboard)
         // Read again on opening the tab and when the day changes: tomorrow's promises move to Today.
         .task { await store.load() }

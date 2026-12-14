@@ -134,9 +134,9 @@ struct ComingUpRowsStates: View {
 }
 
 #Preview("Coming up rows") {
-    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.plainPage)
+    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.softPage)
 }
 
 #Preview("Coming up rows, dark") {
-    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.plainPage).preferredColorScheme(.dark)
+    ComingUpRowsStates().padding(NudgeSpace.l).background(NudgeColor.softPage).preferredColorScheme(.dark)
 }

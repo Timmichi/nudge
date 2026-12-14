@@ -18,6 +18,37 @@ extension View {
     public func nudgeGlass(_ glass: NudgeGlass, in shape: some InsettableShape) -> some View {
         modifier(NudgeGlassModifier(glass: glass, shape: shape))
     }
+
+    /// The app's frame's glass (spec 009): the menu, the tabs, the action bar, the reminders and search buttons and the
+    /// docked box. Real Liquid Glass that flexes under a finger, so pieces sharing a `GlassEffectContainer` morph into
+    /// each other. Over the soft page it gets a faint grey tint and a hairline rim, so it still reads as glass on a pale
+    /// page; Obsidian keeps the hairline. With Reduce Transparency, solid paper with a hairline.
+    public func nudgeChromeGlass(in shape: some Shape, onSoftPage: Bool, interactive: Bool = true) -> some View {
+        modifier(ChromeGlassModifier(shape: shape, onSoftPage: onSoftPage, interactive: interactive))
+    }
+}
+
+private struct ChromeGlassModifier<S: Shape>: ViewModifier {
+    let shape: S
+    let onSoftPage: Bool
+    let interactive: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark
+        let tinted = onSoftPage && !dark ? Glass.regular.tint(Color(white: 0.5).opacity(0.12)) : Glass.regular
+        let glass = interactive ? tinted.interactive() : tinted
+        content
+            .background(reduceTransparency ? NudgeColor.paper : .clear, in: shape)
+            .glassEffect(reduceTransparency ? .identity : glass, in: shape)
+            .overlay(shape.stroke(rim(dark: dark), lineWidth: 0.75).allowsHitTesting(false))
+    }
+
+    private func rim(dark: Bool) -> Color {
+        if dark { return .white.opacity(0.12) }
+        return NudgeColor.ink.opacity(onSoftPage || reduceTransparency ? 0.08 : 0)
+    }
 }
 
 /// The recipe behind the view, and for light chips iOS 26's Liquid Glass on the view itself, as the prototype does it
