@@ -15,10 +15,11 @@ final class TodayDaysJourneyTests: XCTestCase {
         // and the two compare like for like.
         pick("Thu", in: app)
         pick("Sat", in: app)
-        XCTAssertTrue(app.staticTexts["Nothing on this day yet"].exists)
+        // An empty day is a blank board (the motion prototype's): no bubble, no words.
+        XCTAssertFalse(fridaysBubble(in: app).exists)
         let empty = topFrames(app, day: "Sat", date: "Nov 28")
         pick("Fri", in: app)
-        XCTAssertFalse(app.staticTexts["Nothing on this day yet"].exists)
+        XCTAssertTrue(fridaysBubble(in: app).waitForExistence(timeout: 2))
         let full = topFrames(app, day: "Fri", date: "Nov 27")
         XCTAssertEqual(empty.count, 10)
         XCTAssertEqual(empty, full)
@@ -74,5 +75,10 @@ final class TodayDaysJourneyTests: XCTestCase {
             if index < 2 { frame.size.width = 0 }
             return frame
         }
+    }
+
+    /// Fri's "Call Leo", however the bubble groups its words for VoiceOver.
+    private func fridaysBubble(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Call Leo")).firstMatch
     }
 }

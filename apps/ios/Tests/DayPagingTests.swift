@@ -60,8 +60,11 @@ struct DayPagingTests {
         #expect(!DayPaging.turnsBack(0, hasStrip: true, atStart: true, atEnd: false))
     }
 
-    /// Breaks if another day's line loses its date or its "Planned" (frame `UpNext/other-day`).
-    @Test func anotherDaySaysPlanned() {
-        #expect(DayPaging.dateLine("2026-11-29") == "Sun, Nov 29 · Planned")
+    /// Breaks if another day's line goes back to adding words after its date, which cut it off next to the streak and
+    /// stars ("TUE, DEC 15 · PLAN…", Tim 2026-12-14): it says the date alone, as on Today.
+    @Test func anotherDaysLineIsItsDateAlone() {
+        #expect(
+            TodayView.dateLine(for: 2, today: "Mon, Dec 14", nextDays: ["2026-12-15", "2026-12-16"]) == "Wed, Dec 16")
+        #expect(TodayView.dateLine(for: 0, today: "Mon, Dec 14", nextDays: ["2026-12-15"]) == "Mon, Dec 14")
     }
 }

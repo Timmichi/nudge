@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The done moment over Today (spec F3 and F7), from the motion prototype: where a bubble is done, stars and sparks
 /// burst out and the stars it earned fly up to the stars chip, each landing with a tick; Kept your word's second beat
-/// bursts bigger, in gold. With Reduce Motion on only the haptics play. The header's count is the store's: the flying
-/// stars only show where it went.
+/// bursts bigger, in gold. With Reduce Motion on only the haptics play. The header counts up as each star lands (the
+/// prototype's): it shows the store's total less what is still on its way (`owed`).
 @MainActor @Observable final class DoneEffects {
     struct Burst: Identifiable {
         let id = UUID()
@@ -19,12 +19,41 @@ import SwiftUI
         /// How high it arcs above the straight line, in points.
         let lift: CGFloat
         let index: Int
+        /// Its part of the stars it carries, added to the header's count as it lands.
+        let share: Int
     }
 
     private(set) var bursts: [Burst] = []
     private(set) var stars: [Star] = []
-    /// Kept your word's beats still waiting for their gold pill: called off if Today closes or Undo comes first.
-    private var waiting: [Task<Void, Never>] = []
+    /// When a star last landed: the chip's star glows brighter and grows a little, then settles.
+    private(set) var landedAt: Date?
+    /// Stars a moment has added to the store's total that haven't set off yet.
+    private var unsent = 0
+    private var owing = 0
+    /// Kept your word's beats still waiting for their gold pill, with the stars each will send: called off if Today
+    /// closes or Undo comes first.
+    private var waiting: [UUID: (task: Task<Void, Never>, stars: Int)] = [:]
+
+    /// Stars already in the store's total that haven't landed in the chip yet: the header leaves them out.
+    var owed: Int { unsent + stars.reduce(0) { $0 + $1.share } }
+
+    /// A moment has just moved the store's total: until its stars land, the header doesn't count them. Called as the
+    /// moment arrives, before it plays (which waits a turn for the bubble's last place), so the count never jumps
+    /// ahead. Stars that never set off (the moment didn't play) are counted again after a moment.
+    func owe(_ moment: TodayStore.Moment, reduceMotion: Bool) {
+        // Stars the total doesn't have (an older answer's bonus) aren't held back: the count would drop, then climb.
+        guard !reduceMotion, moment.counted else { return }
+        switch moment.kind {
+        case .done(let earned): unsent += max(earned, 0)
+        case .keptYourWord(let bonus): unsent += max(bonus, 0)
+        }
+        owing += 1
+        let turn = owing
+        Task {
+            try? await Task.sleep(for: NudgeMotion.bonusDelay + .seconds(1))
+            if owing == turn { unsent = 0 }
+        }
+    }
 
     /// A moment from Today's store, at `point` in Today's space: where the bubble was, or the board's middle.
     func play(_ moment: TodayStore.Moment, at point: CGPoint, reduceMotion: Bool) {
@@ -33,39 +62,50 @@ import SwiftUI
             DoneHaptics.shared.play(.didIt)
             guard !reduceMotion else { return }
             burst(at: point, big: false)
-            send(earned, from: point, pieces: StarFlight.pieces(for: earned), delay: NudgeMotion.Done.starDelay)
+            send(
+                earned, counted: moment.counted, from: point, pieces: StarFlight.pieces(for: earned),
+                delay: NudgeMotion.Done.starDelay)
         case .keptYourWord(let bonus):
             // In step with the gold pill, which slides in this long after the done pill.
-            waiting.append(
+            let beat = UUID()
+            waiting[beat] = (
                 Task {
                     do { try await Task.sleep(for: NudgeMotion.bonusDelay) } catch { return }
+                    waiting[beat] = nil
                     DoneHaptics.shared.play(.keptYourWord)
                     guard !reduceMotion else { return }
                     burst(at: point, big: true)
                     send(
-                        bonus, from: point, pieces: NudgeMotion.Done.bonusPieces,
+                        bonus, counted: moment.counted, from: point, pieces: NudgeMotion.Done.bonusPieces,
                         delay: NudgeMotion.Done.bonusStarDelay)
-                })
+                }, moment.counted ? bonus : 0
+            )
         }
     }
 
-    /// Today has closed, or Undo took the pill away: nothing still waiting plays.
+    /// Today has closed, or another pill took the place of the one a Kept your word beat waits for: that beat doesn't
+    /// play, and its stars count in the header at once.
     func stop() {
-        for task in waiting { task.cancel() }
-        waiting = []
+        for beat in waiting.values { beat.task.cancel() }
+        unsent = max(unsent - waiting.values.reduce(0) { $0 + $1.stars }, 0)
+        waiting = [:]
     }
 
-    /// Today has closed or another tab took its place: nothing still waiting plays, and stars in flight and bursts go,
-    /// so no landing ticks play out of sight (from CodeRabbit). Today stays mounted under the other tabs (spec 009).
+    /// Today has closed or another tab took its place, or the stars went back (Undo, a refused save): nothing still
+    /// waiting plays, stars in flight and bursts go, so no landing ticks play out of sight (from CodeRabbit), and the
+    /// header shows the store's total. Today stays mounted under the other tabs (spec 009).
     func clear() {
         stop()
         stars = []
         bursts = []
+        unsent = 0
     }
 
     func landed(_ star: Star) {
         DoneHaptics.shared.play(.starLanded(star.index))
-        stars.removeAll { $0.id == star.id }
+        landedAt = .now
+        // The header's number rolls up by this star's share.
+        withAnimation(.snappy(duration: 0.15)) { stars.removeAll { $0.id == star.id } }
     }
 
     private func burst(at point: CGPoint, big: Bool) {
@@ -77,21 +117,39 @@ import SwiftUI
         }
     }
 
-    private func send(_ amount: Int, from point: CGPoint, pieces: Int, delay: Double) {
+    /// `counted`: the store's total has these stars, so each carries its share of the count; otherwise they only fly.
+    private func send(_ amount: Int, counted: Bool, from point: CGPoint, pieces: Int, delay: Double) {
         guard amount > 0 else { return }
+        if counted { unsent = max(unsent - amount, 0) }
         let scatter = NudgeMotion.Done.starScatter
-        stars += (0..<pieces).map { i in
+        let batch = (0..<pieces).map { i in
             Star(
                 from: CGPoint(
                     x: point.x + .random(in: -scatter...scatter), y: point.y + .random(in: -scatter...scatter)),
                 delay: delay + Double(i) * NudgeMotion.Done.starGap, lift: .random(in: NudgeMotion.Done.starLift),
-                index: i)
+                index: i, share: counted ? StarFlight.share(of: amount, piece: i, of: pieces) : 0)
+        }
+        stars += batch
+        // A star that never lands (the stars chip not laid out, the flight cut short) stops holding the count back once
+        // the last should have landed.
+        let ids = Set(batch.map(\.id))
+        let last = delay + Double(pieces) * NudgeMotion.Done.starGap + NudgeMotion.Done.starFlight + 0.5
+        Task {
+            try? await Task.sleep(for: .seconds(last))
+            stars.removeAll { ids.contains($0.id) }
         }
     }
 }
 
 /// How many stars fly up for what was earned: one for every 5, at least 3 and at most 8.
 enum StarFlight {
+    /// What the `piece`th of `pieces` flying stars adds to the count: an equal part, the last one the rest, so together
+    /// they add up to `amount` (the prototype's).
+    static func share(of amount: Int, piece: Int, of pieces: Int) -> Int {
+        let part = amount / max(pieces, 1)
+        return piece == pieces - 1 ? amount - part * (pieces - 1) : part
+    }
+
     static func pieces(for stars: Int) -> Int {
         typealias D = NudgeMotion.Done
         return min(D.maxPieces, max(D.minPieces, stars / D.starsPerPiece))

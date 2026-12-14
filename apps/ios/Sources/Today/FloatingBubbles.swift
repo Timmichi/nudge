@@ -66,6 +66,8 @@ struct FloatingBubbles: View {
     @State private var placed = false
     /// The board's width on screen: the strip runs the screen's whole width, even when the board is scaled to fit.
     @State private var width: CGFloat = 0
+    /// This view's size, for where an answered bubble swells from.
+    @State private var bounds: CGSize = .zero
     /// One hold-and-drop done, ever: Today's hint about dragging has done its job. One scroll done, ever: the "N more"
     /// pill stops stretching and the peeking bubble stops nudging in.
     @AppStorage("today.heldOnce") private var heldOnce = false
@@ -102,6 +104,8 @@ struct FloatingBubbles: View {
 
     /// Where the hold stage drew each action's pill, on the stage.
     @State private var pills: [HoldAction: CGRect] = [:]
+    /// Bumped to squash a bubble once: as it's lifted, and as it lands back home.
+    @State private var squashes: [String: Int] = [:]
 
     private static let space = "bubbles"
 
@@ -135,10 +139,27 @@ struct FloatingBubbles: View {
                     }
                     .contentShape(Circle())
                     .modifier(answers(bubble))
+                    .modifier(Squash(trigger: squashes[bubble.id] ?? 0, still: reduceMotion))
                     .scaleEffect(size * lift)
-                    .opacity((node?.opacity ?? 0) * (hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity))
+                    // Only the dimming takes this ease: the held one's size keeps the lift and return springs.
+                    .animation(NudgeMotion.Hold.stagedFade) {
+                        $0.opacity(hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity)
+                    }
+                    .opacity(node?.opacity ?? 0)
                     .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
-                    .zIndex(isHeld ? 1 : 0)
+                    // The held one over the others (under the stage's pills); on the strip the nearer, bigger bubbles
+                    // over the ones further round.
+                    .zIndex(isHeld ? 100 : Double(node?.scale ?? 0))
+                    // Answered, it swells a little where it is and fades as it goes (the prototype's). `position`
+                    // fills the board, so the swell is anchored at the bubble's own point on it.
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity,
+                            removal: reduceMotion
+                                ? .opacity
+                                : .scale(scale: NudgeMotion.Hold.leaveScale, anchor: anchor(onScreen(position)))
+                                    .combined(with: .opacity))
+                    )
                     // Off the strip's ends, faded away: not there to touch.
                     .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
@@ -153,9 +174,10 @@ struct FloatingBubbles: View {
                         aim(held, at: finger)
                     }
                 }
-                .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
+                .offset(y: NudgeMotion.Hold.stageTop).zIndex(200)
             }
         }
+        .animation(NudgeMotion.Hold.leave, value: bubbles.map(\.id))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .bottom) { line.padding(.bottom, NudgeSpace.underBubbles) }
         .contentShape(Rectangle())
@@ -168,10 +190,11 @@ struct FloatingBubbles: View {
             motion.scrollEnded(velocity: 0)
         }
         .coordinateSpace(.named(Self.space))
-        .onGeometryChange(for: CGFloat.self) {
-            $0.size.width
+        .onGeometryChange(for: CGSize.self) {
+            $0.size
         } action: {
-            width = $0
+            bounds = $0
+            width = $0.width
         }
         .onGeometryChange(for: CGPoint.self) {
             $0.frame(in: .named(TodayView.space)).origin
@@ -251,6 +274,11 @@ struct FloatingBubbles: View {
         placed = true
     }
 
+    /// A point in this view as a share of its size, to scale something drawn there about that point.
+    private func anchor(_ point: CGPoint) -> UnitPoint {
+        UnitPoint(x: point.x / max(bounds.width, 1), y: point.y / max(bounds.height, 1))
+    }
+
     /// A point on the board, in the board's points, on screen in this view.
     private func onScreen(_ point: CGPoint) -> CGPoint { CGPoint(x: inset + point.x * scale, y: point.y * scale) }
 
@@ -292,9 +320,10 @@ struct FloatingBubbles: View {
 
     private func open(_ bubble: Bubble) {
         guard hold.id == nil, Date.now.timeIntervalSince(hold.ended) > 0.3, !scrolling, !paging,
-            Date.now.timeIntervalSince(scrollEnded) > 0.3
+            Date.now.timeIntervalSince(scrollEnded) > 0.3, let onOpen
         else { return }
-        onOpen?(bubble.id)
+        DoneHaptics.shared.play(.tick)
+        onOpen(bubble.id)
     }
 
     private func lift(_ bubble: Bubble) {
@@ -307,7 +336,8 @@ struct FloatingBubbles: View {
         motion.stopScroll()
         HoldHaptics.lift()
         onHolding?(true)
-        withAnimation(NudgeMotion.Hold.returnSpring) {
+        squashes[bubble.id, default: 0] += 1
+        withAnimation(NudgeMotion.Hold.liftSpring) {
             hold = Hold(id: bubble.id)
             // Drawn `heldSize` across on screen, so it pushes the others that far in the board's points.
             motion.hold(bubble.id, radius: NudgeMotion.Hold.heldSize / 2 / scale)
@@ -377,6 +407,8 @@ struct FloatingBubbles: View {
         }
         onOver?(nil)
         onHolding?(false)
+        // Home again (let go anywhere, or on Promise or Call it off, which open a sheet): it squashes as it lands.
+        if action?.leavesTheBoard != true { squashes[id, default: 0] += 1 }
         if let action {
             HoldHaptics.dropped(on: action)
             heldOnce = true
@@ -487,7 +519,8 @@ struct FloatingBubbles: View {
                         count: max(strip.order.count - 4, 0), scrolled: showing == .backToStart,
                         teasing: strip.teasing, backToStart: { motion.glideToStart() }
                     )
-                    .transition(.opacity)
+                    // With Reduce Motion it fades only (from CodeRabbit).
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
                 }
             case .nothing:
                 EmptyView()
@@ -564,7 +597,7 @@ private struct Holdable: ViewModifier {
 
 /// One soft bump when scrolling the bubbles pushes past an end.
 @MainActor enum ScrollHaptics {
-    static func end() { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+    static func end() { DoneHaptics.shared.play(.bump) }
 }
 
 /// Runs `BubblePhysics` (and, for five or more, `BubbleStrip`) once a frame while Today shows: at up to 120 fps while
@@ -708,5 +741,38 @@ private struct Holdable: ViewModifier {
             }
         if link.preferredFrameRateRange != range { link.preferredFrameRateRange = range }
         link.isPaused = pace == .none
+    }
+}
+
+/// A bubble's squash as it's lifted and as it lands: wider and flatter, then taller, then round with a bounce (the
+/// motion prototype's keyframes). None with Reduce Motion.
+private struct Squash: ViewModifier {
+    let trigger: Int
+    let still: Bool
+
+    private struct Stretch {
+        var x: CGFloat = 1
+        var y: CGFloat = 1
+    }
+
+    func body(content: Content) -> some View {
+        if still {
+            content
+        } else {
+            content.keyframeAnimator(initialValue: Stretch(), trigger: trigger) { content, s in
+                content.scaleEffect(x: s.x, y: s.y)
+            } keyframes: { _ in
+                KeyframeTrack(\.x) {
+                    SpringKeyframe(1.08, duration: 0.09)
+                    SpringKeyframe(0.95, duration: 0.12)
+                    SpringKeyframe(1.0, duration: 0.35, spring: .bouncy)
+                }
+                KeyframeTrack(\.y) {
+                    SpringKeyframe(0.92, duration: 0.09)
+                    SpringKeyframe(1.05, duration: 0.12)
+                    SpringKeyframe(1.0, duration: 0.35, spring: .bouncy)
+                }
+            }
+        }
     }
 }

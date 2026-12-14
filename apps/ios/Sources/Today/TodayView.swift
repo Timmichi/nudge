@@ -11,7 +11,7 @@ struct TodayView: View {
     /// Today's card in the strip: everyone on today, done bubbles included, with their counts (the server's).
     let todayFaces: [StripFace]
     let streak: Int
-    let stars: Int
+    var stars: Int
     let done: Int
     let total: Int
     let days: [StripDay]
@@ -27,6 +27,8 @@ struct TodayView: View {
     var onOpen: ((String) -> Void)?
     /// Dropping a held bubble on an action, by its id; nil when there's nothing to do.
     var onDrop: ((String, HoldAction) -> Void)?
+    /// A bubble was lifted: a sheet still waiting to open after the last drop shouldn't come up over this hold.
+    var onLift: () -> Void = {}
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
@@ -100,8 +102,9 @@ struct TodayView: View {
         let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                date: other.map { DayPaging.dateLine(nextDays[$0].date) } ?? date,
-                title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak, stars: stars,
+                date: Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date)),
+                title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak,
+                stars: max(stars - effects.owed, 0), starsLanded: effects.landedAt,
                 onMenu: onMenu
             )
             // The menu sits where it does on the other tabs' bars.
@@ -132,6 +135,7 @@ struct TodayView: View {
                             }
                         }
                         if held {
+                            onLift()
                             clipBelow = rowBelow
                             boardInFront = true
                         } else {
@@ -155,12 +159,10 @@ struct TodayView: View {
                     .id([selected, boardCount])
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
+                        // Another day with nothing on it is a blank board, as in the motion prototype.
                         Group {
                             if ordered.isEmpty && other == nil {
                                 AllClearView(day: day, faces: todayFaces, justCleared: justCleared)
-                            } else if ordered.isEmpty {
-                                Text("Nothing on this day yet").font(NudgeFont.caption)
-                                    .foregroundStyle(NudgeColor.inkSoft)
                             }
                         }
                         // Only to look at: a swipe over it still changes day.
@@ -169,10 +171,21 @@ struct TodayView: View {
                     .offset(x: shift)
                     .overlay(alignment: swipe < 0 ? .trailing : .leading) { cue }
                     // The days hint's companion: until someone has changed day, the next day peeks in at the edge.
+                    // It waits a little above the middle, as the cue does, and is gone while a bubble is held (the
+                    // prototype's); after the first change of day it slides away.
                     .overlay(alignment: .trailing) {
-                        if heldOnce && !pagedOnce && selected == 0 && shift == 0, let next = days.first {
-                            NextDayPeek(name: next.name) { go(to: 1) }.allowsHitTesting(!holding)
+                        ZStack {
+                            if heldOnce && !pagedOnce && selected == 0 && shift == 0 && !holding, let next = days.first
+                            {
+                                NextDayPeek(name: next.name) { go(to: 1) }
+                                    .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.peekRise)
+                                    // With Reduce Motion it fades only (from CodeRabbit).
+                                    .transition(
+                                        reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                            }
                         }
+                        // A swipe's first move (not animated itself) still slides it away (from CodeRabbit).
+                        .animation(NudgeMotion.settle, value: shift == 0)
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
                     // Centred under the strip, over the bubbles (the final frames' toast).
@@ -187,8 +200,9 @@ struct TodayView: View {
                         // Out of the way while a bubble is held, and back as it was (not sliding in again).
                         .opacity(holding ? 0 : 1)
                         .allowsHitTesting(!holding)
-                        // Only the pill animates; the bubbles move on their own, frame by frame.
-                        .animation(NudgeMotion.settle, value: pill?.id)
+                        // Only the pill animates; the bubbles move on their own, frame by frame. It springs in and eases
+                        // out (the prototype's).
+                        .animation(pill == nil ? NudgeMotion.pillOut : NudgeMotion.pillIn, value: pill?.id)
                     }
                     // While a bubble is held: "Drag onto an action", or "Let go: …", centred just under the day strip
                     // (Tim, 2026-12-13), where the pill above sits otherwise.
@@ -196,7 +210,7 @@ struct TodayView: View {
                         if holding {
                             LetGoBanner(over: holdOver).padding(.top, NudgeSpace.s)
                                 .animation(
-                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring,
+                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
                                     value: holdOver
                                 )
                                 .allowsHitTesting(false)
@@ -219,10 +233,19 @@ struct TodayView: View {
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
+        // The total went down (a save refused or undone, or the server earned fewer than the bubble showed): the stars
+        // still flying are for nothing, so the header shows the store's total at once.
+        .onChange(of: stars) { old, new in if new < old { effects.clear() } }
+        // Before the moment plays (a turn later), so the header doesn't count its stars until they land.
+        .onChange(of: moment?.id) { if let moment, shown { effects.owe(moment, reduceMotion: reduceMotion) } }
         // Cleared from a card on another tab, the moment doesn't play out of sight (it plays once a day).
         .onChange(of: clears) { if shown { justCleared = true } }
         .onChange(of: bubbles.isEmpty) { _, isEmpty in if !isEmpty { justCleared = false } }
-        .onChange(of: undos) { justCleared = false }
+        .onChange(of: undos) {
+            justCleared = false
+            // The stars went back with Undo: any still flying go too.
+            effects.clear()
+        }
         // A new board (the day turned over at midnight): its days are different, so start again on today.
         .onChange(of: [day] + nextDays.map(\.date)) {
             boardCount += 1
@@ -241,7 +264,12 @@ struct TodayView: View {
         // Over everything, so the stars can fly from the board up to the header's stars chip.
         .overlayPreferenceValue(StarsChipAnchor.self) { chip in
             GeometryReader { proxy in
-                DoneEffectsLayer(effects: effects, target: chip.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) })
+                // On the chip's star itself, at its left, not the chip's middle (the prototype's).
+                DoneEffectsLayer(
+                    effects: effects,
+                    target: chip.map {
+                        CGPoint(x: proxy[$0].minX + NudgeCount.chipSide + NudgeCount.chipStar / 2, y: proxy[$0].midY)
+                    })
             }
         }
         .nudgeSky()
@@ -295,7 +323,7 @@ struct TodayView: View {
             DayCue(name: to == 0 ? "Today" : days[to - 1].name, forward: swipe < 0, armed: armed)
                 .opacity(progress)
                 .padding(.horizontal, NudgeBoard.cueEdge)
-                .offset(y: bottomRoom / 2 - NudgeBoard.cueRise)
+                .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.cueRise)
         }
     }
 
@@ -323,10 +351,10 @@ struct TodayView: View {
             armed.toggle()
             // Past the line a crisp click; turned back before it, a much lighter tick (the prototype's).
             if armed {
-                DoneHaptics.shared.play(.pageClick)
+                DoneHaptics.shared.play(.click)
                 lastClick = .now
             } else {
-                DoneHaptics.shared.play(.pageTick)
+                DoneHaptics.shared.play(.tick)
             }
         }
     }
@@ -340,11 +368,14 @@ struct TodayView: View {
         // Never while a bubble is held (a second finger on the peek): the hold ends with its own board.
         guard going == nil, !holding, day != selected, (0...nextDays.count).contains(day) else { return }
         let forward = day > selected
-        pagedOnce = true
+        // The peek slides away with the first change of day.
+        withAnimation(.easeInOut(duration: 0.35)) { pagedOnce = true }
         // The day changing clicks as it starts, unless a swipe clicked crossing the line just now (the prototype's 0.35 s).
-        if Date.now.timeIntervalSince(lastClick) > 0.35 { DoneHaptics.shared.play(.pageClick) }
+        if Date.now.timeIntervalSince(lastClick) > 0.35 { DoneHaptics.shared.play(.click) }
         swipe = 0
         armed = false
+        // The reminders tray is today's: it closes as the day changes (the prototype's).
+        chrome?.trayOpen = false
         if reduceMotion {
             changedDay = true
             selected = day
@@ -380,6 +411,13 @@ struct TodayView: View {
         }
     }
 
+    /// The small line over the title: the date alone on every day, "Tue, Dec 15" (the header shows it in capitals), as on
+    /// Today. A suffix ("· Planned") cut it off next to the chips, and the title and the strip already say which day it
+    /// is (Tim, 2026-12-14). `today` is Today's own line; `nextDays` the next days' dates ("2026-12-15").
+    static func dateLine(for selected: Int, today: String, nextDays: [String]) -> String {
+        selected > 0 && selected <= nextDays.count ? headerDate(nextDays[selected - 1]) : today
+    }
+
     /// A strip day's short name for the title: "Sun 29" → "Sun".
     static func shortName(_ name: String) -> String { String(name.split(separator: " ").first ?? Substring(name)) }
 }
@@ -409,6 +447,11 @@ private struct BoardClip: Shape {
     struct SampleToday: View {
         let empty: Bool
         @State private var chrome = ChromeState()
+        /// Bubbles dropped on an action that answers them: they leave, as on the real board.
+        @State private var answered: Set<String> = []
+        /// Done ones play the done moment and add their stars, so the count can be seen rolling up.
+        @State private var earned = 0
+        @State private var moment: TodayStore.Moment?
 
         var body: some View {
             Group {
@@ -430,6 +473,17 @@ private struct BoardClip: Shape {
                 let count = Int(CommandLine.arguments[at + 1])
             {
                 today.bubbles = Array(today.bubbles.prefix(count))
+            }
+            let stars = Dictionary(today.bubbles.map { ($0.id, $0.stars) }, uniquingKeysWith: { a, _ in a })
+            today.bubbles.removeAll { answered.contains($0.id) }
+            today.stars += earned
+            today.moment = moment
+            today.onDrop = { id, action in
+                if action.leavesTheBoard { answered.insert(id) }
+                if action.role == .done, let won = stars[id] {
+                    earned += won
+                    moment = TodayStore.Moment(bubbleId: id, kind: .done(stars: won), counted: true)
+                }
             }
             today.onMenu = openDrawer
             return today
@@ -466,11 +520,13 @@ private struct BoardClip: Shape {
                         id: "photos", kind: .justInTime, eyebrow: "Nudge", title: "Send the game photos", stars: 10,
                         person: .init(name: "Sam")),
                 ],
+                // Noah's bubble was done this morning: his photo is lit; the rest wait.
                 todayFaces: [
-                    StripFace(name: "Sam", count: 2), StripFace(name: "Mom"), StripFace(name: "Leo"),
-                    StripFace(name: "Priya Shah"),
+                    StripFace(name: "Sam", count: 2, left: 2), StripFace(name: "Mom", left: 1),
+                    StripFace(name: "Leo", left: 1), StripFace(name: "Priya Shah", count: 2, left: 2),
+                    StripFace(name: "Noah"),
                 ],
-                streak: 41, stars: 45, done: 0, total: 6,
+                streak: 41, stars: 45, done: 1, total: 7,
                 days: [
                     StripDay(id: "wed", name: "Wed", faces: [StripFace(name: "Sam")]),
                     StripDay(id: "thu", name: "Thu", faces: [StripFace(name: "Priya Shah"), StripFace(name: "Mom")]),

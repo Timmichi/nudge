@@ -86,6 +86,27 @@ struct TodayBoardTests {
         #expect(board.contactIds == ["sam-contact"])
     }
 
+    /// Breaks if a friend's photo in the strip lights up (in colour, with a check) from the server's count of their
+    /// bubbles rather than from what's still open for them (Tim, 2026-12-14: a photo stays grey until their thing is
+    /// done). On this board Sam has 4 bubbles today, one done and 3 open; Mom one, open. Answering Sam's three leaves
+    /// nothing open for him, so his photo lights; Mom's stays grey.
+    @MainActor @Test func aFaceLightsUpOnceNothingIsOpenForThem() async {
+        guard case .loaded(let board) = await load(StubTransport(json: answer)), let today = board.days.first else {
+            Issue.record("expected a board")
+            return
+        }
+        #expect(today.left(for: "sam") == 3)
+        #expect(today.left(for: "mom") == 1)
+        let answered = board.hiding(["n1", "p1", "j1"]).days[0]
+        #expect(answered.left(for: "sam") == 0)
+        #expect(answered.left(for: "mom") == 1)
+        let faces = TodayView(
+            board: board.hiding(["n1", "p1", "j1"]), photos: ContactPhotos(), stars: 0, onMenu: {},
+            pill: nil, pips: { _ in nil }
+        ).todayFaces
+        #expect(faces.map(\.cleared) == [true, false])
+    }
+
     // Break: the wrong path or method.
     @Test func asksForToday() async {
         let transport = StubTransport(json: answer)
