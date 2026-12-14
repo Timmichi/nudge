@@ -5,6 +5,7 @@ import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { recordStars } from "./star-events.js";
 import { renewedAnswer, renewRhythms } from "../nudges/renew.js";
 
 type Renewed = ReturnType<typeof renewedAnswer>;
@@ -102,6 +103,8 @@ export function doneStore(pool: pg.Pool): DoneStore {
              where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
             [bubble.id, userId, row.friend?.id ?? null, today, earned.kind + earned.keptYourWord],
           );
+          const part = { userId, bubbleId: bubble.id, friendId: row.friend?.id ?? null };
+          await recordStars(db, part, { stars: earned, kind: bubble.countsAs, day: today });
         }
         // Keeping it is a catch-up with each friend kept with; "I went anyway" isn't (decision 13).
         const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));

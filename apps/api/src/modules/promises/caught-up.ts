@@ -8,6 +8,7 @@ import { starTotalOf } from "./done.js";
 import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
+import { recordStars } from "./star-events.js";
 import { renewedAnswer, renewRhythms, type RhythmBefore } from "../nudges/renew.js";
 
 // "We caught up" (POST /v1/friends/:id/caught-up): what you did, already done on `day`.
@@ -74,6 +75,8 @@ export function caughtUpStore(pool: pg.Pool): CaughtUpStore {
              values ($1, $2, $3, 'done', $4, $5)`,
             [c.id, userId, friendId, c.day, starsFor(c.countsAs)],
           );
+          const stars = { kind: starsFor(c.countsAs), keptYourWord: 0 };
+          await recordStars(db, { userId, bubbleId: c.id, friendId: friendId.toLowerCase() }, { stars, kind: c.countsAs, day: c.day });
           await db.query(
             `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
              where user_id = $1 and id = $2`,

@@ -5,6 +5,7 @@ import { factsOf, fingerprint, isBubbleId, readBubble, type Db, type YourBubble 
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
+import { forgetStars, recordStars } from "./star-events.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
@@ -63,6 +64,7 @@ async function passOnAward(db: Db, userId: string, undone: YourBubble, doneOn: s
     userId,
     earned.kind + earned.keptYourWord,
   ]);
+  await recordStars(db, { userId, bubbleId: next.id, friendId: null }, { stars: earned, kind: next.countsAs, day: doneOn });
 }
 
 export function undoStore(pool: pg.Pool): UndoStore {
@@ -134,6 +136,8 @@ export function undoStore(pool: pg.Pool): UndoStore {
              where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
             [bubble.id, userId, row.friendId, row.state, row.doneOn, row.starsEarned],
           );
+          // Every change keeps a row as it was before anything was earned (starsEarned null): its stars leave the ledger.
+          await forgetStars(db, { userId, bubbleId: bubble.id, friendId: row.friendId });
         }
         await recatchUp(db, userId, change.new.caughtUp ?? []);
         if (change.new.doneOn !== undefined) await restoreRhythms(db, userId, change.old.rhythm ?? [], change.new.doneOn);
