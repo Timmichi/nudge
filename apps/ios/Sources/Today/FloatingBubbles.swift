@@ -92,6 +92,8 @@ struct FloatingBubbles: View {
         /// draws its drag point, not a display frame later when the physics has caught up (Tim, 2026-12-14: "sometimes
         /// it doesn't drag properly").
         var point: CGPoint?
+        /// The finger itself, in this view's points: what's tested against the pills.
+        var finger: CGPoint?
         /// When the last hold ended: the tap that ends a hold isn't also a tap on the bubble.
         var ended = Date.distantPast
         /// This hold, so a wait begun on an earlier one can't arm it.
@@ -142,7 +144,14 @@ struct FloatingBubbles: View {
             }
             if let held {
                 HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage) {
+                    let actions = HoldAction.actions(for: held.kind)
+                    let wasMeasured = actions.allSatisfy { pills[$0] != nil }
                     pills[$0] = $1
+                    // Lifted on an action and held still: no move comes, so the finger is tested as the last pill is
+                    // measured, which starts its wait. Only then: a pill that moves later doesn't retest.
+                    if !wasMeasured, actions.allSatisfy({ pills[$0] != nil }), let finger = hold.finger {
+                        aim(held, at: finger)
+                    }
                 }
                 .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
             }
@@ -314,6 +323,14 @@ struct FloatingBubbles: View {
         let pull = hold.over == nil ? 1 : NudgeMotion.Hold.pullOverAction
         let point = CGPoint(x: finger.x + grab.width * pull, y: finger.y + grab.height * pull)
         hold.point = point
+        hold.finger = finger
+        aim(bubble, at: finger)
+    }
+
+    /// Tests the finger against the bubble's pills: the action under it goes live (or starts its wait), and the bubble
+    /// is moved to where the finger has it.
+    private func aim(_ bubble: Bubble, at finger: CGPoint) {
+        guard let point = hold.point else { return }
         // Only this bubble's pills: a frame left from another kind's (Call it off) isn't one of them.
         let actions = HoldAction.actions(for: bubble.kind)
         let drawn = pills.filter { actions.contains($0.key) }
