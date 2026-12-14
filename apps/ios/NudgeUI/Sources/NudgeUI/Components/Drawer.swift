@@ -74,6 +74,7 @@ public struct Drawer: View {
                     .accessibilityHidden(true)
                 Text(title).font(NudgeFont.settingsTitle)
                     .foregroundStyle(action == nil ? NudgeColor.inkSoft : NudgeColor.ink)
+                    .lineLimit(1).minimumScaleFactor(0.8)
                 if action == nil {
                     Text("Soon").font(NudgeFont.body(11, .bold, relativeTo: .caption2)).foregroundStyle(
                         NudgeColor.inkSoft
@@ -204,7 +205,7 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
     .frame(maxWidth: .infinity)
     .nudgeSoftPage()
     .nudgeDrawer(isOpen: $open, edgeSwipe: true) {
-        Drawer(name: "Tim Sim", initials: "TS", streak: 41, stars: 45, onSettings: {})
+        Drawer(name: "Jordan Rivera", initials: "JR", streak: 41, stars: 45, onSettings: {})
     }
 }
 
@@ -214,7 +215,7 @@ private struct DrawerFrame<Menu: View>: ViewModifier {
 }
 
 #Preview("Drawer, dark") {
-    Drawer(name: "Tim Sim", initials: "TS", streak: 12, stars: 130, onSettings: {})
+    Drawer(name: "Jordan Rivera", initials: "JR", streak: 12, stars: 130, onSettings: {})
         .frame(maxWidth: .infinity, alignment: .leading)
         .preferredColorScheme(.dark)
 }
