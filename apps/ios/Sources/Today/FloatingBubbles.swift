@@ -196,7 +196,15 @@ struct FloatingBubbles: View {
         // The frame loop runs only while Today shows: not under a pushed page (Settings), nor while another tab shows,
         // where Today stays mounted (spec 009).
         .onAppear { if shown { motion.start() } }
-        .onChange(of: shown) { _, shown in if shown { motion.start() } else { motion.stop() } }
+        .onChange(of: shown) { _, shown in
+            if shown {
+                motion.start()
+            } else {
+                // A second finger took another tab mid-hold: the bubble goes home, nothing is dropped out of sight.
+                if let id = hold.id { letGo(id, dropping: false) }
+                motion.stop()
+            }
+        }
         .onDisappear { motion.stop() }
     }
 
@@ -238,10 +246,11 @@ struct FloatingBubbles: View {
     private func answers(_ bubble: Bubble) -> some ViewModifier {
         Answers(
             hold: Holdable(
-                enabled: onDrop != nil, space: Self.space,
+                enabled: onDrop != nil && shown, space: Self.space,
                 onMove: { finger in
-                    // One bubble at a time: a second finger on another bubble lifts nothing.
-                    guard hold.id == nil || hold.id == bubble.id else { return }
+                    // One bubble at a time: a second finger on another bubble lifts nothing. Nothing lifts on Today
+                    // hidden under another tab (a second finger took it mid-hold).
+                    guard shown, hold.id == nil || hold.id == bubble.id else { return }
                     if hold.id != bubble.id { lift(bubble) }
                     if let finger { move(bubble, to: finger) }
                 },

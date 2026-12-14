@@ -40,6 +40,14 @@ final class FriendsJourneyTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The new friend should be in the list")
         XCTAssertTrue((row.value as? String)?.hasPrefix("Rhythm due") == true, "The row should show their rhythm")
 
+        // Today stays loaded under Friends (spec 009) and reads again after the change: no longer the empty Today.
+        // Break: Today kept as it was when you left it, still asking for a first friend.
+        tab(app, "Today")
+        let emptyToday = app.staticTexts["Add a friend and Nudge will put a few things to do for them here each day."]
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: emptyToday)
+        wait(for: [gone], timeout: 10)
+        tab(app, "Friends")
+
         // Search, at the bottom (spec 009), ends with "Add … as a friend", which starts the sheet with what was typed.
         app.buttons["Search"].tap()
         XCTAssertTrue(app.textFields["Search friends"].waitForExistence(timeout: 5), "Search should open its field")
@@ -147,6 +155,15 @@ final class FriendsJourneyTests: XCTestCase {
         }
         XCTAssertNotNil(onScreen, "Should land on Today, with Add a friend")
         onScreen?.tap()
+    }
+
+    /// Taps a tab: the lowest button with its name (Today's day card is called Today too).
+    @MainActor
+    private func tab(_ app: XCUIApplication, _ name: String) {
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }
+        XCTAssertNotNil(button, "The tab bar should have \(name)")
+        button?.tap()
     }
 
     @MainActor

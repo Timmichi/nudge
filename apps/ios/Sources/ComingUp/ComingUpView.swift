@@ -46,7 +46,11 @@ struct ComingUpView: View {
             content
         }
         .refreshable { await store.load() }
-        // HomeView reads it with Today. Read again when the day changes: tomorrow's promises move to Today.
+        // HomeView reads it with Today; opening the tab tries again only if that failed. Read again when the day
+        // changes: tomorrow's promises move to Today.
+        .onChange(of: shown) { _, shown in
+            if shown && store.state == .failed { Task { await store.load() } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in Task { await store.load() }
         }
@@ -54,7 +58,7 @@ struct ComingUpView: View {
         .task(id: store.contactIds) { await photos.load(store.contactIds) }
         // Back to Nudge, a photo may have changed in Contacts (as on Friends).
         .onChange(of: scenePhase) { old, new in
-            if shown && old != .active && new == .active { Task { await photos.load(store.contactIds) } }
+            if old != .active && new == .active { Task { await photos.load(store.contactIds) } }
         }
     }
 

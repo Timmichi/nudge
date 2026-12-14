@@ -81,6 +81,9 @@ struct FriendGroup: Identifiable, Equatable {
     }
 
     private(set) var state = State.loading
+    /// Changes that went through (added, changed, a break, deleted, caught up, Undo). HomeView reads Today again after
+    /// each: Today stays loaded under Friends (spec 009), and a new friend gets nudges, a deleted one's go.
+    private(set) var changes = 0
     private let api: Client
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored, so a
     /// list from before midnight never replaces today's (from CodeRabbit).
@@ -301,6 +304,7 @@ struct FriendGroup: Identifiable, Equatable {
                 "POST /v1/friends/:id/caught-up failed: \(String(describing: type(of: error)), privacy: .public)")
             return nil
         }
+        changes += 1
         Task { await load() }
         return made
     }
@@ -328,6 +332,7 @@ struct FriendGroup: Identifiable, Equatable {
     private func answered(_ call: String, _ run: () async throws -> Bool) async -> Bool {
         do {
             if try await run() {
+                changes += 1
                 await load()
                 return true
             }

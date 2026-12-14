@@ -214,7 +214,8 @@ struct TodayView: View {
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
         .onChange(of: pill?.id) { effects.stop() }
-        .onChange(of: clears) { justCleared = true }
+        // Cleared from a card on another tab, the moment doesn't play out of sight (it plays once a day).
+        .onChange(of: clears) { if shown { justCleared = true } }
         .onChange(of: bubbles.isEmpty) { _, isEmpty in if !isEmpty { justCleared = false } }
         .onChange(of: undos) { justCleared = false }
         // A new board (the day turned over at midnight): its days are different, so start again on today.

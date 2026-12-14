@@ -57,17 +57,20 @@ struct FriendsView: View {
             }
             content
         }
-        // HomeView reads the list with Today, so opening the tab shows it at once.
+        // HomeView reads the list with Today, so opening the tab shows it at once; it tries again only if that failed.
         .refreshable { await store.load() }
+        .onChange(of: shown) { _, shown in
+            if shown && store.state == .failed { Task { await store.load() } }
+        }
         // Photos are read from Contacts whenever the list changes, so a new photo there shows up here.
         .task(id: contactIds) { await photos.load(contactIds) }
         // Groups and status lines are worked out for a day ("Rhythm due today"), so read them again when the day
-        // changes and when Nudge comes back to the front on this tab (from CodeRabbit; HomeView reads it then too).
+        // changes and when Nudge comes back to the front (from CodeRabbit).
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in Task { await store.load() }
         }
         .onChange(of: scenePhase) { old, new in
-            if shown && old != .active && new == .active {
+            if old != .active && new == .active {
                 Task {
                     await store.load()
                     await photos.load(contactIds)
