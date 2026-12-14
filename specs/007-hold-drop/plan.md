@@ -22,7 +22,7 @@ now"). Builds on F5 (merged through `0012_rerolled`).
   with an `sms:` link (A); Call a `tel:` link from the contact's numbers (read on
   the phone with the existing contact access, never sent to the server); Directions an Apple Maps link.
 - **Welcome back**: the waiting Show up now kept on the phone (bubble id, kind, the friends it's for, Nudge day), shown on the next return
-  the same Nudge day; its answers go through F4's done with those friend ids.
+  the same Nudge day; only "We talked" calls F4's done, with those friend ids; "Didn't reach him" and "Not yet" save nothing.
 - **Anything to remember** after We talked or a done on Text, Call, Meet up.
 - New look pieces (the draft's blue message bubble, the welcome-back sheet) go into NudgeUI in their own PR, with
   previews and screenshots, for Tim's OK (CLAUDE.md, UI components).

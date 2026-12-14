@@ -15,8 +15,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit or redo (3 new drafts,
      B), then "Open Messages with the draft", as drawn (A). Nothing is ever sent for you: "we'll ask if you sent it
      when you're back".
-   - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one; none: "Add Noah's
-     number in Contacts").
+   - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one). Not linked to a
+     contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no number: "Add Noah's number
+     in Contacts".
    - **Help, Meet up:** "Directions" to the place when one is set (Apple Maps).
    - **Think of them, Play, Give:** one button that finishes it.
 3. **Welcome back** (`Show up · C · welcome back`): back in Nudge the same day after Text, Call, Help or Meet up,
@@ -64,7 +65,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the saved draft, with no AI call and no draft used, even at the limit. |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the latest saved draft (after a redo, that's the newest words), with no AI call and no draft used, even at the limit. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/note-lines` | `actionId`, `friendId`, `text` | 201 the line, added to today's note; a resent `actionId` answers the line already saved (`note_lines.action_id`, unique per user). |
 
