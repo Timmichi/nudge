@@ -117,19 +117,27 @@ CREATE TRIGGER "star_events_set_updated_at" BEFORE UPDATE ON "star_events"
 -- them and be counted twice or not at all): one kind row per row that has earned stars (worth and amount both what it
 -- earned, bonus included, counted on the day it was done), and one wiped row per person with stars from wiped rows.
 -- Anything the release before writes or undoes after this, task 2 reconciles before the total switches to the ledger.
-INSERT INTO "star_events" ("user_id", "friend_id", "bubble_id", "reason", "worth", "amount", "kind", "source", "day", "created_at")
-SELECT p."user_id", p."friend_id", p."bubble_id", 'kind', p."stars_earned", p."stars_earned", b."counts_as", 'bubble',
-       -- Every row with stars has its done day (bubble_members_done_on); the day it was written stands in otherwise,
-       -- so no stars are ever left out.
-       coalesce(p."done_on", (p."updated_at" AT TIME ZONE u."time_zone")::date), p."updated_at"
-FROM "bubble_members" p
-JOIN "bubbles" b ON b."id" = p."bubble_id"
-JOIN "users" u ON u."id" = p."user_id"
-WHERE p."stars_earned" IS NOT NULL
-UNION ALL
-SELECT u."id", NULL, NULL, 'kind', u."stars_from_wiped", u."stars_from_wiped", NULL, 'wiped', NULL, CURRENT_TIMESTAMP
-FROM "users" u
-WHERE u."stars_from_wiped" > 0;
+-- In one DO block, so it's one transaction: the tables it reads are locked against writes first (a moment at this size),
+-- so a friend or bubble deleted for good while the release before is still serving can't leave the copy pointing at a
+-- bubble that's gone (the foreign key would refuse it and stop the deploy halfway).
+DO $$
+BEGIN
+    LOCK TABLE "users", "bubbles", "bubble_members" IN SHARE MODE;
+    INSERT INTO "star_events" ("user_id", "friend_id", "bubble_id", "reason", "worth", "amount", "kind", "source", "day", "created_at")
+    SELECT p."user_id", p."friend_id", p."bubble_id", 'kind', p."stars_earned", p."stars_earned", b."counts_as", 'bubble',
+           -- Every row with stars has its done day (bubble_members_done_on); the day it was written stands in otherwise,
+           -- so no stars are ever left out.
+           coalesce(p."done_on", (p."updated_at" AT TIME ZONE u."time_zone")::date), p."updated_at"
+    FROM "bubble_members" p
+    JOIN "bubbles" b ON b."id" = p."bubble_id"
+    JOIN "users" u ON u."id" = p."user_id"
+    WHERE p."stars_earned" IS NOT NULL
+    UNION ALL
+    SELECT u."id", NULL, NULL, 'kind', u."stars_from_wiped", u."stars_from_wiped", NULL, 'wiped', NULL, CURRENT_TIMESTAMP
+    FROM "users" u
+    WHERE u."stars_from_wiped" > 0;
+END
+$$;
 
 -- CreateTable: one row per day that had something waiting for the check-in.
 CREATE TABLE "check_in_days" (
