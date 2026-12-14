@@ -89,7 +89,8 @@ extension TodayBoard {
                             promise: item.promise,
                             nudge: Nudge(
                                 details: words.details, day: nudge.day, yours: words.yours,
-                                rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday))
+                                rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
+                            renewsRhythm: item.renewsRhythm)
                     }, faces: day.faces, done: day.done, total: day.total)
             }, rerollsPaused: rerollsPaused)
     }

@@ -12,6 +12,10 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
         let contactId: String?
         /// `open`, `done`, `cancelled`, `missed`, `friend_cancelled`…, the API's words.
         let state: String
+        /// While this promise alone keeps their rhythm: the last day it can move to and still renew it (Today only).
+        var rhythmDueOn: String? = nil
+        /// They're already past the rhythm's due day, which picks the move warning's words.
+        var rhythmOverdue = false
     }
 
     let id: String
@@ -28,6 +32,8 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     let state: String
     /// In the order they were put on; none for a promise to yourself.
     let friends: [Friend]
+    /// Keeping it renews a friend's rhythm ("↻ Renews rhythm"; Today only).
+    var renewsRhythm = false
 
     var isForYourself: Bool { friends.isEmpty }
     /// Friends whose part is still open: the ones it can be kept or called off for.

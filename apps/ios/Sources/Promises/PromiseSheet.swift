@@ -96,6 +96,20 @@ struct PromiseSheet: View {
         if case .fromNudge(let nudge) = mode { nudge } else { nil }
     }
     private var onItsDay: Bool { promise?.day == today }
+    /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
+    /// the card's own copy doesn't.
+    private var onToday: PromiseItem? {
+        guard let promise else { return nil }
+        return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
+    }
+    /// Keeping it renews a friend's rhythm: a promise that covers it, or one made from a rhythm nudge (the server only
+    /// takes days that cover it).
+    private var renewsRhythm: Bool { onToday?.renewsRhythm ?? promise?.renewsRhythm ?? (nudge?.kind == .rhythm) }
+    /// The move warning for the day being picked, about the friends still on it.
+    private var moveWarning: MoveWarning? {
+        let onIt = (onToday?.friends ?? friends).filter { draft.friendIds.contains($0.id) }
+        return MoveWarning.of(onIt, picked: pickedDay, today: today)
+    }
     private var changed: Bool { draft != original }
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -143,6 +157,10 @@ struct PromiseSheet: View {
             .buttonStyle(.plain)
             .disabled(onItsDay)
             .accessibilityIdentifier("promise-day")
+            if renewsRhythm {
+                Label("Renews rhythm", systemImage: "arrow.triangle.2.circlepath").font(NudgeFont.rowStatus)
+                    .foregroundStyle(NudgeColor.blueText)
+            }
             if let promise, promise.keptYourWord, draft.day != promise.day {
                 // Spec F4: the move sheet says it before you confirm.
                 Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
@@ -284,6 +302,9 @@ struct PromiseSheet: View {
     private var dayPage: some View {
         NudgeSheet(eyebrow: "Pick a day · \(hasWords ? draft.text : "your promise")") {
             DayPicker(selection: $pickedDay, today: today, plans: plans)
+            if let warning = moveWarning {
+                MoveWarningLine(warning: warning)
+            }
         } footer: {
             NudgeButton("Pick \(LocalDay.words(pickedDay, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
             {
