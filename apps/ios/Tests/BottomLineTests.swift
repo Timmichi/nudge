@@ -48,4 +48,22 @@ struct BottomLineTests {
         #expect(!BottomLine.hintDue(lastShown: morning, now: evening, calendar: calendar))
         #expect(BottomLine.hintDue(lastShown: evening, now: nextMorning, calendar: calendar))
     }
+
+    /// Breaks if the hint's day turns over at midnight instead of 3 AM (CodeRabbit on #276; spec: Nudge's day ends at
+    /// 3 AM): shown at 11:55 PM it would show again at 12:05 AM, the same Nudge day, and then not after 3 AM.
+    @Test func theHintsDayTurnsOverAt3AM() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let late = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 23, minute: 55)))
+        let pastMidnight = late.addingTimeInterval(10 * 60)
+        let before3 = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 2, minute: 59)))
+        let after3 = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 3, minute: 1)))
+        #expect(!BottomLine.hintDue(lastShown: late, now: pastMidnight, calendar: calendar))
+        #expect(!BottomLine.hintDue(lastShown: late, now: before3, calendar: calendar))
+        #expect(BottomLine.hintDue(lastShown: late, now: after3, calendar: calendar))
+        #expect(BottomLine.hintDue(lastShown: before3, now: after3, calendar: calendar))
+    }
 }

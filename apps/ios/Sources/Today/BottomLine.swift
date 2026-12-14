@@ -19,8 +19,15 @@ enum BottomLine: Equatable {
         return scrolled ? .backToStart : .more
     }
 
-    /// A hint shows at most once a day: it's due again once the day it last showed is over.
+    /// Nudge's day starts at 3 AM, not midnight, for every feature (spec).
+    static let dayStartsAtHour = 3
+
+    /// A hint shows at most once a day: it's due again once the Nudge day it last showed in is over (at 3 AM).
     static func hintDue(lastShown: Date, now: Date, calendar: Calendar = .current) -> Bool {
-        lastShown < calendar.startOfDay(for: now)
+        let inNudgeDay = calendar.date(byAdding: .hour, value: -dayStartsAtHour, to: now) ?? now
+        let start =
+            calendar.date(bySettingHour: dayStartsAtHour, minute: 0, second: 0, of: inNudgeDay)
+            ?? calendar.startOfDay(for: now)
+        return lastShown < start
     }
 }
