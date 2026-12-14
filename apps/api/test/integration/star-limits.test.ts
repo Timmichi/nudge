@@ -108,9 +108,8 @@ describe("800 a week", () => {
 });
 
 describe("done order", () => {
-  // Undo works the week out again in done order (specs/008-stars-streak "The rules"). Break: rows stamped with the
-  // clock alone, so the rows of one keep (one per friend) can share a millisecond and sort by their random id, or a
-  // clock stepped back puts a keep before one done earlier.
+  // Undo works the week out again in done order. Break: rows stamped with the clock alone, so one keep's rows (one per
+  // friend) share a millisecond and sort by random id, or a clock stepped back puts a keep before an earlier one.
   it("puts each friend's part of a keep after everything before it", async () => {
     await earlierThisWeek(a, 10);
     await pool.query("update star_events set created_at = now() + interval '1 hour' where user_id = $1", [a.id]);
@@ -127,8 +126,7 @@ describe("done order", () => {
 });
 
 describe("a wiped bubble", () => {
-  // Break: Delete now splitting Sam's kept part into two (80, then 40), so his day reads 80, not 120, and the next
-  // meet-up made ahead pays its bonus's 40 again.
+  // Break: Delete now splitting Sam's kept part in two, so his day reads 80, not 120, and Dinner pays 40 again.
   it("still counts what it paid for Sam that day", async () => {
     const lunch = idOf(await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, priya] }));
     await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
