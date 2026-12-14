@@ -312,6 +312,8 @@ struct TodayView: View {
             }
             return
         }
+        // A new swipe: the haptics get ready for its click at the line.
+        if swipe == 0 { DoneHaptics.shared.prepare() }
         shift = paging.shift(width)
         swipe = width
         if paging.armed(width) != armed {
@@ -336,7 +338,7 @@ struct TodayView: View {
         guard going == nil, !holding, day != selected, (0...nextDays.count).contains(day) else { return }
         let forward = day > selected
         pagedOnce = true
-        // One click for each change of day, as it starts: a swipe already clicked crossing the line a moment ago.
+        // The day changing clicks as it starts, unless a swipe clicked crossing the line just now (the prototype's 0.35 s).
         if Date.now.timeIntervalSince(lastClick) > 0.35 { DoneHaptics.shared.play(.pageClick) }
         swipe = 0
         armed = false

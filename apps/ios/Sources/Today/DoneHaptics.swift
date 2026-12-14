@@ -107,6 +107,12 @@ struct HapticPattern: Equatable {
         engine?.isAutoShutdownEnabled = true
     }
 
+    /// Starts the engine in the background ahead of a haptic due any moment (a day swipe nearing its line), so that one
+    /// plays at once rather than waiting on an engine that shut down while idle, mid-gesture.
+    func prepare() {
+        engine?.start { _ in }
+    }
+
     /// Returns what's playing, so a moment called off part way can stop it (nil when silent).
     @discardableResult
     func play(_ pattern: HapticPattern) -> CHHapticPatternPlayer? {
