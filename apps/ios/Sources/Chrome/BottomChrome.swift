@@ -106,5 +106,8 @@ struct BottomChrome: View {
             onSend: { onSoon("Telling Nudge is coming soon") }
         )
         .glassEffectID("entry", in: glass)
+        // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set again
+        // once the box is on screen.
+        .onAppear { typing = true }
     }
 }
