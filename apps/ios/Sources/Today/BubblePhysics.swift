@@ -32,6 +32,9 @@ struct BubblePhysics {
     private var radii: [String: CGFloat] = [:]
     /// The bubble being held, if any: it stays where the finger has it, and pushes the others without being pushed.
     private(set) var held: String?
+    /// The held bubble's radius in the board's points when it's drawn at one size whatever its words
+    /// (`NudgeMotion.Hold.heldSize`), so it pushes the others off as far as it's drawn; its own radius when nil.
+    private(set) var heldRadius: CGFloat?
     /// Where the finger has the held bubble, in the board's points.
     var heldPoint: CGPoint?
     /// Over an action, the held bubble shrinks behind the pill and pushes less.
@@ -85,8 +88,9 @@ struct BubblePhysics {
     }
 
     /// Picks a bubble up, or with nil lets go: it springs back to its spot from wherever it was let go.
-    mutating func hold(_ id: String?) {
+    mutating func hold(_ id: String?, radius: CGFloat? = nil) {
         held = id.flatMap { id in bodies.contains { $0.id == id } ? id : nil }
+        heldRadius = held == nil ? nil : radius
         heldPoint = held.flatMap { body($0)?.position }
         overAction = false
     }
@@ -181,7 +185,7 @@ struct BubblePhysics {
     /// action).
     private func reach(_ body: Body) -> CGFloat {
         guard body.id == held else { return body.radius * body.scale }
-        return body.radius * H.liftScale * (overAction ? H.overActionRadius : 1)
+        return (heldRadius ?? body.radius) * H.liftScale * (overAction ? H.overActionRadius : 1)
     }
 
     enum Pace {

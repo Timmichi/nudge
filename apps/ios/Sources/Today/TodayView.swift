@@ -21,7 +21,7 @@ struct TodayView: View {
     var onSettings: () -> Void = {}
     /// Tapping a bubble, by its id; nil when there's nothing to open (the sample).
     var onOpen: ((String) -> Void)?
-    /// Dropping a held bubble on an action, by its id; nil when there's nothing to do (the sample).
+    /// Dropping a held bubble on an action, by its id; nil when there's nothing to do.
     var onDrop: ((String, HoldAction) -> Void)?
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
@@ -40,6 +40,15 @@ struct TodayView: View {
     @State private var effects = DoneEffects()
     /// The last open bubble was answered just now, with Today showing (not opened already clear).
     @State private var justCleared = false
+    /// A bubble is held (spec F6): the strip dims, and the tray and action bar give their space to the hold stage.
+    @State private var holding = false
+    /// The reminders tray and action bar's height: the hold stage reaches down over them to the tab bar.
+    @State private var trayHeight: CGFloat = 0
+    /// How far below the board bubbles show: over the hidden tray while one is held, and until a bubble let go there
+    /// is home again.
+    @State private var clipBelow: CGFloat = 0
+    /// The board draws over the tray while bubbles can show below it, until the clip is fully home again.
+    @State private var boardInFront = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's spots, most prominent first: each bubble's centre on a 402 × 478 pt board (the final screens'
@@ -56,12 +65,30 @@ struct TodayView: View {
         VStack(spacing: 0) {
             TodayHeader(date: date, streak: streak, stars: stars, onSettings: onSettings).padding(.top, NudgeSpace.s)
             DayStrip(todayFaces: todayFaces, done: done, total: total, days: days)
+                .opacity(holding ? NudgeMotion.Hold.stripDim : 1)
+                .allowsHitTesting(!holding)
             GeometryReader { geo in
                 // Fits the board to the space left, so shorter phones and larger text shrink it rather than cut it.
                 let scale = min(geo.size.width / Self.board.width, geo.size.height / Self.board.height)
                 let floating = FloatingBubbles(
-                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, onOpen: onOpen, onDrop: onDrop,
-                    moment: moment, onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) })
+                    bubbles: shown, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
+                    stage: HoldLayout.stage(area: geo.size, below: trayHeight + NudgeSpace.s),
+                    onOpen: onOpen, onDrop: onDrop, moment: moment,
+                    onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
+                    onHolding: { held in
+                        withAnimation(NudgeMotion.Hold.stageFade) { holding = held }
+                        if held {
+                            clipBelow = trayHeight + NudgeSpace.s
+                            boardInFront = true
+                        } else {
+                            // Held again before it's home: stays in front.
+                            withAnimation(NudgeMotion.Hold.clipReturn) {
+                                clipBelow = 0
+                            } completion: {
+                                boardInFront = clipBelow > 0
+                            }
+                        }
+                    })
                 floating
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                     .overlay {
@@ -78,24 +105,45 @@ struct TodayView: View {
                                     .id(pill.id)
                             }
                         }
+                        // Out of the way while a bubble is held, and back as it was (not sliding in again).
+                        .opacity(holding ? 0 : 1)
+                        .allowsHitTesting(!holding)
                         // Only the pill animates; the bubbles move on their own, frame by frame.
                         .animation(NudgeMotion.settle, value: pill?.id)
                     }
                     .overlay(alignment: .bottomLeading) {
-                        if ordered.count > shown.count {
+                        if ordered.count > shown.count, !holding {
                             // In the gap under the third spot, clear of the bubbles.
                             Chip(
                                 systemImage: "ellipsis", text: "\(ordered.count - shown.count) more",
                                 label: "\(ordered.count - shown.count) more bubbles"
                             )
-                            .padding(.leading, NudgeSpace.xxl).padding(.bottom, NudgeSpace.s)
+                            // The board is centred when it's narrower than the space, so the chip moves with it.
+                            .padding(
+                                .leading,
+                                NudgeSpace.xxl
+                                    + HoldLayout.boardInset(area: geo.size, board: Self.board, scale: scale)
+                            )
+                            .padding(.bottom, NudgeSpace.s)
                         }
                     }
             }
-            .clipped()
+            // Bubbles never go under the tray; while one is held the stage reaches down over the hidden tray, and a
+            // bubble let go there springs home over the tray, not under it.
+            .clipShape(BoardClip(below: clipBelow))
+            .zIndex(boardInFront ? 1 : 0)
             VStack(spacing: NudgeSpace.s) {
-                ReminderTray(title: reminders.title, detail: reminders.detail)
-                ActionBar()
+                VStack(spacing: NudgeSpace.s) {
+                    ReminderTray(title: reminders.title, detail: reminders.detail)
+                    ActionBar()
+                }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    trayHeight = $0
+                }
+                .opacity(holding ? 0 : 1)
+                .allowsHitTesting(!holding)
                 TabBar(selection: tab)
             }
             .padding(.horizontal, NudgeSpace.m)
@@ -119,6 +167,21 @@ struct TodayView: View {
             }
         }
         .nudgeSky()
+    }
+}
+
+/// The board's own space, and `below` points more under it: the hold stage's, while a bubble is held.
+private struct BoardClip: Shape {
+    var below: CGFloat
+
+    /// So the edge moves back up gradually (`clipReturn`), not cutting a bubble still springing home.
+    var animatableData: CGFloat {
+        get { below }
+        set { below = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + below))
     }
 }
 
@@ -161,7 +224,9 @@ struct TodayView: View {
                         id: "fri", name: "Fri",
                         faces: [StripFace(name: "Noah"), StripFace(name: "Leo"), StripFace(name: "Sam")]),
                 ],
-                reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"))
+                reminders: ("2 reminders today", "Pick up Sam's jersey · Gym at 6 PM"),
+                // A bubble can be held and dragged here, to look at the hold stage; a drop saves nothing.
+                onDrop: { _, _ in })
         }
     }
 

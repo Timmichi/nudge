@@ -70,10 +70,29 @@ public enum NudgeMotion {
     public enum Hold {
         /// Held still means the finger moves less than this, in points, before the 0.2 s are up.
         public static let stillWithin: CGFloat = 12
-        /// The friend a held bubble is for, large behind the bubbles: their photo's size on the board, and where its
-        /// centre sits, as a share of the board's height.
-        public static let friendSize: CGFloat = 150
-        public static let friendHeight: CGFloat = 0.66
+        /// The hold stage (the motion prototype's layout): the space from `stageTop` below the board's top down to the
+        /// tab bar, the reminders tray and action bar hidden. The gap keeps the top line clear of the day strip, as in
+        /// the prototype. The friend a held bubble is for stands in it, behind the bubbles: their
+        /// photo's diameter as a share of the stage's width (at most this share of its height), and its centre as
+        /// shares of the stage: across the middle, no name beside it (Tim, 2026-12-13).
+        public static let stageTop: CGFloat = 48
+        public static let friendWidth: CGFloat = 0.46
+        public static let friendMaxHeight: CGFloat = 0.36
+        public static let friendCentre = CGPoint(x: 0.5, y: 0.64)
+        /// The top line ("Drag onto an action", or "Let go: …"): its middle this far below the stage's top.
+        public static let bannerTop: CGFloat = 20
+        /// The action pills: the right-hand ones end this far in from the right edge. Setting aside is tucked against
+        /// the left edge.
+        public static let pillEdge: CGFloat = 16
+        /// While a bubble is held, the day strip dims to this.
+        public static let stripDim: Double = 0.3
+        /// Any bubble picked up becomes this size, in points on screen, whatever its words.
+        public static let heldSize: CGFloat = 150
+        /// The reminders tray and action bar fade out and back in this fast.
+        public static let stageFade = Animation.easeOut(duration: 0.25)
+        /// After a hold the board's edge moves back up over the tray this slowly, slow at first, so a bubble let go
+        /// low is home before the edge reaches it (the return spring takes about 0.9 s).
+        public static let clipReturn = Animation.easeIn(duration: 0.9)
         /// Over an action, its pill stays behind as a ghost at this opacity, and the other pills dim to this.
         public static let ghostOpacity: Double = 0.35
         public static let dimOpacity: Double = 0.3

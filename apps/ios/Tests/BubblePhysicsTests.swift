@@ -113,6 +113,23 @@ struct BubblePhysicsTests {
         #expect(hypot(b.x - a.x, b.y - a.y) > 80)
     }
 
+    /// Breaks if a held bubble pushes the others by its own size when it's drawn at the held size (a small bubble held
+    /// would slide over its neighbours): held at radius 100, it keeps B well past its own 54.
+    @Test func theHeldBubblePushesAsFarAsItIsDrawn() {
+        var physics = BubblePhysics()
+        physics.arrange(["a", "b"], on: [CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200)], entry: entry)
+        physics.setRadius(50, for: "a")
+        physics.setRadius(50, for: "b")
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        physics.hold("a", radius: 100)
+        physics.heldPoint = CGPoint(x: 300, y: 150)
+        for _ in 0..<120 { _ = physics.step(1.0 / 60) }
+        let a = positions(physics)["a"]!
+        let b = positions(physics)["b"]!
+        // 100 × 1.08 lifted, plus B staged at 39: pushed most of the 147.
+        #expect(hypot(b.x - a.x, b.y - a.y) > 130)
+    }
+
     /// Breaks if the others stop making room while one is held: the spec has them shrink and rise (to 0.78 of their
     /// size and 0.72 of their height, the prototype's numbers), leaving the lower board for the friend and the actions.
     @Test func theOthersShrinkAndRiseWhileOneIsHeld() {
@@ -150,14 +167,15 @@ struct BubblePhysicsTests {
 
     private let board = CGSize(width: 402, height: 478)
 
-    /// Breaks if the catch area is lost or the reach is wrong: over Did it's spot (80% across, 22% down) is Did it;
-    /// lower on the right, beside the chest (46% down), is Promise (spec F6); the middle of the board is nothing.
+    /// Breaks if the catch area is lost or the reach is wrong: over Did it's spot (80% across, 22% down the hold stage)
+    /// is Did it; lower on the right, beside the chest (42% down, the motion prototype's), is Promise (spec F6); the
+    /// middle of the stage is nothing.
     @Test func theFingerOverAnActionPicksIt() {
         let actions = HoldAction.actions(for: .rhythm)
-        #expect(HoldAction.over(CGPoint(x: 322, y: 105), among: actions, on: board) == .didIt)
-        #expect(HoldAction.over(CGPoint(x: 322, y: 220), among: actions, on: board) == .promise)
-        #expect(HoldAction.over(CGPoint(x: 40, y: 200), among: actions, on: board) == .notToday)
-        #expect(HoldAction.over(CGPoint(x: 200, y: 400), among: actions, on: board) == nil)
+        #expect(HoldAction.over(CGPoint(x: 322, y: 105), among: actions, in: board) == .didIt)
+        #expect(HoldAction.over(CGPoint(x: 322, y: 220), among: actions, in: board) == .promise)
+        #expect(HoldAction.over(CGPoint(x: 40, y: 200), among: actions, in: board) == .notToday)
+        #expect(HoldAction.over(CGPoint(x: 200, y: 400), among: actions, in: board) == nil)
     }
 
     /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6), a
