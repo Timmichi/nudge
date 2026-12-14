@@ -174,13 +174,18 @@ struct TodayView: View {
                     // It waits a little above the middle, as the cue does, and is gone while a bubble is held (the
                     // prototype's); after the first change of day it slides away.
                     .overlay(alignment: .trailing) {
-                        if heldOnce && !pagedOnce && selected == 0 && shift == 0 && !holding, let next = days.first {
-                            NextDayPeek(name: next.name) { go(to: 1) }
-                                .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.peekRise)
-                                // With Reduce Motion it fades only (from CodeRabbit).
-                                .transition(
-                                    reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                        ZStack {
+                            if heldOnce && !pagedOnce && selected == 0 && shift == 0 && !holding, let next = days.first
+                            {
+                                NextDayPeek(name: next.name) { go(to: 1) }
+                                    .offset(y: (bottomRoom + NudgeBoard.pillRoom) / 2 - NudgeBoard.peekRise)
+                                    // With Reduce Motion it fades only (from CodeRabbit).
+                                    .transition(
+                                        reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                            }
                         }
+                        // A swipe's first move (not animated itself) still slides it away (from CodeRabbit).
+                        .animation(NudgeMotion.settle, value: shift == 0)
                     }
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boardWidth = $0 }
                     // Centred under the strip, over the bubbles (the final frames' toast).
