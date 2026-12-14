@@ -30,8 +30,8 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    day: started at 1 AM and back at 4 AM, nothing is asked or saved, and the bubble is answered like any other from
    an earlier day (a nudge stays on Today, F5 E; a promise waits for F7's check-in, as in F4).
 4. **Anything to remember about Noah?** after "We talked" or a done on a Text, Call or Meet up: one optional line,
-   Done or Skip, saved as a line in today's note tagged to that friend (C). Never after Think of them, Play, Give or
-   Help.
+   Done or Skip, saved as a line in today's note tagged to every friend it covered ("Anything to remember about Sam
+   and Priya?" after a meet-up with both) (C). Never after Think of them, Play, Give or Help.
 5. **Remind me instead** on the promise-from-drop sheet shows with F4's small "Soon" tag until reminders exist (F11);
    never for a rhythm nudge, since a reminder can't renew the rhythm.
 
@@ -51,11 +51,12 @@ seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon"
 
 ## The tables (migration `0013`, approved 2026-12-14)
 
-**`ai_calls`**: `purpose` gains `text_draft`; new column `bubble_id` (uuid, or empty), so drafts are counted per
-bubble (B). The log still keeps no words (F5 4a).
+**`ai_calls`**: `purpose` gains `text_draft`; new columns `bubble_id` and `action_id` (uuid, or empty), so drafts
+are counted per bubble (B) and any earlier draft request is recognised when resent. The log still keeps no words
+(F5 4a).
 
-**`bubbles`**: `draft_text` (the latest draft, up to 500 characters, or empty) and `draft_action_id` (uuid, or
-empty), so a lost answer can be sent again without another AI call. Your own data, like the title; cleared when the
+**`bubbles`**: `draft_text` (the latest draft, up to 500 characters, or empty), so a lost answer can be sent again
+without another AI call: a resent `actionId` found in `ai_calls` for this bubble answers it. Your own data, like the title; cleared when the
 bubble is done or deleted.
 
 **`note`** and **`note_tag`**, exactly as `nudge-rebuild-spec.md` section 5 has them: a `note` per user per day
@@ -71,7 +72,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 |---|---|---|
 | `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` answers the latest saved draft (after a redo, that's the newest words), with no AI call and no draft used, even at the limit. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
-| `POST /v1/notes/today/lines` | `actionId`, `friendId`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
+| `POST /v1/notes/today/lines` | `actionId`, `friendIds`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
 
 ## Decided (2026-12-14)
 
