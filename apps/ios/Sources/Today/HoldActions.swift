@@ -75,16 +75,18 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
-    /// The action the finger is over, if any: the nearest whose spot is within reach. The right-hand pills are bigger
-    /// and catch from further away.
-    static func over(_ point: CGPoint, among actions: [HoldAction], in stage: CGSize) -> HoldAction? {
-        actions.map { action -> (HoldAction, CGFloat) in
-            let spot = CGPoint(x: action.spot.x * stage.width, y: action.spot.y * stage.height)
-            let reach = NudgeMotion.Hold.dropRadius * (action.role == .aside ? 1 : NudgeMotion.Hold.dropReachRight)
-            return (action, hypot(spot.x - point.x, spot.y - point.y) / reach)
-        }
-        .filter { $0.1 < 1 }
-        .min { $0.1 < $1.1 }?.0
+    /// The action the finger is over, if any: only inside an action's pill, give or take `NudgeMotion.Hold.dropSlop`,
+    /// never merely near one (Tim, 2026-12-14: "Let go: promise" showed with the bubble well left of the Promise pill,
+    /// because any point within 112 pt of its spot counted). `pills` are the pills' frames on the hold stage, as drawn.
+    /// Outside every pill nothing is live, so letting go sends the bubble home.
+    static func over(_ point: CGPoint, pills: [HoldAction: CGRect]) -> HoldAction? {
+        let slop = NudgeMotion.Hold.dropSlop
+        return pills.filter { $0.value.insetBy(dx: -slop, dy: -slop).contains(point) }
+            .min {
+                hypot($0.value.midX - point.x, $0.value.midY - point.y)
+                    < hypot($1.value.midX - point.x, $1.value.midY - point.y)
+            }?
+            .key
     }
 }
 

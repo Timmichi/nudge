@@ -45,7 +45,7 @@ struct NudgeApp: App {
         #if DEBUG
             // Xcode builds only, never the session or Sentry (spec Q28):
             // -gallery: the tokens; -components: NudgeUI's parts (add -sheet to open the sample sheet);
-            // -today: Today with sample bubbles (add -empty for the empty Today);
+            // -today: Today with sample bubbles (add -empty for the empty Today, -bubbles 3 for only the first 3);
             // -settings: Settings (add -sheet for the delete sheet).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()

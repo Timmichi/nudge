@@ -88,11 +88,18 @@ struct FloatingBubbles: View {
         var arming = HoldArming()
         /// From the finger to the bubble's centre where it was picked up, in screen points.
         var grab: CGSize?
+        /// Where the finger has the bubble now, in this view's points: it's drawn here straight away, as the prototype
+        /// draws its drag point, not a display frame later when the physics has caught up (Tim, 2026-12-14: "sometimes
+        /// it doesn't drag properly").
+        var point: CGPoint?
         /// When the last hold ended: the tap that ends a hold isn't also a tap on the bubble.
         var ended = Date.distantPast
         /// This hold, so a wait begun on an earlier one can't arm it.
         var token = UUID()
     }
+
+    /// Where the hold stage drew each action's pill, on the stage.
+    @State private var pills: [HoldAction: CGRect] = [:]
 
     private static let space = "bubbles"
 
@@ -128,14 +135,16 @@ struct FloatingBubbles: View {
                     .modifier(answers(bubble))
                     .scaleEffect(size * lift)
                     .opacity((node?.opacity ?? 0) * (hold.id == nil || isHeld ? 1 : NudgeMotion.Hold.stagedOpacity))
-                    .position(x: inset + position.x * scale, y: position.y * scale)
+                    .position(isHeld ? hold.point ?? onScreen(position) : onScreen(position))
                     .zIndex(isHeld ? 1 : 0)
                     // Off the strip's ends, faded away: not there to touch.
                     .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
             if let held {
-                HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage)
-                    .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
+                HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage) {
+                    pills[$0] = $1
+                }
+                .offset(y: NudgeMotion.Hold.stageTop).zIndex(2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -225,10 +234,14 @@ struct FloatingBubbles: View {
                 inPlace: arrivesInPlace && !placed)
         } else {
             motion.arrange(
-                ids, on: spots, entry: entry, floor: floor(line: hint != nil), inPlace: arrivesInPlace && !placed)
+                ids, on: spots, entry: entry, floor: floor(line: hint != nil), width: board.width,
+                inPlace: arrivesInPlace && !placed)
         }
         placed = true
     }
+
+    /// A point on the board, in the board's points, on screen in this view.
+    private func onScreen(_ point: CGPoint) -> CGPoint { CGPoint(x: inset + point.x * scale, y: point.y * scale) }
 
     private func play(_ moment: TodayStore.Moment) {
         let middle = CGPoint(x: board.width / 2, y: board.height * 0.42)
@@ -300,9 +313,12 @@ struct FloatingBubbles: View {
         // Over an action the bubble eases onto the finger, so the action it's on is clear.
         let pull = hold.over == nil ? 1 : NudgeMotion.Hold.pullOverAction
         let point = CGPoint(x: finger.x + grab.width * pull, y: finger.y + grab.height * pull)
+        hold.point = point
+        // Only this bubble's pills: a frame left from another kind's (Call it off) isn't one of them.
+        let actions = HoldAction.actions(for: bubble.kind)
         let under = HoldAction.over(
-            CGPoint(x: finger.x, y: finger.y - NudgeMotion.Hold.stageTop), among: HoldAction.actions(for: bubble.kind),
-            in: stage)
+            CGPoint(x: finger.x, y: finger.y - NudgeMotion.Hold.stageTop),
+            pills: pills.filter { actions.contains($0.key) })
         let (live, startWait) = hold.arming.move(over: under)
         if startWait, let under { wait(on: under, in: hold.token) }
         motion.move(to: CGPoint(x: (point.x - inset) / scale, y: point.y / scale), overAction: live != nil)
@@ -555,9 +571,9 @@ private struct Holdable: ViewModifier {
         wake()
     }
 
-    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, inPlace: Bool) {
+    func arrange(_ ids: [String], on spots: [CGPoint], entry: CGPoint, floor: CGFloat, width: CGFloat, inPlace: Bool) {
         strip = nil
-        physics.arrange(ids, on: spots, entry: entry, floor: floor, inPlace: inPlace)
+        physics.arrange(ids, on: spots, entry: entry, floor: floor, width: width, inPlace: inPlace)
         wake()
     }
 

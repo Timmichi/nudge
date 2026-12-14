@@ -327,19 +327,71 @@ struct BubblePhysicsTests {
         #expect(hypot(a.x - 100, a.y - 100) < 5)
     }
 
+    /// Breaks if four or fewer bubbles go back to a first spot at the top left, or the board's sides stop holding them:
+    /// a lone big bubble (Tim, 2026-12-14, a 110 pt rhythm nudge with a two-line title) sat at the top left with its
+    /// left part cut off by the screen's edge. Spec F3: "a still cluster with the most important in the middle". With 1
+    /// to 4 bubbles, big and small, drifting for 10 s: every bubble stays wholly on the 402 pt wide board, between its
+    /// top and the floor, and a lone one stays in the middle, within its 4 pt bob.
+    @Test(arguments: [80, 110] as [CGFloat])
+    func aClusterSitsWhollyOnTheBoardWithTheFirstInTheMiddle(radius: CGFloat) {
+        let board = TodayView.board
+        let floor = board.height - 8
+        for count in 1...4 {
+            var physics = BubblePhysics()
+            let ids = (0..<count).map { "b\($0)" }
+            physics.arrange(
+                ids, on: TodayView.spots, entry: CGPoint(x: board.width * 1.2, y: board.height / 2), floor: floor,
+                width: board.width)
+            for id in ids { physics.setRadius(radius, for: id) }
+            // Grown in and settled first.
+            for _ in 0..<(3 * 60) { _ = physics.step(1.0 / 60) }
+            for _ in 0..<(10 * 60) {
+                _ = physics.step(1.0 / 60)
+                for b in physics.bodies {
+                    #expect(b.position.x - b.radius >= -0.5, "\(count) bubbles: \(b.id) cut off on the left")
+                    #expect(
+                        b.position.x + b.radius <= board.width + 0.5, "\(count) bubbles: \(b.id) cut off on the right")
+                    #expect(b.position.y - b.radius >= -0.5, "\(count) bubbles: \(b.id) under the strip")
+                    #expect(b.position.y + b.radius <= floor + 0.5, "\(count) bubbles: \(b.id) under the tray")
+                }
+                if count == 1, let lone = physics.bodies.first {
+                    #expect(hypot(lone.position.x - board.width / 2, lone.position.y - board.height / 2) <= 5)
+                }
+            }
+        }
+    }
+
     // MARK: Dropping on an action (spec F6)
 
-    private let board = CGSize(width: 402, height: 478)
+    /// A rhythm nudge's pills as the hold stage draws them on a 402 pt wide stage: Did it high on the right, Promise
+    /// lower on the right, Not today tucked against the left edge at the same height.
+    private let pills: [HoldAction: CGRect] = [
+        .didIt: CGRect(x: 290, y: 117, width: 96, height: 30),
+        .promise: CGRect(x: 276, y: 240, width: 110, height: 30),
+        .notToday: CGRect(x: 0, y: 240, width: 120, height: 30),
+    ]
 
-    /// Breaks if the catch area is lost or the reach is wrong: over Did it's spot (80% across, 22% down the hold stage)
-    /// is Did it; lower on the right, beside the chest (42% down, the motion prototype's), is Promise (spec F6); the
-    /// middle of the stage is nothing.
-    @Test func theFingerOverAnActionPicksIt() {
-        let actions = HoldAction.actions(for: .rhythm)
-        #expect(HoldAction.over(CGPoint(x: 322, y: 105), among: actions, in: board) == .didIt)
-        #expect(HoldAction.over(CGPoint(x: 322, y: 220), among: actions, in: board) == .promise)
-        #expect(HoldAction.over(CGPoint(x: 40, y: 200), among: actions, in: board) == .notToday)
-        #expect(HoldAction.over(CGPoint(x: 200, y: 400), among: actions, in: board) == nil)
+    /// Breaks if an action goes live with the finger beside its pill rather than on it (Tim, 2026-12-14: the bubble sat
+    /// between Not today and Promise, clearly off the Promise pill, and the top already said "Let go: promise"). Inside a
+    /// pill, or within the 12 pt slack round it, is that action; anywhere else, nothing.
+    @Test func onlyAFingerOnAPillPicksItsAction() {
+        // On each pill.
+        #expect(HoldAction.over(CGPoint(x: 338, y: 132), pills: pills) == .didIt)
+        #expect(HoldAction.over(CGPoint(x: 331, y: 255), pills: pills) == .promise)
+        #expect(HoldAction.over(CGPoint(x: 60, y: 255), pills: pills) == .notToday)
+        // Just inside the slack round a pill, and just outside it.
+        #expect(HoldAction.over(CGPoint(x: 265, y: 255), pills: pills) == .promise)
+        #expect(HoldAction.over(CGPoint(x: 263, y: 255), pills: pills) == nil)
+        #expect(HoldAction.over(CGPoint(x: 338, y: 158), pills: pills) == .didIt)
+        #expect(HoldAction.over(CGPoint(x: 338, y: 160), pills: pills) == nil)
+        #expect(HoldAction.over(CGPoint(x: 131, y: 255), pills: pills) == .notToday)
+        #expect(HoldAction.over(CGPoint(x: 133, y: 255), pills: pills) == nil)
+        // Between Not today and Promise, 36 pt short of the Promise pill: nothing (the old 112 pt reach said Promise).
+        #expect(HoldAction.over(CGPoint(x: 240, y: 255), pills: pills) == nil)
+        // Between Did it and Promise, off both.
+        #expect(HoldAction.over(CGPoint(x: 331, y: 200), pills: pills) == nil)
+        // The middle of the stage.
+        #expect(HoldAction.over(CGPoint(x: 200, y: 400), pills: pills) == nil)
     }
 
     /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6), a

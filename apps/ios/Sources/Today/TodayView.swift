@@ -7,7 +7,7 @@ import SwiftUI
 struct TodayView: View {
     let date: String
     /// The open bubbles, in the server's order.
-    let bubbles: [Bubble]
+    var bubbles: [Bubble]
     /// Today's card in the strip: everyone on today, done bubbles included, with their counts (the server's).
     let todayFaces: [StripFace]
     let streak: Int
@@ -85,12 +85,15 @@ struct TodayView: View {
     @AppStorage("today.pagedOnce") private var pagedOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Four or fewer: the board's spots, most prominent first, each bubble's centre on a 402 × 478 pt board (the final
-    /// screens' scattered layout, never a row). Each bubble is as big as its words.
-    private static let spots: [CGPoint] = [
-        CGPoint(x: 100, y: 100), CGPoint(x: 258, y: 300), CGPoint(x: 88, y: 330), CGPoint(x: 300, y: 104),
+    /// Four or fewer: the board's spots, most important first, each bubble's centre on a 402 × 478 pt board: the first
+    /// in the middle (spec F3: "a still cluster with the most important in the middle"; Tim, 2026-12-14: a lone bubble
+    /// "should gravitate towards the middle of the screen"), the next two high on the left and right, the fourth below
+    /// the middle. The motion prototype's spots (0.5, 0.5), (0.25, 0.18), (0.76, 0.19) and (0.5, 0.84) of the board.
+    /// Each bubble is as big as its words, and the physics keeps all of it on the board.
+    static let spots: [CGPoint] = [
+        CGPoint(x: 201, y: 239), CGPoint(x: 100.5, y: 86), CGPoint(x: 305.5, y: 91), CGPoint(x: 201, y: 401.5),
     ]
-    private static let board = CGSize(width: 402, height: 478)
+    static let board = CGSize(width: 402, height: 478)
 
     var body: some View {
         let other = selected > 0 && selected <= nextDays.count ? selected - 1 : nil
@@ -422,6 +425,12 @@ private struct BoardClip: Shape {
 
         private var today: TodayView {
             var today = TodayView.sample
+            // -bubbles N: only the first N, to look at a cluster of four or fewer.
+            if let at = CommandLine.arguments.firstIndex(of: "-bubbles"), at + 1 < CommandLine.arguments.count,
+                let count = Int(CommandLine.arguments[at + 1])
+            {
+                today.bubbles = Array(today.bubbles.prefix(count))
+            }
             today.onMenu = openDrawer
             return today
         }
