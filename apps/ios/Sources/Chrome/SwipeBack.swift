@@ -10,28 +10,37 @@ extension View {
     }
 }
 
-/// An empty controller on the stack's first page that finds the navigation controller once it shows, and from then on
-/// decides when its back swipe may start.
+/// An empty controller on the stack's first page that finds the navigation controller once it shows, and hands its back
+/// swipe a gate, once per navigation controller.
 private struct SwipeBack: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Finder { Finder() }
     func updateUIViewController(_ finder: Finder, context: Context) {}
 
     final class Finder: UIViewController {
-        /// The recognizer keeps its delegate weakly; this page stays in the stack for as long as the stack lives.
-        private let gate = Gate()
-
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            guard let navigation = navigationController, let swipe = navigation.interactivePopGestureRecognizer else {
-                return
-            }
-            gate.navigation = navigation
+            guard let navigation = navigationController, let swipe = navigation.interactivePopGestureRecognizer,
+                !(swipe.delegate is Gate)
+            else { return }
+            let gate = Gate(navigation: navigation)
+            // The recognizer holds its delegate weakly, so the navigation controller keeps the gate for as long as it
+            // lives, even if this page's controller is made again: a lost gate would let the swipe start on the first
+            // page and freeze the screen.
+            objc_setAssociatedObject(navigation, &Gate.key, gate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
             swipe.delegate = gate
         }
     }
 
+    /// Decides when the back swipe may start, in place of UIKit's own delegate. That one isn't asked anything: while the
+    /// bar is hidden it says no in more than one of its answers (passing it everything but this one still left the
+    /// swipe dead), so the swipe keeps UIKit's defaults otherwise.
     final class Gate: NSObject, UIGestureRecognizerDelegate {
-        weak var navigation: UINavigationController?
+        nonisolated(unsafe) static var key = 0
+        private weak var navigation: UINavigationController?
+
+        init(navigation: UINavigationController) {
+            self.navigation = navigation
+        }
 
         /// Only with a page to go back to, and not while a page is still sliding in or out: a swipe on the first page,
         /// or during a push, leaves the stack stuck and the screen frozen.
