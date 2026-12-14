@@ -226,13 +226,14 @@ import Testing
     }
 
     /// Noah's rhythm nudge kept with Did it, which renews his rhythm (next due Dec 27); `then` answers what follows.
-    private func keptNoah(then answers: [FakeServer.Answer] = [], before: (TodayStore) -> Void = { _ in }) async throws
-        -> TodayStore
-    {
+    private func keptNoah(
+        then answers: [FakeServer.Answer] = [], stillWant: String = "null", before: (TodayStore) -> Void = { _ in }
+    ) async throws -> TodayStore {
         let kept = FakeServer.Answer.json(
             .ok,
             #"{"bubble":\#(Self.bubble),"stars":{"kind":40,"keptYourWord":0},"starTotal":40,"changeId":"change-1","#
-                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"stillWant":null}"#
+                + #""rhythmRenewed":[{"friendId":"noah","shortName":"Noah","nextDueOn":"2026-12-27"}],"#
+                + #""stillWant":\#(stillWant)}"#
         )
         let (store, _) = await store(then: [kept, Self.today] + answers)
         let item = try #require(store.board?.days.first?.open.first?.answering(on: "2026-12-13"))
@@ -257,6 +258,23 @@ import Testing
         #expect(store.pill?.kind == .done(.call, "Noah", stars: 40, keptYourWord: 0))
         await undoWindowPasses(store)
         #expect(store.pill?.kind == Self.renewed)
+    }
+
+    // Spec F5 (frame Sheet/rhythm-kept · still want to?): when the rhythm nudge that floated off had your own words,
+    // the renewed line tops a sheet asking "Still want to do this?" about them, for that friend. Break: no sheet, the
+    // sheet over the done pill's Undo, or the wrong friend or words on it.
+    @Test func yourOwnWordsAskStillWant() async throws {
+        let store = try await keptNoah(
+            stillWant: #"{"bubbleId":"rhythm-1","friendId":"noah","text":"Ask about the wedding"}"#)
+        #expect(store.sheet == nil)
+        await undoWindowPasses(store)
+        guard case .stillWantNudge(let asked) = store.sheet else {
+            Issue.record("no Still want sheet")
+            return
+        }
+        #expect(asked.renewed == "Rhythm with Noah renewed · next due Dec 27")
+        #expect(asked.text == "Ask about the wedding" && asked.friend.id == "noah")
+        #expect(store.pill?.kind != Self.renewed)
     }
 
     // The spec: "leaving Today first skips it". Break: the line showing over Friends 6 s after you switched tabs, or
