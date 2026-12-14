@@ -231,7 +231,7 @@ struct UpNextView: View {
     }
     private let baseSize: CGFloat = 158
     /// Room the bottom takes (dots, the reminders peek, the pill, the tabs): the bubbles live in the space above it.
-    private var bottomInset: CGFloat { BottomChrome.todayHeight(chrome.bottomStyle) + 48 }
+    private var bottomInset: CGFloat { BottomChrome.todayHeight + 48 }
     private var held: Bubble? { bubbles.first { $0.id == heldID } }
     private var staged: Bool { heldID != nil || celebration != nil }
     private var hasRiskyOpen: Bool { bubbles.contains { $0.costsStrikeTonight } }
@@ -303,7 +303,7 @@ struct UpNextView: View {
                         if !staged { dots.frame(height: 28).transition(.opacity) }
                         // The reminders peek, the "Tell Nudge…" pill and the tabs float here, one glass group
                         // (RootView's BottomChrome).
-                        Color.clear.frame(height: BottomChrome.todayHeight(chrome.bottomStyle)).allowsHitTesting(false)
+                        Color.clear.frame(height: BottomChrome.todayHeight).allowsHitTesting(false)
                     }
                     .animation(.easeOut(duration: 0.25), value: staged)
                 }

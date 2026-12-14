@@ -16,6 +16,7 @@ struct TabCapsule: View {
                     VStack(spacing: 3) {
                         Image(systemName: item.icon).font(.system(size: 18, weight: item == chrome.tab ? .semibold : .regular))
                         Text(item.title).font(.system(size: 11, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .foregroundStyle(item == chrome.tab ? Palette.maroon : Palette.ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -48,7 +49,10 @@ struct NudgeMark: View {
     }
 }
 
-// MARK: Bottom: one glass group (reminders, the pill, the tabs), the input on the keyboard, or the chat sheet
+// MARK: Bottom: one glass group, or the input (or search) docked on the keyboard
+//
+// Today: "Tell Nudge…" with Nudge's mark, and the reminders on its right; the tabs below.
+// The list pages: Nudge as a small orb and search, beside or above the tabs (switch: List pages).
 
 struct BottomChrome: View {
     @Environment(ChromeModel.self) private var chrome
@@ -58,176 +62,96 @@ struct BottomChrome: View {
 
     static let tabsHeight: CGFloat = 64
     static let rowHeight: CGFloat = 50
-    static let peekHeight: CGFloat = 32
-    static let stripPillWidth: CGFloat = 280
     static let remindersWidth: CGFloat = 66
     static let gap: CGFloat = 8
-
-    /// What Today keeps clear at the bottom for this group.
-    static func todayHeight(_ style: BottomStyle) -> CGFloat {
-        (style == .strip ? peekHeight + gap : 0) + rowHeight + gap + tabsHeight
-    }
+    /// What Today keeps clear at the bottom: the pill row above the tabs.
+    static let todayHeight: CGFloat = rowHeight + gap + tabsHeight
 
     /// The iOS 26 keyboard's own side inset: the docked input lines up with its edges, and sits the same distance above it.
     private let keyboardInset: CGFloat = 8
 
-    private var onWhite: Bool { chrome.tab != .today }
-    private var condensed: Bool { chrome.condensed && chrome.condenseOnScroll }
-    private var showsReminders: Bool { chrome.bottomStyle != .strip }
-    private var showsSearch: Bool { chrome.bottomStyle == .notion && chrome.tab != .today }
-    private var showsPeek: Bool { chrome.bottomStyle == .strip && chrome.tab == .today && !chrome.compact && !chrome.staged }
-    /// Searching from the header: the keyboard covers the bottom, which stays put; the pill steps aside.
-    private var headerSearching: Bool { chrome.searchOpen && !chrome.searchAtBottom }
-    private var showsRow: Bool { !chrome.staged && !headerSearching }
-    private var followsKeyboard: Bool { chrome.input != nil || (chrome.searchOpen && chrome.searchAtBottom) }
+    private var onToday: Bool { chrome.tab == .today }
+    private var onWhite: Bool { !onToday }
+    /// Scrolled down a list (condense on): the tabs shrink to the selected tab's circle.
+    private var condensed: Bool { chrome.condensed && chrome.condenseOnScroll && !onToday }
+    private var followsKeyboard: Bool { chrome.input != nil || chrome.searchOpen }
 
     var body: some View {
         GlassEffectContainer(spacing: 12) {
-            if chrome.chatOpen {
-                NudgeChat(glass: glass)
-            } else if let mode = chrome.input {
+            if let mode = chrome.input {
                 input(mode)
-            } else if chrome.searchOpen && chrome.searchAtBottom {
-                SearchField().padding(.horizontal, 4)
+            } else if chrome.searchOpen {
+                SearchField(glass: glass).padding(.horizontal, 4)
+            } else if onToday {
+                today
             } else {
-                stack
+                list
             }
         }
-        .shadow(color: .black.opacity(chrome.chatOpen ? 0 : onWhite ? 0.1 : 0.05), radius: 14, y: 4)
-        .padding(.horizontal, chrome.chatOpen ? 0 : followsKeyboard ? keyboardInset : 16)
-        .padding(.bottom, chrome.chatOpen ? 0 : followsKeyboard ? keyboardInset : 0)
-        // The bottom stays at the bottom under the keyboard (searching in the header); only the input rides on it.
+        .shadow(color: .black.opacity(onWhite ? 0.1 : 0.05), radius: 14, y: 4)
+        .padding(.horizontal, followsKeyboard ? keyboardInset : 16)
+        .padding(.bottom, followsKeyboard ? keyboardInset : 0)
+        // Only the input and search ride on the keyboard; otherwise the bottom stays at the bottom.
         .ignoresSafeArea(.keyboard, edges: followsKeyboard ? [] : .bottom)
         .animation(chromeAnimation(reduceMotion), value: chrome.input)
-        .animation(chromeAnimation(reduceMotion), value: chrome.compact)
         .animation(chromeAnimation(reduceMotion), value: chrome.condensed)
         .animation(chromeAnimation(reduceMotion), value: chrome.trayOpen)
         .animation(chromeAnimation(reduceMotion), value: chrome.searchOpen)
-        .animation(chromeAnimation(reduceMotion), value: chrome.bottomStyle)
+        .animation(chromeAnimation(reduceMotion), value: chrome.listLayout)
         .animation(.easeOut(duration: 0.25), value: chrome.staged)
-        .onChange(of: chrome.input) { _, mode in typing = mode == .typing && chrome.typingStyle == .docked }
+        .onChange(of: chrome.input) { _, mode in typing = mode == .typing }
     }
 
     private func open(_ mode: InputMode) {
         withAnimation(chromeAnimation(reduceMotion)) { chrome.trayOpen = false; chrome.input = mode }
     }
 
-    // MARK: The group
+    // MARK: Today
 
-    private var stack: some View {
+    private var today: some View {
         VStack(spacing: Self.gap) {
             if chrome.trayOpen {
-                tray(peek: false).transition(.opacity.combined(with: .move(edge: .bottom)))
-            } else if showsPeek && !condensed {
-                tray(peek: true).transition(.opacity)
+                tray.transition(.opacity.combined(with: .move(edge: .bottom)))
             }
-            if condensed {
-                // Scrolled down a list: the tabs shrink to the selected tab's circle and the rest slide over beside it.
+            if !chrome.staged {
                 HStack(spacing: Self.gap) {
-                    tabCircle
-                    if showsRow { rowItems(pillWidth: condensedPillWidth, full: condensedPillWidth) }
+                    pill
+                    remindersButton
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                if showsRow {
-                    rowItems(pillWidth: expandedPillWidth, full: fullPillWidth)
-                        .frame(maxWidth: .infinity, alignment: chrome.bottomStyle == .strip ? .center : .leading)
-                }
-                TabCapsule()
-                    .glassEffectID("tabs", in: glass)
             }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    /// The row's width, from the page's (measuring the row itself would feed back into the pill's width).
-    private var rowWidth: CGFloat { chrome.pageWidth - 32 }
-
-    private var sideWidth: CGFloat {
-        (showsSearch ? Self.rowHeight + Self.gap : 0) + (showsReminders ? Self.remindersWidth + Self.gap : 0)
-    }
-
-    private var fullPillWidth: CGFloat {
-        chrome.bottomStyle == .strip ? Self.stripPillWidth : max(rowWidth - sideWidth, 120)
-    }
-
-    private var expandedPillWidth: CGFloat { chrome.compact ? Self.rowHeight : fullPillWidth }
-    private var condensedPillWidth: CGFloat { max(rowWidth - sideWidth - Self.rowHeight - Self.gap, 100) }
-
-    private func rowItems(pillWidth: CGFloat, full: CGFloat) -> some View {
-        HStack(spacing: Self.gap) {
-            if showsSearch {
-                SearchButton(size: Self.rowHeight)
-                    .glassEffectID("search", in: glass)
-            }
-            pill(width: pillWidth, full: full)
-            if showsReminders { remindersButton }
+            TabCapsule()
+                .glassEffectID("tabs", in: glass)
         }
     }
 
-    private var tabCircle: some View {
-        Button {
-            withAnimation(chromeAnimation(reduceMotion)) { chrome.condensed = false }
-        } label: {
-            Image(systemName: chrome.tab.icon)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Palette.maroon)
-                .frame(width: Self.rowHeight, height: Self.rowHeight)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
-        .glassEffectID("tabs", in: glass)
-        .accessibilityLabel("Show tabs")
-    }
-
-    /// "Tell Nudge…" and a mic: tap the words to type, the mic to talk. It narrows to a small orb as one piece of glass:
-    /// the words fade first, then the width follows the spring.
-    private func pill(width: CGFloat, full: CGFloat) -> some View {
-        let small = width <= Self.rowHeight + 0.5
-        let mark = chrome.bottomStyle == .notion
-        return ZStack(alignment: .leading) {
-            HStack(spacing: 0) {
-                Button { open(.typing) } label: {
-                    HStack(spacing: 8) {
-                        if mark { NudgeMark(size: 17) }
-                        Text("Tell Nudge…").font(.system(size: 16)).foregroundStyle(Palette.inkSoft)
-                            .lineLimit(1).fixedSize()
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.leading, mark ? 16 : 20)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Type to Nudge")
-                Button { open(.voice) } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Palette.maroon)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(Palette.maroon.opacity(0.12)))
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, 5)
-                .accessibilityLabel("Talk to Nudge")
-            }
-            .frame(width: max(full, width))
-            .opacity(small ? 0 : 1)
-            .animation(small ? .easeOut(duration: 0.12) : .easeIn(duration: 0.18).delay(0.14), value: small)
-            .allowsHitTesting(!small)
-
+    /// "Tell Nudge…" with Nudge's mark: tap the words to type, the mic to talk.
+    private var pill: some View {
+        HStack(spacing: 0) {
             Button { open(.typing) } label: {
-                NudgeMark(size: 19).frame(width: Self.rowHeight, height: Self.rowHeight)
+                HStack(spacing: 8) {
+                    NudgeMark(size: 17)
+                    Text("Tell Nudge…").font(.system(size: 16)).foregroundStyle(Palette.inkSoft).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 16)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .opacity(small ? 1 : 0)
-            .animation(.easeInOut(duration: 0.18), value: small)
-            .allowsHitTesting(small)
-            .accessibilityLabel("Tell Nudge")
+            .accessibilityLabel("Type to Nudge")
+            Button { open(.voice) } label: {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.maroon)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Palette.maroon.opacity(0.12)))
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 5)
+            .accessibilityLabel("Talk to Nudge")
         }
-        .frame(width: width, height: Self.rowHeight, alignment: .leading)
-        .clipShape(Capsule())
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.rowHeight)
         .chromeGlass(Capsule(), onWhite: onWhite, frost: chrome.frost)
         .glassEffectID("entry", in: glass)
     }
@@ -255,10 +179,10 @@ struct BottomChrome: View {
         .accessibilityLabel("Reminders, \(chrome.trayLeft) left")
     }
 
-    private func tray(peek: Bool) -> some View {
+    private var tray: some View {
         @Bindable var chrome = chrome
         return ReminderTray(reminders: chrome.trayReminders, isToday: chrome.trayDay == 0, open: $chrome.trayOpen,
-                            showsPeek: peek, peekWidth: Self.stripPillWidth, peekHeight: Self.peekHeight,
+                            showsPeek: false, peekWidth: 280, peekHeight: 32,
                             onWhite: onWhite, frost: chrome.frost,
                             onComplete: { chrome.trayActions.complete($0, $1) },
                             onDelete: { chrome.trayActions.delete($0) },
@@ -268,10 +192,86 @@ struct BottomChrome: View {
             .glassEffectID("tray", in: glass)
     }
 
-    // MARK: Docked typing: the input on the keyboard
+    // MARK: The list pages
+
+    @ViewBuilder private var list: some View {
+        if condensed {
+            HStack(spacing: Self.gap) {
+                tabCircle
+                Spacer(minLength: 0)
+                orb
+                searchCircle
+            }
+        } else if chrome.listLayout == .oneRow {
+            HStack(spacing: Self.gap) {
+                TabCapsule()
+                    .glassEffectID("tabs", in: glass)
+                orb
+                searchCircle
+            }
+        } else {
+            VStack(spacing: Self.gap) {
+                HStack(spacing: Self.gap) {
+                    Spacer(minLength: 0)
+                    orb
+                    searchCircle
+                }
+                TabCapsule()
+                    .glassEffectID("tabs", in: glass)
+            }
+        }
+    }
+
+    /// Nudge, small: its mark in a glass orb. Tapping it grows it (the same glass) into the input on the keyboard.
+    private var orb: some View {
+        Button { open(.typing) } label: {
+            NudgeMark(size: 19)
+                .frame(width: Self.rowHeight, height: Self.rowHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
+        .glassEffectID("entry", in: glass)
+        .accessibilityLabel("Tell Nudge")
+    }
+
+    /// Search this page: a magnifier, never condensed. It grows into the search field on the keyboard.
+    private var searchCircle: some View {
+        Button {
+            withAnimation(chromeAnimation(reduceMotion)) { chrome.searchOpen = true }
+        } label: {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Palette.ink)
+                .frame(width: Self.rowHeight, height: Self.rowHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
+        .glassEffectID("search", in: glass)
+        .accessibilityLabel("Search")
+    }
+
+    private var tabCircle: some View {
+        Button {
+            withAnimation(chromeAnimation(reduceMotion)) { chrome.condensed = false }
+        } label: {
+            Image(systemName: chrome.tab.icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Palette.maroon)
+                .frame(width: Self.rowHeight, height: Self.rowHeight)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .chromeGlass(Circle(), onWhite: onWhite, frost: chrome.frost)
+        .glassEffectID("tabs", in: glass)
+        .accessibilityLabel("Show tabs")
+    }
+
+    // MARK: Typing, docked on the keyboard
 
     /// Manual entry above the field (no AI): one obvious tap to make a promise or a reminder. The field itself is
-    /// telling Nudge.
+    /// telling Nudge. Both wear the pill's own soft glass.
     private func input(_ mode: InputMode) -> some View {
         VStack(alignment: .leading, spacing: keyboardInset) {
             HStack(spacing: 8) {
@@ -300,13 +300,13 @@ struct BottomChrome: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .chromeGlass(Capsule(), onWhite: onWhite, frost: .heavy)
+        .chromeGlass(Capsule(), onWhite: onWhite, frost: chrome.frost)
         .glassEffectID("chip-\(title)", in: glass)
         .accessibilityLabel("New \(title.lowercased())")
     }
 
     /// One line that grows as the words wrap, up to five, then scrolls; send (or the mic, or stop) pinned to the
-    /// bottom right. Glass with plenty of white, so the words stay crisp over whatever is behind.
+    /// bottom right.
     private func field(_ mode: InputMode) -> some View {
         @Bindable var chrome = chrome
         return HStack(alignment: .bottom, spacing: 8) {
@@ -318,7 +318,7 @@ struct BottomChrome: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    TextField("Tell Nudge anything…", text: $chrome.draft, axis: .vertical)
+                    TextField("Tell Nudge…", text: $chrome.draft, axis: .vertical)
                         .font(.system(size: 17))
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1...5)
@@ -331,7 +331,7 @@ struct BottomChrome: View {
                 .padding(.bottom, 3)
         }
         .padding(.leading, 18).padding(.trailing, 4)
-        .chromeGlass(RoundedRectangle(cornerRadius: 21), onWhite: onWhite, frost: .heavy)
+        .chromeGlass(RoundedRectangle(cornerRadius: 21), onWhite: onWhite, frost: chrome.frost)
         .glassEffectID("entry", in: glass)
     }
 }

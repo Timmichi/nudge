@@ -71,7 +71,8 @@ struct RootView: View {
         .ignoresSafeArea(.keyboard)
         .overlay {
             if chrome.input != nil {
-                Color.black.opacity(chrome.chatOpen ? 0.25 : 0.08).ignoresSafeArea()
+                // A light frosted veil over the page while typing: still there, just quieter.
+                Rectangle().fill(.ultraThinMaterial).opacity(0.55).ignoresSafeArea()
                     .onTapGesture { withAnimation(chromeAnimation(reduceMotion)) { chrome.input = nil; chrome.draft = "" } }
                     .transition(.opacity)
             }
@@ -119,15 +120,20 @@ struct ListPage: View {
     let tab: AppTab
     @Environment(ChromeModel.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var settle: Task<Void, Never>?
+    /// How far the list has scrolled: the header collapses over the first 50 pt.
+    @State private var scrolled: CGFloat = 0
     /// Where the scroll last turned: moving 30 pt past it, one way or the other, condenses or expands the bottom.
     @State private var anchor: CGFloat = 0
+
+    /// 0 at rest, 1 once the big title has scrolled up into the bar.
+    private var collapse: CGFloat { min(max(scrolled / 50, 0), 1) }
 
     /// Rows scroll under the header on the system's frosted (hard) scroll edge rather than being cut off. At the
     /// bottom they run whole under the floating glass, with no fade: only the glass blurs what's behind it.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                bigTitle
                 switch tab {
                 case .friends: friends
                 case .comingUp: comingUp
@@ -142,23 +148,11 @@ struct ListPage: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaBar(edge: .top) { header }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            scrolled = y
             condense(at: y)
         }
-        .onScrollPhaseChange { _, phase in
-            // Condense off: the pill shrinks to an orb while the list moves, and grows back when it stops.
-            guard !chrome.condenseOnScroll else { return }
-            settle?.cancel()
-            if phase.isScrolling {
-                chrome.compact = true
-            } else {
-                settle = Task {
-                    try? await Task.sleep(for: .seconds(0.5))
-                    if !Task.isCancelled { chrome.compact = false }
-                }
-            }
-        }
-        .onDisappear { chrome.compact = false; chrome.condensed = false }
-        .background(PageBackground(look: chrome.pageLook).ignoresSafeArea())
+        .onDisappear { chrome.condensed = false }
+        .background(PageBackground().ignoresSafeArea())
     }
 
     /// Condense on: scrolling down a list shrinks the tabs to one circle; scrolling back up (or reaching the top)
@@ -180,18 +174,41 @@ struct ListPage: View {
         }
     }
 
-    /// The same two rows as Today's header, so the photo, eyebrow, bell and title line up on every page.
+    /// The header collapses as the list scrolls (like iOS large titles): the big title, the list's first line, scrolls up
+    /// under the frosted bar, shrinking toward the menu, while the bar's small line gives way to the title in one line.
+    /// The bar keeps one height, so the scroll never pushes on it. With Reduce Motion the title only crossfades.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HeaderTopRow(eyebrow: eyebrow, search: true)
-            Text(tab.title)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(Palette.ink)
-                .frame(height: 42)
+        HStack(spacing: 10) {
+            MenuButton()
+            ZStack(alignment: .leading) {
+                Text(eyebrow).eyebrowStyle()
+                    .opacity(1 - min(collapse * 2, 1))
+                Text(tab.title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .opacity(fadeIn)
+                    .offset(y: reduceMotion ? 0 : (1 - fadeIn) * 6)
+            }
+            Spacer(minLength: 4)
         }
+        .frame(height: 46)
         .padding(.horizontal, 22)
         .padding(.top, -4)
-        .padding(.bottom, 10)
+        .padding(.bottom, 2)
+    }
+
+    /// The bar's one-line title arrives over the last part of the collapse.
+    private var fadeIn: CGFloat { min(max((collapse - 0.55) / 0.45, 0), 1) }
+
+    private var bigTitle: some View {
+        Text(tab.title)
+            .font(.system(size: 32, weight: .bold, design: .rounded))
+            .foregroundStyle(Palette.ink)
+            .scaleEffect(reduceMotion ? 1 : 1 - 0.45 * collapse, anchor: .leading)
+            .offset(x: reduceMotion ? 0 : 54 * collapse)
+            .opacity(1 - fadeIn)
+            .frame(height: 42)
+            .padding(.bottom, 10)
     }
 
     private var eyebrow: String {

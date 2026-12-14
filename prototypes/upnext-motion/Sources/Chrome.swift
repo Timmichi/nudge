@@ -1,40 +1,24 @@
 import SwiftUI
 
 // MARK: The app's chrome on every page (Liquid Glass): the menu opens the drawer (or swipe in from the left edge),
-// search on the lists, and at the bottom one glass group: the reminders, the "Tell Nudge…" pill and the tabs.
+// and at the bottom one glass group: Nudge, the reminders (Today) or search (the lists), and the tabs.
 
 enum InputMode { case typing, voice }
 
 // Looks to compare on the phone, switched in the drawer under Prototype.
 
-/// What shares the bottom row with the "Tell Nudge…" pill.
-enum BottomStyle: String, CaseIterable {
-    /// A slim reminders strip above the pill (Today only).
-    case strip = "Strip"
-    /// The pill on the left, a reminders button on the right.
-    case right = "Right"
-    /// Search on the left, the pill (with Nudge's mark) in the middle, reminders on the right.
-    case notion = "Notion"
-}
-
-enum TypingStyle: String, CaseIterable {
-    /// The field docks on the keyboard over the page.
-    case docked = "Docked"
-    /// The pill grows into a near-full-height chat sheet.
-    case chat = "Chat"
+/// Where Nudge and search sit on the list pages.
+enum ListLayout: String, CaseIterable {
+    /// A row above the tabs, right-aligned: Nudge's orb, then search.
+    case twoRows = "Two rows"
+    /// The tabs, Nudge's orb and search in one row.
+    case oneRow = "One row"
 }
 
 enum Frost: String, CaseIterable {
     case light = "Light"
     /// A strong white layer in the glass, so what's underneath barely shows.
     case heavy = "Heavy"
-}
-
-/// The background of Friends, Coming up and Notes (Today keeps its sky).
-enum PageLook: String, CaseIterable {
-    case soft = "Soft"
-    case drift = "Drift"
-    case white = "White"
 }
 
 /// What Today's board does when the tray completes or deletes a reminder (its haptics, sounds and undo).
@@ -51,8 +35,6 @@ struct TrayActions {
     var searchText = ""
     var input: InputMode?
     var draft = ""
-    /// Condense off: the pill shrinks to a small orb while a list scrolls.
-    var compact = false
     /// Condense on: scrolled down a list, the tabs shrink to one circle and the bottom becomes one row.
     var condensed = false
     /// A bubble is held or celebrating on Today: the bottom steps aside.
@@ -68,17 +50,12 @@ struct TrayActions {
     @ObservationIgnored var trayActions = TrayActions()
     var pageWidth: CGFloat = 402
 
-    var bottomStyle: BottomStyle = .strip
+    var listLayout: ListLayout = .twoRows
     var condenseOnScroll = true
-    var typingStyle: TypingStyle = .docked
     var frost: Frost = .light
-    var pageLook: PageLook = .soft
 
     var trayReminders: [Reminder] { Reminder.sorted(reminders.filter { $0.day == trayDay }) }
     var trayLeft: Int { trayReminders.filter { !$0.done }.count }
-    /// In the Notion-style row, search lives at the bottom; otherwise in the header.
-    var searchAtBottom: Bool { bottomStyle == .notion }
-    var chatOpen: Bool { input != nil && typingStyle == .chat }
 
     func select(_ next: AppTab) {
         guard next != tab else { return }
@@ -148,29 +125,10 @@ extension Palette {
     static let sky = Color(red: 0.61, green: 0.78, blue: 0.95)
 }
 
-struct SearchButton: View {
-    @Environment(ChromeModel.self) private var chrome
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var size: CGFloat = 44
-
-    var body: some View {
-        Button {
-            withAnimation(chromeAnimation(reduceMotion)) { chrome.trayOpen = false; chrome.searchOpen = true }
-        } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Palette.ink)
-                .frame(width: size, height: size)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .chromeGlass(Circle(), onWhite: chrome.tab != .today, frost: chrome.frost)
-        .accessibilityLabel("Search")
-    }
-}
-
-/// A roomy search field with Cancel (Netflix-style): in the header, or docked on the keyboard in the Notion row.
+/// A roomy search field with Cancel (Netflix-style), docked on the keyboard: it searches the page you're on.
 struct SearchField: View {
+    /// The bottom group's glass: the search circle grows into this field.
+    let glass: Namespace.ID
     @Environment(ChromeModel.self) private var chrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
@@ -196,7 +154,8 @@ struct SearchField: View {
             }
             .padding(.horizontal, 14)
             .frame(height: 44)
-            .chromeGlass(Capsule(), onWhite: true, frost: .heavy)
+            .chromeGlass(Capsule(), onWhite: true, frost: chrome.frost)
+            .glassEffectID("search", in: glass)
             Button("Cancel") {
                 focused = false
                 withAnimation(chromeAnimation(reduceMotion)) { chrome.closeSearch() }
@@ -210,91 +169,54 @@ struct SearchField: View {
     private var placeholder: String {
         switch chrome.tab {
         case .friends: "Search friends"
-        case .comingUp: "Search what's coming up"
+        case .comingUp: "Search promises"
         case .notes: "Search notes"
         case .today: "Search"
         }
     }
 }
 
-/// The header's first row on every page: the menu and the small line on the left; the page's chips or search on
-/// the right. Searching, the row becomes the search field. The big title sits alone on the row below.
+/// The header's first row on every page: the menu and the small line on the left; on Today, the streak and star
+/// chips on the right. The big title sits alone on the row below.
 struct HeaderTopRow<Leading: View, Trailing: View>: View {
     let eyebrow: String
     var eyebrowColor: Color = Palette.eyebrow
-    var search = false
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
-    @Environment(ChromeModel.self) private var chrome
 
     var body: some View {
         HStack(spacing: 10) {
-            if search && chrome.searchOpen && !chrome.searchAtBottom {
-                SearchField().transition(.opacity)
-            } else {
-                MenuButton()
-                leading
-                Text(eyebrow)
-                    .font(.system(size: 13.5, weight: .bold)).kerning(1.1)
-                    .foregroundStyle(eyebrowColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .contentTransition(.numericText())
-                Spacer(minLength: 4)
-                trailing
-                if search && !chrome.searchAtBottom { SearchButton() }
-            }
+            MenuButton()
+            leading
+            Text(eyebrow).eyebrowStyle(eyebrowColor)
+            Spacer(minLength: 4)
+            trailing
         }
         .frame(height: 46)
     }
 }
 
-extension HeaderTopRow where Leading == EmptyView, Trailing == EmptyView {
-    init(eyebrow: String, eyebrowColor: Color = Palette.eyebrow, search: Bool = false) {
-        self.init(eyebrow: eyebrow, eyebrowColor: eyebrowColor, search: search, leading: { EmptyView() }, trailing: { EmptyView() })
+extension Text {
+    /// The header's small line.
+    func eyebrowStyle(_ color: Color = Palette.eyebrow) -> some View {
+        font(.system(size: 13.5, weight: .bold)).kerning(1.1)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .contentTransition(.numericText())
     }
 }
 
-// MARK: The pages' background (Friends, Coming up, Notes)
+
+
+// MARK: The pages' background (Friends, Coming up, Notes): a cool off-white with a faint wash of Today's sky over the
+// top quarter, so the pages feel related to Today and the glass reads as glass
 
 struct PageBackground: View {
-    let look: PageLook
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        switch look {
-        case .white: Color.white
-        case .soft: soft
-        case .drift: soft.overlay { drift }
-        }
-    }
-
-    /// A cool off-white with a faint wash of Today's sky over the top quarter, so the pages feel related to Today.
-    private var soft: some View {
         Palette.page.overlay(alignment: .top) {
             LinearGradient(colors: [Palette.sky.opacity(0.08), Palette.sky.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .containerRelativeFrame(.vertical) { h, _ in h * 0.25 }
-        }
-    }
-
-    /// Today's big faint bubbles, very faint, drifting slowly (still with Reduce Motion).
-    private var drift: some View {
-        GeometryReader { geo in
-            TimelineView(.animation(paused: reduceMotion)) { ctx in
-                let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
-                let spots: [(x: Double, y: Double, d: Double)] = [(0.85, 0.08, 340), (0.05, 0.3, 300), (0.9, 0.55, 320), (0.15, 0.82, 260)]
-                ZStack {
-                    ForEach(spots.indices, id: \.self) { i in
-                        let s = spots[i]
-                        let phase = t / 60 * 2 * .pi + Double(i) * 1.7
-                        Circle()
-                            .fill(Palette.sky.opacity(0.07))
-                            .overlay(Circle().stroke(Palette.sky.opacity(0.2), lineWidth: 1))
-                            .frame(width: s.d, height: s.d)
-                            .position(x: geo.size.width * s.x + 18 * cos(phase), y: geo.size.height * s.y + 14 * sin(phase))
-                    }
-                }
-            }
         }
     }
 }
@@ -402,13 +324,11 @@ struct Drawer: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("PROTOTYPE").font(.system(size: 11, weight: .bold)).kerning(1.1).foregroundStyle(Palette.inkSoft)
-                    choice("Bottom row", $chrome.bottomStyle)
+                    choice("List pages", $chrome.listLayout)
                     choice("Condense on scroll", Binding(get: { chrome.condenseOnScroll ? "On" : "Off" },
                                                          set: { chrome.condenseOnScroll = $0 == "On"; chrome.condensed = false }),
                            options: ["On", "Off"])
-                    choice("Typing", $chrome.typingStyle)
                     choice("Frost", $chrome.frost)
-                    choice("Page", $chrome.pageLook)
                 }
                 .padding(.top, 26)
                 .padding(.bottom, 24)
