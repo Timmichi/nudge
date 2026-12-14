@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation report on the rule files (spec section 9: a report on risky PRs, not a gate). Run: pnpm --filter @nudge/api mutate --mutate src/rules/stars.ts. pnpm keeps each package's own node_modules, so the runner is named here, not found by Stryker's search.",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "testRunner": "vitest",
+  "vitest": { "configFile": "vitest.config.ts" },
+  "mutate": ["src/rules/*.ts", "!src/rules/*.test.ts"],
+  "reporters": ["clear-text", "html"],
+  "htmlReporter": { "fileName": "reports/mutation/index.html" },
+  "thresholds": { "high": 90, "low": 75, "break": null }
+}
