@@ -77,8 +77,8 @@ struct ListPage: View {
     let tab: AppTab
     let onTab: (AppTab) -> Void
 
-    /// Rows scroll under the header and the bottom bar, which sit on the system's frosted scroll edge
-    /// rather than cutting the rows off.
+    /// Rows scroll under the header on the system's frosted (hard) scroll edge rather than being cut off. At the
+    /// bottom they run whole under the floating glass bar, with no fade: only the glass blurs what's behind it.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -92,7 +92,7 @@ struct ListPage: View {
             .padding(.bottom, 24)
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        .scrollEdgeEffectHidden(true, for: .bottom)
         .safeAreaBar(edge: .top) { PageHeader(eyebrow: eyebrow, title: tab.title).padding(.bottom, 10) }
         .safeAreaBar(edge: .bottom) { BottomBar(showStrip: true, tab: tab, onTab: onTab) { EmptyView() } }
         .background(Color.white.ignoresSafeArea())
