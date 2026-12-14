@@ -7,13 +7,14 @@ public struct TokensGallery: View {
 
     private let colors: [(String, Color)] = [
         ("background", NudgeColor.background), ("backgroundDeep", NudgeColor.backgroundDeep),
+        ("plainPage", NudgeColor.plainPage),
         ("paper", NudgeColor.paper), ("ink", NudgeColor.ink),
         ("inkSoft", NudgeColor.inkSoft), ("quiet", NudgeColor.quiet), ("line", NudgeColor.line),
         ("maroon", NudgeColor.maroon), ("maroonFill", NudgeColor.maroonFill), ("blue", NudgeColor.blue),
         ("blueText", NudgeColor.blueText),
         ("sage", NudgeColor.sage), ("gold", NudgeColor.gold), ("coral", NudgeColor.coral), ("night", NudgeColor.night),
         ("nightDeep", NudgeColor.nightDeep), ("nightRim", NudgeColor.nightRim), ("nightCount", NudgeColor.nightCount),
-        ("settingsPage", NudgeColor.settingsPage), ("settingsCard", NudgeColor.settingsCard),
+        ("settingsCard", NudgeColor.settingsCard),
         ("settingsCardEdge", NudgeColor.settingsCardEdge), ("settingsDivider", NudgeColor.settingsDivider),
         ("choiceTrack", NudgeColor.choiceTrack), ("choiceThumb", NudgeColor.choiceThumb),
         ("danger", NudgeColor.danger), ("dangerFill", NudgeColor.dangerFill),

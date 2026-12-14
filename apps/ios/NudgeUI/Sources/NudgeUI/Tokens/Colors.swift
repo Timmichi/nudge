@@ -8,6 +8,9 @@ public enum NudgeColor {
     public static let background = Color(light: 0xEAF1F9, dark: 0x0A0B0F)
     /// A slightly deeper page, for areas set back from the background.
     public static let backgroundDeep = Color(light: 0xDCE6F2, dark: 0x060709)
+    /// Friends and Coming up stand on a plain page (Tim, 2026-12-13): white, as in their final frames, and Obsidian's
+    /// near-black in dark. Only Today has the sky.
+    public static let plainPage = Color(light: 0xFFFFFF, dark: 0x0A0B0F)
     /// Cards, fields and solid buttons.
     public static let paper = Color(light: 0xFFFFFF, dark: 0x1B1D25)
     /// Main text.
@@ -50,8 +53,7 @@ public enum NudgeColor {
     /// "done / total" on the today card.
     public static let nightCount = Color(light: 0xE8B04A, dark: 0xFF8FB0)
 
-    /// Settings: the page in light (dark uses the sky), a group's card, its edge and the lines between its rows.
-    public static let settingsPage = Color(light: 0xF2F4F8, dark: 0x0A0B0F)
+    /// Settings (on the plain page): a group's card, its edge and the lines between its rows.
     public static let settingsCard = Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkAlpha: 0.05)
     public static let settingsCardEdge = Color(light: 0x1C2742, lightAlpha: 0.08, dark: 0xFFFFFF, darkAlpha: 0.12)
     public static let settingsDivider = Color(light: 0x1C2742, lightAlpha: 0.07, dark: 0xFFFFFF, darkAlpha: 0.07)
