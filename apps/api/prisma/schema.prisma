@@ -299,8 +299,8 @@ model StarEvent {
   source    String
   // Your date it counts on; empty on the wiped row.
   day       DateTime? @db.Date
-  // Done order, to the microsecond; a part's two rows share it.
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Done order: each part's later than the one before; a part's two rows share it.
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   bubble    Bubble?   @relation(fields: [bubbleId], references: [id], onDelete: SetNull)

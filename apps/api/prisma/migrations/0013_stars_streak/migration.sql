@@ -69,9 +69,9 @@ CREATE TABLE "star_events" (
     "source" TEXT NOT NULL,
     -- Your date it counts on; empty on the wiped row, so no week counts it.
     "day" DATE,
-    -- Done order: to the microsecond, so the rows of one keep (one per friend) never tie. A part's kind and Kept your
-    -- word rows share theirs, which keeps them together once their bubble is wiped.
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- Done order: each part's later than every one before it, so the rows of one keep (one per friend) never tie. A
+    -- part's kind and Kept your word rows share theirs, which keeps them together once their bubble is wiped.
+    "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "star_events_pkey" PRIMARY KEY ("id"),
