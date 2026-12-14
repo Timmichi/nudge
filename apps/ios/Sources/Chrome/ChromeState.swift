@@ -20,10 +20,12 @@ import SwiftUI
     var trayOpen = false
     /// A bubble is held on Today: the row (the action bar and the reminders button) steps aside for the hold stage.
     var staged = false
-    /// Today's bottom as drawn, measured so larger text sizes keep bubbles clear of it: the row, and the row with the
-    /// gap and the tabs under it.
+    /// Today's bottom as drawn, measured so larger text sizes keep bubbles clear of it: Today's row (measured on Today
+    /// only), and the tabs (the same bar on every tab).
     var rowHeight = NudgeChrome.rowHeight
-    var bottomHeight = NudgeChrome.bottomHeight
+    var tabsHeight = NudgeChrome.tabsHeight
+    /// Today's whole bottom: the row, the gap and the tabs.
+    var bottomHeight: CGFloat { rowHeight + NudgeChrome.gap + tabsHeight }
 
     /// The tab shown, as a binding for `TabBar`. Notes comes with its feature, so its tab doesn't move yet.
     var tabBinding: Binding<TabBar.Tab> {
