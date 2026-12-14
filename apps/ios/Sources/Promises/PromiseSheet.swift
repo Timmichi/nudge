@@ -258,8 +258,9 @@ struct PromiseSheet: View {
                 close()
                 Task { await store.keep(promise) }
             }
-            // Before its day calling it off is free; on its day it's "I can't make it", which asks first.
-            NudgeButton(onItsDay ? "I can't make it" : "Call it off", systemImage: "xmark", kind: .outlined) {
+            // Before its day calling it off is free; on its day it's "I can't make it", which asks first. Quiet either
+            // way: setting a promise aside is never maroon (decided 2026-12-13).
+            NudgeButton(onItsDay ? "I can't make it" : "Call it off", systemImage: "xmark", kind: .setAside) {
                 store.startCallOff(promise, today: today)
             }
             if promise.day > today {

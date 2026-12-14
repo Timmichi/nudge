@@ -36,7 +36,7 @@ public struct ComponentsGallery: View {
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
-                    NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}
+                    NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
                 }
                 NudgeButton("Keep it as it was", kind: .soft) {}
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
@@ -75,7 +75,7 @@ public struct ComponentsGallery: View {
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
                     NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {}
-                    NudgeButton("Call it off", systemImage: "xmark", kind: .outlined) {}
+                    NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
                 }
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
             }
