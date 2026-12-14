@@ -24,4 +24,12 @@ struct CondenseRuleTests {
     @Test func comesBackNearTheTop() {
         #expect(condensed([200, 23]) == [true, false])
     }
+
+    @Test func staysOpenAfterTheCircleBringsTheTabsBack() {
+        var rule = CondenseRule()
+        _ = rule.scrolled(to: 100)
+        rule.expanded(at: 100)
+        let shown = [99, 120, 131].map { rule.scrolled(to: $0) }
+        #expect(shown == [false, false, true])
+    }
 }

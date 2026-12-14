@@ -60,6 +60,10 @@ struct ListPage<Trailing: View, Pinned: View, Content: View>: View {
                 withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.condensed = condensed }
             }
         }
+        // The circle brought the tabs back: the rule starts again from here.
+        .onChange(of: chrome.condensed) { _, condensed in
+            if !condensed && rule.condensed { rule.expanded(at: scrolled) }
+        }
         .nudgeSoftPage()
     }
 }

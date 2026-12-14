@@ -61,4 +61,11 @@ struct CondenseRule {
         }
         return condensed
     }
+
+    /// The tabs brought back by hand (tapping the circle) at `offset`: the turn starts there, so a small scroll up
+    /// doesn't condense them again (from CodeRabbit).
+    mutating func expanded(at offset: CGFloat) {
+        condensed = false
+        anchor = offset
+    }
 }
