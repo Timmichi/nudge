@@ -222,3 +222,15 @@ public enum NudgeBoard {
     /// glow: it sits `NudgeSpace.s` under the edge and glows about as far as its radius.
     public static let topBleed: CGFloat = 16
 }
+
+/// The room round a star or flame and its number: the header's streak and stars chips and a bubble's "★ 40". A little
+/// roomier than the pen's Header (stars chip: gap 6, sides 14), because Tim found them squished on his phone
+/// (2026-12-13).
+public enum NudgeCount {
+    /// Between a chip's art and its number.
+    public static let chipGap: CGFloat = 6
+    /// Inside a chip, before the art and after the number.
+    public static let chipSide: CGFloat = 16
+    /// Between a bubble's star and its number.
+    public static let bubbleGap: CGFloat = 5
+}

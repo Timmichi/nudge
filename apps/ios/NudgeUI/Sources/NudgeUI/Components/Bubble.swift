@@ -120,7 +120,7 @@ public struct BubbleView: View {
                 Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                     .foregroundStyle(lines)
             }
-            HStack(spacing: 3) {
+            HStack(spacing: NudgeCount.bubbleGap) {
                 RainbowStar(size: 13, relativeTo: .caption)
                 Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
             }
