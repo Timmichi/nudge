@@ -19,6 +19,9 @@ enum HoldAction: Equatable, CaseIterable {
         }
     }
 
+    /// Dropped here, the bubble goes (done or set aside); Promise and Call it off send it home first, to ask.
+    var leavesTheBoard: Bool { self != .promise && self != .callOff }
+
     var title: String {
         switch self {
         case .didIt: "Did it"

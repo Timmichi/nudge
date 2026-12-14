@@ -21,8 +21,8 @@ struct TodayScreen: View {
     let pips: (String) -> Int?
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
-    /// A dropped "Call it off" waiting to ask; leaving Today drops the question.
-    @State private var callingOff: Task<Void, Never>?
+    /// A drop on Promise or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
+    @State private var afterDrop: Task<Void, Never>?
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
 
@@ -49,6 +49,7 @@ struct TodayScreen: View {
                         }
                     },
                     onDrop: { id, action in drop(id, on: action, board: board) },
+                    onLift: { afterDrop?.cancel() },
                     pill: pill, moment: store.moment, clears: store.clears,
                     undos: store.undos, pips: pips)
             case .failed:
@@ -99,7 +100,7 @@ struct TodayScreen: View {
 
     /// Another tab took Today's place, or Today closed.
     private func leave() {
-        callingOff?.cancel()
+        afterDrop?.cancel()
         store.leftToday()
     }
 
@@ -110,15 +111,24 @@ struct TodayScreen: View {
         else { return }
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
-        // The same card the sheet's Promise opens, filled in with the nudge's words.
-        case .promise: store.sheet = .card(.fromNudge(bubble))
+        // The same card the sheet's Promise opens, filled in with the nudge's words, once the bubble has floated home
+        // (the prototype's 0.3 s): unless a sheet opened meanwhile, the nudge left the board, or Today closed.
+        case .promise:
+            afterDrop?.cancel()
+            afterDrop = Task {
+                try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
+                guard !Task.isCancelled, store.sheet == nil,
+                    store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+                else { return }
+                store.sheet = .card(.fromNudge(bubble))
+            }
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:
             // The bubble floats back first, then the question comes up: unless a sheet opened meanwhile, or the
             // promise left the board, or Today closed.
-            callingOff?.cancel()
-            callingOff = Task {
+            afterDrop?.cancel()
+            afterDrop = Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled, store.sheet == nil,
                     store.board?.days.first?.open.contains(where: { $0.id == id }) == true
@@ -148,7 +158,8 @@ extension TodayView {
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, onMenu: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
-        pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil, clears: Int = 0,
+        onLift: @escaping () -> Void = {}, pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
+        clears: Int = 0,
         undos: Int = 0, pips: (String) -> Int?
     ) {
         let face = { (face: TodayBoard.Day.Face) in
@@ -179,7 +190,7 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             nextDays: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
-            onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, pill: pill, moment: moment,
+            onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, pill: pill, moment: moment,
             day: today?.date ?? "", clears: clears, undos: undos)
         // The friend a bubble is for is its first one; a promise to yourself has none.
         self.pips = (today?.open ?? []).reduce(into: [:]) { all, item in

@@ -27,6 +27,8 @@ struct TodayView: View {
     var onOpen: ((String) -> Void)?
     /// Dropping a held bubble on an action, by its id; nil when there's nothing to do.
     var onDrop: ((String, HoldAction) -> Void)?
+    /// A bubble was lifted: a sheet still waiting to open after the last drop shouldn't come up over this hold.
+    var onLift: () -> Void = {}
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
@@ -132,6 +134,7 @@ struct TodayView: View {
                             }
                         }
                         if held {
+                            onLift()
                             clipBelow = rowBelow
                             boardInFront = true
                         } else {
@@ -198,7 +201,7 @@ struct TodayView: View {
                         if holding {
                             LetGoBanner(over: holdOver).padding(.top, NudgeSpace.s)
                                 .animation(
-                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.hoverSpring,
+                                    reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
                                     value: holdOver
                                 )
                                 .allowsHitTesting(false)
@@ -421,6 +424,8 @@ private struct BoardClip: Shape {
     struct SampleToday: View {
         let empty: Bool
         @State private var chrome = ChromeState()
+        /// Bubbles dropped on an action that answers them: they leave, as on the real board.
+        @State private var answered: Set<String> = []
 
         var body: some View {
             Group {
@@ -443,6 +448,8 @@ private struct BoardClip: Shape {
             {
                 today.bubbles = Array(today.bubbles.prefix(count))
             }
+            today.bubbles.removeAll { answered.contains($0.id) }
+            today.onDrop = { id, action in if action.leavesTheBoard { answered.insert(id) } }
             today.onMenu = openDrawer
             return today
         }

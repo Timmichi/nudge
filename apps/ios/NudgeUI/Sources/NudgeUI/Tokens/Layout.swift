@@ -148,6 +148,17 @@ public enum NudgeMotion {
         public static let returnSpring = Animation.spring(response: 0.38, dampingFraction: 0.72)
         /// An action's pill jumping up to the top, and back.
         public static let hoverSpring = Animation.spring(response: 0.25, dampingFraction: 0.7)
+        /// Picking a bubble up: it grows to its held size (the motion prototype's).
+        public static let liftSpring = Animation.spring(response: 0.3, dampingFraction: 0.8)
+        /// The "Let go: …" pill growing in, and changing from one action to another (the prototype's).
+        public static let bannerSpring = Animation.spring(response: 0.28, dampingFraction: 0.75)
+        /// The other bubbles dimming as one is lifted, and coming back (the prototype's).
+        public static let stagedFade = Animation.easeInOut(duration: 0.3)
+        /// A bubble that is answered swells to this and fades as it leaves, this fast (the prototype's).
+        public static let leaveScale: CGFloat = 1.35
+        public static let leave = Animation.easeOut(duration: 0.28)
+        /// After a drop on Promise, the bubble floats home for this long before the card comes up (the prototype's).
+        public static let sheetAfterDrop = Duration.milliseconds(300)
         /// How strong each haptic is, 0 to 1: lifting, coming over an action, and leaving one.
         public static let liftHaptic: CGFloat = 0.45
         public static let overHaptic: CGFloat = 0.8
