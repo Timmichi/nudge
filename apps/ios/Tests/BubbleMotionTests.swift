@@ -13,11 +13,13 @@ struct BubbleMotionTests {
     @Test func theSameBubblesInANewOrderPutTheMostImportantInFront() {
         let motion = BubbleMotion()
         motion.arrangeStrip(
-            ["a", "b", "c", "d", "e", "f"], zone: zone, entry: .zero, floor: 400, fresh: true, teasing: false)
+            ["a", "b", "c", "d", "e", "f"], zone: zone, entry: .zero, floor: 400, fresh: true, teasing: false,
+            inPlace: false)
         #expect(motion.strip?.order[1] == "a")
         // E became the most important (a promise moved to 6 PM today).
         motion.arrangeStrip(
-            ["e", "a", "b", "c", "d", "f"], zone: zone, entry: .zero, floor: 400, fresh: false, teasing: false)
+            ["e", "a", "b", "c", "d", "f"], zone: zone, entry: .zero, floor: 400, fresh: false, teasing: false,
+            inPlace: false)
         #expect(motion.strip?.order[1] == "e")
     }
 
@@ -25,10 +27,11 @@ struct BubbleMotionTests {
     @Test func theVerySameListKeepsItsPlaces() {
         let motion = BubbleMotion()
         let ids = ["a", "b", "c", "d", "e", "f"]
-        motion.arrangeStrip(ids, zone: zone, entry: .zero, floor: 400, fresh: true, teasing: false)
+        motion.arrangeStrip(ids, zone: zone, entry: .zero, floor: 400, fresh: true, teasing: false, inPlace: false)
         let before = motion.strip?.order
         motion.arrangeStrip(
-            ids, zone: CGSize(width: 440, height: 380), entry: .zero, floor: 380, fresh: false, teasing: false)
+            ids, zone: CGSize(width: 440, height: 380), entry: .zero, floor: 380, fresh: false, teasing: false,
+            inPlace: false)
         #expect(motion.strip?.order == before)
     }
 }
