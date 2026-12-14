@@ -12,8 +12,19 @@ extension NudgeCalls {
         case tell(String)
     }
 
-    /// The most characters "Tell Nudge" sends, as the server checks it.
+    /// The most characters "Tell Nudge" sends, as the server counts them (UTF-16 units, JavaScript's length).
     static let toldLimit = 300
+
+    /// Your words for Tell Nudge, trimmed and cut to the server's limit without splitting a letter: "é" typed as e
+    /// and an accent counts 2.
+    static func told(_ words: String) -> String {
+        var kept = ""
+        for letter in words.trimmingCharacters(in: .whitespacesAndNewlines) {
+            guard kept.utf16.count + letter.utf16.count <= toldLimit else { break }
+            kept.append(letter)
+        }
+        return kept
+    }
 
     /// POST /bubbles/:id/reroll. `actionId` makes a resend answer the same new idea instead of rolling again.
     static func reroll(_ api: Client, id: String, actionId: String, _ how: Reroll) async
@@ -35,7 +46,7 @@ extension NudgeCalls {
             body.kind = kind
         case .tell(let words):
             body.how = .tell
-            body.words = String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(toldLimit))
+            body.words = told(words)
         }
         do {
             switch try await api.rerollNudge(path: .init(id: id), body: .json(body)) {
@@ -83,6 +94,13 @@ extension TodayStore {
         case .refused(let reason): return Self.rerollWhy(reason)
         case .failed: return Self.rerollWhy("failed")
         }
+    }
+
+    /// At the day's limit: reads Today again (the limit lifts at 3 AM, maybe while the sheet was open) and answers
+    /// whether it still holds.
+    func stillPaused() async -> Bool {
+        await load()
+        return board?.rerollsPaused == true
     }
 
     /// A roll sent with no answer, or none that could be read: it may have gone through.

@@ -13,6 +13,8 @@ struct NudgeDice: View {
     let rolling: Bool
     let roll: (NudgeCalls.Reroll) -> Void
     let refused: (String) -> Void
+    /// At the day's limit: whether it still holds, read again (it lifts at 3 AM).
+    let stillPaused: () async -> Bool
 
     @State private var telling = false
     @State private var told = ""
@@ -21,7 +23,9 @@ struct NudgeDice: View {
         Group {
             if paused || left == 0 {
                 Button {
-                    refused(TodayStore.rerollWhy(paused ? "daily_limit" : "no_rerolls_left"))
+                    guard left > 0 else { return refused(TodayStore.rerollWhy("no_rerolls_left")) }
+                    // Past 3 AM the board reads unpaused and the menu opens on the next tap.
+                    Task { if await stillPaused() { refused(TodayStore.rerollWhy("daily_limit")) } }
                 } label: {
                     chip
                 }

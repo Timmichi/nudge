@@ -102,6 +102,19 @@ import Testing
         let roll = sent(transport, to: "/v1/bubbles/n1/reroll").first
         #expect(roll?["how"] as? String == "tell")
         #expect((roll?["words"] as? String)?.count == 300)
+        // The server counts UTF-16 units: 200 "é" typed as e and an accent are 400. Break: 300 letters (600 units)
+        // sent and refused with a 400 instead of a roll.
+        let decomposed = NudgeCalls.told(String(repeating: "e\u{0301}", count: 200))
+        #expect(decomposed.utf16.count == 300 && decomposed.count == 150)
+    }
+
+    // Break: the dice still saying "More rerolls at 3 AM" after 3 AM, while the sheet stayed open over the reset.
+    @Test func aPauseIsReadAgainBeforeSayingSo() async {
+        let paused = FakeServer.Answer.json(
+            .ok, Self.todayJSON.replacingOccurrences(of: #""rerollsPaused":false"#, with: #""rerollsPaused":true"#))
+        let (store, _) = await store(then: [paused, Self.today])
+        #expect(await store.stillPaused())
+        #expect(await store.stillPaused() == false)
     }
 
     // spec "The API": PATCH on a nudge takes text, details and countsAs. Break: sending fields that didn't change (a

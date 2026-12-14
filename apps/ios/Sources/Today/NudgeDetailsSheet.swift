@@ -58,6 +58,8 @@ struct NudgeDetailsSheet: View {
                         roll(item.id, $0)
                     } refused: {
                         problem = $0
+                    } stillPaused: {
+                        await store.stillPaused()
                     }
                 }
             }
