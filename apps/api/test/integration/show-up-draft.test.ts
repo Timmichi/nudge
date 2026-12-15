@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
@@ -13,8 +13,8 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 // answers the saved draft with no call, even at the limit; draft_replaced when it's for another friend now or cleared.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 
-// Anthropic, faked: answers each call with the next reply (or throws it), and keeps what it was sent.
-const replies: (Message | Error)[] = [];
+// Anthropic, faked: answers each call with the next reply (or throws it, or waits for it), and keeps what it was sent.
+const replies: (Message | Error | Promise<Message>)[] = [];
 const sent: MessageCreateParamsNonStreaming[] = [];
 const ai: Ai = {
   ask: (request) => {
@@ -158,6 +158,22 @@ describe("POST /v1/bubbles/:id/draft", () => {
     await request(a, "POST", `/v1/bubbles/${both}/draft`, forSam);
     expect((await request(a, "PATCH", `/v1/bubbles/${both}`, { countsAs: "call" })).statusCode).toBe(200);
     expect(await result(request(a, "POST", `/v1/bubbles/${both}/draft`, forSam))).toEqual([409, { error: "draft_replaced" }]);
+  });
+
+  // "Text kind only", also when the kind changes while the call is out. Break: a Call bubble getting a text draft.
+  it("saves no draft when it stops being a Text while the call is out", async () => {
+    const id = await textPromise();
+    let answerIt: (m: Message) => void = () => undefined;
+    replies.push(new Promise((resolve) => (answerIt = resolve)));
+    const drafting = result(draft(a, id, sam));
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect((await request(a, "PATCH", `/v1/bubbles/${id}`, { countsAs: "call" })).statusCode).toBe(200);
+    answerIt(answer("Hey Sam!"));
+    expect(await drafting).toEqual([400, { error: "bad_request" }]);
+    const kept = await pool.query("select draft_text from bubbles where id = $1", [id]);
+    expect(kept.rows).toEqual([{ draft_text: null }]);
   });
 
   // Section 5: 40 calls a Nudge day; "at the cap no call is made". Break: a call made over the cap, or the 409 missing.
