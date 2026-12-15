@@ -110,7 +110,7 @@ describe("the staging-only nudge routes", () => {
 
   // Break: Start over leaving anything dated on a pretend day (the catch-up, its change, the break started then,
   // nudges_made_for), or clearing what should stay (a real break, the friends).
-  it("start over: nothing of yours is dated after the real today but new nudges' due days and a kept break", async () => {
+  it("start over: nothing of yours is dated after the real today but a kept break", async () => {
     const a = await you(staging);
     const noah = await weeklyFriend(a.id, "Noah");
     const sam = await weeklyFriend(a.id, "Sam");
@@ -159,26 +159,75 @@ describe("the staging-only nudge routes", () => {
        union all select 'nudges_made_for', nudges_made_for::text from users where id = $1 and nudges_made_for is not null`,
       [a.id],
     );
-    expect(dates.rows.filter((d) => d.date > "2026-12-12")).toEqual([
-      { what: "due_on", date: "2026-12-13" },
-      { what: "due_on", date: "2026-12-13" },
-      { what: "break_until", date: "2026-12-20" },
-    ]);
-    // Today's job ran: Noah's and Priya's rhythm nudges, counted from the day they were added (her break went with
-    // its pretend day); none for Sam, on a break.
-    const nudges = await pool.query<{ friend_id: string; day: string }>(
-      `select p.friend_id, b.day::text as day from bubble_members p join bubbles b on b.id = p.bubble_id
-       join friends f on f.id = p.friend_id where p.user_id = $1 order by f.first_name`,
-      [a.id],
-    );
-    expect(nudges.rows).toEqual([
-      { friend_id: noah, day: "2026-12-12" },
-      { friend_id: priya, day: "2026-12-12" },
-    ]);
+    expect(dates.rows.filter((d) => d.date > "2026-12-12")).toEqual([{ what: "break_until", date: "2026-12-20" }]);
+    // Today's job ran, and made nothing: every clock starts again today, so Noah and Priya (her break went with its
+    // pretend day) are due in a week, and Sam is on a break.
+    expect(dates.rows.filter((d) => d.what === "nudges_made_for")).toEqual([{ what: "nudges_made_for", date: "2026-12-12" }]);
+    const nudges = await pool.query("select 1 from bubble_members where user_id = $1", [a.id]);
+    expect(nudges.rowCount).toBe(0);
     const changes = await pool.query("select 1 from bubble_changes where user_id = $1", [a.id]);
     expect(changes.rowCount).toBe(0);
     expect(await daysAhead(a.id)).toBe(0);
     const friends = await pool.query("select 1 from friends where user_id = $1", [a.id]);
     expect(friends.rowCount).toBe(3);
+  });
+
+  // Start over gives every friend a fresh clock on the real day, as if you added them then, so a weekly friend is due
+  // in 7 days however long ago you really added them (Tim, 2026-12-15). Break: counting from the stored added day,
+  // which the samples move 400 days back (a weekly friend read "394 days overdue" on staging), or from the real one,
+  // which leaves a friend more overdue after every Start over.
+  it("start over: every friend's clock starts again on the real day, in the order you added them", async () => {
+    const a = await you(staging);
+    const headers = { authorization: a.authorization };
+    // Priya added 400 days back, as the samples leave a friend; Noah on Sun Dec 6. Both weekly.
+    const priya = await weeklyFriend(a.id, "Priya", "2025-11-07");
+    const noah = await weeklyFriend(a.id, "Noah");
+    await post(staging, a.authorization, "next-day");
+    expect((await post(staging, a.authorization, "start-over")).statusCode).toBe(200);
+
+    const read = async (id: string) =>
+      (await staging.app.inject({ method: "GET", url: `/v1/friends/${id}`, headers })).json<{
+        rhythmDays: number;
+        rhythmDueOn: string;
+        status: string;
+      }>();
+    // Started over on Sat Dec 12: both due Sat Dec 19.
+    expect([(await read(priya)).rhythmDueOn, (await read(noah)).rhythmDueOn]).toEqual(["2026-12-19", "2026-12-19"]);
+    // Seven Next days make Noah due today; an eighth, overdue.
+    for (let i = 0; i < 7; i++) await post(staging, a.authorization, "next-day");
+    expect((await read(noah)).status).toBe("Rhythm due today");
+    await post(staging, a.authorization, "next-day");
+    expect((await read(noah)).status).toBe("Rhythm 1 day overdue");
+
+    // They keep the order you added them in: the samples' first friend, who gets the monthly rhythm, is still Priya.
+    expect((await staging.app.inject({ method: "POST", url: "/v1/debug/sample-today", headers })).statusCode).toBe(201);
+    expect([(await read(priya)).rhythmDays, (await read(noah)).rhythmDays]).toEqual([30, 7]);
+  });
+
+  // A friend you add after Start over comes after the friends you had, so the samples' first friend stays your
+  // oldest. Break: starting their clocks later in the day than you pressed it (noon, say), which puts a friend added at
+  // 7 AM ahead of them. Your time zone is picked so it's morning where you are (4 to 10 AM), whenever this runs.
+  it("start over: a friend added afterwards comes after the friends you had", async () => {
+    const now = new Date();
+    const hourIn = (timeZone: string) =>
+      Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now));
+    const zone = Intl.supportedValuesOf("timeZone").find((z) => hourIn(z) >= 4 && hourIn(z) <= 10) ?? "none";
+    const a = await staging.account();
+    const headers = { authorization: a.authorization };
+    expect((await staging.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone: zone } })).statusCode).toBe(200);
+    staging.clock.now = now;
+    try {
+      const priya = await weeklyFriend(a.id, "Priya", "2025-11-07");
+      expect((await post(staging, a.authorization, "start-over")).statusCode).toBe(200);
+      const added = await staging.app.inject({ method: "POST", url: "/v1/friends", headers, payload: { firstName: "Alex", rhythmDays: 7 } });
+      const alex = added.json<{ id: string }>().id;
+      expect((await staging.app.inject({ method: "POST", url: "/v1/debug/sample-today", headers })).statusCode).toBe(201);
+      const rhythm = async (id: string) =>
+        (await staging.app.inject({ method: "GET", url: `/v1/friends/${id}`, headers })).json<{ rhythmDays: number }>().rhythmDays;
+      // With two friends, the first gets the samples' monthly rhythm and the second the weekly one.
+      expect([await rhythm(priya), await rhythm(alex)]).toEqual([30, 7]);
+    } finally {
+      staging.clock.now = SAT_3PM;
+    }
   });
 });
