@@ -59,6 +59,8 @@ import SwiftUI
 
     private(set) var result: TodayBoard.Result?
     private(set) var pill: Pill?
+    /// The promise a one-tap Promise just made, for Add a time before Today has read it again.
+    private var promised: PromiseItem?
     private(set) var moment: Moment?
     /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
     private(set) var starTotal: Int?
@@ -257,8 +259,16 @@ import SwiftUI
         let renews = nudge.kind == .rhythm
         await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
             await NudgeCalls.promise(api, id: nudge.id, fields)
-        } then: { [weak self] _ in
-            self?.show(.promised(Self.promisedFor(day, today: today), bubbleId: nudge.id, renewsRhythm: renews))
+        } then: { [weak self] saved in
+            // The day the server holds: a promise made by an earlier try whose answer was lost keeps its own day.
+            self?.promised = PromiseItem(
+                id: nudge.id, text: saved.text, details: saved.details, countsAs: saved.countsAs, day: saved.day,
+                time: saved.time, place: saved.sentPlace, keptYourWord: false, state: "open",
+                friends: nudge.friends.map {
+                    PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
+                })
+            self?.show(
+                .promised(Self.promisedFor(saved.day, today: today), bubbleId: nudge.id, renewsRhythm: renews))
         }
     }
 
@@ -274,8 +284,9 @@ import SwiftUI
     /// Undo with it: a saved time is a later change the server's Undo would refuse.
     func addTime(_ bubbleId: String) {
         pill = nil
-        guard let promise = board?.days.lazy.compactMap({ $0.open.first { $0.id == bubbleId }?.promise }).first
-        else { return }
+        // Today's copy once it has read the promise again; until then (or if that read failed), the one just saved.
+        let onToday = board?.days.lazy.compactMap { $0.open.first { $0.id == bubbleId }?.promise }.first
+        guard let promise = onToday ?? promised.flatMap({ $0.id == bubbleId ? $0 : nil }) else { return }
         sheet = .addTime(promise)
     }
 

@@ -79,6 +79,28 @@ import Testing
         #expect(store.sheet?.id == "card-n1")
     }
 
+    // An earlier try made the promise (its answer lost) for another day: the server answers it as it is, and the pill
+    // names that day. Break: "Promised for today" over a promise on Thu.
+    @Test func thePillNamesTheDayTheServerHolds() async throws {
+        let thursday = Self.soup(kind: "promise", type: nil).replacingOccurrences(of: "2026-12-15", with: "2026-12-17")
+        let (store, _) = await store(then: [.json(.ok, thursday), Self.today(thursday)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        #expect(store.pill?.kind == .promised("Thu 17", bubbleId: "n1", renewsRhythm: false))
+    }
+
+    // Add a time before Today has read the promise again (here that read fails): it opens the promise just saved.
+    // Break: the pill goes and nothing opens.
+    @Test func addTimeWorksBeforeTodayReadsAgain() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, _) = await store(then: [.json(.ok, promised), .offline, .offline, .offline])
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        store.addTime("n1")
+        #expect(store.pill == nil)
+        #expect(store.sheet?.id == "card-n1")
+    }
+
     // The pill's day words: today, tomorrow, the week ahead by weekday, then the date. Break: "Promised for Tue 15" for
     // today, or a bare weekday for a day weeks away.
     @Test func thePillSaysTheDayPlainly() {
