@@ -1,0 +1,62 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import type { UserStore } from "../me/users.js";
+import { NotFound } from "../promises/routes.js";
+import type { DraftStore } from "./draft.js";
+
+const BubbleId = z.object({ id: z.string() });
+const Draft = z.object({
+  // The app's id for this request: a resend with it answers the saved draft.
+  actionId: z.uuid(),
+  // The friend it's for: one of the bubble's.
+  friendId: z.uuid(),
+  // A redo's wish, in your words. Sent to Nudge's AI as data, never logged.
+  tell: z.string().trim().min(1).max(300).optional(),
+});
+const Drafted = z.object({ text: z.string(), draftsLeft: z.int() });
+// An actionId already used for another bubble, a bubble that isn't Text, a friend who isn't on it, or a body that
+// doesn't fit.
+const BadRequest = z.object({ error: z.literal("bad_request") });
+const CantDraft = z.object({
+  error: z.enum(["not_open", "no_drafts_left", "draft_replaced", "daily_limit", "nudge_unavailable"]),
+});
+
+// Show up now's Text draft (specs/007-hold-drop, "The API"). Needs your account; anyone else's bubble is 404.
+export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    app.withTypeProvider<ZodTypeProvider>().post(
+      "/v1/bubbles/:id/draft",
+      {
+        schema: {
+          operationId: "draftText",
+          summary: "A text message from Nudge for a Text bubble's friend",
+          description:
+            "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the " +
+            "latest is kept on the bubble. 4 drafts per bubble (the first and 3 new), counted in draftsLeft; tell " +
+            "(up to 300 characters) says how a redo should differ. Waits at most 15 seconds. Text bubbles only. " +
+            "409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at " +
+            "3 AM), nudge_unavailable when Nudge can't write one now (show an empty bubble to type in). A resend " +
+            "with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced " +
+            "when that draft is now for another friend or was cleared.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: Draft,
+          response: { 200: Drafted, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: CantDraft },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        // The caps count real days, never Next day's pretend ones.
+        const user = { id: account.id, timeZone: account.timeZone };
+        const result = await drafts.draft(user, clock(), request.params.id, request.body);
+        if (result.status === "drafted") return { text: result.text, draftsLeft: result.draftsLeft };
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        return reply.code(409).send({ error: result.status });
+      },
+    );
+  };
+}
