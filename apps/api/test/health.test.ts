@@ -3,6 +3,7 @@ import { buildApp } from "../src/app.js";
 import { memoryUsers } from "./support/memory-users.js";
 import { unusedFriends } from "./support/unused-friends.js";
 import { unusedBubbles } from "./support/unused-bubbles.js";
+import { unusedNotes } from "./support/unused-notes.js";
 import type { ReadinessCheck } from "../src/modules/health/readiness.js";
 import { buildCommit } from "../src/release.js";
 
@@ -13,7 +14,7 @@ describe("GET /health", () => {
   // plan.md "API": it answers while the process is up, with the commit the server was built from, so a deploy can
   // prove which commit an environment runs.
   it("answers ok with the server's commit, whatever the database says", async () => {
-    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: () => Promise.resolve(["database_unreachable"]), commit, stagingRoutes: false });
+    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, notes: unusedNotes, now: () => new Date(), deletion: null, ready: () => Promise.resolve(["database_unreachable"]), commit, stagingRoutes: false });
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "ok", commit });
@@ -35,7 +36,7 @@ describe("buildCommit", () => {
 
 describe("GET /health/ready", () => {
   async function ready(check: ReadinessCheck) {
-    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, now: () => new Date(), deletion: null, ready: check, commit, stagingRoutes: false });
+    const app = buildApp({ auth, users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, notes: unusedNotes, now: () => new Date(), deletion: null, ready: check, commit, stagingRoutes: false });
     const res = await app.inject({ method: "GET", url: "/health/ready" });
     await app.close();
     return res;

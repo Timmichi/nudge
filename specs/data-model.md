@@ -91,9 +91,9 @@ erDiagram
 | F3 Today | bubble (the shape; Today reads it) and bubble member (one row, its owner) |
 | F4 Promises and Coming up | promises in bubble (day, time, place, first day) and done on, on bubble member |
 | F5 Nudges from Nudge, F5b birthdays | nudges in bubble; AI call |
-| F6 Hold and drop | nothing new (changes a bubble's day) |
+| F6 Hold and drop | a Text bubble's draft, and draft calls in AI call; note, note tag (for "Anything to remember") |
 | F7 Stars and streak | star event, pip change, check-in day, strike |
-| F8 Notes | note, note tag |
+| F8 Notes | nothing new (the Notes page on F6's note and note tag) |
 | F9 Action bar | nothing new (uses AI call, makes bubbles, reminders, notes) |
 | F10 Your avatar and celebration | the user's chosen look and celebration |
 | F11 Reminders | reminder, reminder ping, device |

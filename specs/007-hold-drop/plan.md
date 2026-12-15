@@ -5,7 +5,7 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 
 ## API (`apps/api`), one small stack
 
-- **Migration `0013`**: `ai_calls.purpose` gains `text_draft`, `ai_calls.bubble_id` (uuid, nullable, ON DELETE SET
+- **Migration `0015`** (F7 took 0013 and 0014): `ai_calls.purpose` gains `text_draft`, `ai_calls.bubble_id` (uuid, nullable, ON DELETE SET
   NULL), `ai_calls.action_id`, `bubbles.draft_text` and `draft_friend_id`, added NOT VALID then validated, as `0011` does. `note` and `note_tag` as section 5 of
   `nudge-rebuild-spec.md` has them (one note per user per day; lines with stable ids).
 - **`src/modules/ai/`**: a `text_draft` call (the picked friend's short name, the bubble's what, details and kind, and `tell` when sent; F8's notes later), structured

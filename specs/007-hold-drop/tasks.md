@@ -4,11 +4,11 @@ Status: DRAFT (2026-12-14). One visible behaviour per task, one small PR each. *
 can do. Server (S) and iOS (I) run as two tracks; I1 to I3 don't need the server.
 
 - [x] **0. F: answer `spec.md`'s questions, and OK the tables and API** (2026-12-14).
-- [ ] **S1. Migration `0013`** (`text_draft`, `ai_calls.bubble_id`, `ai_calls.action_id`, `bubbles.draft_text` and `draft_friend_id`, `note`, `note_tag`). Shows:
+- [x] **S1. Migration `0015`** (`text_draft`, `ai_calls.bubble_id`, `ai_calls.action_id`, `bubbles.draft_text` and `draft_friend_id`, `note`, `note_tag`). Shows:
   the schema test; a second note on one day refused.
-- [ ] **S2. The text draft** (`POST /v1/bubbles/:id/draft`). Shows: tests for each 409, the count per bubble, a
+- [x] **S2. The text draft** (`POST /v1/bubbles/:id/draft`). Shows: tests for each 409, the count per bubble, a
   resent `actionId` answering the saved draft with no call, even at the limit, a fake AI failure.
-- [ ] **S3. Lines from "Anything to remember"**. Shows: a line on today's note, tagged; 501 characters refused; a resend saves it once; two accounts
+- [x] **S3. Lines from "Anything to remember"**. Shows: a line on today's note, tagged; 501 characters refused; a resend saves it once; two accounts
   never see each other's.
 - [ ] **I1. Show up now opens a sheet** from the hold stage (promise) and both details sheets, plus "Show up now
   instead" and the "Soon" Remind me instead (not on a rhythm nudge). Shows: screenshots next to the frames.

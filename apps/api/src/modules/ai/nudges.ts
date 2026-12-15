@@ -10,7 +10,7 @@ import { fallbackFor } from "../../rules/fallbacks.js";
 import { firstPassing } from "../../rules/nudges.js";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { onDay } from "../../rules/words.js";
-import { capHit, logCall, MODEL, type AiUser, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
+import { capHit, logCall, MODEL, type AiUser, type Call, type CallResult, type Cap, type Db, type Purpose } from "./calls.js";
 
 // Sends one request to Anthropic, giving up after `within` ms (5 minutes unless given). The server passes the SDK's
 // (anthropicFrom); tests pass a fake.
@@ -167,7 +167,7 @@ const waitMayHelp = (error: unknown): boolean =>
 
 // One call for a user, within the caps: logged as one row in ai_calls (capped when a cap stopped it, and then not
 // sent), its answer read by `read`. A failed call costs nothing and doesn't count towards a cap. `cap` says which cap
-// stopped it; `value` is null unless the answer was read as ok.
+// stopped it; `value` is null unless the answer was read as ok. `draft` ties a text_draft call to its bubble and actionId.
 export async function askCounted<T>(
   ai: Ai,
   db: Db,
@@ -177,8 +177,9 @@ export async function askCounted<T>(
   read: (message: Message) => Read<T>,
   now: Date,
   within?: number,
+  draft?: Call["draft"],
 ): Promise<{ result: CallResult; cap: Cap | null; value: T | null }> {
-  const call = { userId: user.id, purpose, inputTokens: 0, outputTokens: 0 };
+  const call = { userId: user.id, purpose, inputTokens: 0, outputTokens: 0, draft };
   const cap = await capHit(db, user, now);
   if (cap !== null) {
     await logCall(db, { ...call, result: "capped" }, now);

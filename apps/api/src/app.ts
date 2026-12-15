@@ -19,6 +19,9 @@ import { changeRoutes } from "./modules/promises/change-routes.js";
 import { answerRoutes } from "./modules/promises/answer-routes.js";
 import { nudgeAnswerRoutes } from "./modules/nudges/answer-routes.js";
 import { rerollRoutes } from "./modules/nudges/reroll-routes.js";
+import { draftRoutes } from "./modules/show-up/draft-routes.js";
+import type { NoteStore } from "./modules/notes/lines.js";
+import { noteRoutes } from "./modules/notes/routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
 import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
@@ -47,6 +50,9 @@ export interface AppConfig {
   // Your bubbles (bubbles, bubble_members, bubble_changes), for Today and promises. The server passes the real store;
   // tests that don't use bubbles pass one that's never called.
   bubbles: BubbleStore;
+  // Your notes (notes, note_tags). The server passes the real store; tests that don't use notes pass one that's never
+  // called.
+  notes: NoteStore;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.
@@ -139,6 +145,8 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       answerRoutes(config.bubbles, config.users, config.now)(signedIn);
       nudgeAnswerRoutes(config.bubbles, config.users, config.now)(signedIn);
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
+      draftRoutes(config.bubbles, config.users, config.now)(signedIn);
+      noteRoutes(config.notes, config.users, config.now)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);

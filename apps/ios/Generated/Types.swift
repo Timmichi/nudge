@@ -193,6 +193,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.
     func rerollNudge(_ input: Operations.rerollNudge.Input) async throws -> Operations.rerollNudge.Output
+    /// A text message from Nudge for a Text bubble's friend
+    ///
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. 4 drafts per bubble (the first and 3 new), counted in draftsLeft; tell (up to 300 characters) says how a redo should differ. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (show an empty bubble to type in). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
+    func draftText(_ input: Operations.draftText.Input) async throws -> Operations.draftText.Output
+    /// Add a line to today's note, tagged to friends
+    ///
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/today/lines`.
+    /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
+    func addNoteLine(_ input: Operations.addNoteLine.Input) async throws -> Operations.addNoteLine.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -666,6 +680,38 @@ extension APIProtocol {
     ) async throws -> Operations.rerollNudge.Output {
         try await rerollNudge(Operations.rerollNudge.Input(
             path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// A text message from Nudge for a Text bubble's friend
+    ///
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. 4 drafts per bubble (the first and 3 new), counted in draftsLeft; tell (up to 300 characters) says how a redo should differ. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (show an empty bubble to type in). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
+    internal func draftText(
+        path: Operations.draftText.Input.Path,
+        headers: Operations.draftText.Input.Headers = .init(),
+        body: Operations.draftText.Input.Body
+    ) async throws -> Operations.draftText.Output {
+        try await draftText(Operations.draftText.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Add a line to today's note, tagged to friends
+    ///
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/today/lines`.
+    /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
+    internal func addNoteLine(
+        headers: Operations.addNoteLine.Input.Headers = .init(),
+        body: Operations.addNoteLine.Input.Body
+    ) async throws -> Operations.addNoteLine.Output {
+        try await addNoteLine(Operations.addNoteLine.Input(
             headers: headers,
             body: body
         ))

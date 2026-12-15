@@ -42,7 +42,11 @@ export function deletedStore(pool: pg.Pool): DeletedStore {
         const refusal = deleteRefusal(bubble.day, today, bubble.state === "open");
         if (refusal !== null) return { status: refusal };
         // A make-up that's deleted no longer makes its promise up, so that one can be made up again.
-        await db.query("update bubbles set deleted_at = $2, makes_up_for_bubble_id = null where id = $1", [bubble.id, now]);
+        // Its Text draft goes too (specs/007-hold-drop): restoring it brings no old words back.
+        await db.query(
+          "update bubbles set deleted_at = $2, makes_up_for_bubble_id = null, draft_text = null, draft_friend_id = null where id = $1",
+          [bubble.id, now],
+        );
         return { status: "deleted" };
       });
     },

@@ -11,6 +11,7 @@ import { deletedStore, type DeletedStore } from "../promises/deleted.js";
 import { createPromiseStore, type PromiseStore } from "../promises/store.js";
 import { nudgeAnswerStore, type NudgeAnswerStore } from "../nudges/answers.js";
 import { rerollStore, type RerollStore } from "../nudges/reroll.js";
+import { draftStore, type DraftStore } from "../show-up/draft.js";
 import type { Ai } from "../ai/nudges.js";
 import { rhythmFriends } from "../nudges/renew.js";
 import type { RhythmFriend } from "../../rules/rhythm.js";
@@ -30,7 +31,8 @@ export interface BubbleStore
     CaughtUpStore,
     DeletedStore,
     NudgeAnswerStore,
-    RerollStore {
+    RerollStore,
+    DraftStore {
   // What a board from `today` to `last` can hold: your open nudges, your open promises for those days, and what you
   // did on `today`, none of them deleted. Dates are your local dates.
   forBoards(userId: string, today: string, last: string): Promise<YourBubble[]>;
@@ -56,7 +58,7 @@ export interface BubbleStore
 // Samples are marked by their details, so making them again replaces them instead of piling up.
 export const SAMPLE_DETAILS = "Sample from Settings (staging only)";
 
-// `ai` writes a reroll's words: null without a key, and then every reroll answers nudge_unavailable.
+// `ai` writes a reroll's words and a Text draft: null without a key, and then both answer nudge_unavailable.
 export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleStore {
   return {
     ...createPromiseStore(pool),
@@ -69,6 +71,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
     ...deletedStore(pool),
     ...nudgeAnswerStore(pool),
     ...rerollStore(pool, ai),
+    ...draftStore(pool, ai),
     rhythms: (userId, friendIds) => rhythmFriends(pool, userId, friendIds),
     async changedToday(userId, today) {
       // Who it was with when changed (a move keeps them in old.wasWith, or before that old.friendIds; a call-off,

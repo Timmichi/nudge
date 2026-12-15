@@ -49,7 +49,7 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 **Still to build:** Show up now (the drop pill on a promise, the buttons on both sheets, "Show up now instead"), the
 seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon" Remind me instead.
 
-## The tables (migration `0013`, approved 2026-12-14)
+## The tables (migration `0015`, approved 2026-12-14)
 
 **`ai_calls`**: `purpose` gains `text_draft`; new columns `bubble_id` and `action_id` (uuid, or empty), so drafts
 are counted per bubble (B) and any earlier draft request is recognised when resent. The log still keeps no words
@@ -111,4 +111,12 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - "Nudge noticed · from your notes" on the Text sheet (F8: there are no notes to notice yet).
 - An in-app message sheet for Text (send without leaving Nudge, so no welcome-back question): not drawn; ask Tim
   before adding.
+- Two copies of one draft request arriving at the same moment (before either is saved) can use two drafts; one
+  request at a time, as the app sends them, can't.
+- A resend answers the bubble's latest draft for that friend, which can be a newer one than the resent request got
+  (a late resend after a redo), or an older one when the save failed after the AI call (a restart between the two;
+  that call still counts). Keeping the draft's actionId on the bubble would tie each answer to its request (a column:
+  Tim first).
+- A remembered line on a day whose note is in Recently deleted goes on that note (nothing can delete a note until F8).
+- The day's 20,000-character limit for a note: checked when F8 lets you type one; a remembered line is 500 at most.
 - Missing frames: the Text sheet with no draft (cap or AI failure), and Call with no number or several numbers.
