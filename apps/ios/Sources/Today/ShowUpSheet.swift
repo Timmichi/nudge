@@ -173,8 +173,14 @@ struct ShowUpSheet: View {
             problem = "Couldn't save that. Try again."
             return
         }
-        linked = (friend.id, contact.id)
-        let found = await Self.read(contact.id)
+        // Kept until Today shows it, unless Today already read it while this was saving.
+        if store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId != contact.id {
+            linked = (friend.id, contact.id)
+        }
+        var found = await Self.read(contact.id)
+        // With "only these contacts", one picked but not shared can't be read again: the picker's own copy has its
+        // numbers for this call.
+        if found == .notAllowed, !contact.numbers.isEmpty { found = .numbers(contact.numbers) }
         lookup = (contact.id, found)
         // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
         if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id {

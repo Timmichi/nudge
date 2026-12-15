@@ -30,17 +30,22 @@ enum ContactNumbers {
         guard ContactAccess.canRead else { return .notAllowed }
         let keys = [CNContactPhoneNumbersKey as CNKeyDescriptor]
         do {
-            let contact = try CNContactStore().unifiedContact(withIdentifier: contactId, keysToFetch: keys)
             return .numbers(
-                contact.phoneNumbers.map {
-                    Number(
-                        label: $0.label.map { CNLabeledValue<CNPhoneNumber>.localizedString(forLabel: $0) } ?? "phone",
-                        digits: $0.value.stringValue)
-                })
+                numbers(of: try CNContactStore().unifiedContact(withIdentifier: contactId, keysToFetch: keys)))
         } catch {
             log.error("Reading a contact's numbers failed: \(String(describing: type(of: error)), privacy: .public)")
             // With limited access a contact not shared can't be told from one deleted: Settings covers both.
             return CNContactStore.authorizationStatus(for: .contacts) == .authorized ? .gone : .notAllowed
+        }
+    }
+
+    /// A contact's numbers as read: none when they weren't fetched.
+    nonisolated static func numbers(of contact: CNContact) -> [Number] {
+        guard contact.isKeyAvailable(CNContactPhoneNumbersKey) else { return [] }
+        return contact.phoneNumbers.map {
+            Number(
+                label: $0.label.map { CNLabeledValue<CNPhoneNumber>.localizedString(forLabel: $0) } ?? "phone",
+                digits: $0.value.stringValue)
         }
     }
 

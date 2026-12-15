@@ -78,9 +78,12 @@ struct PickedContact: Equatable {
     let lastName: String
     let birthday: FriendItem.Birthday?
     let photo: Image?
+    /// Its phone numbers, for Show up now's first call: kept on the phone, never sent.
+    let numbers: [ContactNumbers.Number]
 
     init(_ contact: CNContact) {
         id = contact.identifier
+        numbers = ContactNumbers.numbers(of: contact)
         let given = contact.isKeyAvailable(CNContactGivenNameKey) ? contact.givenName : ""
         let family = contact.isKeyAvailable(CNContactFamilyNameKey) ? contact.familyName : ""
         let company = contact.isKeyAvailable(CNContactOrganizationNameKey) ? contact.organizationName : ""
