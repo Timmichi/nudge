@@ -87,7 +87,7 @@ enum CheckInSubmitted: Equatable, Sendable {
     case failed
 }
 
-/// Where the check-in comes from: the server, or a stand-in in the tests.
+/// Where the check-in comes from: the server (`CheckInCalls`), or a stand-in in the tests.
 @MainActor protocol CheckInSource {
     /// The waiting days, oldest first; nil when the read failed.
     func waiting() async -> [CheckInDay]?
