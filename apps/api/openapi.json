@@ -5929,7 +5929,7 @@
       "post": {
         "operationId": "submitCheckIn",
         "summary": "Answer the waiting days and settle them",
-        "description": "Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. Then each day settles in date order, and the answer says what each did: its result for the streak and each pip that moved. 400 when a required row is left out, an answer isn't one of the row's two, or a row isn't waiting. Sent again, the days are already settled: nothing changes and days is empty.",
+        "description": "Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. Then each day settles in date order, and the answer says what each did: its result for the streak, each pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't one of the row's two, after doesn't fit, or a row isn't waiting. Sent again, the days are already settled: nothing changes and days is empty.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5963,6 +5963,18 @@
                             "move_to_today",
                             "skip"
                           ]
+                        },
+                        "after": {
+                          "type": "string",
+                          "enum": [
+                            "another_day",
+                            "friend_cancelled"
+                          ]
+                        },
+                        "doneOn": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                         }
                       },
                       "required": [
@@ -6046,18 +6058,74 @@
                                 "reason"
                               ]
                             }
+                          },
+                          "stars": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "keptYourWord": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "noneBecause": {
+                                "nullable": true,
+                                "type": "string",
+                                "enum": [
+                                  "friend_today",
+                                  "yourself_today",
+                                  "week_full"
+                                ]
+                              },
+                              "weekFull": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "keptYourWord"
+                            ]
                           }
                         },
                         "required": [
                           "day",
                           "result",
-                          "pips"
+                          "pips",
+                          "stars"
                         ]
                       }
+                    },
+                    "streak": {
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "best": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "atRisk": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "best",
+                        "atRisk"
+                      ]
                     }
                   },
                   "required": [
-                    "days"
+                    "days",
+                    "streak"
                   ]
                 }
               }

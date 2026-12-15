@@ -14,6 +14,7 @@ const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
 const at = (iso: string) => new Date(iso);
 const SAT_10AM = at("2026-12-12T09:00:00Z");
 const SUN_10AM = at("2026-12-13T09:00:00Z");
+const NO_STARS = { kind: 0, keptYourWord: 0, noneBecause: null, weekFull: false };
 
 let a: Signed;
 let sam: string;
@@ -30,7 +31,7 @@ interface Waiting {
   days: { day: string; closesAt: string; streakAtRisk: boolean; streak: number; rows: Row[] }[];
 }
 const read = async (who: Signed) => (await call(who, "GET", "/v1/check-in")).json<Waiting>();
-const submit = (who: Signed, answers: { bubbleId: string; friendId: string | null; answer: string }[], actionId = randomUUID()) =>
+const submit = (who: Signed, answers: ({ bubbleId: string; friendId: string | null; answer: string } & object)[], actionId = randomUUID()) =>
   call(who, "POST", "/v1/check-in", { actionId, answers });
 const settled = async (userId: string) =>
   (await pool.query<{ day: string; result: string; left_open: unknown }>(
@@ -130,7 +131,10 @@ describe("POST /v1/check-in", () => {
     accounts.clock.now = SUN_10AM;
     const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
     expect(answer.statusCode).toBe(200);
-    expect(answer.json()).toEqual({ days: [{ day: "2026-12-12", result: "showed_up", pips: [] }] });
+    expect(answer.json()).toEqual({
+      days: [{ day: "2026-12-12", result: "showed_up", pips: [], stars: { ...NO_STARS, kind: 80 } }],
+      streak: { days: 1, best: 1, atRisk: false },
+    });
     expect(await stateOf(basketball, sam)).toEqual({ state: "done", done_on: "2026-12-12" });
     const stars = await pool.query<{ day: string; amount: number }>(
       "select day::text as day, sum(amount)::int as amount from star_events where bubble_id = $1 group by day",
@@ -148,7 +152,7 @@ describe("POST /v1/check-in", () => {
     const actionId = randomUUID();
     await submit(a, answers, actionId);
     const again = await submit(a, answers, actionId);
-    expect(again.json()).toEqual({ days: [] });
+    expect(again.json()).toEqual({ days: [], streak: { days: 1, best: 1, atRisk: false } });
     const total = await pool.query<{ n: number }>("select sum(amount)::int as n from star_events where user_id = $1", [a.id]);
     expect(total.rows[0]?.n).toBe(80);
   });
@@ -159,7 +163,10 @@ describe("POST /v1/check-in", () => {
     accounts.clock.now = SUN_10AM;
     const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "no" }]);
     expect(answer.json()).toEqual({
-      days: [{ day: "2026-12-12", result: "missed", pips: [{ friendId: sam, from: 3, to: 2, reason: "broken_promise" }] }],
+      days: [
+        { day: "2026-12-12", result: "missed", pips: [{ friendId: sam, from: 3, to: 2, reason: "broken_promise" }], stars: NO_STARS },
+      ],
+      streak: { days: 0, best: 0, atRisk: false },
     });
     expect(await stateOf(basketball, sam)).toMatchObject({ state: "missed" });
     expect(await settled(a.id)).toEqual([{ day: "2026-12-12", result: "missed", left_open: [{ title: "Basketball", how: "broken" }] }]);
@@ -185,7 +192,59 @@ describe("POST /v1/check-in", () => {
     accounts.clock.now = SUN_10AM;
     const b = await signedUp("Europe/Paris");
     const answer = await submit(b, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
-    expect(answer.json()).toEqual({ days: [] });
+    expect(answer.json()).toMatchObject({ days: [] });
+    expect(await stateOf(basketball, sam)).toMatchObject({ state: "open" });
+  });
+});
+
+describe("POST /v1/check-in, after a No", () => {
+  const no = (bubbleId: string, more: object) => [{ bubbleId, friendId: sam, answer: "no", ...more }];
+
+  // "a quiet 'Priya cancelled' that takes the No back as not counting". Break: a pip taken or the day missed anyway.
+  it("takes the No back when Sam cancelled: no pip, and the day isn't missed", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, no(basketball, { after: "friend_cancelled" }));
+    expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "quiet", pips: [] }] });
+    expect(await stateOf(basketball, sam)).toEqual({ state: "friend_cancelled", done_on: null });
+    expect(await pipsOf(sam)).toBe(3);
+  });
+
+  // "Did it another day … a day on or before the promise's day means it was kept, counted on the day it was done".
+  // Break: counted on the day answered, or still broken.
+  it("keeps it when it was done on its day after all", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-12" }));
+    expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "showed_up", pips: [], stars: { kind: 80 } }] });
+    expect(await stateOf(basketball, sam)).toEqual({ state: "done", done_on: "2026-12-12" });
+  });
+
+  // "a later day means it was broken and made up"; "When Did it another day is answered in the same check-in, no pip is
+  // taken at all." Break: the day cleared, a pip taken, or Sunday not counting as a day you showed up.
+  it("breaks it but takes no pip when it was done a day later", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    const answer = await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-13" }));
+    expect(answer.json()).toEqual({
+      days: [
+        { day: "2026-12-12", result: "missed", pips: [], stars: NO_STARS },
+        { day: "2026-12-13", result: "showed_up", pips: [], stars: { ...NO_STARS, kind: 80 } },
+      ],
+      streak: { days: 1, best: 1, atRisk: false },
+    });
+    expect(await stateOf(basketball, sam)).toEqual({ state: "missed", done_on: "2026-12-13" });
+    expect(await pipsOf(sam)).toBe(3);
+  });
+
+  // Break: "after" accepted on a Yes, or a date outside the last 7 days.
+  it("refuses an after that doesn't fit", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const yes = [{ bubbleId: basketball, friendId: sam, answer: "yes", after: "friend_cancelled" }];
+    expect((await submit(a, yes)).statusCode).toBe(400);
+    expect((await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-05" }))).statusCode).toBe(400);
+    expect((await submit(a, no(basketball, { after: "another_day" }))).statusCode).toBe(400);
     expect(await stateOf(basketball, sam)).toMatchObject({ state: "open" });
   });
 });

@@ -24,7 +24,7 @@ const Renewal = {
 // word bonus for every friend on it; why nothing was added when nothing was, for the pill's second line; and
 // weekFull on the one that reached the week's 800. Those two are always sent, but optional here so the app's existing
 // fixtures keep working until it reads them (iOS task 11).
-const PaidStars = z.object({
+export const PaidStars = z.object({
   kind: z.int(),
   keptYourWord: z.int(),
   noneBecause: z.enum(["friend_today", "yourself_today", "week_full"]).nullable().optional(),

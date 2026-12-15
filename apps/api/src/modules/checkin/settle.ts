@@ -77,8 +77,8 @@ export interface DaySettled {
 export async function settleDay(db: Db, you: You, day: string, today: string, unanswered: Waiting[]): Promise<DaySettled | null> {
   const already = await db.query("select 1 from settled_days where user_id = $1 and day = $2", [you.id, day]);
   if (already.rowCount !== 0) return null;
-  const broken = await db.query<{ bubble_id: string; friend_id: string; text: string }>(
-    `select p.bubble_id, p.friend_id, b.text from bubble_members p join bubbles b on b.id = p.bubble_id
+  const broken = await db.query<{ bubble_id: string; friend_id: string; text: string; done_on: string | null }>(
+    `select p.bubble_id, p.friend_id, b.text, p.done_on::text as done_on from bubble_members p join bubbles b on b.id = p.bubble_id
      where p.user_id = $1 and b.kind = 'promise' and b.day = $2 and p.state = 'missed' and p.friend_id is not null
        and b.deleted_at is null`,
     [you.id, day],
@@ -101,7 +101,8 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
     result,
     JSON.stringify(leftOpen),
   ]);
-  const pips = await settlePips(db, you, day, broken.rows, did);
+  // A break already made up ("Did it another day" for a later day, in the same check-in) takes no pip.
+  const pips = await settlePips(db, you, day, broken.rows.filter((r) => r.done_on === null), did);
   await recordLoss(db, you, day);
   return { day, result, pips };
 }

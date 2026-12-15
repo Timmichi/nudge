@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
+import { PaidStars } from "../promises/answer-routes.js";
 import type { CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
@@ -35,7 +36,20 @@ const Waiting = z.object({ days: z.array(Day) });
 const Submit = z.object({
   // The app's id for this Submit. A resend finds the days already settled and changes nothing.
   actionId: z.uuid(),
-  answers: z.array(z.object({ bubbleId: z.string(), friendId: z.string().nullable(), answer: AnswerWord })).max(500),
+  answers: z
+    .array(
+      z.object({
+        bubbleId: z.string(),
+        friendId: z.string().nullable(),
+        answer: AnswerWord,
+        // After a No on a promise with a friend: "Did it another day" (with doneOn, one of the last 7 days, today
+        // included) or "Priya cancelled" (takes the No back: no pip, the day not missed for it, her rhythm renewed).
+        // Pick a new day and Remind me are their own routes, after Submit.
+        after: z.enum(["another_day", "friend_cancelled"]).optional(),
+        doneOn: z.iso.date().optional(),
+      }),
+    )
+    .max(500),
 });
 const PipLine = z.object({
   friendId: z.string(),
@@ -43,8 +57,13 @@ const PipLine = z.object({
   to: z.int(),
   reason: z.enum(["broken_promise", "rhythm_ran_out", "overdue", "earned", "made_up"]),
 });
+// Per day settled: its result, the pips that moved and the stars this Submit paid on it (a Yes counts on its row's
+// day); then the streak after it.
 const Settled = z.object({
-  days: z.array(z.object({ day: z.string(), result: z.enum(["showed_up", "quiet", "missed"]), pips: z.array(PipLine) })),
+  days: z.array(
+    z.object({ day: z.string(), result: z.enum(["showed_up", "quiet", "missed"]), pips: z.array(PipLine), stars: PaidStars }),
+  ),
+  streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
 });
 const BadRequest = z.object({ error: z.literal("bad_request") });
 
@@ -105,10 +124,12 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
           description:
             "Every row that's required needs one of its two answers; the others may be left out and settle as they " +
             "stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move " +
-            "to today puts a rhythm nudge on today's board. Then each day settles in date order, and the answer says " +
-            "what each did: its result for the streak and each pip that moved. 400 when a required row is left out, " +
-            "an answer isn't one of the row's two, or a row isn't waiting. Sent again, the days are already settled: " +
-            "nothing changes and days is empty.",
+            "to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day " +
+            "with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. " +
+            "Then each day settles in date order, and the answer says what each did: its result for the streak, each " +
+            "pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't " +
+            "one of the row's two, after doesn't fit, or a row isn't waiting. Sent again, the days are already " +
+            "settled: nothing changes and days is empty.",
           security: [{ bearerAuth: [] }],
           body: Submit,
           response: { 200: Settled, 400: BadRequest, 401: Unauthorized, 404: NotFound },
@@ -124,7 +145,9 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
             day: d.day,
             result: d.result,
             pips: d.pips.map((p) => ({ friendId: p.friendId, from: p.from, to: p.to, reason: p.reason })),
+            stars: d.stars,
           })),
+          streak: { days: result.streak.days, best: result.streak.best, atRisk: result.streak.atRisk },
         };
       },
     );

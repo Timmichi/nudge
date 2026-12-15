@@ -7,8 +7,11 @@ import { daySql, todayFor } from "../../rules/day.js";
 import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
+import { paidInAll, type Paid } from "../promises/star-events.js";
+import { renewRhythms } from "../nudges/renew.js";
+import type { Award } from "../../rules/stars.js";
+import { streakOf, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
-import { streakOf } from "../../rules/streak.js";
 import { closeRows, settleDay, settledDays, waitingRows, type DaySettled, type Waiting } from "./settle.js";
 
 export interface Person {
@@ -45,9 +48,16 @@ export interface Given {
   bubbleId: string;
   friendId: string | null;
   answer: Answer;
+  // After a No on a promise with a friend (main spec F4 "What happens to the promised thing afterwards"): "Did it
+  // another day" on doneOn, one of the last 7 days, or "Priya cancelled", which takes the No back as not counting.
+  after?: "another_day" | "friend_cancelled" | undefined;
+  doneOn?: string | undefined;
 }
 
-export type Submitted = { status: "settled"; days: DaySettled[] } | { status: "bad_request"; reason: string };
+// Per day settled: its result, the pips that moved and the stars this Submit paid on it; and the streak after.
+export type Submitted =
+  | { status: "settled"; days: (DaySettled & { stars: Paid })[]; streak: Streak }
+  | { status: "bad_request"; reason: string };
 
 export interface CheckInStore {
   // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
@@ -57,6 +67,17 @@ export interface CheckInStore {
   // Answers every waiting day's rows (optional ones may be left blank and settle as they stand), then settles them.
   submit(person: Person, now: Date, given: Given[]): Promise<Submitted>;
 }
+
+// "Did it another day" (a day from the last 7, today included) and "Priya cancelled" follow only a No on a promise
+// with a friend.
+const afterFits = (g: Given, row: Waiting, today: string): boolean =>
+  g.after === undefined
+    ? g.doneOn === undefined
+    : g.answer === "no" &&
+      row.friendId !== null &&
+      (g.after === "friend_cancelled"
+        ? g.doneOn === undefined
+        : g.doneOn !== undefined && g.doneOn >= addDays(today, -7) && g.doneOn <= today);
 
 const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
@@ -188,37 +209,55 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
         const today = todayFor(person, now).date;
         const clock = clockFor(person, now);
         const you = { id: person.id, timeZone: person.timeZone };
+        const streak = async () => streakOf(await settledDays(db, you));
         const rows = await waitingRows(db, you, today);
-        const answerOf = (r: Waiting) => given.find((g) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId);
-        const isWaiting = (g: Given) => rows.some((r) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId);
+        const sameRow = (g: Given, r: Waiting) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId;
+        const answerOf = (r: Waiting) => given.find((g) => sameRow(g, r));
         // Sent again after it settled: none of its rows wait any more, and nothing changes.
-        if (given.length > 0 && !given.some(isWaiting)) return { status: "settled", days: [] };
+        if (given.length > 0 && !given.some((g) => rows.some((r) => sameRow(g, r)))) return { status: "settled", days: [], streak: await streak() };
         for (const g of given) {
-          const row = rows.find((r) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId);
+          const row = rows.find((r) => sameRow(g, r));
           if (row === undefined) return { status: "bad_request", reason: "not_waiting" };
-          if (!answersFor(row).includes(g.answer)) return { status: "bad_request", reason: "wrong_answer" };
+          if (!answersFor(row).includes(g.answer) || !afterFits(g, row, today)) return { status: "bad_request", reason: "wrong_answer" };
         }
         if (rows.some((r) => r.required && answerOf(r) === undefined)) return { status: "bad_request", reason: "unanswered" };
         // In date order, so stars and rhythms count on each day in turn.
+        const paid = new Map<string, Award[]>();
         for (const row of rows) {
-          const answer = answerOf(row)?.answer;
-          if (answer === "yes") {
-            const mine = row.bubble.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId);
-            await keepRows(db, person.id, row.bubble, mine, row.day, today);
-          } else if (answer === "no" || answer === "skip") {
-            await db.query(
+          const g = answerOf(row);
+          const mine = row.bubble.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId);
+          const keep = async (on: string) => {
+            const { awards } = await keepRows(db, person.id, row.bubble, mine, on, today);
+            paid.set(on, [...(paid.get(on) ?? []), ...awards]);
+          };
+          const answer = (state: string) =>
+            db.query(
               `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
-                 and friend_id is not distinct from $3::uuid and state = 'open'`,
-              [row.bubble.id, person.id, row.friendId, answer === "no" ? "missed" : "skipped"],
+                 and friend_id is not distinct from $3::uuid`,
+              [row.bubble.id, person.id, row.friendId, state],
             );
-          } else if (answer === "move_to_today") {
-            await db.query("update bubbles set day = $2 where id = $1", [row.bubble.id, today]);
-          }
+          if (g?.answer === "yes") await keep(row.day);
+          else if (g?.answer === "skip") await answer("skipped");
+          else if (g?.answer === "move_to_today") await db.query("update bubbles set day = $2 where id = $1", [row.bubble.id, today]);
+          else if (g?.after === "friend_cancelled") {
+            await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
+            await answer("friend_cancelled");
+          } else if (g?.after === "another_day" && g.doneOn !== undefined) {
+            // Done on or before its day: kept, counted that day. Later: broken (the day isn't cleared) and made up,
+            // so it takes no pip; its done_on stays to say so.
+            await keep(g.doneOn);
+            if (g.doneOn > row.day) await answer("missed");
+          } else if (g?.answer === "no") await answer("missed");
         }
         // What was left blank settles as it stands, and every day answered is settled, in order.
         await closeRows(db, you, rows.filter((r) => answerOf(r) === undefined), today);
         for (const day of new Set(rows.map((r) => r.day))) await markSettled(db, person, day, "submit", clock);
-        return { status: "settled", days: await settleDueIn(db, person, now) };
+        const days = await settleDueIn(db, person, now);
+        return {
+          status: "settled",
+          days: days.map((d) => ({ ...d, stars: paidInAll(paid.get(d.day) ?? []) })),
+          streak: await streak(),
+        };
       });
     },
   };
