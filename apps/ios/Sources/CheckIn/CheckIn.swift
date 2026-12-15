@@ -20,6 +20,8 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
         case justInTime = "just_in_time"
     }
 
+    /// The day it was left open on ("2026-12-14"): the same rhythm nudge can wait on more than one day.
+    let day: String
     let bubbleId: String
     /// nil on a promise to yourself.
     let friendId: String?
@@ -30,7 +32,7 @@ struct CheckInRow: Identifiable, Equatable, Sendable {
     /// after the day had started.
     let needsAnswer: Bool
 
-    var id: String { "\(bubbleId)/\(friendId ?? "")" }
+    var id: String { "\(day)/\(bubbleId)/\(friendId ?? "")" }
 }
 
 /// A row's answer, in the API's words.

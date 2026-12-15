@@ -7,6 +7,7 @@ import Observation
 @MainActor @Observable final class CheckInStore {
     /// One answer as Submit sends it.
     struct Sent: Equatable, Sendable {
+        let day: String
         let bubbleId: String
         let friendId: String?
         let answer: CheckInAnswer
@@ -75,7 +76,7 @@ import Observation
         let sent = rows.compactMap { row in
             answers[row.id].map {
                 Sent(
-                    bubbleId: row.bubbleId, friendId: row.friendId, answer: $0,
+                    day: row.day, bubbleId: row.bubbleId, friendId: row.friendId, answer: $0,
                     stillWant: $0 == .no ? stillWant[row.id] : nil)
             }
         }
@@ -94,12 +95,14 @@ import Observation
     var closesAt: Date? { days.map(\.closesAt).min() }
 
     /// The pill under the strip while anything waits: "3 to settle · closes 8:40 PM", in the last hour "3 to settle ·
-    /// closes in 42 min". nil with nothing waiting.
+    /// closes in 42 min", and "closing now" once it's past. nil with nothing waiting.
     func pillWords(now: Date) -> String? {
         guard let closesAt else { return nil }
         let count = rows.count
         let minutes = Int(closesAt.timeIntervalSince(now) / 60)
-        let closes = minutes < 60 ? "closes in \(max(minutes, 1)) min" : "closes \(Self.time(closesAt))"
+        // Past its closing time the server settles it on its next run, and the next read takes it away.
+        let closes =
+            minutes <= 0 ? "closing now" : minutes < 60 ? "closes in \(minutes) min" : "closes \(Self.time(closesAt))"
         return "\(count) to settle · \(closes)"
     }
 

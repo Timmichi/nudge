@@ -27,12 +27,15 @@ import Testing
 
     private static let closes = Date(timeIntervalSince1970: 1_800_000_000)
     private static let callPriya = CheckInRow(
-        bubbleId: "b1", friendId: "priya", title: "Call Priya", kind: .promise, answers: [.yes, .no], needsAnswer: true)
+        day: "2026-12-14", bubbleId: "b1", friendId: "priya", title: "Call Priya", kind: .promise,
+        answers: [.yes, .no], needsAnswer: true)
     private static let textNoah = CheckInRow(
-        bubbleId: "b2", friendId: "noah", title: "Text Noah", kind: .rhythm, answers: [.yes, .moveToToday],
+        day: "2026-12-14", bubbleId: "b2", friendId: "noah", title: "Text Noah", kind: .rhythm,
+        answers: [.yes, .moveToToday],
         needsAnswer: true)
     private static let run = CheckInRow(
-        bubbleId: "b3", friendId: nil, title: "Go for a run", kind: .promise, answers: [.yes, .no], needsAnswer: false)
+        day: "2026-12-14", bubbleId: "b3", friendId: nil, title: "Go for a run", kind: .promise, answers: [.yes, .no],
+        needsAnswer: false)
     private static let monday = CheckInDay(day: "2026-12-14", closesAt: closes, rows: [callPriya, textNoah, run])
 
     private func store(_ server: Server) async -> CheckInStore {
@@ -81,6 +84,18 @@ import Testing
         #expect(store.stillWant[Self.callPriya.id] == nil)
     }
 
+    // Break: one rhythm nudge waiting on two days answered as one row (from /code-review).
+    @Test func theSameBubbleOnTwoDaysIsTwoRows() async {
+        let tuesday = CheckInRow(
+            day: "2026-12-15", bubbleId: "b2", friendId: "noah", title: "Text Noah", kind: .rhythm,
+            answers: [.yes, .moveToToday], needsAnswer: true)
+        let store = await store(
+            Server([Self.monday, CheckInDay(day: "2026-12-15", closesAt: Self.closes, rows: [tuesday])]))
+        store.pick(.yes, for: Self.textNoah)
+        #expect(store.answers[tuesday.id] == nil)
+        #expect(store.left == 2)
+    }
+
     // Break: Submit sending the question under a No that was changed to Yes, or losing your answers when it fails.
     @Test func submitSendsTheAnswersAndKeepsThemWhenItFails() async {
         let server = Server([Self.monday], accepts: false)
@@ -96,18 +111,20 @@ import Testing
         let sent = await store.submit()
         #expect(
             sent == [
-                .init(bubbleId: "b1", friendId: "priya", answer: .no, stillWant: .friendCancelled),
-                .init(bubbleId: "b2", friendId: "noah", answer: .yes, stillWant: nil),
+                .init(day: "2026-12-14", bubbleId: "b1", friendId: "priya", answer: .no, stillWant: .friendCancelled),
+                .init(day: "2026-12-14", bubbleId: "b2", friendId: "noah", answer: .yes, stillWant: nil),
             ])
         #expect(store.days.isEmpty)
         #expect(store.pillWords(now: Self.closes) == nil)
     }
 
-    // Break: the pill not counting down in the last hour (main spec F7: "closes in 42 min").
+    // Break: the pill not counting down in the last hour (main spec F7: "closes in 42 min"), or still counting once
+    // the time has passed (from /code-review).
     @Test func thePillCountsDownInTheLastHour() async {
         let store = await store(Server([Self.monday]))
         let early = Self.closes.addingTimeInterval(-3 * 3600)
         #expect(store.pillWords(now: early) == "3 to settle · closes \(CheckInStore.time(Self.closes))")
         #expect(store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60)) == "3 to settle · closes in 42 min")
+        #expect(store.pillWords(now: Self.closes.addingTimeInterval(60)) == "3 to settle · closing now")
     }
 }
