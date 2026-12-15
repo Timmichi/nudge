@@ -40,7 +40,8 @@ const Submit = z.object({
     .array(
       z.object({
         bubbleId: z.string(),
-        friendId: z.string().nullable(),
+        // Null or left out for a promise to yourself (the app's generated client leaves a nil field out).
+        friendId: z.string().nullish(),
         answer: AnswerWord,
         // After a No on a promise with a friend: "Did it another day" (with doneOn, one of the last 7 days, today
         // included) or "Priya cancelled" (takes the No back: no pip, the day not missed for it, her rhythm renewed).
@@ -145,7 +146,8 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const result = await checkIns.submit(account, clock(), request.body.answers);
+        const given = request.body.answers.map((g) => ({ ...g, friendId: g.friendId ?? null }));
+        const result = await checkIns.submit(account, clock(), given);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
         return {

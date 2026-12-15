@@ -31,7 +31,7 @@ interface Waiting {
   days: { day: string; closesAt: string; streakAtRisk: boolean; streak: number; rows: Row[] }[];
 }
 const read = async (who: Signed) => (await call(who, "GET", "/v1/check-in")).json<Waiting>();
-const submit = (who: Signed, answers: ({ bubbleId: string; friendId: string | null; answer: string } & object)[], actionId = randomUUID()) =>
+const submit = (who: Signed, answers: ({ bubbleId: string; friendId?: string | null; answer: string } & object)[], actionId = randomUUID()) =>
   call(who, "POST", "/v1/check-in", { actionId, answers });
 const settled = async (userId: string) =>
   (await pool.query<{ day: string; result: string; left_open: unknown }>(
@@ -201,6 +201,16 @@ describe("POST /v1/check-in", () => {
     const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
     expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "showed_up" }] });
     expect(await stateOf(run, null)).toMatchObject({ state: "missed" });
+  });
+
+  // The app's generated client leaves a nil friendId out, so a promise to yourself comes with no friendId at all.
+  // Break: a 400 on every Submit that answers a promise to yourself.
+  it("takes an answer with no friendId as one for a promise to yourself", async () => {
+    const run = (await make(a, { day: "2026-12-12", friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, [{ bubbleId: run, answer: "yes" }]);
+    expect(answer.statusCode).toBe(200);
+    expect(await stateOf(run, null)).toMatchObject({ state: "done" });
   });
 
   // Break: B answering A's rows.

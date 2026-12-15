@@ -5979,7 +5979,6 @@
                       },
                       "required": [
                         "bubbleId",
-                        "friendId",
                         "answer"
                       ]
                     }
