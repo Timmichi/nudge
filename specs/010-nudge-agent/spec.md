@@ -4,7 +4,7 @@ Status: approved by the founder on 2026-12-14. The guardrails (section "Keeping 
 2026-12-14, all 12 decisions in the research report `reports/Nudge chat AI guardrails.md` (outside the repo). The
 behaviour comes from `nudge-rebuild-spec.md` F9, F11a, section 5 ("What the AI does, sees and costs") and Q26, Q29
 and Q33. Reminders (F11) are built alongside (#329); this file covers only what the agent does with them. Tim approved
-the rest on 2026-12-14; lines marked **(Open)** still wait for him.
+the rest on 2026-12-14.
 
 **The name.** "The Nudge agent" is the AI behind the action bar, the chat and every Ask Nudge pill, in documents and
 code (`agent`). On screen it is just "Nudge" ("Tell Nudge anything…", "Ask Nudge"): "agent" is an insider word.
@@ -31,7 +31,7 @@ tap. Nothing is saved, sent or changed until you tap.
 7. **Ask for ideas.** On a rhythm nudge (its sheet, or the top of "More ideas"): three ideas for that friend, each
    with its type and **Use this**; quick replies (Low-key, Outdoors, Big gesture, Only calls, Only texts, Something
    new, More like the first) or your own words bring three more. Also from the bar: "what should I do with Noah?"
-   gives the same three ideas for Noah **(Open)**.
+   gives the same three ideas for Noah (Tim 2026-12-14).
 8. **Ask Nudge on any card.** Every promise, reminder and note card has the Ask Nudge pill: tap it and the chat
    opens with the card pinned; Nudge shows the change on the card, and nothing changes until you save.
 9. **Draft a text.** On a Text bubble's Show up now sheet (F6), "Tell Nudge how" ("make it funnier", "mention the
@@ -57,7 +57,7 @@ decision, with their own tests).
 
 - **Nudge's mark:** two realistic soap bubbles with a rainbow film, a big one and a small one beside it (decided
   2026-12-14; art in `nudge-shots/logo/nudge-mark-two-bubbles.png`, outside the repo). It replaces the ✦ in the
-  pill, the orb, and beside Nudge's lines in the chat. **Open:** whether the bubbles pop when you tap the mark.
+  pill, the orb, and beside Nudge's lines in the chat. Tapping the mark pops its bubbles (Tim 2026-12-14).
 - **While Nudge works** ("cooking"): the big bubble breathes and small bubbles rise off it, wobble and pop into
   rainbow droplets (preview `nudge-shots/logo/round6-cooking.mp4`). With Reduce Motion, a slow fade instead. The
   mark and the animation are a NudgeUI change: their own PR with previews, approved before anything uses them.

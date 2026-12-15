@@ -31,7 +31,8 @@ written first; this plan lists only the tables and routes both need.
   `{ line, answer }` or one of Nudge's fixed outcomes (`off_topic`, `cannot_help`, `crisis`, `paused`, `daily_limit`).
   A resent `actionId` answers the same thing with no second call.
 - **`POST /v1/agent/tidy`**: `text` → `{ text }`, contact details masked and restored; falls back to the raw words.
-- **`POST /v1/agent/consent`**: `allow` (true / false) → 204; `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
+- **`POST /v1/agent/consent`**: `allow` (true / false) → 204; one Allow covers all of Nudge's AI (the agent, nightly
+  nudge ideas, text drafts; Tim 2026-12-14); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
 - **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside a `tell`, and the crisis outcome.
 - **`POST /v1/notes/today/lines/batch`**: `lines` (each `actionId`, `text` 1 to 500, `friendIds`), all-or-nothing;
   runs the crisis word list first. F6's one-line route is unchanged.
@@ -45,9 +46,13 @@ written first; this plan lists only the tables and routes both need.
 - **`src/modules/ai/`** stays the only place that calls Anthropic: `tell`, `tidy` and `screen` beside reroll and
   `text_draft`; the gate (consent, pause, caps from `calls.ts`, 2,000 characters, `@fastify/rate-limit` 5 a minute on
   `/v1/agent/*`, new); the crisis word list and the phone/email masking in `src/rules/` (plain functions, tested
-  alone); Zod answer forms with every length limit; the off switches `AGENT_ENABLED` and `AGENT_JOBS`.
+  alone); Zod answer forms with every length limit; the off switches `AGENT_ENABLED` and `AGENT_JOBS`. The cap count in `calls.ts` changes: `screen` rows never count (one
+  message = one of the 40), and the new results `off_topic`, `cannot_help` and `crisis` count like `ok` (Anthropic
+  charged for them); tests for both.
 - **`src/modules/agent/`**: the routes above. **`src/modules/reminders/`**: reminder routes and their checks, and a
-  pg-boss job each minute that sends due pings by APNs (idempotent: a ping sent is marked, never sent twice).
+  pg-boss job each minute that sends due pings by APNs (at least once: a ping is claimed before sending and marked sent after; one claimed over 5 minutes ago and not
+  marked is sent again, so a crash can repeat a ping but never lose one, and the APNs `collapse-id` is the ping's id,
+  so a repeat replaces the first on the phone; tests for a crash between send and mark, and for two runs at once).
 - **`apps/api/evals/`**: promptfoo config and the 51 cases; a CI job on changes to `modules/ai/**` or `evals/**` and
   nightly, with `ANTHROPIC_EVAL_KEY`; Node pinned to 22.22.2 or later there (promptfoo needs it).
 
