@@ -87,11 +87,12 @@ struct ShowUpSheet: View {
         }
     }
 
-    /// Who Call is for: the one friend, or the one picked while they're still on it (someone who cancelled since is
-    /// gone from the board, so who is asked again).
+    /// Who Call is for: the one picked while they're still on it, or the only friend when none was picked. Someone
+    /// picked who has since left the bubble is gone from the board, so who is asked again, even of one left.
     private func who(_ showUp: ShowUp) -> TodayBoard.Friend? {
         let friends = showUp.item.friends
-        return friends.count == 1 ? friends.first : friends.first { $0.id == picked }
+        if let picked { return friends.first { $0.id == picked } }
+        return friends.count == 1 ? friends.first : nil
     }
 
     /// Call's button, by what Contacts has for them: their number (several: pick one), or the way to get one.
