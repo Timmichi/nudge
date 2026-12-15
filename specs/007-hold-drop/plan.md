@@ -12,9 +12,10 @@ now"). Builds on F5 (merged through `0012_rerolled`).
   output checked with Zod, the same caps and log as reroll; no words kept.
 - **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); the draft and its friend are saved on the
   bubble, so a resent `actionId` with an `ok` call answers it with no AI call (`spec.md`, The API). Into `openapi.json`, then the Swift client.
-- **Change it (E, after Tim's OK on its API)**: the next migration (`bubbles.draft_before`, `ai_calls.given_back`);
-  `change` and `current` on the draft call in place of `tell`, stripped of phone numbers and emails as `specs/010`
-  rule 11 says; the count skips given-back calls; `POST /v1/bubbles/:id/draft/undo`. Then `openapi.json` and the
+- **Change it (E, after Tim's OK on its API)**: the next migration (`bubbles.draft_action_id`, `draft_before`,
+  `ai_calls.given_back`), saved in one update with `draft_text`; `change` and `current` on the draft call in place
+  of `tell`, phone numbers and emails masked and put back as F9's tidying does; the count skips given-back calls;
+  `POST /v1/bubbles/:id/draft/undo`, judged from the bubble row, never from `ai_calls`. Then `openapi.json` and the
   Swift client.
 - **`POST /v1/notes/today/lines`**: appends a line (id = `actionId`) to today's note and tags it to every friend sent.
 

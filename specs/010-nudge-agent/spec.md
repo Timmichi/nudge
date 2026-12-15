@@ -134,7 +134,7 @@ way past, and each has a test.
    in one transaction; a resend answers the lines already saved, so a retry never doubles them. The one-line
    `POST /v1/notes/today/lines` (007) is unchanged. If today's note hasn't room left (20,000 characters a day, F8), the button reads **Copy** instead
    and the line says "Today's note is full."; nothing is ever cut. A card's What ≤ 140, Details ≤ 500, a note card's
-   line ≤ 280, a draft ≤ 280, Nudge's line ≤ 100. Over → the whole answer is thrown away and you see "can't help". 5
+   line ≤ 280, a draft ≤ 500 (F6's limit), Nudge's line ≤ 100. Over → the whole answer is thrown away and you see "can't help". 5
    messages a minute. After 5 blocked messages in a Nudge day (harmful, refused, or can't help; off-topic and
    crisis don't count), the agent pauses for you until 3 AM.
 10. **Logs.** Each call's facts (who, when, purpose, result, tokens, cost) live as long as the account. Its words
@@ -183,7 +183,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 | Purpose | When | Answer form |
 |---|---|---|
 | `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ line, answer }`, answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; plus `offerNote` when the message reads like a note), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
-| `draft` | Change it in your own words on a Text draft (F6 owns the draft and its changes) | `{ draft }` or an exit |
+| `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
 
