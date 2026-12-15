@@ -301,7 +301,7 @@ struct HomeView: View {
             }
             return StagingTools(
                 addSamples: reloading { [api] in await TodaySamples.add(using: api) },
-                nextDay: reloading { [api] in await PretendDays.nextDay(using: api) },
+                nextDay: { days in await reloading { [api] in await PretendDays.nextDay(using: api, days: days) }() },
                 startOver: reloading { [api] in await PretendDays.startOver(using: api) })
         #else
             nil

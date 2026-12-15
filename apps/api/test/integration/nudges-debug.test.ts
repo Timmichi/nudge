@@ -84,6 +84,48 @@ describe("the staging-only nudge routes", () => {
     expect((await post(staging, a.authorization, "run-nudges")).json()).toEqual({ made: [] });
   });
 
+  // Break: +7 jumping to the seventh day and running only its night (Noah's nudge from Mon Dec 14 and Sam's from Thu
+  // Dec 17 never made, or made with the wrong day), or taking more than 7 days.
+  it("+7 days is seven Next days in a row", async () => {
+    // Noah added Tue Dec 8: due Tue Dec 15, shows from Sun Dec 13. Sam added Sat Dec 12: due Sat Dec 19, shows from
+    // Thu Dec 17.
+    const made = async (userId: string) =>
+      (
+        await pool.query<{ name: string; day: string; due_on: string; kind: string }>(
+          `select f.name, b.day::text as day, b.due_on::text as due_on, b.kind
+           from bubble_members p join bubbles b on b.id = p.bubble_id join friends f on f.id = p.friend_id
+           where p.user_id = $1 order by f.name, b.day`,
+          [userId],
+        )
+      ).rows;
+    const stepped = await you(staging);
+    const jumped = await you(staging);
+    for (const a of [stepped, jumped]) {
+      await weeklyFriend(a.id, "Noah", "2026-12-08");
+      await weeklyFriend(a.id, "Sam", "2026-12-12");
+    }
+
+    let last = "";
+    for (let night = 0; night < 7; night++) {
+      last = (await post(staging, stepped.authorization, "next-day")).json<{ today: string }>().today;
+    }
+    const plusSeven = await post(staging, jumped.authorization, "next-day?days=7");
+
+    expect(plusSeven.statusCode).toBe(200);
+    expect(plusSeven.json()).toEqual({ today: "2026-12-19" });
+    expect(last).toBe("2026-12-19");
+    expect(await daysAhead(jumped.id)).toBe(7);
+    expect(await made(jumped.id)).toEqual(await made(stepped.id));
+    expect((await made(jumped.id)).map(({ name, day }) => [name, day])).toEqual([
+      ["Noah", "2026-12-13"],
+      ["Sam", "2026-12-17"],
+    ]);
+
+    const tooFar = await post(staging, jumped.authorization, "next-day?days=8");
+    expect(tooFar.statusCode).toBe(400);
+    expect(await daysAhead(jumped.id)).toBe(7);
+  });
+
   // Break: Next day or Start over without the check, so pretend days reach someone else's bubble, or Start over
   // deletes your part of it.
   it("refuse Next day and Start over while you share a bubble with another account", async () => {
