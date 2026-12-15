@@ -6,9 +6,11 @@ import SwiftUI
 /// bottom never restart on a tab change.
 @MainActor @Observable final class ChromeState {
     private(set) var tab = TabBar.Tab.today
-    /// The list tab showing, or the last one shown while Today shows (Friends at first). The one header over the lists
-    /// shows its words, and keeps them while it fades out to Today.
+    /// The list tab showing, or the last one shown while Today shows (Friends at first).
     private(set) var listTab = TabBar.Tab.friends
+    /// Today's small line ("Tue, Dec 15"), written by Today: while Today shows, the header over the lists says it too,
+    /// so on a tab change the small line rolls from Today's to the list's and back (spec 009).
+    var todayLine = ""
     /// How far each list has scrolled (0 at the top): the header over the lists collapses with the one showing.
     var listScroll: [TabBar.Tab: CGFloat] = [:]
     var drawerOpen = false
@@ -50,16 +52,8 @@ import SwiftUI
         condensed = false
         trayOpen = false
         staged = false
-        let fromToday = tab == .today
         tab = next
-        guard next != .today else { return }
-        // Coming from Today the header over the lists is still hidden: it takes this tab's words at once and fades in
-        // with them, rather than rolling over from the last list's.
-        if fromToday {
-            withTransaction(\.animation, nil) { listTab = next }
-        } else {
-            listTab = next
-        }
+        if next != .today { listTab = next }
     }
 
     func closeSearch() {
@@ -110,4 +104,10 @@ struct CondenseRule {
         condensed = false
         anchor = offset
     }
+}
+
+extension EnvironmentValues {
+    /// The small line of the list tab showing, for Today's header to roll to while it fades out (spec 009). Nil
+    /// outside the tabs (previews).
+    @Entry var listLine: String?
 }

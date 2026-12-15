@@ -69,10 +69,13 @@ struct HomeView: View {
                                     }
                                     addFriend("")
                                 },
-                                pips: friends.pips(of:))
+                                pips: friends.pips(of:)
+                            )
+                            // The list's small line, for Today's to roll to as it fades out (spec 009).
+                            .environment(\.listLine, listLine(chrome.listTab))
                         }
                         // The list tabs under their one header, so going between them it stays put and its small
-                        // line rolls to the next tab's (spec 009). Today keeps its own.
+                        // line rolls to the next tab's (spec 009). Today keeps its own; its small line rolls too.
                         ZStack {
                             tabPage(.comingUp) {
                                 ComingUpView(

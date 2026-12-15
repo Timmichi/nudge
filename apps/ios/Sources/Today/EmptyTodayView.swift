@@ -10,14 +10,20 @@ struct EmptyTodayView: View {
     /// ≡: opens the drawer.
     var onMenu: () -> Void = {}
     var onAddFriend: () -> Void = {}
+    /// The app's frame (absent in the preview), told Today's small line for the header over the lists.
+    @Environment(ChromeState.self) private var chrome: ChromeState?
+    /// Today is the tab showing. While it's hidden the header says the list's small line, rolling over to it on a tab
+    /// change and back, in step with the list's header (spec 009). Its own line changes only at midnight, so it always
+    /// rolls.
+    @Environment(\.tabShown) private var shown
+    @Environment(\.listLine) private var listLine
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
-            TodayHeader(
-                date: now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), streak: 0, stars: 0,
-                onMenu: onMenu
-            )
-            .padding(.top, 2)
+            TodayHeader(date: shown ? ownLine : listLine ?? ownLine, streak: 0, stars: 0, onMenu: onMenu)
+                .contentTransition(reduceMotion ? .opacity : .numericText())
+                .padding(.top, 2)
             DayStrip(todayFaces: [], done: 0, total: 0, days: nextDays)
             Spacer()
             VStack(spacing: NudgeSpace.m) {
@@ -38,7 +44,10 @@ struct EmptyTodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in now = Date()
         }
+        .onChange(of: ownLine, initial: true) { _, line in chrome?.todayLine = line }
     }
+
+    private var ownLine: String { now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
 
     /// The next three days, with no one on them yet.
     private var nextDays: [StripDay] {
