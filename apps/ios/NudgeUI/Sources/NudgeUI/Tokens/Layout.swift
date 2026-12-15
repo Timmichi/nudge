@@ -16,25 +16,29 @@ public enum NudgeSpace {
 }
 
 /// The space in every sheet, so each one is laid out the same (Tim, 2026-12-14: "not a good consistency on these
-/// cards"). `NudgeSheet` applies them; a sheet's own content only uses `between` and `buttonGap`.
+/// cards"), with more room all round (board "Exploring · sheet glass and spacing", decided 2026-12-15: "the padding
+/// is not enough"). `NudgeSheet` applies them; a sheet's own content only uses `between` and `buttonGap`.
 public enum NudgeSheetSpace {
     /// The sheet's side margin, for its words and its buttons.
-    public static let side: CGFloat = 20
-    /// From the sheet's top edge to the eyebrow; the grabber sits in it.
-    public static let top: CGFloat = 24
+    public static let side: CGFloat = 24
+    /// From the sheet's top edge to the eyebrow; the grabber sits in it. Clear of the 44 pt corner's curve.
+    public static let top: CGFloat = 30
     /// Eyebrow to title.
-    public static let eyebrowToTitle: CGFloat = 8
+    public static let eyebrowToTitle: CGFloat = 10
     /// Title to the words under it.
     public static let titleToMessage: CGFloat = 8
     /// Between the rest: the words to the first field, field to field, and the eyebrow to the first field on a sheet
     /// with no title.
-    public static let between: CGFloat = 12
+    public static let between: CGFloat = 16
+    /// Inside a field, between its edge and its label and value.
+    public static let insideField: CGFloat = 16
     /// The last thing above the buttons to the first button.
-    public static let toButtons: CGFloat = 24
+    public static let toButtons: CGFloat = 28
     /// Between buttons, stacked or side by side.
-    public static let buttonGap: CGFloat = 10
-    /// Under the last button, above the bottom's safe area.
-    public static let bottom: CGFloat = 20
+    public static let buttonGap: CGFloat = 12
+    /// Under the last button, above the bottom's safe area. The floating sheet's own safe area adds the rest, so the
+    /// gap you see under the last button is about the same as the one above the eyebrow.
+    public static let bottom: CGFloat = 4
 }
 
 /// Corner radii from the final screens.

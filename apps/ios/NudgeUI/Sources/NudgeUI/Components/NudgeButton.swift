@@ -109,7 +109,7 @@ private struct NudgeButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         configuration.label
             .foregroundStyle(kind.foreground)
-            .frame(minHeight: tall ? 54 : 44)
+            .frame(minHeight: tall ? 62 : 52)
             .padding(.vertical, tall ? NudgeSpace.xs : 0)
             .padding(.horizontal, kind == .quiet ? 0 : NudgeSpace.l)
             .background {

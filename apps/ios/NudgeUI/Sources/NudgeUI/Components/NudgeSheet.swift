@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The one sheet frame every sheet uses (decided 2026-11-28): frosted glass, the system grabber, rounded 44, and the
-/// sheet's own content above a footer of buttons. Every gap comes from `NudgeSheetSpace`, so every sheet is laid out
+/// The one sheet frame every sheet uses (decided 2026-11-28; glass and spacing 2026-12-15): glass, the system
+/// grabber, rounded 44, and the sheet's own content above a footer of buttons. Every gap comes from `NudgeSheetSpace`, so every sheet is laid out
 /// the same (Tim, 2026-12-14). Present it with `.nudgeSheet(isPresented:)`, which makes it as tall as what's on it.
 ///
 /// The buttons sit at the sheet's bottom. While the keyboard is up they move to the end of the fields instead, reached
@@ -229,14 +229,14 @@ public struct NudgeField<Value: View>: View {
             value.font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(NudgeSpace.m)
+        .padding(NudgeSheetSpace.insideField)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
     }
 }
 
 extension View {
-    /// Presents `sheet` as Nudge's frosted, floating sheet: as tall as what's on it (`.fit`), or at full height for a
+    /// Presents `sheet` as Nudge's glass, floating sheet: as tall as what's on it (`.fit`), or at full height for a
     /// sheet that lists or picks (`.full`), so its buttons never sit over the answers.
     public func nudgeSheet<Sheet: View>(
         isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, @ViewBuilder sheet: @escaping () -> Sheet
@@ -246,10 +246,25 @@ extension View {
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
                 .presentationContentInteraction(.scrolls)
-                .presentationBackground {
-                    let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
-                    shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
-                }
+                .modifier(SheetBackground())
+        }
+    }
+}
+
+/// The sheet's glass. In light, iOS 26's own Liquid Glass sheet: clear glass while it floats, solid once swiped to
+/// full height (board "Exploring · sheet glass and spacing", decided 2026-12-15: the frosting under a 62–75% white
+/// tint read as solid white). In dark, Obsidian's near-black sheet with its hairline, as before.
+private struct SheetBackground: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .dark {
+            content.presentationBackground {
+                let shape = RoundedRectangle(cornerRadius: NudgeRadius.sheet)
+                shape.foregroundStyle(.clear).nudgeGlass(.sheet, in: shape)
+            }
+        } else {
+            content
         }
     }
 }
