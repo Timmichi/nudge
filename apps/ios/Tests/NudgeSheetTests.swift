@@ -100,7 +100,8 @@ import Testing
                 type: "rhythm", label: "Rhythm · due Fri", line: "This, or any catch-up by Fri",
                 extra: #","rerollsLeft":3,"notToday":"allowed""#))
         let words = NudgeWords(item: item, nudge: try #require(item.nudge), friend: noah)
-        #expect(words.eyebrow == "Rhythm nudge · Noah · due Fri")
+        #expect(words.eyebrow == "Rhythm nudge · Noah")
+        #expect(words.eyebrowEnd == "· due Fri")
         #expect(words.day(today: "2026-12-13") == "Due Fri, from your rhythm")
         #expect(words.why?.title == "Your rhythm")
         #expect(
@@ -113,7 +114,8 @@ import Testing
     @Test func aBirthdayNudgeSaysWhoseBirthdayAndTheirAge() async throws {
         let item = try await item(Self.today(type: "birthday", label: "Birthday · Dec 19", line: "Turns 30", extra: ""))
         let words = NudgeWords(item: item, nudge: try #require(item.nudge), friend: noah)
-        #expect(words.eyebrow == "Birthday nudge · Noah · Dec 19")
+        #expect(words.eyebrow == "Birthday nudge · Noah")
+        #expect(words.eyebrowEnd == "· Dec 19")
         #expect(words.why?.text == "Noah's birthday is Dec 19. Noah turns 30.")
     }
 

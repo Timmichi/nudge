@@ -147,7 +147,7 @@ struct PromiseSheet: View {
     }
 
     private var card: some View {
-        NudgeSheet(eyebrow: eyebrow) {
+        NudgeSheet(eyebrow: eyebrow, eyebrowEnd: promise.map { "· \(dayWords($0.day))" }) {
             who
             WhatField(text: $draft.text, names: friends.map { Self.firstName($0.shortName) })
             NudgeField("Details") {
@@ -201,11 +201,10 @@ struct PromiseSheet: View {
         .interactiveDismissDisabled(saving || changed)
     }
 
-    /// "New promise", or "Promise · Sam · Sat 28".
+    /// "New promise", or "Promise · Sam" before the day ("· Sat 28"), which always shows whole.
     private var eyebrow: String {
         guard let promise else { return "New promise" }
-        return (["Promise"] + promise.friends.map(\.shortName).prefix(1) + [dayWords(promise.day)])
-            .joined(separator: " · ")
+        return (["Promise"] + promise.friends.map(\.shortName).prefix(1)).joined(separator: " · ")
     }
 
     /// The person chip: the friends on it, or "Just you" with "Stars for you" under it.

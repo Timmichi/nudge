@@ -40,10 +40,16 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     var openFriends: [Friend] { friends.filter { $0.state == "open" } }
 
     /// "Basketball with Sam", "Dinner with Sam & Priya", "Go for a run": a sheet's small line.
-    var withWhom: String {
+    var withWhom: String { withNames.map { "\(text) \($0)" } ?? text }
+
+    /// "with Sam", "with Sam & Priya"; nil for a promise to yourself.
+    var withNames: String? {
         let names = openFriends.isEmpty ? friends.map(\.shortName) : openFriends.map(\.shortName)
-        return names.isEmpty ? text : "\(text) with \(Self.joined(names))"
+        return names.isEmpty ? nil : "with \(Self.joined(names))"
     }
+
+    /// The end of a sheet's one-line eyebrow, after the promise's words, which give way first: "with Sam · Today".
+    func eyebrowEnd(_ last: String) -> String { (withNames.map { "\($0) " } ?? "") + "· \(last)" }
 
     /// "Sam", "Sam & Priya", "Sam, Priya & Leo".
     static func joined(_ names: [String]) -> String {

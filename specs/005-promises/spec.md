@@ -19,7 +19,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    swap one.
 4. **Keep it**, on its day or early: stars once, the bonus if earned, counted on the day you did it.
 5. **Call it off** before its day (no cost), or **"I can't make it"** on its day (counts as broken; Keep the promise,
-   Call it off, "Sam cancelled"). Both are quiet buttons, like Skip: setting a promise aside is never maroon (2026-12-13). Then "Still want to…?": Pick a new day, Remind me, Skip. After "Sam cancelled":
+   then "Sam cancelled" with Sam's face and "No penalty", then Call it off with "Counts as broken": bordered options
+   with a second line, 2026-12-14). Both are quiet buttons, like Skip: setting a promise aside is never maroon (2026-12-13). Then "Still want to…?": Pick a new day, Remind me, Skip. After "Sam cancelled":
    "Sam can't make it. Another day?" / "Plans change. Pick one that works for you both.", the next 7 days as tiles,
    "Another date…", and a quiet "Went anyway? Mark it done" ("I went anyway"). A promise to yourself gets the same sheets, without the pip line or
    "… cancelled".

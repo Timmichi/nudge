@@ -99,10 +99,10 @@ struct DeleteAccountSheet: View {
     private var confirmed: Bool { typed.trimmingCharacters(in: .whitespaces).lowercased() == "delete" }
 
     var body: some View {
-        NudgeSheet(eyebrow: "Delete account") {
-            Text("Delete your account?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            Text("Everything goes: your friends, promises, notes and stars. It can't be undone.")
-                .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+        NudgeSheet(
+            eyebrow: "Delete account", title: "Delete your account?",
+            message: "Everything goes: your friends, promises, notes and stars. It can't be undone."
+        ) {
             NudgeButton("Just need a break? Sign out instead.", kind: .quiet) { Task { await signOut() } }
                 .disabled(isDeleting)
             NudgeField("Type delete to confirm") {

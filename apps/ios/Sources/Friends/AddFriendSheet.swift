@@ -174,8 +174,7 @@ struct AddFriendSheet: View {
     }
 
     private var closenessStep: some View {
-        NudgeSheet(eyebrow: "Adding \(first)") {
-            Text("How close are you with \(first)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        NudgeSheet(eyebrow: "Adding \(first)", title: "How close are you with \(first)?") {
             // The answers stay as they were sent while adding, so what's saved is what's shown (from CodeRabbit).
             Group {
                 ForEach(Array(Rhythm.closeness.enumerated()), id: \.offset) { index, answer in
@@ -232,13 +231,11 @@ struct AddFriendSheet: View {
     /// The same contact or whole name is in Recently deleted (no frame drawn; built like the other sheets): bring
     /// them back with everything of theirs, or add them as someone new.
     private func bringBackStep(_ id: String) -> some View {
-        NudgeSheet(eyebrow: "Adding \(first)") {
-            Text("Bring back your history with \(first)?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            Text(
-                "\(first) is in Recently deleted, with your catch-ups, promises and notes together. Bring them back as "
-                    + "they were, rhythm and birthday too, or start fresh as someone new."
-            )
-            .font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+        NudgeSheet(
+            eyebrow: "Adding \(first)", title: "Bring back your history with \(first)?",
+            message: "\(first) is in Recently deleted, with your catch-ups, promises and notes together. Bring them "
+                + "back as they were, rhythm and birthday too, or start fresh as someone new."
+        ) {
             if failed {
                 Text("Couldn't do that. Try again.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }

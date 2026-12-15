@@ -40,7 +40,7 @@ struct FriendPage: View {
                 sheet != nil
             } set: {
                 if !$0 { sheet = nil }
-            }, detents: [.large]
+            }
         ) {
             if let sheet { sheetView(sheet) }
         }
