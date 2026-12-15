@@ -162,6 +162,24 @@ describe("what's at stake", () => {
       ["2026-12-14", true],
     ]);
   });
+
+  // A day with only a promise to yourself left open settles quiet, so it never ends a streak. Thursday showed up,
+  // Friday's promise with Sam waits, Saturday has only a promise to yourself. Break: Saturday warned as if missed.
+  it("never puts a streak at stake on a day with only optional rows", async () => {
+    await pool.query("update users set created_at = '2026-12-10T09:00:00Z' where id = $1", [a.id]);
+    accounts.clock.now = at("2026-12-10T09:00:00Z");
+    const thursday = (await make(a, { day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${thursday}/done`, { actionId: randomUUID() });
+    accounts.clock.now = at("2026-12-11T09:00:00Z");
+    await make(a, { day: "2026-12-11", friendIds: [sam] });
+    accounts.clock.now = SAT_10AM;
+    await make(a, { day: "2026-12-12", friendIds: [] });
+    accounts.clock.now = SUN_10AM;
+    expect((await read(a)).days.map((d) => [d.day, d.streakAtRisk])).toEqual([
+      ["2026-12-11", false],
+      ["2026-12-12", false],
+    ]);
+  });
 });
 
 describe("POST /v1/check-in", () => {

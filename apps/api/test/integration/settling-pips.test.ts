@@ -138,6 +138,24 @@ describe("pips when a day settles", () => {
     expect(await moved(after("2026-12-09"))).toEqual(["2026-12-08 Sam 3→2 broken_promise"]);
   });
 
+  // CodeRabbit on #371: a nudge turned into a promise covers days from when it was promised, not from when the nudge
+  // was made. Priya, weekly, ran out Tue Dec 8; her nudge from Thu Dec 10 is promised on Wed Dec 16, after the overdue
+  // Tue Dec 15 ended. Break: that promise saving Tuesday's pip.
+  it("doesn't let a promise made from an older nudge cover a day before it was promised", async () => {
+    await pool.query("update friends set rhythm_days = 7 where id = $1", [priya]);
+    await pool.query("update friends set rhythm_days = null where id = $1", [sam]);
+    const made = await pool.query<{ id: string }>(
+      `insert into bubbles (kind, nudge_type, text, counts_as, day, due_on, created_at, written_by)
+       values ('nudge', 'rhythm', 'Send that playlist', 'text', '2026-12-10', '2026-12-08', $1, 'nudge') returning id`,
+      [onDay("2026-12-10")],
+    );
+    const playlist = made.rows[0]?.id ?? "";
+    await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, nudge_key) values ($1, $2, $3, $4)", [playlist, a.id, priya, `rhythm:${priya}`]);
+    accounts.clock.now = onDay("2026-12-16");
+    expect((await call(a, "POST", `/v1/bubbles/${playlist}/promise`, { day: "2026-12-17" })).statusCode).toBe(200);
+    expect(await moved(after("2026-12-15"))).toEqual(["2026-12-08 Priya 3→2 rhythm_ran_out", "2026-12-15 Priya 2→1 overdue"]);
+  });
+
   // CodeRabbit on #357: the day you add Sam counts toward his first pip. Break: Dec 1 left out, so no pip on Dec 3.
   it("counts the day a friend was added toward their first pip", async () => {
     await keptOn("2026-12-01");

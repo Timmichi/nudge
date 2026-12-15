@@ -165,9 +165,15 @@ async function markSettled(db: Db, person: Person, day: string, by: "submit" | "
 
 // The days after the last settled one and before today that wait for nothing, as they'll settle: for what's at stake on
 // a later waiting day (a showed-up Saturday between two waiting days counts).
-async function settlingBetween(db: Db, you: You, settled: Settled[], waiting: string[], today: string): Promise<Settled[]> {
+async function settlingBetween(
+  db: Db,
+  you: You,
+  settled: Settled[],
+  waiting: string[],
+  today: string,
+  first: string | undefined,
+): Promise<Settled[]> {
   const last = settled.at(-1)?.day;
-  const first = waiting[0];
   if (first === undefined) return [];
   const between: Settled[] = [];
   for (let day = last === undefined ? first : addDays(last, 1); day < today; day = addDays(day, 1)) {
@@ -250,7 +256,10 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         const you = { id: person.id, timeZone: person.timeZone };
         const settled = await settledDays(db, you);
         const waiting = [...new Set(rows.map((r) => r.day))];
-        const between = await settlingBetween(db, you, settled, waiting, today);
+        // Only a day with a row that must be answered can settle as missed; one with optional rows only (a promise to
+        // yourself, a late nudge) settles as it stands, like a day between (CodeRabbit on #373).
+        const required = [...new Set(rows.filter((r) => r.required).map((r) => r.day))];
+        const between = await settlingBetween(db, you, settled, required, today, waiting[0]);
         const days: CheckInDay[] = [];
         for (const day of waiting) {
           const shown = await db.query<{ closes_at: Date }>(
@@ -262,7 +271,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           );
           days.push({
             day,
-            streakAtRisk: atStake(settled, between, waiting, day),
+            streakAtRisk: atStake(settled, between, required, day),
             closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
             rows: rows
               .filter((r) => r.day === day)

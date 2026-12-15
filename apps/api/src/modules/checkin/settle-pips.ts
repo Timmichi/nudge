@@ -94,15 +94,17 @@ async function caughtUpBy(db: Db, you: You, friendId: string, last: string | nul
   return found.rows[0]?.d ?? null;
 }
 
-// The days of their promises with you that were open when `day` ended: made by then, and still open, kept after it, or
+// The days of their promises with you that were open when `day` ended: promised by then (a nudge turned into a
+// promise counts from that day, not from when the nudge was made), and still open, kept after it, or
 // broken on a later day (one broken that day doesn't cover it, made up or not). One made since never covers a day that
 // has passed.
 async function promiseDays(db: Db, you: You, friendId: string, day: string): Promise<string[]> {
   const found = await db.query<{ day: string }>(
     `select b.day::text as day from bubble_members p join bubbles b on b.id = p.bubble_id
-     where p.user_id = $1 and p.friend_id = $2 and b.kind = 'promise' and b.deleted_at is null and b.created_at < $4
+     where p.user_id = $1 and p.friend_id = $2 and b.kind = 'promise' and b.deleted_at is null
+       and coalesce(p.promised_on, ${daySql("b.created_at", "$4")}) <= $3::date
        and (p.state = 'open' or p.done_on > $3::date or (p.state = 'missed' and b.day > $3::date))`,
-    [you.id, friendId, day, dayEndsAt(you.timeZone, day)],
+    [you.id, friendId, day, you.timeZone],
   );
   return found.rows.map((r) => r.day);
 }

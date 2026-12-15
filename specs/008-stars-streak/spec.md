@@ -144,6 +144,10 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 - Undo on a make-up after its day settled keeps the pip it gave back (#368).
 - A friend added to an older promise after a day ended can make it cover that day's rhythm (#371).
 - Only a friend's latest break is kept, so a second break un-hides a nudge the first one hid (#372; needs break history).
+- A rhythm nudge left open through a break doesn't come back when the break ends (#366).
+- The hourly job settles with the time zone it read when listing accounts, not the one at its turn (#366).
+- Next day: a check-in read still running during Start over can mark the new days settled (#366).
+- Next day: on a daylight-saving night, a make-up's day can be dated one day later than the one shown (#373).
 
 ## The API (OK'd 2026-12-14)
 
