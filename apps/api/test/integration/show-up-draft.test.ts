@@ -57,6 +57,14 @@ const textPromise = async (friendIds = [sam], day = "2026-12-10", countsAs = "te
   (await make(a, { friendIds, day, text: "Ask about the interview", details: "It was on Tuesday.", countsAs })).json<{ id: string }>()
     .id;
 
+// 40 AI calls today already (F5's cap).
+const atDailyLimit = () =>
+  pool.query(
+    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
+     select $1, 'reroll', 'claude-haiku-5-5', 1500, 400, 0.00035, 'ok', $2 from generate_series(1, 40)`,
+    [a.id, la("2026-12-10T09:00:00")],
+  );
+
 beforeAll(async () => {
   accounts = await testAccounts(pool, { ai });
 });
@@ -99,11 +107,7 @@ describe("POST /v1/bubbles/:id/draft", () => {
     replies.push(answer("Four"));
     const last = { actionId: randomUUID(), friendId: sam };
     expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, last))).toEqual([200, { text: "Four", draftsLeft: 0 }]);
-    await pool.query(
-      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
-       select $1, 'reroll', 'claude-haiku-5-5', 1500, 400, 0.00035, 'ok', $2 from generate_series(1, 40)`,
-      [a.id, la("2026-12-10T09:00:00")],
-    );
+    await atDailyLimit();
     expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, last))).toEqual([200, { text: "Four", draftsLeft: 0 }]);
     expect(sent).toHaveLength(4);
   });
@@ -181,11 +185,7 @@ describe("POST /v1/bubbles/:id/draft", () => {
   // Section 5: 40 calls a Nudge day; "at the cap no call is made". Break: a call made over the cap, or the 409 missing.
   it("answers daily_limit at 40 calls today, with no call made", async () => {
     const id = await textPromise();
-    await pool.query(
-      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
-       select $1, 'reroll', 'claude-haiku-5-5', 1500, 400, 0.00035, 'ok', $2 from generate_series(1, 40)`,
-      [a.id, la("2026-12-10T09:00:00")],
-    );
+    await atDailyLimit();
     expect(await result(draft(a, id, sam))).toEqual([409, { error: "daily_limit" }]);
     expect(sent).toHaveLength(0);
   });
