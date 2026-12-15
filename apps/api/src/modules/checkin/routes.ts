@@ -22,7 +22,15 @@ const Row = z.object({
   // The row's two answers, in the order shown: Yes first.
   answers: z.array(AnswerWord),
 });
-const Day = z.object({ day: z.string(), closesAt: z.iso.datetime(), rows: z.array(Row) });
+// streakAtRisk: settling the day as missed would end the streak (never miss twice), for "Settle by 8:40 PM to keep
+// your 12-day streak" rather than "Monday counts as missed at 8:40 PM"; streak is the streak's length now.
+const Day = z.object({
+  day: z.string(),
+  closesAt: z.iso.datetime(),
+  streakAtRisk: z.boolean(),
+  streak: z.int(),
+  rows: z.array(Row),
+});
 const Waiting = z.object({ days: z.array(Day) });
 
 const DAY_MS = 86_400_000;
@@ -49,10 +57,12 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const days = await checkIns.read(account, clock());
+        const { days, streak } = await checkIns.read(account, clock());
         return {
           days: days.map((d) => ({
             day: d.day,
+            streakAtRisk: d.streakAtRisk,
+            streak,
             // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
             closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
             rows: d.rows.map((r) => ({

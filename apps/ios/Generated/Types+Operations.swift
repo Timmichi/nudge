@@ -14503,6 +14503,10 @@ internal enum Operations {
                             internal var day: Swift.String
                             /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/closesAt`.
                             internal var closesAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/streakAtRisk`.
+                            internal var streakAtRisk: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/streak`.
+                            internal var streak: Swift.Int
                             /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload`.
                             internal struct rowsPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/bubbleId`.
@@ -14593,19 +14597,27 @@ internal enum Operations {
                             /// - Parameters:
                             ///   - day:
                             ///   - closesAt:
+                            ///   - streakAtRisk:
+                            ///   - streak:
                             ///   - rows:
                             internal init(
                                 day: Swift.String,
                                 closesAt: Foundation.Date,
+                                streakAtRisk: Swift.Bool,
+                                streak: Swift.Int,
                                 rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload
                             ) {
                                 self.day = day
                                 self.closesAt = closesAt
+                                self.streakAtRisk = streakAtRisk
+                                self.streak = streak
                                 self.rows = rows
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case day
                                 case closesAt
+                                case streakAtRisk
+                                case streak
                                 case rows
                             }
                         }

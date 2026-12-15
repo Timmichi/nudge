@@ -7,7 +7,8 @@ import { daySql, todayFor } from "../../rules/day.js";
 import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
 import { addDays } from "../../rules/today.js";
 import type { Db, FriendOn } from "../promises/read.js";
-import { closeRows, settleDay, waitingRows, type DaySettled, type Waiting } from "./settle.js";
+import { streakOf } from "../../rules/streak.js";
+import { closeRows, settleDay, settledDays, waitingRows, type DaySettled, type Waiting } from "./settle.js";
 
 export interface Person {
   id: string;
@@ -28,14 +29,22 @@ export interface CheckInRow {
 export interface CheckInDay {
   day: string;
   closesAt: Date;
+  // Settling it as missed (after any earlier waiting days settle missed too) would end the streak: never miss twice.
+  streakAtRisk: boolean;
   rows: CheckInRow[];
+}
+
+// The days waiting, and the streak now, for what's at stake ("Settle by 8:40 PM to keep your 12-day streak").
+export interface CheckIn {
+  days: CheckInDay[];
+  streak: number;
 }
 
 export interface CheckInStore {
   // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
   settleDue(person: Person, now: Date): Promise<DaySettled[]>;
   // The days waiting for you, oldest first. The first read of a day starts its 12 hours.
-  read(person: Person, now: Date): Promise<CheckInDay[]>;
+  read(person: Person, now: Date): Promise<CheckIn>;
 }
 
 const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -130,6 +139,8 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
         const today = todayFor(person, now).date;
         const clock = clockFor(person, now);
         const rows = await waitingRows(db, { id: person.id, timeZone: person.timeZone }, today);
+        const settled = await settledDays(db, { id: person.id, timeZone: person.timeZone });
+        const ifMissed = [...settled];
         const days: CheckInDay[] = [];
         for (const day of new Set(rows.map((r) => r.day))) {
           const shown = await db.query<{ closes_at: Date }>(
@@ -139,8 +150,10 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
              returning closes_at`,
             [person.id, day, clock, closesAt(person.timeZone, day, clock)],
           );
+          ifMissed.push({ day, result: "missed" });
           days.push({
             day,
+            streakAtRisk: streakOf(ifMissed).lastLost?.on === day,
             closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
             rows: rows
               .filter((r) => r.day === day)
@@ -154,7 +167,7 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
               })),
           });
         }
-        return days;
+        return { days, streak: streakOf(settled).days };
       });
     },
   };

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
@@ -26,7 +27,7 @@ interface Row {
   answers: string[];
 }
 interface Waiting {
-  days: { day: string; closesAt: string; rows: Row[] }[];
+  days: { day: string; closesAt: string; streakAtRisk: boolean; streak: number; rows: Row[] }[];
 }
 const read = async (who: Signed) => (await call(who, "GET", "/v1/check-in")).json<Waiting>();
 const settled = async (userId: string) =>
@@ -70,7 +71,7 @@ describe("GET /v1/check-in", () => {
     accounts.clock.now = SUN_10AM;
     const waiting = await read(a);
     expect(waiting.days).toHaveLength(1);
-    expect(waiting.days[0]).toMatchObject({ day: "2026-12-12", closesAt: "2026-12-13T21:00:00.000Z" });
+    expect(waiting.days[0]).toMatchObject({ day: "2026-12-12", closesAt: "2026-12-13T21:00:00.000Z", streakAtRisk: false, streak: 0 });
     expect(waiting.days[0]?.rows).toEqual(
       expect.arrayContaining([
         { bubbleId: basketball, friendId: sam, shortName: "Sam", title: "Basketball", kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
@@ -90,6 +91,24 @@ describe("GET /v1/check-in", () => {
     accounts.clock.now = SUN_10AM;
     await read(a);
     expect(await settled(a.id)).toEqual([{ day: "2026-12-12", result: "quiet", left_open: [] }]);
+  });
+
+  // Tim, 2026-12-15: the check-in says what's at stake. Thursday showed up, Friday broke: Saturday settling as missed
+  // would be the second miss in a row and end the 1-day streak. Break: streakAtRisk from the wrong day, or the streak
+  // counted with today.
+  it("says when a waiting day settling as missed would end the streak", async () => {
+    await pool.query("update users set created_at = $2 where id = $1", [a.id, at("2026-12-10T09:00:00Z")]);
+    accounts.clock.now = at("2026-12-10T09:00:00Z");
+    const thursday = (await make(a, { day: "2026-12-10", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${thursday}/done`, { actionId: randomUUID() });
+    accounts.clock.now = at("2026-12-11T09:00:00Z");
+    const friday = (await make(a, { day: "2026-12-11", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${friday}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    accounts.clock.now = SAT_10AM;
+    await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const waiting = await read(a);
+    expect(waiting.days.map((d) => [d.day, d.streakAtRisk, d.streak])).toEqual([["2026-12-12", true, 1]]);
   });
 
   // Break: B reading A's check-in.
