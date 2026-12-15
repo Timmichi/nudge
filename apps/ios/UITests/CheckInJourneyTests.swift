@@ -89,12 +89,14 @@ final class CheckInJourneyTests: XCTestCase {
     @MainActor
     private func answerEveryRowYes(_ app: XCUIApplication) {
         let footer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Submit'")).firstMatch
+        // The sheet's own scroll view: its title scrolls away, so swipe on what holds it.
+        let sheet = app.scrollViews.containing(NSPredicate(format: "label == 'Did these happen yesterday?'")).firstMatch
         for _ in 0..<6 where !app.buttons["Submit"].exists {
             for yes in app.buttons.matching(NSPredicate(format: "label == 'Yes'")).allElementsBoundByIndex
             where yes.isHittable && !yes.isSelected && yes.frame.maxY < footer.frame.minY {
                 yes.tap()
             }
-            app.staticTexts["Did these happen yesterday?"].swipeUp()
+            sheet.swipeUp()
         }
     }
 
@@ -130,7 +132,11 @@ final class CheckInJourneyTests: XCTestCase {
             XCTAssertTrue(app.textFields["First name"].waitForExistence(timeout: 5))
             app.textFields["First name"].typeText(name)
             app.buttons["Next"].tap()
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch.tap()
+            let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+            // A tap on Next while the keyboard is still finishing the name can be dropped: tap it once more.
+            if !close.waitForExistence(timeout: 5) { app.buttons["Next"].tap() }
+            XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+            close.tap()
             app.buttons["Add \(name)"].tap()
             XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 10), "\(name) should be in the list")
         }
