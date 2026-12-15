@@ -120,3 +120,5 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - A remembered line on a day whose note is in Recently deleted goes on that note (nothing can delete a note until F8).
 - The day's 20,000-character limit for a note: checked when F8 lets you type one; a remembered line is 500 at most.
 - Missing frames: the Text sheet with no draft (cap or AI failure), and Call with no number or several numbers.
+- Show up now · Call kept open while another phone changes the bubble (a promise's only friend swapped, its contact
+  relinked): it follows the board, so "We talked" can finish the new friend's part. Two phones only; Tim's one can't.

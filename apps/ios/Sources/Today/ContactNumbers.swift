@@ -50,17 +50,34 @@ enum ContactNumbers {
     }
 
     /// The `tel:` link that starts a call: the number's digits, a leading +, and * and #, so spaces and brackets
-    /// never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the number.
+    /// never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the number;
+    /// other letters are keypad letters (1-800-FLOWERS), dialled as their digits.
     static func callLink(_ number: String) -> URL? {
         let trimmed = number.trimmingCharacters(in: .whitespaces)
-        let main = trimmed.prefix { !$0.isLetter && $0 != "," && $0 != ";" }
-        let kept = main.filter { ($0.isASCII && $0.isNumber) || $0 == "*" || $0 == "#" }
-        guard kept.contains(where: \.isNumber) else { return nil }
+        let cut = trimmed.range(of: #"(?i)\s*(x|ext\.?|extension)\s*\d|[,;]"#, options: .regularExpression)
+        let main = cut.map { trimmed[..<$0.lowerBound] } ?? Substring(trimmed)
+        guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
+        let kept = String(
+            main.compactMap { character -> Character? in
+                if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
+                    return character
+                }
+                return keypad[Character(character.lowercased())]
+            })
         var link = URLComponents()
         link.scheme = "tel"
         link.path = (trimmed.hasPrefix("+") ? "+" : "") + kept
         return link.url
     }
+
+    /// A phone keypad's letters and their digits.
+    private static let keypad: [Character: Character] = {
+        let keys: [(String, Character)] = [
+            ("abc", "2"), ("def", "3"), ("ghi", "4"), ("jkl", "5"), ("mno", "6"), ("pqrs", "7"), ("tuv", "8"),
+            ("wxyz", "9"),
+        ]
+        return Dictionary(uniqueKeysWithValues: keys.flatMap { letters, digit in letters.map { ($0, digit) } })
+    }()
 
     /// Apple Maps' directions to a place, by its words as typed ("Café Luna").
     static func directionsLink(to place: String) -> URL? {

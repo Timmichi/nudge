@@ -58,6 +58,9 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("+1 (555) 123-4567 x89")?.absoluteString == "tel:+15551234567")
         #expect(ContactNumbers.callLink("555 123 4567,89")?.absoluteString == "tel:5551234567")
         #expect(ContactNumbers.callLink("*86")?.absoluteString == "tel:*86")
+        #expect(ContactNumbers.callLink("555 123 4567 ext. 22")?.absoluteString == "tel:5551234567")
+        // From CodeRabbit: a vanity number rang 1800, cut at its first letter. Keypad: F3 L5 O6 W9 E3 R7 S7.
+        #expect(ContactNumbers.callLink("1-800-FLOWERS")?.absoluteString == "tel:18003569377")
     }
 
     /// Breaks if Directions shows on a kind with no place to go (spec F6: only Help and Meet up, only with a place), or
