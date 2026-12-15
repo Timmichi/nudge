@@ -13,9 +13,9 @@ final class CheckInJourneyTests: XCTestCase {
         app.launch()
         app.buttons["test-sign-in-button"].tap()
         addFriends(app, ["Priya", "Noah", "Leo"])
+        backToToday(app)
         staging(app, "Fill Today with samples", until: "Go back to Today")
         staging(app, "Next day", until: "It's now")
-        backToToday(app)
 
         XCTAssertTrue(
             app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 20),
@@ -43,9 +43,7 @@ final class CheckInJourneyTests: XCTestCase {
             app.staticTexts["Did these happen yesterday?"].waitForExistence(timeout: 5), "The pill should open it again"
         )
 
-        for yes in app.buttons.matching(NSPredicate(format: "label == 'Yes'")).allElementsBoundByIndex {
-            yes.tap()
-        }
+        answerEveryRowYes(app)
         XCTAssertTrue(app.buttons["Submit"].isEnabled, "Every row answered should turn Submit on")
         app.buttons["Submit"].tap()
         XCTAssertTrue(
@@ -83,12 +81,37 @@ final class CheckInJourneyTests: XCTestCase {
             last = answer.label
         }
         app.buttons["Back"].tap()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 5), "Back should leave Settings")
     }
 
+    /// Taps Yes on every row, scrolling the sheet, until Submit has nothing left. Only Yes buttons above the footer,
+    /// so a tap never lands on Submit.
+    @MainActor
+    private func answerEveryRowYes(_ app: XCUIApplication) {
+        let footer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Submit'")).firstMatch
+        for _ in 0..<6 where !app.buttons["Submit"].exists {
+            for yes in app.buttons.matching(NSPredicate(format: "label == 'Yes'")).allElementsBoundByIndex
+            where yes.isHittable && !yes.isSelected && yes.frame.maxY < footer.frame.minY {
+                yes.tap()
+            }
+            app.staticTexts["Did these happen yesterday?"].swipeUp()
+        }
+    }
+
+    /// The tab bar's Today, once the tab bar can be tapped.
     @MainActor
     private func backToToday(_ app: XCUIApplication) {
-        app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
-            .max { $0.frame.minY < $1.frame.minY }?.tap()
+        let deadline = Date.now.addingTimeInterval(10)
+        var tab: XCUIElement?
+        while Date.now < deadline {
+            tab = app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+                .filter(\.isHittable).max { $0.frame.minY < $1.frame.minY }
+            if tab != nil { break }
+            sleep(1)
+        }
+        XCTAssertNotNil(tab, "The tab bar should have Today")
+        tab?.tap()
+        sleep(1)
     }
 
     /// Adds friends from the empty Today, then Friends' + (Close friends each).
