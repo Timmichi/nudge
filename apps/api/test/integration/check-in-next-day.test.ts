@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { checkInStore } from "../../src/modules/checkin/store.js";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 
 // What waits for the check-in, and Next day moving its clocks (nudge-rebuild-spec F7 "Settling a day"; "Next day
@@ -140,6 +141,14 @@ describe("Next day and the check-in", () => {
       [a.id, noah],
     );
     expect(left.rows).toEqual([{ settled: 0, clocks: 0, pips: 3, lost: null }]);
+  });
+
+  // CodeRabbit on #366: the hourly job read days_ahead = 3, then Start over set it back to 0 before the job took the
+  // lock. Break: the job settling today and the next two days as if still 3 days ahead, which nothing can undo.
+  it("settles with the pretend days as they are now, not as the job read them", async () => {
+    await checkInStore(pool, { pretendDays: true }).settleDue({ id: a.id, timeZone: "America/New_York", daysAhead: 3 }, SAT_3PM);
+    const days = await pool.query("select day::text as day from settled_days where user_id = $1 and day >= '2026-12-12'", [a.id]);
+    expect(days.rows).toEqual([]);
   });
 
   // Break: an earlier day's nudge answered from Today after it went to the check-in.

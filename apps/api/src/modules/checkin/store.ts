@@ -188,10 +188,16 @@ async function settleDueIn(db: Db, person: Person, now: Date): Promise<DaySettle
 
 // pretendDays: staging and the Mac read days_ahead (Next day); production never does.
 export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): CheckInStore {
+  // Under the lock, your pretend days as they are now: the hourly job read them earlier, and a Start over or Next day
+  // since then (which take the same lock) wins.
   const settleDue = (person: Person, now: Date) =>
     inTransaction(pool, async (db) => {
       await lock(db, person.id);
-      return settleDueIn(db, person, now);
+      if (!pretendDays) return settleDueIn(db, person, now);
+      const found = await db.query<{ days_ahead: number }>("select days_ahead from users where id = $1", [person.id]);
+      const daysAhead = found.rows[0]?.days_ahead;
+      if (daysAhead === undefined) return [];
+      return settleDueIn(db, { ...person, daysAhead }, now);
     });
   return {
     settleDue,
