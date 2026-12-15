@@ -15,6 +15,8 @@ struct BottomChrome: View {
     let onSoon: (String) -> Void
     @Namespace private var glass
     @FocusState private var typing: Bool
+    /// The room above the keyboard, below the top of the screen: the box grows to half of it (Tim, 2026-12-15).
+    @State private var room: CGFloat?
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
     @FocusState private var searching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -41,6 +43,14 @@ struct BottomChrome: View {
         .nudgeChromeShadow(onSoftPage: !onToday)
         .padding(.horizontal, docked ? NudgeChrome.keyboardInset : NudgeChrome.side)
         .padding(.bottom, docked ? NudgeChrome.keyboardInset : 0)
+        // All the room the frame gives, the pieces at its bottom, so the box knows how far it may grow. The empty room
+        // above them takes no taps.
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            room = $0
+        }
         // Only the box and search ride on the keyboard.
         .ignoresSafeArea(.keyboard, edges: docked ? [] : .bottom)
         .animation(motion, value: chrome.boxOpen)
@@ -154,7 +164,8 @@ struct BottomChrome: View {
             },
             onReminder: { soon("Reminders are coming soon") },
             onSpeak: { soon("Talking to Nudge is coming soon") },
-            onSend: { soon("Telling Nudge is coming soon") }
+            onSend: { soon("Telling Nudge is coming soon") },
+            tallest: room.map { $0 / 2 }
         )
         .glassEffectID("entry", in: glass)
         // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set again
