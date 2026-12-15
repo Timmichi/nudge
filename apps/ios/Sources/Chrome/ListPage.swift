@@ -71,7 +71,9 @@ struct ListPage<Pinned: View, Content: View>: View {
 /// going between them the menu stays put, the small line rolls over to the next tab's letter by letter (with Reduce
 /// Motion it crossfades), and the bar's one-line title crossfades in place. It collapses with the list showing. While
 /// Today shows (it has its own header) it's hidden and its small line says Today's, so it rolls from Today's to the
-/// list's as it fades in, and back as it fades out (spec 009).
+/// list's as it fades in, and back as it fades out (spec 009). Hidden, it's also at rest with nothing of a list's own
+/// (no folded title, frost or Add a friend), so it fades in from that, never from the last list's, which may not be the
+/// one coming (from /code-review).
 struct ListTabsHeader: View {
     let chrome: ChromeState
     /// Each list tab's small line ("27 friends · 3 need you").
@@ -86,9 +88,9 @@ struct ListTabsHeader: View {
         let shown = chrome.tab != .today
         PageHeaderBar(
             line: shown ? line(tab) : chrome.todayLine, title: tab.rawValue,
-            collapse: HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0), onMenu: onMenu
+            collapse: shown ? HeaderCollapse.progress(scrolled: chrome.listScroll[tab] ?? 0) : 0, onMenu: onMenu
         ) {
-            if tab == .friends {
+            if shown && tab == .friends {
                 Chip(systemImage: "person.badge.plus", label: "Add a friend", action: onAddFriend)
             }
         }
