@@ -27,19 +27,24 @@ Tim's OK):
 
 - **Migration** (the next free number after F7's): `bubble_changes_kind` gains `promised`, replaced NOT VALID then
   validated as `0012` does.
-- **`POST /v1/bubbles/:id/promise`** takes the app's `actionId`, optional as today (installed apps send only `day`;
-  a request without it still promises and records the change), and writes a `promised` change row whose `old` keeps
-  the nudge as it was (`kind`, `due_on`, `rerolls_left`, `day`, `first_day`, `counts_as`, `promised_counts_as`,
-  `text`, `details`, `time`, `place`, and each row's `promised_on`), and `new.after` the promise's fingerprint. It
-  still answers the bubble at the top level, as installed apps read it, with one more field, `changeId` (older apps
-  skip fields they don't know). Already a promise: the same answer with that row's `changeId`, so a resent tap can
-  still Undo; one promised before S1 has no such row, so it answers as today, with no `changeId`.
+- **`POST /v1/bubbles/:id/promise`** takes the app's `actionId`. Installed apps send only `day` and have no Undo:
+  for them the server makes the action id, as the database needs one. It writes a `promised` change row whose `old`
+  keeps the nudge as it was (`kind`, `due_on`, `rerolls_left`, `day`, `first_day`, `counts_as`, `promised_counts_as`,
+  `text`, `details`, `time`, `place`, each row's `promised_on`, and each friend's rhythm due day), and `new.after`
+  the promise's fingerprint. It still answers the bubble at the top level, as installed apps read it, with one more
+  field, `changeId`. A resend finds its change by `actionId`: still a promise, the same answer and `changeId`;
+  undone since, the nudge as it is now, not promised again. Already a promise with no row (made before S1, or
+  from the card): answered as today, with no `changeId`.
 - **`POST /v1/bubbles/:id/undo`** takes it back like the others (10 s, latest change only, else 409 `too_late`;
   a resent Undo of the same change answers the restored bubble again): the same nudge returns, same id, words,
-  rerolls left and due day. Today's Undo writes back only some columns and no `promised_on`, so S1 extends it to
-  write back the nudge's `kind`, `due_on`, `rerolls_left` and `first_day`, and to set each row's `promised_on` back
-  to null. Any edit after the promise, even one changed back (a time added, then taken off), ends Undo: the row keeps
-  the promise's `updated_at`, and Undo is 409 once it differs. Nothing was earned, so nothing is paid back; a rhythm nudge counts down from where it was.
+  rerolls left and due day. S1 extends Undo to write back the nudge's `kind`, `due_on`, `rerolls_left` and
+  `first_day`, and each row's `promised_on` to null. It's 409 after any edit, even one changed back: S1 makes every
+  edit of a promise, its friends included, touch the bubble's `updated_at`, which the row keeps. It's 409 too once
+  a friend's rhythm due day moved (a catch-up kept meanwhile), so a renewal is never undone. Nothing was earned, so
+  nothing is paid back.
+
+**Order:** I1 and I2 merge only with S1 and I3. Until Undo exists, a mistaken tap is a promise for today, and
+calling it off the same day counts as missed (`call-off.ts`).
 
 ## iOS (`apps/ios`): a `gh stack`, one visible change per PR
 
@@ -49,8 +54,9 @@ Tim's OK):
   takes the pill away, Undo with it (a saved time is a later change Undo would refuse). The nudge
   sheet's Promise and the drop on Promise call it for a today-only or dated nudge; Remind me instead (Soon) moves to
   that sheet as a quiet line.
-- **I2 The rhythm day row.** PROMISE FOR on the rhythm nudge's sheet (today to the due day; on the due day only
-  Today; overdue, the next 7; More… opens the month picker the card has), Not today as a quiet line, the
+- **I2 The rhythm day row.** PROMISE FOR on the rhythm nudge's sheet (today to the due day, from the friend's
+  `rhythmDueOn`, which the server reckons as it checks a promise's last day; on the due day only Today; overdue, the
+  next 7; More… opens the month picker, whose Promise button stays off past the last day, with a line saying why), Not today as a quiet line, the
   "Due Fri, from your rhythm · Fixed" row gone. A drop on Promise opens the sheet with just that row
   (`TodaySheet.promiseDay`). `PromiseSheet.Mode.fromNudge` and its code go.
 - **I3 Undo** on the pill, after S1: the pill's Undo calls the existing undo with the promise's `changeId`.
