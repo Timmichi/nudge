@@ -27,17 +27,19 @@ Tim's OK):
 
 - **Migration** (the next free number after F7's): `bubble_changes_kind` gains `promised`, replaced NOT VALID then
   validated as `0012` does.
-- **`POST /v1/bubbles/:id/promise`** takes the app's `actionId` and writes a `promised` change row whose `old` keeps
+- **`POST /v1/bubbles/:id/promise`** takes the app's `actionId`, optional as today (installed apps send only `day`;
+  a request without it still promises and records the change), and writes a `promised` change row whose `old` keeps
   the nudge as it was (`kind`, `due_on`, `rerolls_left`, `day`, `first_day`, `counts_as`, `promised_counts_as`,
   `text`, `details`, `time`, `place`, and each row's `promised_on`), and `new.after` the promise's fingerprint. It
   still answers the bubble at the top level, as installed apps read it, with one more field, `changeId` (older apps
   skip fields they don't know). Already a promise: the same answer with that row's `changeId`, so a resent tap can
-  still Undo.
+  still Undo; one promised before S1 has no such row, so it answers as today, with no `changeId`.
 - **`POST /v1/bubbles/:id/undo`** takes it back like the others (10 s, latest change only, else 409 `too_late`;
   a resent Undo of the same change answers the restored bubble again): the same nudge returns, same id, words,
   rerolls left and due day. Today's Undo writes back only some columns and no `promised_on`, so S1 extends it to
   write back the nudge's `kind`, `due_on`, `rerolls_left` and `first_day`, and to set each row's `promised_on` back
-  to null. Nothing was earned, so nothing is paid back; a rhythm nudge counts down from where it was.
+  to null. Any edit after the promise, even one changed back (a time added, then taken off), ends Undo: the row keeps
+  the promise's `updated_at`, and Undo is 409 once it differs. Nothing was earned, so nothing is paid back; a rhythm nudge counts down from where it was.
 
 ## iOS (`apps/ios`): a `gh stack`, one visible change per PR
 
