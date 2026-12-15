@@ -153,8 +153,10 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 - An older row shown again (a birthday turned back on) can keep a check-in open past its closing time (#359).
 - A Submit's answer reports nothing for a day its own first settling pass settled (#360).
 - A Yes that renews a rhythm can close your own edited nudge without asking "Still want to do this?" (#360).
-- A make-up moved to a later day is judged by its new day, not the day it was picked (#373; use first_day).
-- A promise reopened by restoring a friend waits on a day already settled, where its answer changes nothing (#356).
+- A make-up moved to a later day is judged by its new day, not the day it was picked (#373): check both that the day
+  picked (first_day) is within 7 days and that it was kept within 7 days.
+- A promise reopened by restoring a friend waits on a day already settled (#356): a Yes still marks it done and pays
+  stars, but that day's settled result stays as it was.
 
 ## The API (OK'd 2026-12-14)
 
