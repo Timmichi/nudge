@@ -7,6 +7,8 @@ import { daySql, todayFor } from "../../rules/day.js";
 import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
 import { addDays } from "../../rules/today.js";
 import { keepRows } from "../promises/done.js";
+import { addRows } from "../promises/store.js";
+import { readBubble } from "../promises/read.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { renewRhythms } from "../nudges/renew.js";
 import type { Award } from "../../rules/stars.js";
@@ -78,6 +80,31 @@ const afterFits = (g: Given, row: Waiting, today: string): boolean =>
       (g.after === "friend_cancelled"
         ? g.doneOn === undefined
         : g.doneOn !== undefined && g.doneOn >= addDays(today, -7) && g.doneOn <= today);
+
+// A make-up of a broken promise for one friend, dated and kept on `on` (moved, so no Kept your word): what it paid.
+async function makeUpKept(
+  db: Db,
+  userId: string,
+  brokenId: string,
+  friendId: string,
+  on: string,
+  today: string,
+  clock: Date,
+): Promise<Award[]> {
+  const made = await db.query<{ id: string }>(
+    `insert into bubbles (kind, text, details, counts_as, day, place, first_day, promised_counts_as, moved_at,
+                          makes_up_for_bubble_id)
+     select 'promise', text, details, counts_as, $2, place, $2, counts_as, $3, id from bubbles where id = $1
+     returning id`,
+    [brokenId, on, clock],
+  );
+  const id = made.rows[0]?.id;
+  if (id === undefined) throw new Error("making the make-up returned no row");
+  await addRows(db, userId, id, [friendId], today);
+  const bubble = await readBubble(db, userId, id);
+  if (bubble === null) throw new Error("the make-up just made can't be read");
+  return (await keepRows(db, userId, bubble, bubble.rows, on, today)).awards;
+}
 
 const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
@@ -242,11 +269,14 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
           else if (g?.after === "friend_cancelled") {
             await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
             await answer("friend_cancelled");
-          } else if (g?.after === "another_day" && g.doneOn !== undefined) {
-            // Done on or before its day: kept, counted that day. Later: broken (the day isn't cleared) and made up,
-            // so it takes no pip; its done_on stays to say so.
-            await keep(g.doneOn);
-            if (g.doneOn > row.day) await answer("missed");
+          } else if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) {
+            await keep(g.doneOn); // Done on or before its day: kept, counted that day.
+          } else if (g?.after === "another_day" && g.doneOn !== undefined && row.friendId !== null) {
+            // Later: broken (its day isn't cleared) and made up by a promise kept that day, as Pick a new day makes;
+            // made up before its day settles, it takes no pip (main spec F4 "Making it up").
+            await answer("missed");
+            const made = await makeUpKept(db, person.id, row.bubble.id, row.friendId, g.doneOn, today, clock);
+            paid.set(g.doneOn, [...(paid.get(g.doneOn) ?? []), ...made]);
           } else if (g?.answer === "no") await answer("missed");
         }
         // What was left blank settles as it stands, and every day answered is settled, in order.

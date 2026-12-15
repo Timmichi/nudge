@@ -9,13 +9,12 @@ import type { Db } from "../promises/read.js";
 import { rhythmFriends } from "../nudges/renew.js";
 import type { DaySettled, You } from "./settle.js";
 
-// Your friends something was done for on `from` to `to` (a done, "We caught up", "I went anyway", a broken promise
-// done on a later day), with the days.
+// Your friends something was done for on `from` to `to` (a done, "We caught up", "I went anyway"), with the days.
 export async function doneFor(db: Db, you: You, from: string, to: string): Promise<Map<string, Set<string>>> {
   const rows = await db.query<{ friend_id: string; done_on: string }>(
     `select distinct p.friend_id, p.done_on::text as done_on from bubble_members p join bubbles b on b.id = p.bubble_id
      where p.user_id = $1 and p.friend_id is not null and p.done_on between $2 and $3
-       and p.state in ('done', 'friend_cancelled', 'missed') and b.deleted_at is null`,
+       and p.state in ('done', 'friend_cancelled') and b.deleted_at is null`,
     [you.id, from, to],
   );
   const days = new Map<string, Set<string>>();

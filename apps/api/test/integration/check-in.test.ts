@@ -233,7 +233,9 @@ describe("POST /v1/check-in, after a No", () => {
       ],
       streak: { days: 1, best: 1, atRisk: false },
     });
-    expect(await stateOf(basketball, sam)).toEqual({ state: "missed", done_on: "2026-12-13" });
+    expect(await stateOf(basketball, sam)).toEqual({ state: "missed", done_on: null });
+    const makeUp = await pool.query("select b.day::text as day, p.state from bubbles b join bubble_members p on p.bubble_id = b.id where b.makes_up_for_bubble_id = $1", [basketball]);
+    expect(makeUp.rows).toEqual([{ day: "2026-12-13", state: "done" }]);
     expect(await pipsOf(sam)).toBe(3);
   });
 
