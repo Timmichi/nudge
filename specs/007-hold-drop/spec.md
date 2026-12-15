@@ -61,8 +61,8 @@ for), so a lost answer can be sent again without another AI call. Your own data,
 bubble is done or deleted.
 
 **For E, the next migration (for Tim's OK):** on `bubbles`, `draft_action_id` (the request that made the saved
-draft) and `draft_before` (the words in the bubble before that request, when it was a change, up to 500
-characters, or empty), written in the same update as `draft_text` and cleared with it; and `ai_calls.given_back`
+draft) and `draft_before` (the words in the bubble before that request when it was a change, 1 to 500
+characters; empty for a first draft), written in the same update as `draft_text` and cleared with it; and `ai_calls.given_back`
 (true when Undo gave that change back; the draft count skips those calls).
 
 **`note`** and **`note_tag`**, exactly as `nudge-rebuild-spec.md` section 5 has them: a `note` per user per day
@@ -76,8 +76,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked); for a change (E, for Tim's OK; it replaces `tell?`): `change` (`warmer`, `shorter`, `casual`, or your own words, 1 to 140 characters) and `current` (the words in the bubble now, hand edits included, up to 500) | `{ text, draftsLeft }`; a change rewrites `current` as asked, for the draft's own friend (another friend gets a fresh first draft, which clears `draft_before`). Your words in `change` and `current` go to the AI as your request, as data, and every change gets F9's safety screen once it's built (`current` is always your words). Phone numbers and emails in them are swapped for markers ("[email 1]") before the call and put back after, as `specs/010-nudge-agent` does for tidying; if a marker comes back missing, it answers `current` unchanged, with the change still used. A change's answer has the first draft's limit, 500. A resent change that Undo gave back is 409 `draft_replaced`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` that already got a draft (an `ok` call in `ai_calls` for this bubble) answers the saved draft, with no AI call and no draft used, even at the limit; if that draft is now for another friend, or was cleared (the bubble deleted and restored), 409 `draft_replaced`. A resent `actionId` whose call failed is tried again like a new one. After the bubble is done or deleted, 409 `not_open`, as F4's calls answer. |
-| `POST /v1/bubbles/:id/draft/undo` (E, for Tim's OK) | `actionId` (the change's own) | `{ text, draftsLeft }`: the words from before that change, and the change given back. No AI call, and not one of the 40 (the change's call still is). One step back only: it works when the bubble's `draft_action_id` is that change and `draft_before` isn't empty, and then clears both. A resend (that change already given back, and no draft made since) answers the bubble's draft again; anything else is 409 `nothing_to_undo` (a first draft, a newer draft since, a change whose save never landed). `not_open` as above. |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked); for a change (E, for Tim's OK; it replaces `tell?`): `change` (`warmer`, `shorter`, `casual`, or your own words, 1 to 140 characters) and `current` (the words in the bubble now, hand edits included, 1 to 500: with an empty bubble the chips and the field wait) | `{ text, draftsLeft }`; a change rewrites `current` as asked, for the draft's own friend (another friend gets a fresh first draft, which clears `draft_before`). Your words in `change` and `current` go to the AI as your request, as data, and every change gets F9's safety screen once it's built (`current` is always your words). Phone numbers and emails in them are swapped for markers ("[email 1]") before the call and put back after, as `specs/010-nudge-agent` does for tidying; if a marker comes back missing, it answers `current` unchanged, with the change still used. A change's answer has the first draft's limit, 500. A change that fails (`nudge_unavailable`) keeps your words in the bubble and uses no change; only a failed first draft shows an empty bubble. With E (for Tim's OK), a resend answers its own words only while they are the bubble's draft (`draft_action_id`); after a newer draft, or once Undo gave that change back, it is 409 `draft_replaced`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` that already got a draft (an `ok` call in `ai_calls` for this bubble) answers the saved draft, with no AI call and no draft used, even at the limit; if that draft is now for another friend, or was cleared (the bubble deleted and restored), 409 `draft_replaced`. A resent `actionId` whose call failed is tried again like a new one. After the bubble is done or deleted, 409 `not_open`, as F4's calls answer. |
+| `POST /v1/bubbles/:id/draft/undo` (E, for Tim's OK) | `actionId` (the change's own) | `{ text, draftsLeft }`: the words from before that change, and the change given back. No AI call, and not one of the 40 (the change's call still is). One step back only: it works when the bubble's `draft_action_id` is that change and the change isn't given back yet; the draft becomes `draft_before`, and `draft_action_id` stays, so a resend (that change already given back) answers the same words. Anything else is 409 `nothing_to_undo` (a first draft, a newer draft since, an older change's late resend, a change whose save never landed). `not_open` as above. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/notes/today/lines` | `actionId`, `friendIds`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
 
@@ -114,8 +114,9 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - Tests from this spec: the draft's 409s and its count per bubble; a change sends `current` and the change with
   phone numbers and emails masked and put back (a number typed into the draft survives Warmer); Undo answers the
   earlier words with no AI call, gives the change back, answers the same when resent, and 409s after a newer draft,
-  after another friend's first draft, or on a change whose save didn't land; a resent change after its Undo is
-  `draft_replaced`; a resent `actionId` answers the same words with
+  after another friend's first draft, on an older change's late resend, or on a change whose save didn't land; a
+  resent change after its Undo or a newer draft is `draft_replaced`; a failed change keeps the words; a resent
+  `actionId` answers the same words while it is the bubble's draft (after a newer one, `draft_replaced`, S4), with
   no AI call, even after the third draft; a resend after a failed call or for a replaced friend never returns old
   words; done from welcome back covers only the friends picked; at
   the cap no call is made; Show up now's done equals Did it (stars, rhythm renewed, Kept your word).
@@ -135,9 +136,9 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   before adding.
 - Two copies of one draft request arriving at the same moment (before either is saved) can use two drafts; one
   request at a time, as the app sends them, can't.
-- A resend answers the bubble's latest draft for that friend, which can be a newer one than the resent request got
-  (a late resend after a redo), or an older one when the save failed after the AI call (a restart between the two;
-  that call still counts). E's `draft_action_id` ties each answer to its request, so S4 can fix this too.
+- Until S4, a resend answers the bubble's latest draft for that friend, which can be a newer one than the resent
+  request got, or an older one when the save failed after the AI call (that call still counts). S4's
+  `draft_action_id` ties each answer to its request (E).
 - A remembered line on a day whose note is in Recently deleted goes on that note (nothing can delete a note until F8).
 - The day's 20,000-character limit for a note: checked when F8 lets you type one; a remembered line is 500 at most.
 - Missing frames: the Text sheet with no draft (cap or AI failure), and Call with no number or several numbers.

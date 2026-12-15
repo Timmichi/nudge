@@ -15,7 +15,7 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 - **Change it (E, after Tim's OK on its API)**: the next migration (`bubbles.draft_action_id`, `draft_before`,
   `ai_calls.given_back`), saved in one update with `draft_text`; `change` and `current` on the draft call in place
   of `tell`, phone numbers and emails masked and put back as F9's tidying does; the count skips given-back calls;
-  `POST /v1/bubbles/:id/draft/undo`, judged from the bubble row, never from `ai_calls`. Then `openapi.json` and the
+  `POST /v1/bubbles/:id/draft/undo`, which change it is judged from the bubble row (`draft_action_id`), never from the latest `ai_calls` row. Then `openapi.json` and the
   Swift client.
 - **`POST /v1/notes/today/lines`**: appends a line (id = `actionId`) to today's note and tags it to every friend sent.
 
