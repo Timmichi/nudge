@@ -111,7 +111,12 @@ struct ShowUpSheet: View {
             case .gone?: EmptyView()
             case nil where contact != nil:
                 NudgeButton("Call \(name)", systemImage: "phone", isLoading: true) {}
-                    .task(id: contact) { if let contact { lookup = (contact, await Self.read(contact)) } }
+                    .task(id: contact) {
+                        guard let contact else { return }
+                        // Linked on another phone or before a reinstall: iOS asks first, so Nudge is in Settings after.
+                        await ContactAccess.askIfNeeded()
+                        lookup = (contact, await Self.read(contact))
+                    }
             case .notAllowed?:
                 // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
                 NudgeButton("Allow Contacts to call \(name)", systemImage: "person.crop.circle.badge.questionmark") {
@@ -165,8 +170,15 @@ struct ShowUpSheet: View {
         await photos.load([contact.id])
     }
 
+    /// Starts the call. The phone refuses some numbers from an app (one with * or #, like *86): then it says so.
     private func dial(_ number: ContactNumbers.Number) {
-        if let link = ContactNumbers.callLink(number.digits) { openURL(link) }
+        problem = nil
+        let refused = "Your phone won't call \(number.digits) from Nudge. Dial it in the Phone app."
+        guard let link = ContactNumbers.callLink(number.digits) else {
+            problem = refused
+            return
+        }
+        openURL(link) { accepted in if !accepted { problem = refused } }
     }
 
     private static func read(_ contact: String) async -> ContactNumbers.Lookup {
