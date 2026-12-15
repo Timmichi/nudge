@@ -49,13 +49,7 @@ struct HomeView: View {
         let today = TodayStore(api: api)
         _friends = State(initialValue: friends)
         _today = State(initialValue: today)
-        var source: any CheckInSource = NoCheckInYet()
-        #if NUDGE_TEST_ERROR_BUTTON
-            if let samples = CheckInSamples.launched(friends: friends, today: { today.board?.days.first?.date }) {
-                source = samples
-            }
-        #endif
-        _checkIn = State(initialValue: CheckInStore(source: source))
+        _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
     }
@@ -142,7 +136,7 @@ struct HomeView: View {
                     .task(id: refresh) {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
-                        async let checkInRead: Void = readCheckIn()
+                        async let checkInRead: Void = checkIn.read()
                         _ = await (friendsRead, comingUpRead, checkInRead)
                     }
                     // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
@@ -283,13 +277,6 @@ struct HomeView: View {
             sends.seal()
         }
         return outcome
-    }
-
-    private func readCheckIn() async {
-        await checkIn.read()
-        #if NUDGE_TEST_ERROR_BUTTON
-            (checkIn.source as? CheckInSamples)?.preset(checkIn)
-        #endif
     }
 
     /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
