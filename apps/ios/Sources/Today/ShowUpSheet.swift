@@ -21,6 +21,8 @@ struct ShowUpSheet: View {
     /// Why linking their contact didn't go through.
     @State private var problem: String?
     @State private var choosingNumber = false
+    /// Picking and saving their contact, so a second pick can't land before the first is saved.
+    @State private var linking = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -103,7 +105,8 @@ struct ShowUpSheet: View {
             let found = contact.flatMap { contact in lookup?.contact == contact ? lookup?.found : nil }
             if contact == nil || found == .gone {
                 // Not linked yet, or the linked contact was deleted from Contacts.
-                NudgeButton("Pick \(name)'s contact", systemImage: "person.crop.circle.badge.plus") {
+                NudgeButton("Pick \(name)'s contact", systemImage: "person.crop.circle.badge.plus", isLoading: linking)
+                {
                     Task { await link(friend) }
                 }
             }
@@ -153,6 +156,9 @@ struct ShowUpSheet: View {
 
     /// Links them to a contact (F2's link, the same as on their page), then calls if there's one number to call.
     private func link(_ friend: TodayBoard.Friend) async {
+        guard !linking else { return }
+        linking = true
+        defer { linking = false }
         await ContactAccess.askIfNeeded()
         guard let contact = await ContactPicker.pick() else { return }
         problem = nil
