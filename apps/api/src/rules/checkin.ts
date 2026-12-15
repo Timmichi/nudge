@@ -15,8 +15,10 @@ export interface WaitingRow {
   kind: "promise" | "nudge";
   nudgeType: "rhythm" | "just_in_time" | "birthday" | null;
   friendId: string | null;
-  // When the bubble was made: a nudge made after its day started needs no answer.
+  // When the bubble was made, and when the check-in last re-dated it (to today, on closing or Move to today): a nudge
+  // made or re-dated after its day started needs no answer.
   createdAt: Date;
+  movedAt: Date | null;
 }
 
 export type Answer = "yes" | "no" | "move_to_today" | "skip";
@@ -32,7 +34,7 @@ export function answersFor(row: Pick<WaitingRow, "kind" | "nudgeType">): [Answer
 // nudge Nudge made after the day had started (you may not have seen it).
 export function needsAnswer(row: WaitingRow, dayStartedAt: Date): boolean {
   if (row.kind === "promise") return row.friendId !== null;
-  return row.createdAt < dayStartedAt;
+  return row.createdAt < dayStartedAt && (row.movedAt === null || row.movedAt < dayStartedAt);
 }
 
 // The moment your day `day` ends: 3 AM on your local clock the next calendar day. The offset is read twice, the second

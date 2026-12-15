@@ -92,6 +92,38 @@ describe("pips when a day settles", () => {
     expect(await pipsOf(priya)).toBe(3);
   });
 
+  // Review of #366: a make-up's pip back isn't a gain, so the days before it still count toward the next pip ("up one
+  // for every 3 separate days"): Thu, Fri (the make-up) and Sat. Break: the made_up change restarting the count.
+  it("keeps counting toward the next pip across a make-up", async () => {
+    accounts.clock.now = onDay("2026-12-08");
+    const basketball = (await make(a, { day: "2026-12-08", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${basketball}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    const makeUp = randomUUID();
+    await call(a, "POST", `/v1/bubbles/${basketball}/new-day`, { id: makeUp, day: "2026-12-11" });
+    await pool.query("update bubbles set created_at = $2 where id = $1", [makeUp, onDay("2026-12-08")]);
+    await keptOn("2026-12-10");
+    accounts.clock.now = onDay("2026-12-11");
+    await call(a, "POST", `/v1/bubbles/${makeUp}/done`, { actionId: randomUUID() });
+    await keptOn("2026-12-12");
+    expect(await moved(after("2026-12-12"))).toEqual([
+      "2026-12-08 Sam 3→2 broken_promise",
+      "2026-12-11 Sam 2→3 made_up",
+      "2026-12-12 Sam 3→4 earned",
+    ]);
+  });
+
+  // Review of #366: a day settling late is judged as it was. Priya, weekly, due Tue Dec 8, is a week overdue on Tue
+  // Dec 15; a promise for Thu Dec 17 made on Wed Dec 16 didn't exist then. Break: it covering Tuesday after the fact.
+  it("doesn't let a promise made later cover a day settling late", async () => {
+    await pool.query("update friends set rhythm_days = 7 where id = $1", [priya]);
+    await pool.query("update friends set rhythm_days = null where id = $1", [sam]);
+    expect(await moved(after("2026-12-14"))).toEqual(["2026-12-08 Priya 3→2 rhythm_ran_out"]);
+    accounts.clock.now = onDay("2026-12-16");
+    const dinner = (await make(a, { day: "2026-12-17", friendIds: [priya] })).json<{ id: string }>().id;
+    await pool.query("update bubbles set created_at = $2 where id = $1", [dinner, onDay("2026-12-16")]);
+    expect(await moved(after("2026-12-15"))).toEqual(["2026-12-15 Priya 2→1 overdue"]);
+  });
+
   // "Down one … the day a rhythm runs out." Break: the loss a day early or late, or for a friend with no rhythm.
   it("takes a pip the day Sam's rhythm runs out, not from Priya with none", async () => {
     await pool.query("update friends set rhythm_days = null where id = $1", [priya]);

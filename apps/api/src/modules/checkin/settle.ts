@@ -40,7 +40,7 @@ export async function waitingRows(db: Db, you: You, today: string): Promise<Wait
     for (const row of bubble.rows) {
       if (row.state !== "open") continue;
       if (bubble.kind === "nudge" && row.friend !== null && nudgeHidden(row.friend, bubble.nudgeType, on)) continue;
-      const waiting = { kind: bubble.kind as "promise" | "nudge", nudgeType: bubble.nudgeType, friendId: row.friend?.id ?? null, createdAt: bubble.createdAt };
+      const waiting = { kind: bubble.kind as "promise" | "nudge", nudgeType: bubble.nudgeType, friendId: row.friend?.id ?? null, createdAt: bubble.createdAt, movedAt: bubble.movedAt };
       rows.push({ ...waiting, day: on, bubble, required: needsAnswer(waiting, started) });
     }
   }
@@ -49,10 +49,11 @@ export async function waitingRows(db: Db, you: You, today: string): Promise<Wait
 
 // Open rows settle as they stand when their check-in closes or is submitted: a promise is broken (missed), a
 // just-in-time or birthday nudge is gone (expired), a rhythm nudge stays on Today, overdue (its board is today's).
-export async function closeRows(db: Db, you: You, rows: Waiting[], today: string): Promise<void> {
+// `at` is the check-in's clock (Next day's pretend one included).
+export async function closeRows(db: Db, you: You, rows: Waiting[], today: string, at: Date): Promise<void> {
   for (const row of rows) {
     if (row.kind === "nudge" && row.nudgeType === "rhythm") {
-      await db.query("update bubbles set day = $2 where id = $1", [row.bubble.id, today]);
+      await toToday(db, row.bubble.id, today, at);
       continue;
     }
     await db.query(
@@ -61,6 +62,12 @@ export async function closeRows(db: Db, you: You, rows: Waiting[], today: string
       [row.bubble.id, you.id, row.friendId, row.kind === "promise" ? "missed" : "expired"],
     );
   }
+}
+
+// A rhythm nudge back on today's board: re-dated now, after today started, so today never needs it answered (main
+// spec F7). moved_at says when; a nudge's never touches its stars (Kept your word is for promises).
+export async function toToday(db: Db, bubbleId: string, today: string, at: Date): Promise<void> {
+  await db.query("update bubbles set day = $2, moved_at = $3 where id = $1", [bubbleId, today, at]);
 }
 
 // What a settled day did, for the check-in's answer.

@@ -14,7 +14,7 @@ import { renewRhythms } from "../nudges/renew.js";
 import type { Award } from "../../rules/stars.js";
 import { streakOf, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
-import { closeRows, settleDay, settledDays, waitingRows, type DaySettled, type Waiting } from "./settle.js";
+import { closeRows, settleDay, settledDays, toToday, waitingRows, type DaySettled, type Waiting } from "./settle.js";
 
 export interface Person {
   id: string;
@@ -56,9 +56,18 @@ export interface Given {
   doneOn?: string | undefined;
 }
 
-// Per day settled: its result, the pips that moved and the stars this Submit paid on it; and the streak after.
+// A day this Submit paid stars on that had settled before it: no new result or pips.
+interface Earlier {
+  day: string;
+  result: null;
+  pips: [];
+}
+
+// Per day settled (or paid on): its result, the pips that moved and the stars this Submit paid on it; and the
+// streak after. not_waiting: nothing it answers waits any more.
 export type Submitted =
-  | { status: "settled"; days: (DaySettled & { stars: Paid })[]; streak: Streak }
+  | { status: "settled"; days: ((DaySettled | Earlier) & { stars: Paid })[]; streak: Streak }
+  | { status: "not_waiting" }
   | { status: "bad_request"; reason: string };
 
 export interface CheckInStore {
@@ -117,7 +126,7 @@ const kindOf = (row: Waiting): CheckInRow["kind"] => (row.kind === "promise" ? "
 // the day you joined, but no more than 8 days back: an account from before F7 starts its streak now, and anything
 // older still open closes as unvisited (below) without a result. At most a month at a time: someone back after longer
 // settles the rest on the next runs.
-async function unsettled(db: Db, person: Person, today: string, rows: Waiting[]): Promise<UnsettledDay[]> {
+async function unsettled(db: Db, person: Person, today: string, rows: Waiting[]): Promise<{ start: string; days: UnsettledDay[] }> {
   const from = await db.query<{ start: string }>(
     `select coalesce((select max(day) + 1 from settled_days where user_id = $1),
                      greatest(${daySql("u.created_at", "u.time_zone")}, $2::date - 8))::text as start
@@ -141,7 +150,7 @@ async function unsettled(db: Db, person: Person, today: string, rows: Waiting[])
       closesAt: clock?.closes_at ?? null,
     });
   }
-  return days;
+  return { start, days };
 }
 
 async function markSettled(db: Db, person: Person, day: string, by: "submit" | "closed" | "unvisited", at: Date): Promise<void> {
@@ -160,18 +169,20 @@ async function settleDueIn(db: Db, person: Person, now: Date): Promise<DaySettle
   const you = { id: person.id, timeZone: person.timeZone };
   let rows = await waitingRows(db, you, today);
   const settled: DaySettled[] = [];
-  for (const step of stepsAt(person.timeZone, await unsettled(db, person, today, rows), clock)) {
+  const { start, days } = await unsettled(db, person, today, rows);
+  for (const step of stepsAt(person.timeZone, days, clock)) {
     const on = rows.filter((r) => r.day === step.day);
     if (step.close !== null) {
-      await closeRows(db, you, on, today);
+      await closeRows(db, you, on, today, clock);
       await markSettled(db, person, step.day, step.close, clock);
       rows = rows.filter((r) => r.day !== step.day);
     }
     const day = await settleDay(db, you, step.day, today, step.close === null ? [] : on.filter((r) => r.required));
     if (day !== null) settled.push(day);
   }
-  // A day's optional rows (promises to yourself, late nudges) wait until its check-in closes, settled or not; a day
-  // from before settling started closes as it stands once its 7 days are up.
+  // A day's optional rows (promises to yourself, late nudges) wait until its check-in closes, settled or not; so do
+  // rows that came back to a day already settled (a nudge un-hidden after a break). A day from before settling started
+  // closes as it stands once its 7 days are up. A closed day not yet settled is the steps' to close, in order.
   const shown = await db.query<{ day: string; first_shown_at: Date | null; closes_at: Date | null }>(
     "select day::text as day, first_shown_at, closes_at from check_in_days where user_id = $1 and settled_at is null",
     [person.id],
@@ -179,8 +190,8 @@ async function settleDueIn(db: Db, person: Person, now: Date): Promise<DaySettle
   for (const day of new Set(rows.map((r) => r.day))) {
     const c = shown.rows.find((s) => s.day === day);
     const by = closedBy(person.timeZone, { day, firstShownAt: c?.first_shown_at ?? null, closesAt: c?.closes_at ?? null }, clock);
-    if (by === null || (by === "closed" && rows.some((r) => r.day === day && r.required))) continue;
-    await closeRows(db, you, rows.filter((r) => r.day === day), today);
+    if (by === null || (by === "closed" && day >= start && rows.some((r) => r.day === day && r.required))) continue;
+    await closeRows(db, you, rows.filter((r) => r.day === day), today, clock);
     await markSettled(db, person, day, by, clock);
   }
   return settled;
@@ -260,8 +271,9 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         const rows = await waitingRows(db, you, today);
         const sameRow = (g: Given, r: Waiting) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId;
         const answerOf = (r: Waiting) => given.find((g) => sameRow(g, r));
-        // Sent again after it settled: none of its rows wait any more, and nothing changes.
-        if (given.length > 0 && !given.some((g) => rows.some((r) => sameRow(g, r)))) return { status: "settled", days: [], streak: await streak() };
+        // Sent again after it settled, or after its check-in closed by itself: none of its rows wait any more. Nothing
+        // changes, and the app reads the check-in again.
+        if (given.length > 0 && !given.some((g) => rows.some((r) => sameRow(g, r)))) return { status: "not_waiting" };
         for (const g of given) {
           const row = rows.find((r) => sameRow(g, r));
           if (row === undefined) return { status: "bad_request", reason: "not_waiting" };
@@ -272,20 +284,23 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         const paid = new Map<string, Award[]>();
         for (const row of rows) {
           const g = answerOf(row);
-          const mine = row.bubble.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId);
+          // Read again: an earlier answer may have closed it (a kept promise floats off that friend's rhythm nudge).
+          const bubble = await readBubble(db, person.id, row.bubble.id);
+          const mine = bubble?.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId) ?? [];
+          if (bubble === null || mine.length === 0) continue;
           const keep = async (on: string) => {
-            const { awards } = await keepRows(db, person.id, row.bubble, mine, on, today);
+            const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
             paid.set(on, [...(paid.get(on) ?? []), ...awards]);
           };
           const answer = (state: string) =>
             db.query(
               `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
-                 and friend_id is not distinct from $3::uuid`,
+                 and friend_id is not distinct from $3::uuid and state = 'open'`,
               [row.bubble.id, person.id, row.friendId, state],
             );
           if (g?.answer === "yes") await keep(row.day);
           else if (g?.answer === "skip") await answer("skipped");
-          else if (g?.answer === "move_to_today") await db.query("update bubbles set day = $2 where id = $1", [row.bubble.id, today]);
+          else if (g?.answer === "move_to_today") await toToday(db, row.bubble.id, today, clock);
           else if (g?.after === "friend_cancelled") {
             await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
             await answer("friend_cancelled");
@@ -300,9 +315,15 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           } else if (g?.answer === "no") await answer("missed");
         }
         // What was left blank settles as it stands, and every day answered is settled, in order.
-        await closeRows(db, you, rows.filter((r) => answerOf(r) === undefined), today);
+        await closeRows(db, you, rows.filter((r) => answerOf(r) === undefined), today, clock);
         for (const day of new Set(rows.map((r) => r.day))) await markSettled(db, person, day, "submit", clock);
-        const days = await settleDueIn(db, person, now);
+        const days: (DaySettled | Earlier)[] = await settleDueIn(db, person, now);
+        // A Yes on a day that had already settled (an optional row) pays on that day, whose result stands, as a
+        // backdated catch-up's does (main spec F7).
+        for (const [day, awards] of paid) {
+          if (awards.length > 0 && !days.some((d) => d.day === day)) days.push({ day, result: null, pips: [] });
+        }
+        days.sort((a, b) => a.day.localeCompare(b.day));
         return {
           status: "settled",
           days: days.map((d) => ({ ...d, stars: paidInAll(paid.get(d.day) ?? []) })),

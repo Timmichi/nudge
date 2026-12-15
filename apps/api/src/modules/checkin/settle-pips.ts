@@ -31,10 +31,11 @@ export async function settlePips(
   broken: { bubble_id: string; friend_id: string }[],
   did: Map<string, Set<string>>,
 ): Promise<DaySettled["pips"]> {
-  // last_change: the last pip change, or the day before the friend was added when there's none.
+  // last_change: the last change that used up progress (a make-up's pip back isn't a gain), or the day before the
+  // friend was added when there's none.
   const friends = await db.query<{ id: string; pips: number; last_change: string }>(
     `select f.id, f.pips,
-       coalesce((select max(${daySql("c.at", "$2")}) from pip_changes c where c.friend_id = f.id),
+       coalesce((select max(${daySql("c.at", "$2")}) from pip_changes c where c.friend_id = f.id and c.reason <> 'made_up'),
                 ${daySql("f.created_at", "$2")} - 1)::text as last_change
      from friends f where f.user_id = $1 and f.deleted_at is null order by f.id`,
     [you.id, you.timeZone],
@@ -50,7 +51,7 @@ export async function settlePips(
       .map((b) => ({ reason: "broken_promise", bubbleId: b.bubble_id }));
     if (rhythm !== undefined) {
       const asOf = { ...rhythm, lastCaughtUpOn: await caughtUpBy(db, you, friend.id, rhythm.lastCaughtUpOn, day), cancelledOn: rhythm.cancelledOn.filter((d) => d <= day) };
-      const reason = rhythmLoss(asOf, day, await promiseDays(db, you, friend.id));
+      const reason = rhythmLoss(asOf, day, await promiseDays(db, you, friend.id, day));
       if (reason !== null) losses.push({ reason, bubbleId: null });
     }
     const since = friend.last_change;
@@ -83,19 +84,21 @@ export async function settlePips(
 async function caughtUpBy(db: Db, you: You, friendId: string, last: string | null, day: string): Promise<string | null> {
   if (last === null || last <= day) return last;
   const found = await db.query<{ d: string | null }>(
-    `select max(p.done_on)::text as d from bubble_members p
-     where p.user_id = $1 and p.friend_id = $2 and p.state = 'done' and p.done_on <= $3`,
+    `select max(p.done_on)::text as d from bubble_members p join bubbles b on b.id = p.bubble_id
+     where p.user_id = $1 and p.friend_id = $2 and p.state = 'done' and p.done_on <= $3 and b.deleted_at is null`,
     [you.id, friendId, day],
   );
   return found.rows[0]?.d ?? null;
 }
 
-// The days of their open promises with you.
-async function promiseDays(db: Db, you: You, friendId: string): Promise<string[]> {
+// The days of their promises with you that were open when `day` ended: made by then, and still open, kept after it, or
+// broken on a later day. One made since never covers a day that has passed.
+async function promiseDays(db: Db, you: You, friendId: string, day: string): Promise<string[]> {
   const found = await db.query<{ day: string }>(
     `select b.day::text as day from bubble_members p join bubbles b on b.id = p.bubble_id
-     where p.user_id = $1 and p.friend_id = $2 and p.state = 'open' and b.kind = 'promise' and b.deleted_at is null`,
-    [you.id, friendId],
+     where p.user_id = $1 and p.friend_id = $2 and b.kind = 'promise' and b.deleted_at is null and b.created_at < $4
+       and (p.state = 'open' or p.done_on > $3::date or (p.state = 'missed' and b.day >= $3::date))`,
+    [you.id, friendId, day, dayEndsAt(you.timeZone, day)],
   );
   return found.rows.map((r) => r.day);
 }

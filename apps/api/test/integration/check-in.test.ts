@@ -46,6 +46,23 @@ const stateOf = async (bubbleId: string, friendId: string | null) =>
     [bubbleId, friendId],
   )).rows[0];
 
+// A nudge for Sam on `day`, made by the job at 2 AM that day (before it started) unless `made` says otherwise.
+async function nudgeOn(nudgeType: "rhythm" | "just_in_time", day: string, made = at(`${day}T01:00:00Z`)): Promise<string> {
+  const bubble = await pool.query<{ id: string }>(
+    `insert into bubbles (kind, nudge_type, text, counts_as, day, due_on, created_at, written_by)
+     values ('nudge', $1, 'Send that playlist', 'text', $2, $3, $4, 'nudge') returning id`,
+    [nudgeType, day, nudgeType === "rhythm" ? day : null, made],
+  );
+  const id = bubble.rows[0]?.id ?? "";
+  await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, nudge_key) values ($1, $2, $3, $4)", [
+    id,
+    a.id,
+    sam,
+    nudgeType === "rhythm" ? `rhythm:${sam}` : null,
+  ]);
+  return id;
+}
+
 beforeAll(async () => {
   accounts = await testAccounts(pool);
 });
@@ -152,7 +169,7 @@ describe("POST /v1/check-in", () => {
     const actionId = randomUUID();
     await submit(a, answers, actionId);
     const again = await submit(a, answers, actionId);
-    expect(again.json()).toEqual({ days: [], streak: { days: 1, best: 1, atRisk: false } });
+    expect([again.statusCode, again.json()]).toEqual([409, { error: "not_waiting" }]);
     const total = await pool.query<{ n: number }>("select sum(amount)::int as n from star_events where user_id = $1", [a.id]);
     expect(total.rows[0]?.n).toBe(80);
   });
@@ -192,8 +209,34 @@ describe("POST /v1/check-in", () => {
     accounts.clock.now = SUN_10AM;
     const b = await signedUp("Europe/Paris");
     const answer = await submit(b, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
-    expect(answer.json()).toMatchObject({ days: [] });
+    expect(answer.json()).toEqual({ error: "not_waiting" });
     expect(await stateOf(basketball, sam)).toMatchObject({ state: "open" });
+  });
+
+  // Review of #366: a kept promise with Sam floats off his rhythm nudge; its own Yes after must not write over that.
+  // Break: a 500 (done_on on a not_needed row) for every Submit with both.
+  it("takes a Yes on a promise and on that friend's rhythm nudge together", async () => {
+    const basketball = await basketballToday();
+    const playlist = await nudgeOn("rhythm", "2026-12-12");
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, [
+      { bubbleId: basketball, friendId: sam, answer: "yes" },
+      { bubbleId: playlist, friendId: sam, answer: "yes" },
+    ]);
+    expect(answer.statusCode).toBe(200);
+    expect(await stateOf(basketball, sam)).toMatchObject({ state: "done" });
+    expect((await read(a)).days).toEqual([]);
+  });
+
+  // Review of #366: a Yes on a late nudge (optional) whose day already settled pays on that day and says so; the day's
+  // result stands. Break: stars paid but missing from the answer.
+  it("reports the stars a Yes paid on a day that had already settled", async () => {
+    const offer = await nudgeOn("just_in_time", "2026-12-12", SAT_10AM);
+    accounts.clock.now = SUN_10AM;
+    expect((await read(a)).days[0]?.rows[0]).toMatchObject({ bubbleId: offer, required: false });
+    expect(await settled(a.id)).toEqual([{ day: "2026-12-12", result: "quiet", left_open: [] }]);
+    const answer = await submit(a, [{ bubbleId: offer, friendId: sam, answer: "yes" }]);
+    expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: null, pips: [], stars: { kind: 10 } }] });
   });
 });
 
@@ -252,6 +295,21 @@ describe("POST /v1/check-in, after a No", () => {
 });
 
 describe("a check-in nobody answers", () => {
+  // Review of #366: a row that comes back to a day already settled (Sam's break ended) closes when its check-in does.
+  // Break: it waiting for ever, every Submit refused for it.
+  it("closes a row that came back to a day already settled", async () => {
+    const offer = await nudgeOn("just_in_time", "2026-12-12");
+    await pool.query("update friends set break_started_on = '2026-12-11', break_until = '2026-12-20' where id = $1", [sam]);
+    accounts.clock.now = SUN_10AM;
+    expect((await read(a)).days).toEqual([]);
+    expect(await settled(a.id)).toEqual([{ day: "2026-12-12", result: "quiet", left_open: [] }]);
+    await pool.query("update friends set break_started_on = null, break_until = null where id = $1", [sam]);
+    expect((await read(a)).days.map((d) => d.day)).toEqual(["2026-12-12"]);
+    accounts.clock.now = at("2026-12-13T21:00:00Z");
+    expect((await read(a)).days).toEqual([]);
+    expect(await stateOf(offer, sam)).toMatchObject({ state: "expired" });
+  });
+
   // "When a day's check-in closes, rows still unanswered settle as they stand: a promise is broken … and any day
   // with a row left unanswered isn't cleared." Break: a closed day left waiting, or counted as cleared.
   it("settles as it stands 12 hours after it was first shown", async () => {

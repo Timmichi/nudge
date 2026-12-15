@@ -61,11 +61,18 @@ const PipLine = z.object({
 // day); then the streak after it.
 const Settled = z.object({
   days: z.array(
-    z.object({ day: z.string(), result: z.enum(["showed_up", "quiet", "missed"]), pips: z.array(PipLine), stars: PaidStars }),
+    z.object({
+      day: z.string(),
+      // null on a day that had settled before this Submit paid stars on it (its result stands).
+      result: z.enum(["showed_up", "quiet", "missed"]).nullable(),
+      pips: z.array(PipLine),
+      stars: PaidStars,
+    }),
   ),
   streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
 });
 const BadRequest = z.object({ error: z.literal("bad_request") });
+const NotWaiting = z.object({ error: z.literal("not_waiting") });
 
 const DAY_MS = 86_400_000;
 
@@ -128,11 +135,11 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
             "with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. " +
             "Then each day settles in date order, and the answer says what each did: its result for the streak, each " +
             "pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't " +
-            "one of the row's two, after doesn't fit, or a row isn't waiting. Sent again, the days are already " +
-            "settled: nothing changes and days is empty.",
+            "one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits " +
+            "any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.",
           security: [{ bearerAuth: [] }],
           body: Submit,
-          response: { 200: Settled, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+          response: { 200: Settled, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
         },
       },
       async (request, reply) => {
@@ -140,6 +147,7 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const result = await checkIns.submit(account, clock(), request.body.answers);
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
         return {
           days: result.days.map((d) => ({
             day: d.day,

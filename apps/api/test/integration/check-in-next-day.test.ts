@@ -121,6 +121,8 @@ describe("Next day and the check-in", () => {
     expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-15" });
     expect(await onToday()).toEqual([playlist]);
     expect((await call("GET", "/v1/check-in")).json()).toEqual({ days: [] });
+    const settledMonday = await pool.query("select result from settled_days where user_id = $1 and day = '2026-12-14'", [a.id]);
+    expect(settledMonday.rows).toEqual([{ result: "quiet" }]);
     expect((await call("POST", `/v1/bubbles/${playlist}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
   });
 
