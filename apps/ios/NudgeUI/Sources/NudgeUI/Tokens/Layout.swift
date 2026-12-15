@@ -145,6 +145,9 @@ public enum NudgeMotion {
         /// A bubble let go (and any it pushed off the board) springs home for at most this long, in seconds, as long as
         /// the clip takes; then the board's bounds hold it, even if its neighbours keep pushing.
         public static let springBack: Double = 0.9
+        /// Let go with nothing answered, every bubble glides back to where it was before the lift without pushing the
+        /// others, for at most this long, in seconds; then they push again wherever they are.
+        public static let homeBy: Double = 2
         /// A ghost pill's dashed edge: its width and dashes.
         public static let ghostEdge: CGFloat = 1.5
         public static let ghostDash: [CGFloat] = [4, 3]
