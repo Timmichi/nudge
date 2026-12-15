@@ -14,7 +14,7 @@ struct ShowUpSheet: View {
     let friends: FriendsStore
     /// Who to call, by id, picked when the bubble has several friends.
     @State private var picked: String?
-    /// A contact linked from here ("Pick Noah's contact"), for that friend, before Today is read again with it.
+    /// A contact linked from here ("Pick Noah's contact"), for that friend, until Today is read again with it.
     @State private var linked: (friend: String, contact: String)?
     /// What Contacts said, for the contact it was read for; read again for any other.
     @State private var lookup: (contact: String, found: ContactNumbers.Lookup)?
@@ -34,6 +34,13 @@ struct ShowUpSheet: View {
                     guard phase == .active else { return }
                     if case .numbers(let numbers)? = lookup?.found, !numbers.isEmpty { return }
                     lookup = nil
+                }
+                // Once Today shows the contact linked here, Today's link counts again, so a later change made
+                // elsewhere (another contact, or none) is followed.
+                .onChange(of: found.item.friends) { _, friends in
+                    guard let linked, friends.first(where: { $0.id == linked.friend })?.contactId == linked.contact
+                    else { return }
+                    self.linked = nil
                 }
         } else {
             // Answered elsewhere, opened from a card kept open after it left the board, changed to "Just you", or a
