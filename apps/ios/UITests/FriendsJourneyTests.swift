@@ -25,7 +25,8 @@ final class FriendsJourneyTests: XCTestCase {
         app.textFields["Optional"].tap()
         app.textFields["Optional"].typeText("Lee")
         attachScreenshot(named: "1-name")
-        app.buttons["Next"].tap()
+        // The keyboard covers the sheet's Next (spec: a sheet's buttons stay put); its own "next" key does the same.
+        app.textFields["Optional"].typeText("\n")
 
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
@@ -76,8 +77,7 @@ final class FriendsJourneyTests: XCTestCase {
         app.launch()
         app.buttons["test-sign-in-button"].tap()
         addAFriendOnToday(app)
-        app.textFields["First name"].typeText("Sam")
-        app.buttons["Next"].tap()
+        app.textFields["First name"].typeText("Sam\n")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Good friends'")).firstMatch.tap()
         app.buttons["Add Sam"].tap()
 

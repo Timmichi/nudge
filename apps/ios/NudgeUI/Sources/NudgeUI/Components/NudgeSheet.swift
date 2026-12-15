@@ -5,9 +5,11 @@ import SwiftUI
 /// `NudgeSheetSpace`, so every sheet is laid out the same (Tim, 2026-12-14). Present it with
 /// `.nudgeSheet(isPresented:)`, which makes it as tall as what's on it.
 ///
-/// The buttons sit at the sheet's bottom. While the keyboard is up they move to the end of the fields instead, reached
-/// by scrolling, so they never sit on the keyboard's top edge where a thumb reaching for a key taps them (Tim,
-/// 2026-12-15: "Promise it" pressed by accident while typing).
+/// Nothing on it jumps (Tim, 2026-12-15): it keeps the height it opened at until it closes, and its buttons stay at its
+/// bottom the whole time. While the keyboard is up it covers them, so they never ride on its top edge where a thumb
+/// reaching for a key taps them ("Promise it" pressed by accident while typing), and never move into the fields. The
+/// fields still scroll clear of the keyboard, so the one being typed in stays in view; anything opened in the fields
+/// (a time wheel, "Earlier?"'s days) opens there and scrolls.
 public struct NudgeSheet<Content: View, Footer: View>: View {
     let eyebrow: String?
     let eyebrowEnd: String?
@@ -23,12 +25,14 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     /// these two, as the system puts the home indicator's strip below it.
     @State private var fieldsHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
-    /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
-    /// days) but never shrinks while it's open, so it doesn't move under the finger while you type (Save taking the
-    /// place of a nudge's four answers).
+    /// A fitted sheet's height comes from what's on it while it rises (some rows take a second pass to lay out), and
+    /// is kept from then until it closes: something added later (an error line, "Earlier?"'s days) scrolls in the
+    /// fields instead of moving the sheet's top and buttons.
     @State private var tallest: CGFloat = 0
-    /// The keyboard is up: the buttons are the last thing in the scroll, not pinned above the keyboard. A sheet never
-    /// opens with the keyboard already up (presenting it puts the keyboard away), so the two notifications are enough.
+    @State private var settled = false
+    /// The keyboard is up and covers the buttons, so the fields keep no room for them: the keyboard's own room is
+    /// enough. A sheet never opens with the keyboard already up (presenting it puts the keyboard away), so the two
+    /// notifications are enough.
     @State private var keyboardUp = false
     @Environment(\.nudgeSheetFit) private var fit
 
@@ -54,24 +58,27 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                fields
-                if keyboardUp { buttons }
+        ZStack(alignment: .bottom) {
+            // The fields scroll clear of the keyboard as before; with it down, they keep room for the buttons too.
+            ScrollViewReader { proxy in
+                ScrollView { fields }
+                    .scrollBounceBehavior(.basedOnSize)
+                    // Dragging the fields down takes the keyboard with the finger, uncovering the buttons.
+                    .scrollDismissesKeyboard(.interactively)
+                    .safeAreaPadding(.bottom, keyboardUp ? 0 : footerHeight)
+                    .environment(\.nudgeSheetScroll, proxy)
             }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        // With the keyboard down, the buttons stay at the bottom while the fields scroll above them. When fields run
-        // under them, they get the sheet's own backing, so no words show through and no tap lands on a field hidden
-        // behind them; scrolling brings every field up above them. With nothing under them, no backing, so the sheet
-        // looks as it always has. While typing, every button (a Save that typing brings up too) waits after the
-        // fields, so the field being typed in stays in view.
-        .safeAreaInset(edge: .bottom) {
-            if !keyboardUp {
+            // The buttons ignore the keyboard, so it covers them where they are instead of lifting them. When fields
+            // run under them, they get the sheet's own backing, so no words show through and no tap lands on a field
+            // hidden behind them; scrolling brings every field up above them. With nothing under them, no backing, so
+            // the sheet looks as it always has. The spacer above them lets taps through to the fields.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
                 buttons
                     // The fields' own bottom margin can sit under the buttons' top margin with nothing to hide.
                     .background { if fieldsBottom > footerTop + NudgeSheetSpace.toButtons { SheetFooterBacking() } }
             }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardUp = true
@@ -79,11 +86,15 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardUp = false
         }
-        // The buttons are measured the same in either place, so the fitted height doesn't change when they move.
         .onChange(of: fieldsHeight + footerHeight, initial: true) { _, height in
-            guard fieldsHeight > 0 && footerHeight > 0 && height > tallest else { return }
+            guard fieldsHeight > 0 && footerHeight > 0 && !settled && height > tallest else { return }
             tallest = height
             fit?.wrappedValue = height
+        }
+        // About as long as the sheet takes to rise; nothing on it can be tapped before then.
+        .task {
+            try? await Task.sleep(for: .milliseconds(500))
+            settled = true
         }
     }
 
@@ -130,7 +141,7 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
         }
     }
 
-    /// The footer's buttons, with their gaps; pinned at the bottom, or after the fields while the keyboard is up.
+    /// The footer's buttons, with their gaps, pinned at the sheet's bottom.
     private var buttons: some View {
         VStack(spacing: NudgeSheetSpace.buttonGap) { footer }
             .padding(.horizontal, NudgeSheetSpace.side)
@@ -146,9 +157,6 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
             } action: {
                 footerHeight = $0
             }
-            // Pinned, the floating sheet's safe area adds the rest of the gap under them; after the fields, nothing
-            // does, so they keep a full gap above the keyboard. Outside the measuring, so the sheet's height stays.
-            .padding(.bottom, keyboardUp ? NudgeSheetSpace.toButtons - NudgeSheetSpace.bottom : 0)
     }
 }
 
@@ -199,6 +207,29 @@ extension EnvironmentValues {
     /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise
     /// make the sheet grow under the finger (Pick a new day's month calendar). Nil in a sheet that's already full.
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
+    /// The sheet's fields' scroll, for `scrollsIntoView(onChangeOf:)`. Nil outside a `NudgeSheet`.
+    @Entry var nudgeSheetScroll: ScrollViewProxy?
+}
+
+extension View {
+    /// In a sheet's fields: when `value` changes, scrolls so all of this shows above the buttons. For something a tap
+    /// opens near the bottom ("Earlier?"'s days), as the sheet keeps its height instead of growing for it.
+    public func scrollsIntoView<Value: Equatable>(onChangeOf value: Value) -> some View {
+        modifier(ScrollsIntoView(value: value))
+    }
+}
+
+private struct ScrollsIntoView<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.nudgeSheetScroll) private var scroll
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content.id(id).onChange(of: value) {
+            // After the change is laid out, so the scroll knows its new size.
+            Task { @MainActor in withAnimation { scroll?.scrollTo(id, anchor: .bottom) } }
+        }
+    }
 }
 
 /// Behind a sheet's buttons when fields run under them, so it reads as the sheet itself, with a hairline on top where

@@ -56,6 +56,9 @@ final class SignInJourneyTests: XCTestCase {
         field.typeText("Delete")
         attachScreenshot(named: "3-delete-sheet")
         XCTAssertTrue(confirm.isEnabled, "Typing delete, in any letter case, should turn Delete account on")
+        // The keyboard covers the sheet's buttons (spec: they stay put); its ✓ puts it away.
+        field.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "✓ should put the keyboard away")
         confirm.tap()
 
         XCTAssertTrue(testSignIn.waitForExistence(timeout: 20), "Deleting the account should go back to sign-in")

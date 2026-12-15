@@ -1,14 +1,116 @@
 import XCTest
 
-/// A sheet's buttons with the keyboard up, through the real app, run by hand with the "Nudge Journeys" scheme against
+/// A sheet's buttons stay where they are, through the real app, run by hand with the "Nudge Journeys" scheme against
 /// `pnpm dev`, like FriendsJourneyTests.
+///
+/// Tim, 2026-12-14, on TestFlight: tapping What on a new promise brought the keyboard up, and "Promise it" and "Cancel"
+/// rode up with it onto the fields. Then, 2026-12-15: pinned on the keyboard's top edge, a tap meant for a key pressed
+/// them; moved after the fields instead, they jumped every time the keyboard came and went. The rule now: a sheet keeps
+/// the height it opened at, its buttons stay at its bottom whatever opens above them, and the keyboard covers them.
 final class SheetKeyboardJourneyTests: XCTestCase {
-    /// Tim, 2026-12-14, on TestFlight: tapping What on a new promise brought the keyboard up, and "Promise it" and
-    /// "Cancel" rode up with it onto the fields. Then, 2026-12-15: pinned right on the keyboard's top edge, a tap meant
-    /// for a key pressed them. Now, with the keyboard up, they come after the last field, reached by scrolling.
-    /// Break: the buttons pinned above the keyboard again; or a field left under them, out of reach.
+    /// The promise card. Break: the buttons riding up with the keyboard, moving into the fields, or moving when the
+    /// time wheel or Pick a day opens.
     @MainActor
-    func testTheKeyboardNeverBringsTheButtonsUpWithIt() throws {
+    func testThePromiseCardsButtonsNeverMove() throws {
+        let app = try launchWithJeun()
+
+        // Tim's steps: Friends → Jeun → Make a promise.
+        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["Make a promise"].tap()
+        let what = app.textFields["What will you do?"]
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        sleep(1)
+        let promise = app.buttons["Promise it"]
+        let start = promise.frame
+        attachScreenshot(named: "opened")
+
+        // The keyboard covers the buttons where they are; What stays in view above it.
+        what.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping What should bring the keyboard up")
+        what.typeText("Dinner")
+        sleep(1)
+        attachScreenshot(named: "keyboard-up")
+        assertSame(promise.frame, start, "Promise it shouldn't move when the keyboard comes up")
+        XCTAssertGreaterThanOrEqual(promise.frame.minY, keyboard.frame.minY, "The keyboard should cover Promise it")
+        XCTAssertFalse(promise.isHittable, "Promise it shouldn't be tappable through the keyboard")
+        XCTAssertLessThanOrEqual(what.frame.maxY, keyboard.frame.minY, "What should stay above the keyboard")
+
+        // Dragging the fields down puts the keyboard away; the buttons are where they were.
+        dragDown(from: app.staticTexts["Only you see this. Nobody on it is told."], in: app)
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "Dragging the fields down should put the keyboard away")
+        sleep(1)
+        assertSame(promise.frame, start, "Promise it should be where it was once the keyboard is gone")
+        XCTAssertTrue(promise.isHittable, "Promise it should be tappable once the keyboard is gone")
+
+        // The time wheel opens in the fields.
+        app.buttons["Add a time"].tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        sleep(1)
+        attachScreenshot(named: "time-wheel")
+        assertSame(promise.frame, start, "Promise it shouldn't move when the time wheel opens")
+
+        // Pick a day and back.
+        app.buttons["promise-day"].tap()
+        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5), "Change should open Pick a day")
+        attachScreenshot(named: "pick-a-day")
+        pick.tap()
+        XCTAssertTrue(promise.waitForExistence(timeout: 5), "Pick should go back to the card")
+        sleep(1)
+        attachScreenshot(named: "back-from-pick-a-day")
+        assertSame(promise.frame, start, "Promise it should be where it was after Pick a day")
+    }
+
+    /// A fitted sheet, "We caught up". Break: the sheet growing for "Earlier?"'s days, or its buttons riding up with
+    /// the keyboard.
+    @MainActor
+    func testAFittedSheetKeepsItsHeight() throws {
+        let app = try launchWithJeun()
+        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["We caught up"].tap()
+        let field = app.textFields["Optional"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "We caught up should open its sheet")
+        // Until the sheet has finished rising.
+        sleep(2)
+        let save = app.buttons["Pick what you did"]
+        let start = save.frame
+        let chip = app.buttons["Text"]
+        let chipTop = chip.frame.minY
+        attachScreenshot(named: "caught-up-opened")
+
+        // "Earlier?" opens the days in place and scrolls to them; the sheet doesn't grow.
+        app.buttons["Earlier?"].tap()
+        sleep(1)
+        attachScreenshot(named: "caught-up-earlier")
+        assertSame(save.frame, start, "The main button shouldn't move when the days open")
+        let yesterday = app.buttons["Yesterday"]
+        XCTAssertTrue(yesterday.isHittable, "The days should be scrolled into view")
+        XCTAssertLessThanOrEqual(yesterday.frame.maxY, save.frame.minY, "The days should show above the buttons")
+        // Scrolled, not grown: what was at the top moved up by the scroll, under the sheet's top or above where it was.
+        XCTAssertTrue(!chip.isHittable || chip.frame.minY <= chipTop + 1, "The sheet shouldn't grow when the days open")
+
+        // The keyboard covers the buttons where they are. iOS lifts a short sheet to full height while the keyboard is
+        // up, so the field shows; a floating sheet is drawn a little smaller, so its buttons sit within a few points.
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping the field should bring the keyboard up")
+        sleep(1)
+        attachScreenshot(named: "caught-up-keyboard-up")
+        XCTAssertEqual(save.frame.minY, start.minY, accuracy: 3, "The main button shouldn't ride up with the keyboard")
+        XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY, "The field should stay above the keyboard")
+        // Its ✓ key puts the keyboard away.
+        field.typeText("\n")
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "The keyboard's ✓ should put it away")
+        sleep(1)
+        attachScreenshot(named: "caught-up-keyboard-down")
+        XCTAssertEqual(save.frame.minY, start.minY, accuracy: 3, "The main button should be where it was")
+        XCTAssertTrue(app.buttons["Cancel"].isHittable, "Cancel should be tappable once the keyboard is gone")
+    }
+
+    /// Signs in fresh and adds Jeun, landing on Friends with Jeun in the list.
+    @MainActor
+    private func launchWithJeun() throws -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -22,54 +124,33 @@ final class SheetKeyboardJourneyTests: XCTestCase {
             if onScreen == nil { sleep(1) }
         }
         try XCTUnwrap(onScreen, "Should land on Today, with Add a friend").tap()
-        app.textFields["First name"].typeText("Jeun")
-        app.buttons["Next"].tap()
+        // The keyboard covers the sheet's Next; its own "next" key does the same.
+        app.textFields["First name"].typeText("Jeun\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
         app.buttons["Add Jeun"].tap()
-        let jeun = app.buttons["Jeun"]
-        XCTAssertTrue(jeun.waitForExistence(timeout: 10), "Jeun should be in the list")
+        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
+        return app
+    }
 
-        // Tim's steps: Friends → Jeun → Make a promise, then What.
-        jeun.press(forDuration: 1)
-        app.buttons["Make a promise"].tap()
-        let what = app.textFields["What will you do?"]
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
-        sleep(1)
-        attachScreenshot(named: "keyboard-down")
-        what.tap()
-        let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping What should bring the keyboard up")
-        what.typeText("Dinner")
-        sleep(1)
+    /// Drags from `element` down to the screen's bottom, through the keyboard, as a thumb puts it away.
+    @MainActor
+    private func dragDown(from element: XCUIElement, in app: XCUIApplication) {
+        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        start.press(forDuration: 0.1, thenDragTo: end)
+    }
 
-        // Promise it waits after the fields, below the keyboard's top edge, not on it.
-        let promise = app.buttons["Promise it"]
-        XCTAssertFalse(promise.isHittable, "Promise it shouldn't sit on the keyboard while typing")
-        XCTAssertGreaterThanOrEqual(
-            promise.frame.minY, keyboard.frame.minY, "Promise it should come after the fields, not above the keyboard")
-        attachScreenshot(named: "keyboard-up")
+    private func assertSame(_ frame: CGRect, _ start: CGRect, _ message: String) {
+        XCTAssertEqual(frame.minY, start.minY, accuracy: 1, message)
+        XCTAssertEqual(frame.height, start.height, accuracy: 1, message)
+    }
 
-        // Scrolling brings every field, then the buttons after them, above the keyboard.
-        app.swipeUp()
-        sleep(1)
-        attachScreenshot(named: "keyboard-up-scrolled")
-        XCTAssertTrue(promise.isHittable, "Promise it should be tappable once scrolled to")
-        // The sheet's own Cancel, under Promise it (the Friends page behind has one of its own).
-        let cancel = try XCTUnwrap(
-            app.buttons.matching(identifier: "Cancel").allElementsBoundByIndex.first {
-                $0.frame.minY >= promise.frame.maxY
-            })
-        XCTAssertLessThanOrEqual(cancel.frame.maxY, keyboard.frame.minY, "Cancel should be above the keyboard")
-        let rows = [
-            app.buttons["Add a time"], app.buttons["Counts as Meet up"],
-            app.textFields.matching(NSPredicate(format: "placeholderValue == 'Optional'")).element(boundBy: 1),
-        ]
-        for row in rows {
-            XCTAssertTrue(row.isHittable, "\(row) should be tappable once scrolled up")
-            XCTAssertLessThanOrEqual(row.frame.maxY, promise.frame.minY, "\(row) should sit above the buttons")
-        }
+    private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while !done() && Date.now < deadline { usleep(200_000) }
+        return done()
     }
 
     @MainActor
