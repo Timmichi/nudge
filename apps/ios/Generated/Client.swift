@@ -4686,7 +4686,7 @@ internal struct Client: APIProtocol {
     }
     /// Staging only: clear your test data and go back to today
     ///
-    /// Deletes your bubbles and their changes, clears each friend's catch-ups, rhythm changes and any break started on a pretend day, then runs today's job. Friends, rhythms, birthdays and other breaks stay. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
+    /// Deletes your bubbles and their changes, clears each friend's catch-ups, rhythm changes and any break started on a pretend day, and puts each friend's added day back to when you really added them (the samples move it), then runs today's job. Friends, rhythms, birthdays and other breaks stay. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/start-over`.
     /// - Remark: Generated from `#/paths//v1/debug/start-over/post(startOver)`.
