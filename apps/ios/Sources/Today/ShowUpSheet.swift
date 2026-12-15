@@ -18,6 +18,10 @@ struct ShowUpSheet: View {
             let item = day.open.first(where: { $0.id == id }), let answering = item.answering(on: day.date)
         {
             sheet(ShowUp(item: item, answering: answering), answering: answering)
+        } else {
+            // Answered elsewhere, or opened from a card kept open after it left the board: nothing to show, so it
+            // closes rather than stay up empty.
+            Color.clear.onAppear { store.sheet = nil }
         }
     }
 
