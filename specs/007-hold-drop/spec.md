@@ -15,9 +15,10 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit or redo (3 new drafts,
      B), then "Open Messages with the draft", as drawn (A). Nothing is ever sent for you: "we'll ask if you sent it
      when you're back".
-   - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one). Not linked to a
-     contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no number: "Add Noah's number
-     in Contacts".
+   - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one), or a FaceTime from
+     the FaceTime button under it, which counts the same and is hidden on a phone without FaceTime (Tim,
+     2026-12-15). Not linked to a contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no
+     number: "Add Noah's number in Contacts".
    - **Help, Meet up:** the button that finishes it ("I helped", "We met up", as drawn), and "Directions" to the
      place (Apple Maps) only when one is set; with no place, the finishing button is all there is.
    - **Think of them, Play, Give:** one button that finishes it.

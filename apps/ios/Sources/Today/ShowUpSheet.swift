@@ -20,7 +20,8 @@ struct ShowUpSheet: View {
     @State private var lookup: (contact: String, found: ContactNumbers.Lookup)?
     /// Why linking their contact didn't go through.
     @State private var problem: String?
-    @State private var choosingNumber = false
+    /// Picking which number to call or FaceTime, when they have several.
+    @State private var choosing: ContactNumbers.Way?
     /// Picking and saving their contact, so a second pick can't land before the first is saved.
     @State private var linking = false
     @Environment(\.openURL) private var openURL
@@ -143,13 +144,20 @@ struct ShowUpSheet: View {
                     }
                 }
             case .numbers(let numbers)?:
-                NudgeButton("Call \(name)", systemImage: "phone") {
-                    if numbers.count == 1 { dial(numbers[0]) } else { choosingNumber = true }
-                }
-                .confirmationDialog("Call \(name)", isPresented: $choosingNumber) {
-                    ForEach(numbers) { number in
-                        Button("\(number.label) · \(number.digits)") { dial(number) }
+                NudgeButton("Call \(name)", systemImage: "phone") { start(.phone, numbers) }
+                    .confirmationDialog(
+                        choosing == .faceTime ? "FaceTime \(name)" : "Call \(name)",
+                        isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } })
+                    ) {
+                        // Read while the dialog shows: closing it clears `choosing`.
+                        let way = choosing ?? .phone
+                        ForEach(numbers) { number in
+                            Button("\(number.label) · \(number.digits)") { dial(number, way) }
+                        }
                     }
+                // FaceTime counts the same as Call (Tim, 2026-12-15); hidden on a phone that can't open it.
+                if canFaceTime {
+                    NudgeButton("FaceTime", systemImage: "video", kind: .soft) { start(.faceTime, numbers) }
                 }
             case nil: EmptyView()
             }
@@ -186,17 +194,31 @@ struct ShowUpSheet: View {
         linked = shown ? nil : (friend.id, contact.id)
         // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
         if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id {
-            if numbers.count == 1 { dial(numbers[0]) } else if numbers.count > 1 { choosingNumber = true }
+            if !numbers.isEmpty { start(.phone, numbers) }
         }
         await friends.load()
         await photos.load([contact.id])
     }
 
-    /// Starts the call. The phone refuses some numbers from an app (one with * or #, like *86): then it says so.
-    private func dial(_ number: ContactNumbers.Number) {
+    /// Whether this phone has FaceTime to open (it can be removed, or switched off in Screen Time).
+    private var canFaceTime: Bool {
+        URL(string: "facetime:").map { UIApplication.shared.canOpenURL($0) } ?? false
+    }
+
+    /// Calls their one number, or asks which when there are several.
+    private func start(_ way: ContactNumbers.Way, _ numbers: [ContactNumbers.Number]) {
+        if numbers.count == 1 { dial(numbers[0], way) } else { choosing = way }
+    }
+
+    /// Starts the call or FaceTime. The phone refuses some numbers from an app (one with * or #, like *86): then it
+    /// says so.
+    private func dial(_ number: ContactNumbers.Number, _ way: ContactNumbers.Way) {
         problem = nil
-        let refused = "Your phone won't call \(number.digits) from Nudge. Dial it in the Phone app."
-        guard let link = ContactNumbers.callLink(number.digits) else {
+        let refused =
+            way == .phone
+            ? "Your phone won't call \(number.digits) from Nudge. Dial it in the Phone app."
+            : "FaceTime can't call \(number.digits). Use Call instead."
+        guard let link = ContactNumbers.callLink(number.digits, way) else {
             problem = refused
             return
         }

@@ -49,10 +49,16 @@ enum ContactNumbers {
         }
     }
 
-    /// The `tel:` link that starts a call: the number's digits, a leading +, and * and #, so spaces and brackets
-    /// never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the number;
-    /// other letters are keypad letters (1-800-FLOWERS), dialled as their digits.
-    static func callLink(_ number: String) -> URL? {
+    /// How Call reaches them: the Phone app, or FaceTime (Tim, 2026-12-15).
+    enum Way {
+        case phone, faceTime
+    }
+
+    /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
+    /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
+    /// number; other letters are keypad letters (1-800-FLOWERS), dialled as their digits. FaceTime can't dial a code
+    /// with * or # (*86): none.
+    static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let trimmed = number.trimmingCharacters(in: .whitespaces)
         let cut = trimmed.range(of: #"(?i)\s*(x|ext\.?|extension)\s*\d|[,;]"#, options: .regularExpression)
         let main = cut.map { trimmed[..<$0.lowerBound] } ?? Substring(trimmed)
@@ -64,8 +70,9 @@ enum ContactNumbers {
                 }
                 return keypad[Character(character.lowercased())]
             })
+        if way == .faceTime, kept.contains(where: { $0 == "*" || $0 == "#" }) { return nil }
         var link = URLComponents()
-        link.scheme = "tel"
+        link.scheme = way == .phone ? "tel" : "facetime"
         link.path = (trimmed.hasPrefix("+") ? "+" : "") + kept
         return link.url
     }
