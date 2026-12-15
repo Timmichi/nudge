@@ -169,7 +169,8 @@ struct ShowUpSheet: View {
         linked = (friend.id, contact.id)
         let found = await Self.read(contact.id)
         lookup = (contact.id, found)
-        if case .numbers(let numbers) = found {
+        // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
+        if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id {
             if numbers.count == 1 { dial(numbers[0]) } else if numbers.count > 1 { choosingNumber = true }
         }
         await friends.load()
