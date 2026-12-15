@@ -109,7 +109,8 @@ private struct NudgeButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         configuration.label
             .foregroundStyle(kind.foreground)
-            .frame(minHeight: tall ? 62 : 52)
+            // 52, as drawn (2026-12-15); a quiet text link keeps 44, the least a tap target can be.
+            .frame(minHeight: kind == .quiet ? 44 : tall ? 62 : 52)
             .padding(.vertical, tall ? NudgeSpace.xs : 0)
             .padding(.horizontal, kind == .quiet ? 0 : NudgeSpace.l)
             .background {

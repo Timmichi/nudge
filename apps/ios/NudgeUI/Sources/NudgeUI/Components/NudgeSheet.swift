@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The one sheet frame every sheet uses (decided 2026-11-28; glass and spacing 2026-12-15): glass, the system
-/// grabber, rounded 44, and the sheet's own content above a footer of buttons. Every gap comes from `NudgeSheetSpace`, so every sheet is laid out
-/// the same (Tim, 2026-12-14). Present it with `.nudgeSheet(isPresented:)`, which makes it as tall as what's on it.
+/// grabber, rounded 44, and the sheet's own content above a footer of buttons. Every gap comes from
+/// `NudgeSheetSpace`, so every sheet is laid out the same (Tim, 2026-12-14). Present it with
+/// `.nudgeSheet(isPresented:)`, which makes it as tall as what's on it.
 ///
 /// The buttons sit at the sheet's bottom. While the keyboard is up they move to the end of the fields instead, reached
 /// by scrolling, so they never sit on the keyboard's top edge where a thumb reaching for a key taps them (Tim,
@@ -197,14 +198,15 @@ extension EnvironmentValues {
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
 }
 
-/// Behind a sheet's buttons when fields run under them: the sheet's frosting and tint, so it reads as the sheet itself,
-/// with a hairline on top where the fields go under. Down to the sheet's bottom edge, never into the keyboard.
+/// Behind a sheet's buttons when fields run under them, so it reads as the sheet itself, with a hairline on top where
+/// the fields go under: in light a frosting with no white over it, as clear as the system's glass sheet allows while
+/// hiding the words; in dark Obsidian's tint. Down to the sheet's bottom edge, never into the keyboard.
 private struct SheetFooterBacking: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Rectangle()
-            .fill(NudgeGlass.sheetTint(dark: scheme == .dark).bottom)
+            .fill(scheme == .dark ? NudgeGlass.sheetTint(dark: true).bottom : .clear)
             .background(.regularMaterial)
             .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
             .ignoresSafeArea(.container, edges: .bottom)
