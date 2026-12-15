@@ -144,6 +144,19 @@ import Testing
         #expect(comingUpRead)
     }
 
+    // Two taps before the first promise is back (a double tap on a day, or Tomorrow then Fri): one promise goes out.
+    // Break: a second call, refused as not open, whose "Couldn't save" pill hides "Promised for tomorrow".
+    @Test func aSecondTapWhileTheFirstIsOnItsWayDoesNothing() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, transport) = await store(then: [.json(.ok, promised), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        async let first: Void = store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        async let second: Void = store.promise(soup, on: "2026-12-17", today: "2026-12-15")
+        _ = await (first, second)
+        #expect(transport.requests.filter { $0.path == "/v1/bubbles/n1/promise" }.count == 1)
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+    }
+
     // The pill's day words: today, tomorrow, the week ahead by weekday, then the date. Break: "Promised for Tue 15" for
     // today, or a bare weekday for a day weeks away.
     @Test func thePillSaysTheDayPlainly() {

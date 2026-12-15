@@ -61,6 +61,8 @@ import SwiftUI
     private(set) var pill: Pill?
     /// The promise a one-tap Promise just made, for Add a time before Today has read it again.
     private var promised: PromiseItem?
+    /// Nudges being promised now: a second tap before the answer does nothing.
+    private var promising: Set<String> = []
     private(set) var moment: Moment?
     /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
     private(set) var starTotal: Int?
@@ -252,6 +254,8 @@ import SwiftUI
     /// Promise, in one tap (specs/011-one-tap-promise): the nudge becomes your promise for `day` with its own words,
     /// details and kind, and stays where it is on the board, now a promise. The pill offers Add a time.
     func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
+        guard promising.insert(nudge.id).inserted else { return }
+        defer { promising.remove(nudge.id) }
         // A nudge from an earlier day still on Today is promised for today: the server refuses a day gone by.
         let day = max(day, today)
         let fields = PromiseCalls.Fields(

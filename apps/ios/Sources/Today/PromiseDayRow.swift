@@ -7,15 +7,18 @@ import SwiftUI
 struct PromiseDayRow: View {
     let item: TodayBoard.Item
     let today: String
-    /// The friend's rhythm due day; nil when no rhythm runs (then the next 7 days, as the server allows).
+    /// The friend's rhythm due day, from Friends; nil when it isn't known (then Today alone, always a day it takes).
     let due: String?
     let store: TodayStore
+    /// Off while the sheet saves or rolls a new idea, so a promise never goes out with words about to change.
+    var disabled = false
     @State private var picked: String?
     @State private var calendarShown = false
     @State private var calendarDay: String?
+    @Environment(\.nudgeSheetExpanded) private var expanded
 
     var body: some View {
-        let days = PromiseDays(today: today, due: due)
+        let days = PromiseDays(today: today, due: due ?? today)
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
             Text("Promise for").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
             if calendarShown {
@@ -34,6 +37,7 @@ struct PromiseDayRow: View {
                     promise(day)
                 }
                 .disabled(day > days.last || day < today)
+                NudgeButton("Back to the days", kind: .quiet) { calendarShown = false }
             } else {
                 DayTiles(
                     selection: Binding {
@@ -41,13 +45,21 @@ struct PromiseDayRow: View {
                     } set: {
                         $0.map(promise)
                     },
-                    days: days.tiles, style: .promise(today: today, due: days.due),
-                    more: days.more ? { calendarShown = true } : nil)
+                    days: days.tiles, style: .promise(today: today, due: due == nil ? nil : days.due),
+                    more: days.more
+                        ? {
+                            // Full height first, as Pick a new day does, so a six-week month doesn't move the arrows.
+                            expanded?.wrappedValue = true
+                            calendarShown = true
+                        } : nil)
             }
         }
+        .disabled(disabled || picked != nil)
     }
 
+    /// One promise per row: a second tap while the first is on its way does nothing.
     private func promise(_ day: String) {
+        guard picked == nil else { return }
         picked = day
         store.sheet = nil
         Task { await store.promise(item, on: day, today: today) }
@@ -93,8 +105,7 @@ struct PromiseDaySheet: View {
         {
             let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
             NudgeSheet(eyebrow: words.eyebrow, eyebrowEnd: words.eyebrowEnd, title: item.title) {
-                PromiseDayRow(
-                    item: item, today: today.date, due: friend(item)?.rhythmDueOn ?? nudge.day, store: store)
+                PromiseDayRow(item: item, today: today.date, due: friend(item)?.rhythmDueOn, store: store)
             } footer: {
                 NudgeButton("Cancel", kind: .quiet) { store.sheet = nil }
             }

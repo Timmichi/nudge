@@ -155,7 +155,8 @@ struct NudgeDetailsSheet: View {
         }
         if item.kind == .rhythm {
             // PROMISE FOR with its days, then Not today as a quiet line (frame Sheet/details · rhythm nudge).
-            PromiseDayRow(item: item, today: today, due: friend(item)?.rhythmDueOn ?? nudge.day, store: store)
+            PromiseDayRow(
+                item: item, today: today, due: friend(item)?.rhythmDueOn, store: store, disabled: saving || rolling)
             switch nudge.notToday {
             case .lockedDueToday:
                 // Due today it can't wait: a lock, and a tap says why (frame UpNext/hold-rhythm-due · tip). Not faded:
