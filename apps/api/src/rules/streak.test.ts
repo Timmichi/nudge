@@ -88,11 +88,13 @@ describe("never miss twice", () => {
 
 describe("the chip", () => {
   // Break: the ring shown after a miss, or on a month with nothing yet.
-  it("rings a month with no missed day that showed up at least once", () => {
+  it("rings a month with settled days and no missed day", () => {
     const today = "2026-12-10";
     expect(monthRing(run("showed_up", "quiet"), today)).toBe(true);
     expect(monthRing(run("showed_up", "missed", "showed_up"), today)).toBe(false);
-    expect(monthRing(run("quiet"), today)).toBe(false);
+    // "A calendar month with no missed day" (CodeRabbit on #353): a quiet-only month counts, nothing settled yet doesn't.
+    expect(monthRing(run("quiet"), today)).toBe(true);
+    expect(monthRing([], today)).toBe(false);
     // Last month's miss doesn't take this month's ring.
     expect(monthRing([{ day: "2026-11-30", result: "missed" }, { day: "2026-12-01", result: "showed_up" }], today)).toBe(true);
   });

@@ -72,12 +72,13 @@ export function streakOf(settled: Settled[]): Streak {
 
 const dayGap = (from: string, to: string): number => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 
-// The white-gold ring: the month `today` is in has had no missed day so far, and at least one day showed up in it.
+// The white-gold ring: "a calendar month with no missed day" (F7): the month `today` is in has a settled day and no
+// missed day so far.
 // Settled days are all before today.
 export function monthRing(settled: Settled[], today: string): boolean {
   const month = today.slice(0, 7);
   const inMonth = settled.filter((s) => s.day.slice(0, 7) === month);
-  return inMonth.some((s) => s.result === "showed_up") && !inMonth.some((s) => s.result === "missed");
+  return inMonth.length > 0 && !inMonth.some((s) => s.result === "missed");
 }
 
 // 3, 7, 14, 30, 50, 100, 200 and 365 days, then every 100 (400, 500, …).
