@@ -107,6 +107,8 @@ public struct ChoicePill: View {
                     Image(systemName: "checkmark").font(NudgeFont.pillDetail.weight(.heavy)).accessibilityHidden(true)
                 }
                 Text(title).font(size == .compact ? NudgeFont.pill : NudgeFont.textStrong)
+                    // A compact pill keeps its words on one line, as wide as they are.
+                    .lineLimit(size == .compact ? 1 : nil).fixedSize(horizontal: size == .compact, vertical: false)
             }
             .foregroundStyle(selected ? Color.white : NudgeColor.ink)
             .padding(.horizontal, size == .compact ? NudgeSpace.m : 0)
