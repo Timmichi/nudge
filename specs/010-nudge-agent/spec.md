@@ -4,7 +4,7 @@ Status: approved by the founder on 2026-12-14. The guardrails (section "Keeping 
 2026-12-14, all 12 decisions in the research report `reports/Nudge chat AI guardrails.md` (outside the repo). The
 behaviour comes from `nudge-rebuild-spec.md` F9, F11a, section 5 ("What the AI does, sees and costs") and Q26, Q29
 and Q33. Reminders (F11) are built alongside (#329); this file covers only what the agent does with them. Tim approved
-the rest on 2026-12-14; lines marked **(Open)** still wait for him.
+the rest on 2026-12-14.
 
 **The name.** "The Nudge agent" is the AI behind the action bar, the chat and every Ask Nudge pill, in documents and
 code (`agent`). On screen it is just "Nudge" ("Tell Nudge anything…", "Ask Nudge"): "agent" is an insider word.
@@ -31,7 +31,7 @@ tap. Nothing is saved, sent or changed until you tap.
 7. **Ask for ideas.** On a rhythm nudge (its sheet, or the top of "More ideas"): three ideas for that friend, each
    with its type and **Use this**; quick replies (Low-key, Outdoors, Big gesture, Only calls, Only texts, Something
    new, More like the first) or your own words bring three more. Also from the bar: "what should I do with Noah?"
-   gives the same three ideas for Noah **(Open)**.
+   gives the same three ideas for Noah (Tim 2026-12-14).
 8. **Ask Nudge on any card.** Every promise, reminder and note card has the Ask Nudge pill: tap it and the chat
    opens with the card pinned; Nudge shows the change on the card, and nothing changes until you save.
 9. **Draft a text.** On a Text bubble's Show up now sheet (F6), "Tell Nudge how" ("make it funnier", "mention the
@@ -57,7 +57,7 @@ decision, with their own tests).
 
 - **Nudge's mark:** two realistic soap bubbles with a rainbow film, a big one and a small one beside it (decided
   2026-12-14; art in `nudge-shots/logo/nudge-mark-two-bubbles.png`, outside the repo). It replaces the ✦ in the
-  pill, the orb, and beside Nudge's lines in the chat. **Open:** whether the bubbles pop when you tap the mark.
+  pill, the orb, and beside Nudge's lines in the chat. Tapping the mark pops its bubbles (Tim 2026-12-14).
 - **While Nudge works** ("cooking"): the big bubble breathes and small bubbles rise off it, wobble and pop into
   rainbow droplets (preview `nudge-shots/logo/round6-cooking.mp4`). With Reduce Motion, a slow fade instead. The
   mark and the animation are a NudgeUI change: their own PR with previews, approved before anything uses them.
@@ -138,7 +138,7 @@ way past, and each has a test.
    crisis don't count), the agent pauses for you until 3 AM.
 10. **Logs.** Each call's facts (who, when, purpose, result, tokens, cost) live as long as the account. Its words
     (your message and the answer) are kept 14 days for debugging, then cleared by the nightly job, and cleared at
-    once when the account is deleted. The privacy policy says: sent to Anthropic to make your cards, not used for
+    once when the account is deleted. The privacy policy says: sent to Anthropic to make your cards, ideas, texts and nightly nudges, not used for
     training, deleted by Anthropic within 30 days unless flagged by their safety systems.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets friends' short names (for matching "Noah"), today's date and your time zone, the pinned card, the
@@ -168,10 +168,11 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
 - **Too long:** "Too long for Nudge — 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
 - **Over the daily limit / AI unavailable:** "Saved as a note for now" (F9, unchanged).
-- **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards. When you use it, we send
-  Anthropic your words, your friends' first names and what you've noted about the friend you mention. Anthropic
-  doesn't train on it and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Buttons **Allow** and **Not now**. Settings › Privacy can
-  change it later.
+- **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
+  each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,
+  what you've noted about them, and your recent plans with them (what, when, and how they went). Anthropic doesn't
+  train on it and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Buttons
+  **Allow** and **Not now**; one Allow covers all of Nudge's AI. Settings › Privacy can change it later.
 
 ## The AI calls
 
@@ -189,7 +190,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   A reminder card's are F11a's. A note card is one line and its friend.
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future).
   A name the agent returns that isn't one of your friends becomes "Who is Lily?" with Needed.
-- `ai_calls` gains purposes `tell`, `draft`, `tidy`, `screen`; results gain `off_topic`, `cannot_help`, `crisis`,
+- `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
