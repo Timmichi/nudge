@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// GET /v1/check-in (nudge-rebuild-spec F7 "Settling a day"; specs/008-stars-streak "The API"), end to end
+// GET and POST /v1/check-in (nudge-rebuild-spec F7 "Settling a day"; specs/008-stars-streak "The API"), end to end
 // on the real database with the clock faked. Every expected answer is the spec's, worked out by hand: Sam and Priya
 // start at 3 pips; a Meet up is 80 stars. Days are Paris days: Sat Dec 12 2026 is the promise's day, and it ends at
 // 3 AM Sunday (02:00 UTC).
@@ -30,6 +30,8 @@ interface Waiting {
   days: { day: string; closesAt: string; streakAtRisk: boolean; streak: number; rows: Row[] }[];
 }
 const read = async (who: Signed) => (await call(who, "GET", "/v1/check-in")).json<Waiting>();
+const submit = (who: Signed, answers: { bubbleId: string; friendId: string | null; answer: string }[], actionId = randomUUID()) =>
+  call(who, "POST", "/v1/check-in", { actionId, answers });
 const settled = async (userId: string) =>
   (await pool.query<{ day: string; result: string; left_open: unknown }>(
     "select day::text as day, result, left_open from settled_days where user_id = $1 order by day",
@@ -118,6 +120,73 @@ describe("GET /v1/check-in", () => {
     const b = await signedUp("Europe/Paris");
     expect((await read(b)).days).toEqual([]);
     expect((await read(a)).days).toHaveLength(1);
+  });
+});
+
+describe("POST /v1/check-in", () => {
+  // Break: Yes counting on the day it was answered, paying nothing, or the day not settling as showed up.
+  it("keeps a Yes on its own day, and settles the day as showed up", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toEqual({ days: [{ day: "2026-12-12", result: "showed_up", pips: [] }] });
+    expect(await stateOf(basketball, sam)).toEqual({ state: "done", done_on: "2026-12-12" });
+    const stars = await pool.query<{ day: string; amount: number }>(
+      "select day::text as day, sum(amount)::int as amount from star_events where bubble_id = $1 group by day",
+      [basketball],
+    );
+    expect(stars.rows).toEqual([{ day: "2026-12-12", amount: 80 }]);
+    expect((await read(a)).days).toEqual([]);
+  });
+
+  // "Submit twice settles once." Break: a resend paying again or answering 400.
+  it("changes nothing when sent again", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const answers = [{ bubbleId: basketball, friendId: sam, answer: "yes" }];
+    const actionId = randomUUID();
+    await submit(a, answers, actionId);
+    const again = await submit(a, answers, actionId);
+    expect(again.json()).toEqual({ days: [] });
+    const total = await pool.query<{ n: number }>("select sum(amount)::int as n from star_events where user_id = $1", [a.id]);
+    expect(total.rows[0]?.n).toBe(80);
+  });
+
+  // "a promise Yes (counts) or No (breaks it)"; a broken promise costs that friend a pip and the day.
+  it("breaks a No: the day is missed, with what broke, and Sam loses a pip", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "no" }]);
+    expect(answer.json()).toEqual({
+      days: [{ day: "2026-12-12", result: "missed", pips: [{ friendId: sam, from: 3, to: 2, reason: "broken_promise" }] }],
+    });
+    expect(await stateOf(basketball, sam)).toMatchObject({ state: "missed" });
+    expect(await settled(a.id)).toEqual([{ day: "2026-12-12", result: "missed", left_open: [{ title: "Basketball", how: "broken" }] }]);
+    expect([await pipsOf(sam), await pipsOf(priya)]).toEqual([2, 3]);
+  });
+
+  // "Submit … turns on only when every row has an answer", promises to yourself aside, which settle as they stand.
+  it("refuses a Submit with a row left out, but lets a promise to yourself be left blank", async () => {
+    const basketball = await basketballToday();
+    const run = (await make(a, { day: "2026-12-12", friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
+    accounts.clock.now = SUN_10AM;
+    expect((await read(a)).days[0]?.rows.find((r) => r.bubbleId === run)).toMatchObject({ friend: null, required: false });
+    expect((await submit(a, [{ bubbleId: run, friendId: null, answer: "yes" }])).statusCode).toBe(400);
+    expect((await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "skip" }])).statusCode).toBe(400);
+    const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
+    expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: "showed_up" }] });
+    expect(await stateOf(run, null)).toMatchObject({ state: "missed" });
+  });
+
+  // Break: B answering A's rows.
+  it("never answers someone else's rows", async () => {
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const b = await signedUp("Europe/Paris");
+    const answer = await submit(b, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
+    expect(answer.json()).toEqual({ days: [] });
+    expect(await stateOf(basketball, sam)).toMatchObject({ state: "open" });
   });
 });
 

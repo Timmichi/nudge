@@ -32,6 +32,21 @@ const Day = z.object({
   rows: z.array(Row),
 });
 const Waiting = z.object({ days: z.array(Day) });
+const Submit = z.object({
+  // The app's id for this Submit. A resend finds the days already settled and changes nothing.
+  actionId: z.uuid(),
+  answers: z.array(z.object({ bubbleId: z.string(), friendId: z.string().nullable(), answer: AnswerWord })).max(500),
+});
+const PipLine = z.object({
+  friendId: z.string(),
+  from: z.int(),
+  to: z.int(),
+  reason: z.enum(["broken_promise", "rhythm_ran_out", "overdue", "earned", "made_up"]),
+});
+const Settled = z.object({
+  days: z.array(z.object({ day: z.string(), result: z.enum(["showed_up", "quiet", "missed"]), pips: z.array(PipLine) })),
+});
+const BadRequest = z.object({ error: z.literal("bad_request") });
 
 const DAY_MS = 86_400_000;
 
@@ -76,6 +91,39 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
               required: r.required,
               answers: r.answers,
             })),
+          })),
+        };
+      },
+    );
+
+    routes.post(
+      "/v1/check-in",
+      {
+        schema: {
+          operationId: "submitCheckIn",
+          summary: "Answer the waiting days and settle them",
+          description:
+            "Every row that's required needs one of its two answers; the others may be left out and settle as they " +
+            "stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move " +
+            "to today puts a rhythm nudge on today's board. Then each day settles in date order, and the answer says " +
+            "what each did: its result for the streak and each pip that moved. 400 when a required row is left out, " +
+            "an answer isn't one of the row's two, or a row isn't waiting. Sent again, the days are already settled: " +
+            "nothing changes and days is empty.",
+          security: [{ bearerAuth: [] }],
+          body: Submit,
+          response: { 200: Settled, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const result = await checkIns.submit(account, clock(), request.body.answers);
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        return {
+          days: result.days.map((d) => ({
+            day: d.day,
+            result: d.result,
+            pips: d.pips.map((p) => ({ friendId: p.friendId, from: p.from, to: p.to, reason: p.reason })),
           })),
         };
       },

@@ -249,6 +249,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
     func getCheckIn(_ input: Operations.getCheckIn.Input) async throws -> Operations.getCheckIn.Output
+    /// Answer the waiting days and settle them
+    ///
+    /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. Then each day settles in date order, and the answer says what each did: its result for the streak and each pip that moved. 400 when a required row is left out, an answer isn't one of the row's two, or a row isn't waiting. Sent again, the days are already settled: nothing changes and days is empty.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in`.
+    /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
+    func submitCheckIn(_ input: Operations.submitCheckIn.Input) async throws -> Operations.submitCheckIn.Output
     /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
@@ -794,6 +801,21 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
     internal func getCheckIn(headers: Operations.getCheckIn.Input.Headers = .init()) async throws -> Operations.getCheckIn.Output {
         try await getCheckIn(Operations.getCheckIn.Input(headers: headers))
+    }
+    /// Answer the waiting days and settle them
+    ///
+    /// Every row that's required needs one of its two answers; the others may be left out and settle as they stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move to today puts a rhythm nudge on today's board. Then each day settles in date order, and the answer says what each did: its result for the streak and each pip that moved. 400 when a required row is left out, an answer isn't one of the row's two, or a row isn't waiting. Sent again, the days are already settled: nothing changes and days is empty.
+    ///
+    /// - Remark: HTTP `POST /v1/check-in`.
+    /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
+    internal func submitCheckIn(
+        headers: Operations.submitCheckIn.Input.Headers = .init(),
+        body: Operations.submitCheckIn.Input.Body
+    ) async throws -> Operations.submitCheckIn.Output {
+        try await submitCheckIn(Operations.submitCheckIn.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///

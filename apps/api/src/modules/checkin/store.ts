@@ -1,11 +1,12 @@
 // The check-in (nudge-rebuild-spec F7 "Settling a day"; specs/008-stars-streak "The API"): the days waiting for an
-// answer and settling what's due. One transaction per call, holding your 'keep:' lock (the same as every
+// answer, Submit, and settling what's due. One transaction per call, holding your 'keep:' lock (the same as every
 // answer and the nightly job), so a Submit and the hourly job never settle a day twice. Every query is by your own id.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { daySql, todayFor } from "../../rules/day.js";
 import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
 import { addDays } from "../../rules/today.js";
+import { keepRows } from "../promises/done.js";
 import type { Db, FriendOn } from "../promises/read.js";
 import { streakOf } from "../../rules/streak.js";
 import { closeRows, settleDay, settledDays, waitingRows, type DaySettled, type Waiting } from "./settle.js";
@@ -40,11 +41,21 @@ export interface CheckIn {
   streak: number;
 }
 
+export interface Given {
+  bubbleId: string;
+  friendId: string | null;
+  answer: Answer;
+}
+
+export type Submitted = { status: "settled"; days: DaySettled[] } | { status: "bad_request"; reason: string };
+
 export interface CheckInStore {
   // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
   settleDue(person: Person, now: Date): Promise<DaySettled[]>;
   // The days waiting for you, oldest first. The first read of a day starts its 12 hours.
   read(person: Person, now: Date): Promise<CheckIn>;
+  // Answers every waiting day's rows (optional ones may be left blank and settle as they stand), then settles them.
+  submit(person: Person, now: Date, given: Given[]): Promise<Submitted>;
 }
 
 const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -168,6 +179,46 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
           });
         }
         return { days, streak: streakOf(settled).days };
+      });
+    },
+    submit(person, now, given) {
+      return inTransaction(pool, async (db) => {
+        await lock(db, person.id);
+        await settleDueIn(db, person, now);
+        const today = todayFor(person, now).date;
+        const clock = clockFor(person, now);
+        const you = { id: person.id, timeZone: person.timeZone };
+        const rows = await waitingRows(db, you, today);
+        const answerOf = (r: Waiting) => given.find((g) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId);
+        const isWaiting = (g: Given) => rows.some((r) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId);
+        // Sent again after it settled: none of its rows wait any more, and nothing changes.
+        if (given.length > 0 && !given.some(isWaiting)) return { status: "settled", days: [] };
+        for (const g of given) {
+          const row = rows.find((r) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId);
+          if (row === undefined) return { status: "bad_request", reason: "not_waiting" };
+          if (!answersFor(row).includes(g.answer)) return { status: "bad_request", reason: "wrong_answer" };
+        }
+        if (rows.some((r) => r.required && answerOf(r) === undefined)) return { status: "bad_request", reason: "unanswered" };
+        // In date order, so stars and rhythms count on each day in turn.
+        for (const row of rows) {
+          const answer = answerOf(row)?.answer;
+          if (answer === "yes") {
+            const mine = row.bubble.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId);
+            await keepRows(db, person.id, row.bubble, mine, row.day, today);
+          } else if (answer === "no" || answer === "skip") {
+            await db.query(
+              `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
+                 and friend_id is not distinct from $3::uuid and state = 'open'`,
+              [row.bubble.id, person.id, row.friendId, answer === "no" ? "missed" : "skipped"],
+            );
+          } else if (answer === "move_to_today") {
+            await db.query("update bubbles set day = $2 where id = $1", [row.bubble.id, today]);
+          }
+        }
+        // What was left blank settles as it stands, and every day answered is settled, in order.
+        await closeRows(db, you, rows.filter((r) => answerOf(r) === undefined), today);
+        for (const day of new Set(rows.map((r) => r.day))) await markSettled(db, person, day, "submit", clock);
+        return { status: "settled", days: await settleDueIn(db, person, now) };
       });
     },
   };

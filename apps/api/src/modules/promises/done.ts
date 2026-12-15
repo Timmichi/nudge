@@ -1,12 +1,13 @@
 import type pg from "pg";
 import { starsOf } from "../../rules/promises.js";
-import { fingerprint, factsOf, readBubble, type Db, type YourBubble } from "./read.js";
+import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
 import { paidInAll, payStars, weekParts, type Paid } from "./star-events.js";
-import { renewedAnswer, renewRhythms } from "../nudges/renew.js";
+import { renewedAnswer, renewRhythms, type Floated, type RhythmBefore } from "../nudges/renew.js";
+import type { Award } from "../../rules/stars.js";
 
 type Renewed = ReturnType<typeof renewedAnswer>;
 
@@ -74,39 +75,9 @@ export function doneStore(pool: pg.Pool): DoneStore {
         if (rows.some((r) => r.state === "friend_cancelled" && madeUp.includes(r.friend?.id ?? ""))) return { status: "not_open" };
         // An open promise from an earlier day waits for the check-in (F7).
         if (bubble.kind === "promise" && bubble.day !== null && bubble.day < today) return { status: "in_check_in" };
-        // Each row is paid within the limits (specs/008-stars-streak "The rules"), from what's worth before them: its
-        // kind's stars and Kept your word. Your own row is paid as one, even next to a friend's part kept before they
-        // were deleted and brought back after the promise became "Just you".
-        const week = await weekParts(db, userId, today);
-        const awards = [];
-        for (const row of rows) {
-          await db.query(
-            `update bubble_members set state = case when state = 'open' then 'done' else state end, done_on = $4
-             where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
-            [bubble.id, userId, row.friend?.id ?? null, today],
-          );
-          const worth = starsOf({ ...factsOf(bubble), forYourself: row.friend === null }, { ...row, doneOn: today });
-          const part = { userId, bubbleId: bubble.id, friendId: row.friend?.id ?? null };
-          awards.push(await payStars(db, part, { worth, kind: bubble.countsAs, day: today, text: bubble.text }, week));
-        }
-        // The Text draft goes once it's done for its friend (specs/007-hold-drop): keeping Noah's part leaves Mia's draft.
-        const kept = rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
-        await db.query(
-          `update bubbles set draft_text = null, draft_friend_id = null
-           where id = $1 and (draft_friend_id is null or draft_friend_id = any($2::uuid[]))`,
-          [bubble.id, kept],
-        );
+        const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, today, today);
         const stars = paidInAll(awards);
-        // Keeping it is a catch-up with each friend kept with; "I went anyway" isn't (decision 13).
-        const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
-        // Read before last_caught_up_on moves, so the rules see each friend as they were.
-        const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, today, "catch_up", today);
         const renewed = renewedAnswer(floated);
-        await db.query(
-          `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
-           where user_id = $1 and id = any($2::uuid[])`,
-          [userId, caughtUp, today],
-        );
         const after = await reread(db, userId, bubble.id);
         const old = {
           rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })),
@@ -122,4 +93,47 @@ export function doneStore(pool: pg.Pool): DoneStore {
       });
     },
   };
+}
+
+// Keeps `rows` of `bubble` as done on `day`: today, or the day a check-in Yes answers for (F7). Each row is paid within
+// the limits (specs/008-stars-streak "The rules") on that day, from what it's worth before them: its kind's stars and
+// Kept your word. Your own row is paid as one, even next to a friend's part kept before they were deleted and brought
+// back after the promise became "Just you". Keeping it is a catch-up that day with each friend kept with, which renews
+// their rhythm; "I went anyway" isn't (decision 13). Runs inside the caller's transaction, after its 'keep:' lock.
+export async function keepRows(
+  db: Db,
+  userId: string,
+  bubble: YourBubble,
+  rows: YourRow[],
+  day: string,
+  today: string,
+): Promise<{ awards: Award[]; caughtUp: string[]; rhythm: RhythmBefore[]; floated: Floated[] }> {
+  const week = await weekParts(db, userId, day);
+  const awards = [];
+  for (const row of rows) {
+    await db.query(
+      `update bubble_members set state = case when state = 'open' then 'done' else state end, done_on = $4
+       where bubble_id = $1 and user_id = $2 and friend_id is not distinct from $3::uuid`,
+      [bubble.id, userId, row.friend?.id ?? null, day],
+    );
+    const worth = starsOf({ ...factsOf(bubble), forYourself: row.friend === null }, { ...row, doneOn: day });
+    const part = { userId, bubbleId: bubble.id, friendId: row.friend?.id ?? null };
+    awards.push(await payStars(db, part, { worth, kind: bubble.countsAs, day, text: bubble.text }, week));
+  }
+  // The Text draft goes once it's done for its friend (specs/007-hold-drop): keeping Noah's part leaves Mia's draft.
+  const kept = rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
+  await db.query(
+    `update bubbles set draft_text = null, draft_friend_id = null
+     where id = $1 and (draft_friend_id is null or draft_friend_id = any($2::uuid[]))`,
+    [bubble.id, kept],
+  );
+  const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
+  // Read before last_caught_up_on moves, so the rules see each friend as they were.
+  const { before: rhythm, floated } = await renewRhythms(db, userId, caughtUp, day, "catch_up", today);
+  await db.query(
+    `update friends set last_caught_up_on = greatest(coalesce(last_caught_up_on, $3::date), $3::date)
+     where user_id = $1 and id = any($2::uuid[])`,
+    [userId, caughtUp, day],
+  );
+  return { awards, caughtUp, rhythm, floated };
 }
