@@ -4,11 +4,11 @@ import XCTest
 /// `pnpm dev`, like FriendsJourneyTests.
 final class SheetKeyboardJourneyTests: XCTestCase {
     /// Tim, 2026-12-14, on TestFlight: tapping What on a new promise brought the keyboard up, and "Promise it" and
-    /// "Cancel" rode up with it onto the fields, over "Add a time" and "Counts as", with the fields showing through and
-    /// a tap there landing on the buttons. Break: the sheet's buttons losing their backing, so the fields show between
-    /// and around them; or the fields no longer scrolling up above them.
+    /// "Cancel" rode up with it onto the fields. Then, 2026-12-15: pinned right on the keyboard's top edge, a tap meant
+    /// for a key pressed them. Now, with the keyboard up, they come after the last field, reached by scrolling.
+    /// Break: the buttons pinned above the keyboard again; or a field left under them, out of reach.
     @MainActor
-    func testTheKeyboardNeverPutsTheButtonsOverTheFields() throws {
+    func testTheKeyboardNeverBringsTheButtonsUpWithIt() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--reset-session", "-appearance", "light"]
         app.launch()
@@ -36,43 +36,32 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         app.buttons["Make a promise"].tap()
         let what = app.textFields["What will you do?"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        sleep(1)
+        attachScreenshot(named: "keyboard-down")
         what.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping What should bring the keyboard up")
         what.typeText("Dinner")
+        sleep(1)
+
+        // Promise it waits after the fields, below the keyboard's top edge, not on it.
         let promise = app.buttons["Promise it"]
+        XCTAssertFalse(promise.isHittable, "Promise it shouldn't sit on the keyboard while typing")
+        XCTAssertGreaterThanOrEqual(
+            promise.frame.minY, keyboard.frame.minY, "Promise it should come after the fields, not above the keyboard")
+        attachScreenshot(named: "keyboard-up")
+
+        // Scrolling brings every field, then the buttons after them, above the keyboard.
+        app.swipeUp()
+        sleep(1)
+        attachScreenshot(named: "keyboard-up-scrolled")
+        XCTAssertTrue(promise.isHittable, "Promise it should be tappable once scrolled to")
         // The sheet's own Cancel, under Promise it (the Friends page behind has one of its own).
         let cancel = try XCTUnwrap(
             app.buttons.matching(identifier: "Cancel").allElementsBoundByIndex.first {
                 $0.frame.minY >= promise.frame.maxY
             })
-        // The frames are where things end up; the keyboard can still be sliding in. Wait until Promise it's maroon is
-        // drawn where its frame says.
-        var screen = try Screen(app)
-        for _ in 0..<20 where !screen.isMaroon(at: CGPoint(x: promise.frame.minX + 20, y: promise.frame.midY)) {
-            Thread.sleep(forTimeInterval: 0.5)
-            screen = try Screen(app)
-        }
-        XCTAssertTrue(
-            screen.isMaroon(at: CGPoint(x: promise.frame.minX + 20, y: promise.frame.midY)),
-            "Promise it should be drawn where its frame is, once the keyboard is in")
-        attachScreenshot(named: "keyboard-up")
-
-        // Promise it stays reachable while typing, right above the keyboard.
-        XCTAssertTrue(promise.isEnabled && promise.isHittable, "Promise it should be tappable with the keyboard up")
-        XCTAssertLessThanOrEqual(cancel.frame.maxY, keyboard.frame.minY, "The buttons should sit above the keyboard")
-
-        // Between and around the buttons, nothing of the fields shows: one even backing. Down to just under Cancel:
-        // the keyboard's row of suggestions sits above the frame XCUI gives the keyboard.
-        let band = CGRect(
-            x: 0, y: promise.frame.minY, width: app.frame.width,
-            height: cancel.frame.maxY + 8 - promise.frame.minY)
-        let showing = screen.standingOut(in: band, except: [promise.frame, cancel.frame])
-        XCTAssertLessThan(showing, 0.002, "The fields show through behind the buttons (share of the band)")
-
-        // Every field scrolls up above the buttons, where a tap reaches it.
-        app.swipeUp()
-        sleep(1)
+        XCTAssertLessThanOrEqual(cancel.frame.maxY, keyboard.frame.minY, "Cancel should be above the keyboard")
         let rows = [
             app.buttons["Add a time"], app.buttons["Counts as Meet up"],
             app.textFields.matching(NSPredicate(format: "placeholderValue == 'Optional'")).element(boundBy: 1),
@@ -89,58 +78,5 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-}
-
-/// A screenshot's pixels, read by the point.
-private struct Screen {
-    private let pixels: [UInt8]
-    private let width: Int
-    private let scale: CGFloat
-
-    @MainActor init(_ app: XCUIApplication) throws {
-        let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
-        width = image.width
-        scale = CGFloat(image.width) / app.frame.width
-        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let drawn = pixels.withUnsafeMutableBytes { bytes in
-            guard
-                let context = CGContext(
-                    data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-                    bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-            return true
-        }
-        self.pixels = try XCTUnwrap(drawn ? pixels : nil, "The screenshot should be readable")
-    }
-
-    /// Red, green and blue at `point`, from 0 to 1.
-    private func colour(at point: CGPoint) -> (red: Double, green: Double, blue: Double) {
-        let offset = (Int(point.y * scale) * width + Int(point.x * scale)) * 4
-        return (Double(pixels[offset]) / 255, Double(pixels[offset + 1]) / 255, Double(pixels[offset + 2]) / 255)
-    }
-
-    func isMaroon(at point: CGPoint) -> Bool {
-        let colour = colour(at: point)
-        return colour.red > 0.5 && colour.green < 0.35
-    }
-
-    /// The share of `band`'s pixels, outside `except` (the buttons, with a margin), that stand out from the band's own
-    /// colour: a field's words or edges showing through. An even backing has none.
-    func standingOut(in band: CGRect, except: [CGRect]) -> Double {
-        let skipped = except.map { $0.insetBy(dx: -12, dy: -12) }
-        var brightness: [Double] = []
-        // Every other point is plenty to catch a line of words, and keeps this quick.
-        for y in stride(from: band.minY + 2, to: band.maxY, by: 2) {
-            for x in stride(from: band.minX + 24, to: band.maxX - 24, by: 2)
-            where !skipped.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) {
-                let colour = colour(at: CGPoint(x: x, y: y))
-                brightness.append((colour.red + colour.green + colour.blue) / 3)
-            }
-        }
-        let typical = brightness.sorted()[brightness.count / 2]
-        return Double(brightness.filter { abs($0 - typical) > 0.25 }.count) / Double(brightness.count)
     }
 }
