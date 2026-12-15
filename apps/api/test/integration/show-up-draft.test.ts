@@ -152,6 +152,32 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(kept.rows).toEqual([{ draft_text: null, draft_friend_id: null }]);
   });
 
+  // "Done covers only the friends picked": keeping Sam's part leaves Priya's draft, still open for her. Break: any
+  // done clearing the draft, so Priya's resend answers draft_replaced and costs another draft.
+  it("keeps another friend's draft when only one part is done", async () => {
+    const both = await textPromise([sam, priya]);
+    const forPriya = { actionId: randomUUID(), friendId: priya };
+    replies.push(answer("Hey Priya!"));
+    await request(a, "POST", `/v1/bubbles/${both}/draft`, forPriya);
+    expect((await request(a, "POST", `/v1/bubbles/${both}/done`, { actionId: randomUUID(), friendIds: [sam] })).statusCode).toBe(200);
+    expect(await result(request(a, "POST", `/v1/bubbles/${both}/draft`, forPriya))).toEqual([200, { text: "Hey Priya!", draftsLeft: 3 }]);
+  });
+
+  // A resend never answers words that no longer fit the bubble. Break: a draft answered after its friend was taken off
+  // the promise, or after it stopped being a Text.
+  it("answers draft_replaced once the friend is off it or it's no longer a Text", async () => {
+    const both = await textPromise([sam, priya], "2026-12-11");
+    const forPriya = { actionId: randomUUID(), friendId: priya };
+    const forSam = { actionId: randomUUID(), friendId: sam };
+    replies.push(answer("Hey Priya!"), answer("Hey Sam!"));
+    await request(a, "POST", `/v1/bubbles/${both}/draft`, forPriya);
+    expect((await request(a, "PATCH", `/v1/bubbles/${both}`, { friendIds: [sam] })).statusCode).toBe(200);
+    expect(await result(request(a, "POST", `/v1/bubbles/${both}/draft`, forPriya))).toEqual([409, { error: "draft_replaced" }]);
+    await request(a, "POST", `/v1/bubbles/${both}/draft`, forSam);
+    expect((await request(a, "PATCH", `/v1/bubbles/${both}`, { countsAs: "call" })).statusCode).toBe(200);
+    expect(await result(request(a, "POST", `/v1/bubbles/${both}/draft`, forSam))).toEqual([409, { error: "draft_replaced" }]);
+  });
+
   // Section 5: 40 calls a Nudge day; "at the cap no call is made". Break: a call made over the cap, or the 409 missing.
   it("answers daily_limit at 40 calls today, with no call made", async () => {
     const id = await textPromise();

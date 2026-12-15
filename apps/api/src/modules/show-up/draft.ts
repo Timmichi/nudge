@@ -66,7 +66,10 @@ async function resent(db: Db, userId: string, bubble: YourBubble, request: Draft
   if (row.bubble_id !== bubble.id) return { status: "bad_request" };
   if (!isOpen(bubble)) return { status: "not_open" };
   const draft = await saved(db, bubble.id);
-  if (draft.text === null || draft.friendId !== request.friendId.toLowerCase()) return { status: "draft_replaced" };
+  // Gone, for another friend now, or no longer fitting the bubble (changed from Text, or the friend taken off it).
+  const friendId = request.friendId.toLowerCase();
+  const fits = bubble.countsAs === "text" && bubble.rows.some((r) => r.friend?.id === friendId);
+  if (draft.text === null || draft.friendId !== friendId || !fits) return { status: "draft_replaced" };
   return { status: "drafted", text: draft.text, draftsLeft: leftAfter(await used(db, bubble.id)) };
 }
 
