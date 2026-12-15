@@ -43,6 +43,15 @@ describe("the clocks", () => {
     expect(dayEndsAt(la, "2026-10-31")).toEqual(at("2026-11-01T11:00:00Z"));
   });
 
+  // CodeRabbit on #355: Chatham's clocks jump from 2:45 to 3:45 on Sun Sep 27 2026, so there's no 3 AM; the day ends
+  // at the jump (14:00 UTC), when dayAt says the next day has started. Break: the day ending at 4 AM, 15 minutes late.
+  it("ends your day when the clock jumps past 3 AM", () => {
+    const chatham = "Pacific/Chatham";
+    expect(dayAt(chatham, at("2026-09-26T13:59:00Z")).date).toBe("2026-09-26");
+    expect(dayAt(chatham, at("2026-09-26T14:00:00Z")).date).toBe("2026-09-27");
+    expect(dayEndsAt(chatham, "2026-09-26")).toEqual(at("2026-09-26T14:00:00Z"));
+  });
+
   // "first seen at 11:50 pm, it stays open until 11:50 am; first seen 10 minutes before the 7-day limit, it has 10
   // minutes." Break: no 7-day cap, or 12 hours counted from the day's end.
   it("keeps a shown day open 12 hours, never past 7 days after it ended", () => {
