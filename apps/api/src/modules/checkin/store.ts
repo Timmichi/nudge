@@ -288,13 +288,16 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         const you = { id: person.id, timeZone: person.timeZone };
         const streak = async () => streakOf(await settledDays(db, you));
         const rows = await waitingRows(db, you, today);
-        const sameRow = (g: Given, r: Waiting) => g.bubbleId.toLowerCase() === r.bubble.id && (g.friendId?.toLowerCase() ?? null) === r.friendId;
-        const answerOf = (r: Waiting) => given.find((g) => sameRow(g, r));
+        // Matched by bubble and friend through maps, so thousands of answers stay quick (CodeRabbit on #372).
+        const key = (bubbleId: string, friendId: string | null | undefined) => `${bubbleId.toLowerCase()} ${friendId?.toLowerCase() ?? ""}`;
+        const rowOf = new Map(rows.map((r) => [key(r.bubble.id, r.friendId), r]));
+        const answers = new Map(given.map((g) => [key(g.bubbleId, g.friendId), g]));
+        const answerOf = (r: Waiting) => answers.get(key(r.bubble.id, r.friendId));
         // Sent again after it settled, or after its check-in closed by itself: none of its rows wait any more. Nothing
         // changes, and the app reads the check-in again.
-        if (given.length > 0 && !given.some((g) => rows.some((r) => sameRow(g, r)))) return { status: "not_waiting" };
+        if (given.length > 0 && !given.some((g) => rowOf.has(key(g.bubbleId, g.friendId)))) return { status: "not_waiting" };
         for (const g of given) {
-          const row = rows.find((r) => sameRow(g, r));
+          const row = rowOf.get(key(g.bubbleId, g.friendId));
           if (row === undefined) return { status: "bad_request", reason: "not_waiting" };
           if (!answersFor(row).includes(g.answer) || !afterFits(g, row, today)) return { status: "bad_request", reason: "wrong_answer" };
         }

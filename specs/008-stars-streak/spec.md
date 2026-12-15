@@ -143,6 +143,7 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 - A birthday nudge turned off and on again can come back to a settled day and wait there (#359).
 - Undo on a make-up after its day settled keeps the pip it gave back (#368).
 - A friend added to an older promise after a day ended can make it cover that day's rhythm (#371).
+- Only a friend's latest break is kept, so a second break un-hides a nudge the first one hid (#372; needs break history).
 
 ## The API (OK'd 2026-12-14)
 
