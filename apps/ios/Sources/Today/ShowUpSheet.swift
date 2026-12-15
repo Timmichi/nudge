@@ -22,10 +22,15 @@ struct ShowUpSheet: View {
     @State private var problem: String?
     @State private var choosingNumber = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         if let found = store.board?.showUp(id) {
             sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
+                // Back from Settings or Contacts, where access or a number may have changed: read them again.
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active, numbers.map({ $0?.isEmpty ?? true }) == true { numbers = nil }
+                }
         } else {
             // Answered elsewhere, opened from a card kept open after it left the board, changed to "Just you", or a
             // nudge moved to tomorrow: nothing to show, so it closes rather than stay up empty.
@@ -123,10 +128,11 @@ struct ShowUpSheet: View {
                 }
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
-            // Until welcome back asks how it went (task I5), the call is finished here.
+            // Until welcome back asks how it went (task I5), the call is finished here: for the friend called only,
+            // when there are several (spec F6, "done covers only those friends").
             NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
                 store.sheet = nil
-                Task { await store.keep(showUp.answering) }
+                Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
             }
         }
     }
@@ -201,6 +207,12 @@ struct ShowUp {
         if let time = item.promise?.time { parts.append(PromiseItem.clock(time)) }
         if let place = item.promise?.place, !place.isEmpty { parts.append(place) }
         return parts.joined(separator: " · ")
+    }
+
+    /// Whose part a call to `friend` finishes: only theirs when it's for several (spec F6, "done covers only those
+    /// friends"); nil, everyone on it, when they're the only one.
+    func doneFor(_ friend: TodayBoard.Friend) -> [String]? {
+        item.friends.count > 1 ? [friend.id] : nil
     }
 
     /// The button that finishes it, in the kind's own words: "We met up", "I helped".

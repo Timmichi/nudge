@@ -70,4 +70,13 @@ struct ShowUpTests {
         #expect(link?.host == "maps.apple.com")
         #expect(link?.query == "daddr=Caf%C3%A9%20Luna")
     }
+
+    /// Breaks if calling Sam on a promise with Sam and Priya finishes Priya's part too (from CodeRabbit): the server
+    /// keeps every open friend when no ids are sent, so Priya would get a catch-up that never happened.
+    @Test func aCallFinishesOnlyWhoWasCalled() {
+        let both = Self.showUp(.call, names: ["Sam", "Priya"])
+        #expect(both.doneFor(both.item.friends[0]) == ["f0"])
+        let one = Self.showUp(.call)
+        #expect(one.doneFor(one.item.friends[0]) == nil)
+    }
 }
