@@ -9,6 +9,7 @@ import { dayResult, streakOf, type DayResult, type Settled } from "../../rules/s
 import { addDays } from "../../rules/today.js";
 import { nudgeHidden } from "../../rules/nudges.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
+import { doneFor, settlePips } from "./settle-pips.js";
 
 export interface You {
   id: string;
@@ -100,22 +101,9 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
     result,
     JSON.stringify(leftOpen),
   ]);
-  const pips: DaySettled["pips"] = [];
+  const pips = await settlePips(db, you, day, broken.rows, did);
   await recordLoss(db, you, day);
   return { day, result, pips };
-}
-
-// Your friends something was done for on `from` to `to` (a done, "We caught up", "I went anyway"), with the days.
-async function doneFor(db: Db, you: You, from: string, to: string): Promise<Map<string, Set<string>>> {
-  const rows = await db.query<{ friend_id: string; done_on: string }>(
-    `select distinct p.friend_id, p.done_on::text as done_on from bubble_members p join bubbles b on b.id = p.bubble_id
-     where p.user_id = $1 and p.friend_id is not null and p.done_on between $2 and $3
-       and p.state in ('done', 'friend_cancelled') and b.deleted_at is null`,
-    [you.id, from, to],
-  );
-  const days = new Map<string, Set<string>>();
-  for (const r of rows.rows) days.set(r.friend_id, (days.get(r.friend_id) ?? new Set()).add(r.done_on));
-  return days;
 }
 
 // When settling `day` ended a streak, it's kept for the lost sheet to show once (POST /streak/seen clears it).
