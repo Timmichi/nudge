@@ -125,7 +125,9 @@ struct ShowUpSheet: View {
                         guard let contact else { return }
                         // Linked on another phone or before a reinstall: iOS asks first, so Nudge is in Settings after.
                         await ContactAccess.askIfNeeded()
-                        lookup = (contact, await Self.read(contact))
+                        let found = await Self.read(contact)
+                        // Picking their contact meanwhile already answered for it (with the picker's numbers).
+                        if lookup?.contact != contact { lookup = (contact, found) }
                     }
             case .notAllowed?:
                 // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
@@ -173,15 +175,16 @@ struct ShowUpSheet: View {
             problem = "Couldn't save that. Try again."
             return
         }
-        // Kept until Today shows it, unless Today already read it while this was saving.
-        if store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId != contact.id {
-            linked = (friend.id, contact.id)
-        }
         var found = await Self.read(contact.id)
         // With "only these contacts", one picked but not shared can't be read again: the picker's own copy has its
         // numbers for this call.
         if found == .notAllowed, !contact.numbers.isEmpty { found = .numbers(contact.numbers) }
+        // Its numbers first, so the sheet never reads this contact a second time over them.
         lookup = (contact.id, found)
+        // Kept until Today shows it, unless Today already read it while this was saving.
+        if store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId != contact.id {
+            linked = (friend.id, contact.id)
+        }
         // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
         if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id {
             if numbers.count == 1 { dial(numbers[0]) } else if numbers.count > 1 { choosingNumber = true }
