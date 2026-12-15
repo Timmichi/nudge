@@ -18,8 +18,8 @@ written first; this plan lists only the tables and routes both need.
   `happens_on` (date, null), `promise_id` (null, unique: at most one reminder per promise, Q33), `action_id`
   (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`, `created_at`, `updated_at`. No `repeats`
   until F12 ("Build for now").
-- **`reminder_pings`.** `id`, `reminder_id` (ON DELETE CASCADE), `day` (date), `time` (time), `sent_at` (null until
-  sent), unique (`reminder_id`, `day`, `time`). One or more per reminder (F11a, "+ Add another time").
+- **`reminder_pings`.** `id`, `reminder_id` (ON DELETE CASCADE), `day` (date), `time` (time), `claimed_at` (null; set when
+  a worker takes it, the 5-minute lease), `sent_at` (null until sent), unique (`reminder_id`, `day`, `time`). One or more per reminder (F11a, "+ Add another time").
 - **`push_devices`.** `id`, `user_id`, `token` (unique), `environment` (`sandbox` or `production`), `updated_at`.
   *Why:* pings go out by APNs from the server (CLAUDE.md, Push), which needs each iPhone's push address.
 - **No chat table.** The chat lives on the phone (spec, decision 10). No feedback table: feedback goes by mail.
@@ -51,8 +51,10 @@ written first; this plan lists only the tables and routes both need.
   charged for them); tests for both.
 - **`src/modules/agent/`**: the routes above. **`src/modules/reminders/`**: reminder routes and their checks, and a
   pg-boss job each minute that sends due pings by APNs (at least once: a ping is claimed before sending and marked sent after; one claimed over 5 minutes ago and not
-  marked is sent again, so a crash can repeat a ping but never lose one, and the APNs `collapse-id` is the ping's id,
-  so a repeat replaces the first on the phone; tests for a crash between send and mark, and for two runs at once).
+  marked is sent again, so a crash in our job can repeat a ping but never drop it, and the APNs `collapse-id` is the ping's id,
+  so a repeat replaces the first on the phone; tests for a crash between send and mark, and for two runs at once). Apple's delivery is best effort: a phone
+  that's off when two pings are due may show only the latest. So a ping is never the only copy: a reminder that's
+  due stays in Today's reminders tray until it's done or deleted, and that's where a missed ping is found.
 - **`apps/api/evals/`**: promptfoo config and the 51 cases; a CI job on changes to `modules/ai/**` or `evals/**` and
   nightly, with `ANTHROPIC_EVAL_KEY`; Node pinned to 22.22.2 or later there (promptfoo needs it).
 

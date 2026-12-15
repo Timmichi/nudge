@@ -138,7 +138,7 @@ way past, and each has a test.
    crisis don't count), the agent pauses for you until 3 AM.
 10. **Logs.** Each call's facts (who, when, purpose, result, tokens, cost) live as long as the account. Its words
     (your message and the answer) are kept 14 days for debugging, then cleared by the nightly job, and cleared at
-    once when the account is deleted. The privacy policy says: sent to Anthropic to make your cards, not used for
+    once when the account is deleted. The privacy policy says: sent to Anthropic to make your cards, ideas, texts and nightly nudges, not used for
     training, deleted by Anthropic within 30 days unless flagged by their safety systems.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets friends' short names (for matching "Noah"), today's date and your time zone, the pinned card, the
@@ -168,10 +168,11 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
 - **Too long:** "Too long for Nudge — 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
 - **Over the daily limit / AI unavailable:** "Saved as a note for now" (F9, unchanged).
-- **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards. When you use it, we send
-  Anthropic your words, your friends' first names and what you've noted about the friend you mention. Anthropic
-  doesn't train on it and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Buttons **Allow** and **Not now**. Settings › Privacy can
-  change it later.
+- **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
+  each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,
+  what you've noted about them, and your recent plans with them (what, when, and how they went). Anthropic doesn't
+  train on it and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Buttons
+  **Allow** and **Not now**; one Allow covers all of Nudge's AI. Settings › Privacy can change it later.
 
 ## The AI calls
 
