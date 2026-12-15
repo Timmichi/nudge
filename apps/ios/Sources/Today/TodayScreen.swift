@@ -231,7 +231,7 @@ struct TodayPill: View {
             DoneToast(
                 kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
                 // The server's reason; a promise to yourself with no reason sent was paid for the same words today.
-                noStarsBecause: noStars ?? (stars == 0 && kind == nil ? "Stars already earned for this today" : nil),
+                noStarsBecause: noStars ?? (stars == 0 && kind == nil ? "No more stars for this today" : nil),
                 keptYourWord: bonus > 0 ? bonus : nil, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)

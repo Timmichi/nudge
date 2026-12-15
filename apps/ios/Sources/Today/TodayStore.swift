@@ -422,7 +422,8 @@ import SwiftUI
     static func noStars(_ because: String?, names: String) -> String? {
         switch because {
         case "friend_today": "Already got stars for \(names) today"
-        case "yourself_today": "Stars already earned for this today"
+        // The server sends this for the 30-a-day cap and for the same words twice: words true for both.
+        case "yourself_today": "No more stars for this today"
         case "week_full": "Full week of stars"
         default: nil
         }
