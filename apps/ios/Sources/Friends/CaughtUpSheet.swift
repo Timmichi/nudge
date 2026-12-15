@@ -38,8 +38,7 @@ struct CaughtUpSheet: View {
                 NudgeField("Anything to remember about \(friend.name)?") {
                     TextField("Optional", text: $remember).submitLabel(.done)
                 }
-                // The days open in place; the sheet keeps its height, so it scrolls to show them.
-                when.scrollsIntoView(onChangeOf: week)
+                when
             }
             // Locked while saving, so what's saved is what's shown.
             .disabled(isSaving || failed)

@@ -5,8 +5,8 @@ import XCTest
 ///
 /// Tim, 2026-12-14, on TestFlight: tapping What on a new promise brought the keyboard up, and "Promise it" and "Cancel"
 /// rode up with it onto the fields. Then, 2026-12-15: pinned on the keyboard's top edge, a tap meant for a key pressed
-/// them; moved after the fields instead, they jumped every time the keyboard came and went. The rule now: a sheet keeps
-/// the height it opened at, its buttons stay at its bottom whatever opens above them, and the keyboard covers them.
+/// them; moved after the fields instead, they jumped every time the keyboard came and went. The rule now: a sheet's
+/// buttons stay at its bottom whatever opens above them (a fitted sheet grows upward), and the keyboard covers them.
 final class SheetKeyboardJourneyTests: XCTestCase {
     /// The promise card. Break: the buttons riding up with the keyboard, moving into the fields, or moving when the
     /// time wheel or Pick a day opens.
@@ -62,10 +62,10 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         assertSame(promise.frame, start, "Promise it should be where it was after Pick a day")
     }
 
-    /// A fitted sheet, "We caught up". Break: the sheet growing for "Earlier?"'s days, or its buttons riding up with
-    /// the keyboard.
+    /// A fitted sheet, "We caught up". Break: its buttons moving when "Earlier?"'s days grow the sheet, or riding up
+    /// with the keyboard.
     @MainActor
-    func testAFittedSheetKeepsItsHeight() throws {
+    func testAFittedSheetsButtonsStayPut() throws {
         let app = try launchWithJeun()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["We caught up"].tap()
@@ -75,20 +75,16 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         sleep(2)
         let save = app.buttons["Pick what you did"]
         let start = save.frame
-        let chip = app.buttons["Text"]
-        let chipTop = chip.frame.minY
         attachScreenshot(named: "caught-up-opened")
 
-        // "Earlier?" opens the days in place and scrolls to them; the sheet doesn't grow.
+        // "Earlier?" opens the days in place; the sheet grows upward to show them.
         app.buttons["Earlier?"].tap()
         sleep(1)
         attachScreenshot(named: "caught-up-earlier")
         assertSame(save.frame, start, "The main button shouldn't move when the days open")
         let yesterday = app.buttons["Yesterday"]
-        XCTAssertTrue(yesterday.isHittable, "The days should be scrolled into view")
+        XCTAssertTrue(yesterday.isHittable, "The days should show")
         XCTAssertLessThanOrEqual(yesterday.frame.maxY, save.frame.minY, "The days should show above the buttons")
-        // Scrolled, not grown: what was at the top moved up by the scroll, under the sheet's top or above where it was.
-        XCTAssertTrue(!chip.isHittable || chip.frame.minY <= chipTop + 1, "The sheet shouldn't grow when the days open")
 
         // The keyboard covers the buttons where they are. iOS lifts a short sheet to full height while the keyboard is
         // up, so the field shows; a floating sheet is drawn a little smaller, so its buttons sit within a few points.
