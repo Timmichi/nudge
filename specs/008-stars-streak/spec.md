@@ -139,6 +139,10 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 - A Yes on a later day's rhythm nudge is skipped when an earlier promise's catch-up already closed it (#371).
 - Submit doesn't store its `actionId`, so a retry after a new day can answer that day's nudge (#360).
 - The 31-day cleanup of old waiting rows can close a later required day as quiet (#356).
+- After more than 31 days away, one read settles only 31 days, so an older promise can wait past its closing time (#359).
+- A birthday nudge turned off and on again can come back to a settled day and wait there (#359).
+- Undo on a make-up after its day settled keeps the pip it gave back (#368).
+- A friend added to an older promise after a day ended can make it cover that day's rhythm (#371).
 
 ## The API (OK'd 2026-12-14)
 

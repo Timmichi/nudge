@@ -313,6 +313,20 @@ describe("POST /v1/check-in, several days", () => {
   });
 });
 
+describe("a nudge moved to today", () => {
+  // CodeRabbit on #371: Move to today re-dates the nudge, but promising it afterwards is a fresh promise, not a moved
+  // one. Break: Kept your word refused on a promise kept on the day it was made for.
+  it("keeps Kept your word when it's then promised and kept", async () => {
+    const offer = await nudgeOn("rhythm", "2026-12-12");
+    accounts.clock.now = SUN_10AM;
+    expect((await submit(a, [{ bubbleId: offer, friendId: sam, answer: "move_to_today" }])).statusCode).toBe(200);
+    expect((await call(a, "POST", `/v1/bubbles/${offer}/promise`, { day: "2026-12-14" })).statusCode).toBe(200);
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    const kept = await call(a, "POST", `/v1/bubbles/${offer}/done`, { actionId: randomUUID() });
+    expect(kept.json<{ stars: { keptYourWord: number } }>().stars.keptYourWord).toBeGreaterThan(0);
+  });
+});
+
 describe("POST /v1/check-in, after a No", () => {
   const no = (bubbleId: string, more: object) => [{ bubbleId, friendId: sam, answer: "no", ...more }];
 

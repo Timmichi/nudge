@@ -16,10 +16,12 @@ Server
   for yourself, and any order of done and Undo (the week's later rows worked out again too); Today's live per-friend
   numbers matching each friend's row in the done answer below the week's limit (a bubble with two friends can show ★80
   and pay +160 in all); `noneBecause` and `weekFull`; a wipe after the switch keeps the total.
-- [x] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
+- [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
-- [x] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
+  Built and merged; left: fast-check for the month ring, and the day boundary in those time zones (fixed examples now).
+- [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
   rhythm length, never below 1 or above 5, made up.
+  Built and merged; left: fast-check for made up and overdue timing (fixed examples now).
 - [x] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
   Submit twice settles once; a day with one row unanswered is refused, but a promise to yourself left blank isn't; B can't read or answer A's.
 - [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
