@@ -128,14 +128,35 @@ stays provisional until the day settles, so an Undo that reopens something takes
 a day nobody came back to settles itself after 7 Next days. So a week with a miss, a win-back and a second miss takes a
 minute to test.
 
+**Late answers** (each follows the 2026-12-07 rule, main spec F2 "We caught up": a day that has already settled keeps
+its streak result; a late answer counts on the day it happened for stars, pip progress and rhythm):
+- A late Yes on an optional row of a settled day: the stars, pip progress and rhythm count on that day; its result stays.
+- Did it another day on a day that has already settled: that day's result stays; stars, pip progress and rhythm count on it.
+- Making up (main spec F4 "Making it up"): only the new promise picked from the 7 tiles and kept, or Did it another day
+  for a later day, gives the pip back; a day from Another date… beyond those 7 is a new promise with no pip back.
+
+**Later** (fixed before production; CodeRabbit on the F7 stack, 2026-12-15):
+- A Yes on a later day's rhythm nudge is skipped when an earlier promise's catch-up already closed it (#371).
+- Submit doesn't store its `actionId`, so a retry after a new day can answer that day's nudge (#360).
+- The 31-day cleanup of old waiting rows can close a later required day as quiet (#356).
+- After more than 31 days away, one read settles only 31 days, so an older promise can wait past its closing time (#359).
+- A birthday nudge turned off and on again can come back to a settled day and wait there (#359).
+- Undo on a make-up after its day settled keeps the pip it gave back (#368).
+- A friend added to an older promise after a day ended can make it cover that day's rhythm (#371).
+- Only a friend's latest break is kept, so a second break un-hides a nudge the first one hid (#372; needs break history).
+- A rhythm nudge left open through a break doesn't come back when the break ends (#366).
+- The hourly job settles with the time zone it read when listing accounts, not the one at its turn (#366).
+- Next day: a check-in read still running during Start over can mark the new days settled (#366).
+- Next day: on a daylight-saving night, a make-up's day can be dated one day later than the one shown (#373).
+
 ## The API (OK'd 2026-12-14)
 
 | Route | New or changed | Answer |
 |---|---|---|
 | `GET /today` (F3's) | adds `streak`, `stars`, `toSettle`; each bubble's `stars` is now its live value for its friend today (the week's limit left out) | `streak: { days, state: going \| at_risk \| on_hold \| none, monthRing, wentUp: { from, to, milestone } \| null, lost: { on, from, best } \| null }`; `stars: { total, week }` (the chip shows `week` / 800 from 700); `toSettle: { count, closesAt } \| null` |
 | `POST /bubbles/:id/done`, `/caught-up` (F4's) | the stars, the streak | `stars: { kind, keptYourWord, noneBecause, weekFull }`: the amounts after both limits ("+30" when it reaches 800), `weekFull` true on the pill that reaches it; written to `star_events`. `streak: { days, wentUp } \| null` when this answer cleared today (provisional, above). Every other answer that can clear Today (skip, not today, promise, call off, and their Undo) carries the same `streak` |
-| `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, title, kind, answers }] }`; the first read sets `first_shown_at` |
-| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer }] }`; 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started (not one your own Undo brought back), which may be left blank and settle as they stand; settles those days in order and returns, per day, the pip changes, the stars and the streak |
+| `GET /check-in` | new | the waiting days, oldest first, each `{ day, closesAt, rows: [{ bubbleId, friendId, shortName, contactId?, title, kind: promise \| rhythm \| just_in_time \| birthday, day, required, answers }] }`; `required` is false for what may be left blank (main spec F7: a promise to yourself, a nudge Nudge made after the day started); each day also has `streakAtRisk` (settling it as missed, after any earlier waiting days settle missed too, would end the streak) and `streak` (the streak's length now), for the pill's and the closing notification's words (Tim, 2026-12-15); the first read sets `first_shown_at` |
+| `POST /check-in` | new | `{ actionId, answers: [{ bubbleId, friendId, answer: yes \| no \| move_to_today \| skip, after?, doneOn? }] }`; after a No on a promise with a friend, `after` is `another_day` (with `doneOn`, one of the last 7 days) or `friend_cancelled` (main spec F4's question under the row; Pick a new day and Remind me stay their own routes, after Submit); 400 until every row of a day has an answer, apart from promises to yourself and nudges Nudge made, re-dated or reopened after the day started (not one your own Undo brought back), which may be left blank and settle as they stand; settles those days in order and returns `{ days: [{ day, result, pips: [{ friendId, from, to, reason }], stars }], streak: { days, best, atRisk } }` (`result` null on a day that had already settled, whose result stands); 409 `not_waiting` when none of it waits any more (sent again, or its check-in closed by itself) |
 | `GET /stars` | new | this week against 800 and the values, for the stars sheet |
 | `GET /streak?month=2026-12` | new | each day's result (with what was left, on a missed day), best, days showed up, next milestone |
 | `POST /streak/seen` | new | `{ days, lostOn }`: the app has shown this number, and the lost sheet for the loss on `lostOn` if any (ends `wentUp`; clears `streak_lost` only when its day matches) |

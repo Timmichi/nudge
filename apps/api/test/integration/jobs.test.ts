@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { NUDGES_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
+import { NUDGES_JOB, SETTLE_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
 import { assertTestDatabase } from "../support/database.js";
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -17,6 +17,7 @@ describe("the job queue", () => {
       (error) => errors.push(error),
       () => Promise.resolve(),
       () => Promise.resolve(),
+      () => Promise.resolve(),
     );
     expect(jobs.running()).toBe(true);
 
@@ -29,6 +30,9 @@ describe("the job queue", () => {
     // The nightly nudges, hourly at :05 UTC (specs/006-nudges). Break: the schedule left out of startJobs.
     const nudges = await client.query("select cron from pgboss.schedule where name = $1", [NUDGES_JOB]);
     expect(nudges.rows).toEqual([{ cron: "5 * * * *" }]);
+    // Settling, hourly at :15 UTC (F7: a day settles within the hour after 3 AM). Break: the schedule left out.
+    const settle = await client.query("select cron from pgboss.schedule where name = $1", [SETTLE_JOB]);
+    expect(settle.rows).toEqual([{ cron: "15 * * * *" }]);
     // One run at a time and no retry by pg-boss, so a slow night is never run twice alongside. Break: the queue's
     // defaults (15 minutes, then a second run while the first is still asking Claude).
     const queue = await client.query(

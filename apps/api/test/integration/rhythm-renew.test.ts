@@ -20,12 +20,13 @@ let a: Signed;
 let sam: string;
 let rhythmNudge: string;
 
-// Sam, weekly, added Fri Dec 4: due Fri Dec 11, his rhythm nudge showing from Wed Dec 9 (a quarter early, 2 days).
+// Sam, weekly, added Fri Dec 4: due Fri Dec 11, his rhythm nudge showing from Wed Dec 9 (a quarter early, 2 days),
+// on today's board, Thu Dec 10 (unanswered Wednesday, the check-in moved it here: F7).
 async function weeklySam(writtenBy: "nudge" | "you"): Promise<void> {
   await pool.query("update friends set rhythm_days = 7, created_at = $2 where id = $1", [sam, la("2026-12-04T12:00:00")]);
   const made = await pool.query<{ id: string }>(
     `insert into bubbles (kind, nudge_type, text, counts_as, day, due_on, rerolls_left, written_by)
-     values ('nudge', 'rhythm', 'Send that playlist', 'text', '2026-12-09', '2026-12-11', 3, $1) returning id`,
+     values ('nudge', 'rhythm', 'Send that playlist', 'text', '2026-12-10', '2026-12-11', 3, $1) returning id`,
     [writtenBy],
   );
   rhythmNudge = made.rows[0]?.id ?? "";
@@ -212,7 +213,7 @@ describe("a catch-up renews the rhythm", () => {
   it("re-dates it for a backdated catch-up whose stretch already shows", async () => {
     await weeklySam("nudge");
     await pool.query("update friends set created_at = $2 where id = $1", [sam, la("2026-11-20T12:00:00")]);
-    await pool.query("update bubbles set day = '2026-11-25', due_on = '2026-11-27' where id = $1", [rhythmNudge]);
+    await pool.query("update bubbles set day = '2026-12-10', due_on = '2026-11-27' where id = $1", [rhythmNudge]);
     await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id: randomUUID(), countsAs: "call", day: "2026-12-05" });
     expect(await nudgeState()).toBe("open");
     expect((await onToday()).find((b) => b.id === rhythmNudge)?.label).toBe("Rhythm · due Sat");
@@ -223,7 +224,7 @@ describe("a catch-up renews the rhythm", () => {
   it("leaves a nudge answered since alone on Undo", async () => {
     await weeklySam("nudge");
     await pool.query("update friends set created_at = $2 where id = $1", [sam, la("2026-11-20T12:00:00")]);
-    await pool.query("update bubbles set day = '2026-11-25', due_on = '2026-11-27' where id = $1", [rhythmNudge]);
+    await pool.query("update bubbles set day = '2026-12-10', due_on = '2026-11-27' where id = $1", [rhythmNudge]);
     const id = randomUUID();
     const caught = await call(a, "POST", `/v1/friends/${sam}/caught-up`, { id, countsAs: "call", day: "2026-12-05" });
     expect((await done(a, rhythmNudge)).statusCode).toBe(200);

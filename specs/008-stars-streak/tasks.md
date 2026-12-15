@@ -18,9 +18,12 @@ Server
   and pay +160 in all); `noneBecause` and `weekFull`; a wipe after the switch keeps the total.
 - [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
+  Built and merged; left: fast-check for quiet days, at risk, the month ring and milestones, and the day boundary in
+  those time zones (fixed examples now).
 - [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
   rhythm length, never below 1 or above 5, made up.
-- [ ] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
+  Built and merged; left: fast-check for made up and overdue timing (fixed examples now).
+- [x] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
   Submit twice settles once; a day with one row unanswered is refused, but a promise to yourself left blank isn't; B can't read or answer A's.
 - [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
   a day nobody came back to settles after 7 days, a day with nothing waiting settles at 3 AM, a rhythm running out costs

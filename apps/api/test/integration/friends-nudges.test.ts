@@ -71,7 +71,7 @@ describe("switching birthday nudges off and on", () => {
   // Spec 5e: off hides an open birthday nudge, never ends it; on again before the day, it's back. Break: the switch
   // not hiding it, hiding Sam's other nudges too, letting a hidden one be answered, or ending it at once.
   it("hides Sam's open birthday nudge, and brings it back before the birthday", async () => {
-    const plan = await nudge("birthday", "2026-12-05", `birthday:${sam}:2026:before`);
+    const plan = await nudge("birthday", "2026-12-10", `birthday:${sam}:2026:before`); // today: an earlier day's waits in the check-in (F7)
     const offer = await nudge("just_in_time", "2026-12-10", null);
     await change({ birthdayNudges: false });
     expect(await onToday()).toEqual([offer]);

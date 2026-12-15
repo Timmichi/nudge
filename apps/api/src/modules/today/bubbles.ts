@@ -113,12 +113,14 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       return readBubbles(pool, userId, "b.deleted_at is null and b.kind = 'promise' and p.state = 'open' and b.day > $2", [today]);
     },
     forBoards(userId, today, last) {
-      // A nudge shows from its day (specs/006-nudges "The nightly job and the AI"): the job makes a day's nudges in
-      // the hour before 3 AM, and they wait for it. A rhythm nudge sent to tomorrow with Not today (a change not
+      // A nudge shows on its day (specs/006-nudges "The nightly job and the AI"): the job makes a day's nudges in
+      // the hour before 3 AM, and they wait for it; after it, the check-in (F7). A rhythm nudge sent to tomorrow with Not today (a change not
       // undone) is read for tomorrow's board.
       const sent =
         "exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.kind = 'not_today' and c.undone_at is null)";
-      const nudge = `b.kind = 'nudge' and (b.day is null or b.day <= $2 or (b.nudge_type = 'rhythm' and b.day <= $3 and ${sent}))`;
+      // An overdue rhythm nudge from an earlier day stays on Today (rules/today.ts stillOverdue).
+      const overdue = "(b.nudge_type = 'rhythm' and b.day < $2 and b.due_on < b.day)";
+      const nudge = `b.kind = 'nudge' and (b.day is null or b.day = $2 or ${overdue} or (b.nudge_type = 'rhythm' and b.day <= $3 and ${sent}))`;
       const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day between $2 and $3))) or p.done_on = $2`;
       return readBubbles(pool, userId, `b.deleted_at is null and (${onBoards})`, [today, last]);
     },
