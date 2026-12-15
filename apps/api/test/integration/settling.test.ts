@@ -125,6 +125,7 @@ describe("settling a day", () => {
     await call(a, "POST", `/v1/bubbles/${thursday}/done`, { actionId: randomUUID() });
     await promiseOn("2026-12-11");
     await promiseOn("2026-12-12");
+    expect(await settle(a, THU_ENDS)).toEqual([{ day: THU, result: "showed_up", pips: [] }]);
     await settle(a, at("2026-12-19T02:00:00Z"));
     const lost = async () => (await pool.query<{ streak_lost: unknown }>("select streak_lost from users where id = $1", [a.id])).rows[0];
     expect(await lost()).toEqual({ streak_lost: null });
