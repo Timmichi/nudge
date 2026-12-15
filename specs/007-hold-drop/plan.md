@@ -17,7 +17,8 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 ## iOS (`apps/ios`), a second stack
 
 - **Show up now** on the hold stage (a promise's lower-right pill) and as a button on both details sheets; Remind me
-  instead with F4's "Soon" tag on the nudge's sheet (the promise-from-drop sheet goes in `specs/011-one-tap-promise`).
+  instead with F4's "Soon" tag on the nudge's sheet. The promise-from-drop sheet is retired: one-tap Promise
+  replaces it (`specs/011-one-tap-promise`); don't build "Show up now instead" on it.
 - **`ShowUpSheet`**, one view with a part per kind, from the seven final frames; Text uses the draft call and opens Messages
   with an `sms:` link (A); Call a `tel:` link from the contact's numbers (read on
   the phone with the existing contact access, never sent to the server); Directions an Apple Maps link.
