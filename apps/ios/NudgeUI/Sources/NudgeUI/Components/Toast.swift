@@ -93,7 +93,9 @@ public struct Toast: View {
                     separator: ", "))
             if let next {
                 Button(action: next.action) {
+                    // One line, kept whole: the title wraps instead.
                     Text("· \(next.title)").font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.8))
+                        .lineLimit(1).fixedSize()
                         // The words are small; the tap area is the full 44.
                         .frame(minHeight: 44).contentShape(Rectangle()).padding(.vertical, -10)
                 }
