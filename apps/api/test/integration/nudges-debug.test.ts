@@ -206,14 +206,15 @@ describe("the staging-only nudge routes", () => {
 
   // A friend you add after Start over comes after the friends you had, so the samples' first friend stays your
   // oldest. Break: starting their clocks later in the day than you pressed it (noon, say), which puts a friend added at
-  // 7 AM ahead of them. Your time zone is picked so it's 7 AM where you are, whenever this runs.
+  // 7 AM ahead of them. Your time zone is picked so it's morning where you are (4 to 10 AM), whenever this runs.
   it("start over: a friend added afterwards comes after the friends you had", async () => {
     const now = new Date();
-    const offset = ((7 - now.getUTCHours() + 36) % 24) - 12;
+    const hourIn = (timeZone: string) =>
+      Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now));
+    const zone = Intl.supportedValuesOf("timeZone").find((z) => hourIn(z) >= 4 && hourIn(z) <= 10) ?? "none";
     const a = await staging.account();
     const headers = { authorization: a.authorization };
-    const zone = offset === 0 ? "Etc/GMT" : `Etc/GMT${offset > 0 ? "-" : "+"}${String(Math.abs(offset))}`;
-    await staging.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone: zone } });
+    expect((await staging.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone: zone } })).statusCode).toBe(200);
     staging.clock.now = now;
     try {
       const priya = await weeklyFriend(a.id, "Priya", "2025-11-07");
