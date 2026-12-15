@@ -99,11 +99,11 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
       const drafted = await draftText(ai, pool, user, ask, { bubbleId: bubble.id, actionId: request.actionId }, now);
       if (drafted.status !== "drafted") return { status: drafted.status };
       return inTransaction(pool, async (db) => {
-        // Saved only if it's still open (done or deleted while the call was out clears the draft) and still has that
-        // friend on it; the draft was still used, as a reroll's call is.
+        // Saved only if it's still an open Text with that friend on it (any of them may change while the call is out);
+        // the draft was still used, as a reroll's call is.
         const still = await lockYours(db, user.id, bubble.id);
         if (still === null || !isOpen(still)) return { status: "not_open" };
-        if (!still.rows.some((r) => r.friend?.id === friend.id)) return { status: "bad_request" };
+        if (still.countsAs !== "text" || !still.rows.some((r) => r.friend?.id === friend.id)) return { status: "bad_request" };
         await db.query("update bubbles set draft_text = $2, draft_friend_id = $3 where id = $1", [bubble.id, drafted.text, friend.id]);
         return { status: "drafted", text: drafted.text, draftsLeft: leftAfter(await used(db, bubble.id)) };
       });
