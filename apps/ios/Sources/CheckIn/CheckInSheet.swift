@@ -109,7 +109,7 @@ private struct CheckInCard: View {
 
     /// "Promise · No counts as broken", "Rhythm · every 2 weeks", "Just in time"; after days away, with the day.
     private var line: String {
-        let day = LocalDay.words(dayOfRow, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        let day = LocalDay.words(row.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
         let several = store.days.count > 1
         switch row.kind {
         case .promise:
@@ -122,6 +122,4 @@ private struct CheckInCard: View {
             return several ? "Just in time · \(day)" : "Just in time"
         }
     }
-
-    private var dayOfRow: String { store.days.first { $0.rows.contains(row) }?.day ?? today }
 }

@@ -36,14 +36,19 @@
             let ids = friends.all.prefix(3).map(\.id)
             func id(_ at: Int) -> String? { at < ids.count ? ids[at] : nil }
             let closes = Calendar.current.date(bySettingHour: 20, minute: 40, second: 0, of: .now) ?? .now
+            let yesterday = LocalDay.adding(-1, to: today)
+            let several = shot == .several
             let promise = CheckInRow(
-                bubbleId: "sample-1", friendId: id(0), title: "Call \(name(id(0)))", kind: .promise,
+                day: several ? LocalDay.adding(-5, to: today) : yesterday, bubbleId: "sample-1", friendId: id(0),
+                title: "Call \(name(id(0)))", kind: .promise,
                 answers: [.yes, .no], needsAnswer: true)
             let rhythm = CheckInRow(
-                bubbleId: "sample-2", friendId: id(1), title: "Text \(name(id(1)))", kind: .rhythm,
+                day: several ? LocalDay.adding(-2, to: today) : yesterday, bubbleId: "sample-2", friendId: id(1),
+                title: "Text \(name(id(1)))", kind: .rhythm,
                 answers: [.yes, .moveToToday], needsAnswer: true)
             let justInTime = CheckInRow(
-                bubbleId: "sample-3", friendId: id(2), title: "Wish \(name(id(2))) luck", kind: .justInTime,
+                day: yesterday, bubbleId: "sample-3", friendId: id(2), title: "Wish \(name(id(2))) luck",
+                kind: .justInTime,
                 answers: [.yes, .skip], needsAnswer: true)
             guard shot == .several else {
                 return [
