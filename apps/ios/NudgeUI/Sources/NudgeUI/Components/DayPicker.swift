@@ -327,7 +327,8 @@ public struct DayTiles: View {
             let under =
                 day == due
                 ? "due day" : top == weekday ? LocalDay.words(day, .dateTime.month(.abbreviated).day()) : weekday
-            return (top, under, spoken)
+            // Says the words on the tile first: "Tomorrow, Wednesday, December 16".
+            return (top, under, top == weekday ? spoken : "\(top), \(spoken)")
         }
     }
 
