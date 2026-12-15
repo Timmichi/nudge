@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A pill under the day strip (the Toast card, approved 2026-11-28; one format for every pill, board "Exploring · F4
 /// promises", d, picked 2026-12-07): a title, or a title and a quieter line under it; stars only in the done moment,
-/// right after the title; at most one action, Undo, with a ring that runs down for 6 s. Ink for what you did or
+/// right after the title; Undo, with a ring that runs down for 6 s, and at most one more step in words after the title
+/// ("Promised for today · Add a time", board "Exploring · one-tap promise", DECIDED 2026-12-15). Ink for what you did or
 /// changed, gold only for Kept your word, magenta for "Let go" over a done while a bubble is held. As wide as its words, 370 pt at most; longer words wrap. The screen places
 /// it centred under the strip, gives each one its own `.id` (the change's id) so a new toast starts its ring afresh,
 /// and takes it away when `NudgeMotion.undoWindow` ends.
@@ -21,7 +22,19 @@ public struct Toast: View {
     let systemImage: String?
     let stars: Int?
     let style: Style
+    let next: Next?
     let undo: (() -> Void)?
+
+    /// A next step in words after the title, such as "Add a time": quieter than the title, tapped on its own.
+    public struct Next {
+        let title: String
+        let action: () -> Void
+
+        public init(_ title: String, action: @escaping () -> Void) {
+            self.title = title
+            self.action = action
+        }
+    }
 
     /// The widest a pill gets: the screen less 16 pt each side on the smallest iPhone the app is drawn for.
     public static let maxWidth: CGFloat = 370
@@ -30,16 +43,18 @@ public struct Toast: View {
     ///   - detail: a quieter second line, only to say why no stars were added ("Full week of stars"), or what was
     ///     changed ("Basketball with Sam").
     ///   - stars: the stars just earned, shown after the title; nil for none.
+    ///   - next: a next step after the title ("· Add a time"); nil for none.
     ///   - undo: puts it back; nil for a pill with nothing to undo ("Reminders are coming soon").
     public init(
         _ title: String, detail: String? = nil, systemImage: String? = nil, stars: Int? = nil, style: Style = .ink,
-        undo: (() -> Void)? = nil
+        next: Next? = nil, undo: (() -> Void)? = nil
     ) {
         self.title = title
         self.detail = detail
         self.systemImage = systemImage
         self.stars = stars
         self.style = style
+        self.next = next
         self.undo = undo
     }
 
@@ -76,6 +91,17 @@ public struct Toast: View {
             .accessibilityLabel(
                 [title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, detail].compactMap(\.self).joined(
                     separator: ", "))
+            if let next {
+                Button(action: next.action) {
+                    // One line, kept whole: the title wraps instead.
+                    Text("· \(next.title)").font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.8))
+                        .lineLimit(1).fixedSize()
+                        // The words are small; the tap area is the full 44.
+                        .frame(minHeight: 44).contentShape(Rectangle()).padding(.vertical, -10)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(next.title)
+            }
             if let undo { UndoButton(action: undo) }
         }
         .foregroundStyle(words)
@@ -248,6 +274,9 @@ struct ToastStates: View {
             // After a done, once Undo is gone: the rhythm it renewed (title only, the rhythm's icon, no button).
             Toast("Rhythm with Noah renewed · next due Dec 16", systemImage: "arrow.triangle.2.circlepath")
             Toast("Moved ‘Basketball at the park after work’ to Sat", detail: "No Kept your word bonus") {}
+            // One tap on Promise (2026-12-15): a next step in words, then Undo.
+            Toast("Promised for today", systemImage: "calendar.badge.checkmark", next: .init("Add a time") {}) {}
+            Toast("Promised for Wed · renews rhythm", systemImage: "arrow.triangle.2.circlepath") {}
             // The top while a held bubble is over an action: a done, or setting aside.
             Toast("Let go: did it", systemImage: "checkmark", style: .maroon)
             Toast("Let go: call it off · counts as broken", systemImage: "xmark")
