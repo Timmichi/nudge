@@ -343,6 +343,23 @@ describe("a nudge moved to today", () => {
     const kept = await call(a, "POST", `/v1/bubbles/${offer}/done`, { actionId: randomUUID() });
     expect(kept.json<{ stars: { keptYourWord: number } }>().stars.keptYourWord).toBeGreaterThan(0);
   });
+
+  // CodeRabbit on #373: Saturday's nudge is skipped, and Sunday's promise with Sam was done on Saturday. Saturday
+  // settles with it ("answering in the check-in counts as answering on the day"). Break: Saturday settling quiet first.
+  it("counts a Did it another day for an earlier waiting day before that day settles", async () => {
+    const offer = await nudgeOn("just_in_time", "2026-12-12");
+    accounts.clock.now = SUN_10AM;
+    const dinner = (await make(a, { day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    await submit(a, [
+      { bubbleId: offer, friendId: sam, answer: "skip" },
+      { bubbleId: dinner, friendId: sam, answer: "no", ...{ after: "another_day", doneOn: "2026-12-12" } },
+    ]);
+    expect((await settled(a.id)).map((d) => [d.day, d.result])).toEqual([
+      ["2026-12-12", "showed_up"],
+      ["2026-12-13", "quiet"],
+    ]);
+  });
 });
 
 describe("POST /v1/check-in, after a No", () => {

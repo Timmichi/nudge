@@ -315,40 +315,46 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         // stars, rhythms and pips count on each day in turn (specs/008-stars-streak "Settling").
         const paid = new Map<string, Award[]>();
         const days: (DaySettled | Earlier)[] = [];
+        const apply = async (row: Waiting) => {
+          const g = answerOf(row);
+          // Read again: an earlier answer may have closed it (a kept promise floats off that friend's rhythm nudge).
+          const bubble = await readBubble(db, person.id, row.bubble.id);
+          const mine = bubble?.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId) ?? [];
+          if (bubble === null || mine.length === 0) return;
+          const keep = async (on: string) => {
+            const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
+            paid.set(on, [...(paid.get(on) ?? []), ...awards]);
+          };
+          const answer = (state: string) =>
+            db.query(
+              `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
+                 and friend_id is not distinct from $3::uuid and state = 'open'`,
+              [row.bubble.id, person.id, row.friendId, state],
+            );
+          if (g?.answer === "yes") await keep(row.day);
+          else if (g?.answer === "skip") await answer("skipped");
+          else if (g?.answer === "move_to_today") await toToday(db, row.bubble.id, today, clock);
+          else if (g?.after === "friend_cancelled") {
+            await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
+            await answer("friend_cancelled");
+          } else if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) {
+            await keep(g.doneOn); // Done on or before its day: kept, counted that day.
+          } else if (g?.after === "another_day" && g.doneOn !== undefined && row.friendId !== null) {
+            // Later: broken (its day isn't cleared) and made up by a promise kept that day, as Pick a new day makes;
+            // made up before its day settles, it takes no pip (main spec F4 "Making it up").
+            await answer("missed");
+            const made = await makeUpKept(db, person.id, row.bubble.id, row.friendId, g.doneOn, today, clock);
+            paid.set(g.doneOn, [...(paid.get(g.doneOn) ?? []), ...made]);
+          } else if (g?.answer === "no") await answer("missed");
+        };
+        // Did it another day on an earlier day goes first, so that day settles with it (CodeRabbit on #373).
+        for (const row of rows) {
+          const g = answerOf(row);
+          if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) await apply(row);
+        }
         for (const day of new Set(rows.map((r) => r.day))) {
           const onDay = rows.filter((r) => r.day === day);
-          for (const row of onDay) {
-            const g = answerOf(row);
-            // Read again: an earlier answer may have closed it (a kept promise floats off that friend's rhythm nudge).
-            const bubble = await readBubble(db, person.id, row.bubble.id);
-            const mine = bubble?.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId) ?? [];
-            if (bubble === null || mine.length === 0) continue;
-            const keep = async (on: string) => {
-              const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
-              paid.set(on, [...(paid.get(on) ?? []), ...awards]);
-            };
-            const answer = (state: string) =>
-              db.query(
-                `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
-                   and friend_id is not distinct from $3::uuid and state = 'open'`,
-                [row.bubble.id, person.id, row.friendId, state],
-              );
-            if (g?.answer === "yes") await keep(row.day);
-            else if (g?.answer === "skip") await answer("skipped");
-            else if (g?.answer === "move_to_today") await toToday(db, row.bubble.id, today, clock);
-            else if (g?.after === "friend_cancelled") {
-              await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
-              await answer("friend_cancelled");
-            } else if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) {
-              await keep(g.doneOn); // Done on or before its day: kept, counted that day.
-            } else if (g?.after === "another_day" && g.doneOn !== undefined && row.friendId !== null) {
-              // Later: broken (its day isn't cleared) and made up by a promise kept that day, as Pick a new day makes;
-              // made up before its day settles, it takes no pip (main spec F4 "Making it up").
-              await answer("missed");
-              const made = await makeUpKept(db, person.id, row.bubble.id, row.friendId, g.doneOn, today, clock);
-              paid.set(g.doneOn, [...(paid.get(g.doneOn) ?? []), ...made]);
-            } else if (g?.answer === "no") await answer("missed");
-          }
+          for (const row of onDay) await apply(row);
           // What was left blank settles as it stands.
           await closeRows(db, you, onDay.filter((r) => answerOf(r) === undefined), today, clock);
           await markSettled(db, person, day, "submit", clock);
