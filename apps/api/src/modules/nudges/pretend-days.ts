@@ -11,9 +11,8 @@ export interface PretendDays {
   nextDay(userId: string): Promise<number | null>;
   // Clears your test data: your bubbles, their changes and their stars; each friend's last catch-up, "more often" due
   // day and waiting "less often" rhythm (a "Sam cancelled" day goes with its bubble); a break started after
-  // `realToday` (on a pretend day); nudges_made_for, and days_ahead back to 0. Each friend's added day goes back to
-  // when you really added them (the samples move it). Friends, rhythms, birthdays and other breaks stay as they stand.
-  // False with no account.
+  // `realToday` (on a pretend day); nudges_made_for, and days_ahead back to 0. Friends, rhythms, birthdays and other
+  // breaks stay as they stand. False with no account.
   startOver(userId: string, realToday: string): Promise<boolean>;
 }
 
@@ -42,15 +41,10 @@ export function pretendDays(pool: pg.Pool): PretendDays {
         const you = await db.query("select 1 from users where id = $1", [userId]);
         if (you.rowCount !== 1) return false;
         // Friends first, then rows: the order a friend's restore locks them. An emptied bubble goes with its last row.
-        // The staging samples move a friend's added day 400 days back and give them a catch-up; with the catch-up
-        // cleared, the clock would start at that made-up day, so it goes back to when you really added them: their
-        // first pips row, made in the same statement as the friend.
         await db.query(
-          `update friends f set last_caught_up_on = null, rhythm_due_on = null, next_rhythm_days = null,
+          `update friends set last_caught_up_on = null, rhythm_due_on = null, next_rhythm_days = null,
              break_until = case when break_started_on > $2::date then null else break_until end,
-             break_started_on = case when break_started_on > $2::date then null else break_started_on end,
-             created_at = coalesce((select min(p.at) from pip_changes p
-                                    where p.user_id = $1 and p.friend_id = f.id and p.reason = 'new_friend'), f.created_at)
+             break_started_on = case when break_started_on > $2::date then null else break_started_on end
            where user_id = $1`,
           [userId, realToday],
         );

@@ -117,9 +117,10 @@ Priya's birthday Sat Dec 19):
   cancelled" day and `rhythm_due_on` and `next_rhythm_days`, removes a break started on a pretend day, sets
   `nudges_made_for` empty and `days_ahead` to 0, and runs tonight's job; friends, rhythms, birthdays and other breaks
   stay as they stand (a break ended or moved on a pretend day keeps that change: it's a test account, and keeping
-  every old value isn't worth a history table), but each friend's added day goes back to the day you really added
-  them: the staging samples move it 400 days back, so with their catch-up cleared a weekly friend would read "394 days
-  overdue". **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
+  every old value isn't worth a history table). Every friend's clock starts again on the real day you press it, as if
+  you added them that day (Tim, 2026-12-15): a weekly friend is due in 7 days, so 7 Next days make them due today and
+  8 overdue, whatever the real date. Counting from the stored added day showed "394 days overdue" (the samples move
+  it 400 days back); counting from the real one left a friend more overdue after every Start over. **Next day is refused** (409 `shares_bubbles`) while you share a bubble with another
   account, so pretend days never reach someone else's data. The daily AI cap counts real days, so after 40 steps in
   one real day ideas come from the hand-written list. Recently deleted counts real days too, as its wipe does, so
   Next days never hide or wipe something early.
