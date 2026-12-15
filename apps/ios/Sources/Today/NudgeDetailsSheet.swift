@@ -43,7 +43,7 @@ struct NudgeDetailsSheet: View {
                 problem = nil
             }
         }
-        return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow) {
+        return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow, eyebrowEnd: words.eyebrowEnd) {
             // A rhythm nudge's dice sit in the What card, on its right (frame `Sheet/rhythm-nudge`); the words stop
             // short of them, so a long title or its "N left" count is never covered. Nothing changes while a save or
             // a roll is out, so what it sent is what you see.
@@ -215,7 +215,7 @@ struct NudgeWords {
         return String(item.label[range.upperBound...])
     }
 
-    /// "Rhythm nudge · Noah · due Fri"; the sheet shows it in capitals.
+    /// "Rhythm nudge · Noah", then `eyebrowEnd` "· due Fri", which always shows whole; the sheet shows it in capitals.
     var eyebrow: String {
         let kind =
             switch item.kind {
@@ -223,8 +223,10 @@ struct NudgeWords {
             case .birthday, .birthdayToday: "Birthday nudge"
             default: "Nudge"
             }
-        return ([kind, name, when].compactMap(\.self)).joined(separator: " · ")
+        return ([kind, name].compactMap(\.self)).joined(separator: " · ")
     }
+
+    var eyebrowEnd: String? { when.map { "· \($0)" } }
 
     /// A rhythm nudge's day comes from the rhythm, and a birthday's from the birthday: only Promise picks another.
     var fixed: Bool { nudge.day != nil }

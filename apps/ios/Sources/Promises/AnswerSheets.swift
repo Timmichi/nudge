@@ -62,7 +62,7 @@ struct CantMakeItSheet: View {
 
     /// Both outcomes in one line: "It's today, so calling it off counts as broken. If Jeun cancelled, it doesn't." A
     /// promise to yourself has no one to cancel.
-    static func message(friends names: [String]) -> String {
+    nonisolated static func message(friends names: [String]) -> String {
         guard let last = names.last else { return "It's today, so calling it off counts as broken." }
         let who = names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " or " + last
         return "It's today, so calling it off counts as broken. If \(who) cancelled, it doesn't."
@@ -162,6 +162,13 @@ struct StillWantNudge: Equatable {
     let renewed: String
     let text: String
     let friend: PromiseItem.Friend
+
+    /// The top line in two parts, so the due day always shows whole after a long name: "Rhythm with Noah renewed"
+    /// and "· next due Dec 16".
+    var eyebrow: (words: String, end: String?) {
+        guard let cut = renewed.range(of: " · ", options: .backwards) else { return (renewed, nil) }
+        return (String(renewed[..<cut.lowerBound]), "· " + renewed[cut.upperBound...])
+    }
 }
 
 /// "Still want to do this?", after another catch-up renewed a rhythm nudge in your own words (the final
@@ -172,7 +179,10 @@ struct StillWantNudgeSheet: View {
     let store: TodayStore
 
     var body: some View {
-        NudgeSheet(eyebrow: asked.renewed, title: "That counted as your catch-up. Still want to do this?") {
+        NudgeSheet(
+            eyebrow: asked.eyebrow.words, eyebrowEnd: asked.eyebrow.end,
+            title: "That counted as your catch-up. Still want to do this?"
+        ) {
             NudgeField("You wrote this on \(asked.friend.shortName)'s rhythm bubble") {
                 Text(asked.text).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
             }
