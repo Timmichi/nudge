@@ -10,9 +10,17 @@ struct HoldActionTests {
     @Test func doneIsMagentaSettingAsideIsDark() {
         #expect(HoldAction.didIt.letGoStyle == .maroon)
         #expect(HoldAction.showedUp.letGoStyle == .maroon)
-        // A commitment is magenta too, as in the motion prototype.
+        // A commitment is magenta too, as in the motion prototype; so is Show up now (CLAUDE.md, colour).
         #expect(HoldAction.promise.letGoStyle == .maroon)
+        #expect(HoldAction.showUpNow.letGoStyle == .maroon)
         for action in [HoldAction.skip, .notToday, .callOff] { #expect(action.letGoStyle == .ink) }
+    }
+
+    /// Breaks if a drop on Show up now takes the bubble off Today: like Promise, it floats home and its sheet opens, and
+    /// the bubble stays until that sheet finishes it (spec F6).
+    @Test func showUpNowKeepsTheBubble() {
+        #expect(!HoldAction.showUpNow.leavesTheBoard)
+        #expect(HoldAction.showedUp.leavesTheBoard)
     }
 
     /// Breaks if the hold stage goes off centre again (Tim, 2026-12-13: the top line and pills sat left of the middle

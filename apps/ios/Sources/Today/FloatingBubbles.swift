@@ -164,8 +164,8 @@ struct FloatingBubbles: View {
                     .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
             if let held {
-                HoldStage(actions: HoldAction.actions(for: held.kind), over: hold.over, stage: stage) {
-                    let actions = HoldAction.actions(for: held.kind)
+                HoldStage(actions: HoldAction.actions(for: held), over: hold.over, stage: stage) {
+                    let actions = HoldAction.actions(for: held)
                     let wasMeasured = actions.allSatisfy { pills[$0] != nil }
                     pills[$0] = $1
                     // Lifted on an action and held still: no move comes, so the finger is tested as the last pill is
@@ -308,7 +308,7 @@ struct FloatingBubbles: View {
                 },
                 onEnd: { letGo(bubble.id, dropping: true) },
                 onCancel: { letGo(bubble.id, dropping: false) }),
-            actions: onDrop == nil ? [] : HoldAction.actions(for: bubble.kind),
+            actions: onDrop == nil ? [] : HoldAction.actions(for: bubble),
             opens: onOpen != nil,
             open: { open(bubble) },
             openNow: { onOpen?(bubble.id) },
@@ -364,7 +364,7 @@ struct FloatingBubbles: View {
     private func aim(_ bubble: Bubble, at finger: CGPoint) {
         guard let point = hold.point else { return }
         // Only this bubble's pills: a frame left from another kind's (Call it off) isn't one of them.
-        let actions = HoldAction.actions(for: bubble.kind)
+        let actions = HoldAction.actions(for: bubble)
         let drawn = pills.filter { actions.contains($0.key) }
         // Until the stage has drawn every pill (the first move comes with the lift, before the stage is up), nothing is
         // tested: a pill not yet measured would read as "clear of every action" and skip the wait for one lifted on it.
