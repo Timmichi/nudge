@@ -20,7 +20,7 @@ let priya: string;
 
 interface Row {
   bubbleId: string;
-  friend: { id: string; shortName: string } | null;
+  friendId: string | null;
   kind: string;
   required: boolean;
   answers: string[];
@@ -73,8 +73,8 @@ describe("GET /v1/check-in", () => {
     expect(waiting.days[0]).toMatchObject({ day: "2026-12-12", closesAt: "2026-12-13T21:00:00.000Z" });
     expect(waiting.days[0]?.rows).toEqual(
       expect.arrayContaining([
-        { bubbleId: basketball, friend: { id: sam, shortName: "Sam" }, title: "Basketball", kind: "promise", required: true, answers: ["yes", "no"] },
-        { bubbleId: basketball, friend: { id: priya, shortName: "Priya" }, title: "Basketball", kind: "promise", required: true, answers: ["yes", "no"] },
+        { bubbleId: basketball, friendId: sam, shortName: "Sam", title: "Basketball", kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
+        { bubbleId: basketball, friendId: priya, shortName: "Priya", title: "Basketball", kind: "promise", day: "2026-12-12", required: true, answers: ["yes", "no"] },
       ]),
     );
     // The clock started at the first read; a later read keeps it.

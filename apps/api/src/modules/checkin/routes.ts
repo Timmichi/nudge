@@ -4,17 +4,20 @@ import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import { NotFound } from "../promises/routes.js";
-import { FriendOnShape } from "../promises/shape.js";
 import type { CheckInStore } from "./store.js";
 
 const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
 const Row = z.object({
   bubbleId: z.string(),
-  // Who the row is for, as on a bubble; null for a promise to yourself.
-  friend: FriendOnShape.pick({ id: true, shortName: true, contactId: true }).nullable(),
+  // Who the row is for, as on a bubble; null for a promise to yourself. contactId is left out when they have none.
+  friendId: z.string().nullable(),
+  shortName: z.string().nullable(),
+  contactId: z.string().optional(),
   title: z.string(),
   kind: z.enum(["promise", "rhythm", "just_in_time", "birthday"]),
-  // False for a promise to yourself and a nudge Nudge made after the day started: it may be left blank.
+  // The day it was left open on (the day it's grouped under).
+  day: z.string(),
+  // False when it may be left blank: a promise to yourself, or a nudge Nudge made after the day started.
   required: z.boolean(),
   // The row's two answers, in the order shown: Yes first.
   answers: z.array(AnswerWord),
@@ -54,12 +57,12 @@ export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: (
             closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
             rows: d.rows.map((r) => ({
               bubbleId: r.bubbleId,
-              friend:
-                r.friend === null
-                  ? null
-                  : { id: r.friend.id, shortName: r.friend.shortName, ...(r.friend.contactId === null ? {} : { contactId: r.friend.contactId }) },
+              friendId: r.friend?.id ?? null,
+              shortName: r.friend?.shortName ?? null,
+              ...(r.friend?.contactId == null ? {} : { contactId: r.friend.contactId }),
               title: r.title,
               kind: r.kind,
+              day: d.day,
               required: r.required,
               answers: r.answers,
             })),

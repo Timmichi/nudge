@@ -5802,24 +5802,16 @@
                                 "bubbleId": {
                                   "type": "string"
                                 },
-                                "friend": {
+                                "friendId": {
                                   "nullable": true,
-                                  "type": "object",
-                                  "properties": {
-                                    "id": {
-                                      "type": "string"
-                                    },
-                                    "shortName": {
-                                      "type": "string"
-                                    },
-                                    "contactId": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "required": [
-                                    "id",
-                                    "shortName"
-                                  ]
+                                  "type": "string"
+                                },
+                                "shortName": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "contactId": {
+                                  "type": "string"
                                 },
                                 "title": {
                                   "type": "string"
@@ -5832,6 +5824,9 @@
                                     "just_in_time",
                                     "birthday"
                                   ]
+                                },
+                                "day": {
+                                  "type": "string"
                                 },
                                 "required": {
                                   "type": "boolean"
@@ -5851,9 +5846,11 @@
                               },
                               "required": [
                                 "bubbleId",
-                                "friend",
+                                "friendId",
+                                "shortName",
                                 "title",
                                 "kind",
+                                "day",
                                 "required",
                                 "answers"
                               ]

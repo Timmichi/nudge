@@ -14507,37 +14507,12 @@ internal enum Operations {
                             internal struct rowsPayloadPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/bubbleId`.
                                 internal var bubbleId: Swift.String
-                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend`.
-                                internal struct friendPayload: Codable, Hashable, Sendable {
-                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend/id`.
-                                    internal var id: Swift.String
-                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend/shortName`.
-                                    internal var shortName: Swift.String
-                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend/contactId`.
-                                    internal var contactId: Swift.String?
-                                    /// Creates a new `friendPayload`.
-                                    ///
-                                    /// - Parameters:
-                                    ///   - id:
-                                    ///   - shortName:
-                                    ///   - contactId:
-                                    internal init(
-                                        id: Swift.String,
-                                        shortName: Swift.String,
-                                        contactId: Swift.String? = nil
-                                    ) {
-                                        self.id = id
-                                        self.shortName = shortName
-                                        self.contactId = contactId
-                                    }
-                                    internal enum CodingKeys: String, CodingKey {
-                                        case id
-                                        case shortName
-                                        case contactId
-                                    }
-                                }
-                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend`.
-                                internal var friend: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.friendPayload?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friendId`.
+                                internal var friendId: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/shortName`.
+                                internal var shortName: Swift.String?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/contactId`.
+                                internal var contactId: Swift.String?
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/title`.
                                 internal var title: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/kind`.
@@ -14549,6 +14524,8 @@ internal enum Operations {
                                 }
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/kind`.
                                 internal var kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.kindPayload
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/day`.
+                                internal var day: Swift.String
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/required`.
                                 internal var required: Swift.Bool
                                 /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/answersPayload`.
@@ -14566,31 +14543,43 @@ internal enum Operations {
                                 ///
                                 /// - Parameters:
                                 ///   - bubbleId:
-                                ///   - friend:
+                                ///   - friendId:
+                                ///   - shortName:
+                                ///   - contactId:
                                 ///   - title:
                                 ///   - kind:
+                                ///   - day:
                                 ///   - required:
                                 ///   - answers:
                                 internal init(
                                     bubbleId: Swift.String,
-                                    friend: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.friendPayload? = nil,
+                                    friendId: Swift.String? = nil,
+                                    shortName: Swift.String? = nil,
+                                    contactId: Swift.String? = nil,
                                     title: Swift.String,
                                     kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.kindPayload,
+                                    day: Swift.String,
                                     required: Swift.Bool,
                                     answers: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.answersPayload
                                 ) {
                                     self.bubbleId = bubbleId
-                                    self.friend = friend
+                                    self.friendId = friendId
+                                    self.shortName = shortName
+                                    self.contactId = contactId
                                     self.title = title
                                     self.kind = kind
+                                    self.day = day
                                     self.required = required
                                     self.answers = answers
                                 }
                                 internal enum CodingKeys: String, CodingKey {
                                     case bubbleId
-                                    case friend
+                                    case friendId
+                                    case shortName
+                                    case contactId
                                     case title
                                     case kind
+                                    case day
                                     case required
                                     case answers
                                 }
