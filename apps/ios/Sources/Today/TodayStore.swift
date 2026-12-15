@@ -138,6 +138,10 @@ import SwiftUI
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
+        // So does Show up now's, once its bubble has been answered or can't be shown up for.
+        if case .showUp(let id) = sheet, board.showUp(id) == nil {
+            sheet = nil
+        }
     }
 
     /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
@@ -438,6 +442,8 @@ enum TodaySheet {
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
+    /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
+    case showUp(String)
 
     /// How tall: the card needs the whole height; a question, Pick a new day's seven days (full height once "Another
     /// date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge), are as
@@ -445,14 +451,14 @@ enum TodaySheet {
     var height: NudgeSheetHeight {
         switch self {
         case .card: .full
-        case .nudge, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
+        case .nudge, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
         }
     }
 
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .nudge, .stillWantNudge: nil
+        case .card, .nudge, .showUp, .stillWantNudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -465,6 +471,7 @@ enum TodaySheet {
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .nudge(let id): "nudge-\(id)"
+        case .showUp(let id): "show-up-\(id)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }
     }

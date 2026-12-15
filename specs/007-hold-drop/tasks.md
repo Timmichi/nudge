@@ -10,10 +10,10 @@ can do. Server (S) and iOS (I) run as two tracks; I1 to I3 don't need the server
   resent `actionId` answering the saved draft with no call, even at the limit, a fake AI failure.
 - [x] **S3. Lines from "Anything to remember"**. Shows: a line on today's note, tagged; 501 characters refused; a resend saves it once; two accounts
   never see each other's.
-- [ ] **I1. Show up now opens a sheet** from the hold stage (promise) and both details sheets, plus "Show up now
+- [x] **I1. Show up now opens a sheet** from the hold stage (promise) and both details sheets, plus "Show up now
   instead" and the "Soon" Remind me instead (not on a rhythm nudge). Shows: screenshots next to the frames.
 - [ ] **I2. NudgeUI: the draft's message bubble and the welcome-back sheet** (own PR, previews, F's OK).
-- [ ] **I3. The seven kind sheets**: Call, Directions, and the one-button kinds. Shows: a call and Maps opened on an
+- [x] **I3. The seven kind sheets**: Call, Directions, and the one-button kinds. Shows: a call and Maps opened on an
   iPhone.
 - [ ] **I4. Text**: the draft, edit and reroll, then Open Messages with it. Shows: a real text opened with a draft.
 - [ ] **I5. Welcome back** and its answers through done (Did it on a nudge). Shows: leave the app, come back, We

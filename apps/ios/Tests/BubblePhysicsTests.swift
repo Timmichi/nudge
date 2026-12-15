@@ -415,11 +415,13 @@ struct BubblePhysicsTests {
     }
 
     /// Breaks if a nudge offers a promise's actions or the other way round: a nudge has Did it and Promise (spec F6), a
-    /// rhythm nudge's no is Not today, any other nudge's is Skip, and a promise's is Call it off (CLAUDE.md, "Skip").
+    /// rhythm nudge's no is Not today, any other nudge's is Skip, and a promise's is Call it off (CLAUDE.md, "Skip"). A
+    /// promise has Show up now, but not a promise to yourself: there's no one to show up for (specs/007-hold-drop).
     @Test func eachKindGetsItsOwnActions() {
         #expect(HoldAction.actions(for: .rhythm) == [.didIt, .promise, .notToday])
         #expect(HoldAction.actions(for: .justInTime) == [.didIt, .promise, .skip])
-        #expect(HoldAction.actions(for: .promise) == [.showedUp, .callOff])
+        #expect(HoldAction.actions(for: .promise) == [.showedUp, .showUpNow, .callOff])
+        #expect(HoldAction.actions(for: .promise, forYourself: true) == [.showedUp, .callOff])
     }
 
     /// Breaks if a bubble lifted already on an action acts at once: the spec has nothing happen until it's stayed
