@@ -22,6 +22,9 @@ import SwiftUI
             case couldntSave
             /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
             case renewed(String)
+            /// A nudge promised in one tap: "Promised for today · Add a time" (board "Exploring · one-tap promise",
+            /// DECIDED 2026-12-15), or "Promised for Wed · renews rhythm" for a rhythm nudge (no time asked there).
+            case promised(String, bubbleId: String, renewsRhythm: Bool)
         }
 
         let id: String
@@ -244,6 +247,38 @@ import SwiftUI
         }
     }
 
+    /// Promise, in one tap (specs/011-one-tap-promise): the nudge becomes your promise for `day` with its own words,
+    /// details and kind, and stays where it is on the board, now a promise. The pill offers Add a time.
+    func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
+        let fields = PromiseCalls.Fields(
+            text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs, day: day,
+            time: nil, place: "", friendIds: nudge.friends.map(\.id))
+        // Only a rhythm nudge's pill says so; any other offers Add a time, even one that also renews a rhythm.
+        let renews = nudge.kind == .rhythm
+        await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
+            await NudgeCalls.promise(api, id: nudge.id, fields)
+        } then: { [weak self] _ in
+            self?.show(.promised(Self.promisedFor(day, today: today), bubbleId: nudge.id, renewsRhythm: renews))
+        }
+    }
+
+    /// "today", "tomorrow", "Thu 17" in the week ahead, then "Mon, Dec 28": the day words of the promised pill.
+    static func promisedFor(_ day: String, today: String) -> String {
+        if day == today { return "today" }
+        if day == LocalDay.adding(1, to: today) { return "tomorrow" }
+        if day <= LocalDay.adding(6, to: today) { return LocalDay.words(day, .dateTime.weekday(.abbreviated).day()) }
+        return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// Add a time, from the promised pill: the promise's own sheet with the time wheel open. The pill goes, and its
+    /// Undo with it: a saved time is a later change the server's Undo would refuse.
+    func addTime(_ bubbleId: String) {
+        pill = nil
+        guard let promise = board?.days.lazy.compactMap({ $0.open.first { $0.id == bubbleId }?.promise }).first
+        else { return }
+        sheet = .addTime(promise)
+    }
+
     /// Skip a nudge: no, for good, at no cost. Undo puts it back.
     func skip(_ nudge: PromiseItem) async {
         let actionId = UUID().uuidString
@@ -460,13 +495,15 @@ enum TodaySheet {
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
     case showUp(String)
+    /// The promise's card with its time wheel open: Add a time on the promised pill.
+    case addTime(PromiseItem)
 
     /// How tall: the card needs the whole height; a question, Pick a new day's seven days (full height once "Another
     /// date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge), are as
     /// tall as what's on them.
     var height: NudgeSheetHeight {
         switch self {
-        case .card: .full
+        case .card, .addTime: .full
         case .nudge, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
         }
     }
@@ -474,7 +511,7 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .nudge, .showUp, .stillWantNudge: nil
+        case .card, .addTime, .nudge, .showUp, .stillWantNudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -483,6 +520,7 @@ enum TodaySheet {
     var id: String {
         switch self {
         case .card(let mode): "card-\(mode.id)"
+        case .addTime(let promise): "card-\(promise.id)"
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"

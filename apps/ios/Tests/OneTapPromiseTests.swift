@@ -1,0 +1,91 @@
+import Foundation
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// Promise on a nudge is one tap (specs/011-one-tap-promise): it's promised for the nudge's own day with its own
+/// words, stays on the board as a promise, and the pill offers Add a time.
+@MainActor struct OneTapPromiseTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+
+    /// "Bring Noah some soup", a today-only nudge for Noah, counting as Help.
+    private static func soup(kind: String = "nudge", type: String? = "just_in_time", renews: Bool = false) -> String {
+        // A promise has its day; a today-only nudge has none.
+        let day = kind == "promise" ? #""2026-12-15""# : "null"
+        return
+            #"{"id":"n1","kind":"\#(kind)","nudgeType":\#(type.map { "\"\($0)\"" } ?? "null"),"text":"Bring Noah some soup","#
+            + #""details":"Chicken broth","countsAs":"help","stars":80,"day":\#(day),"time":null,"state":"open","#
+            + #""label":"Nudge · today only","line":null,"place":null,"firstDay":\#(day),"keptYourWord":false,"#
+            + #""bonusStars":0,"makesUpForBubbleId":null,"friends":[{"id":"noah","shortName":"Noah","state":"open","#
+            + #""doneOn":null}]\#(renews ? #","renewsRhythmFor":[{"friendId":"noah","nextDueOn":"2027-01-15"}]"# : "")}"#
+    }
+
+    private static func today(_ bubble: String) -> FakeServer.Answer {
+        .json(
+            .ok,
+            #"{"hasFriends":true,"rerollsPaused":false,"days":[{"date":"2026-12-15","name":"Tue","bubbles":[\#(bubble)],"#
+                + #""friends":[],"done":0,"total":1}]}"#)
+    }
+
+    private func store(_ nudge: String = soup(), then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
+        let transport = FakeServer([Self.today(nudge)] + answers)
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
+            clock: ManualClock(), retryPause: .seconds(1))
+        await store.load()
+        return (store, transport)
+    }
+
+    // Spec "Promise is one tap": one call with the nudge's day, no time asked; the bubble stays (now a promise) and the
+    // pill says "Promised for today" with Add a time. Break: a second sheet, a time sent, or the bubble hidden.
+    @Test func promiseIsOneTapForTheNudgesDay() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, transport) = await store(then: [.json(.ok, promised), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: soup.nudge?.day ?? "2026-12-15", today: "2026-12-15")
+        let sent = try #require(
+            zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/bubbles/n1/promise" }?.1)
+        let body = try #require(try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: AnyHashable])
+        #expect(body["day"] as? String == "2026-12-15")
+        #expect(body["time"] == nil)
+        #expect(body["countsAs"] as? String == "help")
+        #expect(store.sheet == nil)
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.board?.days.first?.open.first?.promise?.text == "Bring Noah some soup")
+    }
+
+    // Spec: only a rhythm nudge's pill says "renews rhythm"; any other nudge's offers Add a time, even one that also
+    // renews a rhythm (here Noah is due, so keeping it would). Seen in the simulator, 2026-12-15: the birthday's pill lost Add a time.
+    @Test func aNudgeThatAlsoRenewsARhythmStillOffersAddATime() async throws {
+        let promised = Self.soup(kind: "promise", type: nil, renews: true)
+        let (store, _) = await store(
+            Self.soup(renews: true), then: [.json(.ok, promised), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        #expect(soup.renewsRhythm)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+    }
+
+    // Spec: Add a time opens the promise's sheet with the time wheel, and the pill goes, Undo with it. Break: the pill
+    // staying with an Undo the server would refuse once a time is saved.
+    @Test func addTimeOpensThePromiseAndTakesThePillAway() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, _) = await store(then: [.json(.ok, promised), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        store.addTime("n1")
+        #expect(store.pill == nil)
+        #expect(store.sheet?.id == "card-n1")
+    }
+
+    // The pill's day words: today, tomorrow, the week ahead by weekday, then the date. Break: "Promised for Tue 15" for
+    // today, or a bare weekday for a day weeks away.
+    @Test func thePillSaysTheDayPlainly() {
+        let today = "2026-12-15"
+        #expect(TodayStore.promisedFor("2026-12-15", today: today) == "today")
+        #expect(TodayStore.promisedFor("2026-12-16", today: today) == "tomorrow")
+        #expect(TodayStore.promisedFor("2026-12-18", today: today) == "Fri 18")
+        #expect(TodayStore.promisedFor("2026-12-28", today: today) == "Mon, Dec 28")
+    }
+}

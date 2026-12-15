@@ -115,6 +115,14 @@ struct NudgeDetailsSheet: View {
                 .disabled(saving || rolling)
             } else {
                 answers(item, nudge: nudge, today: today)
+                // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it
+                // only says reminders are coming (specs/011-one-tap-promise, frame Sheet/details · nudge).
+                if item.kind != .rhythm {
+                    NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
+                        store.sheet = nil
+                        store.show(.soon)
+                    }
+                }
             }
             if !changed, let friend = friend(item) {
                 Button {
@@ -143,7 +151,13 @@ struct NudgeDetailsSheet: View {
         }
         HStack(spacing: NudgeSheetSpace.buttonGap) {
             NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                store.sheet = .card(.fromNudge(item))
+                // One tap for its own day (specs/011-one-tap-promise); a rhythm nudge still picks its day on the card.
+                if item.kind == .rhythm {
+                    store.sheet = .card(.fromNudge(item))
+                } else {
+                    store.sheet = nil
+                    Task { await store.promise(item, on: nudge.day ?? today, today: today) }
+                }
             }
             switch nudge.notToday {
             case .allowed:

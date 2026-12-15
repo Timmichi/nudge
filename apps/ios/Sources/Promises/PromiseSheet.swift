@@ -50,10 +50,13 @@ struct PromiseSheet: View {
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
 
+    /// - Parameter timeShown: opens with the time wheel showing (Add a time, on the promised pill).
     init(
-        _ mode: Mode, store: TodayStore, photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
+        _ mode: Mode, timeShown: Bool = false, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
+        close: @escaping () -> Void
     ) {
         self.mode = mode
+        _timeShown = State(initialValue: timeShown)
         self.store = store
         self.photos = photos
         self.friendList = friends
@@ -272,17 +275,9 @@ struct PromiseSheet: View {
                 NudgeButton("Show up now instead", systemImage: "paperplane", kind: .outlined) {
                     store.sheet = .showUp(nudge.id)
                 }
-                HStack(spacing: NudgeSpace.xl) {
-                    // Never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it only says
-                    // reminders are coming.
-                    if nudge.kind != .rhythm {
-                        NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
-                            close()
-                            store.show(.soon)
-                        }
-                    }
-                    NudgeButton("Cancel", kind: .quiet, action: close)
-                }
+                // Only a rhythm nudge opens this card now, and it never has Remind me instead: a reminder can't renew
+                // the rhythm. Other nudges have it on their own sheet (specs/011-one-tap-promise).
+                NudgeButton("Cancel", kind: .quiet, action: close)
             } else {
                 NudgeButton("Cancel", kind: .quiet, action: close)
             }

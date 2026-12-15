@@ -12,6 +12,10 @@ struct TodaySheetView: View {
         switch sheet {
         case .card(let mode):
             PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
+        case .addTime(let promise):
+            PromiseSheet(.edit(promise), timeShown: true, store: store, photos: photos, friends: friends) {
+                store.sheet = nil
+            }
         case .cantMakeIt(let promise):
             CantMakeItSheet(promise: promise, store: store, photos: photos)
         case .stillWant(let promise):
