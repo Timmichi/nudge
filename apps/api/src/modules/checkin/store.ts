@@ -347,17 +347,20 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
             paid.set(g.doneOn, [...(paid.get(g.doneOn) ?? []), ...made]);
           } else if (g?.answer === "no") await answer("missed");
         };
-        // Did it another day on an earlier day goes first, so that day settles with it (CodeRabbit on #373).
-        for (const row of rows) {
+        // Each answer counts on its day: its row's, or the earlier day it was done on ("Did it another day"). So a day's
+        // answers, a later row's done on it included, all land before it settles (CodeRabbit on #373 and #374).
+        const countsOn = (row: Waiting) => {
           const g = answerOf(row);
-          if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) await apply(row);
-        }
-        for (const day of new Set(rows.map((r) => r.day))) {
+          return g?.after === "another_day" && g.doneOn !== undefined && g.doneOn < row.day ? g.doneOn : row.day;
+        };
+        for (const day of [...new Set(rows.map(countsOn))].sort()) {
+          for (const row of rows.filter((r) => countsOn(r) === day)) await apply(row);
           const onDay = rows.filter((r) => r.day === day);
-          for (const row of onDay) await apply(row);
-          // What was left blank settles as it stands.
-          await closeRows(db, you, onDay.filter((r) => answerOf(r) === undefined), today, clock);
-          await markSettled(db, person, day, "submit", clock);
+          if (onDay.length > 0) {
+            // What was left blank settles as it stands.
+            await closeRows(db, you, onDay.filter((r) => answerOf(r) === undefined), today, clock);
+            await markSettled(db, person, day, "submit", clock);
+          }
           days.push(...(await settleDueIn(db, person, now, day)));
         }
         days.push(...(await settleDueIn(db, person, now)));

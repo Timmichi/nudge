@@ -344,6 +344,26 @@ describe("a nudge moved to today", () => {
     expect(kept.json<{ stars: { keptYourWord: number } }>().stars.keptYourWord).toBeGreaterThan(0);
   });
 
+  // CodeRabbit on #374: Saturday's Yes on Sam's rhythm nudge comes before Monday's promise done on Sunday, which
+  // renews his rhythm. Break: the Sunday catch-up closing Saturday's nudge first, so its Yes and stars are lost.
+  it("keeps an earlier day's Yes when a later row was done on a day in between", async () => {
+    await pool.query("update friends set rhythm_days = 7, rhythm_due_on = '2026-12-12', created_at = '2026-12-05T09:00:00Z' where id = $1", [sam]);
+    const playlist = await nudgeOn("rhythm", "2026-12-12");
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    const dinner = (await make(a, { day: "2026-12-14", friendIds: [sam] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-15T09:00:00Z");
+    const answer = await submit(a, [
+      { bubbleId: playlist, friendId: sam, answer: "yes" },
+      { bubbleId: dinner, friendId: sam, answer: "no", ...{ after: "another_day", doneOn: "2026-12-13" } },
+    ]);
+    expect(answer.json<{ days: { day: string; stars: { kind: number } }[] }>().days.map((d) => [d.day, d.stars.kind > 0])).toEqual([
+      ["2026-12-12", true],
+      ["2026-12-13", true],
+      ["2026-12-14", false],
+    ]);
+    expect(await stateOf(playlist, sam)).toMatchObject({ state: "done" });
+  });
+
   // CodeRabbit on #373: Saturday's nudge is skipped, and Sunday's promise with Sam was done on Saturday. Saturday
   // settles with it ("answering in the check-in counts as answering on the day"). Break: Saturday settling quiet first.
   it("counts a Did it another day for an earlier waiting day before that day settles", async () => {
