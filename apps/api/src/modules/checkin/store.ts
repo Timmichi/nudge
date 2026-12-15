@@ -64,6 +64,9 @@ export type Submitted =
 export interface CheckInStore {
   // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
   settleDue(person: Person, now: Date): Promise<DaySettled[]>;
+  // The hourly job: settleDue for everyone, each in their own transaction. One person's error goes to onError with
+  // their account id and the rest go on; the next hour tries them again.
+  settleEveryone(now: Date, onError: (error: unknown, userId: string) => void): Promise<void>;
   // The days waiting for you, oldest first. The first read of a day starts its 12 hours.
   read(person: Person, now: Date): Promise<CheckIn>;
   // Answers every waiting day's rows (optional ones may be left blank and settle as they stand), then settles them.
@@ -183,13 +186,24 @@ async function settleDueIn(db: Db, person: Person, now: Date): Promise<DaySettle
   return settled;
 }
 
-export function checkInStore(pool: pg.Pool): CheckInStore {
+// pretendDays: staging and the Mac read days_ahead (Next day); production never does.
+export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): CheckInStore {
+  const settleDue = (person: Person, now: Date) =>
+    inTransaction(pool, async (db) => {
+      await lock(db, person.id);
+      return settleDueIn(db, person, now);
+    });
   return {
-    settleDue(person, now) {
-      return inTransaction(pool, async (db) => {
-        await lock(db, person.id);
-        return settleDueIn(db, person, now);
-      });
+    settleDue,
+    async settleEveryone(now, onError) {
+      const people = await pool.query<Person>(
+        `select id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead" from users order by id`,
+      );
+      for (const person of people.rows) {
+        await settleDue(person, now).catch((error: unknown) => {
+          onError(error, person.id);
+        });
+      }
     },
     read(person, now) {
       return inTransaction(pool, async (db) => {

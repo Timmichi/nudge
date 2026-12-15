@@ -12,9 +12,9 @@ export interface PretendDays {
   nextDay(userId: string): Promise<number | null>;
   // Clears your test data: your bubbles, their changes and their stars; each friend's last catch-up, "more often" due
   // day and waiting "less often" rhythm (a "Sam cancelled" day goes with its bubble); a break started after
-  // `realToday` (on a pretend day); nudges_made_for, and days_ahead back to 0. Every friend's clock starts again on
-  // `realToday`, as if you added them then. Friends, rhythms, birthdays and other breaks stay as they stand. False with
-  // no account.
+  // `realToday` (on a pretend day); nudges_made_for, and days_ahead back to 0; settled days, check-in clocks, pips
+  // back to each friend's first and the streak (F7). Every friend's clock starts again on `realToday`, as if you added
+  // them then. Friends, rhythms, birthdays and other breaks stay as they stand. False with no account.
   startOver(userId: string, realToday: string): Promise<boolean>;
 }
 
@@ -67,7 +67,21 @@ export function pretendDays(pool: pg.Pool): PretendDays {
           [userId],
         );
         await db.query("delete from bubble_members where user_id = $1", [userId]);
-        await db.query("update users set nudges_made_for = null, days_ahead = 0 where id = $1", [userId]);
+        // F7's: settled days, check-in clocks, every pip change but the first (each friend back to it), the streak.
+        await db.query("delete from settled_days where user_id = $1", [userId]);
+        await db.query("delete from check_in_days where user_id = $1", [userId]);
+        await db.query("delete from pip_changes where user_id = $1 and reason <> 'new_friend'", [userId]);
+        await db.query(
+          `update friends f set pips = coalesce((select c.to_pips from pip_changes c where c.friend_id = f.id
+                                                 order by c.at limit 1), f.pips)
+           where f.user_id = $1`,
+          [userId],
+        );
+        await db.query(
+          `update users set nudges_made_for = null, days_ahead = 0, streak_seen = 0, streak_lost = null,
+             full_week_shown_on = null where id = $1`,
+          [userId],
+        );
         return true;
       });
     },

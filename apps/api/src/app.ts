@@ -156,7 +156,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       if (config.checkIns !== undefined) checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes && config.nudges !== undefined) {
-        nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now)(signedIn);
+        nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now, config.checkIns)(signedIn);
       }
     }),
   );

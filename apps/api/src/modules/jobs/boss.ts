@@ -13,14 +13,19 @@ export const WIPE_JOB = "wipe-recently-deleted";
 // India's half-hour zone is prepared at 2:35 its time, and a missed run is caught up by the next.
 export const NUDGES_JOB = "make-nudges";
 
+// Settling (F7), every hour at :15 UTC: each person's days whose time is up, as it stands (rules/checkin.ts). A day
+// ends at 3 AM local, so it settles within the hour after, and a check-in closes within the hour after its 12 hours.
+export const SETTLE_JOB = "settle-days";
+
 // pg-boss runs in the same Postgres as the app (spec section 5), keeping its tables in its own "pgboss" schema. Its
-// jobs are the hourly wipe (`wipe`) and the nightly nudges (`makeNudges`); a run that fails is tried again by the next
-// hour's. Reminders add theirs later.
+// jobs are the hourly wipe (`wipe`), the nightly nudges (`makeNudges`) and settling (`settle`); a run that fails is
+// tried again by the next hour's. Reminders add theirs later.
 export async function startJobs(
   connectionString: string,
   onError: (error: Error) => void,
   wipe: () => Promise<unknown>,
   makeNudges: () => Promise<unknown>,
+  settle: () => Promise<unknown>,
 ): Promise<Jobs> {
   const boss = new PgBoss({ connectionString, application_name: "nudge-api-jobs", max: 2 });
   let running = false;
@@ -41,6 +46,11 @@ export async function startJobs(
     await boss.schedule(NUDGES_JOB, "5 * * * *");
     await boss.work(NUDGES_JOB, async () => {
       await makeNudges();
+    });
+    await boss.createQueue(SETTLE_JOB, { policy: "singleton", retryLimit: 0, expireInSeconds: 55 * 60 });
+    await boss.schedule(SETTLE_JOB, "15 * * * *");
+    await boss.work(SETTLE_JOB, async () => {
+      await settle();
     });
   } catch (error) {
     // A queue that half started isn't left polling the database; if stopping fails too, that's reported and the

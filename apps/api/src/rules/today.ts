@@ -20,17 +20,18 @@ export interface BoardBubble {
   createdAt: Date;
 }
 
-// Whether an open bubble is on the board for `date`. Today: promises for today, and every open nudge from its day on
-// (specs/006-nudges: the job makes a day's nudges before it starts, and they wait for it), except a rhythm nudge sent
-// to a later day with Not today, which is on that day's board instead. A later day: its promises and those rhythm
-// nudges. An open promise from an earlier day is on no board: it waits for that day's check-in (F7). An open nudge
-// stays on Today until F7 settles it. A just-in-time nudge with no day is for today only. A hidden nudge (a break,
-// birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made stay (specs/003-friends).
+// Whether an open bubble is on the board for `date`. Today: promises and nudges for today (specs/006-nudges: the job
+// makes a day's nudges before it starts), except a rhythm nudge sent to a later day with Not today, which is on that
+// day's board instead. A later day: its promises and those rhythm nudges. An open promise or nudge from an earlier day
+// is on no board: it waits for that day's check-in, and a rhythm nudge comes back to Today, overdue, when the check-in
+// settles it (F7). A just-in-time nudge with no day is for the day it was made (the board's query reads only those).
+// A hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made
+// stay (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {
   if (bubble.kind === "promise") return bubble.day === date && date >= today;
   if (nudgeHidden) return false;
   if (bubble.day === null) return date === today;
-  if (date === today) return bubble.day <= today;
+  if (date === today) return bubble.day === today;
   return bubble.nudgeType === "rhythm" && bubble.day === date;
 }
 

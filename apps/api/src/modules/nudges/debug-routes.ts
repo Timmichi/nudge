@@ -7,6 +7,7 @@ import { Unauthorized } from "../auth/plugin.js";
 import type { UserStore } from "../me/users.js";
 import type { MadeNudge, NudgeMaker } from "./night.js";
 import type { PretendDays } from "./pretend-days.js";
+import type { CheckInStore } from "../checkin/store.js";
 
 // Staging and the Mac only (specs/006-nudges "The API"): run tonight's job now, step a day ahead, start over.
 // Registered only when APP_ENV says staging or local, so production answers 404: the server's own setting, never
@@ -31,7 +32,14 @@ const present = (made: MadeNudge[]): z.infer<typeof RunNudges> => ({
   made: made.map(({ dueOn, ...nudge }) => (dueOn === null ? nudge : { ...nudge, dueOn })),
 });
 
-export function nudgeDebugRoutes(maker: NudgeMaker, days: PretendDays, users: UserStore, clock: () => Date) {
+// checkIns settles on Next day; tests of the job alone leave it out.
+export function nudgeDebugRoutes(
+  maker: NudgeMaker,
+  days: PretendDays,
+  users: UserStore,
+  clock: () => Date,
+  checkIns: CheckInStore | undefined,
+) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -64,7 +72,7 @@ export function nudgeDebugRoutes(maker: NudgeMaker, days: PretendDays, users: Us
           summary: "Staging only: move your Nudge a day ahead and run that night's job",
           description:
             "`days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next " +
-            "days in a row would. There's no going back a day: Start over clears your test data instead. 409 " +
+            "days in a row would; each settles what a day passing settles (F7), then runs the job. There's no going back a day: Start over clears your test data instead. 409 " +
             "shares_bubbles while you share a bubble with another account. 404 on production, where the route " +
             "doesn't exist.",
           querystring: z.object({ days: z.coerce.number().int().min(1).max(7).default(1) }),
@@ -83,6 +91,9 @@ export function nudgeDebugRoutes(maker: NudgeMaker, days: PretendDays, users: Us
           if (daysAhead === null) return reply.code(404).send({ error: "not_found" });
           const now = clock();
           today = todayFor({ ...account, daysAhead }, now).date;
+          // A pretend day is 24 hours passing: the day just ended settles if nothing waits on it, and a check-in shown
+          // the day before closes (F7). Before the job, so it sees the rhythm nudges settling moved to today.
+          await checkIns?.settleDue({ ...account, daysAhead }, now);
           await maker.prepare({ ...account, daysAhead }, today, now);
         }
         return { today };

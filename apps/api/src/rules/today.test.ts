@@ -86,7 +86,8 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
     name: "rhythm nudges due today and overdue share a rank: the one waiting longest",
     bubbles: [
       { nudge: "due-today", type: "rhythm", day: today, at: 2 },
-      { nudge: "overdue", type: "rhythm", day: "2026-12-05", at: 1 },
+      // Overdue: the check-in moved it to today, its due day unchanged (F7).
+      { nudge: "overdue", type: "rhythm", day: today, dueOn: "2026-12-05", at: 1 },
     ],
     order: ["overdue", "due-today"],
   },
@@ -110,7 +111,7 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
     name: "a rhythm nudge that's due before an older just-in-time nudge",
     bubbles: [
       { nudge: "offer", type: "just_in_time", at: 1 },
-      { nudge: "leo", type: "rhythm", day: "2026-12-07", at: 8 },
+      { nudge: "leo", type: "rhythm", day: today, dueOn: "2026-12-07", at: 8 },
     ],
     order: ["leo", "offer"],
   },
@@ -178,9 +179,10 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
   },
   { name: "an empty board", bubbles: [], order: [] },
   {
-    name: "yesterday's open promise isn't on today's board (settling comes with F7)",
+    name: "yesterday's open promise and nudge aren't on today's board: they wait in the check-in (F7)",
     bubbles: [
       { promise: "yesterday", day: "2026-12-07" },
+      { nudge: "yesterday's nudge", type: "rhythm", day: "2026-12-07" },
       { nudge: "offer", type: "just_in_time" },
     ],
     order: ["offer"],
@@ -190,11 +192,11 @@ const fixtures: { name: string; date?: string; bubbles: Spec[]; order: string[] 
     bubbles: [
       { nudge: "j2", type: "just_in_time", at: 10 },
       { promise: "p-none", at: 1 },
-      { nudge: "r-overdue", type: "rhythm", day: "2026-11-29", dueOn: "2026-12-01", at: 4 },
+      { nudge: "r-overdue", type: "rhythm", day: today, dueOn: "2026-12-01", at: 4 },
       { nudge: "b1", type: "birthday", day: today, at: 6 },
       { promise: "p-1800", time: "18:00", at: 2 },
       { nudge: "j1", type: "just_in_time", at: 3 },
-      { nudge: "r-later", type: "rhythm", day: "2026-12-07", dueOn: "2026-12-14", at: 2 },
+      { nudge: "r-later", type: "rhythm", day: today, dueOn: "2026-12-14", at: 2 },
       { promise: "p-0700", time: "07:00", at: 9 },
       { nudge: "r-today", type: "rhythm", day: today, at: 5 },
       { promise: "p-other-day", day: "2026-12-09" },

@@ -6425,7 +6425,7 @@
       "post": {
         "operationId": "nextDay",
         "summary": "Staging only: move your Nudge a day ahead and run that night's job",
-        "description": "`days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next days in a row would. There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.",
+        "description": "`days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next days in a row would; each settles what a day passing settles (F7), then runs the job. There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.",
         "parameters": [
           {
             "schema": {

@@ -129,7 +129,7 @@ export async function testAccounts(
     commit: "unknown",
     stagingRoutes,
     nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool) },
-    checkIns: checkInStore(pool),
+    checkIns: checkInStore(pool, { pretendDays: stagingRoutes }),
   });
   await app.ready();
   return {
