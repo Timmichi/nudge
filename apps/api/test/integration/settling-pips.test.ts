@@ -101,12 +101,12 @@ describe("pips when a day settles", () => {
     const makeUp = randomUUID();
     await call(a, "POST", `/v1/bubbles/${basketball}/new-day`, { id: makeUp, day: "2026-12-11" });
     await pool.query("update bubbles set created_at = $2 where id = $1", [makeUp, onDay("2026-12-08")]);
+    expect(await moved(after("2026-12-08"))).toEqual(["2026-12-08 Sam 3→2 broken_promise"]);
     await keptOn("2026-12-10");
     accounts.clock.now = onDay("2026-12-11");
     await call(a, "POST", `/v1/bubbles/${makeUp}/done`, { actionId: randomUUID() });
     await keptOn("2026-12-12");
     expect(await moved(after("2026-12-12"))).toEqual([
-      "2026-12-08 Sam 3→2 broken_promise",
       "2026-12-11 Sam 2→3 made_up",
       "2026-12-12 Sam 3→4 earned",
     ]);
