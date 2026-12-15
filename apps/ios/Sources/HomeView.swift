@@ -110,7 +110,8 @@ struct HomeView: View {
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .appFrame(
-                        chrome: chrome, remindersLeft: nil, onPromise: { today.sheet = .card(.new([])) },
+                        chrome: chrome, remindersLeft: nil,
+                        onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onSoon: { today.show(.note($0, detail: nil)) }
                     ) {
                         Drawer(

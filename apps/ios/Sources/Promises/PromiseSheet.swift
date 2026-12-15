@@ -8,7 +8,8 @@ import SwiftUI
 struct PromiseSheet: View {
     enum Mode {
         /// A new promise, with these friends on it (none is just you), and its words if they're already known.
-        case new([PromiseItem.Friend], text: String = "")
+        /// On `day` when given: the day Today's strip shows (Tim, 2026-12-15); else today.
+        case new([PromiseItem.Friend], text: String = "", day: String? = nil)
         case edit(PromiseItem)
 
         /// Tells one card from another, so opening another starts afresh.
@@ -66,10 +67,11 @@ struct PromiseSheet: View {
         let fields: PromiseCalls.Fields
         let people: [PromiseItem.Friend]
         switch mode {
-        case .new(let friends, let text):
+        case .new(let friends, let text, let day):
             people = friends
             fields = .init(
-                text: text, details: "", countsAs: .meetUp, day: today, time: nil, place: "",
+                text: text, details: "", countsAs: .meetUp, day: day.flatMap { $0 > today ? $0 : nil } ?? today,
+                time: nil, place: "",
                 friendIds: friends.map(\.id)
             )
         case .edit(let promise):

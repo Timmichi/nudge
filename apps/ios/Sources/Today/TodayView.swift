@@ -29,6 +29,8 @@ struct TodayView: View {
     var onDrop: ((String, HoldAction) -> Void)?
     /// A bubble was lifted: a sheet still waiting to open after the last drop shouldn't come up over this hold.
     var onLift: () -> Void = {}
+    /// The day showing changed, as the server's date ("2026-12-17"; nil for today): ＋ Promise opens on it.
+    var onDayShown: (String?) -> Void = { _ in }
     /// The pill under the day strip, if one is showing, with its own id so each new one slides in afresh.
     var pill: (id: String, view: AnyView)?
     /// The done moment to play over the board (`TodayStore.moment`).
@@ -242,6 +244,9 @@ struct TodayView: View {
         .onChange(of: shown) { _, shown in if !shown { leave() } }
         // The header over the lists says Today's small line while Today shows, to roll from it on a tab change.
         .onChange(of: ownLine, initial: true) { _, line in chrome?.todayLine = line }
+        .onChange(of: selected, initial: true) { _, day in
+            onDayShown(day > 0 && day <= nextDays.count ? nextDays[day - 1].date : nil)
+        }
         .onDisappear { leave() }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)

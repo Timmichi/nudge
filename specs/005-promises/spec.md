@@ -10,7 +10,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
 1. **Make a promise** from Coming up's + or a friend's page: the person chip (one or more friends, or "Just you"),
    What (at most 40 characters, a counter from 30, "Remove the name"), Details, the day on a month calendar that
    shows what's on each day (two faces then "+3", maroon sections, "Show less" / "Show month"; any day can be picked,
-   with no warning), an optional time, Counts as (no star numbers while choosing, F7), and a place for Help and Meet
+   with no warning; it starts on the day Today's strip shows when ＋ Promise is tapped there, else today, Tim
+   2026-12-15), an optional time, Counts as (no star numbers while choosing, F7), and a place for Help and Meet
    up. With friends on it, the card says "Only you see this. Nobody on it is told." If the words match one already on that day (ignoring capitals and extra spaces): "You already have 'Go
    for a run' on Tue. Add Sam to it?"; yes adds Sam to that promise.
 2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
