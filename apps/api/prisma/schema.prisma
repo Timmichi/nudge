@@ -38,6 +38,8 @@ model User {
   starEvents      StarEvent[]
   checkInDays     CheckInDay[]
   settledDays     SettledDay[]
+  notes           Note[]
+  noteTags        NoteTag[]
 
   @@map("users")
 }
@@ -87,6 +89,8 @@ model Friend {
   pipChanges     PipChange[]
   changes        FriendChange[]
   bubbleMembers  BubbleMember[]
+  drafts         Bubble[]       @relation("DraftFriend")
+  noteTags       NoteTag[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -180,8 +184,14 @@ model Bubble {
   visibility         String         @default("private")
   // In Recently deleted since then (30 days).
   deletedAt          DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  // The latest Text draft (1 to 500 characters) and whom it's for, so a lost answer is sent again with no AI call
+  // (F6). Cleared when the bubble is done or deleted.
+  draftText          String?        @map("draft_text")
+  draftFriendId      String?        @map("draft_friend_id") @db.Uuid
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  draftFriend        Friend?        @relation("DraftFriend", fields: [draftFriendId], references: [id], onDelete: SetNull)
+  aiCalls            AiCall[]
   people             BubbleMember[]
   changes            BubbleChange[]
   starEvents         StarEvent[]
@@ -190,6 +200,7 @@ model Bubble {
   madeUpBy           Bubble[]       @relation("MakesUp")
 
   @@index([makesUpForBubbleId])
+  @@index([draftFriendId])
   @@map("bubbles")
 }
 
@@ -258,7 +269,7 @@ model AiCall {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Empty once the account is deleted: the call still counts towards the month (question G).
   userId       String?  @map("user_id") @db.Uuid
-  // nightly_nudges or reroll (F9 adds tell and draft, F8 notes).
+  // nightly_nudges, reroll or text_draft (F9 adds tell, F8 notes).
   purpose      String
   model        String
   inputTokens  Int      @map("input_tokens")
@@ -267,10 +278,16 @@ model AiCall {
   costUsd      Decimal  @map("cost_usd") @db.Decimal
   // ok, failed, refused, bad_answer or capped (stopped by a cap, $0, never counts towards one).
   result       String
+  // A text_draft call's bubble (emptied if it's ever wiped) and the app's actionId, so drafts count per bubble and a
+  // resend is recognised. Only on text_draft.
+  bubbleId     String?  @map("bubble_id") @db.Uuid
+  actionId     String?  @map("action_id") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  bubble       Bubble?  @relation(fields: [bubbleId], references: [id], onDelete: SetNull)
 
+  @@index([bubbleId])
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("ai_calls")
@@ -346,4 +363,45 @@ model SettledDay {
 
   @@unique([userId, day])
   @@map("settled_days")
+}
+
+// One note per person per day (nudge-rebuild-spec section 5; built in F6 for "Anything to remember", F8 adds the
+// page). body is its lines in order, each {"id": uuid, "text": the line}; a line keeps its id through edits.
+model Note {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  // Your local date (the Nudge day).
+  day       DateTime  @db.Date
+  title     String
+  body      Json      @default("[]")
+  // In Recently deleted since then (30 days).
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags      NoteTag[]
+
+  @@unique([userId, day])
+  @@unique([id, userId])
+  @@map("notes")
+}
+
+// A note's line tagged to one of your friends: confirmed (you tagged it) or suggested (F8).
+model NoteTag {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  noteId    String   @map("note_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  lineId    String   @map("line_id") @db.Uuid
+  friendId  String   @map("friend_id") @db.Uuid
+  state     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  note      Note     @relation(fields: [noteId, userId], references: [id, userId], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend    Friend   @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@unique([noteId, lineId, friendId])
+  @@index([friendId])
+  @@index([userId])
+  @@map("note_tags")
 }

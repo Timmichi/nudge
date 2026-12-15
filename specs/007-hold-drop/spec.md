@@ -49,7 +49,7 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 **Still to build:** Show up now (the drop pill on a promise, the buttons on both sheets, "Show up now instead"), the
 seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon" Remind me instead.
 
-## The tables (migration `0013`, approved 2026-12-14)
+## The tables (migration `0015`, approved 2026-12-14)
 
 **`ai_calls`**: `purpose` gains `text_draft`; new columns `bubble_id` and `action_id` (uuid, or empty), so drafts
 are counted per bubble (B) and any earlier draft request is recognised when resent. The log still keeps no words
