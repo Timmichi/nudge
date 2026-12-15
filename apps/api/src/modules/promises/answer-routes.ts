@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
+import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
@@ -199,7 +200,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const moment = clock();
         const now = todayFor(account, moment);
         const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null };
-        const result = await bubbles.newDay(request.userId, now.date, moment, request.params.id, made);
+        const result = await bubbles.newDay(request.userId, now.date, clockFor(account, moment), request.params.id, made);
         if (result.status === "new" || result.status === "again") {
           return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
         }

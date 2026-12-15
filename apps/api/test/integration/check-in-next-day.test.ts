@@ -71,6 +71,58 @@ afterAll(async () => {
 });
 
 describe("Next day and the check-in", () => {
+  // Tim's +7 test: a broken promise made up with Pick a new day gives the pip back, its 7 days counted on Next day's
+  // calendar (CodeRabbit on #373). Priya has no rhythm, so only the promise moves her pips. Break: the make-up dated by
+  // the real clock, a week before the day it was picked on, so it falls outside its 7 days and she stays a pip down.
+  it("gives the pip back for a make-up kept within 7 days, seven Next days on", async () => {
+    const added = await pool.query<{ id: string }>(
+      `insert into friends (user_id, name, first_name, created_at) values ($1, 'Priya', 'Priya', '2026-12-06T17:00:00Z')
+       returning id`,
+      [a.id],
+    );
+    const priya = added.rows[0]?.id ?? "";
+    await pool.query(
+      "insert into pip_changes (user_id, friend_id, to_pips, reason, at) values ($1, $2, 3, 'new_friend', '2026-12-06T17:00:00Z')",
+      [a.id, priya],
+    );
+    for (let i = 0; i < 7; i++) await call("POST", "/v1/debug/next-day");
+    const dinner = (await call("POST", "/v1/bubbles", { id: randomUUID(), text: "Dinner", countsAs: "meet_up", day: "2026-12-19", friendIds: [priya] })).json<{ id: string }>().id;
+    await call("POST", `/v1/bubbles/${dinner}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    const makeUp = randomUUID();
+    expect((await call("POST", `/v1/bubbles/${dinner}/new-day`, { id: makeUp, day: "2026-12-21" })).statusCode).toBe(201);
+    await call("POST", "/v1/debug/next-day");
+    expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-21" });
+    await call("POST", `/v1/bubbles/${makeUp}/done`, { actionId: randomUUID() });
+    await call("POST", "/v1/debug/next-day");
+    await call("GET", "/v1/check-in");
+    expect((await pool.query("select pips from friends where id = $1", [priya])).rows).toEqual([{ pips: 3 }]);
+  });
+
+  // The other side: seven Next days from Sun Dec 6 is Sun Dec 13, and Mon Dec 21 is 8 days on, beyond the tiles, so no
+  // pip back. Break: the real day it was made (a week earlier on Next day's calendar) letting it count.
+  it("gives no pip back for a make-up beyond 7 days, seven Next days on", async () => {
+    staging.clock.now = new Date("2026-12-06T18:00:00Z");
+    const added = await pool.query<{ id: string }>(
+      `insert into friends (user_id, name, first_name, created_at) values ($1, 'Priya', 'Priya', '2026-12-06T17:00:00Z')
+       returning id`,
+      [a.id],
+    );
+    const priya = added.rows[0]?.id ?? "";
+    await pool.query(
+      "insert into pip_changes (user_id, friend_id, to_pips, reason, at) values ($1, $2, 3, 'new_friend', '2026-12-06T17:00:00Z')",
+      [a.id, priya],
+    );
+    for (let i = 0; i < 7; i++) await call("POST", "/v1/debug/next-day");
+    const dinner = (await call("POST", "/v1/bubbles", { id: randomUUID(), text: "Dinner", countsAs: "meet_up", day: "2026-12-13", friendIds: [priya] })).json<{ id: string }>().id;
+    await call("POST", `/v1/bubbles/${dinner}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    const later = randomUUID();
+    expect((await call("POST", `/v1/bubbles/${dinner}/new-day`, { id: later, day: "2026-12-21" })).statusCode).toBe(201);
+    await call("POST", `/v1/bubbles/${later}/done`, { actionId: randomUUID() });
+    await call("POST", "/v1/debug/next-day");
+    await call("GET", "/v1/check-in");
+    expect((await pool.query("select pips from friends where id = $1", [priya])).rows).toEqual([{ pips: 2 }]);
+  });
+
   // Tim's test (2026-12-15): yesterday's open promise, a birthday nudge from an earlier day and a rhythm nudge all land
   // in the check-in, not on Today; when it closes the promise is broken, the birthday nudge gone, and the rhythm nudge
   // back on Today, overdue, its pip taken when its day settles. Break: anything vanishing, or a nudge left on Today.

@@ -106,8 +106,8 @@ async function makeUpKept(
 ): Promise<Award[]> {
   const made = await db.query<{ id: string }>(
     `insert into bubbles (kind, text, details, counts_as, day, place, first_day, promised_counts_as, moved_at,
-                          makes_up_for_bubble_id)
-     select 'promise', text, details, counts_as, $2, place, $2, counts_as, $3, id from bubbles where id = $1
+                          created_at, makes_up_for_bubble_id)
+     select 'promise', text, details, counts_as, $2, place, $2, counts_as, $3, $3, id from bubbles where id = $1
      returning id`,
     [brokenId, on, clock],
   );

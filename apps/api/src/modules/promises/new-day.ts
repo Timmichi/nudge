@@ -14,7 +14,8 @@ export interface NewDayStore {
   // Pick a new day: a new promise (the app's id) that makes up this one for the friends whose part didn't happen
   // (missed, cancelled by them, or called off) and isn't made up yet, with the same words, details, kind and place.
   // Each friend's part is made up once, so Sam's and later Priya's make-ups can both point at it. It counts as moved,
-  // so no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move).
+  // so no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move),
+  // on Next day's clock, so its 7 days count from the day it was picked there (main spec F4 "Making it up").
   newDay(userId: string, today: string, now: Date, id: string, made: { id: string; day: string; time: string | null }): Promise<MadeUp>;
 }
 
@@ -41,8 +42,8 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
         if (made.day < today) return { status: "past_day" };
         const inserted = await db.query(
           `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as,
-                                moved_at, makes_up_for_bubble_id)
-           select $1, 'promise', text, details, counts_as, $2, $3, place, $2, counts_as, $4, id from bubbles where id = $5
+                                moved_at, created_at, makes_up_for_bubble_id)
+           select $1, 'promise', text, details, counts_as, $2, $3, place, $2, counts_as, $4, $4, id from bubbles where id = $5
            on conflict (id) do nothing`,
           [made.id, made.day, made.time, now, broken.id],
         );

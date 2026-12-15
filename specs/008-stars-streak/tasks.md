@@ -18,7 +18,8 @@ Server
   and pay +160 in all); `noneBecause` and `weekFull`; a wipe after the switch keeps the total.
 - [ ] **3. The streak rules** (`rules/streak.ts`). Shows: fast-check for never miss twice, quiet days, at risk, the month
   ring and milestones, in UTC−10 and UTC+14 and on both daylight-saving nights.
-  Built and merged; left: fast-check for the month ring, and the day boundary in those time zones (fixed examples now).
+  Built and merged; left: fast-check for quiet days, at risk, the month ring and milestones, and the day boundary in
+  those time zones (fixed examples now).
 - [ ] **4. The pip rules** (`rules/pips.ts`). Shows: fast-check for one change a day, a loss beating a gain, overdue each
   rhythm length, never below 1 or above 5, made up.
   Built and merged; left: fast-check for made up and overdue timing (fixed examples now).
