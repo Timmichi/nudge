@@ -93,8 +93,8 @@ public struct ActionBox: View {
     let onSend: () -> Void
     let tallest: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// One line of the box's words, at the reader's text size.
-    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 22
+    /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
     /// Above and below the words.
     private static let inside: CGFloat = 16
@@ -120,6 +120,13 @@ public struct ActionBox: View {
         self.onSpeak = onSpeak
         self.onSend = onSend
         self.tallest = tallest
+    }
+
+    /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
+    private var lineHeight: CGFloat {
+        NudgeFonts.register()
+        let font = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "DM Sans"]), size: 17)
+        return font.lineHeight * textScale
     }
 
     /// The most lines that fit in `tallest`, never fewer than the two it starts with.
