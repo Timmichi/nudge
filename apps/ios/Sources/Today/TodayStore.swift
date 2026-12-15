@@ -179,7 +179,8 @@ import SwiftUI
     /// app should automatically detect if you're on a different day and default the promise to that day"); else today.
     func newPromise(onToday: Bool) {
         let days = board?.days.map(\.date) ?? []
-        let day = onToday ? shownDay.flatMap { days.contains($0) ? $0 : nil } : nil
+        // The empty screen (no friends, nothing open) shows today, whatever day the strip was on before it.
+        let day = onToday && board?.asksForAFriend == false ? shownDay.flatMap { days.contains($0) ? $0 : nil } : nil
         sheet = .card(.new([], day: day))
     }
 

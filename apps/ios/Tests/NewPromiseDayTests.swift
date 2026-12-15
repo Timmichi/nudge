@@ -8,12 +8,12 @@ import Testing
 @MainActor struct NewPromiseDayTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
-    private func store() async -> TodayStore {
+    private func store(hasFriends: Bool = true) async -> TodayStore {
         let days = ["2026-12-15", "2026-12-16", "2026-12-17"].map {
             #"{"date":"\#($0)","name":"Day","bubbles":[],"friends":[],"done":0,"total":0}"#
         }
         let transport = FakeServer([
-            .json(.ok, #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(days.joined(separator: ","))]}"#)
+            .json(.ok, #"{"hasFriends":\#(hasFriends),"rerollsPaused":false,"days":[\#(days.joined(separator: ","))]}"#)
         ])
         let store = TodayStore(
             api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
@@ -46,6 +46,15 @@ import Testing
         store.newPromise(onToday: true)
         #expect(day(store.sheet) == .some(nil))
         store.shownDay = "2026-12-14"
+        store.newPromise(onToday: true)
+        #expect(day(store.sheet) == .some(nil))
+    }
+
+    // Today showing its empty screen (no friends, nothing open) shows today, whatever day the strip was on before.
+    // Break: ＋ Promise on Thu from a screen that says today (from CodeRabbit).
+    @Test func theEmptyScreenIsToday() async {
+        let store = await store(hasFriends: false)
+        store.shownDay = "2026-12-17"
         store.newPromise(onToday: true)
         #expect(day(store.sheet) == .some(nil))
     }
