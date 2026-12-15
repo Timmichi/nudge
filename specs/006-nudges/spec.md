@@ -26,7 +26,8 @@ needs. It builds on F3's and F4's tables (`specs/004-today`, `specs/005-promises
 7. **Per friend:** "Nudges about Noah a day": 1 (default), 2 or 3 (no Any: more is too much), and birthday nudges on or off, in the "Nudges about Noah"
    section of the friend's page (About tab), beside Take a break; a nudge's last row opens it.
 8. **Test day by day** (Staging builds only): "Next day →" moves your Nudge a day ahead and runs that night's job, so
-   a week of nudges takes a minute. There's no going back a day: "Start over" clears your test data instead (below).
+   a week of nudges takes a minute. "+7 days" beside it does exactly what seven Next days in a row would, one night
+   at a time (Tim, 2026-12-15). There's no going back a day: "Start over" clears your test data instead (below).
 
 Not in F5: holding and dropping (F6 calls F5's answers), pips and the check-in (F7: a rhythm running out costs a pip
 when F7 settles the day; F7 comes straight after and uses Next day too), nudges from your notes (F8: the
@@ -223,7 +224,7 @@ send `null`; F4's `actionId` makes every answer safe to resend.
 | `PATCH /friends/:id` (F2's) | adds `nudgesADay: 1 \| 2 \| 3`, `birthdayNudges`; `rhythm` now follows 5a | A friend reads with both, `rhythmDueOn` (the running rhythm's due day, or null) and `nextRhythm` (or null). |
 | `GET /friends/:id/rhythm-choices` | | `{ choices }` (7c): for every rhythm from 1 to 365 days and None, `{ rhythm, dueOn, waitsForCatchUp }` by 5a's rule, for the picker's live line. Its own read, so the list and every other read stay small (2026-12-13). |
 | `POST /debug/run-nudges` | | Staging and the Mac only (404 in production): runs tonight's job for you now. 200 what it made. |
-| `POST /debug/next-day` | | Same rule: `days_ahead` + 1, then tonight's job. 200 your new today. |
+| `POST /debug/next-day` | | Same rule: `days_ahead` + 1, then tonight's job; `?days=` 1 to 7 repeats that, one night at a time. 200 your new today. |
 | `POST /debug/start-over` | | Same rule: clears your test data (below) and sets `days_ahead` to 0. 409 `shares_bubbles` like Next day, so it never deletes your part of someone else's bubble. |
 
 **Today** (F3's answer) gains `rerollsPaused`, true while you're at the daily limit (7b), so the dice say "More
