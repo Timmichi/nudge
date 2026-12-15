@@ -511,6 +511,8 @@ enum TodaySheet {
     case showUp(String)
     /// The promise's card with its time wheel open: Add a time on the promised pill.
     case addTime(PromiseItem)
+    /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
+    case promiseDay(String)
 
     /// How tall: the card needs the whole height; a question, Pick a new day's seven days (full height once "Another
     /// date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge), are as
@@ -518,14 +520,14 @@ enum TodaySheet {
     var height: NudgeSheetHeight {
         switch self {
         case .card, .addTime: .full
-        case .nudge, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
+        case .nudge, .promiseDay, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
         }
     }
 
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .addTime, .nudge, .showUp, .stillWantNudge: nil
+        case .card, .addTime, .nudge, .promiseDay, .showUp, .stillWantNudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -539,6 +541,7 @@ enum TodaySheet {
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .nudge(let id): "nudge-\(id)"
+        case .promiseDay(let id): "promise-day-\(id)"
         case .showUp(let id): "show-up-\(id)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }

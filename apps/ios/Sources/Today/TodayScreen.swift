@@ -112,10 +112,10 @@ struct TodayScreen: View {
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
         // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
-        // nudge, whose day is a real choice, still opens the card once the bubble has floated home.
+        // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
         case .promise:
             if bubble.kind == .rhythm {
-                openAfterDrop(id, .card(.fromNudge(bubble)))
+                openAfterDrop(id, .promiseDay(id))
             } else {
                 Task { await store.promise(bubble, on: bubble.nudge?.day ?? today.date, today: today.date) }
             }
