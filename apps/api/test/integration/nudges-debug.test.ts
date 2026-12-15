@@ -203,4 +203,30 @@ describe("the staging-only nudge routes", () => {
     expect((await staging.app.inject({ method: "POST", url: "/v1/debug/sample-today", headers })).statusCode).toBe(201);
     expect([(await read(priya)).rhythmDays, (await read(noah)).rhythmDays]).toEqual([30, 7]);
   });
+
+  // A friend you add after Start over comes after the friends you had, so the samples' first friend stays your
+  // oldest. Break: starting their clocks later in the day than you pressed it (noon, say), which puts a friend added at
+  // 7 AM ahead of them. Your time zone is picked so it's 7 AM where you are, whenever this runs.
+  it("start over: a friend added afterwards comes after the friends you had", async () => {
+    const now = new Date();
+    const offset = ((7 - now.getUTCHours() + 36) % 24) - 12;
+    const a = await staging.account();
+    const headers = { authorization: a.authorization };
+    const zone = offset === 0 ? "Etc/GMT" : `Etc/GMT${offset > 0 ? "-" : "+"}${String(Math.abs(offset))}`;
+    await staging.app.inject({ method: "PUT", url: "/v1/me", headers, payload: { timeZone: zone } });
+    staging.clock.now = now;
+    try {
+      const priya = await weeklyFriend(a.id, "Priya", "2025-11-07");
+      expect((await post(staging, a.authorization, "start-over")).statusCode).toBe(200);
+      const added = await staging.app.inject({ method: "POST", url: "/v1/friends", headers, payload: { firstName: "Alex", rhythmDays: 7 } });
+      const alex = added.json<{ id: string }>().id;
+      expect((await staging.app.inject({ method: "POST", url: "/v1/debug/sample-today", headers })).statusCode).toBe(201);
+      const rhythm = async (id: string) =>
+        (await staging.app.inject({ method: "GET", url: `/v1/friends/${id}`, headers })).json<{ rhythmDays: number }>().rhythmDays;
+      // With two friends, the first gets the samples' monthly rhythm and the second the weekly one.
+      expect([await rhythm(priya), await rhythm(alex)]).toEqual([30, 7]);
+    } finally {
+      staging.clock.now = SAT_3PM;
+    }
+  });
 });
