@@ -102,12 +102,15 @@ import Observation
     func pillWords(now: Date) -> String? {
         guard let soonest = days.min(by: { $0.closesAt < $1.closesAt }) else { return nil }
         let minutes = Int(soonest.closesAt.timeIntervalSince(now) / 60)
+        // The pill wraps to two lines; no-break spaces and hyphen keep "at 8:40 PM", "in 42 min" and "12-day" whole.
         let at = Self.time(soonest.closesAt)
         // Past its closing time the server settles it on its next run, and the next read takes it away.
-        let soon = minutes <= 0 ? "now" : minutes < 60 ? "in \(minutes) min" : nil
-        if soonest.streakAtRisk { return "Settle \(soon ?? "by \(at)") to keep your \(soonest.streak)-day streak" }
+        let soon = minutes <= 0 ? "now" : minutes < 60 ? "in\u{A0}\(minutes)\u{A0}min" : nil
+        if soonest.streakAtRisk {
+            return "Settle \(soon ?? "by\u{A0}\(at)") to keep your \(soonest.streak)\u{2011}day streak"
+        }
         let weekday = LocalDay.words(soonest.day, .dateTime.weekday(.wide))
-        return "\(rows.count) to settle · \(weekday) counts as missed \(soon ?? "at \(at)")"
+        return "\(rows.count) to settle · \(weekday) counts as missed \(soon ?? "at\u{A0}\(at)")"
     }
 
     /// "8:40 PM".

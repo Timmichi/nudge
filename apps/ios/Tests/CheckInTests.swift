@@ -115,7 +115,7 @@ import Testing
                 .init(day: "2026-12-14", bubbleId: "b2", friendId: "noah", answer: .yes, stillWant: nil),
             ])
         #expect(store.days.isEmpty)
-        #expect(store.pillWords(now: Self.closes) == nil)
+        #expect(pill(store, Self.closes) == nil)
     }
 
     // Break: the pill not naming the day that counts as missed, not counting down in the last hour, or still counting
@@ -125,12 +125,12 @@ import Testing
         let store = await store(Server([Self.monday]))
         let at = CheckInStore.time(Self.closes)
         #expect(
-            store.pillWords(now: Self.closes.addingTimeInterval(-3 * 3600))
+            pill(store, Self.closes.addingTimeInterval(-3 * 3600))
                 == "3 to settle · Monday counts as missed at \(at)")
         #expect(
-            store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60))
+            pill(store, Self.closes.addingTimeInterval(-42 * 60))
                 == "3 to settle · Monday counts as missed in 42 min")
-        #expect(store.pillWords(now: Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
+        #expect(pill(store, Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
     }
 
     // Break: the pill not saying the streak is at stake when the server says that day would end it (main spec F7:
@@ -142,10 +142,15 @@ import Testing
         let store = await store(Server([monday]))
         let at = CheckInStore.time(Self.closes)
         #expect(
-            store.pillWords(now: Self.closes.addingTimeInterval(-3 * 3600))
+            pill(store, Self.closes.addingTimeInterval(-3 * 3600))
                 == "Settle by \(at) to keep your 12-day streak")
         #expect(
-            store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60))
+            pill(store, Self.closes.addingTimeInterval(-42 * 60))
                 == "Settle in 42 min to keep your 12-day streak")
+    }
+
+    /// The pill's words with its no-break spaces and hyphen as plain ones, to compare with the spec's.
+    private func pill(_ store: CheckInStore, _ now: Date) -> String? {
+        store.pillWords(now: now)?.replacing("\u{A0}", with: " ").replacing("\u{2011}", with: "-")
     }
 }
