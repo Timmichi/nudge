@@ -189,7 +189,8 @@ struct HomeView: View {
                 ) {
                     CheckInSheet(
                         store: checkIn,
-                        today: today.board?.days.first?.date ?? Date.now.formatted(.iso8601.year().month().day()),
+                        today: today.board?.days.first?.date
+                            ?? Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()),
                         friend: { id in friends.all.first { $0.id == id } }, photos: photos,
                         onLater: laterCheckIn, onSubmit: submitCheckIn,
                         onTellNudge: {
@@ -290,7 +291,11 @@ struct HomeView: View {
     /// Submit: settles the days, then does what was picked under a No. Today reads again for what changed.
     private func submitCheckIn() {
         Task {
-            guard let sent = await checkIn.submit() else { return }
+            guard let sent = await checkIn.submit() else {
+                // Already settled (a resend, or it closed by itself): the check-in read itself again; Today too.
+                if !checkIn.failed { refresh += 1 }
+                return
+            }
             var newDayFailed = false
             for answer in sent {
                 guard case .pickNewDay(let day?) = answer.stillWant else { continue }
