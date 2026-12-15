@@ -41,6 +41,13 @@ struct PretendDaysTests {
         )
     }
 
+    // Each night saves as it goes, so +7 with no answer may have moved part of the way (code review on #370). Break:
+    // telling you to try again, which would add a whole week more.
+    @Test func plusSevenWithNoAnswerSaysCheckFirst() async {
+        let transport = StubTransport(status: .init(code: 500), json: "{}")
+        #expect(await PretendDays.nextDay(using: api(transport), days: 7) == PretendDays.partWay)
+    }
+
     // 409 shares_bubbles and production's 404 each get their own words, for every row. Break: either answer
     // falling through to "Couldn't reach Nudge", which sends you to retry something that will never work.
     @Test(arguments: [(409, PretendDays.sharesBubbles), (404, PretendDays.notHere)])

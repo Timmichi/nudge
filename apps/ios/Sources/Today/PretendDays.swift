@@ -14,9 +14,15 @@
                 return "It's now \(words(body.today)). Go back to Today for its nudges."
             case .conflict: return sharesBubbles
             case .notFound: return notHere
-            default: return "Couldn't reach Nudge. Try again."
+            // Each night is saved as it goes, so a lost answer (a slow week of AI nudges, a night that failed) may have
+            // moved part of the way: tapping again blindly would add a whole week more.
+            default: return days == 1 ? "Couldn't reach Nudge. Try again." : partWay
             }
         }
+
+        /// +7 days that got no answer.
+        static let partWay =
+            "Couldn't reach Nudge, so it may have moved part of the way. Check Today's date before trying again."
 
         static func startOver(using api: Client) async -> String {
             switch try? await api.startOver() {
