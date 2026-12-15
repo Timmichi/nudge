@@ -134,7 +134,7 @@ import Testing
         store.pick(.yes, for: Self.callPriya)
         store.pick(.yes, for: Self.textNoah)
         server.days = []
-        #expect(await store.submit() == [])
+        #expect(await store.submit() == nil)
         #expect(!store.failed)
         #expect(store.answers.isEmpty)
         #expect(store.days.isEmpty)

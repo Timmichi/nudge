@@ -69,8 +69,8 @@ import Observation
     }
 
     /// Sends every answer and, when it went through, empties the check-in and returns what it sent. Answers the sheet
-    /// only: what Submit settled (pips, stars, the streak) is read again with Today. Nothing sent when it was already
-    /// settled; nil when it failed.
+    /// only: what Submit settled (pips, stars, the streak) is read again with Today. nil when nothing went in: it
+    /// failed (`failed` says so), or it was already settled and the check-in was read again.
     func submit() async -> [Sent]? {
         guard canSubmit else { return nil }
         submitting = true
@@ -99,7 +99,7 @@ import Observation
             stillWant = [:]
             await read()
             shown = !days.isEmpty
-            return []
+            return nil
         }
     }
 
