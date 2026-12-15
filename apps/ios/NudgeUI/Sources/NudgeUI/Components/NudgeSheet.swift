@@ -146,6 +146,9 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
             } action: {
                 footerHeight = $0
             }
+            // Pinned, the floating sheet's safe area adds the rest of the gap under them; after the fields, nothing
+            // does, so they keep a full gap above the keyboard. Outside the measuring, so the sheet's height stays.
+            .padding(.bottom, keyboardUp ? NudgeSheetSpace.toButtons - NudgeSheetSpace.bottom : 0)
     }
 }
 
