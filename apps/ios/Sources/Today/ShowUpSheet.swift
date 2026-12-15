@@ -15,12 +15,13 @@ struct ShowUpSheet: View {
     var body: some View {
         if let board = store.board,
             let day = board.days.first(where: { $0.open.contains { $0.id == id } }),
-            let item = day.open.first(where: { $0.id == id }), let answering = item.answering(on: day.date)
+            let item = day.open.first(where: { $0.id == id }), let answering = item.answering(on: day.date),
+            !answering.isForYourself
         {
             sheet(ShowUp(item: item, answering: answering), answering: answering)
         } else {
-            // Answered elsewhere, or opened from a card kept open after it left the board: nothing to show, so it
-            // closes rather than stay up empty.
+            // Answered elsewhere, opened from a card kept open after it left the board, or changed to "Just you"
+            // (never shown up for: spec F6): nothing to show, so it closes rather than stay up empty.
             Color.clear.onAppear { store.sheet = nil }
         }
     }
