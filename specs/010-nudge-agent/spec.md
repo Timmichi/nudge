@@ -34,8 +34,9 @@ tap. Nothing is saved, sent or changed until you tap.
    gives the same three ideas for Noah (Tim 2026-12-14).
 8. **Ask Nudge on any card.** Every promise, reminder and note card has the Ask Nudge pill: tap it and the chat
    opens with the card pinned; Nudge shows the change on the card, and nothing changes until you save.
-9. **Draft a text.** On a Text bubble's Show up now sheet (F6), "Tell Nudge how" ("make it funnier", "mention the
-   game") redrafts it. You send it yourself from Messages.
+9. **Draft a text.** On a Text bubble's Show up now sheet (F6), Change it: Warmer, Shorter, More casual, or your
+   own words ("make it funnier", "mention the game") rewrite it (`specs/007-hold-drop` E). You send it yourself from
+   Messages.
 10. **Send feedback about the app.** "The calendar is confusing", "add dark mode" → "Want to send that as
     feedback?" with a feedback card (your words, editable) → **Send feedback** opens iOS's mail sheet in the app,
     filled in to `support@trynudge.so` with your words and the app version; you tap Send. No email
@@ -182,7 +183,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 | Purpose | When | Answer form |
 |---|---|---|
 | `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ line, answer }`, answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; plus `offerNote` when the message reads like a note), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
-| `draft` | "Tell Nudge how" on a Text draft (F6 owns the first draft) | `{ draft }` or an exit |
+| `draft` | Change it in your own words on a Text draft (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
 

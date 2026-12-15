@@ -1,6 +1,7 @@
 # 007 Hold and drop, and Show up now (F6): spec
 
-Status: DECIDED by the founder on 2026-12-14 (A to D, the tables and the API; "Decided" below).
+Status: DECIDED by the founder on 2026-12-14 (A to D, the tables and the API; "Decided" below). E, the Text
+draft's Change it, decided 2026-12-15; its table and API changes wait for Tim's OK.
 The behaviour comes from `nudge-rebuild-spec.md` F6 (and F4, F7, F8 where they touch it); this file only adds what
 building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 
@@ -12,9 +13,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    show up for. With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
    sheet per kind (frames `Show up · Text`,
    `· Call`, `· Think of them`, `· Play`, `· Give`, `· Help`, `· Meet up`):
-   - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit or redo (3 new drafts,
-     B), then "Open Messages with the draft", as drawn (A). Nothing is ever sent for you: "we'll ask if you sent it
-     when you're back".
+   - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit by hand (tap it) or
+     change with Nudge (E, below), then "Open Messages with the draft", as drawn (A). Nothing is ever sent for you:
+     "we'll ask if you sent it when you're back".
    - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one). Not linked to a
      contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no number: "Add Noah's number
      in Contacts".
@@ -49,7 +50,7 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 **Still to build:** Show up now (the drop pill on a promise, the buttons on both sheets, "Show up now instead"), the
 seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon" Remind me instead.
 
-## The tables (migration `0015`, approved 2026-12-14)
+## The tables (migration `0015`, approved 2026-12-14; E's two columns for Tim's OK)
 
 **`ai_calls`**: `purpose` gains `text_draft`; new columns `bubble_id` and `action_id` (uuid, or empty), so drafts
 are counted per bubble (B) and any earlier draft request is recognised when resent. The log still keeps no words
@@ -58,6 +59,10 @@ are counted per bubble (B) and any earlier draft request is recognised when rese
 **`bubbles`**: `draft_text` (the latest draft, up to 500 characters, or empty) and `draft_friend_id` (whom it's
 for), so a lost answer can be sent again without another AI call. Your own data, like the title; cleared when the
 bubble is done or deleted.
+
+**For E, the next migration (for Tim's OK):** `bubbles.draft_before` (the words in the bubble before the last
+change, up to 500 characters, or empty; cleared with `draft_text`), and `ai_calls.given_back` (true when Undo gave
+that change back; the draft count skips those calls).
 
 **`note`** and **`note_tag`**, exactly as `nudge-rebuild-spec.md` section 5 has them: a `note` per user per day
 (title the date, body a list of lines with stable ids, `deleted_at`), and a `note_tag` (note, line id, friend,
@@ -70,7 +75,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked), `tell?` (your words for the redo) | `{ text, draftsLeft }`; 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` that already got a draft (an `ok` call in `ai_calls` for this bubble) answers the saved draft, with no AI call and no draft used, even at the limit; if that draft is now for another friend, or was cleared (the bubble deleted and restored), 409 `draft_replaced`. A resent `actionId` whose call failed is tried again like a new one. After the bubble is done or deleted, 409 `not_open`, as F4's calls answer. |
+| `POST /v1/bubbles/:id/draft` | `actionId`, `friendId` (the friend picked); for a change (E, for Tim's OK; it replaces `tell?`): `change` (`warmer`, `shorter`, `casual`, or your own words, 1 to 140 characters) and `current` (the words in the bubble now, hand edits included, up to 500) | `{ text, draftsLeft }`; a change rewrites `current` as asked, and your words in `change` and `current` go to the AI as your request, as data, with phone numbers and emails stripped first (`specs/010-nudge-agent` rule 11); 409 `no_drafts_left`, `daily_limit` (F5's 40), `nudge_unavailable` (the AI failed; the app shows an empty bubble to type in). Text kind only. A resent `actionId` that already got a draft (an `ok` call in `ai_calls` for this bubble) answers the saved draft, with no AI call and no draft used, even at the limit; if that draft is now for another friend, or was cleared (the bubble deleted and restored), 409 `draft_replaced`. A resent `actionId` whose call failed is tried again like a new one. After the bubble is done or deleted, 409 `not_open`, as F4's calls answer. |
+| `POST /v1/bubbles/:id/draft/undo` (E, for Tim's OK) | `actionId` (the change's own) | `{ text, draftsLeft }`: the words from before that change, and the change given back. No AI call, and not one of the 40 (the change's call still is). A resend, or that change already undone, answers the same; 409 `nothing_to_undo` when that change isn't the bubble's latest, or is the first draft; `not_open` as above. |
 | `POST /v1/bubbles/:id/done` (F4's) | unchanged | Show up now finishes through it; Didn't reach him and Not yet save nothing. |
 | `POST /v1/notes/today/lines` | `actionId`, `friendIds`, `text` (1 to 500) | 201 the line, added to today's note and tagged; a resent `actionId` answers the line already saved. |
 
@@ -84,7 +90,14 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - **D.** "Let go: did it" for every kind; the done pill afterwards says what you did ("Called Leo ★ +40"). Closes
   Q17 (g).
 - Q17 (j), expression art: nothing to decide; the contact photo stays as it is (closed).
-- The tables and the API above are approved.
+- The tables and the API above are approved (E's changes wait for Tim's OK).
+- **E** (2026-12-15, board "Exploring · Text draft, Change it"): "New draft" becomes **Change it**. Under the draft,
+  three quick changes, **Warmer · Shorter · More casual**, and a field to say anything else, typed or by tap-to-talk
+  (tap the mic, say it, tap again; never on by itself, as in the action bar). Still 4 drafts in all (B): the first
+  plus 3 changes, shown as "3 changes left". A change rewrites the words in the bubble, your hand edits included;
+  while it writes, the old words fade under "Making it warmer…" and Open Messages waits. "Made it warmer · Undo"
+  brings the earlier words back and gives the change back. After 3 changes the chips and the field fade: "That's all
+  the changes for this text. Tap it to change the words yourself." The draft stays editable by hand throughout.
 
 ## Changes to `nudge-rebuild-spec.md`
 
@@ -97,17 +110,23 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 
 ## Acceptance criteria
 
-- Tests from this spec: the draft's 409s and its count per bubble; a resent `actionId` answers the same words with
+- Tests from this spec: the draft's 409s and its count per bubble; a change sends `current` and the change with
+  phone numbers and emails stripped; Undo answers the earlier words with no AI call, gives the change back, answers
+  the same when resent, and 409s on a change that isn't the latest; a resent `actionId` answers the same words with
   no AI call, even after the third draft; a resend after a failed call or for a replaced friend never returns old
   words; done from welcome back covers only the friends picked; at
   the cap no call is made; Show up now's done equals Did it (stars, rhythm renewed, Kept your word).
-- On your iPhone: each of the seven sheets from a promise and from a nudge; a real text opened with a draft; a real
+- On your iPhone: each of the seven sheets from a promise and from a nudge; a real text opened with a draft;
+  Warmer, then Undo, then your own words by voice, then no changes left; a real
   call started; directions opened; welcome back after leaving the app; Anything to remember; Remind
   me instead says Soon and is missing on a rhythm nudge; a Show up now started at 1 AM asks nothing at 4 AM
   (screenshots).
 
 ## Later
 
+- Learn how you text (board card "Later · Learn how you text"): start from your edits to drafts in Nudge (what you
+  change before sending shapes the next draft). It keeps some of your words, and the AI log keeps none today, so
+  your privacy decision comes first. Nudge inside Messages and a Mac helper are the other two options on the card.
 - "Nudge noticed · from your notes" on the Text sheet (F8: there are no notes to notice yet).
 - An in-app message sheet for Text (send without leaving Nudge, so no welcome-back question): not drawn; ask Tim
   before adding.

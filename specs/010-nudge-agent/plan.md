@@ -33,7 +33,7 @@ written first; this plan lists only the tables and routes both need.
 - **`POST /v1/agent/tidy`**: `text` → `{ text }`, contact details masked and restored; falls back to the raw words.
 - **`POST /v1/agent/consent`**: `allow` (true / false) → 204; one Allow covers all of Nudge's AI (the agent, nightly
   nudge ideas, text drafts; Tim 2026-12-14); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
-- **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside a `tell`, and the crisis outcome.
+- **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside a `change` in your own words, and the crisis outcome.
 - **`POST /v1/notes/today/lines/batch`**: `lines` (each `actionId`, `text` 1 to 500, `friendIds`), all-or-nothing;
   runs the crisis word list first. F6's one-line route is unchanged.
 - **Reminders**: `POST /v1/reminders` (`actionId`, `friendId`, `what`, `details`, `happensOn`, `pings`, `promiseId`),

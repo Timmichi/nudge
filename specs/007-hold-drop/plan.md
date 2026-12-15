@@ -12,6 +12,10 @@ now"). Builds on F5 (merged through `0012_rerolled`).
   output checked with Zod, the same caps and log as reroll; no words kept.
 - **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); the draft and its friend are saved on the
   bubble, so a resent `actionId` with an `ok` call answers it with no AI call (`spec.md`, The API). Into `openapi.json`, then the Swift client.
+- **Change it (E, after Tim's OK on its API)**: the next migration (`bubbles.draft_before`, `ai_calls.given_back`);
+  `change` and `current` on the draft call in place of `tell`, stripped of phone numbers and emails as `specs/010`
+  rule 11 says; the count skips given-back calls; `POST /v1/bubbles/:id/draft/undo`. Then `openapi.json` and the
+  Swift client.
 - **`POST /v1/notes/today/lines`**: appends a line (id = `actionId`) to today's note and tags it to every friend sent.
 
 ## iOS (`apps/ios`), a second stack
@@ -21,6 +25,8 @@ now"). Builds on F5 (merged through `0012_rerolled`).
 - **`ShowUpSheet`**, one view with a part per kind, from the seven final frames; Text uses the draft call and opens Messages
   with an `sms:` link (A); Call a `tel:` link from the contact's numbers (read on
   the phone with the existing contact access, never sent to the server); Directions an Apple Maps link.
+- **Change it** on the Text sheet: the three chips, the field with tap-to-talk (the action bar's mic once F9 builds
+  it; typing until then), "Making it warmer…", "Made it warmer · Undo", "3 changes left" and the no-changes line.
 - **Welcome back**: the waiting Show up now kept on the phone (bubble id, kind, the friends it's for, Nudge day), shown on the next return
   the same Nudge day; only "We talked" calls F4's done, with those friend ids; "Didn't reach him" and "Not yet" save nothing.
 - **Anything to remember** after We talked or a done on Text, Call, Meet up.
