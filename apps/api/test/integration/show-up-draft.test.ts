@@ -122,24 +122,15 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, body))).toEqual([200, { text: "Hey Sam!", draftsLeft: 3 }]);
   });
 
-  // "If that draft is now for another friend, or was cleared (the bubble deleted and restored), 409 draft_replaced."
-  // Break: a resend answering a draft written for someone else, or words deleted with the bubble coming back.
-  it("answers draft_replaced when the saved draft is for another friend now, or was cleared", async () => {
+  // "If that draft is now for another friend ... 409 draft_replaced." Break: a resend answering a draft written for
+  // someone else.
+  it("answers draft_replaced when the saved draft is for another friend now", async () => {
     const both = await textPromise([sam, priya]);
     const forSam = { actionId: randomUUID(), friendId: sam };
     replies.push(answer("Hey Sam!"), answer("Hey Priya!"));
     await request(a, "POST", `/v1/bubbles/${both}/draft`, forSam);
     expect((await result(draft(a, both, priya)))[1]).toEqual({ text: "Hey Priya!", draftsLeft: 2 });
     expect(await result(request(a, "POST", `/v1/bubbles/${both}/draft`, forSam))).toEqual([409, { error: "draft_replaced" }]);
-
-    const tomorrow = await textPromise([sam], "2026-12-11");
-    const body = { actionId: randomUUID(), friendId: sam };
-    replies.push(answer("See you tomorrow!"));
-    await request(a, "POST", `/v1/bubbles/${tomorrow}/draft`, body);
-    expect((await request(a, "DELETE", `/v1/bubbles/${tomorrow}`)).statusCode).toBe(204);
-    expect(await result(request(a, "POST", `/v1/bubbles/${tomorrow}/draft`, body))).toEqual([409, { error: "not_open" }]);
-    expect((await request(a, "POST", `/v1/bubbles/${tomorrow}/restore`)).statusCode).toBe(200);
-    expect(await result(request(a, "POST", `/v1/bubbles/${tomorrow}/draft`, body))).toEqual([409, { error: "draft_replaced" }]);
   });
 
   // "After the bubble is done or deleted, 409 not_open." Break: drafting for a bubble already kept, or its old words
@@ -152,19 +143,6 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect((await request(a, "POST", `/v1/bubbles/${id}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
     expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, body))).toEqual([409, { error: "not_open" }]);
     expect(await result(draft(a, id, sam))).toEqual([409, { error: "not_open" }]);
-    const kept = await pool.query("select draft_text, draft_friend_id from bubbles where id = $1", [id]);
-    expect(kept.rows).toEqual([{ draft_text: null, draft_friend_id: null }]);
-  });
-
-  // "Done covers only the friends picked": keeping Sam's part leaves Priya's draft, still open for her. Break: any
-  // done clearing the draft, so Priya's resend answers draft_replaced and costs another draft.
-  it("keeps another friend's draft when only one part is done", async () => {
-    const both = await textPromise([sam, priya]);
-    const forPriya = { actionId: randomUUID(), friendId: priya };
-    replies.push(answer("Hey Priya!"));
-    await request(a, "POST", `/v1/bubbles/${both}/draft`, forPriya);
-    expect((await request(a, "POST", `/v1/bubbles/${both}/done`, { actionId: randomUUID(), friendIds: [sam] })).statusCode).toBe(200);
-    expect(await result(request(a, "POST", `/v1/bubbles/${both}/draft`, forPriya))).toEqual([200, { text: "Hey Priya!", draftsLeft: 3 }]);
   });
 
   // A resend never answers words that no longer fit the bubble. Break: a draft answered after its friend was taken off

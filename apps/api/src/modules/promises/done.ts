@@ -89,13 +89,6 @@ export function doneStore(pool: pg.Pool): DoneStore {
           const part = { userId, bubbleId: bubble.id, friendId: row.friend?.id ?? null };
           awards.push(await payStars(db, part, { worth, kind: bubble.countsAs, day: today, text: bubble.text }, week));
         }
-        // The Text draft goes once it's done for its friend (specs/007-hold-drop): keeping Noah's part leaves Mia's draft.
-        const kept = rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
-        await db.query(
-          `update bubbles set draft_text = null, draft_friend_id = null
-           where id = $1 and (draft_friend_id is null or draft_friend_id = any($2::uuid[]))`,
-          [bubble.id, kept],
-        );
         const stars = paidInAll(awards);
         // Keeping it is a catch-up with each friend kept with; "I went anyway" isn't (decision 13).
         const caughtUp = rows.flatMap((r) => (r.state === "open" && r.friend !== null ? [r.friend.id] : []));
