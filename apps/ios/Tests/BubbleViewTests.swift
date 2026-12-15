@@ -8,9 +8,9 @@ import UIKit
 /// second line.
 @MainActor
 struct BubbleViewTests {
-    private func size(note: String) -> CGSize {
+    private func size(note: String? = "Go", stars: Int = 20) -> CGSize {
         let bubble = Bubble(
-            id: "b", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", subline: note, stars: 20,
+            id: "b", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", subline: note, stars: stars,
             person: .init(name: "Sam"))
         return UIHostingController(rootView: BubbleView(bubble))
             .sizeThatFits(in: CGSize(width: 1000, height: 1000))
@@ -24,5 +24,12 @@ struct BubbleViewTests {
         let fourLines = size(note: "Go\nNow\nLater\nAgain")
         #expect(twoLines.height > oneLine.height)
         #expect(threeLines == fourLines)
+    }
+
+    /// A bubble that would add nothing shows no number at all, never "★ 0" (Tim, 2026-12-15). Break: showing the star
+    /// row whatever the number makes the zero bubble as tall as one with stars.
+    @Test func noStarsShowsNoNumber() {
+        #expect(size(stars: 0).height < size(stars: 20).height)
+        #expect(size(stars: 10).height == size(stars: 20).height)
     }
 }

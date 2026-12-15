@@ -266,7 +266,7 @@ struct ToastStates: View {
             DoneToast(.friend(.text, "Priya"), stars: 10) {}
             DoneToast(.friend(.call, "Leo"), stars: 40) {}
             DoneToast(.yourself("Go for a run"), stars: 10) {}
-            DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Noah's stars already earned today") {}
+            DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Already got stars for Noah today") {}
             DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Full week of stars") {}
             Toast("Moved to Sat", detail: "No Kept your word bonus") {}
             Toast("Called off", detail: "Basketball with Sam") {}

@@ -11,8 +11,9 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    3 AM, your time) and 30 a day from promises to yourself. A friend's bubbles show what they'd still earn, live: text
    Sam and his meet-up drops from ★80 to ★70, and its pill says "Met up with Sam ★ +70". The weekly limit never changes
    a bubble: within 100 of it the stars chip shows "770 / 800", the pill that reaches it says "★ +30 · week's stars
-   full", and "Full week ★" plays once. The done pill still says why when nothing was added ("Noah's stars already
-   earned today", "Full week of stars").
+   full", and "Full week ★" plays once. The done pill still says why when nothing was added ("Already got stars for
+   Noah today", "Full week of stars"). A bubble that would add nothing shows no number, never ★ 0, and the app never
+   explains the math beyond that pill and the stars sheet's values (Tim, 2026-12-15).
 2. **A real streak.** The flame counts the days you showed up for someone. A day is cleared when everything on Today is
    answered and nothing broke. Promises to yourself, and a nudge Nudge made, re-dated or reopened after the day had
    started (not one your own Undo brought back), never stop a day clearing or put the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
@@ -198,4 +199,4 @@ motion, so they're tried in the motion prototype first, like Today was, then dra
 - A check-in Submit sent twice settles once; B can't read or answer A's check-in; nothing settles before 3 AM.
 - On your iPhone, with Next day: a day with a miss and the at-risk flame, the next day cleared (the streak kept), two
   misses in a row (the lost sheet once), the check-in after three days away, a pip down for a broken promise and up after three days,
-  "Noah's stars already earned today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "week's stars full", the streak going up full screen, the streak and stars sheets (screenshots).
+  "Already got stars for Noah today", Sam's meet-up dropping to ★70 after a text, "770 / 800" and "week's stars full", the streak going up full screen, the streak and stars sheets (screenshots).

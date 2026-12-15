@@ -9,6 +9,8 @@ enum PromiseCalls {
     struct Kept: Sendable {
         let stars: Int
         let keptYourWord: Int
+        /// Why nothing was added ("friend_today", "yourself_today", "week_full"); nil when stars were added.
+        var noneBecause: String? = nil
         /// All your stars now.
         let starTotal: Int
         let changeId: String
@@ -44,7 +46,8 @@ enum PromiseCalls {
                 let body = try ok.body.json
                 return .saved(
                     Kept(
-                        stars: body.stars.kind, keptYourWord: body.stars.keptYourWord, starTotal: body.starTotal,
+                        stars: body.stars.kind, keptYourWord: body.stars.keptYourWord,
+                        noneBecause: body.stars.noneBecause?.rawValue, starTotal: body.starTotal,
                         changeId: body.changeId,
                         renewed: body.rhythmRenewed.map {
                             Renewed(friendId: $0.friendId, name: $0.shortName, nextDueOn: $0.nextDueOn)

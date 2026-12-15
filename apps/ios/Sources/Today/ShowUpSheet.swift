@@ -246,9 +246,10 @@ struct ShowUp {
         }
     }
 
-    /// "Call · ★ 20"; a promise adds its time and place: "Meet up · ★ 40 · 12:30 PM · Café Luna".
+    /// "Call · ★ 20"; a promise adds its time and place: "Meet up · ★ 40 · 12:30 PM · Café Luna". With nothing left to
+    /// add, no number at all, never "★ 0" (Tim, 2026-12-15).
     var line: String {
-        var parts = ["\(kind.title) · ★ \(item.stars)"]
+        var parts = [item.stars > 0 ? "\(kind.title) · ★ \(item.stars)" : kind.title]
         if let time = item.promise?.time { parts.append(PromiseItem.clock(time)) }
         if let place = item.promise?.place, !place.isEmpty { parts.append(place) }
         return parts.joined(separator: " · ")

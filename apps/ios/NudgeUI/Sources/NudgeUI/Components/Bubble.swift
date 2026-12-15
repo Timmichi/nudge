@@ -99,7 +99,8 @@ public struct BubbleView: View {
     private var accessibilityText: String {
         let person = bubble.people.isEmpty ? "" : bubble.people.map(\.name).joined(separator: ", ") + ", "
         let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
-        return "\(person)\(bubble.eyebrow), \(bubble.title)\(subline), \(bubble.stars) stars"
+        let stars = bubble.stars > 0 ? ", \(bubble.stars) stars" : ""
+        return "\(person)\(bubble.eyebrow), \(bubble.title)\(subline)\(stars)"
     }
 
     public var body: some View {
@@ -120,11 +121,14 @@ public struct BubbleView: View {
                 Text(subline).font(NudgeFont.body(10, .heavy, relativeTo: .caption2)).lineLimit(2)
                     .foregroundStyle(lines)
             }
-            HStack(spacing: NudgeCount.bubbleGap) {
-                RainbowStar(size: 13, relativeTo: .caption)
-                Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
+            // A bubble that would add nothing shows no number at all, never "★ 0" (Tim, 2026-12-15).
+            if bubble.stars > 0 {
+                HStack(spacing: NudgeCount.bubbleGap) {
+                    RainbowStar(size: 13, relativeTo: .caption)
+                    Text("\(bubble.stars)").foregroundStyle(NudgeColor.maroon)
+                }
+                .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
             }
-            .font(NudgeFont.body(12, .heavy, relativeTo: .caption))
         }
         .multilineTextAlignment(.leading)
         .background {

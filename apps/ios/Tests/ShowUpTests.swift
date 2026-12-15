@@ -6,7 +6,8 @@ import Testing
 /// Show up now's words (specs/007-hold-drop, "What you can do" 2, and the final frames `Show up · …`).
 struct ShowUpTests {
     private static func showUp(
-        _ kind: CountsAs, names: [String] = ["Noah"], time: String? = nil, place: String? = nil, promise: Bool = true
+        _ kind: CountsAs, names: [String] = ["Noah"], time: String? = nil, place: String? = nil, promise: Bool = true,
+        stars: Int = 20
     ) -> ShowUp {
         let friends = names.enumerated().map {
             TodayBoard.Friend(id: "f\($0.offset)", shortName: $0.element, contactId: nil)
@@ -17,7 +18,7 @@ struct ShowUpTests {
             friends: friends.map { .init(id: $0.id, shortName: $0.shortName, contactId: nil, state: "open") })
         let item = TodayBoard.Item(
             id: "b", kind: promise ? .promise : .justInTime, label: "Promise", title: "Bring soup", line: nil,
-            stars: 20, countsAs: kind, friends: friends, promise: promise ? card : nil)
+            stars: stars, countsAs: kind, friends: friends, promise: promise ? card : nil)
         return ShowUp(item: item, answering: card)
     }
 
@@ -44,6 +45,8 @@ struct ShowUpTests {
     @Test func theLineAndNotYet() {
         #expect(Self.showUp(.meetUp, time: "12:30", place: "Café Luna").line == "Meet up · ★ 20 · 12:30 PM · Café Luna")
         #expect(Self.showUp(.call).line == "Call · ★ 20")
+        // Nothing left to add shows no number, never "★ 0" (Tim, 2026-12-15).
+        #expect(Self.showUp(.call, stars: 0).line == "Call")
         #expect(Self.showUp(.help).notYet == "Not yet? Leave it and the promise stays")
         #expect(Self.showUp(.help, promise: false).notYet == "Not yet? Leave it and it stays on Today")
     }

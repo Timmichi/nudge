@@ -57,7 +57,7 @@ describe("once per friend a day", () => {
     expect(meetUp.json()).toMatchObject({ starTotal: 160 });
   });
 
-  // "Noah's stars already earned today." Break: a smaller thing paid, the pill given no reason, or a resend saying
+  // "Already got stars for Noah today." Break: a smaller thing paid, the pill given no reason, or a resend saying
   // something else.
   it("pays nothing for a smaller thing, and says why, a resend too", async () => {
     await keep(a, await today(a, "meet_up", [sam]));
