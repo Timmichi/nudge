@@ -68,8 +68,9 @@ import Observation
         failed = false
     }
 
-    /// Sends every answer and, when it went through, empties the check-in. Answers the sheet only: what Submit
-    /// settled (pips, stars, the streak) is read again with Today.
+    /// Sends every answer and, when it went through, empties the check-in and returns what it sent. Answers the sheet
+    /// only: what Submit settled (pips, stars, the streak) is read again with Today. Nothing sent when it was already
+    /// settled; nil when it failed.
     func submit() async -> [Sent]? {
         guard canSubmit else { return nil }
         submitting = true
@@ -81,15 +82,25 @@ import Observation
                     stillWant: $0 == .no ? stillWant[row.id] : nil)
             }
         }
-        guard await source.submit(actionId: UUID().uuidString, answers: sent) else {
+        switch await source.submit(actionId: UUID().uuidString, answers: sent) {
+        case .failed:
             failed = true
             return nil
+        case .settled:
+            days = []
+            answers = [:]
+            stillWant = [:]
+            shown = false
+            return sent
+        case .reload:
+            // Already settled (a resend, or it closed by itself): show what still waits, if anything, and none of
+            // these answers went in.
+            answers = [:]
+            stillWant = [:]
+            await read()
+            shown = !days.isEmpty
+            return []
         }
-        days = []
-        answers = [:]
-        stillWant = [:]
-        shown = false
-        return sent
     }
 
     /// The soonest closing time of the days waiting.

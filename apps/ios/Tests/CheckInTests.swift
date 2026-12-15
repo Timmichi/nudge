@@ -4,25 +4,30 @@ import Testing
 @testable import Nudge
 
 /// The check-in's answers before Submit (main spec F7, "Settling a day"; F4, "What happens to the promised thing"),
-/// with the server's GET and POST /check-in stood in for at their interface (F7 task 5 builds them).
+/// with the server stood in for at `CheckInSource`, and its answers to POST /v1/check-in read from the network.
 @MainActor struct CheckInTests {
-    /// Stands in for the server: the days it has waiting, and whether Submit goes through.
+    /// Stands in for the server: the days it has waiting, and what Submit comes to.
     @MainActor final class Server: CheckInSource {
         var days: [CheckInDay]
-        var accepts: Bool
+        var answer: CheckInSubmitted
         private(set) var sent: [[CheckInStore.Sent]] = []
 
-        init(_ days: [CheckInDay], accepts: Bool = true) {
+        init(_ days: [CheckInDay], answer: CheckInSubmitted = .settled) {
             self.days = days
-            self.accepts = accepts
+            self.answer = answer
         }
 
         func waiting() async -> [CheckInDay]? { days }
 
-        func submit(actionId: String, answers: [CheckInStore.Sent]) async -> Bool {
+        func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted {
             sent.append(answers)
-            return accepts
+            return answer
         }
+    }
+
+    private func api(_ transport: StubTransport) -> Client {
+        APIClient.make(
+            config: appConfig(apiBaseURL: "https://api.example.com"), transport: transport, accessToken: { realToken })
     }
 
     private static let closes = Date(timeIntervalSince1970: 1_800_000_000)
@@ -98,7 +103,7 @@ import Testing
 
     // Break: Submit sending the question under a No that was changed to Yes, or losing your answers when it fails.
     @Test func submitSendsTheAnswersAndKeepsThemWhenItFails() async {
-        let server = Server([Self.monday], accepts: false)
+        let server = Server([Self.monday], answer: .failed)
         let store = await store(server)
         store.pick(.no, for: Self.callPriya)
         store.stillWant[Self.callPriya.id] = .friendCancelled
@@ -107,7 +112,7 @@ import Testing
         #expect(store.failed)
         #expect(store.answers.count == 2)
 
-        server.accepts = true
+        server.answer = .settled
         let sent = await store.submit()
         #expect(
             sent == [
@@ -116,6 +121,44 @@ import Testing
             ])
         #expect(store.days.isEmpty)
         #expect(pill(store, Self.closes) == nil)
+    }
+
+    // Break: a Submit whose answers no longer wait (a resend after a lost answer, or the check-in closed by itself)
+    // shown as failed, with the old answers kept (specs/008-stars-streak, "The API": 409 not_waiting).
+    @Test func submitNoLongerWaitingReloadsInsteadOfFailing() async {
+        let conflict = StubTransport(status: .conflict, json: #"{"error":"not_waiting"}"#)
+        #expect(await CheckInCalls(api: api(conflict)).submit(actionId: UUID().uuidString, answers: []) == .reload)
+
+        let server = Server([Self.monday], answer: .reload)
+        let store = await store(server)
+        store.pick(.yes, for: Self.callPriya)
+        store.pick(.yes, for: Self.textNoah)
+        server.days = []
+        #expect(await store.submit() == [])
+        #expect(!store.failed)
+        #expect(store.answers.isEmpty)
+        #expect(store.days.isEmpty)
+        #expect(!store.shown)
+    }
+
+    // Break: reading a day with no result (it had settled before, and this Submit only gave it stars) as a failed
+    // Submit (specs/008-stars-streak, "The API": a day's result is null then).
+    @Test func aDayWithNoResultStillSettles() async throws {
+        let ok = StubTransport(
+            json: #"""
+                {"days":[{"day":"2026-12-13","result":null,"pips":[],"stars":{"kind":1,"keptYourWord":0}}],
+                 "streak":{"days":4,"best":9,"atRisk":false}}
+                """#)
+        let calls = CheckInCalls(api: api(ok))
+        let sent = CheckInStore.Sent(
+            day: "2026-12-13", bubbleId: "b1", friendId: "priya", answer: .no, stillWant: .didItAnotherDay("2026-12-14")
+        )
+        #expect(await calls.submit(actionId: UUID().uuidString, answers: [sent]) == .settled)
+        // Did it another day goes with its day.
+        let body = try #require(ok.bodies.first.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) })
+        let answer = try #require(((body as? [String: Any])?["answers"] as? [[String: Any]])?.first)
+        #expect(answer["after"] as? String == "another_day")
+        #expect(answer["doneOn"] as? String == "2026-12-14")
     }
 
     // Break: the pill not naming the day that counts as missed, not counting down in the last hour, or still counting

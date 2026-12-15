@@ -1,27 +1,27 @@
 import Foundation
 
-/// One day waiting in the check-in (specs/008-stars-streak, "The API": GET /check-in): what was left open on it, and
-/// when its check-in closes (12 hours from first seen, never past 7 days).
+/// One day waiting in the check-in (specs/008-stars-streak, "The API": GET /check-in): what was left open on it, when
+/// its check-in closes (12 hours from first seen, never past 7 days), and whether missing it would end the streak.
 struct CheckInDay: Identifiable, Equatable, Sendable {
     /// "2026-12-14".
     let day: String
     let closesAt: Date
     let rows: [CheckInRow]
-    /// Whether this day, missed, would end the streak, and how long that streak is: the server works both out (F7
-    /// server track); until then false and 0.
+    /// Whether this day, missed, would end the streak, and how long that streak is.
     var streakAtRisk = false
     var streak = 0
 
     var id: String { day }
 }
 
-/// One thing left open on a day, for one friend: a promise, a rhythm nudge or a just-in-time nudge, with its two
-/// answers (main spec F7: a promise Yes or No, a rhythm nudge Yes or Move to today, a just-in-time nudge Yes or Skip).
+/// One thing left open on a day, for one friend: a promise, a rhythm nudge, a just-in-time nudge or a birthday, with
+/// its two answers (main spec F7: a promise Yes or No, a rhythm nudge Yes or Move to today, the others Yes or Skip).
 struct CheckInRow: Identifiable, Equatable, Sendable {
     enum Kind: String, Sendable {
         case promise
         case rhythm
         case justInTime = "just_in_time"
+        case birthday
     }
 
     /// The day it was left open on ("2026-12-14"): the same rhythm nudge can wait on more than one day.
@@ -78,17 +78,19 @@ enum StillWant: Equatable, Sendable {
     }
 }
 
-/// Where the check-in comes from. The server's GET and POST /check-in are being built (F7 task 5); until they land the
-/// app reads nothing, and the screenshots use `CheckInSamples`.
+/// What Submit came to.
+enum CheckInSubmitted: Equatable, Sendable {
+    case settled
+    /// None of the answers still waited (a resend, or the check-in closed by itself): read it again, nothing failed.
+    case reload
+    /// It didn't go through: the sheet says so and keeps your answers.
+    case failed
+}
+
+/// Where the check-in comes from: the server (`CheckInCalls`), or a stand-in in the tests.
 @MainActor protocol CheckInSource {
     /// The waiting days, oldest first; nil when the read failed.
     func waiting() async -> [CheckInDay]?
-    /// Settles the answered days. False when it didn't go through.
-    func submit(actionId: String, answers: [CheckInStore.Sent]) async -> Bool
-}
-
-/// No check-in to read yet: the server's routes come with F7 task 5.
-struct NoCheckInYet: CheckInSource {
-    func waiting() async -> [CheckInDay]? { [] }
-    func submit(actionId: String, answers: [CheckInStore.Sent]) async -> Bool { false }
+    /// Settles the answered days.
+    func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted
 }
