@@ -1,4 +1,5 @@
 import Foundation
+import NudgeUI
 import Observation
 
 /// The check-in (main spec F7, "Settling a day"; frames `Sheet/check-in · …`): the days waiting, your answers while
@@ -94,16 +95,19 @@ import Observation
     /// The soonest closing time of the days waiting.
     var closesAt: Date? { days.map(\.closesAt).min() }
 
-    /// The pill under the strip while anything waits: "3 to settle · closes 8:40 PM", in the last hour "3 to settle ·
-    /// closes in 42 min", and "closing now" once it's past. nil with nothing waiting.
+    /// The pill under the strip while anything waits, about the day that closes soonest (main spec F7, wording
+    /// 2026-12-15): "3 to settle · Monday counts as missed at 8:40 PM", or "Settle by 8:40 PM to keep your 12-day
+    /// streak" when that day would end it. In the last hour the time counts down ("… in 42 min"), and once it's past it
+    /// says "now". nil with nothing waiting.
     func pillWords(now: Date) -> String? {
-        guard let closesAt else { return nil }
-        let count = rows.count
-        let minutes = Int(closesAt.timeIntervalSince(now) / 60)
+        guard let soonest = days.min(by: { $0.closesAt < $1.closesAt }) else { return nil }
+        let minutes = Int(soonest.closesAt.timeIntervalSince(now) / 60)
+        let at = Self.time(soonest.closesAt)
         // Past its closing time the server settles it on its next run, and the next read takes it away.
-        let closes =
-            minutes <= 0 ? "closing now" : minutes < 60 ? "closes in \(minutes) min" : "closes \(Self.time(closesAt))"
-        return "\(count) to settle · \(closes)"
+        let soon = minutes <= 0 ? "now" : minutes < 60 ? "in \(minutes) min" : nil
+        if soonest.streakAtRisk { return "Settle \(soon ?? "by \(at)") to keep your \(soonest.streak)-day streak" }
+        let weekday = LocalDay.words(soonest.day, .dateTime.weekday(.wide))
+        return "\(rows.count) to settle · \(weekday) counts as missed \(soon ?? "at \(at)")"
     }
 
     /// "8:40 PM".

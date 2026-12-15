@@ -118,13 +118,34 @@ import Testing
         #expect(store.pillWords(now: Self.closes) == nil)
     }
 
-    // Break: the pill not counting down in the last hour (main spec F7: "closes in 42 min"), or still counting once
-    // the time has passed (from /code-review).
-    @Test func thePillCountsDownInTheLastHour() async {
+    // Break: the pill not naming the day that counts as missed, not counting down in the last hour, or still counting
+    // once the time has passed (main spec F7, the pill's wording 2026-12-15: "2 to settle · Monday counts as missed at
+    // 8:40 PM", "… in 42 min").
+    @Test func thePillNamesTheDayAndCountsDownInTheLastHour() async {
         let store = await store(Server([Self.monday]))
-        let early = Self.closes.addingTimeInterval(-3 * 3600)
-        #expect(store.pillWords(now: early) == "3 to settle · closes \(CheckInStore.time(Self.closes))")
-        #expect(store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60)) == "3 to settle · closes in 42 min")
-        #expect(store.pillWords(now: Self.closes.addingTimeInterval(60)) == "3 to settle · closing now")
+        let at = CheckInStore.time(Self.closes)
+        #expect(
+            store.pillWords(now: Self.closes.addingTimeInterval(-3 * 3600))
+                == "3 to settle · Monday counts as missed at \(at)")
+        #expect(
+            store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60))
+                == "3 to settle · Monday counts as missed in 42 min")
+        #expect(store.pillWords(now: Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
+    }
+
+    // Break: the pill not saying the streak is at stake when the server says that day would end it (main spec F7:
+    // "Settle by 8:40 PM to keep your 12-day streak").
+    @Test func thePillSaysWhenTheStreakIsAtStake() async {
+        var monday = Self.monday
+        monday.streakAtRisk = true
+        monday.streak = 12
+        let store = await store(Server([monday]))
+        let at = CheckInStore.time(Self.closes)
+        #expect(
+            store.pillWords(now: Self.closes.addingTimeInterval(-3 * 3600))
+                == "Settle by \(at) to keep your 12-day streak")
+        #expect(
+            store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60))
+                == "Settle in 42 min to keep your 12-day streak")
     }
 }

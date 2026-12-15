@@ -7,6 +7,10 @@ struct CheckInDay: Identifiable, Equatable, Sendable {
     let day: String
     let closesAt: Date
     let rows: [CheckInRow]
+    /// Whether this day, missed, would end the streak, and how long that streak is: the server works both out (F7
+    /// server track); until then false and 0.
+    var streakAtRisk = false
+    var streak = 0
 
     var id: String { day }
 }
