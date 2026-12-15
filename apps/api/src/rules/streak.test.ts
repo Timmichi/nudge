@@ -101,7 +101,8 @@ describe("the chip", () => {
 
   // "Milestones are 3, 7, 14, 30, 50, 100, 200 and 365 days, then every 100." Break: a milestone skipped.
   it("names the next milestone and the one reached on the way up", () => {
-    expect([0, 3, 13, 50, 364, 365, 401].map(nextMilestone)).toEqual([3, 7, 14, 100, 365, 400, 500]);
+    expect([0, 3, 13, 30, 50, 364, 365, 401].map(nextMilestone)).toEqual([3, 7, 14, 50, 100, 365, 400, 500]);
+    expect(wentUp(49, 50)).toEqual({ from: 49, to: 50, milestone: 50 });
     expect(wentUp(5, 7)).toEqual({ from: 5, to: 7, milestone: 7 });
     expect(wentUp(7, 8)).toEqual({ from: 7, to: 8, milestone: null });
     expect(wentUp(8, 8)).toBeNull();

@@ -50,7 +50,8 @@ const Submit = z.object({
         doneOn: z.iso.date().optional(),
       }),
     )
-    .max(500),
+    // Every waiting row can be answered at once: 7 days of many promises with several friends each.
+    .max(5000),
 });
 const PipLine = z.object({
   friendId: z.string(),

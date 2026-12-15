@@ -91,7 +91,7 @@ const afterFits = (g: Given, row: Waiting, today: string): boolean =>
       row.friendId !== null &&
       (g.after === "friend_cancelled"
         ? g.doneOn === undefined
-        : g.doneOn !== undefined && g.doneOn >= addDays(today, -7) && g.doneOn <= today);
+        : g.doneOn !== undefined && g.doneOn >= addDays(today, -6) && g.doneOn <= today);
 
 // A make-up of a broken promise for one friend, dated and kept on `on` (moved, so no Kept your word): what it paid.
 async function makeUpKept(

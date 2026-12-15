@@ -124,6 +124,77 @@ describe("pips when a day settles", () => {
     expect(await moved(after("2026-12-15"))).toEqual(["2026-12-15 Priya 2→1 overdue"]);
   });
 
+  // CodeRabbit on #357: the day you add Sam counts toward his first pip. Break: Dec 1 left out, so no pip on Dec 3.
+  it("counts the day a friend was added toward their first pip", async () => {
+    await keptOn("2026-12-01");
+    await keptOn("2026-12-02");
+    await keptOn("2026-12-03");
+    expect(await moved(after("2026-12-03"))).toEqual(["2026-12-03 Sam 3→4 earned"]);
+  });
+
+  // "I went anyway … never changes their pips" (main spec F4; CodeRabbit on #357). Break: three days of Sam cancelling
+  // earning him a pip.
+  it("doesn't count I went anyway toward a pip", async () => {
+    for (const day of ["2026-12-10", "2026-12-11", "2026-12-12"]) {
+      accounts.clock.now = onDay(day);
+      const id = (await make(a, { day, friendIds: [sam] })).json<{ id: string }>().id;
+      await pool.query("update bubble_members set state = 'friend_cancelled', done_on = $2 where bubble_id = $1", [id, day]);
+    }
+    expect(await moved(after("2026-12-12"))).toEqual([]);
+  });
+
+  // "A broken promise made up cancels its own loss" (F4), so its day counts toward the next pip again (CodeRabbit on
+  // #368): Tue (something else kept), Wed (the make-up) and Thu. Break: the made-up day left out.
+  it("counts a day whose broken promise was made up toward the next pip", async () => {
+    accounts.clock.now = onDay("2026-12-08");
+    const basketball = (await make(a, { day: "2026-12-08", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${basketball}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    const makeUp = randomUUID();
+    await call(a, "POST", `/v1/bubbles/${basketball}/new-day`, { id: makeUp, day: "2026-12-09" });
+    await keptOn("2026-12-08");
+    accounts.clock.now = onDay("2026-12-09");
+    await call(a, "POST", `/v1/bubbles/${makeUp}/done`, { actionId: randomUUID() });
+    await keptOn("2026-12-10");
+    expect(await moved(after("2026-12-10"))).toEqual(["2026-12-10 Sam 3→4 earned"]);
+  });
+
+  // CodeRabbit on #371: a promise for the overdue day that broke that day doesn't cover it, made up or not. Priya,
+  // weekly, ran out Tue Dec 8; Tue Dec 15 is overdue. Break: the made-up promise keeping her pip.
+  it("doesn't let a promise broken on an overdue day cover it", async () => {
+    await pool.query("update friends set rhythm_days = 7 where id = $1", [priya]);
+    await pool.query("update friends set rhythm_days = null where id = $1", [sam]);
+    expect(await moved(after("2026-12-14"))).toEqual(["2026-12-08 Priya 3→2 rhythm_ran_out"]);
+    accounts.clock.now = onDay("2026-12-15");
+    const dinner = (await make(a, { day: "2026-12-15", friendIds: [priya] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${dinner}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    // Made up the next day (picked then, so it never covered Tuesday itself).
+    accounts.clock.now = onDay("2026-12-16");
+    const makeUp = randomUUID();
+    await call(a, "POST", `/v1/bubbles/${dinner}/new-day`, { id: makeUp, day: "2026-12-16" });
+    await pool.query("update bubbles set created_at = $2 where id = $1", [makeUp, onDay("2026-12-16")]);
+    await call(a, "POST", `/v1/bubbles/${makeUp}/done`, { actionId: randomUUID() });
+    expect(await moved(after("2026-12-15"))).toEqual(["2026-12-15 Priya 2→1 overdue"]);
+  });
+
+  // CodeRabbit on #357: a break that starts after the day leaves that day as it was. Sam's rhythm runs out Tue Dec 15;
+  // his break starts Thu Dec 17. Break: the later break hiding Tuesday's loss.
+  it("takes the pip for a rhythm that ran out before a break started", async () => {
+    await pool.query("update friends set rhythm_days = null where id = $1", [priya]);
+    await pool.query("update friends set break_started_on = '2026-12-17', break_until = '2026-12-25' where id = $1", [sam]);
+    expect(await moved(after("2026-12-15"))).toEqual(["2026-12-15 Sam 3→2 rhythm_ran_out"]);
+  });
+
+  // CodeRabbit on #371: a catch-up counts the same whichever way it's read; the friend row keeps a deleted bubble's
+  // catch-up, so settling does too. Sam was caught up Thu Dec 10 (then deleted) and Wed Dec 16. Break: Dec 15 losing a
+  // pip only because a later catch-up moved the friend row.
+  it("reads an earlier catch-up the same after a later one", async () => {
+    await pool.query("update friends set rhythm_days = null where id = $1", [priya]);
+    const thursday = await keptOn("2026-12-10");
+    await pool.query("update bubbles set deleted_at = now() where id = $1", [thursday]);
+    await keptOn("2026-12-16");
+    expect(await moved(after("2026-12-15"))).toEqual([]);
+  });
+
   // "Down one … the day a rhythm runs out." Break: the loss a day early or late, or for a friend with no rhythm.
   it("takes a pip the day Sam's rhythm runs out, not from Priya with none", async () => {
     await pool.query("update friends set rhythm_days = null where id = $1", [priya]);

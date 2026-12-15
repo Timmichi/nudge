@@ -298,9 +298,30 @@ describe("POST /v1/check-in, after a No", () => {
     accounts.clock.now = SUN_10AM;
     const yes = [{ bubbleId: basketball, friendId: sam, answer: "yes", after: "friend_cancelled" }];
     expect((await submit(a, yes)).statusCode).toBe(400);
-    expect((await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-05" }))).statusCode).toBe(400);
+    // The last 7 days, today included: Dec 7 to Dec 13 (CodeRabbit on #368).
+    expect((await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-06" }))).statusCode).toBe(400);
     expect((await submit(a, no(basketball, { after: "another_day" }))).statusCode).toBe(400);
     expect(await stateOf(basketball, sam)).toMatchObject({ state: "open" });
+    expect((await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-07" }))).statusCode).toBe(200);
+  });
+});
+
+describe("what waits", () => {
+  // CodeRabbit on #356: a break hides a friend's nudges from the day it starts, not before. Sam's break starts Sunday.
+  // Break: Saturday's nudge dropping out of the check-in, so Saturday settles without its answer.
+  it("keeps an earlier day's nudge for a friend whose break started later", async () => {
+    const offer = await nudgeOn("just_in_time", "2026-12-12");
+    await pool.query("update friends set break_started_on = '2026-12-13', break_until = '2026-12-20' where id = $1", [sam]);
+    accounts.clock.now = SUN_10AM;
+    expect((await read(a)).days[0]?.rows.map((r) => r.bubbleId)).toEqual([offer]);
+  });
+
+  // CodeRabbit on #360: more than 500 rows can wait (7 days of promises with several friends), so Submit takes more.
+  // Break: a 400 for the size alone, so the check-in can never be sent.
+  it("takes more than 500 answers", async () => {
+    accounts.clock.now = SUN_10AM;
+    const answers = Array.from({ length: 501 }, () => ({ bubbleId: randomUUID(), friendId: sam, answer: "yes" }));
+    expect((await submit(a, answers)).json()).toEqual({ error: "not_waiting" });
   });
 });
 

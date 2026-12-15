@@ -39,13 +39,17 @@ export async function waitingRows(db: Db, you: You, today: string): Promise<Wait
     const started = dayEndsAt(you.timeZone, addDays(on, -1));
     for (const row of bubble.rows) {
       if (row.state !== "open") continue;
-      if (bubble.kind === "nudge" && row.friend !== null && nudgeHidden(row.friend, bubble.nudgeType, on)) continue;
+      if (bubble.kind === "nudge" && row.friend !== null && nudgeHidden(asOn(row.friend, on), bubble.nudgeType, on)) continue;
       const waiting = { kind: bubble.kind as "promise" | "nudge", nudgeType: bubble.nudgeType, friendId: row.friend?.id ?? null, createdAt: bubble.createdAt, movedAt: bubble.movedAt };
       rows.push({ ...waiting, day: on, bubble, required: needsAnswer(waiting, started) });
     }
   }
   return rows.sort((a, b) => a.day.localeCompare(b.day));
 }
+
+// A friend's break as it stood on `day`: one that started after it didn't hide anything that day.
+export const asOn = <T extends { breakStartedOn: string | null; breakUntil: string | null }>(friend: T, day: string): T =>
+  friend.breakStartedOn !== null && friend.breakStartedOn > day ? { ...friend, breakStartedOn: null, breakUntil: null } : friend;
 
 // Open rows settle as they stand when their check-in closes or is submitted: a promise is broken (missed), a
 // just-in-time or birthday nudge is gone (expired), a rhythm nudge stays on Today, overdue (its board is today's).
@@ -113,7 +117,7 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
     JSON.stringify(leftOpen),
   ]);
   // A break already made up when its day settles takes no pip (main spec F4 "Making it up").
-  const pips = await settlePips(db, you, day, broken.rows.filter((r) => !r.made_up), did);
+  const pips = await settlePips(db, you, day, broken.rows.filter((r) => !r.made_up));
   await recordLoss(db, you, day);
   return { day, result, pips };
 }
