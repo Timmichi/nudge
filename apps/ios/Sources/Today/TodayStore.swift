@@ -138,8 +138,8 @@ import SwiftUI
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
-        // So does Show up now's, once its bubble has been answered.
-        if case .showUp(let id) = sheet, !board.days.contains(where: { $0.open.contains { $0.id == id } }) {
+        // So does Show up now's, once its bubble has been answered or can't be shown up for.
+        if case .showUp(let id) = sheet, board.showUp(id) == nil {
             sheet = nil
         }
     }

@@ -13,15 +13,11 @@ struct ShowUpSheet: View {
     let friends: FriendsStore
 
     var body: some View {
-        if let board = store.board,
-            let day = board.days.first(where: { $0.open.contains { $0.id == id } }),
-            let item = day.open.first(where: { $0.id == id }), let answering = item.answering(on: day.date),
-            !answering.isForYourself
-        {
-            sheet(ShowUp(item: item, answering: answering), answering: answering)
+        if let found = store.board?.showUp(id) {
+            sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
         } else {
-            // Answered elsewhere, opened from a card kept open after it left the board, or changed to "Just you"
-            // (never shown up for: spec F6): nothing to show, so it closes rather than stay up empty.
+            // Answered elsewhere, opened from a card kept open after it left the board, changed to "Just you", or a
+            // nudge moved to tomorrow: nothing to show, so it closes rather than stay up empty.
             Color.clear.onAppear { store.sheet = nil }
         }
     }
@@ -118,5 +114,21 @@ struct ShowUp {
     var notYet: String {
         if kind == .thinkOfThem { return "Nothing to open; just a moment for \(names)" }
         return isPromise ? "Not yet? Leave it and the promise stays" : "Not yet? Leave it and it stays on Today"
+    }
+}
+
+extension TodayBoard {
+    /// Show up now's bubble, as answering it needs: a promise on any of the 7 days (its sheet offers Show up now ahead
+    /// of its day), a nudge on today only (one set aside on another phone moves to tomorrow). Nil once it's answered,
+    /// and for a promise to yourself, which has no one to show up for (spec F6).
+    func showUp(_ id: String) -> (item: Item, answering: PromiseItem)? {
+        for (index, day) in days.enumerated() {
+            guard let item = day.open.first(where: { $0.id == id }) else { continue }
+            guard item.promise != nil || index == 0, let answering = item.answering(on: day.date),
+                !answering.isForYourself
+            else { return nil }
+            return (item, answering)
+        }
+        return nil
     }
 }
