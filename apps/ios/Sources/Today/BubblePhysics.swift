@@ -159,10 +159,13 @@ struct BubblePhysics {
             }
         }
         held = id.flatMap { id in bodies.contains { $0.id == id } ? id : nil }
-        // Picked up: where every bubble is now. Picked up again before they're all home, the first places stand.
-        if held != nil, homes.isEmpty, !still {
+        // Picked up: where every bubble in a cluster is now (a strip's move with the strip). Only the settled ones: one
+        // still gliding to a new spot, or springing back onto the board, carries on there. Picked up again before
+        // they're all home, the first places stand.
+        if held != nil, homes.isEmpty, !still, width.isFinite {
             homes = Dictionary(
-                bodies.map { ($0.id, CGPoint(x: $0.position.x, y: $0.position.y - bob($0))) },
+                bodies.filter { hypot($0.velocity.dx, $0.velocity.dy) <= F.busySpeed && returning[$0.id] == nil }
+                    .map { ($0.id, CGPoint(x: $0.position.x, y: $0.position.y - bob($0))) },
                 uniquingKeysWith: { a, _ in a })
         }
         if held == nil, !homes.isEmpty { homingLeft = H.homeBy }
@@ -185,6 +188,8 @@ struct BubblePhysics {
         let rise = staged ? H.stagedRise : 1
         let size = staged ? H.stagedScale : 1
         if still {
+            // Nothing glides home: every bubble is placed and pushed at once.
+            homes = [:]
             // Each where it belongs at once; only the held one moves, with the finger.
             for i in bodies.indices {
                 let isHeld = bodies[i].id == held
@@ -216,7 +221,7 @@ struct BubblePhysics {
                 let spot =
                     staged
                     ? rest(b, rise: rise, reach: b.radius + F.floatHeight)
-                    : homes[b.id] ?? rest(b, rise: rise, reach: b.radius + F.floatHeight)
+                    : home(b) ?? rest(b, rise: rise, reach: b.radius + F.floatHeight)
                 let bob = bob(b)
                 b.velocity.dx += (F.stiffness * (spot.x - b.position.x) - F.damping * b.velocity.dx) * t
                 b.velocity.dy += (F.stiffness * (spot.y + bob - b.position.y) - F.damping * b.velocity.dy) * t
@@ -232,8 +237,8 @@ struct BubblePhysics {
             // All home together: each within a point of where it was and nearly still. One home before the others
             // keeps its place until they are, or it would drift toward its spot, the others no longer pushing it.
             // Out of time: every one pushes again.
-            let allHome = homes.allSatisfy { id, home in
-                guard let b = body(id) else { return true }
+            let allHome = homes.keys.allSatisfy { id in
+                guard let b = body(id), let home = home(b) else { return true }
                 return hypot(b.position.x - home.x, b.position.y - bob(b) - home.y) <= 1
                     && hypot(b.velocity.dx, b.velocity.dy) <= F.busySpeed
             }
@@ -332,6 +337,15 @@ struct BubblePhysics {
             bodies[i].position.y = reach(b)
             bodies[i].velocity.dy = max(b.velocity.dy, 0)
         }
+    }
+
+    /// Where a bubble going home after a hold is headed: where it was, kept on the board as it is now (the floor, the
+    /// sides and its size can change on the way), like `rest`.
+    private func home(_ b: Body) -> CGPoint? {
+        guard var home = homes[b.id] else { return nil }
+        let reach = b.radius + F.floatHeight
+        if width >= 2 * reach { home.x = min(max(home.x, reach), width - reach) }
+        return CGPoint(x: home.x, y: min(max(home.y, reach), floor - reach))
     }
 
     /// Its gentle bob up and down now, each a little out of step with the others.
