@@ -72,25 +72,50 @@ public struct ResultLine: View {
     }
 }
 
-/// A short answer in a grid of answers ("Every 2 weeks"): a white pill, navy when chosen (Friend/rhythm).
+/// A short answer in a grid of answers ("Every 2 weeks"): a white pill, navy when chosen (Friend/rhythm). In the
+/// check-in (Sheet/check-in · picking) the chosen one also shows a check before its words, and the follow-up answers
+/// under a No ("Pick a new day", "Skip") are the compact size, as wide as their words.
 public struct ChoicePill: View {
+    public enum Size: Sendable {
+        /// 44 pt tall, sharing the row's width with the others.
+        case regular
+        /// 34 pt tall (its tap area still 44), as wide as its words.
+        case compact
+    }
+
     let title: String
     let selected: Bool
+    let check: Bool
+    let size: Size
     let action: () -> Void
 
-    public init(_ title: String, selected: Bool, action: @escaping () -> Void) {
+    /// - Parameter check: shows a check before the words while chosen.
+    public init(
+        _ title: String, selected: Bool, check: Bool = false, size: Size = .regular, action: @escaping () -> Void
+    ) {
         self.title = title
         self.selected = selected
+        self.check = check
+        self.size = size
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            Text(title).font(NudgeFont.textStrong).foregroundStyle(selected ? Color.white : NudgeColor.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(selected ? NudgeColor.night : NudgeColor.paper, in: Capsule())
-                .overlay(Capsule().strokeBorder(selected ? .clear : NudgeColor.line))
-                .contentShape(Capsule())
+            HStack(spacing: 6) {
+                if check && selected {
+                    Image(systemName: "checkmark").font(NudgeFont.pillDetail.weight(.heavy)).accessibilityHidden(true)
+                }
+                Text(title).font(size == .compact ? NudgeFont.pill : NudgeFont.textStrong)
+            }
+            .foregroundStyle(selected ? Color.white : NudgeColor.ink)
+            .padding(.horizontal, size == .compact ? NudgeSpace.m : 0)
+            .frame(maxWidth: size == .compact ? nil : .infinity, minHeight: size == .compact ? 34 : 44)
+            .background(selected ? NudgeColor.night : NudgeColor.paper, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? .clear : NudgeColor.line))
+            // A compact pill is drawn 34 pt tall; its tap area is the full 44.
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -167,6 +192,15 @@ public struct SearchField: View {
         HStack {
             ChoicePill("Every week", selected: false) {}
             ChoicePill("Every 2 weeks", selected: true) {}
+        }
+        HStack {
+            ChoicePill("Yes", selected: false, check: true) {}
+            ChoicePill("No", selected: true, check: true) {}
+        }
+        HStack(spacing: 6) {
+            ChoicePill("Pick a new day", selected: false, size: .compact) {}
+            ChoicePill("Remind me", selected: false, size: .compact) {}
+            ChoicePill("Skip", selected: true, size: .compact) {}
         }
         ResultLine("Next due Sat Dec 19")
         ResultLine("Monthly after your next catch-up", detail: "Still due Mon Dec 21")

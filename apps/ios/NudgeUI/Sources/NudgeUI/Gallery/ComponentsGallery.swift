@@ -26,6 +26,8 @@ public struct ComponentsGallery: View {
                 WhatFieldStates()
                 Text("Toast").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ToastStates()
+                Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PromiseCardStates()
                 Text("Day picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -158,6 +160,14 @@ extension ComponentsGallery {
             HStack {
                 ChoicePill("Every 2 weeks", selected: sampleRhythm == 14) { sampleRhythm = 14 }
                 ChoicePill("Every month", selected: sampleRhythm == 30) { sampleRhythm = 30 }
+            }
+            HStack {
+                ChoicePill("Yes", selected: false, check: true) {}
+                ChoicePill("No", selected: true, check: true) {}
+            }
+            HStack(spacing: 6) {
+                ChoicePill("Pick a new day", selected: false, size: .compact) {}
+                ChoicePill("Skip", selected: true, size: .compact) {}
             }
             ResultLine("Next due Sat Dec 19")
             ResultLine("Monthly after your next catch-up", detail: "Still due Mon Dec 21")
