@@ -244,7 +244,7 @@ internal protocol APIProtocol: Sendable {
     func runNudges(_ input: Operations.runNudges.Input) async throws -> Operations.runNudges.Output
     /// Staging only: move your Nudge a day ahead and run that night's job
     ///
-    /// There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
+    /// `days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next days in a row would. There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/next-day`.
     /// - Remark: Generated from `#/paths//v1/debug/next-day/post(nextDay)`.
@@ -753,12 +753,18 @@ extension APIProtocol {
     }
     /// Staging only: move your Nudge a day ahead and run that night's job
     ///
-    /// There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
+    /// `days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next days in a row would. There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/next-day`.
     /// - Remark: Generated from `#/paths//v1/debug/next-day/post(nextDay)`.
-    internal func nextDay(headers: Operations.nextDay.Input.Headers = .init()) async throws -> Operations.nextDay.Output {
-        try await nextDay(Operations.nextDay.Input(headers: headers))
+    internal func nextDay(
+        query: Operations.nextDay.Input.Query = .init(),
+        headers: Operations.nextDay.Input.Headers = .init()
+    ) async throws -> Operations.nextDay.Output {
+        try await nextDay(Operations.nextDay.Input(
+            query: query,
+            headers: headers
+        ))
     }
     /// Staging only: clear your test data and go back to today
     ///

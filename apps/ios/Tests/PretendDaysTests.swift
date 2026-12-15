@@ -16,8 +16,17 @@ struct PretendDaysTests {
     @Test func nextDayNamesTheNewDay() async {
         let transport = StubTransport(json: #"{"today":"2026-12-14"}"#)
         let said = await PretendDays.nextDay(using: api(transport))
-        #expect(transport.requests.first?.path == "/v1/debug/next-day")
+        #expect(transport.requests.first?.path == "/v1/debug/next-day?days=1")
         #expect(said == "It's now Mon, Dec 14. Go back to Today for its nudges.")
+    }
+
+    // +7 days asks the server for seven nights in one call (Tim, 2026-12-15). Break: the row sending days=1, or
+    // nothing, so it moves a single day.
+    @Test func plusSevenAsksForSevenNights() async {
+        let transport = StubTransport(json: #"{"today":"2026-12-20"}"#)
+        let said = await PretendDays.nextDay(using: api(transport), days: 7)
+        #expect(transport.requests.first?.path == "/v1/debug/next-day?days=7")
+        #expect(said == "It's now Sun, Dec 20. Go back to Today for its nudges.")
     }
 
     // Start over goes back to the real today and keeps friends, rhythms and birthdays (spec "Pretend days only
@@ -32,13 +41,17 @@ struct PretendDaysTests {
         )
     }
 
-    // 409 shares_bubbles and production's 404 each get their own words, for both rows. Break: either answer
+    // 409 shares_bubbles and production's 404 each get their own words, for every row. Break: either answer
     // falling through to "Couldn't reach Nudge", which sends you to retry something that will never work.
     @Test(arguments: [(409, PretendDays.sharesBubbles), (404, PretendDays.notHere)])
     func refusalsSayWhy(status: Int, words: String) async {
         let conflict = #"{"error":"shares_bubbles"}"#
         let notFound = #"{"error":"not_found"}"#
-        for call in [PretendDays.nextDay, PretendDays.startOver] {
+        let calls: [(Client) async -> String] = [
+            { await PretendDays.nextDay(using: $0) }, { await PretendDays.nextDay(using: $0, days: 7) },
+            { await PretendDays.startOver(using: $0) },
+        ]
+        for call in calls {
             let transport = StubTransport(status: .init(code: status), json: status == 409 ? conflict : notFound)
             #expect(await call(api(transport)) == words)
         }

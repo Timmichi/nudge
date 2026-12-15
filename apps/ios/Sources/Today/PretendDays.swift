@@ -3,13 +3,14 @@
     import OpenAPIRuntime
 
     /// Staging and Debug builds only, never Production (specs/006-nudges, item 8): Next day moves your Nudge a day
-    /// ahead and runs that night's job; Start over clears your test data and goes back to the real today, since
-    /// there's no going back a day. Each answers with what to say under its Settings row.
+    /// ahead and runs that night's job, and +7 days does that seven times, one night at a time; Start over clears your
+    /// test data and goes back to the real today, since there's no going back a day. Each answers with what to say
+    /// under its Settings row.
     enum PretendDays {
-        static func nextDay(using api: Client) async -> String {
-            switch try? await api.nextDay() {
+        static func nextDay(using api: Client, days: Int = 1) async -> String {
+            switch try? await api.nextDay(query: .init(days: days)) {
             case .ok(let ok):
-                guard case .json(let body) = ok.body else { return "Moved a day ahead. Go back to Today." }
+                guard case .json(let body) = ok.body else { return "Moved ahead. Go back to Today." }
                 return "It's now \(words(body.today)). Go back to Today for its nudges."
             case .conflict: return sharesBubbles
             case .notFound: return notHere

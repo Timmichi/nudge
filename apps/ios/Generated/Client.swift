@@ -4558,7 +4558,7 @@ internal struct Client: APIProtocol {
     }
     /// Staging only: move your Nudge a day ahead and run that night's job
     ///
-    /// There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
+    /// `days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next days in a row would. There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you share a bubble with another account. 404 on production, where the route doesn't exist.
     ///
     /// - Remark: HTTP `POST /v1/debug/next-day`.
     /// - Remark: Generated from `#/paths//v1/debug/next-day/post(nextDay)`.
@@ -4576,6 +4576,13 @@ internal struct Client: APIProtocol {
                     method: .post
                 )
                 suppressMutabilityWarning(&request)
+                try converter.setQueryItemAsURI(
+                    in: &request,
+                    style: .form,
+                    explode: true,
+                    name: "days",
+                    value: input.query.days
+                )
                 converter.setAcceptHeader(
                     in: &request.headerFields,
                     contentTypes: input.headers.accept

@@ -63,8 +63,11 @@ export function nudgeDebugRoutes(maker: NudgeMaker, days: PretendDays, users: Us
           operationId: "nextDay",
           summary: "Staging only: move your Nudge a day ahead and run that night's job",
           description:
-            "There's no going back a day: Start over clears your test data instead. 409 shares_bubbles while you " +
-            "share a bubble with another account. 404 on production, where the route doesn't exist.",
+            "`days` (1 to 7, 1 if left out) steps that many days, one night at a time, exactly as that many Next " +
+            "days in a row would. There's no going back a day: Start over clears your test data instead. 409 " +
+            "shares_bubbles while you share a bubble with another account. 404 on production, where the route " +
+            "doesn't exist.",
+          querystring: z.object({ days: z.coerce.number().int().min(1).max(7).default(1) }),
           security: [{ bearerAuth: [] }],
           response: { 200: NewToday, 401: Unauthorized, 404: NotFound, 409: SharesBubbles },
         },
@@ -73,11 +76,15 @@ export function nudgeDebugRoutes(maker: NudgeMaker, days: PretendDays, users: Us
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         if (await days.sharesBubbles(request.userId)) return reply.code(409).send({ error: "shares_bubbles" });
-        const daysAhead = await days.nextDay(request.userId);
-        if (daysAhead === null) return reply.code(404).send({ error: "not_found" });
-        const now = clock();
-        const today = todayFor({ ...account, daysAhead }, now).date;
-        await maker.prepare({ ...account, daysAhead }, today, now);
+        // One night at a time, so +7 is seven Next days: each step is where anything a night does goes.
+        let today = "";
+        for (let night = 0; night < request.query.days; night++) {
+          const daysAhead = await days.nextDay(request.userId);
+          if (daysAhead === null) return reply.code(404).send({ error: "not_found" });
+          const now = clock();
+          today = todayFor({ ...account, daysAhead }, now).date;
+          await maker.prepare({ ...account, daysAhead }, today, now);
+        }
         return { today };
       },
     );
