@@ -171,7 +171,7 @@ describe("POST /v1/check-in", () => {
     const basketball = await basketballToday();
     const run = (await make(a, { day: "2026-12-12", friendIds: [], text: "Go for a run", countsAs: "play" })).json<{ id: string }>().id;
     accounts.clock.now = SUN_10AM;
-    expect((await read(a)).days[0]?.rows.find((r) => r.bubbleId === run)).toMatchObject({ friend: null, required: false });
+    expect((await read(a)).days[0]?.rows.find((r) => r.bubbleId === run)).toMatchObject({ friendId: null, required: false });
     expect((await submit(a, [{ bubbleId: run, friendId: null, answer: "yes" }])).statusCode).toBe(400);
     expect((await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "skip" }])).statusCode).toBe(400);
     const answer = await submit(a, [{ bubbleId: basketball, friendId: sam, answer: "yes" }]);
