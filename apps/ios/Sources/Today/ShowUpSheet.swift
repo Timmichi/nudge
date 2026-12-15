@@ -72,7 +72,7 @@ struct ShowUpSheet: View {
                     Task { await store.keep(answering) }
                 }
                 if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
-                    NudgeButton("Directions", systemImage: "mappin.and.ellipse", kind: .soft) { openURL(link) }
+                    NudgeButton("Directions", systemImage: "mappin", kind: .soft) { openURL(link) }
                 }
             }
             Text(showUp.notYet).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
