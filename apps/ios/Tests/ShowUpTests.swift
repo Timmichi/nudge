@@ -49,11 +49,15 @@ struct ShowUpTests {
     }
 
     /// Breaks if a number as Contacts writes it ("(555) 123-4567", "+44 20 7946 0958") makes a broken `tel:` link, so
-    /// Call opens nothing.
+    /// Call opens nothing, or an extension is run on to the number, so it calls someone else.
     @Test func aCallLinkKeepsOnlyTheNumber() {
         #expect(ContactNumbers.callLink("(555) 123-4567")?.absoluteString == "tel:5551234567")
         #expect(ContactNumbers.callLink(" +44 20 7946 0958")?.absoluteString == "tel:+442079460958")
         #expect(ContactNumbers.callLink("call me") == nil)
+        // From /code-review: an extension ran on to the number and rang someone else.
+        #expect(ContactNumbers.callLink("+1 (555) 123-4567 x89")?.absoluteString == "tel:+15551234567")
+        #expect(ContactNumbers.callLink("555 123 4567,89")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink("*86")?.absoluteString == "tel:*86")
     }
 
     /// Breaks if Directions shows on a kind with no place to go (spec F6: only Help and Meet up, only with a place), or

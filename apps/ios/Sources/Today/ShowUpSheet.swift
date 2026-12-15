@@ -16,8 +16,10 @@ struct ShowUpSheet: View {
     @State private var picked: TodayBoard.Friend?
     /// The contact linked from here ("Pick Noah's contact"), before Today is read again with it.
     @State private var linked: String?
-    /// Their numbers from Contacts; nil until read.
-    @State private var numbers: [ContactNumbers.Number]?
+    /// Their numbers from Contacts, once read: nil inside when the contact can't be read.
+    @State private var numbers: [ContactNumbers.Number]??
+    /// Why linking their contact didn't go through.
+    @State private var problem: String?
     @State private var choosingNumber = false
     @Environment(\.openURL) private var openURL
 
@@ -92,14 +94,20 @@ struct ShowUpSheet: View {
                 case nil:
                     NudgeButton("Call \(name)", systemImage: "phone", isLoading: true) {}
                         .task(id: contact) { numbers = await Self.read(contact) }
-                case let numbers? where numbers.isEmpty:
+                case .some(nil):
+                    // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
+                    NudgeButton("Allow Contacts to call \(name)", systemImage: "person.crop.circle.badge.questionmark")
+                    {
+                        ContactAccess.openSettings()
+                    }
+                case .some(let numbers?) where numbers.isEmpty:
                     NudgeButton("Add \(name)'s number in Contacts", systemImage: "phone.badge.plus") {
                         Task {
                             await ContactCard.open(contact)
                             self.numbers = await Self.read(contact)
                         }
                     }
-                case let numbers?:
+                case .some(let numbers?):
                     NudgeButton("Call \(name)", systemImage: "phone") {
                         if numbers.count == 1 { dial(numbers[0]) } else { choosingNumber = true }
                     }
@@ -114,6 +122,12 @@ struct ShowUpSheet: View {
                     Task { await link(friend) }
                 }
             }
+            if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
+            // Until welcome back asks how it went (task I5), the call is finished here.
+            NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
+                store.sheet = nil
+                Task { await store.keep(showUp.answering) }
+            }
         }
     }
 
@@ -121,11 +135,15 @@ struct ShowUpSheet: View {
     private func link(_ friend: TodayBoard.Friend) async {
         await ContactAccess.askIfNeeded()
         guard let contact = await ContactPicker.pick() else { return }
-        _ = await friends.change(friend.id, .init(contactId: .some(contact.id)))
+        problem = nil
+        guard await friends.change(friend.id, .init(contactId: .some(contact.id))) else {
+            problem = "Couldn't save that. Try again."
+            return
+        }
         linked = contact.id
         let found = await Self.read(contact.id)
-        numbers = found
-        if found.count == 1 { dial(found[0]) } else if found.count > 1 { choosingNumber = true }
+        numbers = .some(found)
+        if let found, found.count == 1 { dial(found[0]) } else if let found, found.count > 1 { choosingNumber = true }
         await friends.load()
         await photos.load([contact.id])
     }
@@ -134,7 +152,7 @@ struct ShowUpSheet: View {
         if let link = ContactNumbers.callLink(number.digits) { openURL(link) }
     }
 
-    private static func read(_ contact: String) async -> [ContactNumbers.Number] {
+    private static func read(_ contact: String) async -> [ContactNumbers.Number]? {
         await Task.detached { ContactNumbers.numbers(of: contact) }.value
     }
 

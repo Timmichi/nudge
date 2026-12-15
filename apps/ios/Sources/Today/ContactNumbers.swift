@@ -15,10 +15,11 @@ enum ContactNumbers {
 
     nonisolated private static let log = Logger(subsystem: "so.trynudge.app", category: "contacts")
 
-    /// The contact's numbers, in Contacts' order; none when the contact is gone, has none, or can't be read. Reads
-    /// Contacts, so call it off the main actor.
-    nonisolated static func numbers(of contactId: String) -> [Number] {
-        guard ContactAccess.canRead else { return [] }
+    /// The contact's numbers, in Contacts' order; empty when it has none. nil when the contact can't be read: Contacts
+    /// isn't allowed, it wasn't shared with Nudge ("only these contacts"), or it's gone. Reads Contacts, so call it off
+    /// the main actor.
+    nonisolated static func numbers(of contactId: String) -> [Number]? {
+        guard ContactAccess.canRead else { return nil }
         let keys = [CNContactPhoneNumbersKey as CNKeyDescriptor]
         do {
             let contact = try CNContactStore().unifiedContact(withIdentifier: contactId, keysToFetch: keys)
@@ -29,16 +30,21 @@ enum ContactNumbers {
             }
         } catch {
             log.error("Reading a contact's numbers failed: \(String(describing: type(of: error)), privacy: .public)")
-            return []
+            return nil
         }
     }
 
-    /// The `tel:` link that starts a call: only the digits and a leading +, so spaces and brackets never break it.
+    /// The `tel:` link that starts a call: the number's digits, a leading +, and * and #, so spaces and brackets
+    /// never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the number.
     static func callLink(_ number: String) -> URL? {
-        let digits = number.filter { $0.isASCII && $0.isNumber }
-        guard !digits.isEmpty else { return nil }
-        let plus = number.trimmingCharacters(in: .whitespaces).hasPrefix("+") ? "+" : ""
-        return URL(string: "tel:\(plus)\(digits)")
+        let trimmed = number.trimmingCharacters(in: .whitespaces)
+        let main = trimmed.prefix { !$0.isLetter && $0 != "," && $0 != ";" }
+        let kept = main.filter { ($0.isASCII && $0.isNumber) || $0 == "*" || $0 == "#" }
+        guard kept.contains(where: \.isNumber) else { return nil }
+        var link = URLComponents()
+        link.scheme = "tel"
+        link.path = (trimmed.hasPrefix("+") ? "+" : "") + kept
+        return link.url
     }
 
     /// Apple Maps' directions to a place, by its words as typed ("Café Luna").
