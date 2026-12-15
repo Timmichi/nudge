@@ -31,8 +31,11 @@ export async function settlePips(
   broken: { bubble_id: string; friend_id: string }[],
   did: Map<string, Set<string>>,
 ): Promise<DaySettled["pips"]> {
-  const friends = await db.query<{ id: string; pips: number; last_change: string | null }>(
-    `select f.id, f.pips, (select max(${daySql("c.at", "$2")})::text from pip_changes c where c.friend_id = f.id) as last_change
+  // last_change: the last pip change, or the day before the friend was added when there's none.
+  const friends = await db.query<{ id: string; pips: number; last_change: string }>(
+    `select f.id, f.pips,
+       coalesce((select max(${daySql("c.at", "$2")}) from pip_changes c where c.friend_id = f.id),
+                ${daySql("f.created_at", "$2")} - 1)::text as last_change
      from friends f where f.user_id = $1 and f.deleted_at is null order by f.id`,
     [you.id, you.timeZone],
   );
@@ -50,7 +53,7 @@ export async function settlePips(
       const reason = rhythmLoss(asOf, day, await promiseDays(db, you, friend.id));
       if (reason !== null) losses.push({ reason, bubbleId: null });
     }
-    const since = friend.last_change ?? "0000-01-01";
+    const since = friend.last_change;
     const earlier = await doneFor(db, you, addDays(since, 1), addDays(day, -1));
     const brokenDays = await brokenDaysWith(db, you, friend.id);
     const progress = [...(earlier.get(friend.id) ?? [])].filter((d) => !brokenDays.has(d)).length;
