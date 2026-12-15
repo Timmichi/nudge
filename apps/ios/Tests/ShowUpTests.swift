@@ -47,4 +47,23 @@ struct ShowUpTests {
         #expect(Self.showUp(.help).notYet == "Not yet? Leave it and the promise stays")
         #expect(Self.showUp(.help, promise: false).notYet == "Not yet? Leave it and it stays on Today")
     }
+
+    /// Breaks if a number as Contacts writes it ("(555) 123-4567", "+44 20 7946 0958") makes a broken `tel:` link, so
+    /// Call opens nothing.
+    @Test func aCallLinkKeepsOnlyTheNumber() {
+        #expect(ContactNumbers.callLink("(555) 123-4567")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink(" +44 20 7946 0958")?.absoluteString == "tel:+442079460958")
+        #expect(ContactNumbers.callLink("call me") == nil)
+    }
+
+    /// Breaks if Directions shows on a kind with no place to go (spec F6: only Help and Meet up, only with a place), or
+    /// a place with spaces and accents breaks the Maps link.
+    @Test func directionsOnlyWithAPlace() {
+        #expect(Self.showUp(.meetUp, place: "Café Luna").place == "Café Luna")
+        #expect(Self.showUp(.help, place: "").place == nil)
+        #expect(Self.showUp(.give, place: "Café Luna").place == nil)
+        let link = ContactNumbers.directionsLink(to: "Café Luna")
+        #expect(link?.host == "maps.apple.com")
+        #expect(link?.query == "daddr=Caf%C3%A9%20Luna")
+    }
 }

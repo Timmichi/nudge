@@ -3,14 +3,23 @@ import SwiftUI
 
 /// Show up now (specs/007-hold-drop, "What you can do" 2; the final frames `Show up · Text` to `Show up · Meet up`): one
 /// sheet for a nudge or a promise, its part by what the bubble counts as. On top the friend, "Show up now · Noah", what
-/// to do ("Call Noah") and its kind and stars; then what you wrote; then the button that finishes it, which is the
-/// same done as Did it or Already showed up. It reads the bubble from Today's board by its id, so it closes by itself
-/// once the bubble is answered elsewhere.
+/// to do ("Call Noah") and its kind and stars; then what you wrote; then its buttons. Call starts the call to the
+/// friend's number from Contacts; Help and Meet up add Directions when a place is set; every other kind has one button
+/// that finishes it, the same done as Did it or Already showed up. With several friends, Call starts with who. It
+/// reads the bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
 struct ShowUpSheet: View {
     let id: String
     let store: TodayStore
     let photos: ContactPhotos
     let friends: FriendsStore
+    /// Who to call, picked when the bubble has several friends.
+    @State private var picked: TodayBoard.Friend?
+    /// The contact linked from here ("Pick Noah's contact"), before Today is read again with it.
+    @State private var linked: String?
+    /// Their numbers from Contacts; nil until read.
+    @State private var numbers: [ContactNumbers.Number]?
+    @State private var choosingNumber = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         if let found = store.board?.showUp(id) {
@@ -45,14 +54,88 @@ struct ShowUpSheet: View {
                     }
                 }
             }
+            if showUp.kind == .call, who(showUp) == nil {
+                // Several friends: Call starts with who (spec F6).
+                Text("Who do you want to call?").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                ForEach(showUp.item.friends, id: \.id) { friend in
+                    ChoiceCard(friend.shortName, selected: false) { picked = friend }
+                }
+            }
         } footer: {
-            NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
-                store.sheet = nil
-                Task { await store.keep(answering) }
+            switch showUp.kind {
+            case .call: call(showUp)
+            default:
+                NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
+                    store.sheet = nil
+                    Task { await store.keep(answering) }
+                }
+                if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
+                    NudgeButton("Directions", systemImage: "mappin.and.ellipse", kind: .soft) { openURL(link) }
+                }
             }
             Text(showUp.notYet).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
+    }
+
+    /// Who Call is for: the one friend, or the one picked.
+    private func who(_ showUp: ShowUp) -> TodayBoard.Friend? {
+        showUp.item.friends.count == 1 ? showUp.item.friends.first : picked
+    }
+
+    /// Call's button, by what Contacts has for them: their number (several: pick one), or the way to get one.
+    @ViewBuilder private func call(_ showUp: ShowUp) -> some View {
+        if let friend = who(showUp) {
+            let name = friend.shortName
+            if let contact = linked ?? friend.contactId {
+                switch numbers {
+                case nil:
+                    NudgeButton("Call \(name)", systemImage: "phone", isLoading: true) {}
+                        .task(id: contact) { numbers = await Self.read(contact) }
+                case let numbers? where numbers.isEmpty:
+                    NudgeButton("Add \(name)'s number in Contacts", systemImage: "phone.badge.plus") {
+                        Task {
+                            await ContactCard.open(contact)
+                            self.numbers = await Self.read(contact)
+                        }
+                    }
+                case let numbers?:
+                    NudgeButton("Call \(name)", systemImage: "phone") {
+                        if numbers.count == 1 { dial(numbers[0]) } else { choosingNumber = true }
+                    }
+                    .confirmationDialog("Call \(name)", isPresented: $choosingNumber) {
+                        ForEach(numbers) { number in
+                            Button("\(number.label) · \(number.digits)") { dial(number) }
+                        }
+                    }
+                }
+            } else {
+                NudgeButton("Pick \(name)'s contact", systemImage: "person.crop.circle.badge.plus") {
+                    Task { await link(friend) }
+                }
+            }
+        }
+    }
+
+    /// Links them to a contact (F2's link, the same as on their page), then calls if there's one number to call.
+    private func link(_ friend: TodayBoard.Friend) async {
+        await ContactAccess.askIfNeeded()
+        guard let contact = await ContactPicker.pick() else { return }
+        _ = await friends.change(friend.id, .init(contactId: .some(contact.id)))
+        linked = contact.id
+        let found = await Self.read(contact.id)
+        numbers = found
+        if found.count == 1 { dial(found[0]) } else if found.count > 1 { choosingNumber = true }
+        await friends.load()
+        await photos.load([contact.id])
+    }
+
+    private func dial(_ number: ContactNumbers.Number) {
+        if let link = ContactNumbers.callLink(number.digits) { openURL(link) }
+    }
+
+    private static func read(_ contact: String) async -> [ContactNumbers.Number] {
+        await Task.detached { ContactNumbers.numbers(of: contact) }.value
     }
 
     /// The friend's whole name for their initials, as Friends has it; the bubble's short name before Friends loads.
@@ -72,6 +155,11 @@ struct ShowUp {
     /// "Noah", "Sam & Priya".
     var names: String { PromiseItem.joined(item.friends.map(\.shortName)) }
     var details: String { item.promise?.details ?? item.nudge?.details ?? "" }
+    /// Where Directions goes: a Help or Meet up promise's place; nil for anything else, or none set.
+    var place: String? {
+        guard [.help, .meetUp].contains(kind), let place = item.promise?.place, !place.isEmpty else { return nil }
+        return place
+    }
 
     /// "Show up now · Noah".
     var eyebrow: String { names.isEmpty ? "Show up now" : "Show up now · \(names)" }
@@ -113,6 +201,7 @@ struct ShowUp {
     /// The small line under the buttons.
     var notYet: String {
         if kind == .thinkOfThem { return "Nothing to open; just a moment for \(names)" }
+        if kind == .call { return "A missed call doesn't count" }
         return isPromise ? "Not yet? Leave it and the promise stays" : "Not yet? Leave it and it stays on Today"
     }
 }
