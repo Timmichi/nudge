@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { starsOf } from "../../rules/promises.js";
+import { stillOverdue } from "../../rules/today.js";
 import { fingerprint, factsOf, readBubble, type Db, type YourBubble, type YourRow } from "./read.js";
 import { insertedId, knownAction, lockYours } from "./change.js";
 import { madeUpParts } from "./new-day.js";
@@ -73,8 +74,10 @@ export function doneStore(pool: pg.Pool): DoneStore {
         // "I went anyway" isn't for a part Pick a new day made up: the make-up is the one to keep.
         const madeUp = await madeUpParts(db, userId, bubble.id);
         if (rows.some((r) => r.state === "friend_cancelled" && madeUp.includes(r.friend?.id ?? ""))) return { status: "not_open" };
-        // An open promise or nudge from an earlier day waits for the check-in (F7).
-        if (bubble.kind !== "caught_up" && bubble.day !== null && bubble.day < today) return { status: "in_check_in" };
+        // An open promise or nudge from an earlier day waits for the check-in (F7); an overdue rhythm nudge stays on Today.
+        if (bubble.kind !== "caught_up" && bubble.day !== null && bubble.day < today && !stillOverdue(bubble, today)) {
+          return { status: "in_check_in" };
+        }
         const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, today, today);
         const stars = paidInAll(awards);
         const renewed = renewedAnswer(floated);

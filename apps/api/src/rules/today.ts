@@ -24,16 +24,23 @@ export interface BoardBubble {
 // makes a day's nudges before it starts), except a rhythm nudge sent to a later day with Not today, which is on that
 // day's board instead. A later day: its promises and those rhythm nudges. An open promise or nudge from an earlier day
 // is on no board: it waits for that day's check-in, and a rhythm nudge comes back to Today, overdue, when the check-in
-// settles it (F7). A just-in-time nudge with no day (only staging's samples make one) stays on Today until answered.
+// settles it (F7); from then on it stays (stillOverdue). A just-in-time nudge with no day (only staging's samples make
+// one) stays on Today until answered.
 // A hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made
 // stay (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {
   if (bubble.kind === "promise") return bubble.day === date && date >= today;
   if (nudgeHidden) return false;
   if (bubble.day === null) return date === today;
-  if (date === today) return bubble.day === today;
+  if (date === today) return bubble.day === today || stillOverdue(bubble, today);
   return bubble.nudgeType === "rhythm" && bubble.day === date;
 }
+
+// A rhythm nudge from an earlier day that was already overdue on that day: "once overdue, it is the same bubble every
+// day until something is done for that friend … the streak is hit once, on the due day" (F5). It stays on Today and
+// never waits in the check-in. One shown before or on its due day still does (F7: Yes or Move to today).
+export const stillOverdue = (bubble: { nudgeType: NudgeType | null; day: string | null; dueOn?: string | null }, today: string): boolean =>
+  bubble.nudgeType === "rhythm" && bubble.day !== null && bubble.day < today && bubble.dueOn != null && bubble.dueOn < bubble.day;
 
 // What it costs to leave it, soonest first: 1 your promises, 2 birthdays (and, in v1.1, what a person sent you),
 // 3 rhythm nudges due that day or overdue, 4 Nudge's other nudges, 5 what costs nothing (none in v1).

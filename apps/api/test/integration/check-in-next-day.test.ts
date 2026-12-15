@@ -114,6 +114,13 @@ describe("Next day and the check-in", () => {
       { day: "2026-12-12", result: "missed" },
       { day: "2026-12-13", result: "quiet" },
     ]);
+
+    // Overdue now: the same bubble on Today every day, never in a check-in again, and Did it still works on it ("the
+    // streak is hit once, on the due day", F5). Break: it leaving Today each night for the check-in.
+    expect((await call("POST", "/v1/debug/next-day")).json()).toEqual({ today: "2026-12-15" });
+    expect(await onToday()).toEqual([playlist]);
+    expect((await call("GET", "/v1/check-in")).json()).toEqual({ days: [] });
+    expect((await call("POST", `/v1/bubbles/${playlist}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
   });
 
   // Break: Start over leaving settled days, pips or check-in clocks behind, so the next test run starts already missed.

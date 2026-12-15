@@ -68,7 +68,8 @@ interface FriendRow {
 // Your friends (none in Recently deleted) with what the rules need. $2 is the day being prepared. "Sam cancelled"
 // days are the days of promises they cancelled on (state friend_cancelled). An open rhythm nudge and every birthday
 // key count whether deleted or not, as the unique indexes on nudge_key do. A birthday nudge hidden by the switch is on no
-// board, and an earlier day's waits in the check-in (F7), so neither counts toward nudges a day.
+// board, and an earlier day's waits in the check-in (F7), so neither counts toward nudges a day; an overdue rhythm
+// nudge stays on Today (rules/today.ts stillOverdue), so it does.
 const FRIENDS = `
   select f.id, f.first_name, f.last_name, ${firstNameShared("f")} as first_name_shared,
     f.rhythm_days, f.rhythm_due_on::text as rhythm_due_on, f.next_rhythm_days,
@@ -85,7 +86,8 @@ const FRIENDS = `
     coalesce((select json_agg(json_build_object('nudgeType', b.nudge_type, 'dueOn', b.due_on))
               from bubble_members p join bubbles b on b.id = p.bubble_id
               where p.user_id = f.user_id and p.friend_id = f.id and p.state = 'open' and b.kind = 'nudge'
-                and b.deleted_at is null and (b.day is null or b.day = $2::date)
+                and b.deleted_at is null
+                and (b.day is null or b.day = $2::date or (b.nudge_type = 'rhythm' and b.day < $2::date and b.due_on < b.day))
                 and (b.nudge_type <> 'birthday' or f.birthday_nudges)), '[]') as on_board
   from friends f join users u on u.id = f.user_id
   where f.user_id = $1 and f.deleted_at is null

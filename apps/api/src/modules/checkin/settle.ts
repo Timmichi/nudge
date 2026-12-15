@@ -5,7 +5,7 @@
 import { dayEndsAt, needsAnswer, type WaitingRow } from "../../rules/checkin.js";
 import type { PipChange } from "../../rules/pips.js";
 import { dayResult, streakOf, type DayResult, type Settled } from "../../rules/streak.js";
-import { addDays } from "../../rules/today.js";
+import { addDays, stillOverdue } from "../../rules/today.js";
 import { nudgeHidden } from "../../rules/nudges.js";
 import { readBubbles, type Db, type YourBubble } from "../promises/read.js";
 import { doneFor, settlePips } from "./settle-pips.js";
@@ -23,8 +23,8 @@ export interface Waiting extends WaitingRow {
 }
 
 // Your open rows from days before `today`, by day, oldest first: promises and nudges from their day. A nudge with no
-// day stays on Today (rules/today.ts), and a nudge hidden on its day (a break, birthday nudges off) is on no board: they
-// wait for nothing.
+// day and an overdue rhythm nudge stay on Today (rules/today.ts isOnBoard, stillOverdue), and a nudge hidden on its day
+// (a break, birthday nudges off) is on no board: they wait for nothing.
 export async function waitingRows(db: Db, you: You, today: string): Promise<Waiting[]> {
   const bubbles = await readBubbles(
     db,
@@ -35,7 +35,7 @@ export async function waitingRows(db: Db, you: You, today: string): Promise<Wait
   const rows: Waiting[] = [];
   for (const bubble of bubbles) {
     const on = bubble.day;
-    if (on === null) continue;
+    if (on === null || stillOverdue(bubble, today)) continue;
     const started = dayEndsAt(you.timeZone, addDays(on, -1));
     for (const row of bubble.rows) {
       if (row.state !== "open") continue;

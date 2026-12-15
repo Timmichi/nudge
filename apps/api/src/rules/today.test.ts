@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { addDays, boardOrder, isOnBoard, type BoardBubble, type NudgeType } from "./today.js";
+import { addDays, boardOrder, isOnBoard, stillOverdue, type BoardBubble, type NudgeType } from "./today.js";
 
 // Spec F3: "Given the same data, the order is identical on every load (rule test with 20 fixtures)." Each fixture is
 // a board written out by hand, with the order the spec's rule gives (Q22 d: promises, then birthdays, then rhythm
@@ -312,5 +312,21 @@ describe("the order, on generated boards", () => {
         expect(boardOrder(shuffled, today).map((b) => b.id)).toEqual(boardOrder(bubbles, today).map((b) => b.id));
       }),
     );
+  });
+});
+
+// F5: "Once overdue, it is the same bubble every day until something is done for that friend … the streak is hit
+// once, on the due day." F7: one shown before or on its due day waits in that day's check-in. Break: an overdue rhythm
+// nudge leaving Today each night for the check-in, or one not yet overdue skipping it.
+describe("a rhythm nudge from an earlier day", () => {
+  it("stays on Today once it was overdue on its own day, and waits in the check-in before that", () => {
+    const overdue = { ...bubble({ nudge: "n", type: "rhythm", day: "2026-12-07" }), dueOn: "2026-12-06" };
+    expect(isOnBoard(overdue, today, today, false)).toBe(true);
+    expect(stillOverdue(overdue, today)).toBe(true);
+    const dueThatDay = { ...overdue, dueOn: "2026-12-07" };
+    expect(isOnBoard(dueThatDay, today, today, false)).toBe(false);
+    expect(stillOverdue(dueThatDay, today)).toBe(false);
+    expect(stillOverdue({ ...overdue, nudgeType: "just_in_time" }, today)).toBe(false);
+    expect(stillOverdue({ ...overdue, day: today }, today)).toBe(false);
   });
 });
