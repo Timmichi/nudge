@@ -21,7 +21,7 @@ const LONG_PROMPT = 100_000;
 export const DAILY_CAP = 40;
 export const MONTHLY_CAP = 20_000;
 
-export type Purpose = "nightly_nudges" | "reroll";
+export type Purpose = "nightly_nudges" | "reroll" | "text_draft";
 export type CallResult = "ok" | "failed" | "refused" | "bad_answer" | "capped";
 
 // The results that count towards a cap: Anthropic answered (and charged for it), whatever the answer was. A failed
@@ -66,6 +66,9 @@ export interface Call {
   inputTokens: number;
   outputTokens: number;
   result: CallResult;
+  // A text_draft call's bubble and the app's actionId (specs/007-hold-drop), so drafts count per bubble and a resend is
+  // recognised; required on one, empty on every other call.
+  draft?: { bubbleId: string; actionId: string } | undefined;
 }
 
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
@@ -73,9 +76,23 @@ export interface Call {
 export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
   const price = call.inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
   await db.query(
-    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
+    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id,
+                           action_id)
      values ((select id from users where id = $1), $2, $3, $4::int, $5::int,
-             trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9)`,
-    [call.userId, call.purpose, MODEL, call.inputTokens, call.outputTokens, price.input, price.output, call.result, now],
+             trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9,
+             (select id from bubbles where id = $10::uuid), $11::uuid)`,
+    [
+      call.userId,
+      call.purpose,
+      MODEL,
+      call.inputTokens,
+      call.outputTokens,
+      price.input,
+      price.output,
+      call.result,
+      now,
+      call.draft?.bubbleId ?? null,
+      call.draft?.actionId ?? null,
+    ],
   );
 }
