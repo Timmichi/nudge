@@ -38,8 +38,8 @@ const stateOf = async (id: string) =>
     "select p.state, b.day::text as day from bubble_members p join bubbles b on b.id = p.bubble_id where b.id = $1",
     [id],
   )).rows[0];
-const pipReasons = async () =>
-  (await pool.query<{ reason: string }>("select reason from pip_changes where friend_id = $1 order by at, created_at", [noah])).rows.map(
+const pipReasons = async (friendId = noah) =>
+  (await pool.query<{ reason: string }>("select reason from pip_changes where friend_id = $1 order by at, created_at", [friendId])).rows.map(
     (r) => r.reason,
   );
 
@@ -73,8 +73,19 @@ describe("Next day and the check-in", () => {
   // Tim's test (2026-12-15): yesterday's open promise, a birthday nudge from an earlier day and a rhythm nudge all land
   // in the check-in, not on Today; when it closes the promise is broken, the birthday nudge gone, and the rhythm nudge
   // back on Today, overdue, its pip taken when its day settles. Break: anything vanishing, or a nudge left on Today.
+  // Dinner is with Priya: a promise with Noah would hide his rhythm nudge (specs/006-nudges).
   it("puts yesterday's open things in the check-in, then settles them as they stand a day later", async () => {
-    const dinner = (await call("POST", "/v1/bubbles", { id: randomUUID(), text: "Dinner", countsAs: "meet_up", day: "2026-12-12", friendIds: [noah] })).json<{ id: string }>().id;
+    const added = await pool.query<{ id: string }>(
+      `insert into friends (user_id, name, first_name, created_at) values ($1, 'Priya', 'Priya', '2026-12-06T17:00:00Z')
+       returning id`,
+      [a.id],
+    );
+    const priya = added.rows[0]?.id ?? "";
+    await pool.query(
+      "insert into pip_changes (user_id, friend_id, to_pips, reason, at) values ($1, $2, 3, 'new_friend', '2026-12-06T17:00:00Z')",
+      [a.id, priya],
+    );
+    const dinner = (await call("POST", "/v1/bubbles", { id: randomUUID(), text: "Dinner", countsAs: "meet_up", day: "2026-12-12", friendIds: [priya] })).json<{ id: string }>().id;
     const birthday = await nudge("birthday", "Plan something special");
     const playlist = await nudge("rhythm", "Send that playlist");
     expect(await onToday()).toEqual(expect.arrayContaining([dinner, birthday, playlist]));
@@ -95,8 +106,9 @@ describe("Next day and the check-in", () => {
     expect(await stateOf(birthday)).toEqual({ state: "expired", day: "2026-12-12" });
     expect(await stateOf(playlist)).toEqual({ state: "open", day: "2026-12-14" });
     expect(await onToday()).toEqual([playlist]);
-    // Saturday: the broken dinner. Sunday: the day his rhythm ran out.
-    expect(await pipReasons()).toEqual(["new_friend", "broken_promise", "rhythm_ran_out"]);
+    // Saturday: the broken dinner with Priya. Sunday: the day Noah's rhythm ran out.
+    expect(await pipReasons(priya)).toEqual(["new_friend", "broken_promise"]);
+    expect(await pipReasons()).toEqual(["new_friend", "rhythm_ran_out"]);
     const days = await pool.query("select day::text as day, result from settled_days where user_id = $1 and day >= '2026-12-12' order by day", [a.id]);
     expect(days.rows).toEqual([
       { day: "2026-12-12", result: "missed" },
