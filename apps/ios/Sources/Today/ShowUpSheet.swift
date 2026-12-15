@@ -181,10 +181,9 @@ struct ShowUpSheet: View {
         if found == .notAllowed, !contact.numbers.isEmpty { found = .numbers(contact.numbers) }
         // Its numbers first, so the sheet never reads this contact a second time over them.
         lookup = (contact.id, found)
-        // Kept until Today shows it, unless Today already read it while this was saving.
-        if store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId != contact.id {
-            linked = (friend.id, contact.id)
-        }
+        // Kept until Today shows it; none when Today already read it while this was saving (and no earlier pick held).
+        let shown = store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId == contact.id
+        linked = shown ? nil : (friend.id, contact.id)
         // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
         if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id {
             if numbers.count == 1 { dial(numbers[0]) } else if numbers.count > 1 { choosingNumber = true }
