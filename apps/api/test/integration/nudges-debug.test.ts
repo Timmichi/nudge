@@ -181,4 +181,24 @@ describe("the staging-only nudge routes", () => {
     const friends = await pool.query("select 1 from friends where user_id = $1", [a.id]);
     expect(friends.rowCount).toBe(3);
   });
+
+  // The samples move your first friends' added day 400 days back, so their clock starts at the sample's catch-up;
+  // Start over clears that catch-up, so it puts back the day you really added them. Break: Start over leaving the
+  // samples' added day, which made a weekly friend added Dec 6 "394 days overdue" on staging.
+  it("start over: a friend the samples moved is counted from the day you really added them", async () => {
+    const a = await you(staging);
+    const headers = { authorization: a.authorization };
+    const added = await staging.app.inject({ method: "POST", url: "/v1/friends", headers, payload: { firstName: "Noah", rhythmDays: 7 } });
+    const noah = added.json<{ id: string }>().id;
+    // Added at noon on Sun Dec 6 in New York (the database's clock, not the test's, dates the friend and their first
+    // pips row, so both are set to that moment, as adding them then would have).
+    await pool.query("update friends set created_at = '2026-12-06T17:00:00Z' where id = $1", [noah]);
+    await pool.query("update pip_changes set at = '2026-12-06T17:00:00Z' where friend_id = $1 and reason = 'new_friend'", [noah]);
+    expect((await staging.app.inject({ method: "POST", url: "/v1/debug/sample-today", headers })).statusCode).toBe(201);
+
+    expect((await post(staging, a.authorization, "start-over")).statusCode).toBe(200);
+    // Weekly and added Sun Dec 6, with no catch-up: due Sun Dec 13, tomorrow.
+    const friend = await staging.app.inject({ method: "GET", url: `/v1/friends/${noah}`, headers });
+    expect(friend.json<{ rhythmDueOn: string | null }>().rhythmDueOn).toBe("2026-12-13");
+  });
 });
