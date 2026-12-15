@@ -12,8 +12,8 @@ struct ShowUpSheet: View {
     let store: TodayStore
     let photos: ContactPhotos
     let friends: FriendsStore
-    /// Who to call, picked when the bubble has several friends.
-    @State private var picked: TodayBoard.Friend?
+    /// Who to call, by id, picked when the bubble has several friends.
+    @State private var picked: String?
     /// A contact linked from here ("Pick Noah's contact"), for that friend, before Today is read again with it.
     @State private var linked: (friend: String, contact: String)?
     /// What Contacts said, for the contact it was read for; read again for any other.
@@ -67,7 +67,7 @@ struct ShowUpSheet: View {
                 // Several friends: Call starts with who (spec F6).
                 Text("Who do you want to call?").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 ForEach(showUp.item.friends, id: \.id) { friend in
-                    ChoiceCard(friend.shortName, selected: false) { picked = friend }
+                    ChoiceCard(friend.shortName, selected: false) { picked = friend.id }
                 }
             }
         } footer: {
@@ -87,9 +87,11 @@ struct ShowUpSheet: View {
         }
     }
 
-    /// Who Call is for: the one friend, or the one picked.
+    /// Who Call is for: the one friend, or the one picked while they're still on it (someone who cancelled since is
+    /// gone from the board, so who is asked again).
     private func who(_ showUp: ShowUp) -> TodayBoard.Friend? {
-        showUp.item.friends.count == 1 ? showUp.item.friends.first : picked
+        let friends = showUp.item.friends
+        return friends.count == 1 ? friends.first : friends.first { $0.id == picked }
     }
 
     /// Call's button, by what Contacts has for them: their number (several: pick one), or the way to get one.
