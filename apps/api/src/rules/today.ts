@@ -24,7 +24,7 @@ export interface BoardBubble {
 // makes a day's nudges before it starts), except a rhythm nudge sent to a later day with Not today, which is on that
 // day's board instead. A later day: its promises and those rhythm nudges. An open promise or nudge from an earlier day
 // is on no board: it waits for that day's check-in, and a rhythm nudge comes back to Today, overdue, when the check-in
-// settles it (F7). A just-in-time nudge with no day is for the day it was made (the board's query reads only those).
+// settles it (F7). A just-in-time nudge with no day (only staging's samples make one) stays on Today until answered.
 // A hidden nudge (a break, birthday nudges off: rules/nudges.ts nudgeHidden) is on no board, but promises you made
 // stay (specs/003-friends).
 export function isOnBoard(bubble: BoardBubble, date: string, today: string, nudgeHidden: boolean): boolean {

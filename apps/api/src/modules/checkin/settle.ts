@@ -2,7 +2,6 @@
 // streak, each friend's pips, and a lost streak to show once. The hourly job, Next day, the check-in's reads and its
 // Submit all settle through here, inside one transaction per person that holds their 'keep:' lock. Every query is by
 // your own account id.
-import { dayAt, daySql } from "../../rules/day.js";
 import { dayEndsAt, needsAnswer, type WaitingRow } from "../../rules/checkin.js";
 import type { PipChange } from "../../rules/pips.js";
 import { dayResult, streakOf, type DayResult, type Settled } from "../../rules/streak.js";
@@ -23,20 +22,20 @@ export interface Waiting extends WaitingRow {
   required: boolean;
 }
 
-// Your open rows from days before `today`, by day, oldest first: promises from their day; nudges from their day (a
-// just-in-time nudge with no day from the day it was made). A nudge hidden on its day (a break, birthday nudges off)
-// is on no board, so it waits for nothing.
+// Your open rows from days before `today`, by day, oldest first: promises and nudges from their day. A nudge with no
+// day stays on Today (rules/today.ts), and a nudge hidden on its day (a break, birthday nudges off) is on no board: they
+// wait for nothing.
 export async function waitingRows(db: Db, you: You, today: string): Promise<Waiting[]> {
-  const day = `coalesce(b.day, ${daySql("b.created_at", "$3")})`;
   const bubbles = await readBubbles(
     db,
     you.id,
-    `p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and ${day} < $2`,
-    [today, you.timeZone],
+    `p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day < $2`,
+    [today],
   );
   const rows: Waiting[] = [];
   for (const bubble of bubbles) {
-    const on = bubble.day ?? dayAt(you.timeZone, bubble.createdAt).date;
+    const on = bubble.day;
+    if (on === null) continue;
     const started = dayEndsAt(you.timeZone, addDays(on, -1));
     for (const row of bubble.rows) {
       if (row.state !== "open") continue;

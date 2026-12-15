@@ -118,8 +118,7 @@ export function createBubbleStore(pool: pg.Pool, ai: Ai | null = null): BubbleSt
       // undone) is read for tomorrow's board.
       const sent =
         "exists (select 1 from bubble_changes c where c.bubble_id = b.id and c.kind = 'not_today' and c.undone_at is null)";
-      const madeToday = `${daySql("b.created_at", "(select time_zone from users where id = $1)")} = $2`;
-      const nudge = `b.kind = 'nudge' and ((b.day is null and ${madeToday}) or b.day = $2 or (b.nudge_type = 'rhythm' and b.day <= $3 and ${sent}))`;
+      const nudge = `b.kind = 'nudge' and (b.day is null or b.day = $2 or (b.nudge_type = 'rhythm' and b.day <= $3 and ${sent}))`;
       const onBoards = `(p.state = 'open' and ((${nudge}) or (b.kind <> 'nudge' and b.day between $2 and $3))) or p.done_on = $2`;
       return readBubbles(pool, userId, `b.deleted_at is null and (${onBoards})`, [today, last]);
     },

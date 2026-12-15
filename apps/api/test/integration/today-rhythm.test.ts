@@ -17,7 +17,8 @@ const la = (local: string) => new Date(new Date(`${local}Z`).getTime() + 8 * 360
 let a: Signed;
 let sam: string;
 
-// An open rhythm nudge for `who` (Sam unless named), showing from `day` and due on `dueOn`. Their clock is set to match:
+// An open rhythm nudge for `who` (Sam unless named), on `day`'s board and due on `dueOn` (Today holds only today's
+// nudges: an earlier day's waits in the check-in, and an overdue one is back on today's when it settles, F7). Their clock is set to match:
 // added on `addedOn`, by default one rhythm (14 days, friend()'s) before the due day, as the nightly job would have
 // found them.
 async function rhythmNudge(day: string, dueOn: string, who?: string, addedOn?: string): Promise<string> {
@@ -75,7 +76,7 @@ describe("a promise covers the rhythm nudge", () => {
   // moment nothing covers it". Break: a covered nudge still on Today or counted in the strip, or not coming back when
   // the promise moves past the due day.
   it("hides it behind a promise by the due day, and brings it back when the promise moves past it", async () => {
-    const nudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const nudge = await rhythmNudge("2026-12-10", "2026-12-11");
     const dinner = await promiseOn("2026-12-11");
     expect(await today()).toMatchObject({ bubbles: [], total: 0 });
     await call(a, "PATCH", `/v1/bubbles/${dinner}`, { day: "2026-12-12", actionId: randomUUID() });
@@ -83,6 +84,7 @@ describe("a promise covers the rhythm nudge", () => {
     // With the one-time line saying why, for today only (nudge-rebuild-spec F5). Break: no line, or one the next day.
     expect((await today()).bubbles[0]).toMatchObject({ backLine: "Back: basketball moved to Sat" });
     accounts.clock.now = la("2026-12-11T10:00:00");
+    await pool.query("update bubbles set day = '2026-12-11' where id = $1", [nudge]); // as the check-in moves it
     expect((await today()).bubbles[0]).not.toHaveProperty("backLine");
   });
 
@@ -90,7 +92,7 @@ describe("a promise covers the rhythm nudge", () => {
   // Thu Dec 17 hides it, one Fri Dec 18 doesn't. Break: a promise any time ahead hiding an overdue friend, or the
   // 7th day left out (the board reads only 6 days ahead).
   it("once overdue, hides it only behind a promise in the next 7 days", async () => {
-    const nudge = await rhythmNudge("2026-11-29", "2026-12-01");
+    const nudge = await rhythmNudge("2026-12-10", "2026-12-01");
     const far = await promiseOn("2026-12-18");
     expect(await ids()).toEqual([nudge]);
     await call(a, "PATCH", `/v1/bubbles/${far}`, { day: "2026-12-17", actionId: randomUUID() });
@@ -102,8 +104,8 @@ describe("a promise covers the rhythm nudge", () => {
   // basketball never covered.
   it("gives the back line only to those the promise covered", async () => {
     const noah = await friend(a, "Noah");
-    const samsNudge = await rhythmNudge("2026-12-09", "2026-12-11");
-    const noahsNudge = await rhythmNudge("2026-12-09", "2026-12-11", noah);
+    const samsNudge = await rhythmNudge("2026-12-10", "2026-12-11");
+    const noahsNudge = await rhythmNudge("2026-12-10", "2026-12-11", noah);
     const basketball = await promiseOn("2026-12-11");
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", friendIds: [sam, noah], actionId: randomUUID() });
     const shown = (await call(a, "GET", "/v1/today")).json<{ days: { bubbles: { id: string; backLine?: string }[] }[] }>();
@@ -115,7 +117,7 @@ describe("a promise covers the rhythm nudge", () => {
   // moved to Sat; then Sam put on instead. Break: Sam's nudge reading "Back: basketball moved to Sat".
   it("keeps the back line with who it covered when it moved", async () => {
     const noah = await friend(a, "Noah");
-    const samsNudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const samsNudge = await rhythmNudge("2026-12-10", "2026-12-11");
     const basketball = (await make(a, { day: "2026-12-11", friendIds: [noah] })).json<{ id: string }>().id;
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", actionId: randomUUID() });
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { friendIds: [sam] });
@@ -126,7 +128,7 @@ describe("a promise covers the rhythm nudge", () => {
   // due Fri). Break: Sam's line lost once Priya's basketball moves to Sat (the call-off read at the new day).
   it("keeps a call-off's back line when the rest of the promise moves", async () => {
     const priya = await friend(a, "Priya");
-    const samsNudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const samsNudge = await rhythmNudge("2026-12-10", "2026-12-11");
     const basketball = (await make(a, { day: "2026-12-11", friendIds: [sam, priya] })).json<{ id: string }>().id;
     await call(a, "POST", `/v1/bubbles/${basketball}/call-off`, { actionId: randomUUID(), friendIds: [sam] });
     await call(a, "PATCH", `/v1/bubbles/${basketball}`, { day: "2026-12-12", actionId: randomUUID() });
@@ -136,7 +138,7 @@ describe("a promise covers the rhythm nudge", () => {
   // Review of #229: a promise from an earlier day, open until its check-in, still covers. Dinner Wed Dec 9, not yet
   // checked in; Sam due Fri. Break: the nudge back on Today asking for a catch-up the dinner may already be.
   it("stays hidden behind yesterday's promise waiting for its check-in", async () => {
-    await rhythmNudge("2026-12-09", "2026-12-11");
+    await rhythmNudge("2026-12-10", "2026-12-11");
     accounts.clock.now = la("2026-12-09T10:00:00");
     await promiseOn("2026-12-09");
     accounts.clock.now = la("2026-12-10T10:00:00");
@@ -165,7 +167,7 @@ describe("a bubble on Today reads", () => {
   // Spec "A bubble reads": writtenBy, rerollsLeft (rhythm only), notToday (allowed, locked_due_today, or absent).
   // Break: a field missing or wrong, Not today offered on its due day, or rerolls on a promise.
   it("whose words it is, its rerolls left, and whether Not today is on offer", async () => {
-    const nudge = await rhythmNudge("2026-12-09", "2026-12-11");
+    const nudge = await rhythmNudge("2026-12-10", "2026-12-11");
     // A promise to yourself, so it doesn't cover Sam's rhythm.
     const run = (await make(a, { day: "2026-12-10", friendIds: [] })).json<{ id: string }>().id;
     const [first, second] = (await today()).bubbles;
@@ -176,6 +178,7 @@ describe("a bubble on Today reads", () => {
     expect(first).not.toHaveProperty("rerollsLeft");
     expect(first).not.toHaveProperty("notToday");
     accounts.clock.now = la("2026-12-11T10:00:00");
+    await pool.query("update bubbles set day = '2026-12-11' where id = $1", [nudge]); // as the check-in moves it
     expect((await today()).bubbles.find((b) => b.id === nudge)).toMatchObject({ notToday: "locked_due_today" });
   });
 

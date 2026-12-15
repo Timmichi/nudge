@@ -31,7 +31,8 @@ async function nudge(nudgeType: "rhythm" | "birthday", text: string): Promise<st
   ]);
   return id;
 }
-const onToday = async () => (await call("GET", "/v1/today")).json<{ bubbles: { id: string }[] }>().bubbles.map((b) => b.id);
+const onToday = async () =>
+  ((await call("GET", "/v1/today")).json<{ days: { bubbles: { id: string }[] }[] }>().days[0]?.bubbles ?? []).map((b) => b.id);
 const stateOf = async (id: string) =>
   (await pool.query<{ state: string; day: string }>(
     "select p.state, b.day::text as day from bubble_members p join bubbles b on b.id = p.bubble_id where b.id = $1",
