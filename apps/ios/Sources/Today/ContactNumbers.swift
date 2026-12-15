@@ -15,22 +15,32 @@ enum ContactNumbers {
 
     nonisolated private static let log = Logger(subsystem: "so.trynudge.app", category: "contacts")
 
-    /// The contact's numbers, in Contacts' order; empty when it has none. nil when the contact can't be read: Contacts
-    /// isn't allowed, it wasn't shared with Nudge ("only these contacts"), or it's gone. Reads Contacts, so call it off
-    /// the main actor.
-    nonisolated static func numbers(of contactId: String) -> [Number]? {
-        guard ContactAccess.canRead else { return nil }
+    /// What Contacts says about a friend's contact.
+    enum Lookup: Equatable, Sendable {
+        /// Its numbers, in Contacts' order; empty when it has none.
+        case numbers([Number])
+        /// Contacts isn't allowed, or (with "only these contacts") this one wasn't shared: Settings changes that.
+        case notAllowed
+        /// Full access, and it isn't there: deleted from Contacts, so it's picked again.
+        case gone
+    }
+
+    /// Reads the contact's numbers. Reads Contacts, so call it off the main actor.
+    nonisolated static func lookUp(_ contactId: String) -> Lookup {
+        guard ContactAccess.canRead else { return .notAllowed }
         let keys = [CNContactPhoneNumbersKey as CNKeyDescriptor]
         do {
             let contact = try CNContactStore().unifiedContact(withIdentifier: contactId, keysToFetch: keys)
-            return contact.phoneNumbers.map {
-                Number(
-                    label: $0.label.map { CNLabeledValue<CNPhoneNumber>.localizedString(forLabel: $0) } ?? "phone",
-                    digits: $0.value.stringValue)
-            }
+            return .numbers(
+                contact.phoneNumbers.map {
+                    Number(
+                        label: $0.label.map { CNLabeledValue<CNPhoneNumber>.localizedString(forLabel: $0) } ?? "phone",
+                        digits: $0.value.stringValue)
+                })
         } catch {
             log.error("Reading a contact's numbers failed: \(String(describing: type(of: error)), privacy: .public)")
-            return nil
+            // With limited access a contact not shared can't be told from one deleted: Settings covers both.
+            return CNContactStore.authorizationStatus(for: .contacts) == .authorized ? .gone : .notAllowed
         }
     }
 

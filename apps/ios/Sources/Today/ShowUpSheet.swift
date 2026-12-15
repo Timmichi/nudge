@@ -14,10 +14,10 @@ struct ShowUpSheet: View {
     let friends: FriendsStore
     /// Who to call, picked when the bubble has several friends.
     @State private var picked: TodayBoard.Friend?
-    /// The contact linked from here ("Pick Noah's contact"), before Today is read again with it.
-    @State private var linked: String?
-    /// Their numbers from Contacts, once read: nil inside when the contact can't be read.
-    @State private var numbers: [ContactNumbers.Number]??
+    /// A contact linked from here ("Pick Noah's contact"), for that friend, before Today is read again with it.
+    @State private var linked: (friend: String, contact: String)?
+    /// What Contacts said, for the contact it was read for; read again for any other.
+    @State private var lookup: (contact: String, found: ContactNumbers.Lookup)?
     /// Why linking their contact didn't go through.
     @State private var problem: String?
     @State private var choosingNumber = false
@@ -29,7 +29,9 @@ struct ShowUpSheet: View {
             sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
                 // Back from Settings or Contacts, where access or a number may have changed: read them again.
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active, numbers.map({ $0?.isEmpty ?? true }) == true { numbers = nil }
+                    guard phase == .active else { return }
+                    if case .numbers(let numbers)? = lookup?.found, !numbers.isEmpty { return }
+                    lookup = nil
                 }
         } else {
             // Answered elsewhere, opened from a card kept open after it left the board, changed to "Just you", or a
@@ -94,38 +96,42 @@ struct ShowUpSheet: View {
     @ViewBuilder private func call(_ showUp: ShowUp) -> some View {
         if let friend = who(showUp) {
             let name = friend.shortName
-            if let contact = linked ?? friend.contactId {
-                switch numbers {
-                case nil:
-                    NudgeButton("Call \(name)", systemImage: "phone", isLoading: true) {}
-                        .task(id: contact) { numbers = await Self.read(contact) }
-                case .some(nil):
-                    // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
-                    NudgeButton("Allow Contacts to call \(name)", systemImage: "person.crop.circle.badge.questionmark")
-                    {
-                        ContactAccess.openSettings()
-                    }
-                case .some(let numbers?) where numbers.isEmpty:
-                    NudgeButton("Add \(name)'s number in Contacts", systemImage: "phone.badge.plus") {
-                        Task {
-                            await ContactCard.open(contact)
-                            self.numbers = await Self.read(contact)
-                        }
-                    }
-                case .some(let numbers?):
-                    NudgeButton("Call \(name)", systemImage: "phone") {
-                        if numbers.count == 1 { dial(numbers[0]) } else { choosingNumber = true }
-                    }
-                    .confirmationDialog("Call \(name)", isPresented: $choosingNumber) {
-                        ForEach(numbers) { number in
-                            Button("\(number.label) · \(number.digits)") { dial(number) }
-                        }
-                    }
-                }
-            } else {
+            let contact = linked?.friend == friend.id ? linked?.contact : friend.contactId
+            let found = contact.flatMap { contact in lookup?.contact == contact ? lookup?.found : nil }
+            if contact == nil || found == .gone {
+                // Not linked yet, or the linked contact was deleted from Contacts.
                 NudgeButton("Pick \(name)'s contact", systemImage: "person.crop.circle.badge.plus") {
                     Task { await link(friend) }
                 }
+            }
+            switch found {
+            case .gone?: EmptyView()
+            case nil where contact != nil:
+                NudgeButton("Call \(name)", systemImage: "phone", isLoading: true) {}
+                    .task(id: contact) { if let contact { lookup = (contact, await Self.read(contact)) } }
+            case .notAllowed?:
+                // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
+                NudgeButton("Allow Contacts to call \(name)", systemImage: "person.crop.circle.badge.questionmark") {
+                    ContactAccess.openSettings()
+                }
+            case .numbers(let numbers)? where numbers.isEmpty:
+                NudgeButton("Add \(name)'s number in Contacts", systemImage: "phone.badge.plus") {
+                    guard let contact else { return }
+                    Task {
+                        await ContactCard.open(contact)
+                        lookup = (contact, await Self.read(contact))
+                    }
+                }
+            case .numbers(let numbers)?:
+                NudgeButton("Call \(name)", systemImage: "phone") {
+                    if numbers.count == 1 { dial(numbers[0]) } else { choosingNumber = true }
+                }
+                .confirmationDialog("Call \(name)", isPresented: $choosingNumber) {
+                    ForEach(numbers) { number in
+                        Button("\(number.label) · \(number.digits)") { dial(number) }
+                    }
+                }
+            case nil: EmptyView()
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
             // Until welcome back asks how it went (task I5), the call is finished here: for the friend called only,
@@ -146,10 +152,12 @@ struct ShowUpSheet: View {
             problem = "Couldn't save that. Try again."
             return
         }
-        linked = contact.id
+        linked = (friend.id, contact.id)
         let found = await Self.read(contact.id)
-        numbers = .some(found)
-        if let found, found.count == 1 { dial(found[0]) } else if let found, found.count > 1 { choosingNumber = true }
+        lookup = (contact.id, found)
+        if case .numbers(let numbers) = found {
+            if numbers.count == 1 { dial(numbers[0]) } else if numbers.count > 1 { choosingNumber = true }
+        }
         await friends.load()
         await photos.load([contact.id])
     }
@@ -158,8 +166,8 @@ struct ShowUpSheet: View {
         if let link = ContactNumbers.callLink(number.digits) { openURL(link) }
     }
 
-    private static func read(_ contact: String) async -> [ContactNumbers.Number]? {
-        await Task.detached { ContactNumbers.numbers(of: contact) }.value
+    private static func read(_ contact: String) async -> ContactNumbers.Lookup {
+        await Task.detached { ContactNumbers.lookUp(contact) }.value
     }
 
     /// The friend's whole name for their initials, as Friends has it; the bubble's short name before Friends loads.
