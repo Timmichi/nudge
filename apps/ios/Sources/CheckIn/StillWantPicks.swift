@@ -16,15 +16,16 @@ struct StillWantPicks: View {
             Text("Still want to \(Self.lowered(row.title))?").font(NudgeFont.label).foregroundStyle(NudgeColor.ink)
             HStack(spacing: 6) {
                 pill("Pick a new day", isOn: isPickNewDay) { .pickNewDay(nil) }
-                pill("Remind me · Soon", isOn: picked == .remindMe) { .remindMe }
                 pill("Skip", isOn: picked == .skip) { .skip }
             }
-            HStack(spacing: NudgeSpace.s) {
+            HStack(spacing: 6) {
                 pill("Did it another day", isOn: isDidItAnotherDay) { .didItAnotherDay(nil) }
-                if let friendName {
-                    NudgeButton("\(friendName) cancelled", kind: .quiet) { store.stillWant[row.id] = .friendCancelled }
-                        .accessibilityAddTraits(picked == .friendCancelled ? .isSelected : [])
-                }
+                pill("Remind me · Soon", isOn: picked == .remindMe) { .remindMe }
+            }
+            if let friendName {
+                NudgeButton("\(friendName) cancelled", kind: .quiet) { store.stillWant[row.id] = .friendCancelled }
+                    .accessibilityAddTraits(picked == .friendCancelled ? .isSelected : [])
+                    .fixedSize()
             }
             switch picked {
             case .pickNewDay(let picked):
