@@ -11,6 +11,7 @@ import { supabaseAppleIdOf, supabaseSignInDeleter, usableSecretKey } from "./mod
 import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
 import { createBubbleStore } from "./modules/today/bubbles.js";
+import { createNoteStore } from "./modules/notes/lines.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
@@ -57,6 +58,7 @@ const app = buildApp(
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
+    notes: createNoteStore(pool),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null

@@ -200,6 +200,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
     func draftText(_ input: Operations.draftText.Input) async throws -> Operations.draftText.Output
+    /// Add a line to today's note, tagged to friends
+    ///
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/today/lines`.
+    /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
+    func addNoteLine(_ input: Operations.addNoteLine.Input) async throws -> Operations.addNoteLine.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -690,6 +697,21 @@ extension APIProtocol {
     ) async throws -> Operations.draftText.Output {
         try await draftText(Operations.draftText.Input(
             path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Add a line to today's note, tagged to friends
+    ///
+    /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/today/lines`.
+    /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
+    internal func addNoteLine(
+        headers: Operations.addNoteLine.Input.Headers = .init(),
+        body: Operations.addNoteLine.Input.Body
+    ) async throws -> Operations.addNoteLine.Output {
+        try await addNoteLine(Operations.addNoteLine.Input(
             headers: headers,
             body: body
         ))

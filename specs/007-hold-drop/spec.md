@@ -111,4 +111,10 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - "Nudge noticed · from your notes" on the Text sheet (F8: there are no notes to notice yet).
 - An in-app message sheet for Text (send without leaving Nudge, so no welcome-back question): not drawn; ask Tim
   before adding.
+- Two copies of one draft request arriving at the same moment (before either is saved) can use two drafts; one
+  request at a time, as the app sends them, can't.
+- A draft whose save fails after its AI call (a restart between the two) answers the bubble's earlier draft to the
+  resend, and that call still counts; keeping the draft's actionId on the bubble would fix it (a column, so Tim first).
+- A remembered line on a day whose note is in Recently deleted goes on that note (nothing can delete a note until F8).
+- The day's 20,000-character limit for a note: checked when F8 lets you type one; a remembered line is 500 at most.
 - Missing frames: the Text sheet with no draft (cap or AI failure), and Call with no number or several numbers.

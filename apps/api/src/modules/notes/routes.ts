@@ -1,0 +1,50 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { todayFor } from "../../rules/day.js";
+import { Unauthorized } from "../auth/plugin.js";
+import type { UserStore } from "../me/users.js";
+import { NotFound } from "../promises/routes.js";
+import type { NoteStore } from "./lines.js";
+
+const NewLine = z.object({
+  // The app's id for this line, which becomes the line's id: a resend with it answers the line already saved.
+  actionId: z.uuid(),
+  // Every friend it's about, all yours.
+  friendIds: z.array(z.uuid()).min(1).max(20),
+  text: z.string().trim().min(1).max(500),
+});
+const NoteLine = z.object({ id: z.string(), text: z.string(), day: z.string(), friendIds: z.array(z.string()) });
+// A friend who isn't yours (or is in Recently deleted), or a body that doesn't fit.
+const BadRequest = z.object({ error: z.literal("bad_request") });
+
+// Lines on today's note (specs/007-hold-drop, "The API"). Needs your account.
+export function noteRoutes(notes: NoteStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    app.withTypeProvider<ZodTypeProvider>().post(
+      "/v1/notes/today/lines",
+      {
+        schema: {
+          operationId: "addNoteLine",
+          summary: "Add a line to today's note, tagged to friends",
+          description:
+            "\"Anything to remember about Noah?\": the line (1 to 500 characters) goes on today's note (made if " +
+            "there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the " +
+            "line already saved (200) and saves nothing. 400 when a friend isn't yours.",
+          security: [{ bearerAuth: [] }],
+          body: NewLine,
+          response: { 200: NoteLine, 201: NoteLine, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const { actionId, friendIds, text } = request.body;
+        const today = todayFor(account, clock()).date;
+        const result = await notes.remember(account.id, today, actionId, friendIds, text);
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        return reply.code(result.status === "saved" ? 201 : 200).send(result.line);
+      },
+    );
+  };
+}
