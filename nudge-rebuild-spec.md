@@ -88,7 +88,7 @@ Sign in, friends, rhythm, birthdays, Today bubbles, nudges from Nudge, promises 
 Invite and link, ghosts turning into real avatars, nudge a friend, shared promises With a friend and private promises For a friend (Social rules below), groups up to six, mute, sharing your own birthday with linked friends (F2), a month calendar view of what's coming up (Q27), time together as an estimate (Q32), a Help or Meet up promise covering several days in a row (Q17 f), and calendar tagging: tag events in a "Nudge" calendar or with #nudge, read on the phone with full calendar access; tagged events become promises, and busy times show in the day picker (2026-12-07).
 
 ### Later, not yet scheduled (noted so they are not lost)
-Choosing phone or FaceTime on a call, how a gift gets there, more special events beside birthdays (F5b), and the star shop and avatar items (Q19).
+How a gift gets there, more special events beside birthdays (F5b), and the star shop and avatar items (Q19).
 
 ### Non-goals (not built, not stubbed)
 - Android, and a web version of the app.
