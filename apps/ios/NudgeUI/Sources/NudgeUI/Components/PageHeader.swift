@@ -73,7 +73,9 @@ public struct PageHeaderBar<Trailing: View>: View {
                 Text(line).eyebrow(.header).foregroundStyle(NudgeColor.headerLine).lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .opacity(HeaderCollapse.smallLine(collapse))
+                // The title crossfades on a tab change, even when the bar's words roll (spec 009, Tim 2026-12-15).
                 Text(title).font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink).lineLimit(1)
+                    .contentTransition(.opacity)
                     .opacity(titleIn)
                     .offset(y: reduceMotion ? 0 : (1 - titleIn) * 6)
                     .accessibilityHidden(titleIn < 0.5)

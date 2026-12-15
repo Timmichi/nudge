@@ -70,6 +70,9 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
+    /// The list tab's small line: while Today is hidden its header says it, so on a tab change Today's rolls over to it
+    /// as it fades out, and back as it fades in, in step with the list's header (spec 009).
+    @Environment(\.listLine) private var listLine
     /// The day showing: 0 is today, 1 the first of `nextDays` (spec F3, Q25).
     @State private var selected = 0
     /// How far the board follows a swipe to another day, and the swipe itself while it lasts.
@@ -104,11 +107,14 @@ struct TodayView: View {
         let ordered = other.map { nextDays[$0].bubbles } ?? bubbles
         VStack(spacing: 0) {
             TodayHeader(
-                date: Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date)),
+                date: shown ? ownLine : listLine ?? ownLine,
                 title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak,
                 stars: max(stars - effects.owed, 0), starsLanded: effects.landedAt,
                 onMenu: onMenu
             )
+            // The small line rolls when it changes with an animation: a tab change. A day swipe changes it with animation
+            // off, so it doesn't. Only the line takes this: the title and the chips' numbers keep their own.
+            .contentTransition(reduceMotion ? .opacity : .numericText())
             // The menu sits where it does on the other tabs' bars.
             .padding(.top, 2)
             DayStrip(
@@ -233,6 +239,8 @@ struct TodayView: View {
         .task(id: [voiceOver, phase == .active, bubbles.isEmpty, shown]) { await showHint() }
         .coordinateSpace(.named(Self.space))
         .onChange(of: shown) { _, shown in if !shown { leave() } }
+        // The header over the lists says Today's small line while Today shows, to roll from it on a tab change.
+        .onChange(of: ownLine, initial: true) { _, line in chrome?.todayLine = line }
         .onDisappear { leave() }
         // Undo takes the pill away, or another answer's replaces it: Kept your word's beat still waiting for it doesn't
         // play. (A beat starts a turn after its pill shows, so its own pill never stops it.)
@@ -414,6 +422,9 @@ struct TodayView: View {
             }
         }
     }
+
+    /// Today's own small line: the date of the day showing.
+    private var ownLine: String { Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date)) }
 
     /// The small line over the title: the date alone on every day, "Tue, Dec 15" (the header shows it in capitals), as on
     /// Today. A suffix ("· Planned") cut it off next to the chips, and the title and the strip already say which day it
