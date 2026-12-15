@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { dayResult, flameOf, monthRing, nextMilestone, streakOf, wentUp, type DayResult, type Settled } from "./streak.js";
+import { atStake, dayResult, flameOf, monthRing, nextMilestone, streakOf, wentUp, type DayResult, type Settled } from "./streak.js";
 import { addDays } from "./today.js";
 
 // Every expected answer is the spec's (nudge-rebuild-spec F7 "The streak counts…", "Never miss twice"; specs/008-stars-
@@ -115,5 +115,20 @@ describe("the chip", () => {
     expect([0, 6, 7, 29, 30, 99, 100, 364, 365].map(flameOf)).toEqual(
       ["starter", "starter", "orange", "orange", "gold", "gold", "blue", "blue", "violet"],
     );
+  });
+});
+
+// Tim, 2026-12-15: "Settle by 8:40 PM to keep your 12-day streak" when settling that day as missed would end it.
+// Break (CodeRabbit on #359): a showed-up day between waiting days left out, or a settled day counted as missed again.
+describe("what's at stake on a waiting day", () => {
+  it("counts the days between as they'll settle, and never a day already settled", () => {
+    const waiting = ["2026-12-04", "2026-12-06", "2026-12-07"];
+    const saturday = [{ day: "2026-12-05", result: "showed_up" as const }];
+    expect(waiting.map((d) => atStake([], saturday, waiting, d))).toEqual([false, false, true]);
+    expect(waiting.map((d) => atStake([], [], waiting, d))).toEqual([false, false, false]);
+    expect(atStake(run("showed_up", "missed"), [], ["2026-12-03"], "2026-12-03")).toBe(true);
+    // A row that came back to a settled day: that day's result can't change, here or under a later day.
+    expect(atStake(run("showed_up", "missed", "missed"), [], ["2026-12-03"], "2026-12-03")).toBe(false);
+    expect(atStake(run("showed_up", "showed_up"), [], ["2026-12-02", "2026-12-03"], "2026-12-03")).toBe(false);
   });
 });

@@ -110,3 +110,14 @@ export function wentUp(seen: number, days: number): { from: number; to: number; 
   for (let d = seen + 1; d <= days; d += 1) if (isMilestone(d)) milestone = d;
   return { from: seen, to: days, milestone };
 }
+
+// What's at stake on a waiting day (the to-settle pill, the closing notification): settling it as missed, after every
+// earlier waiting day settles missed too, ends the streak. `between`: the days before it that wait for nothing but
+// haven't settled yet, as they will settle. A day that has already settled can't change: never at stake.
+export function atStake(settled: Settled[], between: Settled[], waiting: string[], day: string): boolean {
+  if (settled.some((s) => s.day === day)) return false;
+  const missed = waiting
+    .filter((d) => d <= day && !settled.some((s) => s.day === d))
+    .map((d) => ({ day: d, result: "missed" as const }));
+  return streakOf([...settled, ...between.filter((b) => b.day < day), ...missed]).lastLost?.on === day;
+}

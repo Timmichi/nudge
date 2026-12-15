@@ -3,6 +3,7 @@
 // Submit all settle through here, inside one transaction per person that holds their 'keep:' lock. Every query is by
 // your own account id.
 import { dayEndsAt, needsAnswer, type WaitingRow } from "../../rules/checkin.js";
+import { daySql } from "../../rules/day.js";
 import type { PipChange } from "../../rules/pips.js";
 import { dayResult, streakOf, type DayResult, type Settled } from "../../rules/streak.js";
 import { addDays, stillOverdue } from "../../rules/today.js";
@@ -87,17 +88,7 @@ export interface DaySettled {
 export async function settleDay(db: Db, you: You, day: string, today: string, unanswered: Waiting[]): Promise<DaySettled | null> {
   const already = await db.query("select 1 from settled_days where user_id = $1 and day = $2", [you.id, day]);
   if (already.rowCount !== 0) return null;
-  // made_up: a make-up with them already kept ("Did it another day" for a later day, or Pick a new day kept first).
-  const broken = await db.query<{ bubble_id: string; friend_id: string; text: string; made_up: boolean }>(
-    `select p.bubble_id, p.friend_id, b.text,
-       exists (select 1 from bubbles m join bubble_members mp on mp.bubble_id = m.id
-               where m.makes_up_for_bubble_id = b.id and m.deleted_at is null and mp.user_id = p.user_id
-                 and mp.friend_id = p.friend_id and mp.state = 'done') as made_up
-     from bubble_members p join bubbles b on b.id = p.bubble_id
-     where p.user_id = $1 and b.kind = 'promise' and b.day = $2 and p.state = 'missed' and p.friend_id is not null
-       and b.deleted_at is null`,
-    [you.id, day],
-  );
+  const broken = await brokenOn(db, you, day);
   const did = await doneFor(db, you, day, day);
   const result = dayResult({ unanswered: unanswered.length, broken: broken.rowCount ?? 0, didSomething: did.size > 0 });
   const leftOpen =
@@ -120,6 +111,22 @@ export async function settleDay(db: Db, you: You, day: string, today: string, un
   const pips = await settlePips(db, you, day, broken.rows.filter((r) => !r.made_up));
   await recordLoss(db, you, day);
   return { day, result, pips };
+}
+
+// Promises with a friend that broke on `day`. made_up: a make-up with them already kept ("Did it another day" for a
+// later day, or Pick a new day kept first) on a day picked within 7 days of being made (main spec F4 "Making it up": a
+// day from Another date… beyond them is a new promise with no pip back).
+export function brokenOn(db: Db, you: You, day: string) {
+  return db.query<{ bubble_id: string; friend_id: string; text: string; made_up: boolean }>(
+    `select p.bubble_id, p.friend_id, b.text,
+       exists (select 1 from bubbles m join bubble_members mp on mp.bubble_id = m.id
+               where m.makes_up_for_bubble_id = b.id and m.deleted_at is null and mp.user_id = p.user_id
+                 and mp.friend_id = p.friend_id and mp.state = 'done' and m.day <= ${daySql("m.created_at", "$3")} + 7) as made_up
+     from bubble_members p join bubbles b on b.id = p.bubble_id
+     where p.user_id = $1 and b.kind = 'promise' and b.day = $2 and p.state = 'missed' and p.friend_id is not null
+       and b.deleted_at is null`,
+    [you.id, day, you.timeZone],
+  );
 }
 
 // When settling `day` ended a streak, it's kept for the lost sheet to show once (POST /streak/seen clears it).

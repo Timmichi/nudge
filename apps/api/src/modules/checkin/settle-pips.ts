@@ -116,20 +116,20 @@ async function brokenDaysWith(db: Db, you: You, friendId: string): Promise<Set<s
        and not exists (select 1 from pip_changes c where c.friend_id = $2 and c.bubble_id = b.id and c.reason = 'made_up')
        and not exists (select 1 from bubbles m join bubble_members mp on mp.bubble_id = m.id
                        where m.makes_up_for_bubble_id = b.id and m.deleted_at is null and mp.user_id = $1
-                         and mp.friend_id = $2 and mp.state = 'done')`,
-    [you.id, friendId],
+                         and mp.friend_id = $2 and mp.state = 'done' and m.day <= ${daySql("m.created_at", "$3")} + 7)`,
+    [you.id, friendId, you.timeZone],
   );
   return new Set(found.rows.map((r) => r.day));
 }
 
-// Broken promises with them made up on `day`: a promise from Pick a new day kept with them that day, within 7 days of
-// being made, for a break that took a pip and hasn't given it back yet.
+// Broken promises with them made up on `day`: a promise from Pick a new day kept with them that day, on a day picked
+// within 7 days of being made (not Another date… beyond them), for a break that took a pip and hasn't given it back.
 async function madeUpOn(db: Db, you: You, friendId: string, day: string): Promise<string[]> {
   const found = await db.query<{ id: string }>(
     `select distinct broken.id from bubbles m
      join bubble_members p on p.bubble_id = m.id and p.user_id = $1 and p.friend_id = $2
      join bubbles broken on broken.id = m.makes_up_for_bubble_id
-     where p.state = 'done' and p.done_on = $3 and p.done_on <= ${daySql("m.created_at", "$4")} + 7
+     where p.state = 'done' and p.done_on = $3 and m.day <= ${daySql("m.created_at", "$4")} + 7
        and exists (select 1 from pip_changes c where c.user_id = $1 and c.friend_id = $2 and c.bubble_id = broken.id
                    and c.reason = 'broken_promise')
        and not exists (select 1 from pip_changes c where c.user_id = $1 and c.friend_id = $2 and c.bubble_id = broken.id

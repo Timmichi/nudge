@@ -124,6 +124,20 @@ describe("pips when a day settles", () => {
     expect(await moved(after("2026-12-15"))).toEqual(["2026-12-15 Priya 2→1 overdue"]);
   });
 
+  // "A day picked from Another date… beyond those 7 days is a new promise with no pip back" (F4). Sam's Tuesday promise
+  // breaks; the new day picked is Jan 12, kept early on Wednesday. Break: the far make-up cancelling the loss.
+  it("gives no pip back for a make-up picked beyond the next 7 days", async () => {
+    accounts.clock.now = onDay("2026-12-08");
+    const basketball = (await make(a, { day: "2026-12-08", friendIds: [sam] })).json<{ id: string }>().id;
+    await call(a, "POST", `/v1/bubbles/${basketball}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    const later = randomUUID();
+    await call(a, "POST", `/v1/bubbles/${basketball}/new-day`, { id: later, day: "2027-01-12" });
+    await pool.query("update bubbles set created_at = $2 where id = $1", [later, onDay("2026-12-08")]);
+    accounts.clock.now = onDay("2026-12-09");
+    await call(a, "POST", `/v1/bubbles/${later}/done`, { actionId: randomUUID() });
+    expect(await moved(after("2026-12-09"))).toEqual(["2026-12-08 Sam 3→2 broken_promise"]);
+  });
+
   // CodeRabbit on #357: the day you add Sam counts toward his first pip. Break: Dec 1 left out, so no pip on Dec 3.
   it("counts the day a friend was added toward their first pip", async () => {
     await keptOn("2026-12-01");

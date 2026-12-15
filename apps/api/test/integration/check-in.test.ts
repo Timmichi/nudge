@@ -141,6 +141,29 @@ describe("GET /v1/check-in", () => {
   });
 });
 
+describe("what's at stake", () => {
+  // CodeRabbit on #359: Friday waits, Saturday showed up (it settles once Friday does), Sunday and Monday wait. Monday
+  // missed after Sunday would end Saturday's 1-day streak. Break: Saturday left out, so Monday never at stake.
+  it("counts a showed-up day between waiting days", async () => {
+    await pool.query("update users set created_at = '2026-12-11T09:00:00Z' where id = $1", [a.id]);
+    const on = async (day: string, kept = false) => {
+      accounts.clock.now = at(`${day}T09:00:00Z`);
+      const id = (await make(a, { day, friendIds: [sam] })).json<{ id: string }>().id;
+      if (kept) await call(a, "POST", `/v1/bubbles/${id}/done`, { actionId: randomUUID() });
+    };
+    await on("2026-12-11");
+    await on("2026-12-12", true);
+    await on("2026-12-13");
+    await on("2026-12-14");
+    accounts.clock.now = at("2026-12-15T09:00:00Z");
+    expect((await read(a)).days.map((d) => [d.day, d.streakAtRisk])).toEqual([
+      ["2026-12-11", false],
+      ["2026-12-13", false],
+      ["2026-12-14", true],
+    ]);
+  });
+});
+
 describe("POST /v1/check-in", () => {
   // Break: Yes counting on the day it was answered, paying nothing, or the day not settling as showed up.
   it("keeps a Yes on its own day, and settles the day as showed up", async () => {
@@ -238,6 +261,25 @@ describe("POST /v1/check-in", () => {
     expect((await read(a)).days).toEqual([]);
   });
 
+  // A late answer counts on the day it happened for stars, pip progress and rhythm; the day's result stands (main spec
+  // F2's backdated catch-up rule, 2026-12-07; spec 008). Break: Saturday's Yes paying stars only.
+  it("counts a late Yes on its own day for the rhythm and the next pip", async () => {
+    await pool.query("update pip_changes set at = $2 where user_id = $1", [a.id, SAT_10AM]);
+    const offer = await nudgeOn("just_in_time", "2026-12-12", SAT_10AM);
+    accounts.clock.now = SUN_10AM;
+    await submit(a, [{ bubbleId: offer, friendId: sam, answer: "yes" }]);
+    const caughtUp = await pool.query("select last_caught_up_on::text as d from friends where id = $1", [sam]);
+    expect(caughtUp.rows).toEqual([{ d: "2026-12-12" }]);
+    for (const day of ["2026-12-13", "2026-12-14"]) {
+      accounts.clock.now = at(`${day}T09:00:00Z`);
+      const id = (await make(a, { day, friendIds: [sam] })).json<{ id: string }>().id;
+      await call(a, "POST", `/v1/bubbles/${id}/done`, { actionId: randomUUID() });
+    }
+    accounts.clock.now = at("2026-12-15T09:00:00Z");
+    await read(a);
+    expect(await pipsOf(sam)).toBe(4);
+  });
+
   // Review of #366: a Yes on a late nudge (optional) whose day already settled pays on that day and says so; the day's
   // result stands. Break: stars paid but missing from the answer.
   it("reports the stars a Yes paid on a day that had already settled", async () => {
@@ -247,6 +289,27 @@ describe("POST /v1/check-in", () => {
     expect(await settled(a.id)).toEqual([{ day: "2026-12-12", result: "quiet", left_open: [] }]);
     const answer = await submit(a, [{ bubbleId: offer, friendId: sam, answer: "yes" }]);
     expect(answer.json()).toMatchObject({ days: [{ day: "2026-12-12", result: null, pips: [], stars: { kind: 10 } }] });
+  });
+});
+
+describe("POST /v1/check-in, several days", () => {
+  // "Submit settles the same way": day by day, in date order (specs/008-stars-streak "Settling"; CodeRabbit on #360).
+  // Sam is weekly and due Sat Dec 12; Saturday's rhythm nudge is moved to today, Sunday's promise with him kept. Break:
+  // Sunday's catch-up applied before Saturday settles, wiping Saturday's lost pip.
+  it("settles each day before the next day's answers", async () => {
+    await pool.query("update friends set rhythm_days = 7, rhythm_due_on = '2026-12-12', created_at = '2026-12-05T09:00:00Z' where id = $1", [sam]);
+    const playlist = await nudgeOn("rhythm", "2026-12-12");
+    accounts.clock.now = SUN_10AM;
+    const dinner = (await make(a, { day: "2026-12-13", friendIds: [sam] })).json<{ id: string }>().id;
+    accounts.clock.now = at("2026-12-14T09:00:00Z");
+    const answer = await submit(a, [
+      { bubbleId: playlist, friendId: sam, answer: "move_to_today" },
+      { bubbleId: dinner, friendId: sam, answer: "yes" },
+    ]);
+    expect(answer.json<{ days: { day: string; result: string; pips: { reason: string }[] }[] }>().days.map((d) => [d.day, d.result, d.pips.map((p) => p.reason)])).toEqual([
+      ["2026-12-12", "quiet", ["rhythm_ran_out"]],
+      ["2026-12-13", "showed_up", []],
+    ]);
   });
 });
 
@@ -290,6 +353,25 @@ describe("POST /v1/check-in, after a No", () => {
     const makeUp = await pool.query("select b.day::text as day, p.state from bubbles b join bubble_members p on p.bubble_id = b.id where b.makes_up_for_bubble_id = $1", [basketball]);
     expect(makeUp.rows).toEqual([{ day: "2026-12-13", state: "done" }]);
     expect(await pipsOf(sam)).toBe(3);
+  });
+
+  // Did it another day on a day that already settled: that day's result stays, and the stars, pip progress and rhythm
+  // count on it (the 2026-12-07 backdated catch-up rule, spec 008). Break: the done day re-settled, or paid on today.
+  it("counts a Did it another day on a settled day there, leaving its result", async () => {
+    await pool.query("update users set created_at = '2026-12-11T09:00:00Z' where id = $1", [a.id]);
+    const basketball = await basketballToday();
+    accounts.clock.now = SUN_10AM;
+    const answer = await submit(a, no(basketball, { after: "another_day", doneOn: "2026-12-11" }));
+    expect(answer.json<{ days: { day: string; result: string | null }[] }>().days.map((d) => [d.day, d.result])).toEqual([
+      ["2026-12-11", null],
+      ["2026-12-12", "quiet"],
+    ]);
+    expect(await settled(a.id)).toEqual([
+      { day: "2026-12-11", result: "quiet", left_open: [] },
+      { day: "2026-12-12", result: "quiet", left_open: [] },
+    ]);
+    const caughtUp = await pool.query("select last_caught_up_on::text as d from friends where id = $1", [sam]);
+    expect(caughtUp.rows).toEqual([{ d: "2026-12-11" }]);
   });
 
   // Break: "after" accepted on a Yes, or a date outside the last 7 days.

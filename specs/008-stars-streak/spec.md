@@ -128,6 +128,18 @@ stays provisional until the day settles, so an Undo that reopens something takes
 a day nobody came back to settles itself after 7 Next days. So a week with a miss, a win-back and a second miss takes a
 minute to test.
 
+**Late answers** (each follows the 2026-12-07 rule, main spec F2 "We caught up": a day that has already settled keeps
+its streak result; a late answer counts on the day it happened for stars, pip progress and rhythm):
+- A late Yes on an optional row of a settled day: the stars, pip progress and rhythm count on that day; its result stays.
+- Did it another day on a day that has already settled: that day's result stays; stars, pip progress and rhythm count on it.
+- Making up (main spec F4 "Making it up"): only the new promise picked from the 7 tiles and kept, or Did it another day
+  for a later day, gives the pip back; a day from Another date… beyond those 7 is a new promise with no pip back.
+
+**Later** (fixed before production; CodeRabbit on the F7 stack, 2026-12-15):
+- A Yes on a later day's rhythm nudge is skipped when an earlier promise's catch-up already closed it (#371).
+- Submit doesn't store its `actionId`, so a retry after a new day can answer that day's nudge (#360).
+- The 31-day cleanup of old waiting rows can close a later required day as quiet (#356).
+
 ## The API (OK'd 2026-12-14)
 
 | Route | New or changed | Answer |

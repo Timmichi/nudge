@@ -12,9 +12,10 @@ import { readBubble } from "../promises/read.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
 import { renewRhythms } from "../nudges/renew.js";
 import type { Award } from "../../rules/stars.js";
-import { streakOf, type Streak } from "../../rules/streak.js";
+import { atStake, dayResult, streakOf, type Settled, type Streak } from "../../rules/streak.js";
 import type { Db, FriendOn } from "../promises/read.js";
-import { closeRows, settleDay, settledDays, toToday, waitingRows, type DaySettled, type Waiting } from "./settle.js";
+import { brokenOn, closeRows, settleDay, settledDays, toToday, waitingRows, type DaySettled, type Waiting, type You } from "./settle.js";
+import { doneFor } from "./settle-pips.js";
 
 export interface Person {
   id: string;
@@ -162,15 +163,32 @@ async function markSettled(db: Db, person: Person, day: string, by: "submit" | "
   );
 }
 
+// The days after the last settled one and before today that wait for nothing, as they'll settle: for what's at stake on
+// a later waiting day (a showed-up Saturday between two waiting days counts).
+async function settlingBetween(db: Db, you: You, settled: Settled[], waiting: string[], today: string): Promise<Settled[]> {
+  const last = settled.at(-1)?.day;
+  const first = waiting[0];
+  if (first === undefined) return [];
+  const between: Settled[] = [];
+  for (let day = last === undefined ? first : addDays(last, 1); day < today; day = addDays(day, 1)) {
+    if (waiting.includes(day)) continue;
+    const broken = (await brokenOn(db, you, day)).rowCount ?? 0;
+    const did = (await doneFor(db, you, day, day)).size > 0;
+    between.push({ day, result: dayResult({ unanswered: 0, broken, didSomething: did }) });
+  }
+  return between;
+}
+
 // What's due now, inside the caller's transaction.
-async function settleDueIn(db: Db, person: Person, now: Date): Promise<DaySettled[]> {
+// upTo: settle no day after it (Submit settles each day before answering the next).
+async function settleDueIn(db: Db, person: Person, now: Date, upTo?: string): Promise<DaySettled[]> {
   const today = todayFor(person, now).date;
   const clock = clockFor(person, now);
   const you = { id: person.id, timeZone: person.timeZone };
   let rows = await waitingRows(db, you, today);
   const settled: DaySettled[] = [];
   const { start, days } = await unsettled(db, person, today, rows);
-  for (const step of stepsAt(person.timeZone, days, clock)) {
+  for (const step of stepsAt(person.timeZone, days.filter((d) => upTo === undefined || d.day <= upTo), clock)) {
     const on = rows.filter((r) => r.day === step.day);
     if (step.close !== null) {
       await closeRows(db, you, on, today, clock);
@@ -229,10 +247,12 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         const today = todayFor(person, now).date;
         const clock = clockFor(person, now);
         const rows = await waitingRows(db, { id: person.id, timeZone: person.timeZone }, today);
-        const settled = await settledDays(db, { id: person.id, timeZone: person.timeZone });
-        const ifMissed = [...settled];
+        const you = { id: person.id, timeZone: person.timeZone };
+        const settled = await settledDays(db, you);
+        const waiting = [...new Set(rows.map((r) => r.day))];
+        const between = await settlingBetween(db, you, settled, waiting, today);
         const days: CheckInDay[] = [];
-        for (const day of new Set(rows.map((r) => r.day))) {
+        for (const day of waiting) {
           const shown = await db.query<{ closes_at: Date }>(
             `insert into check_in_days (user_id, day, first_shown_at, closes_at) values ($1, $2, $3, $4)
              on conflict (user_id, day) do update set first_shown_at = coalesce(check_in_days.first_shown_at, excluded.first_shown_at),
@@ -240,10 +260,9 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
              returning closes_at`,
             [person.id, day, clock, closesAt(person.timeZone, day, clock)],
           );
-          ifMissed.push({ day, result: "missed" });
           days.push({
             day,
-            streakAtRisk: streakOf(ifMissed).lastLost?.on === day,
+            streakAtRisk: atStake(settled, between, waiting, day),
             closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
             rows: rows
               .filter((r) => r.day === day)
@@ -280,44 +299,50 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           if (!answersFor(row).includes(g.answer) || !afterFits(g, row, today)) return { status: "bad_request", reason: "wrong_answer" };
         }
         if (rows.some((r) => r.required && answerOf(r) === undefined)) return { status: "bad_request", reason: "unanswered" };
-        // In date order, so stars and rhythms count on each day in turn.
+        // Day by day, oldest first: each day's answers, then that day settles, before the next day's answers, so
+        // stars, rhythms and pips count on each day in turn (specs/008-stars-streak "Settling").
         const paid = new Map<string, Award[]>();
-        for (const row of rows) {
-          const g = answerOf(row);
-          // Read again: an earlier answer may have closed it (a kept promise floats off that friend's rhythm nudge).
-          const bubble = await readBubble(db, person.id, row.bubble.id);
-          const mine = bubble?.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId) ?? [];
-          if (bubble === null || mine.length === 0) continue;
-          const keep = async (on: string) => {
-            const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
-            paid.set(on, [...(paid.get(on) ?? []), ...awards]);
-          };
-          const answer = (state: string) =>
-            db.query(
-              `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
-                 and friend_id is not distinct from $3::uuid and state = 'open'`,
-              [row.bubble.id, person.id, row.friendId, state],
-            );
-          if (g?.answer === "yes") await keep(row.day);
-          else if (g?.answer === "skip") await answer("skipped");
-          else if (g?.answer === "move_to_today") await toToday(db, row.bubble.id, today, clock);
-          else if (g?.after === "friend_cancelled") {
-            await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
-            await answer("friend_cancelled");
-          } else if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) {
-            await keep(g.doneOn); // Done on or before its day: kept, counted that day.
-          } else if (g?.after === "another_day" && g.doneOn !== undefined && row.friendId !== null) {
-            // Later: broken (its day isn't cleared) and made up by a promise kept that day, as Pick a new day makes;
-            // made up before its day settles, it takes no pip (main spec F4 "Making it up").
-            await answer("missed");
-            const made = await makeUpKept(db, person.id, row.bubble.id, row.friendId, g.doneOn, today, clock);
-            paid.set(g.doneOn, [...(paid.get(g.doneOn) ?? []), ...made]);
-          } else if (g?.answer === "no") await answer("missed");
+        const days: (DaySettled | Earlier)[] = [];
+        for (const day of new Set(rows.map((r) => r.day))) {
+          const onDay = rows.filter((r) => r.day === day);
+          for (const row of onDay) {
+            const g = answerOf(row);
+            // Read again: an earlier answer may have closed it (a kept promise floats off that friend's rhythm nudge).
+            const bubble = await readBubble(db, person.id, row.bubble.id);
+            const mine = bubble?.rows.filter((r) => r.state === "open" && (r.friend?.id ?? null) === row.friendId) ?? [];
+            if (bubble === null || mine.length === 0) continue;
+            const keep = async (on: string) => {
+              const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
+              paid.set(on, [...(paid.get(on) ?? []), ...awards]);
+            };
+            const answer = (state: string) =>
+              db.query(
+                `update bubble_members set state = $4 where bubble_id = $1 and user_id = $2
+                   and friend_id is not distinct from $3::uuid and state = 'open'`,
+                [row.bubble.id, person.id, row.friendId, state],
+              );
+            if (g?.answer === "yes") await keep(row.day);
+            else if (g?.answer === "skip") await answer("skipped");
+            else if (g?.answer === "move_to_today") await toToday(db, row.bubble.id, today, clock);
+            else if (g?.after === "friend_cancelled") {
+              await renewRhythms(db, person.id, [row.friendId ?? ""], row.day, "cancelled", today);
+              await answer("friend_cancelled");
+            } else if (g?.after === "another_day" && g.doneOn !== undefined && g.doneOn <= row.day) {
+              await keep(g.doneOn); // Done on or before its day: kept, counted that day.
+            } else if (g?.after === "another_day" && g.doneOn !== undefined && row.friendId !== null) {
+              // Later: broken (its day isn't cleared) and made up by a promise kept that day, as Pick a new day makes;
+              // made up before its day settles, it takes no pip (main spec F4 "Making it up").
+              await answer("missed");
+              const made = await makeUpKept(db, person.id, row.bubble.id, row.friendId, g.doneOn, today, clock);
+              paid.set(g.doneOn, [...(paid.get(g.doneOn) ?? []), ...made]);
+            } else if (g?.answer === "no") await answer("missed");
+          }
+          // What was left blank settles as it stands.
+          await closeRows(db, you, onDay.filter((r) => answerOf(r) === undefined), today, clock);
+          await markSettled(db, person, day, "submit", clock);
+          days.push(...(await settleDueIn(db, person, now, day)));
         }
-        // What was left blank settles as it stands, and every day answered is settled, in order.
-        await closeRows(db, you, rows.filter((r) => answerOf(r) === undefined), today, clock);
-        for (const day of new Set(rows.map((r) => r.day))) await markSettled(db, person, day, "submit", clock);
-        const days: (DaySettled | Earlier)[] = await settleDueIn(db, person, now);
+        days.push(...(await settleDueIn(db, person, now)));
         // A Yes on a day that had already settled (an optional row) pays on that day, whose result stands, as a
         // backdated catch-up's does (main spec F7).
         for (const [day, awards] of paid) {
