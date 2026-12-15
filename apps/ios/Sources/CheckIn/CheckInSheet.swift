@@ -107,7 +107,8 @@ private struct CheckInCard: View {
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
     }
 
-    /// "Promise · No counts as broken", "Rhythm · every 2 weeks", "Just in time"; after days away, with the day.
+    /// "Promise · No counts as broken", "Rhythm · every 2 weeks", "Just in time", "Birthday"; after days away, with the
+    /// day.
     private var line: String {
         let day = LocalDay.words(row.day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
         let several = store.days.count > 1
@@ -120,6 +121,8 @@ private struct CheckInCard: View {
             return "Rhythm · \(Rhythm.words(friend?.rhythmDays).lowercased())"
         case .justInTime:
             return several ? "Just in time · \(day)" : "Just in time"
+        case .birthday:
+            return several ? "Birthday · \(day)" : "Birthday"
         }
     }
 }
