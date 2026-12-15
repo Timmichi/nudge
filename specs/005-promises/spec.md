@@ -13,7 +13,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    with no warning), an optional time, Counts as (no star numbers while choosing, F7), and a place for Help and Meet
    up. With friends on it, the card says "Only you see this. Nobody on it is told." If the words match one already on that day (ignoring capitals and extra spaces): "You already have 'Go
    for a run' on Tue. Add Sam to it?"; yes adds Sam to that promise.
-2. **Promise a nudge** (F6's drop): the same card, filled in; the nudge becomes the promise, it isn't copied.
+2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
+   the promise, it isn't copied; a rhythm nudge picks its day on its own sheet.
 3. **Move or edit it** before its day, freely ("Moved to Sat · no Kept your word bonus"). On its day the day is
    locked; everything else can change (the "Counts as · Meet up · Change" row), and you can add a person but not
    swap one.
