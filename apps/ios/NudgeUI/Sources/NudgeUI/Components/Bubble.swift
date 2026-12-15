@@ -71,7 +71,7 @@ public struct Bubble: Identifiable, Sendable {
     }
 }
 
-/// Draws a `Bubble` as big as its words need: at least `margin` (20 pt) between every line and the edge, with the
+/// Draws a `Bubble` as big as its words need: at least `margin` (26 pt) between every line and the edge, with the
 /// wrapping that gives the smallest circle. The stamp sits on the edge, its centre on
 /// the circle at 45° top right, inside the reported size, so layouts can space bubbles by their frames.
 public struct BubbleView: View {
@@ -79,7 +79,7 @@ public struct BubbleView: View {
     @Environment(\.colorScheme) private var scheme
 
     /// The least room between the words and the edge.
-    public static let margin: CGFloat = 20
+    public static let margin: CGFloat = 26
 
     public init(_ bubble: Bubble) {
         self.bubble = bubble
