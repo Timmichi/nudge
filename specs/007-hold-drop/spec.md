@@ -122,3 +122,5 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - Missing frames: the Text sheet with no draft (cap or AI failure), and Call with no number or several numbers.
 - Show up now · Call kept open while another phone changes the bubble (a promise's only friend swapped, its contact
   relinked): it follows the board, so "We talked" can finish the new friend's part. Two phones only; Tim's one can't.
+- A contact number saved with fullwidth digits ("(２１２) 555-0199") loses them in Call's link; numbers saved in
+  ordinary digits, as Contacts saves them in the US, are whole.
