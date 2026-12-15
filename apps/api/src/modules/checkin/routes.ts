@@ -1,0 +1,71 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import type { UserStore } from "../me/users.js";
+import { NotFound } from "../promises/routes.js";
+import { FriendOnShape } from "../promises/shape.js";
+import type { CheckInStore } from "./store.js";
+
+const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
+const Row = z.object({
+  bubbleId: z.string(),
+  // Who the row is for, as on a bubble; null for a promise to yourself.
+  friend: FriendOnShape.pick({ id: true, shortName: true, contactId: true }).nullable(),
+  title: z.string(),
+  kind: z.enum(["promise", "rhythm", "just_in_time", "birthday"]),
+  // False for a promise to yourself and a nudge Nudge made after the day started: it may be left blank.
+  required: z.boolean(),
+  // The row's two answers, in the order shown: Yes first.
+  answers: z.array(AnswerWord),
+});
+const Day = z.object({ day: z.string(), closesAt: z.iso.datetime(), rows: z.array(Row) });
+const Waiting = z.object({ days: z.array(Day) });
+
+const DAY_MS = 86_400_000;
+
+// The check-in (spec F7 "Settling a day"; specs/008-stars-streak "The API"). Needs your account (PUT /v1/me).
+export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.get(
+      "/v1/check-in",
+      {
+        schema: {
+          operationId: "getCheckIn",
+          summary: "The days waiting for your answers, oldest first",
+          description:
+            "Every earlier day with something still open: its rows (one per friend on a bubble), each with its two " +
+            "answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); " +
+            "closesAt is when it settles as it stands. Days whose time is up are settled before this answers.",
+          security: [{ bearerAuth: [] }],
+          response: { 200: Waiting, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const days = await checkIns.read(account, clock());
+        return {
+          days: days.map((d) => ({
+            day: d.day,
+            // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
+            closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
+            rows: d.rows.map((r) => ({
+              bubbleId: r.bubbleId,
+              friend:
+                r.friend === null
+                  ? null
+                  : { id: r.friend.id, shortName: r.friend.shortName, ...(r.friend.contactId === null ? {} : { contactId: r.friend.contactId }) },
+              title: r.title,
+              kind: r.kind,
+              required: r.required,
+              answers: r.answers,
+            })),
+          })),
+        };
+      },
+    );
+  };
+}

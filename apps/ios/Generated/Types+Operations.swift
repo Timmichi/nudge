@@ -14462,6 +14462,398 @@ internal enum Operations {
             }
         }
     }
+    /// The days waiting for your answers, oldest first
+    ///
+    /// Every earlier day with something still open: its rows (one per friend on a bubble), each with its two answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); closesAt is when it settles as it stands. Days whose time is up are settled before this answers.
+    ///
+    /// - Remark: HTTP `GET /v1/check-in`.
+    /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)`.
+    internal enum getCheckIn {
+        internal static let id: Swift.String = "getCheckIn"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/check-in/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getCheckIn.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.getCheckIn.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.getCheckIn.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            internal init(headers: Operations.getCheckIn.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload`.
+                        internal struct daysPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/closesAt`.
+                            internal var closesAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload`.
+                            internal struct rowsPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/bubbleId`.
+                                internal var bubbleId: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend`.
+                                internal struct friendPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend/id`.
+                                    internal var id: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend/shortName`.
+                                    internal var shortName: Swift.String
+                                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend/contactId`.
+                                    internal var contactId: Swift.String?
+                                    /// Creates a new `friendPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - id:
+                                    ///   - shortName:
+                                    ///   - contactId:
+                                    internal init(
+                                        id: Swift.String,
+                                        shortName: Swift.String,
+                                        contactId: Swift.String? = nil
+                                    ) {
+                                        self.id = id
+                                        self.shortName = shortName
+                                        self.contactId = contactId
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case id
+                                        case shortName
+                                        case contactId
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/friend`.
+                                internal var friend: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.friendPayload?
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/title`.
+                                internal var title: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/kind`.
+                                internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case promise = "promise"
+                                    case rhythm = "rhythm"
+                                    case just_in_time = "just_in_time"
+                                    case birthday = "birthday"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/kind`.
+                                internal var kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.kindPayload
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/required`.
+                                internal var required: Swift.Bool
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/answersPayload`.
+                                internal enum answersPayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case yes = "yes"
+                                    case no = "no"
+                                    case move_to_today = "move_to_today"
+                                    case skip = "skip"
+                                }
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/answers`.
+                                internal typealias answersPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.answersPayloadPayload]
+                                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rowsPayload/answers`.
+                                internal var answers: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.answersPayload
+                                /// Creates a new `rowsPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - bubbleId:
+                                ///   - friend:
+                                ///   - title:
+                                ///   - kind:
+                                ///   - required:
+                                ///   - answers:
+                                internal init(
+                                    bubbleId: Swift.String,
+                                    friend: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.friendPayload? = nil,
+                                    title: Swift.String,
+                                    kind: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.kindPayload,
+                                    required: Swift.Bool,
+                                    answers: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload.answersPayload
+                                ) {
+                                    self.bubbleId = bubbleId
+                                    self.friend = friend
+                                    self.title = title
+                                    self.kind = kind
+                                    self.required = required
+                                    self.answers = answers
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case bubbleId
+                                    case friend
+                                    case title
+                                    case kind
+                                    case required
+                                    case answers
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rows`.
+                            internal typealias rowsPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayloadPayload]
+                            /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/daysPayload/rows`.
+                            internal var rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload
+                            /// Creates a new `daysPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - closesAt:
+                            ///   - rows:
+                            internal init(
+                                day: Swift.String,
+                                closesAt: Foundation.Date,
+                                rows: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload.rowsPayload
+                            ) {
+                                self.day = day
+                                self.closesAt = closesAt
+                                self.rows = rows
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case closesAt
+                                case rows
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/days`.
+                        internal typealias daysPayload = [Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/json/days`.
+                        internal var days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - days:
+                        internal init(days: Operations.getCheckIn.Output.Ok.Body.jsonPayload.daysPayload) {
+                            self.days = days
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case days
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/200/content/application\/json`.
+                    case json(Operations.getCheckIn.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getCheckIn.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getCheckIn.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getCheckIn.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.getCheckIn.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.getCheckIn.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/401/content/json/error`.
+                        internal var error: Operations.getCheckIn.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getCheckIn.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/401/content/application\/json`.
+                    case json(Operations.getCheckIn.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getCheckIn.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getCheckIn.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getCheckIn.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.getCheckIn.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.getCheckIn.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/404/content/json/error`.
+                        internal var error: Operations.getCheckIn.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.getCheckIn.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/check-in/GET/responses/404/content/application\/json`.
+                    case json(Operations.getCheckIn.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.getCheckIn.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.getCheckIn.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.getCheckIn.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/check-in/get(getCheckIn)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.getCheckIn.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.getCheckIn.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.

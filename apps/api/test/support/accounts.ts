@@ -11,6 +11,7 @@ import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNoteStore } from "../../src/modules/notes/lines.js";
 import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
+import { checkInStore } from "../../src/modules/checkin/store.js";
 import type { Ai } from "../../src/modules/ai/nudges.js";
 
 // Two-account test support (spec F1): the real app and the real database, with sign-in tokens made here instead of
@@ -128,6 +129,7 @@ export async function testAccounts(
     commit: "unknown",
     stagingRoutes,
     nudges: { maker: createNudgeMaker(pool, null, { pretendDays: stagingRoutes }), days: pretendDays(pool) },
+    checkIns: checkInStore(pool),
   });
   await app.ready();
   return {

@@ -16,6 +16,7 @@ import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
+import { checkInStore } from "./modules/checkin/store.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -72,6 +73,7 @@ const app = buildApp(
     commit: buildCommit(process.env),
     stagingRoutes,
     nudges: { maker: nudges, days: pretendDays(pool) },
+    checkIns: checkInStore(pool),
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");

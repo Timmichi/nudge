@@ -1,12 +1,12 @@
 // The check-in (nudge-rebuild-spec F7 "Settling a day"; specs/008-stars-streak "The API"): the days waiting for an
-// answer, Submit, and settling what's due. One transaction per call, holding your 'keep:' lock (the same as every
+// answer and settling what's due. One transaction per call, holding your 'keep:' lock (the same as every
 // answer and the nightly job), so a Submit and the hourly job never settle a day twice. Every query is by your own id.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { daySql, todayFor } from "../../rules/day.js";
-import { closedBy, clockFor, stepsAt, type UnsettledDay } from "../../rules/checkin.js";
+import { answersFor, closedBy, closesAt, clockFor, stepsAt, type Answer, type UnsettledDay } from "../../rules/checkin.js";
 import { addDays } from "../../rules/today.js";
-import type { Db } from "../promises/read.js";
+import type { Db, FriendOn } from "../promises/read.js";
 import { closeRows, settleDay, waitingRows, type DaySettled, type Waiting } from "./settle.js";
 
 export interface Person {
@@ -15,12 +15,32 @@ export interface Person {
   daysAhead: number;
 }
 
+export interface CheckInRow {
+  bubbleId: string;
+  friend: FriendOn | null;
+  title: string;
+  kind: "promise" | "rhythm" | "just_in_time" | "birthday";
+  // A promise to yourself, or a nudge Nudge made after the day started: may be left blank.
+  required: boolean;
+  answers: [Answer, Answer];
+}
+
+export interface CheckInDay {
+  day: string;
+  closesAt: Date;
+  rows: CheckInRow[];
+}
+
 export interface CheckInStore {
   // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
   settleDue(person: Person, now: Date): Promise<DaySettled[]>;
+  // The days waiting for you, oldest first. The first read of a day starts its 12 hours.
+  read(person: Person, now: Date): Promise<CheckInDay[]>;
 }
 
 const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+
+const kindOf = (row: Waiting): CheckInRow["kind"] => (row.kind === "promise" ? "promise" : (row.nudgeType ?? "just_in_time"));
 
 // Your days from the first one not settled to yesterday, with their open rows and clocks. With none settled yet, from
 // the day you joined, but no more than 8 days back: an account from before F7 starts its streak now, and anything
@@ -101,6 +121,40 @@ export function checkInStore(pool: pg.Pool): CheckInStore {
       return inTransaction(pool, async (db) => {
         await lock(db, person.id);
         return settleDueIn(db, person, now);
+      });
+    },
+    read(person, now) {
+      return inTransaction(pool, async (db) => {
+        await lock(db, person.id);
+        await settleDueIn(db, person, now);
+        const today = todayFor(person, now).date;
+        const clock = clockFor(person, now);
+        const rows = await waitingRows(db, { id: person.id, timeZone: person.timeZone }, today);
+        const days: CheckInDay[] = [];
+        for (const day of new Set(rows.map((r) => r.day))) {
+          const shown = await db.query<{ closes_at: Date }>(
+            `insert into check_in_days (user_id, day, first_shown_at, closes_at) values ($1, $2, $3, $4)
+             on conflict (user_id, day) do update set first_shown_at = coalesce(check_in_days.first_shown_at, excluded.first_shown_at),
+               closes_at = coalesce(check_in_days.closes_at, excluded.closes_at)
+             returning closes_at`,
+            [person.id, day, clock, closesAt(person.timeZone, day, clock)],
+          );
+          days.push({
+            day,
+            closesAt: shown.rows[0]?.closes_at ?? closesAt(person.timeZone, day, clock),
+            rows: rows
+              .filter((r) => r.day === day)
+              .map((r) => ({
+                bubbleId: r.bubble.id,
+                friend: r.bubble.rows.find((x) => x.friend?.id === r.friendId)?.friend ?? null,
+                title: r.bubble.text,
+                kind: kindOf(r),
+                required: r.required,
+                answers: answersFor(r),
+              })),
+          });
+        }
+        return days;
       });
     },
   };
