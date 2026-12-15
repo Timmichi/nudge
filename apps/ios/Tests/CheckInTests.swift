@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+
+@testable import Nudge
+
+/// The check-in's answers before Submit (main spec F7, "Settling a day"; F4, "What happens to the promised thing"),
+/// with the server's GET and POST /check-in stood in for at their interface (F7 task 5 builds them).
+@MainActor struct CheckInTests {
+    /// Stands in for the server: the days it has waiting, and whether Submit goes through.
+    @MainActor final class Server: CheckInSource {
+        var days: [CheckInDay]
+        var accepts: Bool
+        private(set) var sent: [[CheckInStore.Sent]] = []
+
+        init(_ days: [CheckInDay], accepts: Bool = true) {
+            self.days = days
+            self.accepts = accepts
+        }
+
+        func waiting() async -> [CheckInDay]? { days }
+
+        func submit(actionId: String, answers: [CheckInStore.Sent]) async -> Bool {
+            sent.append(answers)
+            return accepts
+        }
+    }
+
+    private static let closes = Date(timeIntervalSince1970: 1_800_000_000)
+    private static let callPriya = CheckInRow(
+        bubbleId: "b1", friendId: "priya", title: "Call Priya", kind: .promise, answers: [.yes, .no], needsAnswer: true)
+    private static let textNoah = CheckInRow(
+        bubbleId: "b2", friendId: "noah", title: "Text Noah", kind: .rhythm, answers: [.yes, .moveToToday],
+        needsAnswer: true)
+    private static let run = CheckInRow(
+        bubbleId: "b3", friendId: nil, title: "Go for a run", kind: .promise, answers: [.yes, .no], needsAnswer: false)
+    private static let monday = CheckInDay(day: "2026-12-14", closesAt: closes, rows: [callPriya, textNoah, run])
+
+    private func store(_ server: Server) async -> CheckInStore {
+        let store = CheckInStore(source: server)
+        await store.read()
+        return store
+    }
+
+    // Break: the sheet not opening by itself on the first open, or opening again on every read (after each answer).
+    @Test func opensByItselfOnceAnOpen() async {
+        let store = await store(Server([Self.monday]))
+        #expect(store.shown)
+        store.shown = false
+        await store.read()
+        #expect(!store.shown)
+        store.opensOnNextRead = true
+        await store.read()
+        #expect(store.shown)
+    }
+
+    // Break: Submit going with a row unanswered, or waiting on a promise to yourself, which may be left blank.
+    @Test func submitWaitsForEveryRowButAPromiseToYourself() async {
+        let store = await store(Server([Self.monday]))
+        #expect(store.left == 2)
+        #expect(!store.canSubmit)
+        store.pick(.yes, for: Self.callPriya)
+        store.pick(.moveToToday, for: Self.textNoah)
+        #expect(store.left == 0)
+        #expect(store.canSubmit)
+    }
+
+    // Break: a No on a promise not asking "Still want to…?", or asking with nothing picked, so Submit stays off.
+    @Test func aNoOnAPromiseAsksWithSkipPicked() async {
+        let store = await store(Server([Self.monday]))
+        store.pick(.no, for: Self.callPriya)
+        store.pick(.yes, for: Self.textNoah)
+        #expect(store.stillWant[Self.callPriya.id] == .skip)
+        #expect(store.canSubmit)
+        // Pick a new day waits for its day.
+        store.stillWant[Self.callPriya.id] = .pickNewDay(nil)
+        #expect(!store.canSubmit)
+        store.stillWant[Self.callPriya.id] = .pickNewDay("2026-12-17")
+        #expect(store.canSubmit)
+        // Changing the No to a Yes drops the question.
+        store.pick(.yes, for: Self.callPriya)
+        #expect(store.stillWant[Self.callPriya.id] == nil)
+    }
+
+    // Break: Submit sending the question under a No that was changed to Yes, or losing your answers when it fails.
+    @Test func submitSendsTheAnswersAndKeepsThemWhenItFails() async {
+        let server = Server([Self.monday], accepts: false)
+        let store = await store(server)
+        store.pick(.no, for: Self.callPriya)
+        store.stillWant[Self.callPriya.id] = .friendCancelled
+        store.pick(.yes, for: Self.textNoah)
+        #expect(await store.submit() == nil)
+        #expect(store.failed)
+        #expect(store.answers.count == 2)
+
+        server.accepts = true
+        let sent = await store.submit()
+        #expect(
+            sent == [
+                .init(bubbleId: "b1", friendId: "priya", answer: .no, stillWant: .friendCancelled),
+                .init(bubbleId: "b2", friendId: "noah", answer: .yes, stillWant: nil),
+            ])
+        #expect(store.days.isEmpty)
+        #expect(store.pillWords(now: Self.closes) == nil)
+    }
+
+    // Break: the pill not counting down in the last hour (main spec F7: "closes in 42 min").
+    @Test func thePillCountsDownInTheLastHour() async {
+        let store = await store(Server([Self.monday]))
+        let early = Self.closes.addingTimeInterval(-3 * 3600)
+        #expect(store.pillWords(now: early) == "3 to settle · closes \(CheckInStore.time(Self.closes))")
+        #expect(store.pillWords(now: Self.closes.addingTimeInterval(-42 * 60)) == "3 to settle · closes in 42 min")
+    }
+}

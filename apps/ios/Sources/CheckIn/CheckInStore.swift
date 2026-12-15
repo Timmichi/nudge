@@ -1,0 +1,108 @@
+import Foundation
+import Observation
+
+/// The check-in (main spec F7, "Settling a day"; frames `Sheet/check-in · …`): the days waiting, your answers while
+/// you pick (nothing counts until Submit), and the "to settle" pill's words. It opens by itself on the first open with
+/// something waiting; Later closes it and the pill brings it back.
+@MainActor @Observable final class CheckInStore {
+    /// One answer as Submit sends it.
+    struct Sent: Equatable, Sendable {
+        let bubbleId: String
+        let friendId: String?
+        let answer: CheckInAnswer
+        /// After a No: what's asked under it, or nil.
+        let stillWant: StillWant?
+    }
+
+    private(set) var days: [CheckInDay] = []
+    /// Your picks by row, until Submit.
+    var answers: [String: CheckInAnswer] = [:]
+    /// What you picked under a No, by row.
+    var stillWant: [String: StillWant] = [:]
+    /// The sheet is showing.
+    var shown = false
+    private(set) var submitting = false
+    /// The last Submit didn't go through: the sheet says so and keeps your answers.
+    private(set) var failed = false
+    /// The next read that finds something waiting opens the sheet by itself: on opening the app, and each time it
+    /// comes back to the front.
+    var opensOnNextRead = true
+    let source: any CheckInSource
+
+    init(source: any CheckInSource) { self.source = source }
+
+    var rows: [CheckInRow] { days.flatMap(\.rows) }
+
+    /// Rows that still need an answer before Submit (a promise to yourself may be left blank), and picks under a No
+    /// still waiting for their day.
+    var left: Int {
+        rows.filter { $0.needsAnswer && answers[$0.id] == nil }.count
+            + stillWant.filter { answers[$0.key] == .no && $0.value.needsDay }.count
+    }
+
+    var canSubmit: Bool { !days.isEmpty && left == 0 && !submitting }
+
+    /// Reads what's waiting. A failed read keeps what was there.
+    func read() async {
+        guard let waiting = await source.waiting() else { return }
+        days = waiting
+        let ids = Set(rows.map(\.id))
+        answers = answers.filter { ids.contains($0.key) }
+        stillWant = stillWant.filter { ids.contains($0.key) }
+        if opensOnNextRead && !days.isEmpty {
+            opensOnNextRead = false
+            shown = true
+        }
+    }
+
+    func pick(_ answer: CheckInAnswer, for row: CheckInRow) {
+        answers[row.id] = answer
+        // A No on a promise asks "Still want to…?", with Skip picked.
+        if answer == .no && row.kind == .promise {
+            if stillWant[row.id] == nil { stillWant[row.id] = .skip }
+        } else {
+            stillWant[row.id] = nil
+        }
+        failed = false
+    }
+
+    /// Sends every answer and, when it went through, empties the check-in. Answers the sheet only: what Submit
+    /// settled (pips, stars, the streak) is read again with Today.
+    func submit() async -> [Sent]? {
+        guard canSubmit else { return nil }
+        submitting = true
+        defer { submitting = false }
+        let sent = rows.compactMap { row in
+            answers[row.id].map {
+                Sent(
+                    bubbleId: row.bubbleId, friendId: row.friendId, answer: $0,
+                    stillWant: $0 == .no ? stillWant[row.id] : nil)
+            }
+        }
+        guard await source.submit(actionId: UUID().uuidString, answers: sent) else {
+            failed = true
+            return nil
+        }
+        days = []
+        answers = [:]
+        stillWant = [:]
+        shown = false
+        return sent
+    }
+
+    /// The soonest closing time of the days waiting.
+    var closesAt: Date? { days.map(\.closesAt).min() }
+
+    /// The pill under the strip while anything waits: "3 to settle · closes 8:40 PM", in the last hour "3 to settle ·
+    /// closes in 42 min". nil with nothing waiting.
+    func pillWords(now: Date) -> String? {
+        guard let closesAt else { return nil }
+        let count = rows.count
+        let minutes = Int(closesAt.timeIntervalSince(now) / 60)
+        let closes = minutes < 60 ? "closes in \(max(minutes, 1)) min" : "closes \(Self.time(closesAt))"
+        return "\(count) to settle · \(closes)"
+    }
+
+    /// "8:40 PM".
+    static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+}
