@@ -29,7 +29,7 @@ import Observation
     /// The next read that finds something waiting opens the sheet by itself: on opening the app, and each time it
     /// comes back to the front.
     var opensOnNextRead = true
-    let source: any CheckInSource
+    private let source: any CheckInSource
 
     init(source: any CheckInSource) { self.source = source }
 
