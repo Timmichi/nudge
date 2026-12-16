@@ -11,6 +11,8 @@ enum PromiseCalls {
         let keptYourWord: Int
         /// Why nothing was added ("friend_today", "yourself_today", "week_full"); nil when stars were added.
         var noneBecause: String? = nil
+        /// This one reached the week's 800: its pill says so, and "Full week ★" plays.
+        var weekFull = false
         /// All your stars now.
         let starTotal: Int
         let changeId: String
@@ -47,7 +49,8 @@ enum PromiseCalls {
                 return .saved(
                     Kept(
                         stars: body.stars.kind, keptYourWord: body.stars.keptYourWord,
-                        noneBecause: body.stars.noneBecause?.rawValue, starTotal: body.starTotal,
+                        noneBecause: body.stars.noneBecause?.rawValue, weekFull: body.stars.weekFull == true,
+                        starTotal: body.starTotal,
                         changeId: body.changeId,
                         renewed: body.rhythmRenewed.map {
                             Renewed(friendId: $0.friendId, name: $0.shortName, nextDueOn: $0.nextDueOn)

@@ -12,8 +12,9 @@ import SwiftUI
     struct Pill: Identifiable, Equatable {
         enum Kind: Equatable {
             /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words. `noStars` is
-            /// the second line saying why nothing was added ("Already got stars for Noah today").
-            case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil)
+            /// the second line saying why nothing was added ("Already got stars for Noah today"); `weekFull` on the one that
+            /// reached the week's 800 ("· week's stars full", then "Full week ★").
+            case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil, weekFull: Bool = false)
             /// What you changed: "Called off" over "Basketball with Sam".
             case note(String, detail: String?)
             /// "Reminders are coming soon", until F11.
@@ -66,8 +67,17 @@ import SwiftUI
     /// The day Today's strip shows, the server's date; nil for today.
     var shownDay: String?
     private(set) var moment: Moment?
-    /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
+    /// Your stars, the header's chip: from Today, and from each answer that pays some; nil until one has said.
     private(set) var starTotal: Int?
+    /// This week's stars (Monday 3 AM to Monday 3 AM), from Today; nil until it has said.
+    private(set) var weekStars: Int?
+    /// The week's limit (main spec F7), and where the stars chip starts showing the week against it ("770 / 800").
+    static let weekLimit = 800
+    static let weekShownFrom = 700
+    /// The week for the stars chip, from 700 (never past the limit, even while a done is on its way); nil for the total.
+    var chipWeek: Int? {
+        weekStars.flatMap { $0 >= Self.weekShownFrom ? min($0, Self.weekLimit) : nil }
+    }
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
     /// Runs after every save that went through, once Today has been read again: Coming up reads again too.
@@ -132,6 +142,7 @@ import SwiftUI
         let settled = saved
         readsStarted += 1
         let read = readsStarted
+        let moves = starMoves
         let loaded = await TodayBoard.load(from: api)
         // A newer load replaced this one (Try again, back from Settings, a new day, a save's own read): its answer is
         // the one that counts.
@@ -144,6 +155,12 @@ import SwiftUI
         }
         // Saved before this read began, so this board already has them answered.
         saved.subtract(settled)
+        // The stars as the server counts them, unless they've moved here since this read began, or a save that moves
+        // them is still on its way: that one's own total comes with its answer, and the next read has it.
+        if let stars = board.stars, moves == starMoves, unanswered == 0 {
+            starTotal = stars.total
+            weekStars = stars.week
+        }
         serverBoard = board
         redraw()
         // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
@@ -214,7 +231,8 @@ import SwiftUI
         // Retried on its own key when only some friends' parts are kept: Priya's keep doesn't drop Sam's "went anyway".
         let key = friendIds.map { "\(promise.id)/\($0.sorted().joined(separator: ","))" } ?? promise.id
         moment = Moment(bubbleId: promise.id, kind: .done(stars: shown), counted: starTotal != nil)
-        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: starTotal == nil ? 0 : shown) {
+        let moved = starTotal == nil ? 0 : shown
+        await save("Keep", hiding: leaves ? promise.id : nil, bubble: key, stars: moved) {
             [api] in
             await PromiseCalls.keep(api, id: promise.id, actionId: actionId, friendIds: friendIds)
         } then: { [weak self] kept in
@@ -223,13 +241,17 @@ import SwiftUI
                 promise.isForYourself
                 ? .done(
                     nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord,
-                    noStars: Self.noStars(kept.noneBecause, names: ""))
+                    noStars: Self.noStars(kept.noneBecause, names: ""), weekFull: kept.weekFull)
                 : .done(
                     promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord,
-                    noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)))
+                    noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)), weekFull: kept.weekFull)
             // Only the newest save's total counts: answers can arrive out of order.
             let newest = move == self.starMoves
-            if newest { self.starTotal = kept.starTotal }
+            if newest {
+                self.starTotal = kept.starTotal
+                // The week moved by what the bubble showed; it paid what it paid (a ★80 can pay +30 at the limit).
+                self.weekStars = self.weekStars.map { $0 - moved + kept.stars + kept.keptYourWord }
+            }
             if kept.keptYourWord > 0 {
                 self.moment = Moment(
                     bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord), counted: newest)
@@ -495,9 +517,11 @@ import SwiftUI
         }
     }
 
-    /// Moves the header's stars, when the total is known.
+    /// Moves the header's stars, and this week's, when they're known.
     private func moveStars(by stars: Int) {
-        if stars != 0, let total = starTotal { starTotal = max(0, total + stars) }
+        guard stars != 0 else { return }
+        if let total = starTotal { starTotal = max(0, total + stars) }
+        if let week = weekStars { weekStars = max(0, week + stars) }
     }
 
     /// The done pill's second line when nothing was added, from the server's reason; the app never explains the math
@@ -580,12 +604,12 @@ enum TodaySheet {
 extension TodayBoard {
     /// The board without some bubbles: answered, they leave at once. The strip's counts wait for the next read.
     func hiding(_ ids: Set<String>) -> TodayBoard {
-        TodayBoard(
-            hasFriends: hasFriends,
-            days: days.map { day in
-                Day(
-                    date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
-                    done: day.done, total: day.total)
-            }, rerollsPaused: rerollsPaused)
+        var board = self
+        board.days = days.map { day in
+            Day(
+                date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
+                done: day.done, total: day.total)
+        }
+        return board
     }
 }

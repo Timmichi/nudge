@@ -76,23 +76,23 @@ extension TodayBoard {
 
     /// This board with one nudge's words changed.
     func with(_ id: String, _ words: Words) -> TodayBoard {
-        TodayBoard(
-            hasFriends: hasFriends,
-            days: days.map { day in
-                Day(
-                    date: day.date, name: day.name,
-                    open: day.open.map { item in
-                        guard item.id == id, let nudge = item.nudge else { return item }
-                        return Item(
-                            id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
-                            stars: words.stars ?? item.stars, countsAs: words.countsAs, friends: item.friends,
-                            promise: item.promise,
-                            nudge: Nudge(
-                                details: words.details, day: nudge.day, yours: words.yours,
-                                rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
-                            renewsRhythmFor: item.renewsRhythmFor)
-                    }, faces: day.faces, done: day.done, total: day.total)
-            }, rerollsPaused: rerollsPaused)
+        var board = self
+        board.days = days.map { day in
+            Day(
+                date: day.date, name: day.name,
+                open: day.open.map { item in
+                    guard item.id == id, let nudge = item.nudge else { return item }
+                    return Item(
+                        id: item.id, kind: item.kind, label: item.label, title: words.text, line: item.line,
+                        stars: words.stars ?? item.stars, countsAs: words.countsAs, friends: item.friends,
+                        promise: item.promise,
+                        nudge: Nudge(
+                            details: words.details, day: nudge.day, yours: words.yours,
+                            rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
+                        renewsRhythmFor: item.renewsRhythmFor)
+                }, faces: day.faces, done: day.done, total: day.total)
+        }
+        return board
     }
 }
 

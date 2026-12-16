@@ -95,9 +95,10 @@ struct FriendsView: View {
                         done.made.kind.done(with: done.name), systemImage: done.made.kind.systemImage,
                         stars: done.made.stars > 0 ? done.made.stars : nil)
                 } else {
-                    DoneToast(.friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil) {
-                        undo(done)
-                    }
+                    DoneToast(
+                        .friend(done.made.kind, done.name), stars: done.made.stars > 0 ? done.made.stars : nil,
+                        weekFull: done.made.weekFull
+                    ) { undo(done) }
                 }
             }
             .id(done.made.changeId)
