@@ -103,6 +103,36 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(sent).toHaveLength(0);
   });
 
+  // Spec 010, "Off switches" and decision 9 (#461's Later): a draft respects the chat's off switch and your pause, with
+  // no AI call; nudge_unavailable, so the app shows your details with no draft. Break: drafts still calling Claude
+  // while Nudge is off or paused for you.
+  it("answers nudge_unavailable while paused for you, with no AI call", async () => {
+    const id = await textPromise([sam], "2026-12-11");
+    await pool.query("update users set agent_paused_until = $2 where id = $1", [a.id, la("2026-12-11T03:00:00")]);
+    replies.push(answer("Hey Sam!"));
+    expect(await result(draft(a, id, sam))).toEqual([409, { error: "nudge_unavailable" }]);
+    expect(sent).toHaveLength(0);
+    // Past 3 AM the pause is over.
+    accounts.clock.now = la("2026-12-11T09:00:00");
+    expect(await result(draft(a, id, sam))).toEqual([200, { text: "Hey Sam!", draftsLeft: 3 }]);
+  });
+
+  it("answers nudge_unavailable while Nudge is switched off, with no AI call", async () => {
+    const on = accounts;
+    accounts = await testAccounts(pool, { ai, draftsOn: false });
+    try {
+      a = await signedUp("America/Los_Angeles");
+      await allow(a);
+      sam = await friend(a, "Sam");
+      replies.push(answer("Hey Sam!"));
+      expect(await result(draft(a, await textPromise(), sam))).toEqual([409, { error: "nudge_unavailable" }]);
+      expect(sent).toHaveLength(0);
+    } finally {
+      await accounts.app.close();
+      accounts = on;
+    }
+  });
+
   // Decision B and E: 4 drafts in all, the first plus 3 changes; "a first draft for another friend uses one too".
   // (What is sent: ai-text-draft.test.ts.) Break: a fifth draft allowed, or the count not going down.
   it("gives the first draft and 3 changes, then no_drafts_left", async () => {
