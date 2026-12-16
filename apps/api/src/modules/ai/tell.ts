@@ -19,8 +19,10 @@ export interface TellAsk {
   spoken: boolean;
   // Your friends' short names, for matching "Noah" (decision 11): never surnames, contact details or ids.
   friends: { id: string; shortName: string }[];
-  // Your Nudge day, your local time (HH:MM) and your time zone, for "Fri 7" and "tomorrow".
+  // Your Nudge day (until 3 AM, still yesterday's), the calendar date and time on your clock (HH:MM), and your time
+  // zone, for "Fri 7", "tomorrow" and "in an hour".
   today: string;
+  date: string;
   time: string;
   timeZone: string;
   // The card or nudge the message is about, as the app shows it; null for none.
@@ -67,8 +69,9 @@ send or change anything yourself.
 - answer.kind "off_topic": anything not about their friends and plans (homework, code, news, other chat).
 - answer.kind "cannot_help": it is about their friends and plans, but you can't make it into cards, ideas or feedback.
 - answer.kind "crisis": any mention of suicide or self-harm, about the user or someone else.
-- Dates are YYYY-MM-DD and times HH:MM (24 hours), worked out from "today" and "time". A promise is on today or later;
-  a reminder's pings are after "time" today or on a later day. Leave a field you can't tell from the message empty and
+- Dates are YYYY-MM-DD and times HH:MM (24 hours). "today" is the user's day, which runs until 3 AM: a promise is on
+  today or later, and "tomorrow" is the day after it. "date" and "time" are the calendar date and clock now: a
+  reminder's pings are calendar dates and times after them. Leave a field you can't tell from the message empty and
   list it in needed.
 - friends and friend name people by the short name the user used. Never add a surname.
 - countsAs: ask in order and take the first yes. Nothing reaches them: think_of_them. A thing changes hands: give. A
@@ -119,7 +122,9 @@ type Form = z.infer<typeof Form>;
 const length = (text: string): number => Array.from(text).length;
 
 // What is sent about the friend: as for a nudge (sentAbout), or with no rhythm their name and last bubbles.
-function aboutSent({ shortName, rhythm, recent }: AboutFriend) {
+// `titles` are the bubbles' titles as sent (masked).
+function aboutSent({ shortName, rhythm, recent: bubbles }: AboutFriend, titles: string[]) {
+  const recent = bubbles.map((bubble, i) => ({ ...bubble, title: titles[i] ?? "" }));
   if (rhythm !== null) return sentAbout({ shortName, rhythmDays: rhythm.days, dueOn: rhythm.dueOn, recent });
   return { name: shortName, recent: recent.slice(0, 10) };
 }
@@ -127,15 +132,18 @@ function aboutSent({ shortName, rhythm, recent }: AboutFriend) {
 function tellRequest(ask: TellAsk, masked: string[]): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = masked;
   const turns = ask.turns.map((turn, i) => ({ from: turn.from, text: rest[i] ?? "" }));
-  const notes = rest.slice(ask.turns.length);
+  const recent = ask.about?.recent ?? [];
+  const titles = rest.slice(ask.turns.length, ask.turns.length + recent.length);
+  const notes = rest.slice(ask.turns.length + recent.length);
   const sent = {
     today: ask.today,
+    date: ask.date,
     time: ask.time,
     timeZone: ask.timeZone,
     friends: ask.friends.map((f) => f.shortName),
     turns,
     ...(ask.pinned === null ? {} : { pinned }),
-    ...(ask.about === null ? {} : { about: aboutSent(ask.about) }),
+    ...(ask.about === null ? {} : { about: aboutSent(ask.about, titles) }),
     message,
     spoken: ask.spoken,
   };
@@ -186,11 +194,15 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
 // a harmful message is one strike (gate.ts, strike).
 export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId: string, now: Date): Promise<Told> {
   // Phone numbers and emails never go (decision 11): yours come back in the answer, the notes' never do.
+  // The friend's bubble titles and notes are masked too, never put back.
   const yours = [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text)];
-  const masked = mask([...yours, ...(ask.about?.notes ?? [])], yours.length);
+  const theirs = [...(ask.about?.recent.map((b) => b.title) ?? []), ...(ask.about?.notes ?? [])];
+  const masked = mask([...yours, ...theirs], yours.length);
+  // The check reads all you sent: the message, the pinned bubble and the turns.
+  const checkedWords = masked.texts.slice(0, yours.length).filter((text) => text.length > 0).join("\n\n");
   const [answer, check] = await Promise.all([
     askOnce(ai, tellRequest(ask, masked.texts), TELL_WAIT),
-    askOnce(ai, screenRequest(masked.texts[0] ?? ""), TELL_WAIT),
+    askOnce(ai, screenRequest(checkedWords), TELL_WAIT),
   ]);
   const safety = screened(check);
   const tokens = (m: Message | null) => ({ inputTokens: m?.usage.input_tokens ?? 0, outputTokens: m?.usage.output_tokens ?? 0 });
@@ -206,9 +218,12 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   else if (read === null) [result, told] = ["failed", { outcome: "nudge_unavailable" }];
   else if (read.result === "refused") [result, told] = ["refused", { outcome: "cannot_help" }];
   else if (form === null) [result, told] = ["bad_answer", { outcome: "cannot_help" }];
-  else if (safety.result === "blocked") [result, told] = ["cannot_help", { outcome: "cannot_help" }];
+  // Harmful, or a check that failed or couldn't be read: no answer is shown without the check (decision 3).
+  else if (safety.result !== "ok") [result, told] = ["cannot_help", { outcome: "cannot_help" }];
   else [result, told] = [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
-  const words = result === "crisis" || told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output: JSON.stringify(told) };
+  // A crisis keeps no words; a failed call keeps no answer, so a retry calls again.
+  const words =
+    told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output: result === "failed" ? null : JSON.stringify(told) };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, ...tokens(answer) }, now);
   return told;
 }

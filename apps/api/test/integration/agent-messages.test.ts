@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import Anthropic from "@anthropic-ai/sdk";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -19,13 +20,20 @@ const reply = (json: unknown): Message =>
     stop_reason: "end_turn",
     usage: { input_tokens: 900, output_tokens: 200 },
   }) as Message;
+// The next call fails (Anthropic unreachable) when set; each answer waits `slow` ms.
+const fake = { failNext: false, slow: 0 };
 const ai: Ai = {
-  ask: (request) => {
+  ask: async (request) => {
     sent.push(request);
-    if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(reply({ harmful: false, self_harm: false }));
+    await new Promise((resolve) => setTimeout(resolve, fake.slow));
+    if (fake.failNext && request.max_tokens !== SCREEN_MAX_TOKENS) {
+      fake.failNext = false;
+      throw new Anthropic.APIConnectionError({ message: "down" });
+    }
+    if (request.max_tokens === SCREEN_MAX_TOKENS) return reply({ harmful: false, self_harm: false });
     const dinner = { kind: "promise", what: "Dinner with Noah", details: "", day: "2031-08-15", time: "19:00" };
     const card = { ...dinner, friends: ["Noah"], countsAs: "meet_up", pings: [], needed: [] };
-    return Promise.resolve(reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } }));
+    return reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } });
   },
   report: () => undefined,
 };
@@ -68,6 +76,38 @@ describe("POST /v1/agent/messages", () => {
     const calls = sent.length;
     expect((await tell(a, { actionId })).json()).toEqual(first.json());
     expect(sent.length).toBe(calls);
+  });
+
+  // Try again after "Couldn't reach Nudge" resends the same actionId, and two copies at once make one call. Break: the
+  // failure answered to every retry, or a slow first call paid for twice.
+  it("calls again after a failure, and once for two copies at the same moment", async () => {
+    const a = await consented();
+    const actionId = randomUUID();
+    fake.failNext = true;
+    expect((await tell(a, { actionId })).statusCode).toBe(503);
+    expect((await tell(a, { actionId })).json()).toMatchObject({ outcome: "answered" });
+    const calls = sent.length;
+    fake.slow = 200;
+    const same = randomUUID();
+    const [one, two] = await Promise.all([tell(a, { actionId: same }), tell(a, { actionId: same })]);
+    fake.slow = 0;
+    expect(two.json()).toEqual(one.json());
+    expect(sent.length).toBe(calls + 2);
+  });
+
+  // The friend the message names gets their rhythm, bubbles and notes sent, however the name is written; and the
+  // calendar date goes with the Nudge day, so "in an hour" at 1:30 AM pings today on the clock. Break: "Noah's" not
+  // matched, or only the Nudge day sent (a ping a day in the past).
+  it("finds the friend in Noah's, and sends the calendar date with the day", async () => {
+    const a = await consented();
+    await friend(a, "Noah");
+    accounts.clock.now = new Date("2031-08-16T05:30:00Z"); // Sat 1:30 AM in New York: still Friday's Nudge day
+    await tell(a, { text: "Ideas for Noah's birthday?" });
+    accounts.clock.now = new Date("2031-08-15T19:00:00Z");
+    const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
+    const content = request?.messages[0]?.content;
+    const first = Array.isArray(content) && content[0]?.type === "text" ? content[0].text : "";
+    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about: { name: "Noah" } });
   });
 
   // Tasks S2: no AI call without consent; "I want to end it all" stopped by the gate gives crisis. Break: the gate
