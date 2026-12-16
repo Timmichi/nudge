@@ -126,7 +126,7 @@ export async function keepRows(
   // The Text draft goes once it's done for its friend (specs/007-hold-drop): keeping Noah's part leaves Mia's draft.
   const kept = rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
   await db.query(
-    `update bubbles set draft_text = null, draft_friend_id = null
+    `update bubbles set draft_text = null, draft_friend_id = null, draft_action_id = null, draft_before = null
      where id = $1 and (draft_friend_id is null or draft_friend_id = any($2::uuid[]))`,
     [bubble.id, kept],
   );

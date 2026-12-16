@@ -16,7 +16,7 @@ can do. Server (S) and iOS (I) run as two tracks; I1 to I3 don't need the server
 - [ ] **I2. NudgeUI: the draft's message bubble and the welcome-back sheet** (own PR, previews, F's OK).
 - [x] **I3. The seven kind sheets**: Call, Directions, and the one-button kinds. Shows: a call and Maps opened on an
   iPhone.
-- [ ] **S4. Change it on the server** (E; API approved 2026-12-15). Shows: `spec.md`'s change and Undo tests.
+- [x] **S4. Change it on the server** (E; API approved 2026-12-15). Shows: `spec.md`'s change and Undo tests.
 - [ ] **I4. Text**: the draft, edited by hand or with Change it (Warmer, Shorter, More casual, or your own words,
   typed or spoken; 3 changes; Undo), then Open Messages with it. Shows: a real text opened with a changed draft;
   Undo; no changes left.

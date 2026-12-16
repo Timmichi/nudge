@@ -44,6 +44,7 @@ const draft = (who: Signed, id: string, friendId: string, body: Record<string, u
 // A change (E): what to change and the words in the bubble now.
 const change = (who: Signed, id: string, friendId: string, asked: string, current: string, actionId: string = randomUUID()) =>
   request(who, "POST", `/v1/bubbles/${id}/draft`, { actionId, friendId, change: asked, current });
+const undo = (who: Signed, id: string, actionId: string) => request(who, "POST", `/v1/bubbles/${id}/draft/undo`, { actionId });
 const result = async (reply: ReturnType<typeof draft>): Promise<[number, unknown]> => {
   const r = await reply;
   return [r.statusCode, r.json<unknown>()];
@@ -101,6 +102,76 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(sent).toHaveLength(4);
   });
 
+  // "A change rewrites `current` as asked": your hand edits are what's changed, and a resend of a first draft after a
+  // newer one is draft_replaced, never the newer words (S4). Break: the saved draft changed instead of your words, or a
+  // resend answering another request's words.
+  it("rewrites the words you have now, and answers draft_replaced to a first draft's resend after it", async () => {
+    const id = await textPromise();
+    const first = { actionId: randomUUID(), friendId: sam };
+    replies.push(answer("Hey Sam!"), answer("Hey Sam, so proud of you! Lunch Friday?"));
+    await request(a, "POST", `/v1/bubbles/${id}/draft`, first);
+    expect(await result(change(a, id, sam, "warmer", "Hey Sam! Lunch Friday?"))).toEqual([
+      200,
+      { text: "Hey Sam, so proud of you! Lunch Friday?", draftsLeft: 2 },
+    ]);
+    expect(JSON.stringify(sent[1]?.messages)).toContain("Lunch Friday?");
+    expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, first))).toEqual([409, { error: "draft_replaced" }]);
+  });
+
+  // "A change that fails (nudge_unavailable) keeps your words in the bubble and uses no change." Break: a failed change
+  // counted, or the saved draft lost.
+  it("keeps the draft and uses no change when a change fails", async () => {
+    const id = await textPromise();
+    const first = { actionId: randomUUID(), friendId: sam };
+    replies.push(answer("Hey Sam!"), new Anthropic.APIConnectionTimeoutError());
+    await request(a, "POST", `/v1/bubbles/${id}/draft`, first);
+    expect(await result(change(a, id, sam, "warmer", "Hey Sam!"))).toEqual([409, { error: "nudge_unavailable" }]);
+    expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, first))).toEqual([200, { text: "Hey Sam!", draftsLeft: 3 }]);
+  });
+
+  // "A resent change whose save never landed is tried again, even at the limit, and counts as one change ... unless a
+  // newer draft was saved since: then it's draft_replaced." A save that never landed is a call logged ok with nothing
+  // saved after it (the server stopped in between). Break: the resend refused at the limit, counted twice, or
+  // answered with older words.
+  it("tries a resent change whose save never landed again, even at the limit, unless a newer draft was saved", async () => {
+    const id = await textPromise();
+    replies.push(answer("One"), answer("Two"), answer("Three"));
+    await draft(a, id, sam);
+    await change(a, id, sam, "warmer", "One");
+    await change(a, id, sam, "shorter", "Two");
+    const lost = randomUUID();
+    const older = randomUUID();
+    await pool.query(
+      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id, action_id)
+       values ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $2, $3, $4),
+              ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $5, $3, $6)`,
+      [a.id, la("2026-12-10T10:01:00"), id, lost, la("2026-12-10T09:59:00"), older],
+    );
+    expect(await result(change(a, id, sam, "casual", "Three"))).toEqual([409, { error: "no_drafts_left" }]);
+    expect(await result(change(a, id, sam, "casual", "Three", older))).toEqual([409, { error: "draft_replaced" }]);
+    replies.push(answer("Three, casually"));
+    expect(await result(change(a, id, sam, "casual", "Three", lost))).toEqual([200, { text: "Three, casually", draftsLeft: 0 }]);
+  });
+
+  // "Unless a newer draft was saved since": a lost change tried again and saved is newer than a request made before
+  // that retry. Break: the retried draft dated by its first, lost call, so the older request's resend overwrites it.
+  it("answers draft_replaced to a lost change resent after another lost change was tried again and saved", async () => {
+    const id = await textPromise();
+    replies.push(answer("One"));
+    await draft(a, id, sam);
+    const [first, second] = [randomUUID(), randomUUID()];
+    await pool.query(
+      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id, action_id)
+       values ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $2, $3, $4),
+              ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $5, $3, $6)`,
+      [a.id, la("2026-12-10T10:01:00"), id, first, la("2026-12-10T10:02:00"), second],
+    );
+    accounts.clock.now = la("2026-12-10T10:03:00");
+    replies.push(answer("One, warmer"));
+    expect((await result(change(a, id, sam, "warmer", "One", first)))[0]).toBe(200);
+    expect(await result(change(a, id, sam, "shorter", "One", second))).toEqual([409, { error: "draft_replaced" }]);
+  });
+
   // "A resent actionId that already got a draft answers the saved draft, with no AI call and no draft used, even at
   // the limit". Break: a resend calling Nudge again, using a draft, or refused at the limit.
   it("answers a resend with the saved draft and no call, even after the last draft and at the daily limit", async () => {
@@ -155,6 +226,7 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect((await request(a, "POST", `/v1/bubbles/${id}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
     expect(await result(request(a, "POST", `/v1/bubbles/${id}/draft`, body))).toEqual([409, { error: "not_open" }]);
     expect(await result(draft(a, id, sam))).toEqual([409, { error: "not_open" }]);
+    expect(await result(undo(a, id, body.actionId))).toEqual([409, { error: "not_open" }]);
     const kept = await pool.query("select draft_text, draft_friend_id from bubbles where id = $1", [id]);
     expect(kept.rows).toEqual([{ draft_text: null, draft_friend_id: null }]);
   });
@@ -220,6 +292,50 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(await result(draft(a, id, priya))).toEqual([400, { error: "bad_request" }]);
     expect(await result(draft(a, yourself, sam))).toEqual([400, { error: "bad_request" }]);
     expect(await result(draft(b, id, sam))).toEqual([404, { error: "not_found" }]);
+    expect(await result(undo(b, id, randomUUID()))).toEqual([404, { error: "not_found" }]);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("POST /v1/bubbles/:id/draft/undo", () => {
+  // E: "Made it warmer · Undo brings the earlier words back and gives the change back"; the API: "No AI call ... one
+  // step back only ... already given back, it's this Undo resent, and it answers the same words"; "a resent change
+  // after its Undo is draft_replaced". Break: Undo calling Nudge, not giving the change back, giving it back twice,
+  // undoing a first draft, or the undone change's words answered again.
+  it("brings the words before a change back, gives the change back once, and answers the same when resent", async () => {
+    const id = await textPromise();
+    const first = randomUUID();
+    const warmer = randomUUID();
+    replies.push(answer("Hey Sam!"), answer("Hey Sam, miss you! Call 415-555-0199"));
+    await request(a, "POST", `/v1/bubbles/${id}/draft`, { actionId: first, friendId: sam });
+    await change(a, id, sam, "warmer", "Hey Sam! Call 415-555-0199", warmer);
+    expect(await result(undo(a, id, warmer))).toEqual([200, { text: "Hey Sam! Call 415-555-0199", draftsLeft: 3 }]);
+    expect(await result(undo(a, id, warmer))).toEqual([200, { text: "Hey Sam! Call 415-555-0199", draftsLeft: 3 }]);
+    expect(await result(change(a, id, sam, "warmer", "Hey Sam! Call 415-555-0199", warmer))).toEqual([409, { error: "draft_replaced" }]);
+    expect(await result(undo(a, id, first))).toEqual([409, { error: "nothing_to_undo" }]);
+    expect(sent).toHaveLength(2);
+  });
+
+  // "Anything else is 409 nothing_to_undo (a newer draft since, an older change's late resend, a change whose save
+  // never landed)", and after another friend's first draft. Break: Undo reaching past the latest draft, or across
+  // friends.
+  it("answers nothing_to_undo after a newer draft, after another friend's first draft, and for a change never saved", async () => {
+    const both = await textPromise([sam, priya]);
+    const older = randomUUID();
+    const newer = randomUUID();
+    replies.push(answer("Hey Sam!"), answer("Sam!"), answer("Sam."), answer("Hey Priya!"));
+    await draft(a, both, sam);
+    await change(a, both, sam, "warmer", "Hey Sam!", older);
+    await change(a, both, sam, "shorter", "Sam!", newer);
+    expect(await result(undo(a, both, older))).toEqual([409, { error: "nothing_to_undo" }]);
+    await draft(a, both, priya);
+    expect(await result(undo(a, both, newer))).toEqual([409, { error: "nothing_to_undo" }]);
+    const lost = randomUUID();
+    await pool.query(
+      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id, action_id)
+       values ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $2, $3, $4)`,
+      [a.id, la("2026-12-10T10:01:00"), both, lost],
+    );
+    expect(await result(undo(a, both, lost))).toEqual([409, { error: "nothing_to_undo" }]);
   });
 });
