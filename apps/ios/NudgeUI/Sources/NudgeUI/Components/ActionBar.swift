@@ -78,7 +78,7 @@ public struct ActionOrb: View {
     }
 }
 
-/// The box docked on the keyboard (spec 009): "＋ Promise" and "＋ Reminder" above it make one by hand, with no AI. Roomy
+/// The box docked on the keyboard (spec 009), under `MakeChips`, which make one by hand with no AI. Roomy
 /// like a compose box, two lines tall when empty, it grows as the words wrap up to `tallest`, then scrolls (Tim,
 /// 2026-12-15). Its button is the mic while it's empty, send once there are words, and stop while listening, in the
 /// box's bottom-right corner.
@@ -87,8 +87,6 @@ public struct ActionBox: View {
     let listening: Bool
     let onSoftPage: Bool
     let typing: FocusState<Bool>.Binding
-    let onPromise: () -> Void
-    let onReminder: () -> Void
     let onSpeak: () -> Void
     let onSend: () -> Void
     let tallest: CGFloat?
@@ -108,15 +106,12 @@ public struct ActionBox: View {
     ///   - tallest: the most the box grows to: half the room above the keyboard. `nil` until that's known: five lines.
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
-        onPromise: @escaping () -> Void, onReminder: @escaping () -> Void, onSpeak: @escaping () -> Void,
-        onSend: @escaping () -> Void, tallest: CGFloat? = nil
+        onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil
     ) {
         _text = text
         self.listening = listening
         self.onSoftPage = onSoftPage
         self.typing = typing
-        self.onPromise = onPromise
-        self.onReminder = onReminder
         self.onSpeak = onSpeak
         self.onSend = onSend
         self.tallest = tallest
@@ -144,36 +139,29 @@ public struct ActionBox: View {
     private var talks: Bool { !listening && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
-            HStack(spacing: NudgeSpace.s) {
-                makeChip("Promise", action: onPromise)
-                makeChip("Reminder", action: onReminder)
-            }
-            .padding(.leading, NudgeSpace.xs)
-            HStack(alignment: .bottom, spacing: NudgeSpace.s) {
-                Group {
-                    if listening {
-                        HStack(spacing: NudgeSpace.s) {
-                            ListeningBars(still: reduceMotion)
-                            Text("Listening…").font(NudgeFont.body(17, .regular, relativeTo: .body))
-                                .foregroundStyle(NudgeColor.inkSoft)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        TextField("Tell Nudge anything…", text: $text, axis: .vertical)
-                            .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-                            .lineLimit(2...mostLines)
-                            .focused(typing)
+        HStack(alignment: .bottom, spacing: NudgeSpace.s) {
+            Group {
+                if listening {
+                    HStack(spacing: NudgeSpace.s) {
+                        ListeningBars(still: reduceMotion)
+                        Text("Listening…").font(NudgeFont.body(17, .regular, relativeTo: .body))
+                            .foregroundStyle(NudgeColor.inkSoft)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField("Tell Nudge anything…", text: $text, axis: .vertical)
+                        .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
+                        .lineLimit(2...mostLines)
+                        .focused(typing)
                 }
-                // Listening keeps the empty box's two lines, so the box doesn't jump.
-                .frame(minHeight: 2 * lineHeight)
-                .padding(.vertical, Self.inside)
-                button.padding(.bottom, Self.corner)
             }
-            .padding(.leading, 18).padding(.trailing, Self.corner)
-            .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: onSoftPage, interactive: false)
+            // Listening keeps the empty box's two lines, so the box doesn't jump.
+            .frame(minHeight: 2 * lineHeight)
+            .padding(.vertical, Self.inside)
+            button.padding(.bottom, Self.corner)
         }
+        .padding(.leading, 18).padding(.trailing, Self.corner)
+        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: onSoftPage, interactive: false)
     }
 
     private var button: some View {
@@ -188,22 +176,6 @@ public struct ActionBox: View {
         .buttonStyle(.plain)
         .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: talks)
         .accessibilityLabel(listening ? "Stop" : talks ? "Talk instead" : "Send")
-    }
-
-    private func makeChip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: "plus").font(.system(size: 13, weight: .bold))
-                Text(title).font(NudgeFont.body(15, .semibold, relativeTo: .subheadline))
-            }
-            .foregroundStyle(NudgeColor.ink)
-            .padding(.horizontal, 14)
-            .frame(height: 36)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .nudgeChromeGlass(in: Capsule(), onSoftPage: onSoftPage)
-        .accessibilityLabel("New \(title.lowercased())")
     }
 }
 
@@ -291,12 +263,12 @@ public struct RemindersButton: View {
     VStack(spacing: NudgeSpace.xl) {
         ForEach(Array([$empty, $words, $long].enumerated()), id: \.offset) { _, text in
             ActionBox(
-                text: text, listening: false, onSoftPage: true, typing: $typing, onPromise: {}, onReminder: {},
+                text: text, listening: false, onSoftPage: true, typing: $typing,
                 onSpeak: {}, onSend: {}, tallest: 220)
         }
         ActionBox(
-            text: $empty, listening: true, onSoftPage: true, typing: $typing, onPromise: {}, onReminder: {},
-            onSpeak: {}, onSend: {})
+            text: $empty, listening: true, onSoftPage: true, typing: $typing, onSpeak: {},
+            onSend: {})
         ActionOrb {}
     }
     .padding(NudgeChrome.keyboardInset).nudgeSoftPage()
@@ -311,8 +283,8 @@ public struct RemindersButton: View {
             RemindersButton(left: 1) {}
         }
         ActionBox(
-            text: $words, listening: false, onSoftPage: true, typing: $typing, onPromise: {}, onReminder: {},
-            onSpeak: {}, onSend: {})
+            text: $words, listening: false, onSoftPage: true, typing: $typing, onSpeak: {},
+            onSend: {})
         ActionOrb {}
     }
     .padding().nudgeSoftPage().preferredColorScheme(.dark)

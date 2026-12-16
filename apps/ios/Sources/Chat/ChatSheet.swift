@@ -34,12 +34,14 @@ struct ChatSheet: View {
                 .onChange(of: store.items.count) { scrollToEnd(scroll) }
                 .onChange(of: store.cooking) { scrollToEnd(scroll) }
             }
-            ActionBox(
-                text: $store.draft, listening: false, onSoftPage: true, typing: $typing, onPromise: onPromise,
-                onReminder: { store.say("Reminders are coming soon") },
-                onSpeak: { store.say("Talking to Nudge is coming soon") },
-                onSend: send, tallest: 160
-            )
+            VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
+                MakeChips(
+                    onSoftPage: true, onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
+                    onNote: { store.say("Notes are coming soon") })
+                ActionBox(
+                    text: $store.draft, listening: false, onSoftPage: true, typing: $typing,
+                    onSpeak: { store.say("Talking to Nudge is coming soon") }, onSend: send, tallest: 160)
+            }
             .padding(NudgeChrome.keyboardInset)
         }
         .onAppear {
