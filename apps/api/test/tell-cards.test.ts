@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { putBack } from "../src/modules/ai/contact-details.js";
+import { checkedCards, type CardForm } from "../src/modules/ai/tell-cards.js";
+
+// Nudge's cards, checked before the app sees them (specs/010-nudge-agent, "The AI calls" and decision 9's limits).
+// Wed Jul 16 2031, 3 PM in New York.
+const NOW = new Date("2031-07-16T19:00:00Z");
+const NOAH = "6f1c1b7e-0000-4000-8000-000000000001";
+const context = {
+  friends: [
+    { id: NOAH, shortName: "Noah" },
+    { id: "6f1c1b7e-0000-4000-8000-000000000002", shortName: "Sam" },
+    { id: "6f1c1b7e-0000-4000-8000-000000000003", shortName: "Sam" },
+  ],
+  today: "2031-07-16",
+  timeZone: "America/New_York",
+};
+const same = (text: string) => text;
+const check = (...cards: CardForm[]) => checkedCards(cards, context, same, NOW);
+
+const promise: CardForm = {
+  kind: "promise",
+  what: "Dinner with Noah",
+  details: "",
+  day: "2031-07-18",
+  time: "19:00",
+  friends: ["Noah"],
+  countsAs: "meet_up",
+  pings: [{ day: "2031-07-18", time: "18:00" }],
+  needed: [],
+};
+const reminder: CardForm = {
+  kind: "reminder",
+  what: "Send Sam the photos",
+  details: "",
+  friend: null,
+  happensOn: "2031-07-20",
+  pings: [{ day: "2031-07-18", time: "09:00" }],
+  needed: [],
+};
+const note: CardForm = { kind: "note", line: "Noah starts at Acme Mon", friend: "Noah" };
+
+describe("checkedCards", () => {
+  // Spec: "A name the agent returns that isn't one of your friends becomes 'Who is Lily?'"; two Sams can't be told
+  // apart either. Break: an unknown name dropped (the card silently for nobody), or the first Sam picked.
+  it("matches names to your friends, any case, and lists the rest", () => {
+    const [card] = check({ ...promise, friends: ["noah", "Noah", "Lily", "Sam"] }) ?? [];
+    expect(card).toMatchObject({ friendIds: [NOAH], unknownNames: ["Lily", "Sam"] });
+    expect(check({ ...note, friend: "Lily" })).toEqual([{ kind: "note", line: note.line, friendId: null, unknownNames: ["Lily"] }]);
+  });
+
+  // Decision 9: 1 to 5 cards; a promise's What fits a bubble (40), a reminder's ≤ 140, Details ≤ 500, a note's line
+  // ≤ 280. Over → the whole answer is thrown away. Break: a limit off by one, or one card over passing the rest.
+  it("throws the answer away when any card is over a limit", () => {
+    expect(check(promise, reminder, note)).not.toBeNull();
+    expect(check({ ...reminder, what: "x".repeat(140) })).not.toBeNull();
+    expect(check({ ...note, line: "x".repeat(280) })).not.toBeNull();
+    for (const over of [
+      [{ ...promise, what: "x".repeat(41) }],
+      [promise, { ...reminder, what: "x".repeat(141) }],
+      [{ ...note, line: "x".repeat(281) }],
+      [{ ...reminder, details: "x".repeat(501) }],
+      [promise, promise, promise, promise, promise, promise],
+      [],
+    ]) {
+      expect(check(...over)).toBeNull();
+    }
+  });
+
+  // Spec: "a promise's day is today or later; a reminder pings in the future", and a field the message didn't give is
+  // left empty and listed as needed. Break: a past date or a made-up time shown on a card.
+  it("takes days and pings only when they're to come, and an empty day only when it's needed", () => {
+    expect(check({ ...promise, day: null, needed: ["day"] })).not.toBeNull();
+    expect(check({ ...promise, what: "", needed: ["what"] })).not.toBeNull();
+    for (const bad of [
+      { ...promise, day: "2031-07-15" },
+      { ...promise, day: null },
+      { ...promise, time: "7pm" },
+      { ...promise, pings: [{ day: "2031-07-16", time: "14:59" }] },
+      { ...reminder, happensOn: "2031-07-15" },
+      { ...reminder, pings: [{ day: "2031-07-32", time: "09:00" }] },
+    ]) {
+      expect(check(bad as CardForm)).toBeNull();
+    }
+  });
+});
+
+describe("putBack", () => {
+  // Decision 11: your own details come back where the card used their marker; any other marker is taken out. Break: a
+  // marker shown on a card, or a detail from a note put back.
+  it("puts back your details and takes out any other marker", () => {
+    const kept = new Map([["[phone 1]", "415 555 0132"]]);
+    expect(putBack("Call [phone 1] to book, or [email 2]", kept)).toBe("Call 415 555 0132 to book, or");
+  });
+});

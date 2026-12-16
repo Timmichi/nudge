@@ -81,6 +81,11 @@ export interface Call {
   // A text_draft call's bubble and the app's actionId (specs/007-hold-drop), so drafts count per bubble and a resend is
   // recognised; required on one, empty on every other call.
   draft?: { bubbleId: string; actionId: string } | undefined;
+  // A message's actionId (tell, and the safety check beside it), so a resend is recognised.
+  actionId?: string | undefined;
+  // What was sent and answered, kept 14 days for debugging (specs/010-nudge-agent, decision 10); never for tidy or
+  // crisis.
+  words?: { input: string; output: string | null } | undefined;
 }
 
 // Logs one call with its cost in dollars: tokens times the price per million, exact (numeric), with no trailing zeros.
@@ -89,10 +94,12 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
   const price = call.inputTokens > LONG_PROMPT ? PRICES.over100k : PRICES.upTo100k;
   await db.query(
     `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id,
-                           action_id)
+                           action_id, input_text, output_text)
      values ((select id from users where id = $1), $2, $3, $4::int, $5::int,
              trim_scale(($4::int * $6::numeric + $5::int * $7::numeric) / 1000000), $8, $9,
-             (select id from bubbles where id = $10::uuid), $11::uuid)`,
+             (select id from bubbles where id = $10::uuid), $11::uuid,
+             -- An account deleted while its call was out keeps no words (ai_calls_words).
+             (select $12::text from users where id = $1), (select $13::text from users where id = $1))`,
     [
       call.userId,
       call.purpose,
@@ -104,7 +111,9 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
       call.result,
       now,
       call.draft?.bubbleId ?? null,
-      call.draft?.actionId ?? null,
+      call.draft?.actionId ?? call.actionId ?? null,
+      call.words?.input ?? null,
+      call.words?.output ?? null,
     ],
   );
 }

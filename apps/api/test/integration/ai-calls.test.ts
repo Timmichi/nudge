@@ -66,6 +66,31 @@ describe("logCall", () => {
   });
 });
 
+describe("logCall for a message", () => {
+  // Spec 010, decision 10: a message's call keeps its words 14 days, by its actionId, so a resend is recognised; an
+  // account deleted while the call was out keeps none (ai_calls_words). Break: the words or actionId not saved, or the
+  // insert refused for a deleted account.
+  it("log a message's actionId and words, and no words for a deleted account", async () => {
+    const user = await newUser();
+    const gone = await newUser();
+    await pool.query("delete from users where id = $1", [gone.id]);
+    const actionId = randomUUID();
+    const call = { purpose: "tell" as const, result: "ok" as const, inputTokens: 900, outputTokens: 200, actionId };
+    const words = { input: "Dinner with Noah Fri 7", output: '{"outcome":"off_topic"}' };
+    await logCall(pool, { ...call, userId: user.id, words }, NOW);
+    await logCall(pool, { ...call, userId: gone.id, words, actionId: randomUUID() }, NOW);
+    const rows = await pool.query(
+      `select user_id, action_id, input_text, output_text from ai_calls where purpose = 'tell' and created_at = $1
+       order by user_id nulls last`,
+      [NOW],
+    );
+    expect(rows.rows).toEqual([
+      { user_id: user.id, action_id: actionId, input_text: words.input, output_text: words.output },
+      { user_id: null, action_id: expect.any(String) as string, input_text: null, output_text: null },
+    ]);
+  });
+});
+
 // Which cap a call now would go over: your day ("day", back at 3 AM) or the app's month ("month"); null for none.
 describe("capHit", () => {
   // Spec: 40 calls per account a Nudge day. A refusal and a bad answer were answered (and charged), so they count.

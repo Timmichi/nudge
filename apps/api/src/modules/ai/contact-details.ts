@@ -54,3 +54,11 @@ export function unmask(answer: string, kept: Map<string, string>): string | null
   // What's put back can't look like a marker (no brackets in either pattern), so what's left is the change's or made up.
   return text.replace(MARKER, "").trim();
 }
+
+// A field of an answer that needn't keep every detail (one card of several): the details it has put back, any other
+// marker taken out.
+export function putBack(answer: string, kept: Map<string, string>): string {
+  let text = answer;
+  for (const [marker, value] of kept) text = text.replaceAll(marker, value);
+  return text.replace(MARKER, "").trim();
+}
