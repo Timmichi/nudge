@@ -148,6 +148,14 @@ describe("answers that clear today", () => {
     expect((await today(a)).streak).toMatchObject({ days: 2, wentUp: { from: 0, to: 2, milestone: null } });
   });
 
+  // CodeRabbit on #397: an answer at 2:59 AM whose day another read settles before the streak is read. Break: the
+  // settled day counted again as today, so the answer says 2 after one day.
+  it("is null when its own day has settled by the time the streak is read", async () => {
+    const basketball = await promise(a, "2026-12-10", [sam]);
+    await pool.query("insert into settled_days (user_id, day, result) values ($1, '2026-12-10', 'showed_up')", [a.id]);
+    expect((await done(a, basketball)).json()).toMatchObject({ streak: null });
+  });
+
   it("call it off on its day: broken, so today doesn't clear", async () => {
     await done(a, await promise(a, "2026-12-10", [sam]));
     const friday = await promise(a, "2026-12-10", [sam], "text");

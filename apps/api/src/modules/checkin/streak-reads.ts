@@ -42,10 +42,11 @@ export interface StreakReads {
 }
 
 // The streak with today, if today counts: null while an earlier day isn't settled (waiting, or nothing has settled it
-// since 3 AM), as the streak isn't known here; GET /today settles and has it.
+// since 3 AM), as the streak isn't known here; GET /today settles and has it. Null too once today itself has settled
+// (an answer at 2:59 AM read after 3 AM), so it's never counted twice.
 async function countingToday(db: Db, person: Person, now: Date) {
   const today = todayFor(person, now).date;
-  if ((await firstUnsettled(db, person, today)) < today) return null;
+  if ((await firstUnsettled(db, person, today)) !== today) return null;
   const { todayCounts, streak } = await streakNow(db, person, now, false);
   return todayCounts ? streak : null;
 }
