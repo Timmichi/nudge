@@ -38,7 +38,7 @@ public struct ReminderTextField: View {
                 guard let limit else { return }
                 let fitted = Self.fitted(typed, limit: limit)
                 if fitted != typed { text = fitted }
-                if typed.contains("\n") {
+                if typed.contains(where: \.isNewline) {
                     UIApplication.shared.sendAction(
                         #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 }
@@ -47,7 +47,8 @@ public struct ReminderTextField: View {
 
     /// One line, at most `limit` code points (as the database counts them, so an emoji of several counts as several).
     public nonisolated static func fitted(_ typed: String, limit: Int) -> String {
-        var fitted = typed.replacingOccurrences(of: "\n", with: "")
+        // Each line break, "\r\n" too, becomes one space; one at the end goes.
+        var fitted = typed.split(whereSeparator: \.isNewline).joined(separator: " ")
         while fitted.unicodeScalars.count > limit { fitted.removeLast() }
         return fitted
     }
