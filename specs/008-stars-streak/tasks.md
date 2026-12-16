@@ -33,8 +33,10 @@ Server
   (`test/integration/today-streak.test.ts`, `streak-sheets.test.ts`.)
 
 iOS
-- [ ] **8. The check-in sheet and the "to settle" pill** (frames `Sheet/check-in · …`, `Toast · to settle`). Shows:
-  screenshots of yesterday, several days, after a No and Later.
+- [x] **8. The check-in sheet and the "to settle" pill** (frames `Sheet/check-in · …`, `Toast · to settle`). Shows:
+  screenshots of yesterday, several days, after a No and Later (`pr-screenshots/f7-check-in-sheet/`); the pill's
+  and the note's words (`SettlePillWordsTests`, `CheckInNoteTests`); the journey answers a real day after Next day
+  (`CheckInJourneyTests`). (#361, #362, #391, #389, #363, #364.)
 - [ ] **9. The streak chip's states** (at risk, on hold, the evening pulse, the month ring; drawn in the motion prototype
   first). Shows: a video for the founder before the app PR.
 - [ ] **10. The streak going up full screen, milestones and the lost sheet** (in the motion prototype first; `Streak/lost`). Shows: the
