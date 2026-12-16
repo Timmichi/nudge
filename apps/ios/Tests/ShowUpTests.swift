@@ -65,46 +65,49 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("1-800-FLOWERS")?.absoluteString == "tel:18003569377")
     }
 
-    /// Breaks if a word or pause after a number ("555 123 4567 work", "555-1234p89") is dialled as keypad digits, so
-    /// Call rings a longer, wrong number; vanity numbers, whose letters stand for part of the number, still dial.
-    @Test func wordsAfterANumberAreNotDialled() {
+    /// Breaks if a word next to a number is dialled as keypad digits when it may be a label ("555-1234 Home", "611
+    /// SUPPORT"), so Call rings a wrong number, or a number is cut short at one ("1-800-555-help" ringing 1800555).
+    /// A word that may be either leaves no link: dialling it in the Phone app beats ringing a stranger.
+    @Test func wordsNextToANumberNeverRingAWrongOne() {
+        // After a whole number (10 digits), a word is a label.
         #expect(ContactNumbers.callLink("555 123 4567 work")?.absoluteString == "tel:5551234567")
-        #expect(ContactNumbers.callLink("+44 20 7946 0958 home")?.absoluteString == "tel:+442079460958")
-        #expect(ContactNumbers.callLink("555-1234p89")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("555-1234 work")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("555 123 4567 Work")?.absoluteString == "tel:5551234567")
-        // From /code-review: letters after 7 digits are still part of the number. Keypad: H4 E3 L5 P7.
-        #expect(ContactNumbers.callLink("1-800-555-HELP")?.absoluteString == "tel:18005554357")
-        #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
-        // From /code-review: a word after a space is a label once there's a number before it, and part of the number
-        // before that. Keypad: G4 O6 T8, J5 U8 N6 K5.
-        #expect(ContactNumbers.callLink("555-1234 Home")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("1 800 FLOWERS")?.absoluteString == "tel:18003569377")
-        // A lowercase word after a space can't be told from a label ("611 support"): no link, never a wrong number.
-        #expect(ContactNumbers.callLink("1 800 flowers") == nil)
-        #expect(ContactNumbers.callLink("(800) GOT-JUNK")?.absoluteString == "tel:8004685865")
-        // From /code-review: a doubled pause ends the number too.
-        #expect(ContactNumbers.callLink("555-1234pp89")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("555-1234wp89")?.absoluteString == "tel:5551234")
-        // From /code-review: a word with a letter no key has adds none of its letters, and leaves no cut-off number.
-        #expect(ContactNumbers.callLink("555-1234-Café")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("1 800 Café") == nil)
-        // From /code-review: a word before the number is a label, in any script, and a pause before 7 digits leaves
-        // no link rather than a short code.
+        #expect(ContactNumbers.callLink("+44 20 7946 0958 home")?.absoluteString == "tel:+442079460958")
+        // Before the first digit, a word is a label, in any script, and a + after it still counts.
         #expect(ContactNumbers.callLink("携帯 090-1234-5678")?.absoluteString == "tel:09012345678")
         #expect(ContactNumbers.callLink("моб. 916 123-45-67")?.absoluteString == "tel:9161234567")
         #expect(ContactNumbers.callLink("W 555-1234")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("555p1234") == nil)
-        // From /code-review: a label after a short code, or joined to a whole number, is never dialled; a + after a
-        // label still counts.
-        #expect(ContactNumbers.callLink("611 Support") == nil)
-        #expect(ContactNumbers.callLink("*86 voicemail") == nil)
-        #expect(ContactNumbers.callLink("555-1234-Home")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("555.1234.cell")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("555-1234 HOME")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("Mobile +44 20 7946 0958")?.absoluteString == "tel:+442079460958")
-        // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
+        // A vanity word, joined on, finishing one whole number (11 digits after a 1). Keypad: F3 L5 O6 W9 E3 R7 S7;
+        // H4 E3 L5 P7; G4 O6, F3 E3 D3 E3 X9.
+        #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
+        #expect(ContactNumbers.callLink("1-800-555-HELP")?.absoluteString == "tel:18005554357")
+        #expect(ContactNumbers.callLink("1-800-555-help")?.absoluteString == "tel:18005554357")
+        #expect(ContactNumbers.callLink("1 (800) 555-Help")?.absoluteString == "tel:18005554357")
         #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
+        // A pause, or a word no keypad can type, ends the number; before 7 digits that leaves no link.
+        #expect(ContactNumbers.callLink("555-1234p89")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555-1234pp89")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555-1234wp89")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555-1234-Café")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555p1234") == nil)
+        #expect(ContactNumbers.callLink("1 800 Café") == nil)
+        // A label or letters, no telling: no link.
+        #expect(ContactNumbers.callLink("555-1234 Home") == nil)
+        #expect(ContactNumbers.callLink("555-1234 HOME") == nil)
+        #expect(ContactNumbers.callLink("555-1234-Home") == nil)
+        #expect(ContactNumbers.callLink("555-1234-HOME") == nil)
+        #expect(ContactNumbers.callLink("555.1234.CELL") == nil)
+        #expect(ContactNumbers.callLink("611 Support") == nil)
+        #expect(ContactNumbers.callLink("611 SUPPORT") == nil)
+        #expect(ContactNumbers.callLink("*86 voicemail") == nil)
+        // From the Claude review: a capitals label after a space, before 7 digits.
+        #expect(ContactNumbers.callLink("(800) 555 MOBILE") == nil)
+        #expect(ContactNumbers.callLink("911 EMERGENCY") == nil)
+        // Letters not joined on can't be told from a label either.
+        #expect(ContactNumbers.callLink("1 800 FLOWERS") == nil)
+        #expect(ContactNumbers.callLink("+1 800 555 HELP") == nil)
+        #expect(ContactNumbers.callLink("(800) GOT-JUNK") == nil)
     }
 
     /// Breaks if the invisible direction marks Contacts can put around a number (U+202A … U+202C, U+200E) hide its

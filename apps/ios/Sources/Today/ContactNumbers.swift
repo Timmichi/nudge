@@ -69,14 +69,14 @@ enum ContactNumbers {
 
     /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
     /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
-    /// number. A word before the first digit is a label, in any script ("Mobile +44 20 7946 0958", "携帯 090-1234-5678"),
-    /// and is skipped. After it, a word is part of the number, dialled as its keypad digits, only when it can't be a
-    /// label: before 7 digits, joined by a hyphen or a dot, or in capitals (1-800-Flowers, "(800) GOT-JUNK"); from 7
-    /// digits, both (1-800-555-HELP). Any other word ends the number, adding none of its letters: a label ("555-1234
-    /// Home", "555-1234-Home"), a pause of p and w ("555-1234pp89"), a word with a letter no key has ("Café"), or any
-    /// word once 10 digits are read. When that happens before 7 digits there's no link ("611 Support", "555p1234"):
-    /// better to dial it in the Phone app than to ring a wrong number. The invisible direction marks Contacts can put
-    /// around a number are dropped first, so they never hide its +. FaceTime can't dial a code with * or # (*86): none.
+    /// number. A word next to a number may be a label or a vanity number's letters, and dialling the wrong one rings a
+    /// stranger, so: a word before the first digit is a label, in any script ("Mobile +44 20 7946 0958"), and is
+    /// skipped. A word after a whole number (10 digits), a pause of p and w ("555-1234p89") or a word no keypad can type
+    /// ("Café") ends the number. Any other word is dialled as its keypad digits only when it's joined on by a hyphen
+    /// or a dot and finishes one whole number, 10 digits or 11 after a leading 1 (1-800-FLOWERS, 1-800-555-help).
+    /// Anything else ("555-1234 Home", "611 SUPPORT", "1 800 FLOWERS", "555p1234") has no link: dialling it in the
+    /// Phone app beats ringing a wrong number. The invisible direction marks Contacts can put around a number are
+    /// dropped first, so they never hide its +. FaceTime can't dial a code with * or # (*86): none.
     static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let visible = String(
             String.UnicodeScalarView(number.unicodeScalars.filter { $0.properties.generalCategory != .format }))
@@ -86,7 +86,7 @@ enum ContactNumbers {
         guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
         var kept = ""
         var digits = 0
-        // Whether the next word is joined to the number: right after a digit, a hyphen or a dot.
+        // Whether the next word is joined on: right after a digit, a hyphen or a dot.
         var joined = false
         var plus = false
         var rest = main[...]
@@ -95,17 +95,17 @@ enum ContactNumbers {
                 let word = rest.prefix(while: \.isLetter)
                 rest = rest.dropFirst(word.count)
                 if digits == 0 { continue }
-                let keys = word.compactMap { keypad[Character($0.lowercased())] }
+                let typeable = word.allSatisfy { keypad[Character($0.lowercased())] != nil }
                 let pause = word.lowercased().allSatisfy { $0 == "p" || $0 == "w" }
-                let capitals = word == word.uppercased()
-                let partOfIt = digits < 7 ? joined || capitals : joined && capitals
-                guard keys.count == word.count, !pause, partOfIt, digits < 10 else {
-                    if digits < 7 { return nil }
+                if typeable, !pause, digits < 10 {
+                    // A label or a vanity number's letters: letters only when they finish one whole number.
+                    guard joined, let letters = vanityDigits(word + rest, after: kept) else { return nil }
+                    kept += letters
                     break
                 }
-                kept.append(contentsOf: keys)
-                digits += keys.count
-                continue
+                // A label after a whole number, a pause, or a word no keypad can type: the number ends here.
+                guard digits >= 7 else { return nil }
+                break
             }
             if character == "+", digits == 0 { plus = true }
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
@@ -120,6 +120,28 @@ enum ContactNumbers {
         link.scheme = way == .phone ? "tel" : "facetime"
         link.path = (plus ? "+" : "") + kept
         return link.url
+    }
+
+    /// What the rest of a vanity number stands for, from its first word ("FLOWERS": "3569377"), when every word is
+    /// joined on by a hyphen or a dot and with the digits before it makes one whole number: 10 digits, or 11 after a
+    /// leading 1. Nil otherwise.
+    private static func vanityDigits(_ rest: Substring, after kept: String) -> String? {
+        var tail = ""
+        var previous: Character = "-"
+        for character in rest {
+            if character.isLetter {
+                let joinedOn = previous.isLetter || previous.isNumber || previous == "-" || previous == "."
+                guard joinedOn, let digit = keypad[Character(character.lowercased())] else { return nil }
+                tail.append(digit)
+            } else if character.isASCII && character.isNumber {
+                tail.append(character)
+            } else if !"-. ()".contains(character) {
+                return nil
+            }
+            previous = character
+        }
+        let whole = kept.filter(\.isNumber) + tail
+        return whole.count == (whole.hasPrefix("1") ? 11 : 10) ? tail : nil
     }
 
     /// A phone keypad's letters and their digits.
