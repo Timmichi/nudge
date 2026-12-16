@@ -1,0 +1,132 @@
+# 012 Reminders (F11 and F11a): spec
+
+Status: approved by the founder on 2026-12-16, with the tables and routes in `plan.md` ("Just write up the spec,
+but … you can go ahead and start executing on that."). Tim answered questions 1, 3 and 4 himself; 2, 5, 6, 7 and 8
+are the recommended answers, approved with the rest (`docs/history.md`, 2026-12-16).
+The behaviour comes from `nudge-rebuild-spec.md` F11, F11a, F4 (a promise's Remind me row), F5 (Remind me instead) and
+F12 (a regular promise's reminder, built with F12), and isn't repeated here in full. Built alongside the Nudge agent
+(`specs/010-nudge-agent`, #329): F9's chat makes reminders with the card below; this spec owns the card, the pings, the
+reminders tray and Nudge's own notifications.
+
+## What you can do when F11 is done
+
+1. **Make a reminder by hand.** "＋ Reminder" over the box, the tray's +, a friend's page or Coming up opens the
+   reminder card (F11a). Example: "Pick up Sam's jersey", Just me, Thu → Save reminder. With no time picked it pings
+   at 9 AM, or an hour from now if 9 AM has passed. With WHEN IT HAPPENS set ("Noah leaves for Indonesia", Mar 28), it
+   pings a week before at 9 AM. "+ Add another time" adds another ping to the same reminder.
+2. **One reminder, any number of pings, never two.** A reminder's day is WHEN IT HAPPENS, or with none, its last
+   ping's day. Example: "Send Sam the photos" for Sunday, with a ping on Friday: Friday's ping comes, it's in the
+   tray from Friday marked "Sun", and in Coming up on Sunday (Tim, 2026-12-16).
+3. **Get pinged.** At 9 AM Thursday your phone shows "Pick up Sam's jersey", even with Nudge closed. A ping is one
+   notification; the reminder is the thing, with one title.
+4. **See today's reminders in the tray.** The reminders button beside the action bar shows how many are left; tap it
+   or swipe up for the tray. A reminder is there from its first ping's day until you tick it or delete it, soonest
+   first, each with its friend's face (none for Just me), its time, its day when that isn't today ("Sun"), and a box
+   to tick. Ticking one off shows the Undo toast; ticking one with a ping still to come asks "Keep your reminder for
+   Sat 9 AM?" (Keep it: it leaves the tray until that ping; Mark it done: no more pings) (Tim, 2026-12-16). The tray
+   is on Today only, and reminders never count toward stars, the streak or Today's count.
+5. **"Still need it?"** A reminder still unticked 3 days after its day changes its row in the tray to "Send Sam the
+   photos · 3 days late" with "Still need it? New day · Done · Delete" (Tim, 2026-12-16). No notification: Nudge
+   doesn't nag. Each tap acts at once, with the Undo toast; there is no Submit, and it's not the check-in.
+   - **New day:** Tomorrow, This weekend, Next week or No day yet. A day moves the reminder there with one ping that
+     day at 9 AM; 3 days past that day, it asks again. No day yet takes it out of the tray to Coming up's "No day
+     yet" list, and it never asks again.
+   - **Done** is ticking it; **Delete** is deleting it.
+   - **Ignored,** it stays in the tray with the question, at no cost: reminders never settle, and never touch stars
+     or the streak.
+6. **See what's ahead.** Coming up's list mixes reminders with promises by day (each on its day); the Reminders chip
+   shows only reminders; reminders with no day are in "No day yet"; search finds any of them by friend or words.
+   Tapping a row opens its card to change it.
+7. **Every promise reminds you.** A promise card's Remind me row is on by default (an hour before the time; 9 AM that
+   day with no time; 7 days before and that morning for a promise more than 7 days ahead), and every promise gets it,
+   however it was made (Tim, Q33: "for all scenarios, it's always switched on"). Example: "Dinner with Noah, Fri
+   7 PM" pings Fri 6 PM, and its bubble shows "7 PM" and a small bell. Moving it asks "Move your reminder too?";
+   keeping it early with a ping still to come asks "Keep your reminder for Sat 9 AM?" (Keep it, Mark it done too);
+   calling it off removes its pings.
+8. **Turn something into a reminder.** "Make it a reminder instead" on a promise before its day; "Remind me instead"
+   on a just-in-time or birthday nudge opens the reminder card filled in (the friend, the nudge's words, the nudge's
+   day at 9 AM), so another day can be picked, and saving it answers the nudge (Tim, 2026-12-16); Remind me in the
+   check-in, after a call-off and after a rhythm renewal makes one for today. Their "Soon" tags go. A reminder's menu
+   in the tray offers "Make it a promise".
+9. **Nudge's own three notifications.** The evening before (8 PM), one lists tomorrow's promises, while moving or
+   calling one off still won't count against you. At 6 PM, one if something on Today is still open. About an hour
+   before a check-in closes, "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam and 2 more from
+   Monday"). After 3 days without opening Nudge, the first two go quiet until the next open; your reminders keep
+   pinging.
+10. **Choose them in Settings › Notifications.** Each of the three has its own switch, and the first two their own
+    time. iOS Settings links to this page. Turning Nudge's notifications off entirely stays in iOS Settings.
+11. **Delete and bring back.** A deleted reminder waits 30 days in Settings › Recently deleted, like a promise.
+
+Wording (F11): a title names the friend and the thing and fits on one line; the stakes go in the body; at most one
+emoji, for the activity; never "free" or "cost" ("won't count against you").
+
+## Acceptance criteria
+
+- A reminder can't be made without WHAT; one with a day has at least one ping in the future, one with No day yet has
+  none; one friend or Just me.
+- Each ping arrives once, at its time in your current time zone, on a physical iPhone with Nudge closed (staging).
+- A done, deleted, switched-off or No day yet reminder never pings; a called-off promise's reminder never pings; Undo
+  of the call-off brings its pings back.
+- The tray and the reminders button agree on the count; a reminder never appears on Today's board or in its count.
+- "Still need it?" shows on the 3rd day after a reminder's day, not before; New day, Done and Delete each act at once
+  and Undo puts the reminder back as it was; ignoring it changes nothing anywhere else.
+- A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise on Monday at
+  12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
+- "Move it too" shifts every ping by the same amount; "Keep it as it is" changes none.
+- The evening review lists tomorrow's promises at the time set, once; the 6 PM one comes only with something open;
+  neither comes after 3 days without an open, and both come back on the next open.
+- Two accounts: B can't read, change, tick, move, delete or restore A's reminders (404, per route), and a device
+  token sends only its owner's pings.
+- Retrying any call makes nothing twice: one reminder, one set of pings, one notification per ping.
+
+## Decided with the spec (the recommended answers, 2026-12-16)
+
+2. **A promise's own reminder shows only as the bell** on the bubble and the Remind me row on its card, never as a
+   second row in the tray or Coming up; it gets a row only once the promise is kept and you chose Keep it. *Why:*
+   every promise has a reminder by default, so the tray and Coming up would list everything twice.
+5. **In Coming up, a reminder sits on its day** (WHEN IT HAPPENS, or with none its last ping's day), the row showing
+   the bell and its next ping. *Why:* Coming up lists when things happen, as for promises; Tim's Sunday example
+   settles the first half.
+6. **Repeats on the reminder card ("Gym, every Tue") comes with regular promises (F12)**, next after this; the card
+   leaves out Repeats until then. *Why:* the same repeat rules and code as a regular promise, built once.
+7. **iOS asks to send notifications right after the first save that will ping** (a reminder, or a promise with
+   Remind me on). If they're off, the tray and the Remind me row show one quiet line, "Notifications are off · Turn
+   on", opening iOS Settings. *Why:* that's when the reason is obvious, and iOS asks only once.
+8. **The friend's face on a notification comes later;** the friend's name leads the title for now. *Why:* the face
+   needs an extra iOS extension and Apple's messaging-notification setup; the name already says who.
+
+## Smaller rules, approved with the spec
+
+- New day's choices: This weekend is the coming Saturday (on a Saturday or Sunday, the next one); Next week is next
+  Monday. WHEN IT HAPPENS moves with it, if it had one.
+- Coming up's "No day yet" is one line under Repeating ("No day yet · 2"); tapping it opens the list. The reminder
+  card's REMIND ME can also be set to No day yet.
+- A promise whose default ping has already passed: with no time, an hour from now (F11's rule); with a time, at the
+  promise's time; if that has passed too, the row starts off.
+- Promises made before F11 ships start with the row off, so nothing pings by surprise.
+- "Make it a reminder instead" keeps the promise's pings still to come; with none, 9 AM on its day (or an hour from
+  now). The promise is called off before its day, which never counts against you.
+- One-tap Remind me (after a call-off, after a rhythm renewal) saves at once for today at the default time and shows
+  the pill "Reminder at 4:15 PM · Undo"; in the check-in it is saved with the other answers.
+- "Make it a promise" from a reminder opens the promise card filled in; saving it marks the reminder done.
+- A blank reminder card starts on the day ＋ Promise would (the day Today's strip shows, or today).
+- A reminder with WHEN IT HAPPENS less than a week away pings today at 9 AM (or an hour from now).
+- Tapping a ping opens Today with the tray open; the evening review opens Today on tomorrow; the check-in warning
+  opens the check-in. The evening review is not sent when nothing is on tomorrow.
+- A ping more than an hour late (the server was down) isn't sent: it's already in the tray.
+- Deleting a friend takes their reminders to Recently deleted with them; a friend on a break still gets your pings.
+- Starting copy, to tune: the evening review "Tomorrow: Dinner with Noah and 2 more" / "Moving or calling one off
+  tonight won't count against you."; the 6 PM one "Basketball with Sam is still open" / "and 1 more · answer by 3 AM".
+
+## Not in F11
+
+- The Ask Nudge pill on the card and the chat's reminder card (F9, `specs/010-nudge-agent`); the card is this spec's.
+- A regular promise's reminder (F12, main spec F12, Q33 i).
+
+## Later
+
+- Repeating reminders, with F12 (6 above).
+- The friend's face on notifications (8 above); a Done button and snooze on the ping itself.
+- A friend's page listing that friend's reminders (it can already make one).
+- A reminder for several people (v1.1, with groups).
+- A master switch in Settings for all of Nudge's own notifications at once.
