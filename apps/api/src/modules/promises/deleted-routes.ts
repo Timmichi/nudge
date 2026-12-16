@@ -7,6 +7,8 @@ import { FriendShape, present as presentFriend } from "../friends/routes.js";
 import { dayAt, todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
+import { ReminderShape, present as presentReminder } from "../reminders/routes.js";
+import type { ReminderStore } from "../reminders/store.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
 import { NotFound } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
@@ -17,13 +19,25 @@ const CantDelete = z.object({ error: z.enum(["not_open", "on_its_day", "in_check
 const DeletedPromise = BubbleShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
 // A friend in Recently deleted, the same way.
 const DeletedFriend = FriendShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
-const RecentlyDeleted = z.object({ promises: z.array(DeletedPromise), friends: z.array(DeletedFriend) });
+// A reminder in Recently deleted, the same way (F11).
+const DeletedReminder = ReminderShape.extend({ deletedAt: z.iso.datetime(), wipedOn: z.string() });
+const RecentlyDeleted = z.object({
+  promises: z.array(DeletedPromise),
+  friends: z.array(DeletedFriend),
+  reminders: z.array(DeletedReminder),
+});
 const FriendId = z.object({ id: z.string() });
 
 // Deleting and Recently deleted (specs/005-promises, "Deleting"; decisions 4 and 20), with deleted friends (F2
 // follow-up). Needs your account; anyone else's bubble or friend is 404. Deleting never takes back stars, pips or
 // streak days.
-export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users: UserStore, clock: () => Date) {
+export function deletedRoutes(
+  bubbles: BubbleStore,
+  friends: FriendStore,
+  reminders: ReminderStore,
+  users: UserStore,
+  clock: () => Date,
+) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -88,7 +102,8 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
           operationId: "getRecentlyDeleted",
           summary: "Settings → Recently deleted: what can still be restored",
           description:
-            "Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.",
+            "Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's " +
+            "wiped.",
           security: [{ bearerAuth: [] }],
           response: { 200: RecentlyDeleted, 401: Unauthorized, 404: NotFound },
         },
@@ -100,9 +115,10 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
         const now = todayFor(account, moment);
         // Real days, as restore and the wipe count them.
         const real = dayAt(account.timeZone, moment).date;
-        const [deleted, deletedFriends] = await Promise.all([
+        const [deleted, deletedFriends, deletedReminders] = await Promise.all([
           bubbles.recentlyDeleted(request.userId, account.timeZone, real),
           friends.recentlyDeleted(request.userId, account.timeZone, real),
+          reminders.recentlyDeleted(request.userId, account.timeZone, real),
         ]);
         return {
           promises: deleted.map(({ bubble, deletedAt, deletedOn }) => ({
@@ -112,6 +128,11 @@ export function deletedRoutes(bubbles: BubbleStore, friends: FriendStore, users:
           })),
           friends: deletedFriends.map(({ friend, deletedAt, deletedOn }) => ({
             ...presentFriend(friend, now),
+            deletedAt: deletedAt.toISOString(),
+            wipedOn: wipedOn(deletedOn),
+          })),
+          reminders: deletedReminders.map(({ reminder, deletedAt, deletedOn }) => ({
+            ...presentReminder(reminder),
             deletedAt: deletedAt.toISOString(),
             wipedOn: wipedOn(deletedOn),
           })),

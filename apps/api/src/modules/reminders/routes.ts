@@ -134,5 +134,63 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
       },
     );
 
+    routes.delete(
+      "/v1/reminders/:id",
+      {
+        schema: {
+          operationId: "deleteReminder",
+          summary: "Delete a reminder: it waits 30 days in Recently deleted",
+          description: "It never pings while deleted. Already deleted: 204.",
+          security: [{ bearerAuth: [] }],
+          params: ReminderId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        if (!(await reminders.remove(request.userId, request.params.id, clock()))) {
+          return reply.code(404).send({ error: "not_found" });
+        }
+        return reply.code(204).send(null);
+      },
+    );
+
+    routes.post(
+      "/v1/reminders/:id/restore",
+      {
+        schema: {
+          operationId: "restoreReminder",
+          summary: "Bring a reminder back from Recently deleted",
+          description: "Pings that came due while it was deleted aren't sent. Not deleted: answered as it is.",
+          security: [{ bearerAuth: [] }],
+          params: ReminderId,
+          response: { 200: ReminderShape, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const reminder = await reminders.restore(request.userId, request.params.id);
+        if (reminder === null) return reply.code(404).send({ error: "not_found" });
+        return present(reminder);
+      },
+    );
+
+    routes.delete(
+      "/v1/recently-deleted/reminders/:id",
+      {
+        schema: {
+          operationId: "deleteReminderNow",
+          summary: "Delete now: a reminder in Recently deleted, gone for good",
+          description: "404 when it isn't yours or isn't in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: ReminderId,
+          response: { 204: z.null(), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        if (!(await reminders.deleteNow(request.userId, request.params.id))) {
+          return reply.code(404).send({ error: "not_found" });
+        }
+        return reply.code(204).send(null);
+      },
+    );
   };
 }

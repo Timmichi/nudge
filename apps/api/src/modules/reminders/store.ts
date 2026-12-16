@@ -1,6 +1,9 @@
-// Your reminders (specs/012-reminders, plan.md "Routes"). Every query is by your own user_id, so someone else's reminder reads as not found. Pings are worked out by rules/reminders.ts.
+// Your reminders (specs/012-reminders, plan.md "Routes"): make, change, delete, restore and Delete now. Every query is
+// by your own user_id, so someone else's reminder reads as not found. Pings are worked out by rules/reminders.ts.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
+import { daySql } from "../../rules/day.js";
+import { wipedOn } from "../../rules/recently-deleted.js";
 import { allToCome, defaultReminderPings, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
@@ -55,10 +58,24 @@ type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 export type Made = { status: "made" | "resent"; reminder: Reminder } | Refused;
 export type Changed = { status: "changed"; reminder: Reminder } | Refused;
 
+export interface DeletedReminder {
+  reminder: Reminder;
+  deletedAt: Date;
+  // Your local date it was deleted on.
+  deletedOn: string;
+}
 
 export interface ReminderStore {
   make(userId: string, timeZone: string, now: Date, reminder: NewReminder): Promise<Made>;
   change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange): Promise<Changed>;
+  // Into Recently deleted; false when it isn't yours. Already deleted: true.
+  remove(userId: string, id: string, now: Date): Promise<boolean>;
+  // Out of Recently deleted; null when it isn't yours. Not deleted: answered as it is.
+  restore(userId: string, id: string): Promise<Reminder | null>;
+  // Gone for good; false when it isn't yours or isn't in Recently deleted.
+  deleteNow(userId: string, id: string): Promise<boolean>;
+  // Your deleted reminders, newest first, leaving out any the wipe is due to take (as of `realToday`, your real date).
+  recentlyDeleted(userId: string, timeZone: string, realToday: string): Promise<DeletedReminder[]>;
 }
 
 const columns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_on::text as "happensOn", r.day::text as day,
@@ -177,5 +194,40 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
       });
     },
 
+    async remove(userId, id, now) {
+      if (!isFriendId(id)) return false;
+      const result = await pool.query(
+        "update reminders set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2",
+        [userId, id, now],
+      );
+      return result.rowCount === 1;
+    },
+
+    async restore(userId, id) {
+      if (!isFriendId(id)) return null;
+      await pool.query("update reminders set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+      const reminder = await read(pool, userId, id);
+      return reminder === null ? null : shown(reminder);
+    },
+
+    async deleteNow(userId, id) {
+      if (!isFriendId(id)) return false;
+      const result = await pool.query("delete from reminders where user_id = $1 and id = $2 and deleted_at is not null", [
+        userId,
+        id,
+      ]);
+      return result.rowCount === 1;
+    },
+
+    async recentlyDeleted(userId, timeZone, realToday) {
+      const found = await pool.query<Reminder & { deleted: boolean; deletedAt: Date; deletedOn: string }>(
+        `select ${columns}, true as deleted, r.deleted_at as "deletedAt", ${daySql("r.deleted_at", "$2")}::text as "deletedOn"
+         from reminders r where r.user_id = $1 and r.deleted_at is not null order by r.deleted_at desc, r.id`,
+        [userId, timeZone],
+      );
+      return found.rows
+        .map(({ deletedAt, deletedOn, ...reminder }) => ({ reminder: shown(reminder), deletedAt, deletedOn }))
+        .filter(({ deletedOn }) => wipedOn(deletedOn) > realToday);
+    },
   };
 }

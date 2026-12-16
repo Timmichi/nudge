@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// Making and changing reminders (specs/012-reminders, plan.md "Routes"; tasks S3), on the real
+// Making, changing, deleting and restoring reminders (specs/012-reminders, plan.md "Routes"; tasks S3), on the real
 // database. Expected answers from the spec, on Mon Dec 14 2026 at 10 AM in New York.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -30,6 +30,7 @@ interface Read {
 const make = (who: Signed, body: Record<string, unknown>) =>
   call(who, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pick up Sam's jersey", ...body });
 const made = async (who: Signed, body: Record<string, unknown>): Promise<Read> => (await make(who, body)).json<Read>();
+const deleted = async (who: Signed) => (await call(who, "GET", "/v1/recently-deleted")).json<{ reminders: Read[] }>().reminders;
 
 describe("POST /v1/reminders", () => {
   // Spec 1: "Pick up Sam's jersey", Just me, Thu: pings Thu 9 AM, and its day is Thursday. Spec 2: "Send Sam the
@@ -129,17 +130,41 @@ describe("PATCH /v1/reminders/:id", () => {
   });
 });
 
+describe("delete, restore and Delete now", () => {
+  // Spec 11: "A deleted reminder waits 30 days in Settings › Recently deleted, like a promise." Break: deleting for
+  // good at once, or Recently deleted not listing it.
+  it("waits in Recently deleted, comes back on restore, and goes for good on Delete now", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await made(a, {});
+    expect((await call(a, "DELETE", `/v1/reminders/${r.id}`)).statusCode).toBe(204);
+    expect((await deleted(a)).map((d) => d.id)).toEqual([r.id]);
+    expect((await call(a, "PATCH", `/v1/reminders/${r.id}`, { what: "x" })).statusCode).toBe(404);
+    expect((await call(a, "POST", `/v1/reminders/${r.id}/restore`)).json()).toMatchObject({ id: r.id });
+    expect(await deleted(a)).toEqual([]);
+    expect((await call(a, "DELETE", `/v1/recently-deleted/reminders/${r.id}`)).statusCode).toBe(404);
+    await call(a, "DELETE", `/v1/reminders/${r.id}`);
+    expect((await call(a, "DELETE", `/v1/recently-deleted/reminders/${r.id}`)).statusCode).toBe(204);
+    expect((await call(a, "POST", `/v1/reminders/${r.id}/restore`)).statusCode).toBe(404);
+  });
+});
+
 describe("two accounts", () => {
-  // Acceptance: B can't use A's things (404, per route); here, B can't put A's friend on a reminder. Break: the friend
-  // checked without the caller's user_id.
-  it("gives B a 404 for A's reminder and A's friend", async () => {
+  // Acceptance: "B can't read, change, tick, move, delete or restore A's reminders (404, per route)", and can't put
+  // A's friend on one. Break: any query here not by the caller's own user_id.
+  it("gives B a 404 on each of A's reminders and friends", async () => {
     const a = await signedUp("America/New_York");
     const b = await signedUp("America/New_York");
     const sam = await friend(a, "Sam");
-    expect((await make(b, { friendId: sam })).statusCode).toBe(404);
     const r = await made(a, { friendId: sam });
+    expect((await make(b, { friendId: sam })).statusCode).toBe(404);
     expect((await call(b, "PATCH", `/v1/reminders/${r.id}`, { what: "Mine now" })).statusCode).toBe(404);
     const mine = await made(b, {});
     expect((await call(b, "PATCH", `/v1/reminders/${mine.id}`, { friendId: sam })).statusCode).toBe(404);
+    expect((await call(b, "DELETE", `/v1/reminders/${r.id}`)).statusCode).toBe(404);
+    await call(a, "DELETE", `/v1/reminders/${r.id}`);
+    expect((await call(b, "POST", `/v1/reminders/${r.id}/restore`)).statusCode).toBe(404);
+    expect((await call(b, "DELETE", `/v1/recently-deleted/reminders/${r.id}`)).statusCode).toBe(404);
+    expect((await deleted(b)).map((d) => d.id)).toEqual([]);
+    expect((await deleted(a)).map((d) => d.what)).toEqual(["Pick up Sam's jersey"]);
   });
 });

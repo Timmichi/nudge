@@ -110,8 +110,8 @@ queue.jobs = await startJobs(
   },
   async () => {
     try {
-      const { promises, friends, skipped } = await wipeRecentlyDeleted(pool, new Date());
-      app.log.info({ promises, friends }, "wiped promises and friends 30 days in Recently deleted");
+      const { promises, friends, reminders, skipped } = await wipeRecentlyDeleted(pool, new Date());
+      app.log.info({ promises, friends, reminders }, "wiped promises, friends and reminders 30 days in Recently deleted");
       // The agent's words, 14 days on (specs/010-nudge-agent, decision 10).
       const calls = await forgetOldWords(pool, new Date());
       app.log.info({ calls }, "emptied the words of AI calls 14 days old");

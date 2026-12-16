@@ -6325,6 +6325,218 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteReminder",
+        "summary": "Delete a reminder: it waits 30 days in Recently deleted",
+        "description": "It never pings while deleted. Already deleted: 204.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reminders/{id}/restore": {
+      "post": {
+        "operationId": "restoreReminder",
+        "summary": "Bring a reminder back from Recently deleted",
+        "description": "Pings that came due while it was deleted aren't sent. Not deleted: answered as it is.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminder"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recently-deleted/reminders/{id}": {
+      "delete": {
+        "operationId": "deleteReminderNow",
+        "summary": "Delete now: a reminder in Recently deleted, gone for good",
+        "description": "404 when it isn't yours or isn't in Recently deleted.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/bubbles/{id}/restore": {
@@ -6407,7 +6619,7 @@
       "get": {
         "operationId": "getRecentlyDeleted",
         "summary": "Settings → Recently deleted: what can still be restored",
-        "description": "Your deleted promises and friends, each newest first, with when it was deleted and the day it's wiped.",
+        "description": "Your deleted promises, friends and reminders, each newest first, with when it was deleted and the day it's wiped.",
         "security": [
           {
             "bearerAuth": []
@@ -6724,11 +6936,95 @@
                           "wipedOn"
                         ]
                       }
+                    },
+                    "reminders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "friendId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "details": {
+                            "type": "string"
+                          },
+                          "happensOn": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "day": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "pings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "day": {
+                                  "type": "string"
+                                },
+                                "time": {
+                                  "type": "string"
+                                },
+                                "sent": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "day",
+                                "time",
+                                "sent"
+                              ]
+                            }
+                          },
+                          "promiseId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "on": {
+                            "type": "boolean"
+                          },
+                          "done": {
+                            "type": "boolean"
+                          },
+                          "deletedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "wipedOn": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "friendId",
+                          "what",
+                          "details",
+                          "happensOn",
+                          "day",
+                          "pings",
+                          "promiseId",
+                          "on",
+                          "done",
+                          "deletedAt",
+                          "wipedOn"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "promises",
-                    "friends"
+                    "friends",
+                    "reminders"
                   ]
                 }
               }

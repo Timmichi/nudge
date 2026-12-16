@@ -5,7 +5,7 @@ import Testing
 @testable import Nudge
 
 /// Settings → Recently deleted (specs/005-promises, "The API": GET /recently-deleted `{ promises, friends }` with
-/// `deletedAt` and `wipedOn`; restore and Delete now per kind).
+/// `deletedAt` and `wipedOn`; restore and Delete now per kind). F11 adds `reminders`, not shown yet.
 @MainActor struct RecentlyDeletedTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
@@ -21,7 +21,8 @@ import Testing
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}],"#
         + #""friends":[{"id":"f1","firstName":"Sam","middleName":null,"lastName":"Lee","shortName":"Sam","#
         + #""contactId":null,"rhythmDays":14,"birthday":null,"pips":3,"lastCaughtUpOn":null,"onBreak":null,"#
-        + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true,"deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
+        + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true,"deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}],"#
+        + #""reminders":[]}"#
 
     // Break: a list that hides who a deleted promise was with, or the day it goes for good.
     @Test func listsFriendsAndPromisesWithTheirWipeDay() async {
