@@ -29,6 +29,14 @@ struct NudgeUISnapshotTests {
             TitleWithButtonsStates(), named: "title-with-buttons-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Welcome back and Anything to remember (frames `Show up · C · welcome back` and `Sheet/welcome-back · anything to
+    /// remember`). Break: "We talked" losing its maroon or its place as the one main button, the two answers that save
+    /// nothing turning maroon or stacking, the face leaving the question, or the green "You talked with Noah" going.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func welcomeBack(_ scheme: ColorScheme) throws {
+        try assertSnapshot(WelcomeBackStates(), named: "welcome-back-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
