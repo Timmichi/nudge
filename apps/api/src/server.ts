@@ -59,15 +59,20 @@ const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
 const queue: { jobs?: Jobs } = {};
 const allowTestUsers = testSignInAllowed(process.env);
 const friends = createFriendStore(pool);
+const users = createUserStore(pool, { pretendDays: stagingRoutes });
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
-    users: createUserStore(pool, { pretendDays: stagingRoutes }),
+    users,
     friends,
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
-    agent: createAgent(pool, ai, { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") }, friends),
+    agent: createAgent(pool, ai, {
+      on: { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") },
+      friends,
+      users,
+    }),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null
