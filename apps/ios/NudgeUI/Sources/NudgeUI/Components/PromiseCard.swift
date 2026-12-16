@@ -4,12 +4,15 @@ import SwiftUI
 /// "Exploring · F4 promises", g option 3, picked 2026-12-07): an icon, what it is ("Tue, Dec 8", "Counts as · Meet up"),
 /// and on the right either a "Change ›" link or "Locked on its day" with a lock. Drawn only: the screen wraps it in a
 /// `Button` or a `Menu`, so one look serves both. The link is ink soft like every control (2026-12-07), not maroon.
+/// In a `FieldGroup` it draws no box of its own (board "Exploring · one-tap promise and the promise sheet", 2026-12-15).
 public struct FieldRow: View {
     public enum Trailing: Sendable, Equatable {
         /// A link that says what tapping does ("Change", "Move").
         case link(String)
-        /// On its day: the day can't change.
+        /// On its day: the day can't change. The value is ink soft, as it can't be tapped.
         case locked
+        /// What it opens is open under it (the time wheel): "Done ⌃" closes it, and the row is tinted.
+        case done
         case none
     }
 
@@ -33,23 +36,32 @@ public struct FieldRow: View {
         switch trailing {
         case .link(let words): words
         case .locked: "Locked on its day"
+        case .done: "Done"
         case .none: nil
+        }
+    }
+
+    private var trailingIcon: String {
+        switch trailing {
+        case .locked: "lock"
+        case .done: "chevron.up"
+        case .link, .none: "chevron.right"
         }
     }
 
     public var body: some View {
         HStack(spacing: NudgeSpace.s) {
-            Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+            Image(systemName: systemImage).font(NudgeFont.textStrong).foregroundStyle(valueInk)
                 .frame(width: 22).accessibilityHidden(true)
             if let label { Text(label).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft).lineLimit(1) }
             // The link on the right is never cut short ("Fixe…", Tim 2026-12-14): it keeps its own width, and a long
             // value wraps onto a second line instead. The quiet label before the value gives way first.
-            Text(value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+            Text(value).font(NudgeFont.textStrong).foregroundStyle(valueInk)
                 .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
             Spacer(minLength: 0)
             if let trailingWords {
                 Text(trailingWords).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft).fixedSize()
-                Image(systemName: trailing == .locked ? "lock" : "chevron.right").font(NudgeFont.caption)
+                Image(systemName: trailingIcon).font(NudgeFont.caption)
                     .foregroundStyle(NudgeColor.inkSoft).accessibilityHidden(true)
             }
         }
@@ -57,14 +69,37 @@ public struct FieldRow: View {
         // Room above and below a value on two lines; one line still sits in the 50 pt row.
         .padding(.vertical, NudgeSpace.s)
         .frame(minHeight: 50)
-        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
-        .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
+        .background {
+            if trailing == .done { Rectangle().fill(NudgeColor.openRow) }
+        }
+        .fieldBox()
+        .contentShape(Rectangle())
         // VoiceOver: "Counts as Meet up", then what tapping does ("Change"), or that it's locked.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([label, value].compactMap(\.self).joined(separator: " "))
         .accessibilityValue(trailing == .locked ? "Locked on its day" : "")
         .accessibilityHint(trailing == .locked ? "" : trailingWords ?? "")
+    }
+
+    private var valueInk: Color { trailing == .locked ? NudgeColor.inkSoft : NudgeColor.ink }
+}
+
+extension View {
+    /// A field's own white box with its edge, unless it's in a `FieldGroup`, whose card is the box.
+    func fieldBox() -> some View { modifier(FieldBox()) }
+}
+
+private struct FieldBox: ViewModifier {
+    @Environment(\.inFieldGroup) private var grouped
+
+    func body(content: Content) -> some View {
+        if grouped {
+            content
+        } else {
+            content
+                .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+                .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+        }
     }
 }
 
