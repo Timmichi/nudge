@@ -21,12 +21,24 @@ const LONG_PROMPT = 100_000;
 export const DAILY_CAP = 40;
 export const MONTHLY_CAP = 20_000;
 
-export type Purpose = "nightly_nudges" | "reroll" | "text_draft";
-export type CallResult = "ok" | "failed" | "refused" | "bad_answer" | "capped";
+export type Purpose = "nightly_nudges" | "reroll" | "text_draft" | "tell" | "tidy" | "screen";
+// off_topic, cannot_help and crisis are the agent's answers (specs/010-nudge-agent); blocked is a safety check that
+// found the message harmful, one strike toward the pause.
+export type CallResult =
+  | "ok"
+  | "failed"
+  | "refused"
+  | "bad_answer"
+  | "capped"
+  | "off_topic"
+  | "cannot_help"
+  | "crisis"
+  | "blocked";
 
-// The results that count towards a cap: Anthropic answered (and charged for it), whatever the answer was. A failed
-// call (an outage, a timeout) and a capped one cost nothing and don't count.
-const COUNTED = "('ok', 'refused', 'bad_answer')";
+// The calls that count towards a cap: Anthropic answered (and charged for it), whatever the answer was. A failed
+// call (an outage, a timeout) and a capped one cost nothing and don't count. The safety check beside a message is
+// logged with its cost but never counts: one message is one call (specs/010-nudge-agent, decision 4).
+const COUNTED = "result in ('ok', 'refused', 'bad_answer', 'off_topic', 'cannot_help', 'crisis') and purpose <> 'screen'";
 
 export interface AiUser {
   id: string;
@@ -50,7 +62,7 @@ export async function capHit(db: Db, user: AiUser, now: Date): Promise<Cap | nul
                         and ${daySql("created_at", "$2")} = $4::date)::int as today,
        count(*) filter (where created_at >= since.month)::int as month
      from ai_calls, since
-     where result in ${COUNTED} and created_at >= least(since.day, since.month)`,
+     where ${COUNTED} and created_at >= least(since.day, since.month)`,
     [user.id, user.timeZone, now, todayFor(user, now).date],
   );
   const row = counts.rows[0];

@@ -24,12 +24,13 @@ async function newUser(): Promise<AiUser> {
   return { id, timeZone: "America/New_York" };
 }
 
-// `count` calls already made at `at`, by `userId` (null: a deleted account's).
-const made = (userId: string | null, count: number, result: string, at: string) =>
+// `count` calls already made at `at`, by `userId` (null: a deleted account's); a tell call has its message's actionId.
+const made = (userId: string | null, count: number, result: string, at: string, purpose = "nightly_nudges") =>
   pool.query(
-    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at)
-     select $1, 'nightly_nudges', 'claude-haiku-5-5', 1500, 400, 0.00035, $2, $3 from generate_series(1, $4)`,
-    [userId, result, at, count],
+    `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, action_id)
+     select $1, $5, 'claude-haiku-5-5', 1500, 400, 0.00035, $2, $3, case when $5 = 'tell' then gen_random_uuid() end
+     from generate_series(1, $4)`,
+    [userId, result, at, count, purpose],
   );
 
 describe("logCall", () => {
@@ -87,6 +88,21 @@ describe("capHit", () => {
     await made(user.id, 40, "failed", "2031-03-14T13:00:00Z");
     await made(user.id, 40, "capped", "2031-03-14T13:00:00Z");
     expect(await capHit(pool, user, NOW)).toBeNull();
+  });
+
+  // Spec 010, decision 4: one message is one of the 40, and the safety check beside it is logged but doesn't count;
+  // off-topic, can't help and crisis answers were charged, so they count. Break: screen rows counted (a message uses
+  // two), or the agent's new results left out (free messages past the cap).
+  it("count the agent's answered messages, never its safety checks", async () => {
+    const user = await newUser();
+    await made(user.id, 37, "ok", "2031-03-14T13:00:00Z", "tell");
+    await made(user.id, 40, "ok", "2031-03-14T13:00:00Z", "screen");
+    await made(user.id, 40, "blocked", "2031-03-14T13:00:00Z", "screen");
+    await made(user.id, 1, "off_topic", "2031-03-14T13:00:00Z", "tell");
+    await made(user.id, 1, "cannot_help", "2031-03-14T13:00:00Z", "tell");
+    expect(await capHit(pool, user, NOW)).toBeNull();
+    await made(user.id, 1, "crisis", "2031-03-14T13:00:00Z", "tell");
+    expect(await capHit(pool, user, NOW)).toBe("day");
   });
 
   // The day ends at 3 AM. Break: counting by the calendar date or the last 24 hours, so 2:30 AM's calls (the Nudge day
