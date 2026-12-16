@@ -7,6 +7,7 @@ import { Details, NotFound } from "../promises/routes.js";
 import { Ping } from "./default-pings.js";
 import type { Reminder, ReminderStore } from "./store.js";
 
+const ReminderId = z.object({ id: z.string() });
 // WHAT: 1 to 140 characters after the spaces around it, no NUL (Postgres can't store it).
 const What = z
   .string()
@@ -25,6 +26,16 @@ const NewReminder = z.object({
   happensOn: z.iso.date().optional(),
   // Left out: the default. [] with no happensOn: No day yet.
   pings: Pings.optional(),
+});
+const ChangeReminder = z.object({
+  what: What.optional(),
+  details: Details.optional(),
+  friendId: z.uuid().optional(),
+  happensOn: z.iso.date().optional(),
+  // Replaces the pings not sent yet.
+  pings: Pings.optional(),
+  // Fields to empty: friend (Just me), happensOn (no WHEN IT HAPPENS).
+  remove: z.array(z.enum(["friend", "happensOn"])).max(2).optional(),
 });
 export const ReminderShape = z
   .object({
@@ -83,6 +94,43 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
         if (made.status === "resent") return reply.code(200).send(present(made.reminder));
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
         return reply.code(400).send({ error: made.status });
+      },
+    );
+
+    routes.patch(
+      "/v1/reminders/:id",
+      {
+        schema: {
+          operationId: "changeReminder",
+          summary: "Change a reminder",
+          description:
+            "Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or " +
+            "happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its " +
+            "last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or " +
+            "it's in Recently deleted.",
+          security: [{ bearerAuth: [] }],
+          params: ReminderId,
+          body: ChangeReminder,
+          response: { 200: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const { remove = [], friendId, happensOn, ...rest } = request.body;
+        const removeFriend = remove.includes("friend");
+        const removeDay = remove.includes("happensOn");
+        if ((removeFriend && friendId !== undefined) || (removeDay && happensOn !== undefined)) {
+          return reply.code(400).send({ error: "bad_request" });
+        }
+        const changed = await reminders.change(account.id, account.timeZone, clock(), request.params.id, {
+          ...rest,
+          friendId: removeFriend ? null : friendId?.toLowerCase(),
+          happensOn: removeDay ? null : happensOn,
+        });
+        if (changed.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (changed.status !== "changed") return reply.code(400).send({ error: changed.status });
+        return present(changed.reminder);
       },
     );
 
