@@ -91,6 +91,60 @@ import Testing
         #expect(store.items.isEmpty)
     }
 
+    /// The first real send asks; Allow saves it and sends the same message with the same action id (spec 010,
+    /// decision 8). Break: the message dropped after Allow, or sent with a new id.
+    @Test func allowSendsTheWaitingMessage() async throws {
+        let (store, server) = store([
+            Self.outcome("no_consent"), .json(.noContent, ""), Self.dinner(on: "2026-12-18"),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        #expect(store.waitingOnConsent != nil)
+        await store.allow()
+
+        #expect(store.waitingOnConsent == nil)
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent", "/v1/agent/messages"])
+        #expect(try sent(server, 1)["allow"] as? Bool == true)
+        #expect(try sent(server, 0)["actionId"] as? String == sent(server, 2)["actionId"] as? String)
+        #expect(cards(store).count == 1)
+    }
+
+    /// Not now keeps it off and saves your words in today's note (spec 010, decision 8). Break: the words lost.
+    @Test func notNowSavesTheWordsAsANote() async throws {
+        let (store, server) = store([
+            Self.outcome("no_consent"), .json(.noContent, ""), .json(.created, #"{"lines":[]}"#),
+        ])
+        await store.send("Noah got the job. He starts Monday")
+        await store.notNow()
+
+        #expect(server.requests.map(\.path).last == "/v1/notes/today/lines/batch")
+        let lines = try #require(try sent(server, 2)["lines"] as? [[String: Any]])
+        #expect(lines.map { $0["text"] as? String } == ["Noah got the job.", "He starts Monday"])
+        #expect(store.items.contains { $0.body == .nudge(line: ChatWords.savedAsNote, fromAI: false, turn: nil) })
+    }
+
+    /// Promise it saves through the same route as by hand, with the card's id, and the card becomes one line (spec
+    /// 010, item 1). Break: the card left open to save twice, or a second promise on a resend.
+    @Test func promiseItSavesThePromiseOnce() async throws {
+        let (store, server) = store([Self.dinner(on: "2026-12-18"), .json(.created, Self.bubble)])
+        await store.send("Dinner with Noah Fri 7")
+        let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.save(card.id, savedWords: "Promised · Dinner with Noah · Fri 18, 7 PM")
+
+        #expect(server.requests.last?.path == "/v1/bubbles")
+        let promise = try sent(server, 1)
+        #expect(promise["id"] as? String == cards(store).first?.0.saveId)
+        #expect(promise["day"] as? String == "2026-12-18")
+        #expect(promise["friendIds"] as? [String] == ["n1"])
+        #expect(cards(store).first?.1 == "Promised · Dinner with Noah · Fri 18, 7 PM")
+        await store.save(card.id, savedWords: "Promised")
+        #expect(server.requests.count == 2)
+    }
+
+    private static let bubble =
+        #"{"id":"p1","kind":"promise","nudgeType":null,"text":"Dinner with Noah","details":"","countsAs":"meet_up","#
+        + #""stars":80,"day":"2026-12-18","time":"19:00","state":"open","label":"Promise","line":null,"place":null,"#
+        + #""firstDay":"2026-12-18","keptYourWord":true,"bonusStars":40,"makesUpForBubbleId":null,"friends":[]}"#
+
     /// Undo on an older change line, after a newer change to the same card, leaves the card and says why. Break:
     /// Sunday's Undo silently dropping the 8 PM change (from the Claude review).
     @Test func undoWaitsForTheNewestChange() async throws {

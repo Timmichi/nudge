@@ -14,6 +14,8 @@ import Observation
     private(set) var cooking = false
     /// The message waiting on the consent sheet (the server answered `no_consent`).
     var waitingOnConsent: Waiting?
+    /// The consent's Allow is on its way.
+    private(set) var allowing = false
     /// The crisis screen shows.
     var crisisShown = false
     /// Cards being saved, and the parts a message just changed (lit for a moment).
@@ -235,7 +237,34 @@ import Observation
         return matched
     }
 
-    // MARK: Saving as a note
+    // MARK: Consent
+
+    /// Allow on the consent sheet: saved, then the waiting message goes on with its own action id.
+    func allow() async {
+        guard let waiting = waitingOnConsent, !allowing else { return }
+        allowing = true
+        let answer = await ChatCalls.consent(api, allow: true)
+        allowing = false
+        guard case .saved = answer else {
+            waitingOnConsent = nil
+            unanswered = waiting
+            say(ChatWords.unreachable)
+            keep()
+            return
+        }
+        waitingOnConsent = nil
+        await ask(waiting, shown: true)
+    }
+
+    /// Not now: Nudge's AI stays off, and your words go into today's note so nothing is lost (spec 010, decision 8).
+    func notNow() async {
+        guard let waiting = waitingOnConsent else { return }
+        waitingOnConsent = nil
+        _ = await ChatCalls.consent(api, allow: false)
+        let you = items.last { if case .you = $0.body { true } else { false } }?.id ?? UUID()
+        await saveAsNote(waiting.text, you: you)
+        keep()
+    }
 
     /// "Saved as a note for now": the whole message in today's note, split into lines the note can hold. A message
     /// about suicide or self-harm shows the crisis screen and is saved nowhere.
@@ -253,6 +282,67 @@ import Observation
         case .refused("note_full"): say(ChatWords.noteFull)
         case .refused, .failed: say(ChatWords.couldntSaveNote)
         }
+    }
+
+    // MARK: Saving a card
+
+    /// The card's one button: saved through the same route as by hand, then the card shrinks to its one line. Each
+    /// call carries the card's save id, so a retry never saves it twice.
+    func save(_ id: UUID, savedWords: String) async {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .card(let card, nil) = items[index].body,
+            card.ready, !saving.contains(id)
+        else { return }
+        saving.insert(id)
+        problems[id] = nil
+        let api = api
+        let answer = await Saving.send("chat card", pause: .seconds(1), clock: clock) {
+            await Self.saveOnce(api, card, id: card.saveId)
+        }
+        saving.remove(id)
+        switch answer {
+        case .saved:
+            if let index = items.firstIndex(where: { $0.id == id }) {
+                items[index].body = .card(card, saved: savedWords)
+            }
+            keep()
+            await afterSave()
+        case .refused("crisis"): crisisShown = true
+        case .refused, .failed: problems[id] = ChatWords.couldntSave
+        }
+    }
+
+    /// A promise is made as by hand (its "remind me at 6" waits for spec 012's promise reminders, which link it to the
+    /// promise and show it as the bell); a reminder and a note line go to their own routes.
+    private nonisolated static func saveOnce(_ api: Client, _ card: ProposedCard, id: String) async
+        -> Saving.Answer<Saving.Saved>
+    {
+        switch card.kind {
+        case .note:
+            return await ChatCalls.addLines(api, [(actionId: id, text: card.what, friendIds: card.friendIds)])
+        case .reminder:
+            return await ChatCalls.makeReminder(api, actionId: id, card)
+        case .promise:
+            guard let day = card.day else { return .refused("no_day") }
+            let fields = PromiseCalls.Fields(
+                text: card.what, details: card.details, countsAs: card.kindOfPromise, day: day, time: card.time,
+                place: "", friendIds: card.friendIds)
+            return await PromiseCalls.make(api, id: id, fields).map { _ in Saving.Saved() }
+        }
+    }
+
+    // MARK: Changing a card by hand
+
+    /// A day picked on the card's day row: the card changes in place, lit like a change from a message.
+    func change(_ id: UUID, day: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .card(var card, nil) = items[index].body,
+            card.day != day
+        else { return }
+        card.day = day
+        card.needed.removeAll { $0 == "day" }
+        card.saveId = UUID().uuidString
+        items[index].body = .card(card, saved: nil)
+        light(id, [.day])
+        keep()
     }
 
     // MARK: Undo
