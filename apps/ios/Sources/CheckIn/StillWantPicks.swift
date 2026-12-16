@@ -19,7 +19,11 @@ struct StillWantPicks: View {
                 pill("Skip", isOn: picked == .skip) { .skip }
             }
             HStack(spacing: 6) {
-                pill("Did it another day", isOn: isDidItAnotherDay) { .didItAnotherDay(nil) }
+                // Did it another day is a friend's part done on another day; the server takes it only with a friend
+                // (/code-review).
+                if row.friendId != nil {
+                    pill("Did it another day", isOn: isDidItAnotherDay) { .didItAnotherDay(nil) }
+                }
                 pill("Remind me · Soon", isOn: picked == .remindMe) { .remindMe }
             }
             if let friendName {
