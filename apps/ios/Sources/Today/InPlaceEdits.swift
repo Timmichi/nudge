@@ -6,11 +6,12 @@ import Observation
 /// specs/013-edit-in-place). The sheet shows `shown` and never waits: while anything is unsent or unconfirmed, what's on
 /// screen is the truth. A change waits, field by field, until nothing has changed for half a second (the words, details
 /// and place until the keyboard goes too), then goes in one save; one save at a time, and what changed while it was
-/// out goes once it answers. An answer only sets fields with nothing waiting.
+/// out goes once it answers. An answer only sets fields with nothing waiting. Held by `TodayStore`, so a save sent as
+/// the sheet closes still lands, and one that fails says so on Today's pill.
 @MainActor @Observable final class InPlaceEdits {
-    /// What a save came to.
+    /// What a save, or the server's own Undo, came to.
     enum Outcome: Equatable, Sendable {
-        /// `changeId`: a moved day's change.
+        /// `changeId`: a moved day's change, which the server's Undo can take back.
         case saved(changeId: String?)
         /// No answer, or none that could be read: it may have saved, so a retry resends it with the same action id.
         case failed
@@ -31,6 +32,7 @@ import Observation
         didSet {
             guard typing != oldValue else { return }
             if typing {
+                // Undo isn't offered while typing again.
                 if line == .saved { line = nil }
             } else {
                 // Words emptied out aren't saved: the saved ones come back.
@@ -39,10 +41,12 @@ import Observation
             }
         }
     }
-    /// "Saved" or "Couldn't save · Try again"; nil while there's nothing to say.
+    /// "Saved · Undo" or "Couldn't save · Try again"; nil while there's nothing to say.
     private(set) var line: Line?
     /// Why the server said no, in words; nil once anything changes.
     private(set) var refusal: String?
+    /// The sheet has closed: a failure from now on goes to Today's pill.
+    private(set) var closed = false
 
     /// What the server has, as far as the phone knows.
     private(set) var saved: PromiseCalls.Fields
@@ -52,39 +56,66 @@ import Observation
     private var unsure: PromiseCalls.Fields?
     /// A move's action id, the same on a resend so it's never two moves; a new one once what's sent changes.
     private var actionId = UUID().uuidString
-    /// A save went through since "Saved" last showed.
-    private var savedSome = false
-    /// Times "Saved" has shown: its 6 s end only the one they started for.
+    /// What the server had before this run of changes, and the saves of the run (a move's change id, or nil).
+    private var runStart: PromiseCalls.Fields?
+    private var runSaves: [String?] = []
+    /// What Undo goes back to while "Saved · Undo" shows, and the move it can ask the server to take back.
+    private var undoTo: (fields: PromiseCalls.Fields, move: String?)?
+    /// The run that's out is an Undo: it offers no Undo of its own.
+    private var undoing = false
+    /// Times "Saved · Undo" has shown: its 6 s end only the one they started for.
     private var savedShown = 0
     private var waiting: Task<Void, Never>?
     private var settledWaiters: [CheckedContinuation<Void, Never>] = []
 
     private let send: (_ actionId: String, _ from: PromiseCalls.Fields, _ to: PromiseCalls.Fields) async -> Outcome
+    private let undoMove: (_ changeId: String) async -> Outcome
     private let clock: any Clock<Duration>
+    /// A failure or a no once the sheet has closed: Today's pill says so.
+    var closedProblem: ((Outcome) -> Void)?
+    /// The sheet is closed and nothing is waiting or out: the store lets go of it.
+    var done: (() -> Void)?
 
     /// How long nothing must change before a change goes.
     static let quiet: Duration = .milliseconds(500)
 
     init(
         _ fields: PromiseCalls.Fields, clock: any Clock<Duration>,
-        send: @escaping (String, PromiseCalls.Fields, PromiseCalls.Fields) async -> Outcome
+        send: @escaping (String, PromiseCalls.Fields, PromiseCalls.Fields) async -> Outcome,
+        undoMove: @escaping (String) async -> Outcome
     ) {
         shown = fields
         saved = fields
         self.clock = clock
         self.send = send
+        self.undoMove = undoMove
     }
 
     /// The sheet changed something.
     func change(_ fields: PromiseCalls.Fields) {
         guard fields != shown else { return }
+        if runStart == nil { runStart = saved }
         shown = fields
         refusal = nil
-        if line == .saved { line = nil }
+        if line == .saved {
+            line = nil
+            undoTo = nil
+        }
         sendSoon()
     }
 
-    /// "Couldn't save · Try again".
+    /// The sheet closed: what's waiting goes now.
+    func close() {
+        closed = true
+        typing = false
+        sendNow()
+        finishIfDone()
+    }
+
+    /// The sheet opened again while a save was still out: its failures show on the sheet again.
+    func reopen() { closed = false }
+
+    /// "Couldn't save · Try again", on the sheet or on Today's pill.
     func tryAgain() {
         line = nil
         sendNow()
@@ -99,6 +130,37 @@ import Observation
             // It failed or was refused: nothing more goes until something changes.
             guard line != .failed, refusal == nil else { return }
         }
+    }
+
+    /// "Saved · Undo": back to before the last run of changes. A run that was one move asks the server to take it
+    /// back, so the Kept your word bonus comes back too (2026-12-16); if it's too late for that, it's changed back.
+    func undo() {
+        guard let undoTo else { return }
+        self.undoTo = nil
+        line = nil
+        undoing = true
+        guard let move = undoTo.move else { return putBack(undoTo.fields) }
+        Task {
+            switch await undoMove(move) {
+            case .saved:
+                // Fields changed since the move keep the change, and go as usual.
+                shown = shown.taking(undoTo.fields) { !waits($0) }
+                saved = undoTo.fields
+                undoing = false
+            case .failed, .refused: putBack(undoTo.fields)
+            }
+        }
+    }
+
+    private func putBack(_ fields: PromiseCalls.Fields) {
+        runStart = saved
+        shown = shown.taking(fields) { !(typing && $0.typed) }
+        sendNow()
+    }
+
+    /// Whether `part` has a change the server hasn't confirmed: one not yet sent, or being typed.
+    private func waits(_ part: PromiseCalls.Fields.Part) -> Bool {
+        (typing && part.typed) || !shown.same(part, as: sending ?? saved)
     }
 
     private func sendSoon() {
@@ -123,7 +185,8 @@ import Observation
         }
         guard !next.sameAsSent(base ?? saved) else {
             unsure = nil
-            return finishRun()
+            finishRun()
+            return finishIfDone()
         }
         if let unsure, unsure != next { actionId = UUID().uuidString }
         if line == .failed { line = nil }
@@ -137,41 +200,55 @@ import Observation
     private func answered(_ sent: PromiseCalls.Fields, _ outcome: Outcome) {
         sending = nil
         switch outcome {
-        case .saved:
+        case .saved(let changeId):
             unsure = nil
             actionId = UUID().uuidString
             saved = sent.trimmed
-            savedSome = true
+            runSaves.append(changeId)
             // Only fields with nothing changed since take the server's values.
             shown = shown.taking(saved) { !(typing && $0.typed) && shown.same($0, as: sent) }
             // What changed while it was out goes after the same half second; with nothing waiting, the run is done.
             if shown.taking(saved, where: { typing && $0.typed }).sameAsSent(saved) {
                 finishRun()
+            } else if closed {
+                sendNow()
             } else {
                 sendSoon()
             }
         case .failed:
             unsure = sent
             line = .failed
+            if closed { closedProblem?(outcome) }
         case .refused(let reason):
             refusal = Self.why(reason)
+            if closed { closedProblem?(outcome) }
         }
         wake()
+        finishIfDone()
     }
 
-    /// Nothing waits or is out: what changed is saved, with "Saved" for 6 s (not while typing).
+    /// Nothing waits or is out: the run is saved, with "Saved · Undo" for 6 s (not while typing).
     private func finishRun() {
         // Words being typed still wait: the run goes on until they're saved.
         guard !PromiseCalls.Fields.Part.allCases.contains(where: { typing && $0.typed && !shown.same($0, as: saved) })
         else { return }
-        guard savedSome, !typing else { return }
-        savedSome = false
+        let start = runStart
+        let saves = runSaves
+        let wasUndo = undoing
+        runStart = nil
+        runSaves = []
+        undoing = false
+        guard let start, !saves.isEmpty, !wasUndo, !typing else { return }
+        undoTo = (start, saves.count == 1 ? saves[0] : nil)
         line = .saved
         savedShown += 1
         let shownNow = savedShown
         Task { [clock] in
             guard (try? await clock.sleep(for: NudgeMotion.undoWindow)) != nil, !Task.isCancelled else { return }
-            if line == .saved, savedShown == shownNow { line = nil }
+            if line == .saved, savedShown == shownNow {
+                line = nil
+                undoTo = nil
+            }
         }
     }
 
@@ -179,6 +256,11 @@ import Observation
         let waiters = settledWaiters
         settledWaiters = []
         for waiter in waiters { waiter.resume() }
+    }
+
+    private func finishIfDone() {
+        guard closed, sending == nil, waiting == nil, line != .failed else { return }
+        done?()
     }
 
     /// The server's no, in words.

@@ -281,6 +281,13 @@ struct TodayPill: View {
                 Toast("Couldn't save · Try again", systemImage: "arrow.clockwise")
             }
             .buttonStyle(.plain)
+        case .couldntSaveChange(let words):
+            Button {
+                Task { await store.tryAgain() }
+            } label: {
+                Toast("Couldn't save your change · Try again", detail: words, systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.plain)
         }
     }
 }
