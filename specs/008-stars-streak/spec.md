@@ -168,6 +168,10 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
   two different days can't be kept apart (#364; needs the route to take the friends).
 - A Submit whose answer is lost on the way back is retried as "no longer waiting", so a new day picked under a No is
   never asked for and nothing says so (#364; keep the pick until its own call goes through).
+- "Full week ★" plays again after Undo and a second done reach 800 in the same week: the server keeps
+  `full_week_shown_on` but no answer says it already played (#419).
+- The streak sheet shows this month only, with no way back to earlier months (#423).
+- Pips show on the friend page, the hold stage and the check-in's lines, not on Friends' rows (task 12).
 
 ## The API (OK'd 2026-12-14)
 
