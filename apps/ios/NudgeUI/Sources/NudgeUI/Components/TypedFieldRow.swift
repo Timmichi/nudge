@@ -61,10 +61,10 @@ public struct TypedFieldRow: View {
             } set: {
                 // One line: Return runs the next step instead of adding a line. Words pasted on several lines keep
                 // their first, and aren't a Return (from /code-review on #507).
-                if $0 == text + "\n" {
+                if ReturnKey.pressed(old: text, new: $0) {
                     onReturn()
                 } else {
-                    text = String($0.prefix { $0 != "\n" })
+                    text = ReturnKey.firstLine($0)
                 }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
