@@ -10,9 +10,8 @@ extension CheckInStore {
     /// day ("tomorrow at 3:05 AM", "Settle by tomorrow 3:05 AM"; further out, the weekday). In the last hour the time
     /// counts down ("… in 42 min"), and once it's past it says "now". nil with nothing waiting.
     func pillWords(now: Date) -> String? {
-        let soonestFirst = days.sorted { $0.closesAt < $1.closesAt }
-        let canBeMissed = soonestFirst.first { day in day.rows.contains(where: \.needsAnswer) }
-        guard let soonest = canBeMissed ?? soonestFirst.first else { return nil }
+        let canBeMissed = soonestMissable
+        guard let soonest = canBeMissed ?? days.min(by: { $0.closesAt < $1.closesAt }) else { return nil }
         let left = soonest.closesAt.timeIntervalSince(now)
         // The pill wraps to two lines; no-break spaces and hyphen keep "at 8:40 PM", "in 42 min" and "12-day" whole.
         let time = Self.time(soonest.closesAt)
@@ -29,6 +28,12 @@ extension CheckInStore {
         guard canBeMissed != nil else { return "\(rows.count) to settle · closes \(soon ?? at)" }
         let weekday = LocalDay.words(soonest.day, .dateTime.weekday(.wide))
         return "\(rows.count) to settle · \(weekday) counts as missed \(soon ?? at)"
+    }
+
+    /// The soonest-closing day with a row that needs an answer: the one that counts as missed if left. nil when only
+    /// rows you can leave (a promise to yourself) wait.
+    var soonestMissable: CheckInDay? {
+        days.filter { $0.rows.contains(where: \.needsAnswer) }.min { $0.closesAt < $1.closesAt }
     }
 
     /// nil when `date` is today, "tomorrow", or its weekday ("Thursday") further out.
