@@ -6708,15 +6708,75 @@ internal enum Operations {
                         internal struct Value2Payload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/changeId`.
                             internal var changeId: Swift.String?
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak`.
+                            internal struct streakPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak/days`.
+                                internal var days: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak/wentUp`.
+                                internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak/wentUp/from`.
+                                    internal var from: Swift.Int
+                                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak/wentUp/to`.
+                                    internal var to: Swift.Int
+                                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak/wentUp/milestone`.
+                                    internal var milestone: Swift.Int?
+                                    /// Creates a new `wentUpPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - from:
+                                    ///   - to:
+                                    ///   - milestone:
+                                    internal init(
+                                        from: Swift.Int,
+                                        to: Swift.Int,
+                                        milestone: Swift.Int? = nil
+                                    ) {
+                                        self.from = from
+                                        self.to = to
+                                        self.milestone = milestone
+                                    }
+                                    internal enum CodingKeys: String, CodingKey {
+                                        case from
+                                        case to
+                                        case milestone
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak/wentUp`.
+                                internal var wentUp: Operations.promiseNudge.Output.Ok.Body.jsonPayload.Value2Payload.streakPayload.wentUpPayload?
+                                /// Creates a new `streakPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - days:
+                                ///   - wentUp:
+                                internal init(
+                                    days: Swift.Int,
+                                    wentUp: Operations.promiseNudge.Output.Ok.Body.jsonPayload.Value2Payload.streakPayload.wentUpPayload? = nil
+                                ) {
+                                    self.days = days
+                                    self.wentUp = wentUp
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case days
+                                    case wentUp
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/streak`.
+                            internal var streak: Operations.promiseNudge.Output.Ok.Body.jsonPayload.Value2Payload.streakPayload?
                             /// Creates a new `Value2Payload`.
                             ///
                             /// - Parameters:
                             ///   - changeId:
-                            internal init(changeId: Swift.String? = nil) {
+                            ///   - streak:
+                            internal init(
+                                changeId: Swift.String? = nil,
+                                streak: Operations.promiseNudge.Output.Ok.Body.jsonPayload.Value2Payload.streakPayload? = nil
+                            ) {
                                 self.changeId = changeId
+                                self.streak = streak
                             }
                             internal enum CodingKeys: String, CodingKey {
                                 case changeId
+                                case streak
                             }
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2`.
@@ -7301,6 +7361,60 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/stillWant`.
                         internal var stillWant: Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload?
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.keepBubble.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - wentUp:
+                            internal init(
+                                days: Swift.Int,
+                                wentUp: Operations.keepBubble.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil
+                            ) {
+                                self.days = days
+                                self.wentUp = wentUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case wentUp
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/json/streak`.
+                        internal var streak: Operations.keepBubble.Output.Ok.Body.jsonPayload.streakPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -7310,13 +7424,15 @@ internal enum Operations {
                         ///   - changeId:
                         ///   - rhythmRenewed:
                         ///   - stillWant:
+                        ///   - streak:
                         internal init(
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.keepBubble.Output.Ok.Body.jsonPayload.starsPayload,
                             starTotal: Swift.Int,
                             changeId: Swift.String,
                             rhythmRenewed: Operations.keepBubble.Output.Ok.Body.jsonPayload.rhythmRenewedPayload,
-                            stillWant: Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload? = nil
+                            stillWant: Operations.keepBubble.Output.Ok.Body.jsonPayload.stillWantPayload? = nil,
+                            streak: Operations.keepBubble.Output.Ok.Body.jsonPayload.streakPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.stars = stars
@@ -7324,6 +7440,7 @@ internal enum Operations {
                             self.changeId = changeId
                             self.rhythmRenewed = rhythmRenewed
                             self.stillWant = stillWant
+                            self.streak = streak
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
@@ -7332,6 +7449,7 @@ internal enum Operations {
                             case changeId
                             case rhythmRenewed
                             case stillWant
+                            case streak
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/done/POST/responses/200/content/application\/json`.
@@ -7790,21 +7908,79 @@ internal enum Operations {
                         internal var bubble: Components.Schemas.Bubble
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/changeId`.
                         internal var changeId: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.callOffPromise.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - wentUp:
+                            internal init(
+                                days: Swift.Int,
+                                wentUp: Operations.callOffPromise.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil
+                            ) {
+                                self.days = days
+                                self.wentUp = wentUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case wentUp
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/json/streak`.
+                        internal var streak: Operations.callOffPromise.Output.Ok.Body.jsonPayload.streakPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - bubble:
                         ///   - changeId:
+                        ///   - streak:
                         internal init(
                             bubble: Components.Schemas.Bubble,
-                            changeId: Swift.String
+                            changeId: Swift.String,
+                            streak: Operations.callOffPromise.Output.Ok.Body.jsonPayload.streakPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.changeId = changeId
+                            self.streak = streak
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
                             case changeId
+                            case streak
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/call-off/POST/responses/200/content/application\/json`.
@@ -9333,6 +9509,60 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/stillWant`.
                         internal var stillWant: Operations.caughtUp.Output.Ok.Body.jsonPayload.stillWantPayload?
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.caughtUp.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - wentUp:
+                            internal init(
+                                days: Swift.Int,
+                                wentUp: Operations.caughtUp.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil
+                            ) {
+                                self.days = days
+                                self.wentUp = wentUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case wentUp
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/json/streak`.
+                        internal var streak: Operations.caughtUp.Output.Ok.Body.jsonPayload.streakPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -9342,13 +9572,15 @@ internal enum Operations {
                         ///   - changeId:
                         ///   - rhythmRenewed:
                         ///   - stillWant:
+                        ///   - streak:
                         internal init(
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.caughtUp.Output.Ok.Body.jsonPayload.starsPayload,
                             starTotal: Swift.Int,
                             changeId: Swift.String,
                             rhythmRenewed: Operations.caughtUp.Output.Ok.Body.jsonPayload.rhythmRenewedPayload,
-                            stillWant: Operations.caughtUp.Output.Ok.Body.jsonPayload.stillWantPayload? = nil
+                            stillWant: Operations.caughtUp.Output.Ok.Body.jsonPayload.stillWantPayload? = nil,
+                            streak: Operations.caughtUp.Output.Ok.Body.jsonPayload.streakPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.stars = stars
@@ -9356,6 +9588,7 @@ internal enum Operations {
                             self.changeId = changeId
                             self.rhythmRenewed = rhythmRenewed
                             self.stillWant = stillWant
+                            self.streak = streak
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
@@ -9364,6 +9597,7 @@ internal enum Operations {
                             case changeId
                             case rhythmRenewed
                             case stillWant
+                            case streak
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/200/content/application\/json`.
@@ -9532,6 +9766,60 @@ internal enum Operations {
                         }
                         /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/stillWant`.
                         internal var stillWant: Operations.caughtUp.Output.Created.Body.jsonPayload.stillWantPayload?
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.caughtUp.Output.Created.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - wentUp:
+                            internal init(
+                                days: Swift.Int,
+                                wentUp: Operations.caughtUp.Output.Created.Body.jsonPayload.streakPayload.wentUpPayload? = nil
+                            ) {
+                                self.days = days
+                                self.wentUp = wentUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case wentUp
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/json/streak`.
+                        internal var streak: Operations.caughtUp.Output.Created.Body.jsonPayload.streakPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -9541,13 +9829,15 @@ internal enum Operations {
                         ///   - changeId:
                         ///   - rhythmRenewed:
                         ///   - stillWant:
+                        ///   - streak:
                         internal init(
                             bubble: Components.Schemas.Bubble,
                             stars: Operations.caughtUp.Output.Created.Body.jsonPayload.starsPayload,
                             starTotal: Swift.Int,
                             changeId: Swift.String,
                             rhythmRenewed: Operations.caughtUp.Output.Created.Body.jsonPayload.rhythmRenewedPayload,
-                            stillWant: Operations.caughtUp.Output.Created.Body.jsonPayload.stillWantPayload? = nil
+                            stillWant: Operations.caughtUp.Output.Created.Body.jsonPayload.stillWantPayload? = nil,
+                            streak: Operations.caughtUp.Output.Created.Body.jsonPayload.streakPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.stars = stars
@@ -9555,6 +9845,7 @@ internal enum Operations {
                             self.changeId = changeId
                             self.rhythmRenewed = rhythmRenewed
                             self.stillWant = stillWant
+                            self.streak = streak
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
@@ -9563,6 +9854,7 @@ internal enum Operations {
                             case changeId
                             case rhythmRenewed
                             case stillWant
+                            case streak
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/friends/{id}/caught-up/POST/responses/201/content/application\/json`.
@@ -10441,21 +10733,79 @@ internal enum Operations {
                         internal var bubble: Components.Schemas.Bubble
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/changeId`.
                         internal var changeId: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.skipNudge.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - wentUp:
+                            internal init(
+                                days: Swift.Int,
+                                wentUp: Operations.skipNudge.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil
+                            ) {
+                                self.days = days
+                                self.wentUp = wentUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case wentUp
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/json/streak`.
+                        internal var streak: Operations.skipNudge.Output.Ok.Body.jsonPayload.streakPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - bubble:
                         ///   - changeId:
+                        ///   - streak:
                         internal init(
                             bubble: Components.Schemas.Bubble,
-                            changeId: Swift.String
+                            changeId: Swift.String,
+                            streak: Operations.skipNudge.Output.Ok.Body.jsonPayload.streakPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.changeId = changeId
+                            self.streak = streak
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
                             case changeId
+                            case streak
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/skip/POST/responses/200/content/application\/json`.
@@ -10899,21 +11249,79 @@ internal enum Operations {
                         internal var bubble: Components.Schemas.Bubble
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/changeId`.
                         internal var changeId: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.notTodayNudge.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - wentUp:
+                            internal init(
+                                days: Swift.Int,
+                                wentUp: Operations.notTodayNudge.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil
+                            ) {
+                                self.days = days
+                                self.wentUp = wentUp
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case wentUp
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/json/streak`.
+                        internal var streak: Operations.notTodayNudge.Output.Ok.Body.jsonPayload.streakPayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - bubble:
                         ///   - changeId:
+                        ///   - streak:
                         internal init(
                             bubble: Components.Schemas.Bubble,
-                            changeId: Swift.String
+                            changeId: Swift.String,
+                            streak: Operations.notTodayNudge.Output.Ok.Body.jsonPayload.streakPayload? = nil
                         ) {
                             self.bubble = bubble
                             self.changeId = changeId
+                            self.streak = streak
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case bubble
                             case changeId
+                            case streak
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/not-today/POST/responses/200/content/application\/json`.

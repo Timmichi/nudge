@@ -22,9 +22,11 @@ Server
   rhythm length, never below 1 or above 5, made up.
 - [x] **5. The check-in** (`GET`/`POST /check-in`, `rules/checkin.ts`). Shows: the 12-hour clock and the 7-day limit;
   Submit twice settles once; a day with one row unanswered is refused, but a promise to yourself left blank isn't; B can't read or answer A's.
-- [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
+- [x] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
   a day nobody came back to settles after 7 days, a day with nothing waiting settles at 3 AM, a rhythm running out costs
-  its pip then, `settled_by` recorded; the provisional streak in the done answer.
+  its pip then, `settled_by` recorded; the provisional streak in the done answer (done, caught up, call off, skip, not
+  today, promise: `test/integration/today-streak.test.ts`). Left for Tim: Undo and "Sam cancelled" answer with the bare
+  bubble, so carrying `streak` changes their shape; until then the app reads it from `GET /today`.
 - [x] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
   `wentUp` and `lost` once each, then gone after `seen`; a bubble that would add nothing has `stars` 0 and shows no number
   (never "★ 0"; the bubble part shipped early, 2026-12-15).

@@ -1,9 +1,10 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
+import type { CheckInStore, Person } from "../checkin/store.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import { countsAsKinds } from "../../rules/stars.js";
@@ -31,6 +32,27 @@ export const PaidStars = z.object({
   noneBecause: z.enum(["friend_today", "yourself_today", "week_full"]).nullable().optional(),
   weekFull: z.boolean().optional(),
 });
+// Set when today is cleared after this answer (specs/008-stars-streak "Before 3 AM"): the streak counting today, and
+// wentUp for the full-screen moment; provisional until 3 AM, and an Undo that reopens something takes it back. Null
+// too while an earlier day hasn't settled (GET /v1/today settles, and has it). Always
+// sent, but optional here so the app's existing fixtures keep working until it reads it (F7 iOS).
+export const ClearedStreak = {
+  streak: z
+    .object({ days: z.int(), wentUp: z.object({ from: z.int(), to: z.int(), milestone: z.int().nullable() }).nullable() })
+    .nullable()
+    .optional(),
+};
+// The streak for an answer's reply. The answer is saved by then, so if reading the streak fails it's logged and the
+// answer goes without it (null): GET /v1/today has it.
+export async function streakAfter(checkIns: CheckInStore, request: FastifyRequest, person: Person, moment: Date) {
+  try {
+    return await checkIns.cleared(person, moment);
+  } catch (error) {
+    request.log.error({ err: error }, "reading the streak after an answer failed");
+    return null;
+  }
+}
+
 // What keeping it earned, your total now, the change, for Undo, and what it renewed.
 const KeptShape = z.object({
   bubble: BubbleShape,
@@ -38,6 +60,7 @@ const KeptShape = z.object({
   starTotal: z.int(),
   changeId: z.string(),
   ...Renewal,
+  ...ClearedStreak,
 });
 const Conflict = z.object({ error: z.enum(["not_open", "in_check_in"]) });
 // The app's id for this action (a resend with it changes nothing), and optionally only these friends' parts.
@@ -45,7 +68,7 @@ const Answer = z.object({ actionId: z.uuid(), friendIds: FriendIds.optional() })
 const UndoIt = z.object({ changeId: z.string() });
 // countsAsBroken: the app has said calling it off now breaks it (on its day).
 const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
-const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string() });
+const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), ...ClearedStreak });
 const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
@@ -69,12 +92,13 @@ const CaughtUpShape = z.object({
   starTotal: z.int(),
   changeId: z.string(),
   ...Renewal,
+  ...ClearedStreak,
 });
 const IdTaken = z.object({ error: z.literal("id_taken") });
 
 // Answering a bubble (specs/005-promises, "The rules", state table). Needs your account; anyone else's bubble is 404.
 // Every call is safe to repeat: a resend (the same actionId) answers what the first one did.
-export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date, checkIns: CheckInStore) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -109,7 +133,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "done") return reply.code(409).send({ error: result.status });
         const { stars, starTotal, changeId, rhythmRenewed, stillWant } = result;
-        return { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant };
+        const streak = await streakAfter(checkIns, request, account, moment);
+        return { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant, streak };
       },
     );
 
@@ -145,7 +170,7 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
-        return { bubble: present(result.bubble, now), changeId: result.changeId };
+        return { bubble: present(result.bubble, now), changeId: result.changeId, streak: await streakAfter(checkIns, request, account, moment) };
       },
     );
 
@@ -239,7 +264,8 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "bad_day") return reply.code(400).send({ error: "bad_request" });
         if (result.status === "id_taken") return reply.code(409).send({ error: "id_taken" });
         const { stars, starTotal, changeId, rhythmRenewed, stillWant } = result;
-        const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant };
+        const streak = await streakAfter(checkIns, request, account, moment);
+        const answer = { bubble: present(result.bubble, now), stars, starTotal, changeId, rhythmRenewed, stillWant, streak };
         return reply.code(result.status === "new" ? 201 : 200).send(answer);
       },
     );

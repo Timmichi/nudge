@@ -146,9 +146,9 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
-      changeRoutes(config.bubbles, config.users, config.now)(signedIn);
-      answerRoutes(config.bubbles, config.users, config.now)(signedIn);
-      nudgeAnswerRoutes(config.bubbles, config.users, config.now)(signedIn);
+      changeRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
+      answerRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
+      nudgeAnswerRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
       draftRoutes(config.bubbles, config.users, config.now)(signedIn);
       noteRoutes(config.notes, config.users, config.now)(signedIn);

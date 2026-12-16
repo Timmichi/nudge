@@ -4,10 +4,12 @@ import { z } from "zod";
 import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { todayFor } from "../../rules/day.js";
+import type { CheckInStore } from "../checkin/store.js";
 import type { UserStore } from "../me/users.js";
 import type { BubbleStore } from "../today/bubbles.js";
 import type { PromiseChanges } from "./change.js";
 import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Place, Title } from "./routes.js";
+import { ClearedStreak, streakAfter } from "./answer-routes.js";
 import { BubbleShape, present } from "./shape.js";
 
 const BubbleId = z.object({ id: z.string() });
@@ -35,8 +37,9 @@ const PromiseIt = z.object({
   // The app's id for this tap: a resend with it answers the same changeId (or, once undone, the nudge as it is).
   actionId: z.uuid().optional(),
 });
-// The promise, as before, plus changeId for Undo: left out for a promise made before Undo could take it back.
-const PromisedShape = BubbleShape.and(z.object({ changeId: z.string().optional() }));
+// The promise, as before, plus changeId for Undo: left out for a promise made before Undo could take it back. And
+// streak, when promising it for a later day cleared today.
+const PromisedShape = BubbleShape.and(z.object({ changeId: z.string().optional(), ...ClearedStreak }));
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
 const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open"]) });
@@ -45,7 +48,7 @@ const PromiseRefused = z.object({ error: z.enum(["bad_request", "past_day", "pas
 
 // Changing a promise and promising a nudge (specs/005-promises, "Editing"). Needs your account; anyone else's bubble
 // is 404.
-export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date, checkIns: CheckInStore) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
 
@@ -123,7 +126,7 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const now = todayFor(account, moment);
         const result = await bubbles.promise(request.userId, now.date, moment, request.params.id, request.body);
         if (result.status === "promised") {
-          const bubble = present(result.bubble, now);
+          const bubble = { ...present(result.bubble, now), streak: await streakAfter(checkIns, request, account, moment) };
           return result.changeId === null ? bubble : { ...bubble, changeId: result.changeId };
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });

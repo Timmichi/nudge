@@ -134,14 +134,19 @@ const kindOf = (row: Waiting): CheckInRow["kind"] => (row.kind === "promise" ? "
 // the day you joined, but no more than 8 days back: an account from before F7 starts its streak now, and anything
 // older still open closes as unvisited (below) without a result. At most a month at a time: someone back after longer
 // settles the rest on the next runs.
-async function unsettled(db: Db, person: Person, today: string, rows: Waiting[]): Promise<{ start: string; days: UnsettledDay[] }> {
+// The first day not settled yet: today once every earlier day is.
+export async function firstUnsettled(db: Db, person: Person, today: string): Promise<string> {
   const from = await db.query<{ start: string }>(
     `select coalesce((select max(day) + 1 from settled_days where user_id = $1),
                      greatest(${daySql("u.created_at", "u.time_zone")}, $2::date - 8))::text as start
      from users u where u.id = $1`,
     [person.id, today],
   );
-  const start = from.rows[0]?.start ?? today;
+  return from.rows[0]?.start ?? today;
+}
+
+async function unsettled(db: Db, person: Person, today: string, rows: Waiting[]): Promise<{ start: string; days: UnsettledDay[] }> {
+  const start = await firstUnsettled(db, person, today);
   const clocks = await db.query<{ day: string; first_shown_at: Date | null; closes_at: Date | null }>(
     "select day::text as day, first_shown_at, closes_at from check_in_days where user_id = $1 and day >= $2",
     [person.id, start],
