@@ -12,7 +12,8 @@ import SwiftUI
 ///
 /// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone; `more` shows below it
 /// once the sheet is swiped up (or straight away when the content already fills the screen). What opens in the content
-/// with `shownWholeInSheet()` (the time wheel) scrolls into view rather than growing the sheet.
+/// with `shownWholeInSheet()` (the time wheel) scrolls the words at the top away, so the content shows from its top,
+/// and grows the sheet only by what still doesn't fit (frame "G · Change the time").
 public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let eyebrow: String?
     let eyebrowEnd: String?
@@ -34,8 +35,11 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     @State private var footerHeight: CGFloat = 0
     /// How tall the words at the top and the content are, without `more`.
     @State private var contentHeight: CGFloat = 0
-    /// How tall what's open with `shownWholeInSheet()` is: the sheet doesn't grow for it.
+    /// How tall what's open with `shownWholeInSheet()` is, and the words at the top that scroll away to make room
+    /// for it: the sheet grows only by the rest.
     @State private var heldHeight: CGFloat = 0
+    @State private var topHeight: CGFloat = 0
+    @Namespace private var contentTop
     /// How tall the sheet is on screen, and whether it's shorter than its content asked for (the screen's too short).
     @State private var shownHeight: CGFloat = 0
     @State private var cutShort = false
@@ -94,7 +98,14 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             // The fields scroll clear of the keyboard as before; with it down, they keep room for the buttons too.
             ScrollViewReader { scroller in
                 ScrollView {
-                    fields.environment(\.nudgeSheetScroller, scroller).environment(\.nudgeSheetHeld, $heldHeight)
+                    fields.environment(\.nudgeSheetHeld, $heldHeight)
+                }
+                // Scrolled, the fields go under the clear strip at the top, never under the grabber (frame G).
+                .padding(.top, NudgeSheetSpace.top)
+                .task(id: heldHeight > 0) {
+                    // Once it's laid out, so the scroll knows where the content starts.
+                    guard heldHeight > 0, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+                    withAnimation(NudgeMotion.settle) { scroller.scrollTo(contentTop, anchor: .top) }
                 }
                 // While the keyboard is up the fields always drag, even when they fit above it, so dragging them down
                 // takes the keyboard with the finger and uncovers the buttons, rather than moving the sheet.
@@ -164,16 +175,21 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// The fields and the buttons; with `more`, the fields only to the end of the content.
     private var fittedHeight: CGFloat {
         let fields =
-            folds ? NudgeSheetSpace.top + contentHeight + NudgeSheetSpace.toButtons - NudgeSpace.s : fieldsHeight
-        return fields - heldHeight + footerHeight
+            folds ? contentHeight + NudgeSheetSpace.toButtons - NudgeSpace.s : fieldsHeight
+        let held = min(heldHeight, topHeight + NudgeSheetSpace.between)
+        return NudgeSheetSpace.top + fields - held + footerHeight
     }
 
     /// The words at the top and the sheet's own content, then `more`, with the gap down to the buttons.
     private var fields: some View {
         VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
             VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
-                top
-                content
+                top.onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    topHeight = $0
+                }
+                VStack(alignment: .leading, spacing: NudgeSheetSpace.between) { content }.id(contentTop)
             }
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
@@ -188,7 +204,6 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         .animation(NudgeMotion.settle, value: moreShown)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, NudgeSheetSpace.side)
-        .padding(.top, NudgeSheetSpace.top)
         // With the footer's own top padding, the gap from the last field to the first button.
         .padding(.bottom, NudgeSheetSpace.toButtons - NudgeSpace.s)
         .onGeometryChange(for: CGFloat.self) {
@@ -342,30 +357,24 @@ public enum NudgeSheetHeight: Sendable {
 }
 
 extension View {
-    /// When this opens inside a sheet, the fields scroll so all of it shows above the buttons: the time wheel opening
-    /// in a promise's card, which keeps its height (frame "G · Change the time").
+    /// When this opens inside a sheet, the words at the top scroll away and the sheet grows by what's left, so the
+    /// content shows whole from its top, this included: the time wheel opening in a promise's card (frame "G · Change
+    /// the time").
     public func shownWholeInSheet() -> some View { modifier(ShownWholeInSheet()) }
 }
 
 private struct ShownWholeInSheet: ViewModifier {
-    @Environment(\.nudgeSheetScroller) private var scroller
     @Environment(\.nudgeSheetHeld) private var held
-    @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        content.id(id)
-            // In the same layout pass as the content's own height, so the sheet never grows for it.
+        content
+            // In the same layout pass as the content's own height, so the sheet never grows more than it needs.
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: {
                 held?.wrappedValue = $0
             }
             .onDisappear { held?.wrappedValue = 0 }
-            .task {
-                // Once it's laid out, so the scroll knows where it ends.
-                try? await Task.sleep(for: .milliseconds(50))
-                withAnimation(NudgeMotion.settle) { scroller?.scrollTo(id, anchor: .bottom) }
-            }
     }
 }
 
@@ -379,8 +388,6 @@ struct SheetFit: Equatable {
 extension EnvironmentValues {
     /// Where a sheet presented with `.nudgeSheet(height: .fit)` writes how tall its content is.
     @Entry var nudgeSheetFit: Binding<SheetFit>?
-    /// Scrolls a sheet's fields, for `shownWholeInSheet()`.
-    @Entry var nudgeSheetScroller: ScrollViewProxy?
     /// Where `shownWholeInSheet()` writes how tall it is.
     @Entry var nudgeSheetHeld: Binding<CGFloat>?
     /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise

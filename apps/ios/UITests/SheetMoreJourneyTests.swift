@@ -5,7 +5,8 @@ import XCTest
 /// "Nudge Journeys" scheme, like the other journeys.
 final class SheetMoreJourneyTests: XCTestCase {
     /// Break: the details showing before the swipe (the sheet opening as tall as everything), the time wheel opening
-    /// under the buttons instead of scrolling into view, or a swipe up not showing the details.
+    /// under the buttons or on another time than the promise's, a row scrolled under the grabber to make room for it,
+    /// or a swipe up not showing the details.
     @MainActor
     func testTheDetailsShowOnceSwipedUp() throws {
         let app = XCUIApplication()
@@ -31,6 +32,17 @@ final class SheetMoreJourneyTests: XCTestCase {
         XCTAssertEqual(save.frame.minY, start.minY, accuracy: 3, "Save should take Already showed up's place")
         let wheel = app.datePickers.firstMatch
         XCTAssertLessThanOrEqual(wheel.frame.maxY, save.frame.minY, "The wheel should show whole above the buttons")
+        // Frame G: the wheel on the promise's 6 PM, and the card from its top row, clear of the grabber.
+        let wheels = app.pickerWheels.allElementsBoundByIndex.compactMap { $0.value as? String }
+        XCTAssertEqual(wheels.count, 3)
+        XCTAssertTrue(wheels.first?.hasPrefix("6") == true, "The wheel should open on 6 PM, not \(wheels)")
+        XCTAssertTrue(wheels.dropFirst().first?.hasPrefix("00") == true, "The wheel should open on 6:00, not \(wheels)")
+        XCTAssertEqual(wheels.last, "PM")
+        // Scrolled, the fields show only below the clear strip that holds the grabber, and the day's row whole.
+        let fields = app.scrollViews.containing(.datePicker, identifier: nil).firstMatch
+        let day = app.otherElements.matching(NSPredicate(format: "value == 'Locked on its day'")).firstMatch
+        XCTAssertGreaterThanOrEqual(
+            day.frame.minY, fields.frame.minY, "The day's row shouldn't scroll under the grabber")
         app.buttons["Cancel"].tap()
         XCTAssertTrue(shown.waitForExistence(timeout: 5), "Cancel should bring the answers back")
 

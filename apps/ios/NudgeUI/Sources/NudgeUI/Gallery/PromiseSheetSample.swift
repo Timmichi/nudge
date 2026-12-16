@@ -6,7 +6,8 @@ import SwiftUI
 public struct PromiseSheetSample: View {
     @State private var title = "Basketball with Sam"
     @State private var timeOpen = false
-    @State private var time = Date.now
+    /// The wheel opens on the promise's own time.
+    @State private var time = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: .now) ?? .now
 
     public init() {}
 
