@@ -297,8 +297,13 @@ struct HomeView: View {
                 return
             }
             var newDayFailed = false
+            var madeUp: Set<String> = []
             for answer in sent {
-                guard case .pickNewDay(let day?) = answer.stillWant else { continue }
+                // The new day makes up every missed part of the promise at once (F4), so once per promise: a second
+                // ask would be refused as nothing left to make up.
+                guard case .pickNewDay(let day?) = answer.stillWant, madeUp.insert(answer.bubbleId).inserted else {
+                    continue
+                }
                 let saved = await PromiseCalls.newDay(api, id: answer.bubbleId, newId: UUID().uuidString, day: day)
                 if case .saved = saved {} else { newDayFailed = true }
             }
