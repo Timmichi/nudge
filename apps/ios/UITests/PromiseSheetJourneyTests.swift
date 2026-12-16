@@ -212,7 +212,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "moved-with-the-button")
     }
 
-    /// "Wednesday, December 16", as the calendar's days and the quick picks start their labels.
+    /// "Wednesday, December 16", as the calendar's days start their labels.
     private static func long(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US")))
     }

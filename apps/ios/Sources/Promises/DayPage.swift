@@ -2,7 +2,7 @@ import NudgeUI
 import SwiftUI
 
 /// The Day page inside a promise's sheet (specs/013-edit-in-place, "Moving the day", Tim 2026-12-16): Back named after
-/// the promise, "Which day?", Today, Tomorrow and the next two days, then the month with what's on each day. A day
+/// the promise, "Which day?", then the month with what's on each day (no quick-pick days: Tim, 2026-12-16). A day
 /// that costs something (or is past a friend's due day) says so at the bottom and waits for its maroon button; any
 /// other day moves at once and, once the tap has shown, slides back to the card, where it saves as every change does.
 /// Back, or a swipe from the left edge, changes nothing.
@@ -30,13 +30,6 @@ struct DayPage: View {
     var body: some View {
         let shown = waiting ?? day
         NudgeSheet(title: "Which day?", saveLine: saveLine, back: SheetBack(back, go: close)) {
-            DayTiles(
-                selection: Binding {
-                    shown
-                } set: {
-                    $0.map(pick)
-                },
-                days: (0..<4).map { LocalDay.adding($0, to: today) }, style: .promise(today: today, due: nil))
             DayPicker(
                 selection: Binding {
                     shown
@@ -79,7 +72,7 @@ struct DayPage: View {
         }
     }
 
-    /// "Move to Sun", or "Move back to Fri"; on a new promise, "Choose Sun".
+    /// "Move to Sun", or "Move to today"; on a new promise, "Choose Sun".
     private func button(for picked: String) -> String {
         if let cost = cost(picked) { return cost.button }
         let words = MoveCost.words(picked, today: today)
