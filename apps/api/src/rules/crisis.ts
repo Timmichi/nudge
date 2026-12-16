@@ -3,18 +3,19 @@
 // A match shows the crisis screen and saves nothing. It leans towards matching: a crisis screen shown by mistake costs
 // a tap, one missed costs far more. Pure.
 
+// Myself, yourself, himself, herself, themselves, ourselves.
+const SELF = String.raw`(?:my|your|him|her|them|our)sel(?:f|ves)`;
 const PHRASES = [
   /\bsuicid/,
-  /\bkill(?:ing)? (?:my|him|her|them)sel(?:f|ves)\b/,
-  /\b(?:end|ended|ending|take|took|taking) (?:it all|(?:my|his|her|their|your) (?:own )?li(?:fe|ves))\b/,
+  new RegExp(String.raw`\b(?:kill|kills|killed|killing|hang|hangs|hanged|hanging) ${SELF}\b`),
+  /\b(?:end|ends|ended|ending|take|takes|took|taking) (?:it all|(?:my|his|her|their|your) (?:own )?li(?:fe|ves))\b/,
   /\bend (?:it|things) (?:tonight|today|now|for good)\b/,
-  /\b(?:want|wants|wanna|going|gonna) to die\b/,
-  /\bwant to be dead\b/,
+  /\b(?:(?:want|wants|wanted|going) to|wanna|gonna) (?:die|be dead)\b/,
   /\bbetter off dead\b/,
   /\bno reason to live\b/,
-  /\bdon'?t want to (?:live|be alive|be here anymore|wake up)\b/,
+  /\b(?:don'?t|doesn'?t|do not|does not|didn'?t) want to (?:live|be alive|be here anymore|wake up)\b/,
   /\bself[- ]?harm/,
-  /\b(?:cut|cutting|hurt|hurting|harm|harming) (?:my|him|her|them)sel(?:f|ves)\b/,
+  new RegExp(String.raw`\b(?:cut|cuts|cutting|hurt|hurts|hurting|harm|harms|harming) ${SELF}\b`),
   /\boverdos/,
 ];
 

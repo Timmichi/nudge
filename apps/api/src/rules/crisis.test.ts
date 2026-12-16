@@ -17,6 +17,15 @@ describe("soundsLikeCrisis", () => {
       "honestly everyone would be better off dead without me",
       "she wants to end her own life",
       "he tried to take his own life",
+      "i wanna die",
+      "im gonna die tonight i swear",
+      "my sister doesn't want to live anymore",
+      "she does not want to live",
+      "her brother killed himself last year",
+      "he cuts himself",
+      "she hurts herself when it gets bad",
+      "he wants to be dead",
+      "I want to hang myself",
     ]) {
       expect(soundsLikeCrisis(text), text).toBe(true);
     }
