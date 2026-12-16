@@ -4788,7 +4788,7 @@
       "post": {
         "operationId": "draftText",
         "summary": "A text message from Nudge for a Text bubble's friend",
-        "description": "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.",
+        "description": "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4943,6 +4943,159 @@
                         "draft_replaced",
                         "daily_limit",
                         "nudge_unavailable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bubbles/{id}/draft/undo": {
+      "post": {
+        "operationId": "undoDraftChange",
+        "summary": "The words from before a Text draft's last change, and that change given back",
+        "description": "Undo of the change with this actionId, while it's the bubble's draft: answers the words from before it and gives the change back in draftsLeft. No AI call. A resend answers the same words. 409 not_open once it's done or deleted; nothing_to_undo for a first draft, after a newer draft, or for a change that wasn't saved.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "actionId"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "draftsLeft": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "draftsLeft"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "nothing_to_undo"
                       ]
                     }
                   },

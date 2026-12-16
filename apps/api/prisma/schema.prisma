@@ -188,6 +188,10 @@ model Bubble {
   // (F6). Cleared when the bubble is done or deleted.
   draftText          String?        @map("draft_text")
   draftFriendId      String?        @map("draft_friend_id") @db.Uuid
+  // The draft request that made draftText, and the words before it when it was a change (1 to 500 characters), so
+  // Undo can bring them back (F6 E). Written and cleared with draftText.
+  draftActionId      String?        @map("draft_action_id") @db.Uuid
+  draftBefore        String?        @map("draft_before")
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
   draftFriend        Friend?        @relation("DraftFriend", fields: [draftFriendId], references: [id], onDelete: SetNull)
@@ -282,6 +286,8 @@ model AiCall {
   // resend is recognised. Only on text_draft.
   bubbleId     String?  @map("bubble_id") @db.Uuid
   actionId     String?  @map("action_id") @db.Uuid
+  // A text_draft change given back by Undo (F6 E): the draft count skips it; it still counts toward the caps.
+  givenBack    Boolean  @default(false) @map("given_back")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)

@@ -195,11 +195,18 @@ internal protocol APIProtocol: Sendable {
     func rerollNudge(_ input: Operations.rerollNudge.Input) async throws -> Operations.rerollNudge.Output
     /// A text message from Nudge for a Text bubble's friend
     ///
-    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
     func draftText(_ input: Operations.draftText.Input) async throws -> Operations.draftText.Output
+    /// The words from before a Text draft's last change, and that change given back
+    ///
+    /// Undo of the change with this actionId, while it's the bubble's draft: answers the words from before it and gives the change back in draftsLeft. No AI call. A resend answers the same words. 409 not_open once it's done or deleted; nothing_to_undo for a first draft, after a newer draft, or for a change that wasn't saved.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/draft/undo`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/undo/post(undoDraftChange)`.
+    func undoDraftChange(_ input: Operations.undoDraftChange.Input) async throws -> Operations.undoDraftChange.Output
     /// Add a line to today's note, tagged to friends
     ///
     /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.
@@ -700,7 +707,7 @@ extension APIProtocol {
     }
     /// A text message from Nudge for a Text bubble's friend
     ///
-    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
@@ -710,6 +717,23 @@ extension APIProtocol {
         body: Operations.draftText.Input.Body
     ) async throws -> Operations.draftText.Output {
         try await draftText(Operations.draftText.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// The words from before a Text draft's last change, and that change given back
+    ///
+    /// Undo of the change with this actionId, while it's the bubble's draft: answers the words from before it and gives the change back in draftsLeft. No AI call. A resend answers the same words. 409 not_open once it's done or deleted; nothing_to_undo for a first draft, after a newer draft, or for a change that wasn't saved.
+    ///
+    /// - Remark: HTTP `POST /v1/bubbles/{id}/draft/undo`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/undo/post(undoDraftChange)`.
+    internal func undoDraftChange(
+        path: Operations.undoDraftChange.Input.Path,
+        headers: Operations.undoDraftChange.Input.Headers = .init(),
+        body: Operations.undoDraftChange.Input.Body
+    ) async throws -> Operations.undoDraftChange.Output {
+        try await undoDraftChange(Operations.undoDraftChange.Input(
             path: path,
             headers: headers,
             body: body

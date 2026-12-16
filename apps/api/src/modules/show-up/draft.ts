@@ -1,7 +1,8 @@
-// Show up now's Text draft (specs/007-hold-drop, "Show up now" and "The API"): Nudge's AI writes a message for the
-// friend picked; the app shows it as the blue message bubble it becomes, to edit, redo or open in Messages. Nothing is
-// sent for you. The call to Anthropic can take seconds, so it's made outside any transaction, as a reroll's is; the
-// latest draft is saved on the bubble so a lost answer can be sent again with no second call.
+// Show up now's Text draft (specs/007-hold-drop, "Show up now", E and "The API"): Nudge's AI writes a message for the
+// friend picked, or changes the words in the bubble as asked (Change it); the app shows it as the blue message bubble it
+// becomes, to edit, change or open in Messages. Nothing is sent for you. The call to Anthropic can take seconds, so
+// it's made outside any transaction, as a reroll's is; the latest draft is saved on the bubble with the request that
+// made it, so a lost answer can be sent again with no second call, and with the words before a change, for Undo.
 import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import type { AiUser, Db } from "../ai/calls.js";
@@ -10,10 +11,10 @@ import { draftText } from "../ai/text-draft.js";
 import { lockYours } from "../promises/change.js";
 import { isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 
-// Drafts per Text bubble: the first and 3 new ones, like the dice (decision B). They count toward the 40 a day too.
+// Drafts per Text bubble: the first and 3 changes, like the dice (decision B, E). They count toward the 40 a day too.
 export const DRAFTS = 4;
 
-// `actionId` is the app's id for this draft request: a resend with it answers the saved draft. `friendId` is the friend
+// `actionId` is the app's id for this draft request: a resend with it answers its own words. `friendId` is the friend
 // it's for (one of the bubble's). A change (E) has `asked` (warmer, shorter, casual, or your words) and `current`, the
 // words in the bubble now, hand edits included.
 export interface DraftRequest {
@@ -22,79 +23,118 @@ export interface DraftRequest {
   change?: { asked: string; current: string } | undefined;
 }
 
+type Drafted = { status: "drafted"; text: string; draftsLeft: number };
 export type DraftAnswer =
-  | { status: "drafted"; text: string; draftsLeft: number }
+  | Drafted
   | { status: "not_found" | "bad_request" }
   | { status: "not_open" | "no_drafts_left" | "draft_replaced" | "daily_limit" | "nudge_unavailable" };
+export type UndoAnswer = Drafted | { status: "not_found" | "not_open" | "nothing_to_undo" };
 
 export interface DraftStore {
   // A draft for one of your open Text bubbles. `user` is your account as it really is (the caps count real days).
   draft(user: AiUser, now: Date, id: string, request: DraftRequest): Promise<DraftAnswer>;
+  // Undo of the change `actionId`: the words from before it, and the change given back.
+  undoDraft(userId: string, id: string, actionId: string): Promise<UndoAnswer>;
 }
 
-// Drafts used on this bubble: the calls that gave one.
+// Drafts used on this bubble: the requests that got one, a request tried again counted once, and none given back.
 async function used(db: Db, bubbleId: string): Promise<number> {
   const found = await db.query<{ n: number }>(
-    "select count(*)::int as n from ai_calls where bubble_id = $1 and purpose = 'text_draft' and result = 'ok'",
+    `select count(distinct action_id)::int as n from ai_calls
+     where bubble_id = $1 and purpose = 'text_draft' and result = 'ok' and not given_back`,
     [bubbleId],
   );
   return found.rows[0]?.n ?? 0;
 }
-const leftAfter = (count: number): number => Math.max(0, DRAFTS - count);
+const answer = async (db: Db, bubbleId: string, text: string): Promise<Drafted> => ({
+  status: "drafted",
+  text,
+  draftsLeft: Math.max(0, DRAFTS - (await used(db, bubbleId))),
+});
 
-// The bubble's saved draft, and whom it's for.
-async function saved(db: Db, bubbleId: string): Promise<{ text: string | null; friendId: string | null }> {
-  const found = await db.query<{ text: string | null; friend_id: string | null }>(
-    "select draft_text as text, draft_friend_id as friend_id from bubbles where id = $1",
+// The bubble's saved draft: its words, whom it's for, the request that made it (with when its call was made, and
+// whether Undo gave it back), and the words before it when it was a change.
+interface Saved {
+  text: string | null;
+  friendId: string | null;
+  actionId: string | null;
+  calledAt: Date | null;
+  givenBack: boolean;
+  before: string | null;
+}
+async function saved(db: Db, bubbleId: string): Promise<Saved> {
+  const found = await db.query<Saved>(
+    `select b.draft_text as "text", b.draft_friend_id as "friendId", b.draft_action_id as "actionId",
+            b.draft_before as "before", c.called_at as "calledAt", coalesce(c.given_back, false) as "givenBack"
+     from bubbles b
+     left join lateral (
+       select min(created_at) as called_at, bool_or(given_back) as given_back from ai_calls
+       where bubble_id = b.id and action_id = b.draft_action_id and purpose = 'text_draft' and result = 'ok'
+     ) c on true
+     where b.id = $1`,
     [bubbleId],
   );
   const row = found.rows[0];
-  return { text: row?.text ?? null, friendId: row?.friend_id ?? null };
+  if (row === undefined) throw new Error("The bubble was read just before.");
+  return row;
 }
 
 const isOpen = (bubble: YourBubble): boolean => bubble.deletedAt === null && bubble.state === "open";
 
-// A resend of a request that already got a draft: the saved draft (no call, no draft used, even at the limit), or
-// draft_replaced when the bubble's draft is now for another friend or was cleared; bad_request when that actionId got
-// a draft for another bubble; null when it's new, or its call failed (tried again like a new one).
-async function resent(db: Db, userId: string, bubble: YourBubble, request: DraftRequest): Promise<DraftAnswer | null> {
-  const found = await db.query<{ bubble_id: string | null }>(
-    "select bubble_id from ai_calls where user_id = $1 and action_id = $2 and purpose = 'text_draft' and result = 'ok' limit 1",
+// A resend of a request that already got a draft. Its own words while they are the bubble's draft (no call, no draft
+// used, even at the limit); draft_replaced once Undo gave them back, a newer draft replaced them, the draft is for
+// another friend or was cleared; "again" when its save never landed (an older draft is still the bubble's), so it's
+// tried again, counted once; bad_request when that actionId got a draft for another bubble; null when it's new, or
+// its call failed (tried again like a new one).
+async function resent(db: Db, userId: string, bubble: YourBubble, request: DraftRequest): Promise<DraftAnswer | "again" | null> {
+  const found = await db.query<{ bubble_id: string | null; created_at: Date }>(
+    `select bubble_id, created_at from ai_calls
+     where user_id = $1 and action_id = $2 and purpose = 'text_draft' and result = 'ok' order by created_at limit 1`,
     [userId, request.actionId],
   );
   const row = found.rows[0];
   if (row === undefined) return null;
   if (row.bubble_id !== bubble.id) return { status: "bad_request" };
   if (!isOpen(bubble)) return { status: "not_open" };
+  // No longer fitting the bubble (changed from Text, or the friend taken off it).
+  if (bubble.countsAs !== "text" || !bubble.rows.some((r) => r.friend?.id === request.friendId)) return { status: "draft_replaced" };
   const draft = await saved(db, bubble.id);
-  // Gone, for another friend now, or no longer fitting the bubble (changed from Text, or the friend taken off it).
-  const friendId = request.friendId.toLowerCase();
-  const fits = bubble.countsAs === "text" && bubble.rows.some((r) => r.friend?.id === friendId);
-  if (draft.text === null || draft.friendId !== friendId || !fits) return { status: "draft_replaced" };
-  return { status: "drafted", text: draft.text, draftsLeft: leftAfter(await used(db, bubble.id)) };
+  if (draft.text === null) return { status: "draft_replaced" }; // cleared: the bubble deleted and restored
+  if (draft.actionId === request.actionId) {
+    return draft.givenBack || draft.friendId !== request.friendId ? { status: "draft_replaced" } : answer(db, bubble.id, draft.text);
+  }
+  if (draft.actionId === null || draft.calledAt === null) {
+    // A draft saved before Change it, with no request on it: a first draft's resend keeps the rule it was made under
+    // (the saved draft, while it's for that friend); a change is never one, so its save never landed.
+    if (request.change !== undefined) return "again";
+    return draft.friendId === request.friendId ? answer(db, bubble.id, draft.text) : { status: "draft_replaced" };
+  }
+  // A draft whose call came at the same moment counts as newer: a resend never risks older words.
+  return draft.calledAt >= row.created_at ? { status: "draft_replaced" } : "again";
 }
 
-// Why this bubble can't have a new draft for this friend now; null when it can.
-async function refusal(db: Db, bubble: YourBubble, friendId: string): Promise<DraftAnswer | null> {
+// Why this bubble can't have a new draft for this friend now; null when it can. A request tried again (`again`) isn't
+// held to the count: it was counted the first time.
+async function refusal(db: Db, bubble: YourBubble, friendId: string, again: boolean): Promise<DraftAnswer | null> {
   if (!isOpen(bubble)) return { status: "not_open" };
   // Text only, and only for a friend on it (so never a promise to yourself).
-  if (bubble.countsAs !== "text" || !bubble.rows.some((r) => r.friend?.id === friendId.toLowerCase())) {
-    return { status: "bad_request" };
-  }
-  return (await used(db, bubble.id)) >= DRAFTS ? { status: "no_drafts_left" } : null;
+  if (bubble.countsAs !== "text" || !bubble.rows.some((r) => r.friend?.id === friendId)) return { status: "bad_request" };
+  return !again && (await used(db, bubble.id)) >= DRAFTS ? { status: "no_drafts_left" } : null;
 }
 
 export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
   return {
-    async draft(user, now, id, request) {
+    async draft(user, now, id, sent) {
       if (!isBubbleId(id)) return { status: "not_found" };
+      // Ids compared as Postgres writes them (the phone sends capitals).
+      const request = { ...sent, actionId: sent.actionId.toLowerCase(), friendId: sent.friendId.toLowerCase() };
       const bubble = await readBubble(pool, user.id, id);
       if (bubble === null) return { status: "not_found" };
       const known = await resent(pool, user.id, bubble, request);
-      if (known !== null) return known;
-      const refused = await refusal(pool, bubble, request.friendId);
+      if (known !== null && known !== "again") return known;
+      const refused = await refusal(pool, bubble, request.friendId, known === "again");
       if (refused !== null) return refused;
-      const friend = bubble.rows.find((r) => r.friend?.id === request.friendId.toLowerCase())?.friend;
+      const friend = bubble.rows.find((r) => r.friend?.id === request.friendId)?.friend;
       if (friend == null) return { status: "bad_request" };
       const ask = { shortName: friend.shortName, what: bubble.text, details: bubble.details, countsAs: bubble.countsAs, change: request.change };
       const drafted = await draftText(ai, pool, user, ask, { bubbleId: bubble.id, actionId: request.actionId }, now);
@@ -105,8 +145,35 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
         const still = await lockYours(db, user.id, bubble.id);
         if (still === null || !isOpen(still)) return { status: "not_open" };
         if (still.countsAs !== "text" || !still.rows.some((r) => r.friend?.id === friend.id)) return { status: "bad_request" };
-        await db.query("update bubbles set draft_text = $2, draft_friend_id = $3 where id = $1", [bubble.id, drafted.text, friend.id]);
-        return { status: "drafted", text: drafted.text, draftsLeft: leftAfter(await used(db, bubble.id)) };
+        // With the request that made it, and the words before a change (none for a first draft), all in one update.
+        await db.query(
+          "update bubbles set draft_text = $2, draft_friend_id = $3, draft_action_id = $4, draft_before = $5 where id = $1",
+          [bubble.id, drafted.text, friend.id, request.actionId, request.change?.current ?? null],
+        );
+        return answer(db, bubble.id, drafted.text);
+      });
+    },
+
+    // One step back only: when the bubble's draft is that change. The first time, the words before it come back and
+    // the change is given back; a resend of the same Undo answers the same words and gives nothing back twice.
+    async undoDraft(userId, id, sentActionId) {
+      if (!isBubbleId(id)) return { status: "not_found" };
+      const actionId = sentActionId.toLowerCase();
+      if ((await readBubble(pool, userId, id)) === null) return { status: "not_found" };
+      return inTransaction(pool, async (db) => {
+        const bubble = await lockYours(db, userId, id);
+        if (bubble === null || !isOpen(bubble)) return { status: "not_open" };
+        const draft = await saved(db, id);
+        // A first draft, a newer draft since, an older change, or a change whose save never landed.
+        if (draft.actionId !== actionId || draft.before === null) return { status: "nothing_to_undo" };
+        if (!draft.givenBack) {
+          await db.query("update bubbles set draft_text = draft_before where id = $1", [id]);
+          await db.query(
+            "update ai_calls set given_back = true where bubble_id = $1 and action_id = $2 and purpose = 'text_draft' and result = 'ok'",
+            [id, actionId],
+          );
+        }
+        return answer(db, id, draft.before);
       });
     },
   };
