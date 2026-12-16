@@ -10,11 +10,22 @@ import Testing
 @MainActor struct StreakSheetTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
-    private func read(_ json: String) async throws -> StreakRead {
+    private func read(_ json: String, transport: FakeServer? = nil) async throws -> StreakRead {
         try #require(
             await StreakRead.load(
                 from: APIClient.make(
-                    config: config, transport: FakeServer([.json(.ok, json)]), accessToken: { realToken })))
+                    config: config, transport: transport ?? FakeServer([.json(.ok, json)]), accessToken: { realToken }),
+                today: "2026-12-15"))
+    }
+
+    // The sheet asks for the month it draws: the one today's board is in. Break: no month sent, so the server's own
+    // month comes back, and an app open across 3 AM on the 1st draws November with December's days.
+    @Test func itAsksForTheMonthItDraws() async throws {
+        let transport = FakeServer([
+            .json(.ok, #"{"days":0,"best":0,"daysShowedUp":0,"nextMilestone":3,"month":[]}"#)
+        ])
+        _ = try await read("", transport: transport)
+        #expect(transport.requests.first?.path == "/v1/streak?month=2026-12")
     }
 
     // GET /v1/streak's rows become the month's days, and a missed day says why in the main spec's words ("Tue ·

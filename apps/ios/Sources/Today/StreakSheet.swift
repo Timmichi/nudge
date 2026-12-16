@@ -13,9 +13,11 @@ struct StreakRead: Sendable {
     /// Why each missed day was missed ("‘Bring Noah some soup’ wasn’t answered.").
     let why: [String: String]
 
-    /// nil when the read failed.
-    static func load(from api: Client) async -> StreakRead? {
-        guard let output = try? await api.getStreak(), case .ok(let ok) = output, case .json(let body) = ok.body
+    /// The month `today` is in ("2026-12-15" reads 2026-12), so the rows always match the month drawn, even when the
+    /// server's day has moved on (open across 3 AM on the 1st). nil when the read failed.
+    static func load(from api: Client, today: String) async -> StreakRead? {
+        guard let output = try? await api.getStreak(query: .init(month: String(today.prefix(7)))),
+            case .ok(let ok) = output, case .json(let body) = ok.body
         else { return nil }
         var month: [String: StreakDay.Result] = [:]
         var why: [String: String] = [:]
@@ -106,7 +108,7 @@ struct StreakSheet: View {
             EmptyView()
         }
         .task {
-            read = await StreakRead.load(from: api)
+            read = await StreakRead.load(from: api, today: today)
             failed = read == nil
         }
     }
