@@ -33,10 +33,10 @@ struct NudgeUISnapshotTests {
     /// remember`). Break: "We talked" losing its maroon or its place as the one main button, the two answers that save
     /// nothing turning maroon or stacking, the face leaving the question, or the green "You talked with Noah" going.
     @Test(arguments: [ColorScheme.light, .dark])
-    func welcomeBack(_ scheme: ColorScheme) throws {
+    func welcomeBack(_ scheme: ColorScheme) async throws {
         let mode = scheme == .dark ? "dark" : "light"
-        try assertSnapshot(WelcomeBackStates(only: .question), named: "welcome-back-\(mode)", scheme)
-        try assertSnapshot(WelcomeBackStates(only: .remember), named: "remember-\(mode)", scheme)
+        try await assertSnapshot(WelcomeBackStates(only: .question), named: "welcome-back-\(mode)", scheme)
+        try await assertSnapshot(WelcomeBackStates(only: .remember), named: "remember-\(mode)", scheme)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
