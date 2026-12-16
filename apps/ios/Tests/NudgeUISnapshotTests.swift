@@ -114,7 +114,8 @@ struct NudgeUISnapshotTests {
     /// the time moving off the right, the ticked row losing its sage tick, or the + losing its maroon.
     @Test(arguments: [ColorScheme.light, .dark])
     func reminderTray(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(ReminderTrayStates(), named: "reminder-tray-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ReminderTrayStates(), named: "reminder-tray-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
