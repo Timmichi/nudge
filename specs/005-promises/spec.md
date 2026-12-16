@@ -78,7 +78,7 @@ A foreign key is named `<role>_<table singular>_id`, or `<table singular>_id` wh
 |---|---|---|
 | `place` | text, 1 to 200 characters, or empty | Only for Help and Meet up (a CHECK); changing the kind to another one empties it. |
 | `first_day` | date, or empty | A promise's day as first set; never changes. Set exactly when `kind` is `promise`. |
-| `moved_at` | timestamptz(3), or empty | When it was first moved. Empty = never moved. Pick a new day sets it at once. |
+| `moved_at` | timestamptz(3), or empty | When it was first moved. Empty = never moved, or moved back to `first_day` (2026-12-16). Pick a new day sets it at once, and moving a make-up back never empties it. |
 | `promised_counts_as` | a kind, or empty | What it counted as when promised: follows every change before its day, stays put on its day. Set exactly for a promise. |
 | `makes_up_for_bubble_id` | uuid → `bubbles.id`, `ON DELETE SET NULL`, or empty | A promise made with Pick a new day points at the broken (or friend-cancelled) promise it makes up for. Kept within 7 days, the pip comes back (F7). One per friend: Sam's and later Priya's make-ups both point at it. |
 | `visibility` | `private`, the default and only value in v1 | v1.1 adds `shared` (linked friends see it), which needs linking. |
@@ -129,7 +129,8 @@ reads hide a deleted friend's rows. **`users.stars_from_wiped`** (integer, 0): s
 Undo puts a row back as it was. Done and call-off change all your open rows, or only `friendIds` when sent.
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
-  `first_day`, `moved_at` is empty and `done_on` is on or before `first_day`. The bonus is half the stars of
+  `first_day`, `moved_at` is empty and `done_on` is on or before `first_day`. `moved_at` is empty while the promise
+  is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is half the stars of
   the smaller of `promised_counts_as` and what it counts as when done, which earns the kind's stars (promised Meet
   up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
 - **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
@@ -196,7 +197,8 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
   `friend`, the first friend still on it, so the app builds unchanged (each merge's Nudge Staging build reads the new
   fields; a build that includes the change opening the server's answers (2026-12-13) skips fields it doesn't know; an earlier
   build can't read them).
-- **Moving** sets `moved_at` the first time; moving back to `first_day` doesn't bring the bonus back.
+- **Moving** sets `moved_at` the first time; moving back to `first_day` empties it, so the bonus is back (Tim,
+  2026-12-16), except on a make-up, which always counts as moved.
   `POST /bubbles/:id/promise` sets `first_day`, `promised_counts_as` and each row's `promised_on`.
 - **`countsAsBroken`** guards midnight: a free call-off sent at 11:59 PM that arrives at 12:00 would break the
   promise, so the server asks first.

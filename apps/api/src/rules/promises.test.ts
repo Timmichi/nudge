@@ -39,7 +39,7 @@ describe("Kept your word", () => {
     ["made ahead, kept on its day", basketball, "2026-12-10", firstDay, { kind: 80, keptYourWord: 40 }],
     ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 80, keptYourWord: 40 }],
     ["made on its day, or a friend added on its day (their part)", basketball, firstDay, firstDay, { kind: 80, keptYourWord: 0 }],
-    ["moved (or moved back, or Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 80, keptYourWord: 0 }],
+    ["moved (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 80, keptYourWord: 0 }],
     ["done after its first day", basketball, "2026-12-10", "2026-12-13", { kind: 80, keptYourWord: 0 }],
     // Promised Meet up, did a Text: 10 + 5.
     ["counts as changed on its day", { ...basketball, countsAs: "text" }, "2026-12-10", firstDay, { kind: 10, keptYourWord: 5 }],
