@@ -2,19 +2,22 @@ import SwiftUI
 
 /// A promise's sheet as the board draws it (frames `Sheet/details · promise`, `· swiped up` and `· editing`), for
 /// previews and the gallery: the maroon eyebrow, the words as the title, the grouped card, then the details and who
-/// below the fold. Turning the time opens the wheel's row, and Save and Cancel take the buttons' place.
+/// below the fold. Turning the time opens the wheel's row; a change shows "Saved · Undo", and the buttons stay (edit
+/// in place, Tim 2026-12-16).
 public struct PromiseSheetSample: View {
     @State private var title = "Basketball with Sam"
     @State private var timeOpen = false
     /// The wheel opens on the promise's own time.
-    @State private var time = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: .now) ?? .now
+    @State private var time = Self.sixPM
+    private static let sixPM = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: .now) ?? .now
 
     public init() {}
 
     public var body: some View {
         NudgeSheet(
             eyebrow: "Promise · Sam", eyebrowEnd: "· Today", eyebrowTint: NudgeColor.maroon, editableTitle: $title,
-            titlePrompt: "What will you do?"
+            titlePrompt: "What will you do?",
+            saveLine: time == Self.sixPM ? nil : .saved(undo: { time = Self.sixPM })
         ) {
             Label("Renews your rhythm with Sam", systemImage: "arrow.triangle.2.circlepath")
                 .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.blueText)
@@ -45,16 +48,8 @@ public struct PromiseSheetSample: View {
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
         } footer: {
-            if timeOpen || title != "Basketball with Sam" {
-                NudgeButton("Save") {}
-                NudgeButton("Cancel", kind: .setAside) {
-                    timeOpen = false
-                    title = "Basketball with Sam"
-                }
-            } else {
-                NudgeButton("Already showed up", systemImage: "checkmark") {}
-                NudgeButton("I can't make it", systemImage: "xmark", kind: .setAside) {}
-            }
+            NudgeButton("Already showed up", systemImage: "checkmark") {}
+            NudgeButton("I can't make it", systemImage: "xmark", kind: .setAside) {}
         }
     }
 }

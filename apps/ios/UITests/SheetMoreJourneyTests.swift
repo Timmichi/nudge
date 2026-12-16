@@ -6,13 +6,13 @@ import XCTest
 final class SheetMoreJourneyTests: XCTestCase {
     /// Break: the details showing before the swipe (the sheet opening as tall as everything), the time wheel opening
     /// under the buttons or on another time than the promise's, a row scrolled under the grabber to make room for it,
-    /// or a swipe up not showing the details.
+    /// Save and Cancel coming back while it's open (edit in place, 2026-12-16), or a swipe up not showing the details.
     @MainActor
     func testTheDetailsShowOnceSwipedUp() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-today", "-promise"]
         app.launch()
-        let title = app.textFields["sheet-title"]
+        let title = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "The sample promise sheet should open")
         // Until the sheet has finished rising.
         sleep(2)
@@ -22,16 +22,15 @@ final class SheetMoreJourneyTests: XCTestCase {
         let start = shown.frame
         attachScreenshot(named: "opened")
 
-        // Turning the time: the wheel shows whole above the buttons, which are Save and Cancel now, where they were.
+        // Turning the time: the wheel shows whole above the buttons, which stay where they were, with no Save.
         app.buttons["6 PM"].tap()
-        let save = app.buttons["Save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5), "Opening the time should swap in Save")
+        let wheel = app.datePickers.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Tapping the time should open the wheel")
         sleep(1)
         attachScreenshot(named: "time-open")
-        XCTAssertFalse(shown.exists, "Already showed up shouldn't be under the thumb while editing")
-        XCTAssertEqual(save.frame.minY, start.minY, accuracy: 3, "Save should take Already showed up's place")
-        let wheel = app.datePickers.firstMatch
-        XCTAssertLessThanOrEqual(wheel.frame.maxY, save.frame.minY, "The wheel should show whole above the buttons")
+        XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Already showed up should stay where it was")
+        XCTAssertLessThanOrEqual(wheel.frame.maxY, shown.frame.minY, "The wheel should show whole above the buttons")
         // Frame G: the wheel on the promise's 6 PM, and the card from its top row, clear of the grabber.
         let wheels = app.pickerWheels.allElementsBoundByIndex.compactMap { $0.value as? String }
         XCTAssertEqual(wheels.count, 3)
@@ -43,8 +42,8 @@ final class SheetMoreJourneyTests: XCTestCase {
         let day = app.otherElements.matching(NSPredicate(format: "value == 'Locked on its day'")).firstMatch
         XCTAssertGreaterThanOrEqual(
             day.frame.minY, fields.frame.minY, "The day's row shouldn't scroll under the grabber")
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(shown.waitForExistence(timeout: 5), "Cancel should bring the answers back")
+        app.buttons["6 PM"].tap()
+        XCTAssertTrue(waitUntil { !wheel.exists }, "Done on the time's row should close the wheel")
 
         // Swiping up from the grabber shows the details and who's on it.
         let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
@@ -54,6 +53,12 @@ final class SheetMoreJourneyTests: XCTestCase {
         attachScreenshot(named: "swiped-up")
         XCTAssertTrue(details.isHittable, "The details should be in view")
         XCTAssertTrue(app.buttons["Add a friend"].isHittable, "Who's on it should be in view")
+    }
+
+    private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while !done() && Date.now < deadline { usleep(200_000) }
+        return done()
     }
 
     private func attachScreenshot(named name: String) {

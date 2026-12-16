@@ -46,11 +46,12 @@ final class PromiseSheetJourneyTests: XCTestCase {
         bubble.tap()
 
         // Frame E: the words as the title, then one card with the day (locked today), the time and Counts as.
-        let title = app.textFields["sheet-title"]
+        let title = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Tapping the bubble should open its sheet")
         sleep(2)
         attachScreenshot(named: "opened")
-        XCTAssertEqual(title.value as? String, "Basketball")
+        XCTAssertEqual(title.label, "Basketball")
+        XCTAssertTrue(app.buttons["title-pencil"].isHittable, "The pencil should show after the words")
         let day = app.buttons["promise-day"]
         XCTAssertEqual(day.label, "Today")
         XCTAssertEqual(day.value as? String, "Locked on its day")

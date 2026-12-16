@@ -23,6 +23,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let title: String?
     let editableTitle: Binding<String>?
     let titlePrompt: String
+    let titleNames: [String]
+    let titleButtons: AnyView?
+    let saveLine: SheetSaveLine?
     let message: String?
     let content: Content
     let more: More
@@ -74,8 +77,13 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     ///   - eyebrowTint: maroon on a promise's own sheet (board "Exploring · one-tap promise and the promise sheet").
     ///   - title: the question or heading ("Call off this promise?").
     ///   - editableTitle: the bubble's words as the title, changed in place ("Basketball with Sam"), in place of
-    ///     `title`. One line of words: Return puts the keyboard away.
-    ///   - titlePrompt: what the title field says while it's empty.
+    ///     `title`: the words with the round glass pencil after them, and a tap on either types in them (Tim,
+    ///     2026-12-16). One line of words: Return puts the keyboard away.
+    ///   - titlePrompt: what the title says while it's empty.
+    ///   - titleNames: the first names of the friends on it: typed into the title, "Remove the name" offers to take
+    ///     them out (spec F4, What).
+    ///   - titleButtons: after the pencil, the same height (a rhythm nudge's dice).
+    ///   - saveLine: "Saved · Undo" or "Couldn't save · Try again", quietly at the right of the eyebrow's line.
     ///   - message: the words under the title, in ink soft.
     ///   - content: fields and rows, under the title and words.
     ///   - more: what swiping up shows (a promise's details and who's on it); the sheet opens without it.
@@ -83,9 +91,13 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     public init(
         eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
         title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
+        titleNames: [String] = [], titleButtons: AnyView? = nil, saveLine: SheetSaveLine? = nil,
         message: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder more: () -> More, @ViewBuilder footer: () -> Footer
     ) {
+        self.titleNames = titleNames
+        self.titleButtons = titleButtons
+        self.saveLine = saveLine
         self.eyebrow = eyebrow
         self.eyebrowEnd = eyebrowEnd
         self.eyebrowTint = eyebrowTint
@@ -241,10 +253,14 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         if eyebrow != nil || hasTitle || message != nil {
             VStack(alignment: .leading, spacing: 0) {
                 if eyebrow != nil || eyebrowEnd != nil {
-                    SheetEyebrow(words: eyebrow, end: eyebrowEnd, tint: eyebrowTint)
+                    HStack(spacing: NudgeSpace.s) {
+                        SheetEyebrow(words: eyebrow, end: eyebrowEnd, tint: eyebrowTint)
+                        if let saveLine { SaveLineView(line: saveLine).transition(.opacity) }
+                    }
+                    .animation(NudgeMotion.settle, value: saveLine)
                 }
                 if let editableTitle {
-                    SheetTitleField(text: editableTitle, prompt: titlePrompt)
+                    SheetTitleField(text: editableTitle, prompt: titlePrompt, names: titleNames, buttons: titleButtons)
                         .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
                 } else if let title {
                     Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
@@ -286,13 +302,14 @@ extension NudgeSheet where More == EmptyView {
     public init(
         eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
         title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
+        titleNames: [String] = [], titleButtons: AnyView? = nil, saveLine: SheetSaveLine? = nil,
         message: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
     ) {
         self.init(
             eyebrow: eyebrow, eyebrowEnd: eyebrowEnd, eyebrowTint: eyebrowTint, title: title,
-            editableTitle: editableTitle, titlePrompt: titlePrompt, message: message, content: content,
-            more: { EmptyView() }, footer: footer)
+            editableTitle: editableTitle, titlePrompt: titlePrompt, titleNames: titleNames, titleButtons: titleButtons,
+            saveLine: saveLine, message: message, content: content, more: { EmptyView() }, footer: footer)
     }
 }
 
@@ -308,35 +325,102 @@ extension NudgeSheet where Content == EmptyView, More == EmptyView {
     }
 }
 
-/// The bubble's words as a sheet's title, changed in place. They're one line of words, so Return puts the keyboard
-/// away rather than adding a line; the words still wrap when they're long.
+/// The bubble's words as a sheet's title, changed in place: the words with the pencil after them until tapped, then
+/// the field in their place. They're one line of words, so Return puts the keyboard away rather than adding a line;
+/// the words still wrap when they're long.
 private struct SheetTitleField: View {
     @Binding var text: String
     let prompt: String
+    let names: [String]
+    let buttons: AnyView?
+    @FocusState private var typing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-            TextField(
-                "Title",
-                text: Binding {
-                    text
-                } set: {
-                    // At most What's 40 characters, as the server checks them.
-                    text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
-                    guard $0.contains("\n") else { return }
-                    SheetKeyboard.putAway()
-                },
-                prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
-            )
-            .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-            .submitLabel(.done)
-            .accessibilityIdentifier("sheet-title")
+            // The field stays in place under the words, hidden, so a tap on them can give it the keyboard.
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: NudgeSpace.s) {
+                    field
+                    if typing, let buttons { buttons }
+                }
+                .opacity(typing ? 1 : 0)
+                .accessibilityHidden(!typing)
+                if !typing {
+                    TitleWithButtons(text, prompt: prompt, edit: { typing = true }) {
+                        PencilButton { typing = true }
+                        if let buttons { buttons }
+                    }
+                }
+            }
             // "9 left" from 30 characters on, as on What.
             if let counter = WhatField.counter(for: text) {
                 Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
                     .accessibilityLabel("\(max(0, WhatField.limit - text.count)) characters left")
             }
+            if WhatField.namesFound(in: text, names: names) {
+                RemoveTheName { text = WhatField.removingNames(names, from: text) }
+            }
         }
+        .animation(NudgeMotion.settle, value: WhatField.namesFound(in: text, names: names))
+    }
+
+    private var field: some View {
+        TextField(
+            "Title",
+            text: Binding {
+                text
+            } set: {
+                // At most What's 40 characters, as the server checks them.
+                text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
+                guard $0.contains("\n") else { return }
+                SheetKeyboard.putAway()
+            },
+            prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
+        )
+        .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+        .submitLabel(.done)
+        .focused($typing)
+        .accessibilityIdentifier("sheet-title-field")
+    }
+}
+
+/// "Saved · Undo" after a save in place, or "Couldn't save · Try again" when one didn't get through (Tim, 2026-12-16).
+public enum SheetSaveLine: Equatable {
+    case saved(undo: () -> Void)
+    case failed(tryAgain: () -> Void)
+
+    public static func == (a: SheetSaveLine, b: SheetSaveLine) -> Bool {
+        switch (a, b) {
+        case (.saved, .saved), (.failed, .failed): true
+        default: false
+        }
+    }
+}
+
+/// The save line, quiet, in the link font: it takes no height of its own, so the eyebrow's line and the title under it
+/// never move when it comes or goes.
+private struct SaveLineView: View {
+    let line: SheetSaveLine
+
+    var body: some View {
+        Group {
+            switch line {
+            case .saved(let undo):
+                HStack(spacing: NudgeSpace.xs) {
+                    Text("Saved ·").foregroundStyle(NudgeColor.inkSoft)
+                    Button("Undo", action: undo).foregroundStyle(NudgeColor.ink).accessibilityIdentifier("saved-undo")
+                }
+            case .failed(let tryAgain):
+                Button("Couldn't save · Try again", action: tryAgain).foregroundStyle(NudgeColor.inkSoft)
+                    .accessibilityIdentifier("save-try-again")
+            }
+        }
+        .font(NudgeFont.link)
+        .buttonStyle(.plain)
+        // A full 44 to tap, drawn as a line of words.
+        .frame(minHeight: 44).contentShape(Rectangle())
+        .fixedSize()
+        .frame(height: 0)
     }
 }
 
@@ -540,6 +624,40 @@ private struct SheetHeight<Sheet: View>: View {
                     NudgeButton("Call it off", systemImage: "xmark", kind: .setAside) {}
                 }
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
+            }
+        }
+}
+
+#Preview("Sheet · edit in place, saved") {
+    @Previewable @State var shown = true
+    @Previewable @State var words = "Basketball with Sam"
+    NudgeColor.sky.ignoresSafeArea()
+        .nudgeSheet(isPresented: $shown) {
+            NudgeSheet(
+                eyebrow: "Promise · Sam", eyebrowEnd: "· Today", eyebrowTint: NudgeColor.maroon,
+                editableTitle: $words, titlePrompt: "What will you do?", titleNames: ["Sam"],
+                saveLine: .saved(undo: {})
+            ) {
+                NudgeField("Details") { Text("Bring the ball") }
+            } footer: {
+                NudgeButton("Already showed up", systemImage: "checkmark") {}
+            }
+        }
+}
+
+#Preview("Sheet · edit in place, couldn't save") {
+    @Previewable @State var shown = true
+    @Previewable @State var words = "Ask how the week went"
+    NudgeColor.sky.ignoresSafeArea()
+        .nudgeSheet(isPresented: $shown) {
+            NudgeSheet(
+                eyebrow: "Rhythm nudge · Noah", eyebrowEnd: "· due Fri", editableTitle: $words,
+                titleButtons: AnyView(Chip(systemImage: "dice", text: "3", label: "3 rerolls left")),
+                saveLine: .failed(tryAgain: {})
+            ) {
+                NudgeField("Details") { Text("Optional") }
+            } footer: {
+                NudgeButton("Did it", systemImage: "checkmark") {}
             }
         }
 }
