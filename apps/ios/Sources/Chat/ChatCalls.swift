@@ -1,0 +1,152 @@
+import Foundation
+import OpenAPIRuntime
+
+/// The chat's calls (specs/010-nudge-agent, plan "Proposed routes"). Only the server calls the AI; the phone sends your
+/// words and saves through the same routes as making things by hand.
+enum ChatCalls {
+    /// What Nudge answered a message.
+    enum Answer: Equatable, Sendable {
+        case cards(line: String, [ProposedCard], offerNote: Bool)
+        /// "What should I do with Noah?": three ideas, each shown as a promise card waiting for its day.
+        case ideas(line: String, [ProposedCard])
+        case feedback(line: String, words: String)
+        case offTopic, cannotHelp, crisis, paused, dailyLimit, noConsent
+    }
+
+    /// One earlier turn of the open chat, oldest first.
+    struct Turn: Equatable, Sendable {
+        enum From: String, Sendable { case you, nudge }
+        let from: From
+        let text: String
+    }
+
+    /// The longest message Nudge takes (spec 010, decision 9).
+    static let longest = 2000
+
+    /// A message's length as the server counts it: an emoji is one.
+    static func length(_ text: String) -> Int { text.unicodeScalars.count }
+
+    /// The most turns sent back, and the longest each may be in UTF-16 units (the route's limits).
+    static let turnsSent = 10
+    static let turnLongest = 2000
+
+    /// POST /v1/agent/messages. The action id makes a resend answer what it answered, with no second AI call.
+    /// `.failed`: Nudge couldn't be reached (503, offline) or too many at once (429, `too_many`).
+    static func tell(_ api: Client, actionId: String, text: String, spoken: Bool, turns: [Turn]) async
+        -> Saving.Answer<Answer>
+    {
+        let sent = turns.suffix(turnsSent).map {
+            Operations.tellNudge.Input.Body.jsonPayload.turnsPayloadPayload(
+                from: $0.from == .you ? .you : .nudge, text: String($0.text.prefix(utf16: turnLongest)))
+        }
+        do {
+            switch try await api.tellNudge(
+                body: .json(.init(actionId: actionId, text: text, spoken: spoken, turns: Array(sent))))
+            {
+            case .ok(let ok): return .saved(answer(try ok.body.json))
+            case .badRequest: return .refused("bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .serviceUnavailable: return .failed
+            case .undocumented(let status, _): return status == 429 ? .refused("too_many") : Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    static func answer(_ body: Components.Schemas.AgentAnswer) -> Answer {
+        switch body.outcome {
+        case .off_topic: return .offTopic
+        case .cannot_help: return .cannotHelp
+        case .crisis: return .crisis
+        case .paused: return .paused
+        case .daily_limit: return .dailyLimit
+        case .no_consent: return .noConsent
+        case .answered: break
+        }
+        guard let answer = body.answer, let line = body.line else { return .cannotHelp }
+        switch answer.kind {
+        case .cards: return .cards(line: line, (answer.cards ?? []).map(card), offerNote: answer.offerNote == true)
+        case .ideas:
+            let ideas = (answer.ideas ?? []).map {
+                ProposedCard(
+                    kind: .promise, what: $0.text, details: $0.details, day: nil, time: nil,
+                    countsAs: $0.countsAs.rawValue, friendIds: [], unknownNames: [], pings: [], needed: ["day"])
+            }
+            return .ideas(line: line, ideas)
+        case .feedback: return .feedback(line: line, words: answer.words ?? "")
+        }
+    }
+
+    private static func card(_ card: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload) -> ProposedCard {
+        let kind = ProposedCard.Kind(rawValue: card.kind.rawValue) ?? .note
+        return ProposedCard(
+            kind: kind, what: (kind == .note ? card.line : card.what) ?? "", details: card.details ?? "",
+            day: kind == .reminder ? card.happensOn : card.day, time: card.time,
+            countsAs: card.countsAs?.rawValue ?? "meet_up", friendIds: card.friendIds, unknownNames: card.unknownNames,
+            pings: (card.pings ?? []).map { .init(day: $0.day, time: $0.time) }, needed: card.needed ?? [])
+    }
+
+    /// POST /v1/agent/consent: Allow (true) or Not now (false).
+    static func consent(_ api: Client, allow: Bool) async -> Saving.Answer<Saving.Saved> {
+        do {
+            switch try await api.agentConsent(body: .json(.init(allow: allow))) {
+            case .noContent: return .saved(.init())
+            case .badRequest: return .refused("bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/reminders with the app's action id, so a resend makes no second reminder. A promise's "remind me at
+    /// 6" is saved this way too, beside the promise.
+    static func makeReminder(_ api: Client, actionId: String, _ card: ProposedCard) async -> Saving.Answer<Saving.Saved>
+    {
+        let details = card.details.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            switch try await api.makeReminder(
+                body: .json(
+                    .init(
+                        actionId: actionId, friendId: card.friendIds.first, what: card.what,
+                        details: details.isEmpty ? nil : details, happensOn: card.day,
+                        pings: card.pings.map { .init(day: $0.day, time: $0.time) })))
+            {
+            case .ok, .created: return .saved(.init())
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/notes/today/lines/batch: lines into today's note, all or none, each with its action id so a resend
+    /// saves nothing twice. `crisis` when the words mention suicide or self-harm (nothing saved); `note_full` when
+    /// today's note has no room.
+    static func addLines(_ api: Client, _ lines: [(actionId: String, text: String, friendIds: [String])]) async
+        -> Saving.Answer<Saving.Saved>
+    {
+        do {
+            switch try await api.addNoteLines(
+                body: .json(
+                    .init(lines: lines.map { .init(actionId: $0.actionId, friendIds: $0.friendIds, text: $0.text) }))
+            ) {
+            case .ok, .created: return .saved(.init())
+            case .unprocessableContent: return .refused("crisis")
+            case .conflict: return .refused("note_full")
+            case .badRequest: return .refused("bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+}
+
+extension ChatWords {
+    /// "Too long for Nudge · 2,340 / 2,000" (Tim, 2026-12-16). Save as a note beside it comes with task I7.
+    static func tooLong(_ count: Int) -> String {
+        "Too long for Nudge · \(count.formatted()) / \(ChatCalls.longest.formatted()). Shorten it, then send it again."
+    }
+}
