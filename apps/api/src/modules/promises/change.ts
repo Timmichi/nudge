@@ -152,9 +152,11 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           fields.promised_counts_as = promisedKindAfter({ day: bubble.day, promisedCountsAs: bubble.promisedCountsAs }, changes.countsAs, today);
         }
         // The first move is when the bonus goes. Moving back to its first day brings it back, as if never moved (Tim,
-        // 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns one.
+        // 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns one. A make-up is told by
+        // moved_at set when it was made, which stays when its link to the broken promise is emptied.
         if (moves) {
-          const back = changes.day === bubble.firstDay && bubble.makesUpForBubbleId === null;
+          const madeUp = bubble.movedAt !== null && bubble.movedAt.getTime() === bubble.createdAt.getTime();
+          const back = changes.day === bubble.firstDay && !madeUp;
           Object.assign(fields, { day: changes.day, moved_at: back ? null : (bubble.movedAt ?? now) });
         }
         await writeBubble(db, bubble.id, fields);
