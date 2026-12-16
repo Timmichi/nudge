@@ -129,7 +129,10 @@ public struct ChatPromiseFields: View {
         Button {
             tap(part)
         } label: {
-            content().chatChanged(changed.contains(part))
+            // What and Details are boxes of their own, so the wash keeps to their rounded corners; the group's rows
+            // are clipped by the group.
+            content().chatChanged(
+                changed.contains(part), corner: [.what, .details].contains(part) ? NudgeRadius.field : 0)
         }
         .buttonStyle(.plain)
     }
@@ -178,18 +181,23 @@ public struct ChatCardSaved: View {
 
 extension View {
     /// A part of a card a message just changed: washed in the open row's maroon tint while `lit`. The screen lights it
-    /// and puts it out a moment later; it fades both ways.
-    public func chatChanged(_ lit: Bool) -> some View { modifier(ChatChanged(lit: lit)) }
+    /// and puts it out a moment later; it fades both ways. `corner`: the part's own rounded corners, which the wash keeps
+    /// inside.
+    public func chatChanged(_ lit: Bool, corner: CGFloat = 0) -> some View {
+        modifier(ChatChanged(lit: lit, corner: corner))
+    }
 }
 
 private struct ChatChanged: ViewModifier {
     let lit: Bool
+    let corner: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .overlay {
-                Rectangle().fill(NudgeColor.openRow).opacity(lit ? 1 : 0).allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: corner).fill(NudgeColor.openRow).opacity(lit ? 1 : 0)
+                    .allowsHitTesting(false)
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: lit)
     }
@@ -197,33 +205,42 @@ private struct ChatChanged: ViewModifier {
 
 /// Every state of the chat's cards, for previews, the gallery and the snapshot tests.
 public struct ChatCardsStates: View {
-    public init() {}
+    /// The promise cards, or the note card and the saved lines: the snapshot takes them apart to keep each picture
+    /// under the repo's 200 KB.
+    public enum Part: Sendable { case promises, notes }
+    let parts: Set<Part>
+
+    public init(_ parts: Set<Part> = [.promises, .notes]) { self.parts = parts }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
-            ChatCard(eyebrow: "New promise · Noah") {
-                ChatPromiseFields(
-                    what: "Dinner with Noah", details: "", who: "Noah", day: "Fri, Dec 18", time: "7:00 PM",
-                    countsAs: .meetUp, reminder: "Fri 6:00 PM", changed: [.day]
-                ) { _ in }
-            } footer: {
-                NudgeButton("Promise it", systemImage: "checkmark") {}
+            if parts.contains(.promises) {
+                ChatCard(eyebrow: "New promise · Noah") {
+                    ChatPromiseFields(
+                        what: "Dinner with Noah", details: "", who: "Noah", day: "Fri, Dec 18", time: "7:00 PM",
+                        countsAs: .meetUp, reminder: "Fri 6:00 PM", changed: [.what, .day]
+                    ) { _ in }
+                } footer: {
+                    NudgeButton("Promise it", systemImage: "checkmark") {}
+                }
+                ChatCard(eyebrow: "New promise · Noah") {
+                    ChatPromiseFields(
+                        what: "Call Noah", details: "Ask about the new job.", who: "Noah", day: nil, time: nil,
+                        countsAs: .call, reminder: nil
+                    ) { _ in }
+                } footer: {
+                    NudgeButton("Promise it", systemImage: "checkmark") {}.disabled(true)
+                }
             }
-            ChatCard(eyebrow: "New promise · Noah") {
-                ChatPromiseFields(
-                    what: "Call Noah", details: "Ask about the new job.", who: "Noah", day: nil, time: nil,
-                    countsAs: .call, reminder: nil
-                ) { _ in }
-            } footer: {
-                NudgeButton("Promise it", systemImage: "checkmark") {}.disabled(true)
+            if parts.contains(.notes) {
+                ChatCard(eyebrow: "New note line · Sam") {
+                    ChatNoteFields(line: "His 10K is on Dec 6", friend: "Sam")
+                } footer: {
+                    NudgeButton("Add to notes", systemImage: "checkmark") {}
+                }
+                ChatCardSaved("Promised · Dinner with Noah · Fri 7:00 PM")
+                ChatCardSaved("Added to today's note · His 10K is on Dec 6")
             }
-            ChatCard(eyebrow: "New note line · Sam") {
-                ChatNoteFields(line: "His 10K is on Dec 6", friend: "Sam")
-            } footer: {
-                NudgeButton("Add to notes", systemImage: "checkmark") {}
-            }
-            ChatCardSaved("Promised · Dinner with Noah · Fri 7:00 PM")
-            ChatCardSaved("Added to today's note · His 10K is on Dec 6")
         }
     }
 }

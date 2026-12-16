@@ -48,13 +48,23 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ChatLinesStates(), named: "chat-lines-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The chat's cards (frames `Tell/review`, `Tell/one-thing`, `Tell/news · note and reminder`; spec 010, items 1, 5
-    /// and 6): a promise with its day lit after a change, one waiting on its day with Promise it off, a note line, and
-    /// cards once saved. Break: the AI tag leaving a card, a needed part losing "Needed", the lit row losing its wash,
-    /// or a saved card growing back to its fields.
+    /// The chat's promise cards (frames `Tell/review`, `Tell/one-thing`; spec 010, items 1 and 5): one with its words
+    /// and day lit after a change, one waiting on its day with Promise it off. Break: the AI tag leaving a card, a
+    /// needed part losing "Needed", or the lit rows losing their wash. (The wash's rounded corners on What are under the
+    /// 0.1% the check allows.)
     @Test(arguments: [ColorScheme.light, .dark])
     func chatCards(_ scheme: ColorScheme) async throws {
-        try await assertSnapshot(ChatCardsStates(), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+        try await assertSnapshot(
+            ChatCardsStates([.promises]), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The chat's note card and saved cards (frame `Tell/news · note and reminder`; spec 010, item 6): a note line
+    /// with who it's tagged, and the one line a card becomes once saved. Break: the note losing "Goes in today's note",
+    /// or a saved card growing back to its fields.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatNoteCards(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatCardsStates([.notes]), named: "chat-note-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
