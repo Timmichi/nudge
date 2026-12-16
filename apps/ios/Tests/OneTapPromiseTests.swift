@@ -28,11 +28,18 @@ import Testing
                 + #""friends":[],"done":0,"total":1}]}"#)
     }
 
-    private func store(_ nudge: String = soup(), then answers: [FakeServer.Answer]) async -> (TodayStore, FakeServer) {
+    /// The promise answer with its change, for Undo (specs/011 S1).
+    private static func withChange(_ bubble: String, _ changeId: String = "change-1") -> String {
+        String(bubble.dropLast()) + #","changeId":"\#(changeId)"}"#
+    }
+
+    private func store(_ nudge: String = soup(), clock: ManualClock = ManualClock(), then answers: [FakeServer.Answer])
+        async -> (TodayStore, FakeServer)
+    {
         let transport = FakeServer([Self.today(nudge)] + answers)
         let store = TodayStore(
             api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
-            clock: ManualClock(), retryPause: .seconds(1))
+            clock: clock, retryPause: .seconds(1))
         await store.load()
         return (store, transport)
     }
@@ -65,6 +72,58 @@ import Testing
         #expect(soup.renewsRhythm)
         await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
         #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+    }
+
+    // Spec "Undo" (specs/011, I3): the pill's Undo takes back the promise by its change, and Today shows the same
+    // nudge again. Break: no Undo on the pill, or Undo sent without the change's id.
+    @Test func undoOnThePillGivesBackTheNudge() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, transport) = await store(then: [
+            .json(.ok, Self.withChange(promised)), Self.today(promised), .json(.ok, Self.soup()),
+            Self.today(Self.soup()),
+        ])
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        let undo = try #require(store.pill?.undo)
+        #expect(undo == TodayStore.Undo(bubbleId: "n1", changeId: "change-1"))
+        await store.undo(undo)
+        let sent = try #require(
+            zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/bubbles/n1/undo" }?.1)
+        let body = try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: AnyHashable]
+        #expect(body?["changeId"] as? String == "change-1")
+        #expect(store.board?.days.first?.open.first?.nudge != nil)
+        #expect(store.board?.days.first?.open.first?.promise == nil)
+    }
+
+    // A promise the server answers without a change (made before Undo could take it back) offers no Undo. Break: an
+    // Undo button the server can only refuse.
+    @Test func noChangeNoUndo() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, _) = await store(then: [.json(.ok, promised), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
+        #expect(store.pill?.undo == nil)
+    }
+
+    // Each try of one tap sends the same actionId, so a promise whose answer was lost answers the same change, and
+    // Undo still works. Break: a new id per try (the server would answer no change), or no id at all.
+    @Test func aRetriedTapSendsTheSameActionId() async throws {
+        let clock = ManualClock()
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, transport) = await store(
+            clock: clock, then: [.offline, .json(.ok, Self.withChange(promised)), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        let promising = Task { await store.promise(soup, on: "2026-12-15", today: "2026-12-15") }
+        await clock.waitForSleepers()
+        clock.advance(by: .seconds(1))
+        await promising.value
+        let ids = zip(transport.requests, transport.bodies).filter { $0.0.path == "/v1/bubbles/n1/promise" }.map {
+            (try? JSONSerialization.jsonObject(with: Data($0.1.utf8)) as? [String: AnyHashable])?["actionId"] as? String
+        }
+        #expect(ids.count == 2)
+        #expect(Set(ids).count == 1 && ids.first.flatMap { $0 } != nil)
+        #expect(store.pill?.undo?.changeId == "change-1")
     }
 
     // Spec: Add a time opens the promise's sheet with the time wheel, and the pill goes, Undo with it. Break: the pill

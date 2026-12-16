@@ -267,17 +267,21 @@ import SwiftUI
             time: nil, place: "", friendIds: nudge.friends.map(\.id))
         // Only a rhythm nudge's pill says so; any other offers Add a time, even one that also renews a rhythm.
         let renews = nudge.kind == .rhythm
+        let actionId = UUID().uuidString
+        let started = ContinuousClock.now
         await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
-            await NudgeCalls.promise(api, id: nudge.id, fields)
-        } then: { [weak self] saved in
+            await NudgeCalls.promise(api, id: nudge.id, actionId: actionId, fields)
+        } then: { [weak self] answer in
             // As the server holds it: a promise made by an earlier try whose answer was lost keeps its own day and
             // bonus, and Add a time opens it before Today reads again. The rhythm it renews is the nudge's (only
             // Today's list says).
-            var made = saved
+            var made = answer.promise
             made.renewsRhythmFor = nudge.renewsRhythmFor
             self?.promised = made
+            // Undo gives back the same nudge (specs/011-one-tap-promise, I3), while the server still would.
             self?.show(
-                .promised(Self.promisedFor(saved.day, today: today), bubbleId: nudge.id, renewsRhythm: renews))
+                .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id, renewsRhythm: renews),
+                undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: started) })
         }
     }
 

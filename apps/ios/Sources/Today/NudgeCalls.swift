@@ -34,8 +34,17 @@ enum NudgeCalls {
 
     /// POST /bubbles/:id/promise: the nudge becomes your promise on that day, with the card's words. Answers the
     /// promise as the server holds it: one an earlier try already made keeps that try's fields.
-    /// The promise as the server holds it.
-    static func promise(_ api: Client, id: String, _ fields: PromiseCalls.Fields) async -> Saving.Answer<PromiseItem> {
+    /// A nudge promised: the promise as the server holds it, and its change for Undo (nil for one made before Undo
+    /// could take it back, or answered after an Undo).
+    struct Promised: Equatable, Sendable {
+        let promise: PromiseItem
+        let changeId: String?
+    }
+
+    /// `actionId`: this tap's id, the same on every try, so a resend answers the same change.
+    static func promise(_ api: Client, id: String, actionId: String, _ fields: PromiseCalls.Fields) async
+        -> Saving.Answer<Promised>
+    {
         typealias Body = Operations.promiseNudge.Input.Body.jsonPayload
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
@@ -44,14 +53,15 @@ enum NudgeCalls {
         }
         let body = Body(
             day: fields.day, time: fields.time, text: fields.text.trimmingCharacters(in: .whitespacesAndNewlines),
-            details: details, countsAs: kind, place: fields.sentPlace)
+            details: details, countsAs: kind, place: fields.sentPlace, actionId: actionId)
         do {
             switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):
-                guard let made = PromiseItem(try ok.body.json.value1) else { return .refused(Saving.unreadable) }
+                let answer = try ok.body.json
+                guard let made = PromiseItem(answer.value1) else { return .refused(Saving.unreadable) }
                 // One made already and since called off (another device) isn't this promise.
                 guard made.state == "open" else { return .refused("not_open") }
-                return .saved(made)
+                return .saved(Promised(promise: made, changeId: answer.value2.changeId))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
