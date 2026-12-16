@@ -54,6 +54,8 @@ public struct ComponentsGallery: View {
                 ChatLinesStates()
                 Text("Chat cards").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ChatCardsStates()
+                Text("Listening bar").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ListeningBarStates()
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
