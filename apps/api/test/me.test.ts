@@ -76,7 +76,7 @@ describe("GET /v1/me", () => {
   it("answers the signed-in user's id for a valid token", async () => {
     const res = await getMe(`Bearer ${await token()}`);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ id: userId, timeZone: "Europe/Paris" });
+    expect(res.json()).toEqual({ id: userId, timeZone: "Europe/Paris", agentConsent: false });
   });
 
   it.each([

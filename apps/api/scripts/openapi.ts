@@ -18,6 +18,7 @@ const noUsers: UserStore = {
   find: () => Promise.reject(new Error("not used")),
   saveTimeZone: () => Promise.reject(new Error("not used")),
   remove: () => Promise.reject(new Error("not used")),
+  saveConsent: () => Promise.reject(new Error("not used")),
 };
 
 const noFriends: FriendStore = {
@@ -48,7 +49,7 @@ const noNudges = new Proxy({} as NudgeMaker & PretendDays, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
-const noAgent: Agent = { message: () => Promise.reject(new Error("not used")) };
+const noAgent: Agent = { message: () => Promise.reject(new Error("not used")), tidy: () => Promise.reject(new Error("not used")) };
 
 const file = new URL("../openapi.json", import.meta.url);
 // No network is used: building the document never fetches the signing keys.

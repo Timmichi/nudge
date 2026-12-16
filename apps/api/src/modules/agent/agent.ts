@@ -6,6 +6,7 @@ import { todayFor } from "../../rules/day.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
 import { tell, type AboutFriend, type Told } from "../ai/tell.js";
+import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import { RECENT } from "../nudges/night.js";
 import { gate, type GateAnswer } from "./gate.js";
@@ -23,6 +24,8 @@ export type AgentAnswer = Told | { outcome: GateAnswer } | { outcome: "not_found
 
 export interface Agent {
   message(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer>;
+  // Your spoken words tidied, or as they were (not tidied) when Nudge can't be used.
+  tidy(userId: string, now: Date, words: string): Promise<Tidied>;
 }
 
 // The most saved notes sent about a friend, newest first.
@@ -84,14 +87,22 @@ const localTime = (timeZone: string, now: Date): string =>
 
 // The off switches (specs/010-nudge-agent, "Off switches"; Railway variables, no deploy needed): AGENT_ENABLED=false
 // turns all of it off, and AGENT_JOBS, when set, lists the jobs left on (tell, ideas, draft, tidy).
-export function tellEnabled(env: Record<string, string | undefined>): boolean {
-  const jobs = env.AGENT_JOBS?.split(",").map((job) => job.trim());
-  return env.AGENT_ENABLED !== "false" && (jobs === undefined || jobs.includes("tell"));
+export function jobEnabled(env: Record<string, string | undefined>, job: "tell" | "tidy"): boolean {
+  const jobs = env.AGENT_JOBS?.split(",").map((name) => name.trim());
+  return env.AGENT_ENABLED !== "false" && (jobs === undefined || jobs.includes(job));
 }
 
-// `enabled` is tellEnabled's answer; with no Anthropic key (ai null) the agent is off too.
-export function createAgent(pool: pg.Pool, ai: Ai | null, enabled: boolean, friends: FriendStore): Agent {
+// `on` is jobEnabled's answer for each job; with no Anthropic key (ai null) the agent is off too.
+export function createAgent(pool: pg.Pool, ai: Ai | null, on: { tell: boolean; tidy: boolean }, friends: FriendStore): Agent {
+  const timeZoneOf = async (userId: string) =>
+    (await pool.query<{ time_zone: string }>("select time_zone from users where id = $1", [userId])).rows[0]?.time_zone;
   return {
+    async tidy(userId, now, words) {
+      const timeZone = await timeZoneOf(userId);
+      if (timeZone === undefined) return { text: words, tidied: false };
+      const allowed = (await gate(pool, userId, now, words, on.tidy && ai !== null)) === null;
+      return tidyWords(ai, pool, { id: userId, timeZone }, words, now, allowed);
+    },
     async message(userId, now, message) {
       const resent = await answered(pool, userId, message.actionId);
       if (resent !== null) return resent;
@@ -101,7 +112,7 @@ export function createAgent(pool: pg.Pool, ai: Ai | null, enabled: boolean, frie
       );
       const user = found.rows[0];
       if (user === undefined) return { outcome: "not_found" };
-      const stopped = await gate(pool, userId, now, message.text, enabled && ai !== null);
+      const stopped = await gate(pool, userId, now, message.text, on.tell && ai !== null);
       if (stopped !== null || ai === null) return { outcome: stopped ?? "daily_limit" };
       const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
       if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };

@@ -16,7 +16,7 @@ import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
-import { createAgent, tellEnabled } from "./modules/agent/agent.js";
+import { createAgent, jobEnabled } from "./modules/agent/agent.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
@@ -67,7 +67,7 @@ const app = buildApp(
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
-    agent: createAgent(pool, ai, tellEnabled(process.env), friends),
+    agent: createAgent(pool, ai, { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") }, friends),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null

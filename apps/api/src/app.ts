@@ -167,7 +167,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
-      if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.now));
+      if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.users, config.now));
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);

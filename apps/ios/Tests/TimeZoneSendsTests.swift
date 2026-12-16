@@ -157,7 +157,7 @@ private actor SlowPutServer: ClientTransport {
             events.append("PUT answered")
             response = HTTPResponse(status: .ok)
             response.headerFields[.contentType] = "application/json"
-            return (response, HTTPBody(#"{"id":"8f3c2a1e","timeZone":"Europe/Paris"}"#))
+            return (response, HTTPBody(#"{"id":"8f3c2a1e","timeZone":"Europe/Paris","agentConsent":false}"#))
         }
         return (response, nil)
     }
