@@ -78,9 +78,10 @@ public struct ActionOrb: View {
     }
 }
 
-/// The box docked on the keyboard (spec 009): "＋ Promise" and "＋ Reminder" above it make one by hand, with no AI; the
-/// box grows from one line to five as the words wrap, then scrolls. Its button is the mic while it's empty, send once
-/// there are words, and stop while listening.
+/// The box docked on the keyboard (spec 009): "＋ Promise" and "＋ Reminder" above it make one by hand, with no AI. Roomy
+/// like a compose box, two lines tall when empty, it grows as the words wrap up to `tallest`, then scrolls (Tim,
+/// 2026-12-15). Its button is the mic while it's empty, send once there are words, and stop while listening, in the
+/// box's bottom-right corner.
 public struct ActionBox: View {
     @Binding var text: String
     let listening: Bool
@@ -90,16 +91,25 @@ public struct ActionBox: View {
     let onReminder: () -> Void
     let onSpeak: () -> Void
     let onSend: () -> Void
+    let tallest: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+
+    /// Above and below the words.
+    private static let inside: CGFloat = 16
+    /// Between the button and the box's edges: its bottom-right corner.
+    private static let corner: CGFloat = 8
 
     /// - Parameters:
     ///   - listening: talking instead of typing: "Listening…" in place of the field, and stop as the button.
     ///   - typing: the field's focus, so the screen can raise and lower the keyboard with the box.
     ///   - onSend: send, or stop while listening.
+    ///   - tallest: the most the box grows to: half the room above the keyboard. `nil` until that's known: five lines.
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
         onPromise: @escaping () -> Void, onReminder: @escaping () -> Void, onSpeak: @escaping () -> Void,
-        onSend: @escaping () -> Void
+        onSend: @escaping () -> Void, tallest: CGFloat? = nil
     ) {
         _text = text
         self.listening = listening
@@ -109,6 +119,20 @@ public struct ActionBox: View {
         self.onReminder = onReminder
         self.onSpeak = onSpeak
         self.onSend = onSend
+        self.tallest = tallest
+    }
+
+    /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
+    private var lineHeight: CGFloat {
+        NudgeFonts.register()
+        let font = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "DM Sans"]), size: 17)
+        return font.lineHeight * textScale
+    }
+
+    /// The most lines that fit in `tallest`, never fewer than the two it starts with.
+    private var mostLines: Int {
+        guard let tallest else { return 5 }
+        return max(2, Int((tallest - 2 * Self.inside) / lineHeight))
     }
 
     private var talks: Bool { !listening && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -132,16 +156,17 @@ public struct ActionBox: View {
                     } else {
                         TextField("Tell Nudge anything…", text: $text, axis: .vertical)
                             .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
-                            .lineLimit(1...5)
+                            .lineLimit(2...mostLines)
                             .focused(typing)
                     }
                 }
-                .padding(.vertical, 10)
-                .frame(minHeight: 36)
-                button.padding(.bottom, 3)
+                // Listening keeps the empty box's two lines, so the box doesn't jump.
+                .frame(minHeight: 2 * lineHeight)
+                .padding(.vertical, Self.inside)
+                button.padding(.bottom, Self.corner)
             }
-            .padding(.leading, 18).padding(.trailing, NudgeSpace.xs)
-            .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 21), onSoftPage: onSoftPage, interactive: false)
+            .padding(.leading, 18).padding(.trailing, Self.corner)
+            .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: onSoftPage, interactive: false)
         }
     }
 
@@ -251,7 +276,7 @@ public struct RemindersButton: View {
     .padding().frame(maxHeight: .infinity, alignment: .bottom).nudgeSky()
 }
 
-#Preview("The box: empty, words, five lines, listening") {
+#Preview("The box: empty, words, long words (to 220 pt), listening") {
     @Previewable @State var empty = ""
     @Previewable @State var words = "Dinner with Priya Friday"
     @Previewable @State var long = String(
@@ -261,7 +286,7 @@ public struct RemindersButton: View {
         ForEach(Array([$empty, $words, $long].enumerated()), id: \.offset) { _, text in
             ActionBox(
                 text: text, listening: false, onSoftPage: true, typing: $typing, onPromise: {}, onReminder: {},
-                onSpeak: {}, onSend: {})
+                onSpeak: {}, onSend: {}, tallest: 220)
         }
         ActionBox(
             text: $empty, listening: true, onSoftPage: true, typing: $typing, onPromise: {}, onReminder: {},
