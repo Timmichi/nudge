@@ -252,6 +252,8 @@ import SwiftUI
     /// Promise, in one tap (specs/011-one-tap-promise): the nudge becomes your promise for `day` with its own words,
     /// details and kind, and stays where it is on the board, now a promise. The pill offers Add a time.
     func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
+        // A nudge from an earlier day still on Today is promised for today: the server refuses a day gone by.
+        let day = max(day, today)
         let fields = PromiseCalls.Fields(
             text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs, day: day,
             time: nil, place: "", friendIds: nudge.friends.map(\.id))
@@ -260,13 +262,12 @@ import SwiftUI
         await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
             await NudgeCalls.promise(api, id: nudge.id, fields)
         } then: { [weak self] saved in
-            // The day the server holds: a promise made by an earlier try whose answer was lost keeps its own day.
-            self?.promised = PromiseItem(
-                id: nudge.id, text: saved.text, details: saved.details, countsAs: saved.countsAs, day: saved.day,
-                time: saved.time, place: saved.sentPlace, keptYourWord: false, state: "open",
-                friends: nudge.friends.map {
-                    PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
-                })
+            // As the server holds it: a promise made by an earlier try whose answer was lost keeps its own day and
+            // bonus, and Add a time opens it before Today reads again. The rhythm it renews is the nudge's (only
+            // Today's list says).
+            var made = saved
+            made.renewsRhythmFor = nudge.renewsRhythmFor
+            self?.promised = made
             self?.show(
                 .promised(Self.promisedFor(saved.day, today: today), bubbleId: nudge.id, renewsRhythm: renews))
         }

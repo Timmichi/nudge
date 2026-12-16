@@ -406,7 +406,7 @@ struct PromiseSheet: View {
             }
             // The server answers a promise already made (by a try whose answer was lost) as it is: whatever it holds
             // that the card doesn't goes as a change.
-            if case .saved(let saved) = promised, !saved.sameAsSent(draft) {
+            if case .saved(let made) = promised, case let saved = PromiseCalls.Fields(made), !saved.sameAsSent(draft) {
                 // Its own action id: it's set against what the server holds now, so a lost one is never resent, and
                 // reusing the card's could replay an earlier move.
                 answer = await change(nudge.id, since: saved, actionId: UUID().uuidString)

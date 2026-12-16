@@ -34,11 +34,8 @@ enum NudgeCalls {
 
     /// POST /bubbles/:id/promise: the nudge becomes your promise on that day, with the card's words. Answers the
     /// promise as the server holds it: one an earlier try already made keeps that try's fields.
-    static func promise(_ api: Client, id: String, _ fields: PromiseCalls.Fields) async
-        -> Saving.Answer<
-            PromiseCalls.Fields
-        >
-    {
+    /// The promise as the server holds it.
+    static func promise(_ api: Client, id: String, _ fields: PromiseCalls.Fields) async -> Saving.Answer<PromiseItem> {
         typealias Body = Operations.promiseNudge.Input.Body.jsonPayload
         let details = fields.details.trimmingCharacters(in: .whitespacesAndNewlines)
         // The API's kinds are the same seven words as CountsAs's.
@@ -54,7 +51,7 @@ enum NudgeCalls {
                 guard let made = PromiseItem(try ok.body.json.value1) else { return .refused(Saving.unreadable) }
                 // One made already and since called off (another device) isn't this promise.
                 guard made.state == "open" else { return .refused("not_open") }
-                return .saved(PromiseCalls.Fields(made))
+                return .saved(made)
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
             case .notFound: return .refused("not_found")
