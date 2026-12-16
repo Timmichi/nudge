@@ -36,7 +36,10 @@ const noBubbles = new Proxy({} as BubbleStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
-const noNotes: NoteStore = { remember: () => Promise.reject(new Error("not used")) };
+const noNotes: NoteStore = {
+  remember: () => Promise.reject(new Error("not used")),
+  rememberAll: () => Promise.reject(new Error("not used")),
+};
 const noReminders = new Proxy({} as ReminderStore & ReminderAnswers, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
