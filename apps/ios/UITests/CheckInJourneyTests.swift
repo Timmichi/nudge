@@ -130,11 +130,9 @@ final class CheckInJourneyTests: XCTestCase {
             XCTAssertNotNil(onScreen, "Add a friend should be on screen (friend \(index + 1))")
             onScreen?.tap()
             XCTAssertTrue(app.textFields["First name"].waitForExistence(timeout: 5))
-            app.textFields["First name"].typeText(name)
-            app.buttons["Next"].tap()
+            // The keyboard covers the sheet's Next; its own "next" key does the same.
+            app.textFields["First name"].typeText(name + "\n")
             let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
-            // A tap on Next while the keyboard is still finishing the name can be dropped: tap it once more.
-            if !close.waitForExistence(timeout: 5) { app.buttons["Next"].tap() }
             XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
             close.tap()
             app.buttons["Add \(name)"].tap()
