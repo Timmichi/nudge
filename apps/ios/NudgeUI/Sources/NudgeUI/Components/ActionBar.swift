@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Nudge's own small mark, for now the sparkle (its own logo is still to be designed, Tim 2026-12-14).
-public struct NudgeMark: View {
+/// The sparkle that stands in for Nudge's mark in the action bar until Tim OKs `NudgeMark` (spec 010, I1).
+public struct NudgeSparkle: View {
     let size: CGFloat
 
     public init(size: CGFloat = 18) { self.size = size }
@@ -30,7 +30,7 @@ public struct ActionBar: View {
         HStack(spacing: 0) {
             Button(action: onType) {
                 HStack(spacing: NudgeSpace.s) {
-                    NudgeMark(size: 17)
+                    NudgeSparkle(size: 17)
                     Text("Tell Nudge anything…").font(NudgeFont.body(16, .regular, relativeTo: .body))
                         .foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
                     Spacer(minLength: 0)
@@ -68,7 +68,7 @@ public struct ActionOrb: View {
 
     public var body: some View {
         Button(action: action) {
-            NudgeMark(size: 19)
+            NudgeSparkle(size: 19)
                 .frame(width: NudgeChrome.rowHeight, height: NudgeChrome.rowHeight)
                 .contentShape(Circle())
         }
