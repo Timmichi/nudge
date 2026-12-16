@@ -88,6 +88,12 @@ struct ShowUpTests {
         // From /code-review: a word with a letter no key has adds none of its letters, and leaves no cut-off number.
         #expect(ContactNumbers.callLink("555-1234-Café")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("1 800 Café") == nil)
+        // From /code-review: a word before the number is a label, in any script, and a pause before 7 digits leaves
+        // no link rather than a short code.
+        #expect(ContactNumbers.callLink("携帯 090-1234-5678")?.absoluteString == "tel:09012345678")
+        #expect(ContactNumbers.callLink("моб. 916 123-45-67")?.absoluteString == "tel:9161234567")
+        #expect(ContactNumbers.callLink("W 555-1234")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555p1234") == nil)
         // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
         #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
     }

@@ -69,13 +69,14 @@ enum ContactNumbers {
 
     /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
     /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
-    /// number. A word stands for part of the number, dialled as its keypad digits, when it's joined to it by a hyphen
-    /// or a dot (1-800-FLOWERS, 1-800-555-HELP), or comes before the number has 7 digits ("(800) GOT-JUNK", "1 800
-    /// FLOWERS"). Any other word ends the number: one after a space once 7 digits are read (a label, "555-1234 Home"),
-    /// one of only p and w (a pause, "555-1234pp89"), and any word once 10 digits are read. A word with a letter no key
-    /// has ("Café") ends it too, adding none of its letters, and with fewer than 7 digits there's no link, rather than
-    /// a cut-off number that rings someone else. The invisible direction marks Contacts can put around a number are dropped first, so they
-    /// never hide its +. FaceTime can't dial a code with * or # (*86): none.
+    /// number. A word before the first digit is a label, in any script ("W 555-1234", "携帯 090-1234-5678"), and is
+    /// skipped. After it, a word stands for part of the number, dialled as its keypad digits, when it's joined to it by
+    /// a hyphen or a dot (1-800-FLOWERS, 1-800-555-HELP), or comes before the number has 7 digits ("(800) GOT-JUNK",
+    /// "1 800 FLOWERS"). Any other word ends the number, adding none of its letters: one after a space once 7 digits
+    /// are read (a label, "555-1234 Home"), one of only p and w (a pause, "555-1234pp89"), one with a letter no key has
+    /// ("Café"), and any word once 10 digits are read. When a word ends it before 7 digits there's no link, rather than
+    /// a cut-off number that rings someone else ("555p1234"). The invisible direction marks Contacts can put around a
+    /// number are dropped first, so they never hide its +. FaceTime can't dial a code with * or # (*86): none.
     static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let visible = String(
             String.UnicodeScalarView(number.unicodeScalars.filter { $0.properties.generalCategory != .format }))
@@ -91,16 +92,16 @@ enum ContactNumbers {
         while let character = rest.first {
             if character.isLetter {
                 let word = rest.prefix(while: \.isLetter)
+                rest = rest.dropFirst(word.count)
+                if digits == 0 { continue }
                 let keys = word.compactMap { keypad[Character($0.lowercased())] }
                 let pause = word.lowercased().allSatisfy { $0 == "p" || $0 == "w" }
-                guard keys.count == word.count else {
+                guard keys.count == word.count, !pause, joined || digits < 7, digits < 10 else {
                     if digits < 7 { return nil }
                     break
                 }
-                guard !pause, joined || digits < 7, digits < 10 else { break }
                 kept.append(contentsOf: keys)
                 digits += keys.count
-                rest = rest.dropFirst(word.count)
                 continue
             }
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
