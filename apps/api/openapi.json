@@ -2977,6 +2977,48 @@
                       "properties": {
                         "changeId": {
                           "type": "string"
+                        },
+                        "streak": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "wentUp": {
+                              "nullable": true,
+                              "type": "object",
+                              "properties": {
+                                "from": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "to": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "milestone": {
+                                  "nullable": true,
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "from",
+                                "to",
+                                "milestone"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "days",
+                            "wentUp"
+                          ]
                         }
                       }
                     }
@@ -3212,6 +3254,48 @@
                         "bubbleId",
                         "text"
                       ]
+                    },
+                    "streak": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "wentUp"
+                      ]
                     }
                   },
                   "required": [
@@ -3378,6 +3462,48 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "streak": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "wentUp"
+                      ]
                     }
                   },
                   "required": [
@@ -3933,6 +4059,48 @@
                         "bubbleId",
                         "text"
                       ]
+                    },
+                    "streak": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "wentUp"
+                      ]
                     }
                   },
                   "required": [
@@ -4036,6 +4204,48 @@
                       "required": [
                         "bubbleId",
                         "text"
+                      ]
+                    },
+                    "streak": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "wentUp"
                       ]
                     }
                   },
@@ -4329,6 +4539,48 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "streak": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "wentUp"
+                      ]
                     }
                   },
                   "required": [
@@ -4480,6 +4732,48 @@
                     },
                     "changeId": {
                       "type": "string"
+                    },
+                    "streak": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "wentUp"
+                      ]
                     }
                   },
                   "required": [
