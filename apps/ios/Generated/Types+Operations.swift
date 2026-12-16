@@ -14051,6 +14051,408 @@ internal enum Operations {
             }
         }
     }
+    /// The default pings for a promise's Remind me row or a reminder card
+    ///
+    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
+    ///
+    /// - Remark: HTTP `GET /v1/reminders/default-pings`.
+    /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
+    internal enum defaultPings {
+        internal static let id: Swift.String = "defaultPings"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/query`.
+            internal struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/query/for`.
+                internal enum _forPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case promise = "promise"
+                    case reminder = "reminder"
+                }
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/query/for`.
+                internal var _for: Operations.defaultPings.Input.Query._forPayload
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/query/day`.
+                internal var day: Swift.String?
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/query/time`.
+                internal var time: Swift.String?
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/query/happensOn`.
+                internal var happensOn: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - _for:
+                ///   - day:
+                ///   - time:
+                ///   - happensOn:
+                internal init(
+                    _for: Operations.defaultPings.Input.Query._forPayload,
+                    day: Swift.String? = nil,
+                    time: Swift.String? = nil,
+                    happensOn: Swift.String? = nil
+                ) {
+                    self._for = _for
+                    self.day = day
+                    self.time = time
+                    self.happensOn = happensOn
+                }
+            }
+            internal var query: Operations.defaultPings.Input.Query
+            /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.defaultPings.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.defaultPings.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.defaultPings.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            internal init(
+                query: Operations.defaultPings.Input.Query,
+                headers: Operations.defaultPings.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/json/pingsPayload`.
+                        internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/json/pingsPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/json/pingsPayload/time`.
+                            internal var time: Swift.String
+                            /// Creates a new `pingsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - time:
+                            internal init(
+                                day: Swift.String,
+                                time: Swift.String
+                            ) {
+                                self.day = day
+                                self.time = time
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case time
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/json/pings`.
+                        internal typealias pingsPayload = [Operations.defaultPings.Output.Ok.Body.jsonPayload.pingsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/json/pings`.
+                        internal var pings: Operations.defaultPings.Output.Ok.Body.jsonPayload.pingsPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - pings:
+                        internal init(pings: Operations.defaultPings.Output.Ok.Body.jsonPayload.pingsPayload) {
+                            self.pings = pings
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case pings
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/200/content/application\/json`.
+                    case json(Operations.defaultPings.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.defaultPings.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.defaultPings.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.defaultPings.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.defaultPings.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.defaultPings.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/400/content/json/error`.
+                        internal var error: Operations.defaultPings.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.defaultPings.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/400/content/application\/json`.
+                    case json(Operations.defaultPings.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.defaultPings.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.defaultPings.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.defaultPings.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.defaultPings.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.defaultPings.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/401/content/json/error`.
+                        internal var error: Operations.defaultPings.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.defaultPings.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/401/content/application\/json`.
+                    case json(Operations.defaultPings.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.defaultPings.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.defaultPings.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.defaultPings.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.defaultPings.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.defaultPings.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/404/content/json/error`.
+                        internal var error: Operations.defaultPings.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.defaultPings.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/default-pings/GET/responses/404/content/application\/json`.
+                    case json(Operations.defaultPings.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.defaultPings.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.defaultPings.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.defaultPings.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.defaultPings.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.defaultPings.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.

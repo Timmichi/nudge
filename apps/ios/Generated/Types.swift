@@ -221,6 +221,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/notes/today/lines`.
     /// - Remark: Generated from `#/paths//v1/notes/today/lines/post(addNoteLine)`.
     func addNoteLine(_ input: Operations.addNoteLine.Input) async throws -> Operations.addNoteLine.Output
+    /// The default pings for a promise's Remind me row or a reminder card
+    ///
+    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
+    ///
+    /// - Remark: HTTP `GET /v1/reminders/default-pings`.
+    /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
+    func defaultPings(_ input: Operations.defaultPings.Input) async throws -> Operations.defaultPings.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -793,6 +800,21 @@ extension APIProtocol {
         try await addNoteLine(Operations.addNoteLine.Input(
             headers: headers,
             body: body
+        ))
+    }
+    /// The default pings for a promise's Remind me row or a reminder card
+    ///
+    /// for promise (day required, time optional): an hour before its time, or 9 AM on its day with no time; more than 7 days ahead, 7 days before at 9 AM and that morning (9 AM, or an hour before its time if earlier). Once that has passed: an hour from now with no time, at its time with one, and [] (the row starts off) when that has passed too. for reminder: with happensOn, a week before it at 9 AM (today when sooner); without, day (today if left out) at time or 9 AM; an hour from now once that has passed. Each ping is a calendar date and clock time in your time zone.
+    ///
+    /// - Remark: HTTP `GET /v1/reminders/default-pings`.
+    /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
+    internal func defaultPings(
+        query: Operations.defaultPings.Input.Query,
+        headers: Operations.defaultPings.Input.Headers = .init()
+    ) async throws -> Operations.defaultPings.Output {
+        try await defaultPings(Operations.defaultPings.Input(
+            query: query,
+            headers: headers
         ))
     }
     /// Bring a promise back from Recently deleted
