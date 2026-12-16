@@ -151,9 +151,11 @@ struct UpNextView: View {
     /// The month ring arriving on the chip, and the streak-lost sheet (F7 tasks 9 and 10).
     @State private var ringStart: Date?
     @State private var lostFrom: Int?
-    /// The streak panel's "On hold" moved to the next morning with yesterday waiting for answers; switching it
-    /// off and on again brings back the same day.
+    /// The streak panel's "Waiting on yesterday" moved to the next morning with yesterday waiting for answers;
+    /// switching it off and on again brings back the same day.
     @State private var heldFromPanel: (day: String, left: [Bubble])?
+    /// The warning looks that show their words now and then (the pill, the bubble): it's one of those moments.
+    @State private var warnNow = false
     @State private var lastHoldEnd = Date.distantPast
     @State private var shakeAmount: CGFloat = 0
     @State private var shakeTravel: CGFloat = 0
@@ -264,15 +266,18 @@ struct UpNextView: View {
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
                        onStarChip: { starChip = $0 },
                        onWeek: { showWeek = true },
-                       onHold: !toSettle.isEmpty || t.chipState == 2,
+                       waitingOnYesterday: !toSettle.isEmpty || t.chipState == 2,
                        faces: facesAbove ? faceGroups : nil,
                        rollsTitle: chrome.titleRolls && (chrome.tab != .today || !drewOwnWords),
                        warning: streakWarning,
+                       warnNow: warnNow,
                        flameAway: chrome.streakMoment != nil,
                        ringStart: ringStart,
                        onStreakChip: { chrome.streakChipFrame = $0 },
                        onStreakTap: streakChipTapped,
                        onStreakHold: { Haptics.shared.overDrop(t); chrome.showStreakLab = true })
+                    // The bubble under the chip hangs over the day strip.
+                    .zIndex(3)
                 DayStrip(counts: Week.dates.indices.map { d in week.filter { $0.day == d }.count },
                          selected: selectedDay,
                          todayGroups: faceGroups,
@@ -332,7 +337,8 @@ struct UpNextView: View {
                     .animation(.easeOut(duration: 0.25), value: staged)
                 }
             }
-            if t.showFPS { Observing(fps) { fpsBadge } }
+            // The frame counter steps aside while the warning's words sit where it shows (looks 1 to 3).
+            if t.showFPS && !(streakWarning != nil && t.warnLook != 0) { Observing(fps) { fpsBadge } }
             flyingLayer
         }
         .onChange(of: staged, initial: true) { _, now in chrome.staged = now }
@@ -408,6 +414,7 @@ struct UpNextView: View {
         .onChange(of: t.soundVolume) { _, v in Sound.shared.setVolume(v) }
         .onChange(of: t.soundOnSilent) { _, on in Sound.shared.setPlaysOnSilent(on) }
         .task(id: flickerKey) { await flickerLoop() }
+        .task(id: warnCycleKey) { await warnCycle() }
         .task { await streakDemo() }
         .onChange(of: t.chipState) { _, state in chipStateChanged(to: state) }
         .onChange(of: holding) { was, now in
@@ -1657,10 +1664,10 @@ struct UpNextView: View {
             case "left": t.warnLeftMinutes = v
             case "why": t.warnWhy = v
             case "grey": t.warnGrey = v == 1
-            case "about": t.lineAbout = v == 1
+            case "line": t.lineMode = LineMode(rawValue: v) ?? .mix
             case "kind": t.lineKind = CatchUpKind.allCases[v]
-            case "hold": t.onHoldLook = v
             case "ring": t.ringLook = v
+            case "warn": t.warnLook = v
             case "lost": t.lostLook = v
             default: break
             }
@@ -1668,7 +1675,7 @@ struct UpNextView: View {
         try? await Task.sleep(for: .seconds(5))
         switch demo {
         case "warning": t.chipState = 1
-        case "onHold": t.chipState = 2
+        case "waiting": t.chipState = 2
         case "none": t.chipState = 3
         case "evening": t.evening = true
         case "ring": playStreakLab(.ring)
@@ -1694,12 +1701,12 @@ struct UpNextView: View {
         return StreakWarning(why: .openTonight(todayLeft), days: days, minutesLeft: t.late ? min(t.warnLeftMinutes, 120) : t.warnLeftMinutes)
     }
 
-    /// On hold from the streak panel: yesterday really waits, so the "to settle" pill shows beside the chip (without
-    /// opening the check-in over the panel). Leaving on hold settles it quietly again.
+    /// "Waiting on yesterday" from the streak panel: yesterday really waits, so the "to answer" pill shows beside the
+    /// chip (without opening the check-in over the panel). Leaving it settles it quietly again.
     private func chipStateChanged(to state: Int) {
         if state == 2 && toSettle.isEmpty {
             if let held = heldFromPanel {
-                // Back on hold: the same waiting day as before (the morning moves on only once).
+                // Back to waiting: the same waiting day as before (the morning moves on only once).
                 withAnimation(.snappy) { settleDay = held.day; toSettle = held.left }
             } else {
                 nextMorning(openCheckIn: false)
@@ -1728,6 +1735,28 @@ struct UpNextView: View {
         showUndo(UndoInfo(text: text))
     }
 
+    // MARK: The warning's words now and then (round 3)
+
+    private var warnCycleKey: String {
+        "\(streakWarning != nil)-\(t.warnLook)-\(streakWarning?.level.wind ?? false)"
+    }
+
+    /// The pill and the bubble show the warning's words for 5 seconds, then step away for 15, so they say what's
+    /// wrong without sitting there all the time. In the last hour they come back more often.
+    private func warnCycle() async {
+        warnNow = false
+        guard streakWarning != nil, t.warnLook == 0 || t.warnLook == 3 else { return }
+        try? await Task.sleep(for: .seconds(0.8))
+        while !Task.isCancelled {
+            let wind = streakWarning?.level.wind ?? false
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { warnNow = true }
+            try? await Task.sleep(for: .seconds(wind ? 6 : 5))
+            if Task.isCancelled { return }
+            withAnimation(.easeOut(duration: 0.3)) { warnNow = false }
+            try? await Task.sleep(for: .seconds(wind ? 8 : 15))
+        }
+    }
+
     // MARK: Streak flicker (F7)
 
     private var flickerKey: String { "\(t.evening)-\(t.late)-\(t.flickerInterval)-\(t.lateFlickerInterval)" }
@@ -1745,12 +1774,17 @@ struct UpNextView: View {
 
     // MARK: Undo, reset, frame rate
 
+    private var warnPillShown: Bool {
+        t.warnLook == 0 && warnNow && undo == nil && streakWarning != nil && t.streakDays > 0 && t.chipState != 3
+            && selectedDay == 0 && heldID == nil
+    }
+
     private var undoTab: some View {
         ZStack {
-            // Yesterday's leftovers wait in one line at the top until they're settled.
-            if undo == nil && !toSettle.isEmpty && selectedDay == 0 && heldID == nil {
+            // Yesterday's leftovers wait in one line at the top until they're settled (taking turns with the warning).
+            if undo == nil && !toSettle.isEmpty && selectedDay == 0 && heldID == nil && !warnPillShown {
                 HStack(spacing: 8) {
-                    Image(systemName: "moon.stars").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.label)
+                    Image(systemName: "clock").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.label)
                     Text("\(settleDay) · \(toSettle.count) to answer by 8:40 PM").font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Palette.ink)
                     Button("Answer") { showCheckIn = true }
@@ -1762,6 +1796,24 @@ struct UpNextView: View {
                 .padding(.leading, 14).padding(.trailing, 5).frame(height: 36)
                 .glassEffect(.regular, in: Capsule())
                 .transition(.opacity)
+            }
+            // The warning, look "Pill": its words now and then, in this slot, so nothing moves down.
+            if warnPillShown, let w = streakWarning {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.warn)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(w.title).font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.warn)
+                        Text(w.detail).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.75))
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                }
+                .padding(.horizontal, 14).frame(height: 38)
+                .glassEffect(.regular, in: Capsule())
+                .overlay(Capsule().stroke(Palette.warn.opacity(0.35), lineWidth: 1))
+                .onTapGesture { withAnimation(.easeOut(duration: 0.3)) { warnNow = false } }
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
             if let undo {
                 let canUndo = !undo.bubbles.isEmpty || undo.reminder != nil

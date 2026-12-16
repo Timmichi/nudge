@@ -11,8 +11,8 @@ struct StreakMoment: Equatable, Identifiable {
     var milestone: Bool { Milestone.isMilestone(to) }
 }
 
-/// Why the streak flame is warning, and how long is left before the day ends (3 AM). The words sit beside the
-/// title, under the chip, so nobody has to tap to find out (Tim, 2026-12-16).
+/// Why the streak flame is warning, and how long is left before the day ends (3 AM). The words show without a tap,
+/// in one of the looks in `Tuning.warnLook`, and never push Today down (Tim, round 3).
 struct StreakWarning: Equatable {
     enum Why: Equatable {
         /// Yesterday was missed: today must be cleared or the streak starts again (never miss twice).
@@ -25,8 +25,15 @@ struct StreakWarning: Equatable {
     let days: Int
     let minutesLeft: Int
 
-    /// The last 2 hours before it's lost.
+    /// The last 2 hours before it's lost: the words say the time left.
     var urgent: Bool { minutesLeft <= 120 }
+
+    /// How the flame shows the time left (Tim, round 3): calm with a beat now and then; from 2 hours left it looks
+    /// unwell and pulses; from 1 hour the wind comes in and it starts to go out, most in the last minutes.
+    var level: WarnLevel {
+        WarnLevel(pulse: minutesLeft <= 120, wind: minutesLeft <= 60,
+                  out: minutesLeft <= 60 ? smooth(Double(70 - minutesLeft), 0, 60) : 0)
+    }
 
     var title: String {
         switch why {
@@ -42,7 +49,24 @@ struct StreakWarning: Equatable {
         }
     }
 
-    private var left: String {
+    /// The short line beside the title: what's wrong and how long is left.
+    var shortTitle: String {
+        switch why {
+        case .missedYesterday: "Missed yesterday · \(left) left"
+        case .openTonight(let n): "\(n) to answer · \(left) left"
+        }
+    }
+
+    /// The short fix under it.
+    var shortDetail: String {
+        switch why {
+        case .missedYesterday: "Do something for a friend by 3 AM"
+        case .openTonight(let n): "Answer \(n == 1 ? "it" : "them") by 3 AM"
+        }
+    }
+
+    /// How long is left before 3 AM: "8 h", "1 h 30 min", "10 min".
+    var left: String {
         let h = minutesLeft / 60, m = minutesLeft % 60
         return h == 0 ? "\(m) min" : m == 0 ? "\(h) h" : "\(h) h \(m) min"
     }
@@ -121,7 +145,7 @@ struct StreakMomentView: View {
         self.chip = chip
         self.t = t
         self.onDone = onDone
-        line = StreakLines.line(day: moment.to, about: t.lineAbout ? t.lineKind : nil)
+        line = StreakLines.line(day: moment.to, mode: t.lineMode, kind: t.lineKind)
         _flameDays = State(initialValue: moment.from)
         _shown = State(initialValue: moment.from)
     }
@@ -520,32 +544,35 @@ struct StreakLab: View {
                     Text("Tap anywhere to send the flame back to the chip. Doing everything on Today plays it too, after the all-clear.")
                 }
                 Section {
-                    Picker("Line", selection: $t.lineAbout) {
-                        Text("About what you did").tag(true)
-                        Text("General").tag(false)
+                    Picker("Line", selection: $t.lineMode) {
+                        Text("Mix ★").tag(LineMode.mix)
+                        Text("What you did").tag(LineMode.about)
+                        Text("General").tag(LineMode.general)
                     }
                     .pickerStyle(.segmented)
-                    if t.lineAbout {
+                    if t.lineMode != .general {
                         Picker("What it counted as", selection: $t.lineKind) {
                             ForEach(CatchUpKind.allCases) { Text($0.title).tag($0) }
                         }
                     }
-                    let line = StreakLines.line(day: t.streakDays + 1, about: t.lineAbout ? t.lineKind : nil)
+                    let line = StreakLines.line(day: t.streakDays + 1, mode: t.lineMode, kind: t.lineKind)
                     Text(line.author.map { "“\(line.text)” \($0)" } ?? line.text)
                         .font(.footnote).foregroundStyle(.secondary)
                 } header: {
                     Text("The line when it goes up")
                 } footer: {
-                    Text("A new line each day. The same line never shows 2 days in a row.")
+                    Text("A new line each day. The same line never shows 2 days in a row. The mix takes turns: a stat about a friend, what you did, then a general line or a quote. A milestone gets its own quote.")
                 }
                 Section {
+                    // One row each, so "Waiting on yesterday" fits in full.
                     Picker("Chip", selection: $t.chipState) {
                         Text("Going").tag(0)
                         Text("Warning").tag(1)
-                        Text("On hold").tag(2)
+                        Text("Waiting on yesterday").tag(2)
                         Text("No streak").tag(3)
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                     if t.chipState == 1 {
                         Picker("Why", selection: $t.warnWhy) {
                             Text("Missed yesterday").tag(0)
@@ -554,22 +581,15 @@ struct StreakLab: View {
                         .pickerStyle(.segmented)
                         Picker("Time left", selection: $t.warnLeftMinutes) {
                             Text("8 h").tag(480)
-                            Text("4 h").tag(240)
                             Text("2 h").tag(120)
+                            Text("1 h").tag(60)
                             Text("30 min").tag(30)
+                            Text("10 min").tag(10)
                         }
                         .pickerStyle(.segmented)
-                        Picker("Last 2 hours", selection: $t.warnGrey) {
+                        Picker("Last hour", selection: $t.warnGrey) {
                             Text("Fights to stay lit ★").tag(false)
                             Text("Stays grey").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                    }
-                    if t.chipState == 2 {
-                        Picker("On hold", selection: $t.onHoldLook) {
-                            Text("Dot").tag(0)
-                            Text("Moon ★").tag(1)
-                            Text("Nothing").tag(2)
                         }
                         .pickerStyle(.segmented)
                     }
@@ -581,6 +601,11 @@ struct StreakLab: View {
                     Text(chipNote(t))
                 }
                 Section {
+                    variant("Warning words", $t.warnLook, ["Pill ★", "In chip", "By title", "Bubble"],
+                            ["Every 20 seconds a pill takes the slot under the days for 5 seconds, then steps away (more often in the last hour). Tap it to hide it.",
+                             "The chip says the time left in red. Tap the chip for the full words under it.",
+                             "Two small lines right of the title, all the time.",
+                             "Every 20 seconds the words hang under the chip for 5 seconds, over Today (more often in the last hour)."])
                     variant("Streak goes up", $t.momentLook, ["Glass", "Night", "Glass + night ★"],
                             ["Today dims under frosted glass; the flame grows in one of Today's bubbles.",
                              "A dark sky with embers; a milestone floods the screen with the new colour.",
@@ -604,8 +629,8 @@ struct StreakLab: View {
 
     private func chipNote(_ t: Tuning) -> String {
         switch t.chipState {
-        case 1: "Calm, with a gust or a throb every 6 to 12 seconds. In the last 2 hours, wind blows across the flame and it fights to stay lit. The words beside the title say why."
-        case 2: "Yesterday still needs an answer. The pill under the days says so, so the chip shows no words."
+        case 1: "Calm, with a gust or a throb every 6 to 12 seconds. From 2 hours left it looks unwell and pulses. From 1 hour left the wind comes in and it starts to go out, most in the last 10 minutes. Pick how the words show under Variants."
+        case 2: "Yesterday still needs answers. The flame rests, faded, until you answer them. The pill under the days says what to answer."
         case 3: "A faded flame and 0."
         default: "Keep this panel half open and watch the chip at the top."
         }

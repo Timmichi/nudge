@@ -83,7 +83,7 @@ final class PickStays: XCTestCase {
 
     func testLinePickStays() {
         open("Streak moments")
-        flip(app.segmentedControls.buttons["General"], nil, app.segmentedControls.buttons["About what you did"], nil)
+        flip(app.segmentedControls.buttons["General"], nil, app.segmentedControls.buttons["What you did"], nil)
     }
 
     func testSettingsPickStays() {

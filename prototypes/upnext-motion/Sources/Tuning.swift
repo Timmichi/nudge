@@ -63,19 +63,23 @@ import Observation
     var starGlow: Double = 1.0
 
     // Streak moments (F7 tasks 9 and 10), tried from the streak panel (hold the streak chip).
-    /// What the chip shows: 0 going, 1 warning, 2 on hold (a day waits to settle), 3 no streak (0).
+    /// What the chip shows: 0 going, 1 warning, 2 waiting on yesterday (yesterday still needs answers; the flame
+    /// rests, faded), 3 no streak (0).
     var chipState: Int = 0
     /// The best streak, kept when one ends.
     var streakBest: Int = 41
     /// Why the warning shows: 0 yesterday was missed (all day), 1 it's after 6pm and something on Today is open.
     var warnWhy: Int = 0
-    /// Minutes until it's lost (the day ends at 3 AM). The last 2 hours escalate: wind, stronger gusts, greyer.
+    /// Minutes until it's lost (the day ends at 3 AM). From 2 hours left the flame looks unwell and pulses; from
+    /// 1 hour the wind comes in and it starts to go out, most in the last minutes.
     var warnLeftMinutes: Int = 480
-    /// The last 2 hours: false the flame fights to stay lit, true the whole flame stays grey.
+    /// The last hour: false the flame fights to stay lit, true the whole flame stays grey.
     var warnGrey: Bool = false
     /// Variants to compare. Each defaults to Claude's pick.
-    /// On hold: 0 a small dot, 1 a moon on the chip and a resting flame, 2 nothing (the chip just rests, dimmed).
-    var onHoldLook: Int = 1
+    /// How the warning's words show (none of them moves Today down): 0 a pill that takes the slot under the days
+    /// now and then, 1 in the chip (tap it for more), 2 the small line above the title, 3 a bubble under the chip
+    /// now and then.
+    var warnLook: Int = 0
     /// The month ring: 0 plain, 1 with a glint running round it.
     var ringLook: Int = 1
     /// The streak going up: 0 glass (Today dims under frosted glass), 1 night (a dark sky with embers),
@@ -83,9 +87,10 @@ import Observation
     var momentLook: Int = 2
     /// The lost sheet: 0 the flame goes out and relights on Start again, 1 calm, with the best streak kept lit.
     var lostLook: Int = 0
-    /// The line under the streak going up: true about what you did yesterday (by what it counted as), false a
-    /// general line about friendship. `lineKind` is what yesterday's catch-up counted as, to try each kind.
-    var lineAbout: Bool = true
+    /// The line under the streak going up: a mix (stats about friends, what you did, general lines, the odd quote),
+    /// only about what you did yesterday (by what it counted as), or only general lines. A milestone always gets
+    /// its own quote. `lineKind` is what yesterday's catch-up counted as, to try each kind.
+    var lineMode: LineMode = .mix
     var lineKind: CatchUpKind = .meetUp
 
     /// How today shows that every bubble needs an answer: 0 time rings on some bubbles (before),

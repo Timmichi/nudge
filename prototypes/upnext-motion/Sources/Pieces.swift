@@ -46,14 +46,16 @@ struct Header: View {
     let onStarChip: (CGRect) -> Void
     /// Tapping the title opens the whole week in one list.
     let onWeek: () -> Void
-    /// Yesterday still has something to settle: a small dot on the streak chip means "on hold", never broken.
-    var onHold = false
+    /// Waiting on yesterday: yesterday still needs answers, so the flame rests, faded (never broken).
+    var waitingOnYesterday = false
     /// Today's friends to clear, shown small before the count in place of the date (the strip has the date).
     var faces: [FaceGroup]? = nil
     /// A tab change (A): the title rolls to the next tab's instead of fading.
     var rollsTitle = false
     /// Yesterday was missed, or it's after 6pm with something open: the warning flame, and words saying why.
     var warning: StreakWarning? = nil
+    /// The looks that show the words now and then: it's one of those moments (Today times them).
+    var warnNow = false
     /// The flame has flown out of the chip for the full-screen moment.
     var flameAway = false
     /// The month ring arriving.
@@ -65,11 +67,18 @@ struct Header: View {
 
     /// No streak shows a faded flame and 0.
     private var shownDays: Int { t.chipState == 3 ? 0 : t.streakDays }
+    /// The warning, when there is a streak to lose.
+    private var shownWarning: StreakWarning? { shownDays > 0 ? warning : nil }
+    /// "In the chip": a tap opens the words under the chip for a few seconds.
+    @State private var warnOpen = false
+    /// The two chips' widths, so the words under the streak chip line up with the right edge and point at it.
+    @State private var streakChipWidth: CGFloat = 76
+    @State private var starChipWidth: CGFloat = 80
 
     private var flameMood: FlameMood {
         if shownDays == 0 { return .out }
-        if let warning { return .warning(urgent: warning.urgent, grey: t.warnGrey) }
-        if onHold && t.onHoldLook != 0 { return .resting }
+        if let warning { return .warning(warning.level, grey: t.warnGrey) }
+        if waitingOnYesterday { return .resting }
         return .alive
     }
 
@@ -87,32 +96,26 @@ struct Header: View {
                         Text("\(shownDays)").font(.system(size: 16, weight: .bold))
                             .foregroundStyle(shownDays == 0 ? Palette.inkSoft : Palette.ink)
                             .contentTransition(.numericText())
+                        // "In the chip": the time left, in the warning's red.
+                        if let w = shownWarning, t.warnLook == 1 {
+                            Text("\(w.left) left").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.warn)
+                                .transition(.opacity)
+                        }
                     }
-                    // On hold, look "Nothing": the chip just rests, dimmed.
-                    .opacity(onHold && warning == nil && t.onHoldLook == 2 && shownDays > 0 ? 0.6 : 1)
                     .overlay(alignment: .topTrailing) {
-                        // On hold: a day waits to settle, never broken. Look A a small dot; look B a moon, the
-                        // settle pill's own mark, while the flame rests.
-                        if onHold && warning == nil && shownDays > 0 && t.onHoldLook != 2 {
-                            Group {
-                                if t.onHoldLook == 0 {
-                                    Circle().fill(Palette.flame).frame(width: 7, height: 7)
-                                        .overlay(Circle().stroke(.white, lineWidth: 1.5))
-                                        .offset(x: -4, y: 4)
-                                } else {
-                                    Image(systemName: "moon.fill").font(.system(size: 8, weight: .bold))
-                                        .foregroundStyle(Palette.inkSoft)
-                                        .frame(width: 16, height: 16)
-                                        .background(Circle().fill(.white))
-                                        .overlay(Circle().stroke(Palette.ink.opacity(0.08)))
-                                        .offset(x: 1, y: -1)
-                                }
-                            }
-                            .transition(.scale.combined(with: .opacity))
+                        // "Bubble" now and then, or "In the chip" once tapped: the words hang under the chip,
+                        // over Today, so nothing moves down.
+                        if let w = shownWarning, (t.warnLook == 3 && warnNow) || (t.warnLook == 1 && warnOpen) {
+                            WarnCallout(warning: w, tailFromRight: starChipWidth + 6 + streakChipWidth / 2)
+                                .fixedSize()
+                                .offset(x: starChipWidth + 6, y: 50)
+                                .onTapGesture { withAnimation(.easeOut(duration: 0.25)) { warnOpen = false } }
+                                .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
                         }
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onStreakChip($0) }
-                    .onTapGesture { onStreakTap() }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { streakChipWidth = $0 }
+                    .onTapGesture { streakTapped() }
                     .onLongPressGesture(minimumDuration: 0.45) { onStreakHold() }
                     chip {
                         GlowStar(still: reduceMotion, boostAt: starBoostAt, t: t)
@@ -122,9 +125,12 @@ struct Header: View {
                             .contentTransition(.numericText())
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onStarChip($0) }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { starChipWidth = $0 }
                 }
                 .foregroundStyle(Palette.ink)
             }
+            // Above the title row, so the words under the chip sit on top of the title.
+            .zIndex(1)
             // Row 2: the title alone, at the page margin.
             Button(action: onWeek) {
                 HStack(spacing: 6) {
@@ -142,34 +148,45 @@ struct Header: View {
             .buttonStyle(.plain)
             .frame(height: 42)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Why the flame is warning, in words, on its own line under the title (never while on hold: the pill
-            // under the days says that).
-            if let warning, shownDays > 0 {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(Palette.warn)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(warning.title).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.warn)
-                        Text(warning.detail).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.75))
+            // "By the title": two small lines in the empty space right of the title, so nothing moves down.
+            .overlay(alignment: .trailing) {
+                if let w = shownWarning, t.warnLook == 2 {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(w.shortTitle).font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.warn)
+                        Text(w.shortDetail).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.7))
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .frame(maxWidth: 220, alignment: .trailing)
+                    .contentShape(Rectangle())
+                    .onTapGesture { onStreakTap() }
+                    .transition(.opacity)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Palette.warn.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.warn.opacity(0.35), lineWidth: 1))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { onStreakTap() }
-                .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: warning)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: warnNow)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: warnOpen)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: t.warnLook)
+        .task(id: warnOpen) {
+            // "In the chip": the words close by themselves after a few seconds.
+            guard warnOpen else { return }
+            try? await Task.sleep(for: .seconds(4))
+            if !Task.isCancelled { warnOpen = false }
+        }
         .padding(.horizontal, 22)
         // A little closer to the status bar than the system's spacing.
         .padding(.top, -4)
+    }
+
+    /// "In the chip" with a warning: a tap opens the words under the chip. Otherwise it says what the chip means.
+    private func streakTapped() {
+        if shownWarning != nil && t.warnLook == 1 {
+            Haptics.shared.offDrop(t)
+            warnOpen.toggle()
+        } else {
+            onStreakTap()
+        }
     }
 
     private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -178,6 +195,48 @@ struct Header: View {
             .padding(.horizontal, 12)
             .frame(height: 44)
             .glassEffect(.regular.interactive(), in: Capsule())
+    }
+}
+
+/// The warning's words in a small glass bubble that hangs under the streak chip, its tail pointing up at it.
+struct WarnCallout: View {
+    let warning: StreakWarning
+    /// Where the tail sits, from the bubble's right edge.
+    let tailFromRight: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(warning.shortTitle).font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.warn)
+            Text(warning.shortDetail).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.75))
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 14)
+        .padding(.top, 9 + CalloutShape.tail)
+        .padding(.bottom, 9)
+        .glassEffect(.regular, in: CalloutShape(tailFromRight: tailFromRight))
+        .overlay(CalloutShape(tailFromRight: tailFromRight).stroke(Palette.warn.opacity(0.35), lineWidth: 1))
+    }
+}
+
+/// A rounded box with a small tail on top, under the middle of the streak chip.
+struct CalloutShape: Shape {
+    static let tail: CGFloat = 7
+    let tailFromRight: CGFloat
+
+    func path(in r: CGRect) -> Path {
+        // One outline, so the edge runs round the tail without a seam.
+        let top = r.minY + Self.tail, radius: CGFloat = 16, x = r.maxX - tailFromRight
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX + radius, y: top))
+        p.addLine(to: CGPoint(x: x - 8, y: top))
+        p.addLine(to: CGPoint(x: x, y: r.minY))
+        p.addLine(to: CGPoint(x: x + 8, y: top))
+        p.addArc(tangent1End: CGPoint(x: r.maxX, y: top), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: radius)
+        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.maxY), radius: radius)
+        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: top), radius: radius)
+        p.addArc(tangent1End: CGPoint(x: r.minX, y: top), tangent2End: CGPoint(x: r.maxX, y: top), radius: radius)
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -253,13 +312,23 @@ func smooth(_ x: Double, _ a: Double, _ b: Double) -> Double {
 enum FlameMood: Equatable {
     case alive
     /// The warning (yesterday was missed, or it's after 6pm with something open): mostly calm, with a beat every
-    /// so often (a gust, a throb that drains it towards grey and red, or both). `urgent` is the last 2 hours: wind
-    /// blows across it, the beats come often and hard, and it leans, fighting to stay lit (`grey`: it stays grey).
-    case warning(urgent: Bool, grey: Bool)
-    /// On hold: it rests, barely moving, while a day waits to settle.
+    /// so often (a gust, a throb that drains it towards grey and red, or both). See `WarnLevel` for how it builds
+    /// up as the time runs out (`grey`: in the last hour it stays grey).
+    case warning(WarnLevel, grey: Bool)
+    /// Waiting on yesterday: it rests, faded and barely moving, until yesterday is answered.
     case resting
     /// No streak: faded and grey.
     case out
+}
+
+/// How far the warning has built up (Tim, round 3). More than 2 hours left: calm, with a beat now and then.
+/// `pulse` (2 hours left): it looks unwell, half drained, and throbs steadily. `wind` (1 hour left): the wind blows
+/// across it, the beats come often and hard, and it leans, fighting to stay lit. `out` (0–1) is how far it has gone
+/// out: a little at 1 hour left, most of the way in the last 10 minutes.
+struct WarnLevel: Equatable {
+    var pulse = false
+    var wind = false
+    var out = 0.0
 }
 
 /// One moment of the warning's beats: how hard a gust is pushing (0–1), the throb's swell (0–1) and how far the
@@ -270,11 +339,14 @@ struct WarningBeat {
     init() {}
 
     /// The beats sit at uneven times in a loop, so they never feel like a metronome: about every 6 to 12 s
-    /// early on, about every 2 to 3 s in the last 2 hours. 0 is a gust, 1 a throb, 2 both.
-    init(time: Double, urgent: Bool) {
-        let loop: Double = urgent ? 14 : 44
+    /// early on, about every 2 to 3 s once the wind is in. While it only pulses, a throb about every 1.8 s.
+    /// 0 is a gust, 1 a throb, 2 both.
+    init(time: Double, level: WarnLevel) {
+        let urgent = level.wind
+        let loop: Double = urgent ? 14 : level.pulse ? 5.4 : 44
         let beats: [(at: Double, kind: Int)] = urgent
             ? [(0, 2), (2.6, 0), (5.1, 1), (7.4, 0), (9.9, 2), (12.1, 0)]
+            : level.pulse ? [(0, 1), (1.8, 1), (3.6, 1)]
             : [(0, 0), (8.5, 1), (17.5, 2), (28, 0), (35.5, 1)]
         let ph = time.truncatingRemainder(dividingBy: loop)
         for b in beats {
@@ -313,21 +385,23 @@ struct LivingFlame: View {
     var body: some View {
         let tier = FlameTier(days: days)
         let k = size / 20
-        let out = mood == .out ? 1 : fade
-        var warn: (urgent: Bool, grey: Bool)? = nil
-        if case .warning(let u, let g) = mood { warn = (u, g) }
-        let urgent = warn?.urgent ?? false
+        var warn: (level: WarnLevel, grey: Bool)? = nil
+        if case .warning(let l, let g) = mood { warn = (l, g) }
+        // Going out in the last hour: never all the way, so it is still there to save.
+        let out = mood == .out ? 1 : max(fade, 0.75 * (warn?.level.out ?? 0))
+        let urgent = warn?.level.wind ?? false
         return TimelineView(.animation(paused: still)) { tl in
             // Wrapped so the noise stays precise.
             let time = still ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
-            // Resting barely moves; in the last 2 hours it's nervous.
+            // Resting barely moves; once the wind is in it's nervous.
             let calm = mood == .resting ? 0.3 : urgent ? 1.6 : 1
             let sway = noise(time, 3.1, 7.7, 13.3) * calm
             let stretch = noise(time, 5.3, 11.9, 17.1) * calm
             let core = noise(time + 4, 6.7, 9.3, 15.7) * (mood == .resting ? 0.4 : 1)
-            let beat = warn != nil && !still ? WarningBeat(time: time, urgent: urgent) : WarningBeat()
-            let force = urgent ? 1.5 : 1.0
-            // In the last 2 hours the wind blows from the right: it leans into it and fights back upright.
+            let beat = warn != nil && !still ? WarningBeat(time: time, level: warn!.level) : WarningBeat()
+            // Strongest in the last minutes.
+            let force = urgent ? 1.3 + 0.4 * (warn?.level.out ?? 0) : 1.0
+            // In the last hour the wind blows from the right: it leans into it and fights back upright.
             let windLean = urgent && !still ? -8 - 4 * sin(time * 2.3) : 0
             let side: Double = urgent ? -1 : Int(time / 9) % 2 == 0 ? 1 : -1
             let colour = warningColour(warn, beat: beat)
@@ -368,19 +442,21 @@ struct LivingFlame: View {
         }
     }
 
-    /// How grey and how red the warning makes it. It drains on a throb; in the last 2 hours it's half grey, and
-    /// mostly grey in a gust (or all grey, in the grey look). With Reduce Motion nothing moves, so the colour says
-    /// it: the red at-risk art, greyed in the last 2 hours.
-    private func warningColour(_ warn: (urgent: Bool, grey: Bool)?, beat: WarningBeat) -> (grey: Double, red: Double) {
+    /// How grey and how red the warning makes it. It drains on a throb; from 2 hours left it stays a little drained
+    /// between throbs; in the last hour it's half grey, and mostly grey in a gust (or all grey, in the grey look).
+    /// With Reduce Motion nothing moves, so the colour says it: the red at-risk art, greyed as the time runs out.
+    private func warningColour(_ warn: (level: WarnLevel, grey: Bool)?, beat: WarningBeat) -> (grey: Double, red: Double) {
         guard let warn else { return (0, 0) }
-        if still { return (warn.urgent ? (warn.grey ? 0.95 : 0.5) : 0, 1) }
-        if warn.urgent && warn.grey { return (0.95, 0.6 * beat.drain) }
-        let grey = min(1, (warn.urgent ? 0.45 + 0.35 * beat.gust : 0) + 0.8 * beat.drain)
-        let red = min(1, 0.85 * beat.drain + (warn.urgent ? 0.25 : 0))
+        let urgent = warn.level.wind
+        if still { return (urgent ? (warn.grey ? 0.95 : 0.5) : warn.level.pulse ? 0.25 : 0, 1) }
+        if urgent && warn.grey { return (0.95, 0.6 * beat.drain) }
+        let unwell = warn.level.pulse && !urgent
+        let grey = min(1, (urgent ? 0.45 + 0.35 * beat.gust : unwell ? 0.3 : 0) + 0.8 * beat.drain)
+        let red = min(1, 0.85 * beat.drain + (urgent ? 0.25 : unwell ? 0.35 : 0))
         return (grey, red)
     }
 
-    /// The last 2 hours: thin streaks of air blowing across from the right, thicker in a gust.
+    /// The last hour: thin streaks of air blowing across from the right, thicker in a gust.
     private func wind(time: Double, gust: Double) -> some View {
         ZStack {
             ForEach(0..<4, id: \.self) { i in
