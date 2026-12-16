@@ -22,6 +22,9 @@ import SwiftUI
             case couldntSave
             /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
             case renewed(String)
+            /// A nudge promised in one tap: "Promised for today · Add a time" (board "Exploring · one-tap promise",
+            /// DECIDED 2026-12-15), or "Promised for Wed · renews rhythm" for a rhythm nudge (no time asked there).
+            case promised(String, bubbleId: String, renewsRhythm: Bool)
         }
 
         let id: String
@@ -56,6 +59,10 @@ import SwiftUI
 
     private(set) var result: TodayBoard.Result?
     private(set) var pill: Pill?
+    /// The promise a one-tap Promise just made, for Add a time before Today has read it again.
+    private var promised: PromiseItem?
+    /// Nudges being promised now: a second tap before the answer does nothing.
+    private var promising: Set<String> = []
     private(set) var moment: Moment?
     /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
     private(set) var starTotal: Int?
@@ -137,6 +144,10 @@ import SwiftUI
         // A nudge answered elsewhere (another device: Did it, or Not today, which moves it to tomorrow) has left today's
         // list, the one its sheet reads: the sheet would be empty, so it closes.
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
+            sheet = nil
+        }
+        // A rhythm nudge's day sheet (a drop on Promise) reads the same list.
+        if case .promiseDay(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
         // So does Show up now's, once its bubble has been answered or can't be shown up for.
@@ -242,6 +253,62 @@ import SwiftUI
             sheet = nil
             Task { await callOff(promise, onItsDay: false) }
         }
+    }
+
+    /// Promise, in one tap (specs/011-one-tap-promise): the nudge becomes your promise for `day` with its own words,
+    /// details and kind, and stays where it is on the board, now a promise. The pill offers Add a time.
+    func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
+        guard promising.insert(nudge.id).inserted else { return }
+        defer { promising.remove(nudge.id) }
+        // A nudge from an earlier day still on Today is promised for today: the server refuses a day gone by.
+        let day = max(day, today)
+        let fields = PromiseCalls.Fields(
+            text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs, day: day,
+            time: nil, place: "", friendIds: nudge.friends.map(\.id))
+        // Only a rhythm nudge's pill says so; any other offers Add a time, even one that also renews a rhythm.
+        let renews = nudge.kind == .rhythm
+        let actionId = UUID().uuidString
+        let started = ContinuousClock.now
+        await save("Promise", hiding: nil, bubble: nudge.id) { [api] in
+            await NudgeCalls.promise(api, id: nudge.id, actionId: actionId, fields)
+        } then: { [weak self] answer in
+            // As the server holds it: a promise made by an earlier try whose answer was lost keeps its own day and
+            // bonus, and Add a time opens it before Today reads again. The rhythm it renews is the nudge's (only
+            // Today's list says).
+            var made = answer.promise
+            made.renewsRhythmFor = nudge.renewsRhythmFor
+            self?.promised = made
+            // Undo gives back the same nudge (specs/011-one-tap-promise, I3), while the server still would.
+            self?.show(
+                .promised(Self.promisedFor(made.day, today: today), bubbleId: nudge.id, renewsRhythm: renews),
+                undo: answer.changeId.flatMap { Self.undo(nudge.id, $0, since: started) })
+        }
+    }
+
+    /// A sheet a drop opens once the bubble has floated home: unless a sheet opened meanwhile or the bubble left
+    /// Today; the day row only while it's still a nudge (a reload may have made it a promise).
+    func openAfterDrop(_ sheet: TodaySheet, for id: String) {
+        guard self.sheet == nil, let item = board?.days.first?.open.first(where: { $0.id == id }) else { return }
+        if case .promiseDay = sheet, item.nudge == nil { return }
+        self.sheet = sheet
+    }
+
+    /// "today", "tomorrow", "Thu 17" in the week ahead, then "Mon, Dec 28": the day words of the promised pill.
+    static func promisedFor(_ day: String, today: String) -> String {
+        if day == today { return "today" }
+        if day == LocalDay.adding(1, to: today) { return "tomorrow" }
+        if day <= LocalDay.adding(6, to: today) { return LocalDay.words(day, .dateTime.weekday(.abbreviated).day()) }
+        return LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// Add a time, from the promised pill: the promise's own sheet with the time wheel open. The pill goes, and its
+    /// Undo with it: a saved time is a later change the server's Undo would refuse.
+    func addTime(_ bubbleId: String) {
+        pill = nil
+        // Today's copy once it has read the promise again; until then (or if that read failed), the one just saved.
+        let onToday = board?.days.lazy.compactMap { $0.open.first { $0.id == bubbleId }?.promise }.first
+        guard let promise = onToday ?? promised.flatMap({ $0.id == bubbleId ? $0 : nil }) else { return }
+        sheet = .addTime(promise)
     }
 
     /// Skip a nudge: no, for good, at no cost. Undo puts it back.
@@ -394,7 +461,9 @@ import SwiftUI
             if reason != Saving.unreadable { moveStars(by: -stars) }
             redraw()
             await load()
-            // An answer the phone couldn't read may well have saved: Today, read again, shows which.
+            // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
+            // reads again too, where a promise for a later day shows.
+            if reason == Saving.unreadable, let afterSave { Task { await afterSave() } }
             if reason != Saving.unreadable { show(.note("Couldn't save that", detail: Self.why(reason))) }
             return false
         case .failed:
@@ -460,21 +529,25 @@ enum TodaySheet {
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
     case showUp(String)
+    /// The promise's card with its time wheel open: Add a time on the promised pill.
+    case addTime(PromiseItem)
+    /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
+    case promiseDay(String)
 
     /// How tall: the card needs the whole height; a question, Pick a new day's seven days (full height once "Another
     /// date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge), are as
     /// tall as what's on them.
     var height: NudgeSheetHeight {
         switch self {
-        case .card: .full
-        case .nudge, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
+        case .card, .addTime: .full
+        case .nudge, .promiseDay, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
         }
     }
 
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .nudge, .showUp, .stillWantNudge: nil
+        case .card, .addTime, .nudge, .promiseDay, .showUp, .stillWantNudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -483,10 +556,12 @@ enum TodaySheet {
     var id: String {
         switch self {
         case .card(let mode): "card-\(mode.id)"
+        case .addTime(let promise): "card-\(promise.id)"
         case .cantMakeIt(let promise): "cant-\(promise.id)"
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .nudge(let id): "nudge-\(id)"
+        case .promiseDay(let id): "promise-day-\(id)"
         case .showUp(let id): "show-up-\(id)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }

@@ -90,7 +90,7 @@ extension TodayBoard {
                             nudge: Nudge(
                                 details: words.details, day: nudge.day, yours: words.yours,
                                 rerollsLeft: words.rerollsLeft ?? nudge.rerollsLeft, notToday: nudge.notToday),
-                            renewsRhythm: item.renewsRhythm)
+                            renewsRhythmFor: item.renewsRhythmFor)
                     }, faces: day.faces, done: day.done, total: day.total)
             }, rerollsPaused: rerollsPaused)
     }

@@ -24,8 +24,9 @@ struct TodayBoard: Equatable, Sendable {
         let promise: PromiseItem?
         /// What a nudge's sheet shows and allows (specs/006-nudges, "A bubble reads"); nil for a promise.
         var nudge: Nudge? = nil
-        /// Doing it renews a friend's rhythm ("↻ Renews rhythm").
-        var renewsRhythm = false
+        /// The friends whose rhythm doing it renews ("↻ Renews rhythm"); none for most.
+        var renewsRhythmFor: [String] = []
+        var renewsRhythm: Bool { !renewsRhythmFor.isEmpty }
     }
 
     /// A nudge's own fields, for its details sheet.
@@ -138,7 +139,7 @@ struct TodayBoard: Equatable, Sendable {
                                                 rhythmOverdue: $0.rhythmOverdue == true)
                                         }), bubble),
                                 nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
-                                renewsRhythm: bubble.renewsRhythmFor?.isEmpty == false)
+                                renewsRhythmFor: bubble.renewsRhythmFor?.map(\.friendId) ?? [])
                         },
                         faces: day.friends.map {
                             Day.Face(friendID: $0.id, name: $0.name, contactId: $0.contactId, count: $0.count)

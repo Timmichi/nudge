@@ -10,15 +10,12 @@ struct PromiseSheet: View {
         /// A new promise, with these friends on it (none is just you), and its words if they're already known.
         case new([PromiseItem.Friend], text: String = "")
         case edit(PromiseItem)
-        /// Promise a nudge: its words filled in, for the friend it's about, on a day you pick (from `today`).
-        case fromNudge(TodayBoard.Item)
 
         /// Tells one card from another, so opening another starts afresh.
         var id: String {
             switch self {
             case .new: "new"
             case .edit(let promise): promise.id
-            case .fromNudge(let nudge): "from-\(nudge.id)"
             }
         }
     }
@@ -50,10 +47,13 @@ struct PromiseSheet: View {
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
 
+    /// - Parameter timeShown: opens with the time wheel showing (Add a time, on the promised pill).
     init(
-        _ mode: Mode, store: TodayStore, photos: ContactPhotos, friends: FriendsStore, close: @escaping () -> Void
+        _ mode: Mode, timeShown: Bool = false, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
+        close: @escaping () -> Void
     ) {
         self.mode = mode
+        _timeShown = State(initialValue: timeShown)
         self.store = store
         self.photos = photos
         self.friendList = friends
@@ -75,13 +75,6 @@ struct PromiseSheet: View {
         case .edit(let promise):
             people = promise.friends
             fields = .init(promise)
-        case .fromNudge(let nudge):
-            people = nudge.friends.map {
-                PromiseItem.Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: "open")
-            }
-            fields = .init(
-                text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs,
-                day: today, time: nil, place: "", friendIds: people.map(\.id))
         }
         original = fields
         _draft = State(initialValue: fields)
@@ -92,10 +85,6 @@ struct PromiseSheet: View {
     private var promise: PromiseItem? {
         if case .edit(let promise) = mode { promise } else { nil }
     }
-    /// The nudge being promised; nil for any other card.
-    private var nudge: TodayBoard.Item? {
-        if case .fromNudge(let nudge) = mode { nudge } else { nil }
-    }
     private var onItsDay: Bool { promise?.day == today }
     /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
     /// the card's own copy doesn't.
@@ -103,10 +92,8 @@ struct PromiseSheet: View {
         guard let promise else { return nil }
         return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
     }
-    /// Keeping it renews a friend's rhythm: a promise that covers it (until a day past the due day is picked), one
-    /// made from a rhythm nudge (the server only takes days that cover it), or from a nudge the server says renews.
+    /// Keeping it renews a friend's rhythm: a promise that covers it (until a day past the due day is picked).
     private var renewsRhythm: Bool {
-        if let nudge { return nudge.kind == .rhythm || nudge.renewsRhythm }
         // Only while a friend it renews is still on it.
         let renewing = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
         return !renewing.isEmpty && moveWarning(for: draft.day) == nil
@@ -220,8 +207,7 @@ struct PromiseSheet: View {
         } else {
             HStack(spacing: NudgeSpace.s) {
                 PersonChip(people(friends), size: .card)
-                // A nudge is promised for the friend it's about.
-                if nudge == nil { AddFriendButton { pickingFriends = true } }
+                AddFriendButton { pickingFriends = true }
             }
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
@@ -267,25 +253,7 @@ struct PromiseSheet: View {
         if promise == nil {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
                 .disabled(!hasWords)
-            if let nudge {
-                // Rather just do it: Show up now, with no promise made (frame Sheet/promise-from-drop).
-                NudgeButton("Show up now instead", systemImage: "paperplane", kind: .outlined) {
-                    store.sheet = .showUp(nudge.id)
-                }
-                HStack(spacing: NudgeSpace.xl) {
-                    // Never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it only says
-                    // reminders are coming.
-                    if nudge.kind != .rhythm {
-                        NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
-                            close()
-                            store.show(.soon)
-                        }
-                    }
-                    NudgeButton("Cancel", kind: .quiet, action: close)
-                }
-            } else {
-                NudgeButton("Cancel", kind: .quiet, action: close)
-            }
+            NudgeButton("Cancel", kind: .quiet, action: close)
         } else if changed {
             NudgeButton("Save", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
                 .disabled(!hasWords)
@@ -364,8 +332,7 @@ struct PromiseSheet: View {
 
     /// A new promise whose words are already on that day (ignoring capitals and extra spaces): "Add Sam to it?".
     private var match: PromiseItem? {
-        // A nudge is answered by its own promise, never by joining another.
-        guard promise == nil, nudge == nil, hasWords else { return nil }
+        guard promise == nil, hasWords else { return nil }
         let words = { (text: String) in
             text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
@@ -404,20 +371,6 @@ struct PromiseSheet: View {
                 [api = store.api, actionId, draft] in
                 await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: base, to: draft)
             }
-        } else if let nudge {
-            let promised = await Saving.send("Promise", pause: .milliseconds(700), clock: ContinuousClock()) {
-                [api = store.api, draft] in
-                await NudgeCalls.promise(api, id: nudge.id, draft)
-            }
-            // The server answers a promise already made (by a try whose answer was lost) as it is: whatever it holds
-            // that the card doesn't goes as a change.
-            if case .saved(let saved) = promised, !saved.sameAsSent(draft) {
-                // Its own action id: it's set against what the server holds now, so a lost one is never resent, and
-                // reusing the card's could replay an earlier move.
-                answer = await change(nudge.id, since: saved, actionId: UUID().uuidString)
-            } else {
-                answer = promised.map { _ -> String? in nil }
-            }
         } else {
             let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
                 [api = store.api, newId, draft] in
@@ -441,8 +394,6 @@ struct PromiseSheet: View {
                         "Moved to \(dayWords(draft.day))",
                         detail: promise.keptYourWord ? "No Kept your word bonus" : nil),
                     undo: TodayStore.Undo(bubbleId: promise.id, changeId: changeId))
-            } else if nudge != nil {
-                store.show(.note("Promised for \(dayWords(draft.day))", detail: draft.text))
             }
             await store.load()
             // A made or moved promise shows in Coming up too.

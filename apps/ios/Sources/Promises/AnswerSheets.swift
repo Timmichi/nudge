@@ -12,6 +12,10 @@ struct TodaySheetView: View {
         switch sheet {
         case .card(let mode):
             PromiseSheet(mode, store: store, photos: photos, friends: friends) { store.sheet = nil }
+        case .addTime(let promise):
+            PromiseSheet(.edit(promise), timeShown: true, store: store, photos: photos, friends: friends) {
+                store.sheet = nil
+            }
         case .cantMakeIt(let promise):
             CantMakeItSheet(promise: promise, store: store, photos: photos)
         case .stillWant(let promise):
@@ -20,6 +24,8 @@ struct TodaySheetView: View {
             NewDaySheet(promise: promise, cancelled: cancelled, store: store, photos: photos)
         case .nudge(let id):
             NudgeDetailsSheet(id: id, store: store, friends: friends)
+        case .promiseDay(let id):
+            PromiseDaySheet(id: id, store: store, friends: friends)
         case .showUp(let id):
             ShowUpSheet(id: id, store: store, photos: photos, friends: friends)
         case .stillWantNudge(let asked):

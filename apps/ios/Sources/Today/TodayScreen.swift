@@ -111,9 +111,14 @@ struct TodayScreen: View {
         else { return }
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
-        // The same card the sheet's Promise opens, filled in with the nudge's words, once the bubble has floated home
-        // (the prototype's 0.3 s): unless a sheet opened meanwhile, the nudge left the board, or Today closed.
-        case .promise: openAfterDrop(id, .card(.fromNudge(bubble)))
+        // One tap, as the sheet's Promise (specs/011-one-tap-promise): promised for the nudge's own day. A rhythm
+        // nudge, whose day is a real choice, opens its PROMISE FOR row once the bubble has floated home.
+        case .promise:
+            if bubble.kind == .rhythm {
+                openAfterDrop(id, .promiseDay(id))
+            } else {
+                Task { await store.promise(bubble, on: bubble.nudge?.day ?? today.date, today: today.date) }
+            }
         // Show up now on a promise: its sheet, the same way.
         case .showUpNow: openAfterDrop(id, .showUp(id))
         case .skip: Task { await store.skip(item) }
@@ -138,10 +143,8 @@ struct TodayScreen: View {
         afterDrop?.cancel()
         afterDrop = Task {
             try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
-            guard !Task.isCancelled, store.sheet == nil,
-                store.board?.days.first?.open.contains(where: { $0.id == id }) == true
-            else { return }
-            store.sheet = sheet
+            guard !Task.isCancelled else { return }
+            store.openAfterDrop(sheet, for: id)
         }
     }
 
@@ -239,6 +242,14 @@ struct TodayPill: View {
             Toast("Reminders are coming soon")
         case .renewed(let words):
             Toast(words, systemImage: "arrow.triangle.2.circlepath")
+        case .promised(let day, let id, let renewsRhythm):
+            if renewsRhythm {
+                Toast("Promised for \(day) · renews rhythm", systemImage: "arrow.triangle.2.circlepath", undo: undo)
+            } else {
+                Toast(
+                    "Promised for \(day)", systemImage: "calendar.badge.checkmark",
+                    next: .init("Add a time") { store.addTime(id) }, undo: undo)
+            }
         case .couldntSave:
             Button {
                 Task { await store.tryAgain() }

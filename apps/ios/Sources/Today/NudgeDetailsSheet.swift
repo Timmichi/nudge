@@ -70,8 +70,12 @@ struct NudgeDetailsSheet: View {
             }
             .disabled(saving || rolling)
             if let why = words.why { WhyNudge(title: why.title, text: why.text) }
-            FieldRow(
-                systemImage: "calendar", value: words.day(today: today), trailing: words.fixed ? .link("Fixed") : .none)
+            // A rhythm nudge's day is picked in its PROMISE FOR row, its due day marked there (2026-12-15).
+            if item.kind != .rhythm {
+                FieldRow(
+                    systemImage: "calendar", value: words.day(today: today),
+                    trailing: words.fixed ? .link("Fixed") : .none)
+            }
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
                     Button(kind.title, systemImage: kind.systemImage) {
@@ -115,6 +119,14 @@ struct NudgeDetailsSheet: View {
                 .disabled(saving || rolling)
             } else {
                 answers(item, nudge: nudge, today: today)
+                // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it
+                // only says reminders are coming (specs/011-one-tap-promise, frame Sheet/details · nudge).
+                if item.kind != .rhythm {
+                    NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
+                        store.sheet = nil
+                        store.show(.soon)
+                    }
+                }
             }
             if !changed, let friend = friend(item) {
                 Button {
@@ -128,7 +140,7 @@ struct NudgeDetailsSheet: View {
         }
     }
 
-    /// Did it and Show up now, then Promise and Not today (a rhythm nudge) or Skip.
+    /// Did it and Show up now, then a rhythm nudge's PROMISE FOR row and Not today, or Promise and Skip.
     @ViewBuilder private func answers(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let answering = item.answering(on: today)
         HStack(spacing: NudgeSheetSpace.buttonGap) {
@@ -141,23 +153,30 @@ struct NudgeDetailsSheet: View {
                 store.sheet = .showUp(item.id)
             }
         }
-        HStack(spacing: NudgeSheetSpace.buttonGap) {
-            NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
-                store.sheet = .card(.fromNudge(item))
-            }
+        if item.kind == .rhythm {
+            // PROMISE FOR with its days, then Not today as a quiet line (frame Sheet/details · rhythm nudge).
+            PromiseDayRow(
+                item: item, today: today, due: friend(item)?.rhythmDueOn, store: store, disabled: saving || rolling)
             switch nudge.notToday {
-            case .allowed:
-                NudgeButton("Not today", systemImage: "moon", kind: .setAside) {
+            case .lockedDueToday:
+                // Due today it can't wait: a lock, and a tap says why (frame UpNext/hold-rhythm-due · tip). Not faded:
+                // a faded button here stopped taking taps.
+                NudgeButton("Not today", systemImage: "lock", kind: .quiet) { tipShown = true }
+                    .accessibilityHint("Due today, so it can't wait for tomorrow")
+            default:
+                NudgeButton("Not today", systemImage: "moon", kind: .quiet) {
                     guard let answering else { return }
                     store.sheet = nil
                     Task { await store.notToday(answering) }
                 }
-            case .lockedDueToday:
-                // Due today it can't wait: a lock, and a tap says why (frame UpNext/hold-rhythm-due · tip). Not faded:
-                // a faded button here stopped taking taps.
-                NudgeButton("Not today", systemImage: "lock", kind: .setAside) { tipShown = true }
-                    .accessibilityHint("Due today, so it can't wait for tomorrow")
-            case nil:
+            }
+        } else {
+            HStack(spacing: NudgeSheetSpace.buttonGap) {
+                // One tap, for its own day (specs/011-one-tap-promise).
+                NudgeButton("Promise", systemImage: "calendar.badge.plus", kind: .outlined) {
+                    store.sheet = nil
+                    Task { await store.promise(item, on: nudge.day ?? today, today: today) }
+                }
                 NudgeButton("Skip", systemImage: "xmark", kind: .setAside) {
                     guard let answering else { return }
                     store.sheet = nil
