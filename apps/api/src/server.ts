@@ -14,6 +14,7 @@ import { createBubbleStore } from "./modules/today/bubbles.js";
 import { createNoteStore } from "./modules/notes/lines.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
+import { forgetOldWords } from "./modules/ai/calls.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
 import { checkInStore } from "./modules/checkin/store.js";
@@ -109,14 +110,17 @@ queue.jobs = await startJobs(
     try {
       const { promises, friends, skipped } = await wipeRecentlyDeleted(pool, new Date());
       app.log.info({ promises, friends }, "wiped promises and friends 30 days in Recently deleted");
+      // The agent's words, 14 days on (specs/010-nudge-agent, decision 10).
+      const calls = await forgetOldWords(pool, new Date());
+      app.log.info({ calls }, "emptied the words of AI calls 14 days old");
       // Someone's time zone that Postgres doesn't know: their Recently deleted is never wiped until it's fixed.
       if (skipped > 0) {
         reportProblem("Recently deleted not wiped: unknown time zones", `${String(skipped)} promises and friends skipped`);
       }
     } catch (error) {
       // pg-boss keeps a failed job's error to itself: say so here, then let it retry.
-      app.log.error({ err: error }, "wiping Recently deleted failed");
-      reportProblem("wiping Recently deleted failed", error instanceof Error ? error.message : String(error));
+      app.log.error({ err: error }, "the hourly wipe (Recently deleted, old AI words) failed");
+      reportProblem("the hourly wipe (Recently deleted, old AI words) failed", error instanceof Error ? error.message : String(error));
       throw error;
     }
   },

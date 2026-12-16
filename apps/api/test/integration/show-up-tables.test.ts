@@ -107,9 +107,9 @@ describe("ai_calls for drafts", () => {
     const { userId } = await you();
     const bubbleId = await textBubble();
     await draftCall(userId, { bubbleId });
-    await expect(draftCall(userId, { bubbleId, actionId: null })).rejects.toThrow(/ai_calls_text_draft/);
-    await expect(draftCall(userId, { purpose: "reroll", actionId: null, bubbleId })).rejects.toThrow(/ai_calls_text_draft/);
-    await expect(draftCall(userId, { purpose: "reroll" })).rejects.toThrow(/ai_calls_text_draft/);
+    await expect(draftCall(userId, { bubbleId, actionId: null })).rejects.toThrow(/ai_calls_action_id/);
+    await expect(draftCall(userId, { purpose: "reroll", actionId: null, bubbleId })).rejects.toThrow(/ai_calls_action_id/);
+    await expect(draftCall(userId, { purpose: "reroll" })).rejects.toThrow(/ai_calls_action_id/);
   });
 
   // Break: the bubble's key cascades, so wiping a bubble takes its calls out of the day's and month's counts.

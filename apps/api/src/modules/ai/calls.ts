@@ -96,3 +96,18 @@ export async function logCall(db: Db, call: Call, now: Date): Promise<void> {
     ],
   );
 }
+
+// How long a call's words are kept for debugging (specs/010-nudge-agent, decision 10).
+export const WORDS_KEPT_DAYS = 14;
+
+// Empties the words of every call made 14 days or more before `now`; the call's facts stay. Run by the hourly wipe, so
+// words go within the hour they turn 14 days old. Answers how many calls it emptied.
+export async function forgetOldWords(db: Db, now: Date): Promise<number> {
+  const cleared = await db.query(
+    `update ai_calls set input_text = null, output_text = null
+     where (input_text is not null or output_text is not null)
+       and created_at <= $1::timestamptz - make_interval(days => $2)`,
+    [now, WORDS_KEPT_DAYS],
+  );
+  return cleared.rowCount ?? 0;
+}
