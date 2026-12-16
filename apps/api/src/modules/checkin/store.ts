@@ -17,6 +17,7 @@ import type { Db, FriendOn } from "../promises/read.js";
 import { brokenOn, closeRows, settleDay, settledDays, toToday, waitingRows, type DaySettled, type Waiting, type You } from "./settle.js";
 import { doneFor } from "./settle-pips.js";
 import { summaryOf, type Summary } from "./summary.js";
+import { streakReads, type StreakReads } from "./streak-reads.js";
 
 export interface Person {
   id: string;
@@ -72,7 +73,7 @@ export type Submitted =
   | { status: "not_waiting" }
   | { status: "bad_request"; reason: string };
 
-export interface CheckInStore {
+interface CheckIns {
   // Settles what's due for you now (rules/checkin.ts stepsAt), and closes check-ins whose time is up.
   settleDue(person: Person, now: Date): Promise<DaySettled[]>;
   // The hourly job: settleDue for everyone, each in their own transaction. One person's error goes to onError with
@@ -85,6 +86,9 @@ export interface CheckInStore {
   // What Today shows of the streak, stars and check-in (summary.ts). Settles what's due; never starts a day's 12 hours.
   summary(person: Person, now: Date): Promise<Summary>;
 }
+
+// The check-in, plus the streak and stars sheets' reads (streak-reads.ts), which settle the same way.
+export type CheckInStore = CheckIns & StreakReads;
 
 // "Did it another day" (a day from the last 7, today included) and "Priya cancelled" follow only a No on a promise
 // with a friend.
@@ -240,6 +244,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
   return {
     settleDue,
     summary: summaryOf(pool),
+    ...streakReads(pool),
     async settleEveryone(now, onError) {
       const people = await pool.query<Person>(
         `select id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead" from users order by id`,

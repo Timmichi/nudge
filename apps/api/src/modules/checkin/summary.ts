@@ -6,6 +6,7 @@ import { todayFor } from "../../rules/day.js";
 import { weekOf } from "../../rules/stars.js";
 import { monthRing, stateOf, streakOf, wentUp, type Settled, type StreakState } from "../../rules/streak.js";
 import { addDays } from "../../rules/today.js";
+import type { Db } from "../promises/read.js";
 import { brokenOn, settledDays, todayRows, waitingRows } from "./settle.js";
 import { doneFor } from "./settle-pips.js";
 import { lock, settleDueIn, type Person } from "./store.js";
@@ -27,26 +28,42 @@ export interface Summary {
 
 // Today as settling will judge it, if nothing changes before 3 AM (spec "Before 3 AM"): every row on it that needs an
 // answer is answered, nothing broke, and something was done for someone. Provisional: an Undo takes it back down.
-async function clearedToday(db: Parameters<typeof brokenOn>[0], you: { id: string; timeZone: string }, today: string): Promise<boolean> {
+async function clearedToday(db: Db, you: { id: string; timeZone: string }, today: string): Promise<boolean> {
   const open = (await todayRows(db, you, today)).filter((r) => r.required);
   if (open.length > 0) return false;
   if (((await brokenOn(db, you, today)).rowCount ?? 0) > 0) return false;
   return (await doneFor(db, you, today, today)).size > 0;
 }
 
+// The streak now, after settling what's due (inside the caller's transaction, under the lock): settled days, plus today
+// once it's cleared, and whether a row that must be answered still waits (the streak "on hold").
+export async function streakNow(db: Db, person: Person, now: Date) {
+  await settleDueIn(db, person, now);
+  const today = todayFor(person, now).date;
+  const you = { id: person.id, timeZone: person.timeZone };
+  const waiting = await waitingRows(db, you, today);
+  // Only a row that must be answered holds the streak; a day with optional rows only settles as it stands.
+  const onHold = waiting.some((r) => r.required);
+  const settled = await settledDays(db, you);
+  const counted: Settled[] = !onHold && (await clearedToday(db, you, today)) ? [...settled, { day: today, result: "showed_up" }] : settled;
+  return { today, waiting, onHold, settled, streak: streakOf(counted) };
+}
+
+// All your stars, and this week's (Monday to Sunday).
+export async function starsOf(db: Db, userId: string, today: string): Promise<Summary["stars"]> {
+  const found = await db.query<Summary["stars"]>(
+    `select (select coalesce(sum(amount), 0)::int from star_events where user_id = $1) as total,
+       (select coalesce(sum(amount), 0)::int from star_events where user_id = $1 and day between $2::date and $3::date) as week`,
+    [userId, weekOf(today), addDays(weekOf(today), 6)],
+  );
+  return found.rows[0] ?? { total: 0, week: 0 };
+}
+
 export function summaryOf(pool: pg.Pool) {
   return (person: Person, now: Date): Promise<Summary> =>
     inTransaction(pool, async (db) => {
       await lock(db, person.id);
-      await settleDueIn(db, person, now);
-      const today = todayFor(person, now).date;
-      const you = { id: person.id, timeZone: person.timeZone };
-      const waiting = await waitingRows(db, you, today);
-      // Only a row that must be answered holds the streak; a day with optional rows only settles as it stands.
-      const onHold = waiting.some((r) => r.required);
-      const settled = await settledDays(db, you);
-      const counted: Settled[] = !onHold && (await clearedToday(db, you, today)) ? [...settled, { day: today, result: "showed_up" }] : settled;
-      const streak = streakOf(counted);
+      const { today, waiting, onHold, settled, streak } = await streakNow(db, person, now);
       let toSettle: Summary["toSettle"] = null;
       if (waiting.length > 0) {
         const days = [...new Set(waiting.map((r) => r.day))];
@@ -56,12 +73,9 @@ export function summaryOf(pool: pg.Pool) {
         );
         toSettle = { count: waiting.length, closesAt: clocks.rows[0]?.closes_at ?? null };
       }
-      const user = await db.query<{ streak_seen: number; streak_lost: Summary["streak"]["lost"]; total: number; week: number }>(
-        `select u.streak_seen, u.streak_lost,
-           (select coalesce(sum(amount), 0)::int from star_events where user_id = u.id) as total,
-           (select coalesce(sum(amount), 0)::int from star_events where user_id = u.id and day between $2::date and $3::date) as week
-         from users u where u.id = $1`,
-        [person.id, weekOf(today), addDays(weekOf(today), 6)],
+      const user = await db.query<{ streak_seen: number; streak_lost: Summary["streak"]["lost"] }>(
+        "select streak_seen, streak_lost from users where id = $1",
+        [person.id],
       );
       const row = user.rows[0];
       if (row === undefined) throw new Error("the account being read has no row");
@@ -73,7 +87,7 @@ export function summaryOf(pool: pg.Pool) {
           wentUp: wentUp(row.streak_seen, streak.days),
           lost: row.streak_lost,
         },
-        stars: { total: row.total, week: row.week },
+        stars: await starsOf(db, person.id, today),
         toSettle,
       };
     });

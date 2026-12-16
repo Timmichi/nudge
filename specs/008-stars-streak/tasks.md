@@ -25,10 +25,10 @@ Server
 - [ ] **6. Settling** (the hourly job, and Next day moving the check-in clocks). Shows: closed days settle as they stand,
   a day nobody came back to settles after 7 days, a day with nothing waiting settles at 3 AM, a rhythm running out costs
   its pip then, `settled_by` recorded; the provisional streak in the done answer.
-- [ ] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
+- [x] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
   `wentUp` and `lost` once each, then gone after `seen`; a bubble that would add nothing has `stars` 0 and shows no number
   (never "★ 0"; the bubble part shipped early, 2026-12-15).
-  `/today`'s fields: done (`test/integration/today-streak.test.ts`).
+  (`test/integration/today-streak.test.ts`, `streak-sheets.test.ts`.)
 
 iOS
 - [ ] **8. The check-in sheet and the "to settle" pill** (frames `Sheet/check-in · …`, `Toast · to settle`). Shows:
