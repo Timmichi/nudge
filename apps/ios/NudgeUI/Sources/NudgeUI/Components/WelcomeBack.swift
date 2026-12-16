@@ -19,7 +19,7 @@ public struct WelcomeBackSheet: View {
     ///   - question: "How did it go with Noah?".
     ///   - done: the kind's done words ("We talked", "We texted", "We met up").
     ///   - notReached: "Didn't reach Noah".
-    ///   - foot: the line under the buttons ("A missed call doesn't count; the promise stays open today").
+    ///   - foot: the line under the buttons ("No answer? The promise stays open today").
     public init(
         person: Bubble.Person, question: String, done: String, notReached: String, foot: String?,
         onDone: @escaping () -> Void, onNotReached: @escaping () -> Void, onNotYet: @escaping () -> Void
@@ -148,7 +148,7 @@ public struct RememberSheet: View {
     /// - Parameters:
     ///   - did: what was just done ("You talked with Noah").
     ///   - question: "Anything to remember about Noah?".
-    ///   - placeholder: what the empty field says ("He has an interview coming up…").
+    ///   - placeholder: what the empty field says ("Noah has an interview coming up…").
     ///   - hint: a line under the field ("Nudge will bring it back at a good time."), or none.
     ///   - problem: why the line wasn't saved ("Couldn't save that. Try again."), or none.
     ///   - isSaving: the line is on its way: Done waits and the field can't change.
@@ -272,7 +272,7 @@ public struct WelcomeBackStates: View {
         } footer: {
             WelcomeBackAnswers(
                 done: "We talked", notReached: "Didn't reach Noah",
-                foot: "A missed call doesn't count; the promise stays open today", onDone: {},
+                foot: "No answer? The promise stays open today", onDone: {},
                 onNotReached: {}, onNotYet: {})
         }
         sheet {
@@ -290,7 +290,7 @@ public struct WelcomeBackStates: View {
     @ViewBuilder private var remember: some View {
         sheet {
             RememberQuestion(did: "You talked with Noah", question: "Anything to remember about Noah?")
-            RememberBox { Text("He has an interview coming up…").foregroundStyle(NudgeColor.quiet) }
+            RememberBox { Text("Noah has an interview coming up…").foregroundStyle(NudgeColor.quiet) }
             RememberLines(hint: "Nudge will bring it back at a good time.", problem: nil)
         } footer: {
             NudgeButton("Done") {}
@@ -337,13 +337,13 @@ public struct WelcomeBackSample: View {
         if remember {
             RememberSheet(
                 did: "You talked with Noah", question: "Anything to remember about Noah?", text: $line,
-                placeholder: "He has an interview coming up…", hint: "Nudge will bring it back at a good time.",
+                placeholder: "Noah has an interview coming up…", hint: "Nudge will bring it back at a good time.",
                 problem: nil, isSaving: false, onDone: {}, onSkip: {})
         } else {
             WelcomeBackSheet(
                 person: .init(name: "Noah Kim", shortName: "Noah", photo: SampleFace.named("noah")),
                 question: "How did it go with Noah?", done: "We talked", notReached: "Didn't reach Noah",
-                foot: "A missed call doesn't count; the promise stays open today", onDone: {}, onNotReached: {},
+                foot: "No answer? The promise stays open today", onDone: {}, onNotReached: {},
                 onNotYet: {})
         }
     }
