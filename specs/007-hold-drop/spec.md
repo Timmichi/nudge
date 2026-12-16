@@ -43,6 +43,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
   with no name, their pips and word under it, "Drag onto an action" then the "Let go: …" pill just under the day
   strip, ghosts, colours by the action rule (#266, #265, #269, #261, #270).
 - A bubble lifted on an action waits 0.3 s silently (`HoldActions.swift`).
+- On a later day (picked in the day strip) a promise can be held too, with only Already showed up and Call it
+  off (Tim, 2026-12-15): done early it joins today's count as done, called off before its day it's free. The one-time
+  hold hint stays on today only.
 - Drop on Promise opened the promise sheet filled in (F4; one tap from `specs/011-one-tap-promise`); Did it, Skip, Not today, Call it off by drop and on the
   sheets (F4, F5 task 12).
 - Quiet retries, then undo on screen with "Couldn't save · Try again" (F3, decided 2026-12-06).
@@ -134,6 +137,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - Learn how you text (board card "Later · Learn how you text"): start from your edits to drafts in Nudge (what you
   change before sending shapes the next draft). It keeps some of your words, and the AI log keeps none today, so
   your privacy decision comes first. Nudge inside Messages and a Mac helper are the other two options on the card.
+- A rhythm nudge sent to tomorrow with Not today is only to look at on tomorrow's board: it can't be held there.
+  Which actions it would have on a later day is for Tim to decide when it comes up.
 - "Nudge noticed · from your notes" on the Text sheet (F8: there are no notes to notice yet).
 - An in-app message sheet for Text (send without leaving Nudge, so no welcome-back question): not drawn; ask Tim
   before adding.

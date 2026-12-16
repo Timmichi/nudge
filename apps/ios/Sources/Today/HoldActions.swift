@@ -46,10 +46,11 @@ enum HoldAction: Equatable, CaseIterable {
     }
 
     /// The top while over it. A bubble on Today is on its day, so calling it off counts as broken, and the words say
-    /// so; they never say "free" or "cost" (decision log 2026-11-27).
-    var letGo: String {
+    /// so; on a later day it's before its day, so they don't. They never say "free" or "cost" (decision log
+    /// 2026-11-27).
+    func letGo(laterDay: Bool = false) -> String {
         switch self {
-        case .callOff: "Let go: call it off · counts as broken"
+        case .callOff: laterDay ? "Let go: call it off" : "Let go: call it off · counts as broken"
         case .skip: "Let go: skip · won't count against you"
         default: "Let go: \(title.lowercased())"
         }
@@ -72,9 +73,11 @@ enum HoldAction: Equatable, CaseIterable {
 
     /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already showed
     /// up, Show up now and Call it off. A promise to yourself has no Show up now: there's no one to show up for (spec
-    /// F6).
-    static func actions(for bubble: Bubble) -> [HoldAction] {
-        actions(for: bubble.kind, forYourself: bubble.people.isEmpty)
+    /// F6). On a later day a promise has only Already showed up and Call it off (Show up now is about today), and a
+    /// nudge none: it's only to look at (Tim, 2026-12-15).
+    static func actions(for bubble: Bubble, laterDay: Bool = false) -> [HoldAction] {
+        guard laterDay else { return actions(for: bubble.kind, forYourself: bubble.people.isEmpty) }
+        return bubble.kind == .promise ? [.showedUp, .callOff] : []
     }
 
     static func actions(for kind: Bubble.Kind, forYourself: Bool = false) -> [HoldAction] {

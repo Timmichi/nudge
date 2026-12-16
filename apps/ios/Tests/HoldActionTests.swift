@@ -23,6 +23,21 @@ struct HoldActionTests {
         #expect(HoldAction.showedUp.leavesTheBoard)
     }
 
+    /// Tim, 2026-12-15: on a later day a promise has only Already showed up and Call it off (Show up now is about
+    /// today), and calling it off there is before its day, so the top doesn't say "counts as broken"; a nudge there has
+    /// nothing to drop on. Breaks if Show up now shows on a later day, a nudge lifts there, or the words go wrong.
+    @Test func aLaterDayHasOnlyShowedUpAndCallItOff() {
+        let promise = Bubble(
+            id: "p", kind: .promise, eyebrow: "Promise · Wed", title: "Jersey", stars: 20, person: .init(name: "Sam"))
+        let rhythm = Bubble(
+            id: "r", kind: .rhythm, eyebrow: "", title: "Call Leo", stars: 40, person: .init(name: "Leo"))
+        #expect(HoldAction.actions(for: promise, laterDay: true) == [.showedUp, .callOff])
+        #expect(HoldAction.actions(for: promise) == [.showedUp, .showUpNow, .callOff])
+        #expect(HoldAction.actions(for: rhythm, laterDay: true).isEmpty)
+        #expect(HoldAction.callOff.letGo(laterDay: true) == "Let go: call it off")
+        #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as broken")
+    }
+
     /// Breaks if Show up now stays open on what it can't show up for (from CodeRabbit): a nudge moved to tomorrow (Not
     /// today on another phone), or a promise changed to Just you. A promise later in the week still opens it.
     @Test func showUpNowFindsOnlyWhatItCanShowUpFor() {

@@ -23,6 +23,9 @@ struct FloatingBubbles: View {
     var onOpen: ((String) -> Void)?
     /// Dropping a bubble on an action, by its id; nil when there's nothing to do, and then nothing lifts.
     var onDrop: ((String, HoldAction) -> Void)?
+    /// A later day's board: a promise there has only Already showed up and Call it off, and a nudge nothing to drop on,
+    /// so it doesn't lift (`HoldAction.actions(for:laterDay:)`).
+    var laterDay = false
     /// The done moment to play, and where to play it, in `TodayView.space`: where its bubble was, or for Kept your
     /// word the board's middle.
     var moment: TodayStore.Moment?
@@ -164,8 +167,8 @@ struct FloatingBubbles: View {
                     .allowsHitTesting(isHeld || (node?.opacity ?? 0) > 0.5)
             }
             if let held {
-                HoldStage(actions: HoldAction.actions(for: held), over: hold.over, stage: stage) {
-                    let actions = HoldAction.actions(for: held)
+                HoldStage(actions: actions(for: held), over: hold.over, stage: stage) {
+                    let actions = self.actions(for: held)
                     let wasMeasured = actions.allSatisfy { pills[$0] != nil }
                     pills[$0] = $1
                     // Lifted on an action and held still: no move comes, so the finger is tested as the last pill is
@@ -298,7 +301,7 @@ struct FloatingBubbles: View {
     private func answers(_ bubble: Bubble) -> some ViewModifier {
         Answers(
             hold: Holdable(
-                enabled: onDrop != nil && shown, space: Self.space,
+                enabled: !actions(for: bubble).isEmpty && shown, space: Self.space,
                 onMove: { finger in
                     // One bubble at a time: a second finger on another bubble lifts nothing. Nothing lifts on Today
                     // hidden under another tab (a second finger took it mid-hold).
@@ -308,7 +311,7 @@ struct FloatingBubbles: View {
                 },
                 onEnd: { letGo(bubble.id, dropping: true) },
                 onCancel: { letGo(bubble.id, dropping: false) }),
-            actions: onDrop == nil ? [] : HoldAction.actions(for: bubble),
+            actions: actions(for: bubble),
             opens: onOpen != nil,
             open: { open(bubble) },
             openNow: { onOpen?(bubble.id) },
@@ -316,6 +319,11 @@ struct FloatingBubbles: View {
                 heldOnce = true
                 onDrop?(bubble.id, $0)
             })
+    }
+
+    /// What a bubble can be dropped on here: nothing when there's nothing to do.
+    private func actions(for bubble: Bubble) -> [HoldAction] {
+        onDrop == nil ? [] : HoldAction.actions(for: bubble, laterDay: laterDay)
     }
 
     private func open(_ bubble: Bubble) {
@@ -364,7 +372,7 @@ struct FloatingBubbles: View {
     private func aim(_ bubble: Bubble, at finger: CGPoint) {
         guard let point = hold.point else { return }
         // Only this bubble's pills: a frame left from another kind's (Call it off) isn't one of them.
-        let actions = HoldAction.actions(for: bubble)
+        let actions = self.actions(for: bubble)
         let drawn = pills.filter { actions.contains($0.key) }
         // Until the stage has drawn every pill (the first move comes with the lift, before the stage is up), nothing is
         // tested: a pill not yet measured would read as "clear of every action" and skip the wait for one lifted on it.
