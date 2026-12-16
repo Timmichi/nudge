@@ -23,14 +23,15 @@ included, through `POST /v1/bubbles`.
 - **`POST /v1/agent/messages`**: `actionId`, `text` (1 to 2,000), `spoken`, `pinned` (a card or nudge id, optional),
   `turns` (the last 10). Runs the gate, prepare, `screen` beside `tell`, and the answer check; answers
   `{ outcome: "answered", line, answer }` or one of Nudge's fixed outcomes (`off_topic`, `cannot_help`, `crisis`,
-  `paused`, `daily_limit`, and `no_consent` when Allow was never tapped: the app shows the consent sheet; 2026-12-16,
-  needs Tim's OK). The agent switched off and the app's month used up answer `daily_limit` (the same screen). 503
+  `paused`, `daily_limit`, and `no_consent` when Allow was never tapped: the app shows the consent sheet; Tim OK'd it
+  2026-12-16). The agent switched off and the app's month used up answer `daily_limit` (the same screen). 503
   `nudge_unavailable` when Nudge can't be reached ("Couldn't reach Nudge · Try again"), 429 at 6 a minute. A resent
   `actionId` answers the same thing with no second call.
-- **`POST /v1/agent/tidy`**: `text` → `{ text }`, contact details masked and restored; falls back to the raw words.
-- **`POST /v1/agent/consent`**: `allow` (true / false) → 204; one Allow covers all of Nudge's AI (the agent, nightly
-  nudge ideas, text drafts; Tim 2026-12-14); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
-- **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside every change (the bubble's words are always yours), and the crisis outcome.
+- **`POST /v1/agent/tidy`**: `text` → `{ text, tidied }`, contact details masked and restored; falls back to the raw
+  words with `tidied: false` (Tim OK'd the flag 2026-12-16).
+- **`POST /v1/agent/consent`**: `allow` (true / false) → 204; Allow covers the chat, tidying and Text drafts; the
+  nightly nudge ideas don't check it (Tim 2026-12-16); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
+- **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside every change (the bubble's words are always yours), and the crisis outcome. Before Allow it answers 409 `no_consent` with no call (Tim 2026-12-16; #477, merged with the app's consent sheet).
 - **`POST /v1/notes/today/lines/batch`**: `lines` (each `actionId`, `text` 1 to 500, `friendIds`), all-or-nothing;
   runs the crisis word list first. F6's one-line route is unchanged.
 - **Reminders and devices:** `specs/012-reminders/plan.md`.
