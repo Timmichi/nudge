@@ -28,8 +28,24 @@ struct NudgeUISnapshotTests {
         let renderer = ImageRenderer(
             content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
                 .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
+        // Drawn straight into a bitmap on the CPU. `uiImage` hands back a picture drawn later on the GPU, and on CI's
+        // simulator that drawing can time out ("image provider timed out while waiting for phase 6"), leaving
+        // `pngData()` nil: a CI hiccup, not the component.
+        // Laid out at 2x too, so text and lines land on the same pixels as on the phone.
         renderer.scale = 2
-        let image = try #require(renderer.uiImage?.pngData(), "\(name) didn't render")
+        var drawn: Data?
+        renderer.render(rasterizationScale: 2) { size, draw in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 2
+            // Whole points, as `uiImage` gave; and SwiftUI draws with y going up, a bitmap with y going down.
+            let whole = CGSize(width: size.width.rounded(.down), height: size.height.rounded(.down))
+            drawn = UIGraphicsImageRenderer(size: whole, format: format).pngData { bitmap in
+                bitmap.cgContext.translateBy(x: 0, y: size.height)
+                bitmap.cgContext.scaleBy(x: 1, y: -1)
+                draw(bitmap.cgContext)
+            }
+        }
+        let image = try #require(drawn, "\(name) didn't render (the off-screen renderer gave no picture)")
         let url = URL(fileURLWithPath: filePath).deletingLastPathComponent()
             .appendingPathComponent("Snapshots/\(name).png")
         guard let approved = try? Data(contentsOf: url) else {
@@ -39,12 +55,12 @@ struct NudgeUISnapshotTests {
             Issue.record("Recorded \(name).png: look at it, then run again")
             return
         }
-        let difference = try #require(Self.difference(image, approved), "\(name) changed size")
-        if difference > 0.001 {
+        let difference = Self.difference(image, approved)
+        if difference.map({ $0 > 0.001 }) ?? true {
             let failed = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
             try? image.write(to: failed)
-            Issue.record(
-                "\(name) looks different (\(difference * 100)% of its pixels); the new picture: \(failed.path)")
+            let how = difference.map { "looks different (\($0 * 100)% of its pixels)" } ?? "changed size"
+            Issue.record("\(name) \(how); the new picture: \(failed.path)")
         }
     }
 
