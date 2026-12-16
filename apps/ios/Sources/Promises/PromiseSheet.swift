@@ -34,6 +34,7 @@ struct PromiseSheet: View {
     @State private var friends: [PromiseItem.Friend]
     @State private var pickingDay = false
     @State private var pickingFriends = false
+    @Environment(\.nudgeSheetExpanded) private var expanded
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
     @State private var comingUp: [String: [PromiseItem]] = [:]
     @State private var pickedDay: String
@@ -134,6 +135,9 @@ struct PromiseSheet: View {
             }
         }
         .task { comingUp = await PromiseCalls.comingUp(store.api) }
+        // Pick a day and Who is it with? open the sheet to full height first, so going there and back never changes its
+        // height under the buttons (a fitted sheet never shrinks while it's open).
+        .onChange(of: pickingDay || pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
     }
 
     /// The board's promise sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G): the
