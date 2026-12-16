@@ -2244,6 +2244,124 @@
                     },
                     "rerollsPaused": {
                       "type": "boolean"
+                    },
+                    "streak": {
+                      "type": "object",
+                      "properties": {
+                        "days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "going",
+                            "at_risk",
+                            "on_hold",
+                            "none"
+                          ]
+                        },
+                        "monthRing": {
+                          "type": "boolean"
+                        },
+                        "wentUp": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "to": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "milestone": {
+                              "nullable": true,
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "to",
+                            "milestone"
+                          ]
+                        },
+                        "lost": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "on": {
+                              "type": "string"
+                            },
+                            "from": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "best": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "on",
+                            "from",
+                            "best"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "state",
+                        "monthRing",
+                        "wentUp",
+                        "lost"
+                      ]
+                    },
+                    "stars": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "week": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "week"
+                      ]
+                    },
+                    "toSettle": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "closesAt": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "closesAt"
+                      ]
                     }
                   },
                   "required": [

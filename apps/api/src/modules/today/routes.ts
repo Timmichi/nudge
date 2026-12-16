@@ -11,6 +11,7 @@ import type { UserStore } from "../me/users.js";
 import type { FriendOn, YourBubble } from "../promises/read.js";
 import { BubbleShape, FriendOnShape, present } from "../promises/shape.js";
 import type { Stored } from "../promises/star-events.js";
+import type { CheckInStore } from "../checkin/store.js";
 import type { BubbleStore } from "./bubbles.js";
 
 // Today and the next 6 days, the days of the strip (spec F3, Q24), all in one answer so swiping between them needs no
@@ -67,6 +68,24 @@ const Today = z.object({
   days: z.array(Day),
   // You're at the daily limit of calls to Nudge's AI (specs/006-nudges 7b): the dice say "More rerolls at 3 AM".
   rerollsPaused: z.boolean(),
+  // F7 (specs/008-stars-streak "The API"): the header's streak chip and stars chip, and the check-in's "to settle" pill.
+  // Always sent, but optional here so the app's existing Today fixtures keep building until it reads them (F7 iOS).
+  streak: z.object({
+    // Today counts once it's cleared (provisional until 3 AM: an Undo takes it back).
+    days: z.int(),
+    // on_hold while something waits in the check-in; at_risk the day after a miss; none at 0.
+    state: z.enum(["going", "at_risk", "on_hold", "none"]),
+    // This month has settled days and no missed one: the white-gold ring.
+    monthRing: z.boolean(),
+    // The number went up since the app last showed it (POST /v1/streak/seen): the full-screen moment.
+    wentUp: z.object({ from: z.int(), to: z.int(), milestone: z.int().nullable() }).nullable(),
+    // A streak that ended and hasn't been shown yet: the lost sheet.
+    lost: z.object({ on: z.string(), from: z.int(), best: z.int() }).nullable(),
+  }).optional(),
+  // All your stars, and this week's (Monday to Sunday; the chip shows week / 800 from 700).
+  stars: z.object({ total: z.int(), week: z.int() }).optional(),
+  // The rows waiting in the check-in, and when the soonest closes (null until the check-in has shown it).
+  toSettle: z.object({ count: z.int(), closesAt: z.string().nullable() }).nullable().optional(),
 });
 const NotFound = z.object({ error: z.literal("not_found") });
 const dayName = (date: string): string =>
@@ -197,7 +216,7 @@ function faces(bubbles: YourBubble[]): z.infer<typeof Face>[] {
 
 // Today (spec F3, specs/004-today "The API"). Your time zone decides today; every route needs your account
 // (PUT /v1/me), so without it, 404.
-export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date) {
+export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () => Date, checkIns: CheckInStore) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().get(
       "/v1/today",
@@ -218,6 +237,8 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const moment = clock();
         const now = todayFor(account, moment);
+        // First, so the board reads after anything due has settled (earlier days' rows leave it then).
+        const summary = await checkIns.summary(account, moment);
         // One day past the strip: a promise 7 days ahead can cover an overdue rhythm nudge.
         const last = addDays(now.date, DAYS);
         const [mine, waiting, changes, hasFriends, rerollsPaused, stars] = await Promise.all([
@@ -259,7 +280,22 @@ export function todayRoutes(bubbles: BubbleStore, users: UserStore, clock: () =>
             total: counted.length,
           };
         });
-        return { hasFriends, days, rerollsPaused };
+        const { toSettle } = summary;
+        return {
+          hasFriends,
+          days,
+          rerollsPaused,
+          streak: summary.streak,
+          stars: summary.stars,
+          toSettle:
+            toSettle === null
+              ? null
+              : {
+                  count: toSettle.count,
+                  // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
+                  closesAt: toSettle.closesAt === null ? null : new Date(toSettle.closesAt.getTime() - account.daysAhead * 86_400_000).toISOString(),
+                },
+        };
       },
     );
   };
