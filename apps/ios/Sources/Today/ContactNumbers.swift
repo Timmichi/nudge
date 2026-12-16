@@ -69,14 +69,14 @@ enum ContactNumbers {
 
     /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
     /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
-    /// number. A word before the first digit is a label, in any script ("W 555-1234", "携帯 090-1234-5678"), and is
-    /// skipped. After it, a word stands for part of the number, dialled as its keypad digits, when it's joined to it by
-    /// a hyphen or a dot (1-800-FLOWERS, 1-800-555-HELP), or comes before the number has 7 digits ("(800) GOT-JUNK",
-    /// "1 800 FLOWERS"). Any other word ends the number, adding none of its letters: one after a space once 7 digits
-    /// are read (a label, "555-1234 Home"), one of only p and w (a pause, "555-1234pp89"), one with a letter no key has
-    /// ("Café"), and any word once 10 digits are read. When a word ends it before 7 digits there's no link, rather than
-    /// a cut-off number that rings someone else ("555p1234"). The invisible direction marks Contacts can put around a
-    /// number are dropped first, so they never hide its +. FaceTime can't dial a code with * or # (*86): none.
+    /// number. A word before the first digit is a label, in any script ("Mobile +44 20 7946 0958", "携帯 090-1234-5678"),
+    /// and is skipped. After it, a word is part of the number, dialled as its keypad digits, only when it can't be a
+    /// label: before 7 digits, joined by a hyphen or a dot, or in capitals (1-800-Flowers, "(800) GOT-JUNK"); from 7
+    /// digits, both (1-800-555-HELP). Any other word ends the number, adding none of its letters: a label ("555-1234
+    /// Home", "555-1234-Home"), a pause of p and w ("555-1234pp89"), a word with a letter no key has ("Café"), or any
+    /// word once 10 digits are read. When that happens before 7 digits there's no link ("611 Support", "555p1234"):
+    /// better to dial it in the Phone app than to ring a wrong number. The invisible direction marks Contacts can put
+    /// around a number are dropped first, so they never hide its +. FaceTime can't dial a code with * or # (*86): none.
     static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let visible = String(
             String.UnicodeScalarView(number.unicodeScalars.filter { $0.properties.generalCategory != .format }))
@@ -86,8 +86,9 @@ enum ContactNumbers {
         guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
         var kept = ""
         var digits = 0
-        // Whether the next word is joined to the number: right after a digit, a hyphen, a dot or another word.
+        // Whether the next word is joined to the number: right after a digit, a hyphen or a dot.
         var joined = false
+        var plus = false
         var rest = main[...]
         while let character = rest.first {
             if character.isLetter {
@@ -96,7 +97,9 @@ enum ContactNumbers {
                 if digits == 0 { continue }
                 let keys = word.compactMap { keypad[Character($0.lowercased())] }
                 let pause = word.lowercased().allSatisfy { $0 == "p" || $0 == "w" }
-                guard keys.count == word.count, !pause, joined || digits < 7, digits < 10 else {
+                let capitals = word == word.uppercased()
+                let partOfIt = digits < 7 ? joined || capitals : joined && capitals
+                guard keys.count == word.count, !pause, partOfIt, digits < 10 else {
                     if digits < 7 { return nil }
                     break
                 }
@@ -104,6 +107,7 @@ enum ContactNumbers {
                 digits += keys.count
                 continue
             }
+            if character == "+", digits == 0 { plus = true }
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
                 kept.append(character)
                 if character.isNumber { digits += 1 }
@@ -114,7 +118,7 @@ enum ContactNumbers {
         if way == .faceTime, kept.contains(where: { $0 == "*" || $0 == "#" }) { return nil }
         var link = URLComponents()
         link.scheme = way == .phone ? "tel" : "facetime"
-        link.path = (trimmed.hasPrefix("+") ? "+" : "") + kept
+        link.path = (plus ? "+" : "") + kept
         return link.url
     }
 

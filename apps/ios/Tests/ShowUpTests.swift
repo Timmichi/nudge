@@ -80,7 +80,8 @@ struct ShowUpTests {
         // before that. Keypad: G4 O6 T8, J5 U8 N6 K5.
         #expect(ContactNumbers.callLink("555-1234 Home")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("1 800 FLOWERS")?.absoluteString == "tel:18003569377")
-        #expect(ContactNumbers.callLink("1 800 flowers")?.absoluteString == "tel:18003569377")
+        // A lowercase word after a space can't be told from a label ("611 support"): no link, never a wrong number.
+        #expect(ContactNumbers.callLink("1 800 flowers") == nil)
         #expect(ContactNumbers.callLink("(800) GOT-JUNK")?.absoluteString == "tel:8004685865")
         // From /code-review: a doubled pause ends the number too.
         #expect(ContactNumbers.callLink("555-1234pp89")?.absoluteString == "tel:5551234")
@@ -94,6 +95,14 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("моб. 916 123-45-67")?.absoluteString == "tel:9161234567")
         #expect(ContactNumbers.callLink("W 555-1234")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("555p1234") == nil)
+        // From /code-review: a label after a short code, or joined to a whole number, is never dialled; a + after a
+        // label still counts.
+        #expect(ContactNumbers.callLink("611 Support") == nil)
+        #expect(ContactNumbers.callLink("*86 voicemail") == nil)
+        #expect(ContactNumbers.callLink("555-1234-Home")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555.1234.cell")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555-1234 HOME")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("Mobile +44 20 7946 0958")?.absoluteString == "tel:+442079460958")
         // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
         #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
     }
