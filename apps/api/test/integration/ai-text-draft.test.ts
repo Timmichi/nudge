@@ -67,19 +67,70 @@ const userContent = (sent: { request: MessageCreateParamsNonStreaming }[]): unkn
 };
 
 describe("draftText", () => {
-  // Section 5: "for a text draft the bubble's what and details", the friend's short name, and a redo's words as data.
-  // Break: the redo's words not sent, sent in the system prompt (where they'd read as rules), or the call logged
-  // without its bubble and actionId (drafts couldn't be counted per bubble, or a resend recognised).
-  it("sends the friend, what, details and your words as data, and logs the call with its bubble and actionId", async () => {
+  // Section 5: "for a text draft the bubble's what and details", the friend's short name, and for a change "the words
+  // in the bubble and the change asked for", as data. Break: the change not sent, sent in the system prompt (where it'd
+  // read as rules), or the call logged without its bubble and actionId (drafts couldn't be counted per bubble).
+  it("sends the friend, what, details, your words and the change as data, and logs the call with its bubble and actionId", async () => {
     const { user, draft } = await newUser();
-    const anthropic = fakeAnthropic(answer("  Hey Noah, how did Tuesday go?  "));
-    expect(await draftText(anthropic.ai, pool, user, { ...ask, tell: "mention coffee" }, draft, NOW)).toEqual({
+    const anthropic = fakeAnthropic(answer("  Hey Noah, coffee soon? How did Tuesday go?  "));
+    const change = { asked: "mention coffee", current: "Hey Noah, how did Tuesday go?" };
+    expect(await draftText(anthropic.ai, pool, user, { ...ask, change }, draft, NOW)).toEqual({
       status: "drafted",
-      text: "Hey Noah, how did Tuesday go?",
+      text: "Hey Noah, coffee soon? How did Tuesday go?",
     });
-    expect(userContent(anthropic.sent)).toEqual({ friend: "Noah", what: ask.what, details: ask.details, kind: "text", tell: "mention coffee" });
+    expect(userContent(anthropic.sent)).toEqual({
+      friend: "Noah",
+      what: ask.what,
+      details: ask.details,
+      kind: "text",
+      current: "Hey Noah, how did Tuesday go?",
+      change: "mention coffee",
+    });
     expect(JSON.stringify(anthropic.sent[0]?.request.system)).not.toContain("coffee");
     expect(await logged(user.id)).toEqual([{ purpose: "text_draft", result: "ok", bubble_id: draft.bubbleId, action_id: draft.actionId }]);
+  });
+
+  // E: the chips are Warmer, Shorter and More casual. Break: a chip sent as the bare word, or as the wrong change.
+  it.each([
+    ["warmer", "Make it warmer"],
+    ["shorter", "Make it shorter"],
+    ["casual", "Make it more casual"],
+  ])("asks the chip %s as %s", async (asked, sent) => {
+    const { user, draft } = await newUser();
+    const anthropic = fakeAnthropic(answer("Hey"));
+    await draftText(anthropic.ai, pool, user, { ...ask, change: { asked, current: "Hi" } }, draft, NOW);
+    expect(userContent(anthropic.sent)).toMatchObject({ change: sent });
+  });
+
+  // "Phone numbers and emails in them are swapped for markers before the call and put back after" (a number typed
+  // into the draft survives Warmer). Break: a number or address sent to Anthropic, or the marker left in the words.
+  it("masks the phone numbers and emails in your words and puts them back", async () => {
+    const { user, draft } = await newUser();
+    const anthropic = fakeAnthropic(answer("So good to hear from you! Call me on [phone 1] or write to [email 1]"));
+    const current = "Call me on (415) 555-0199 or write to sam@example.com";
+    const drafted = await draftText(anthropic.ai, pool, user, { ...ask, change: { asked: "warmer", current } }, draft, NOW);
+    expect(drafted).toEqual({ status: "drafted", text: "So good to hear from you! Call me on (415) 555-0199 or write to sam@example.com" });
+    expect(userContent(anthropic.sent)).toMatchObject({ current: "Call me on [phone 1] or write to [email 1]" });
+  });
+
+  // "A marker from change is never put back (dropped if the AI returns it), so 'don't mention ana@x.com' never adds
+  // the address." Break: the change's address sent to Anthropic, or put into the draft.
+  it("never sends the change's own contact details, and never puts them in the words", async () => {
+    const { user, draft } = await newUser();
+    const anthropic = fakeAnthropic(answer("See you at 6 [email 1]"));
+    const change = { asked: "don't mention ana@x.com", current: "See you at 6" };
+    expect(await draftText(anthropic.ai, pool, user, { ...ask, change }, draft, NOW)).toEqual({ status: "drafted", text: "See you at 6" });
+    expect(JSON.stringify(anthropic.sent)).not.toContain("ana@x.com");
+  });
+
+  // "If one of them comes back missing, it answers current unchanged, with the change still used." Break: a draft
+  // that silently lost your number, or the call not counted.
+  it("answers your words unchanged when your number comes back missing, the call still counted", async () => {
+    const { user, draft } = await newUser();
+    const anthropic = fakeAnthropic(answer("Text me soon!"));
+    const change = { asked: "shorter", current: "Text me at 415-555-0199 when you land" };
+    expect(await draftText(anthropic.ai, pool, user, { ...ask, change }, draft, NOW)).toEqual({ status: "drafted", text: change.current });
+    expect(await logged(user.id)).toMatchObject([{ result: "ok" }]);
   });
 
   // The answer is checked before it's used: 1 to 500 characters (bubbles.draft_text), and a refusal is no draft.

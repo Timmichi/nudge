@@ -4670,7 +4670,7 @@
       "post": {
         "operationId": "draftText",
         "summary": "A text message from Nudge for a Text bubble's friend",
-        "description": "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. 4 drafts per bubble (the first and 3 new), counted in draftsLeft; tell (up to 300 characters) says how a redo should differ. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (show an empty bubble to type in). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.",
+        "description": "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4688,10 +4688,15 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
-                  "tell": {
+                  "change": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 300
+                    "maxLength": 140
+                  },
+                  "current": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
                   }
                 },
                 "required": [

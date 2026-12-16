@@ -41,6 +41,9 @@ let accounts: TestAccounts;
 const { call: request, signedUp, friend, make } = promiseHelpers(() => accounts);
 const draft = (who: Signed, id: string, friendId: string, body: Record<string, unknown> = {}) =>
   request(who, "POST", `/v1/bubbles/${id}/draft`, { actionId: randomUUID(), friendId, ...body });
+// A change (E): what to change and the words in the bubble now.
+const change = (who: Signed, id: string, friendId: string, asked: string, current: string, actionId: string = randomUUID()) =>
+  request(who, "POST", `/v1/bubbles/${id}/draft`, { actionId, friendId, change: asked, current });
 const result = async (reply: ReturnType<typeof draft>): Promise<[number, unknown]> => {
   const r = await reply;
   return [r.statusCode, r.json<unknown>()];
@@ -84,17 +87,17 @@ afterAll(async () => {
 });
 
 describe("POST /v1/bubbles/:id/draft", () => {
-  // Decision B: "3 new drafts per text, like the dice", after the first (what is sent: ai-text-draft.test.ts). Break: a
-  // fifth draft allowed, or the count not going down.
-  it("gives the first draft and 3 new ones, then no_drafts_left", async () => {
-    const id = await textPromise();
-    replies.push(answer("Hey Sam! How did the interview go?"), answer("Thinking of you, how was Tuesday?"));
-    replies.push(answer("Any news from the interview?"), answer("So, did they love you?"));
-    expect(await result(draft(a, id, sam))).toEqual([200, { text: "Hey Sam! How did the interview go?", draftsLeft: 3 }]);
-    expect(await result(draft(a, id, sam, { tell: "Shorter" }))).toEqual([200, { text: "Thinking of you, how was Tuesday?", draftsLeft: 2 }]);
-    expect((await result(draft(a, id, sam)))[1]).toMatchObject({ draftsLeft: 1 });
-    expect((await result(draft(a, id, sam)))[1]).toMatchObject({ draftsLeft: 0 });
-    expect(await result(draft(a, id, sam))).toEqual([409, { error: "no_drafts_left" }]);
+  // Decision B and E: 4 drafts in all, the first plus 3 changes; "a first draft for another friend uses one too".
+  // (What is sent: ai-text-draft.test.ts.) Break: a fifth draft allowed, or the count not going down.
+  it("gives the first draft and 3 changes, then no_drafts_left", async () => {
+    const both = await textPromise([sam, priya]);
+    replies.push(answer("Hey Sam! How did the interview go?"), answer("Sam!! How did it go?"));
+    replies.push(answer("Hey Priya! How did the interview go?"), answer("Priya, news?"));
+    expect(await result(draft(a, both, sam))).toEqual([200, { text: "Hey Sam! How did the interview go?", draftsLeft: 3 }]);
+    expect(await result(change(a, both, sam, "warmer", "Hey Sam! How did it go?"))).toEqual([200, { text: "Sam!! How did it go?", draftsLeft: 2 }]);
+    expect((await result(draft(a, both, priya)))[1]).toMatchObject({ draftsLeft: 1 });
+    expect((await result(change(a, both, priya, "shorter", "Hey Priya!")))[1]).toMatchObject({ draftsLeft: 0 });
+    expect(await result(change(a, both, priya, "casual", "Priya, news?"))).toEqual([409, { error: "no_drafts_left" }]);
     expect(sent).toHaveLength(4);
   });
 
