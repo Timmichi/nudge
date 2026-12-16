@@ -34,6 +34,41 @@ How Nudge's words are written. This covers every word a person reads: on screen,
 2. **Delete each word in turn.** If the meaning holds without it, leave it out.
 3. **Show Tim new copy in a screenshot,** in context.
 
+## Learn from these
+
+Before writing something new, read how one of these says a similar thing, and copy the habit, not the words.
+
+- **[Slab's help center](https://help.slab.com)** (Tim's favourite):
+  - A plain purpose line on top ("Learn how to create or import content in Slab").
+  - The problem first, then the fix ("If you encounter a problem with loading…, clearing your app cache may help").
+  - Short numbered steps with the button's exact name in bold.
+  - It ends with what to do if it still doesn't work.
+- **[Monzo's tone of voice](https://monzo.com/tone-of-voice/):**
+  - Start from "What does my reader care about most?"
+  - Say "We're sorry", not "We'd like to apologise".
+  - No empty adjectives.
+  - When something's gone wrong, be clear and kind, and leave the jokes out.
+- **[Mailchimp's voice and tone](https://styleguide.mailchimp.com/voice-and-tone/):**
+  - "It's always more important to be clear than entertaining."
+  - Think about the reader's state of mind (someone who just lost a streak isn't in the mood for jokes).
+  - Never force a joke.
+- **[Mailchimp on accessible writing](https://styleguide.mailchimp.com/writing-for-accessibility/):**
+  - "Would this language make sense to someone who doesn't work here?"
+  - The most important thing first, then short sentences and familiar words.
+- **[Airbnb's help center](https://www.airbnb.com/help):**
+  - Entry points phrased the way people think ("I can't get into my account").
+  - Answers that start with the condition ("If your plans have changed…").
+  - Limits stated plainly ("Some listings are non-refundable…").
+- **[GOV.UK's writing guidelines](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/):**
+  - "buy" not "purchase", "help" not "assist", "you" for the reader.
+  - Split sentences over 25 words.
+  - Skip "please note".
+  - Tone: "brisk, but not terse".
+- **In apps:**
+  - Duolingo for encouragement that doesn't nag. That fits streaks and the streak-going-up lines.
+  - Slack for friendly, helpful status lines.
+  - Mailchimp's error pages for playful but clear errors.
+
 ## Fixed examples
 
 | Was | Now |
