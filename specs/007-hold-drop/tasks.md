@@ -20,6 +20,9 @@ can do. Server (S) and iOS (I) run as two tracks; I1 to I3 don't need the server
 - [x] **I4. Text**: the draft, edited by hand or with Change it (Warmer, Shorter, More casual, or your own words,
   typed or spoken; 3 changes; Undo), then Open Messages with it. Shows: a real text opened with a changed draft;
   Undo; no changes left.
+- [x] **S5. The saved draft read back** (`GET /v1/bubbles/:id/draft`, approved 2026-12-15). Shows: its tests.
+- [ ] **I4b. Text opens the saved draft**: reopening Show up now, even after closing the app, shows the draft, its
+  changes left and Undo, with no new first draft. Shows: close the app, come back, same words.
 - [ ] **I5. Welcome back** and its answers through done (Did it on a nudge). Shows: leave the app, come back, We
   talked earns the stars; Not yet leaves it open; started at 1 AM, nothing asked at 4 AM.
 - [ ] **I6. Anything to remember**. Shows: the line saved and read back.

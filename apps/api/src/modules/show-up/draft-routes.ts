@@ -24,6 +24,15 @@ const Undo = z.object({
   actionId: z.uuid(),
 });
 const Drafted = z.object({ text: z.string(), draftsLeft: z.int() });
+const Saved = z.object({
+  // The saved draft and whom it's for; both null when there is none.
+  text: z.string().nullable(),
+  friendId: z.uuid().nullable(),
+  draftsLeft: z.int(),
+  // The actionId Undo can give back now: the saved draft is a change not given back yet. Else null.
+  undo: z.uuid().nullable(),
+});
+const NotOpen = z.object({ error: z.literal("not_open") });
 // An actionId already used for another bubble, a bubble that isn't Text, a friend who isn't on it, or a body that
 // doesn't fit.
 const BadRequest = z.object({ error: z.literal("bad_request") });
@@ -69,6 +78,32 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         return reply.code(409).send({ error: result.status });
+      },
+    );
+
+    app.withTypeProvider<ZodTypeProvider>().get(
+      "/v1/bubbles/:id/draft",
+      {
+        schema: {
+          operationId: "savedDraft",
+          summary: "A Text bubble's saved draft, read back when Show up now opens",
+          description:
+            "The saved draft and whom it's for (both null when there is none), the drafts left, and undo: the " +
+            "actionId Undo can give back now (the saved draft is a change not given back yet), else null. No AI call, " +
+            "nothing used. 409 not_open once it's done or deleted.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          response: { 200: Saved, 401: Unauthorized, 404: NotFound, 409: NotOpen },
+        },
+      },
+      async (request, reply) => {
+        const result = await drafts.readDraft(request.userId, request.params.id);
+        if (result.status === "saved") {
+          const { text, friendId, draftsLeft, undo } = result;
+          return { text, friendId, draftsLeft, undo };
+        }
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        return reply.code(409).send({ error: "not_open" });
       },
     );
 

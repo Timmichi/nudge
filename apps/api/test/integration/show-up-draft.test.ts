@@ -339,3 +339,39 @@ describe("POST /v1/bubbles/:id/draft/undo", () => {
     expect(await result(undo(a, both, lost))).toEqual([409, { error: "nothing_to_undo" }]);
   });
 });
+
+describe("GET /v1/bubbles/:id/draft", () => {
+  const read = (who: Signed, id: string) => result(request(who, "GET", `/v1/bubbles/${id}/draft`));
+
+  // "Closing Show up now and opening it again, even after closing the app, finds the saved draft"; the API: its
+  // friend, the drafts left, and undo "the actionId Undo can give back now ... else empty", with "no AI call, nothing
+  // used". Break: a read that calls Nudge or uses a draft, the wrong friend, or Undo offered for a first draft or after
+  // it was used.
+  it("reads the saved draft back with its friend, drafts left and Undo, using nothing", async () => {
+    const id = await textPromise();
+    const warmer = randomUUID();
+    expect(await read(a, id)).toEqual([200, { text: null, friendId: null, draftsLeft: 4, undo: null }]);
+    replies.push(answer("Hey Sam!"), answer("Hey Sam, miss you!"));
+    await draft(a, id, sam);
+    expect(await read(a, id)).toEqual([200, { text: "Hey Sam!", friendId: sam, draftsLeft: 3, undo: null }]);
+    await change(a, id, sam, "warmer", "Hey Sam!", warmer);
+    expect(await read(a, id)).toEqual([200, { text: "Hey Sam, miss you!", friendId: sam, draftsLeft: 2, undo: warmer }]);
+    await undo(a, id, warmer);
+    expect(await read(a, id)).toEqual([200, { text: "Hey Sam!", friendId: sam, draftsLeft: 3, undo: null }]);
+    expect(await read(a, id)).toEqual([200, { text: "Hey Sam!", friendId: sam, draftsLeft: 3, undo: null }]);
+    expect(sent).toHaveLength(2);
+  });
+
+  // "404 for anyone else's bubble; 409 not_open once it's done or deleted." Break: someone else's draft readable, or
+  // a kept bubble's words answered.
+  it("answers 404 for anyone else's bubble and not_open once it's done", async () => {
+    const id = await textPromise();
+    const b = await signedUp("America/Los_Angeles");
+    replies.push(answer("Hey Sam!"));
+    await draft(a, id, sam);
+    expect(await read(b, id)).toEqual([404, { error: "not_found" }]);
+    expect(await read(a, "not-a-bubble")).toEqual([404, { error: "not_found" }]);
+    expect((await request(a, "POST", `/v1/bubbles/${id}/done`, { actionId: randomUUID() })).statusCode).toBe(200);
+    expect(await read(a, id)).toEqual([409, { error: "not_open" }]);
+  });
+});
