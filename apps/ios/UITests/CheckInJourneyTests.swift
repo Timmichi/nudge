@@ -130,12 +130,15 @@ final class CheckInJourneyTests: XCTestCase {
             XCTAssertNotNil(onScreen, "Add a friend should be on screen (friend \(index + 1))")
             onScreen?.tap()
             XCTAssertTrue(app.textFields["First name"].waitForExistence(timeout: 5))
-            // The keyboard covers the sheet's Next; its own "next" key does the same. The name goes in first and the
-            // test sees it in the field before pressing next, so the key isn't sent while the name is still going in.
+            // The sheet puts the keyboard on First name as it appears. Typing before the field has it can lose the
+            // name, so the test waits for the focus, types, and sees the name in the field before pressing the
+            // keyboard's next key (it covers the sheet's Next). No retry: a step that doesn't work fails here.
             let field = app.textFields["First name"]
+            wait(
+                for: [expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)],
+                timeout: 5)
             field.typeText(name)
-            let typed = expectation(for: NSPredicate(format: "value == %@", name), evaluatedWith: field)
-            wait(for: [typed], timeout: 5)
+            wait(for: [expectation(for: NSPredicate(format: "value == %@", name), evaluatedWith: field)], timeout: 5)
             field.typeText("\n")
             let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
             XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
