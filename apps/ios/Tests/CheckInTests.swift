@@ -11,9 +11,9 @@ import Testing
         var days: [CheckInDay]?
         var answer: CheckInSubmitted
         private(set) var sent: [[CheckInStore.Sent]] = []
-        /// Holds the next read's answer until `held` is resumed, as a slow network would.
-        var holdNextRead = false
-        private(set) var held: CheckedContinuation<Void, Never>?
+        /// Holds this many next reads' answers until each in `held` is resumed, as a slow network would.
+        var holdReads = 0
+        private(set) var held: [CheckedContinuation<Void, Never>] = []
 
         init(_ days: [CheckInDay], answer: CheckInSubmitted = .settled) {
             self.days = days
@@ -22,9 +22,9 @@ import Testing
 
         func waiting() async -> [CheckInDay]? {
             let answer = days
-            if holdNextRead {
-                holdNextRead = false
-                await withCheckedContinuation { held = $0 }
+            if holdReads > 0 {
+                holdReads -= 1
+                await withCheckedContinuation { held.append($0) }
             }
             return answer
         }
@@ -135,11 +135,11 @@ import Testing
         let store = await store(server)
         store.pick(.yes, for: Self.callPriya)
         store.pick(.yes, for: Self.textNoah)
-        server.holdNextRead = true
+        server.holdReads = 1
         let reading = Task { await store.read() }
-        while server.held == nil { await Task.yield() }
+        while server.held.isEmpty { await Task.yield() }
         #expect(await store.submit() != nil)
-        server.held?.resume()
+        server.held[0].resume()
         await reading.value
         #expect(store.days.isEmpty)
     }
@@ -149,16 +149,16 @@ import Testing
     @Test func anOlderReadDoesntUndoANewerOne() async {
         let server = Server([Self.monday])
         let store = await store(server)
-        server.holdNextRead = true
+        server.holdReads = 1
         let older = Task { await store.read() }
-        while server.held == nil { await Task.yield() }
+        while server.held.isEmpty { await Task.yield() }
         let callLeo = CheckInRow(
             day: "2026-12-15", bubbleId: "b4", friendId: "leo", title: "Call Leo", kind: .promise,
             answers: [.yes, .no], needsAnswer: true)
         server.days = [Self.monday, CheckInDay(day: "2026-12-15", closesAt: Self.closes, rows: [callLeo])]
         await store.read()
         store.pick(.yes, for: callLeo)
-        server.held?.resume()
+        server.held[0].resume()
         await older.value
         #expect(store.days.count == 2)
         #expect(store.answers[callLeo.id] == .yes)
@@ -177,6 +177,30 @@ import Testing
         #expect(store.answers.isEmpty)
         #expect(store.days.isEmpty)
         #expect(!store.shown)
+    }
+
+    // Break: after "no longer waiting", what still waits loaded by a newer read that lands after Submit, but the sheet
+    // left closed (from CodeRabbit).
+    @Test func noLongerWaitingOpensWhatStillWaitsWhicheverReadBringsIt() async {
+        let server = Server([Self.monday], answer: .reload)
+        let store = await store(server)
+        store.pick(.yes, for: Self.callPriya)
+        store.pick(.yes, for: Self.textNoah)
+        let callLeo = CheckInRow(
+            day: "2026-12-15", bubbleId: "b4", friendId: "leo", title: "Call Leo", kind: .promise,
+            answers: [.yes, .no], needsAnswer: true)
+        server.days = [CheckInDay(day: "2026-12-15", closesAt: Self.closes, rows: [callLeo])]
+        server.holdReads = 2
+        let submitting = Task { await store.submit() }
+        while server.held.isEmpty { await Task.yield() }
+        let newer = Task { await store.read() }
+        while server.held.count < 2 { await Task.yield() }
+        server.held[0].resume()
+        _ = await submitting.value
+        server.held[1].resume()
+        await newer.value
+        #expect(store.days.count == 1)
+        #expect(store.shown)
     }
 
     // Break: after "no longer waiting", a read that fails putting the settled days back, asking for answers again

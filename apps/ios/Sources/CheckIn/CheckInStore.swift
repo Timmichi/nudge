@@ -103,12 +103,14 @@ import Observation
             return sent
         case .reload:
             // Already settled (a resend, or it closed by itself): show what still waits, if anything, and none of
-            // these answers went in. The days shown are settled, so a read that fails leaves nothing.
+            // these answers went in. The days shown are settled, so a read that fails leaves nothing; whichever read
+            // brings what still waits opens it.
             days = []
             answers = [:]
             stillWant = [:]
+            shown = false
+            opensOnNextRead = true
             await read()
-            shown = !days.isEmpty
             return nil
         }
     }
