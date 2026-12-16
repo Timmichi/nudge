@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     include: ["test/integration/**/*.test.ts"],
     globalSetup: ["test/support/global-setup.ts"],
+    setupFiles: ["test/support/time-zone-data.ts"],
     fileParallelism: false,
   },
 });
