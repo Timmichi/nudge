@@ -174,7 +174,6 @@ import SwiftUI
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
 
-    /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
     /// ＋ Promise: a new promise on the day Today's strip shows when Today is the tab showing (Tim, 2026-12-15: "the
     /// app should automatically detect if you're on a different day and default the promise to that day"); else today.
     func newPromise(onToday: Bool) {
@@ -184,6 +183,7 @@ import SwiftUI
         sheet = .card(.new([], day: day))
     }
 
+    /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
     func show(_ kind: Pill.Kind, undo: Undo? = nil, shownFor: Duration = NudgeMotion.undoWindow) {
         let shown = Pill(id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo)
         pill = shown
