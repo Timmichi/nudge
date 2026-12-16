@@ -14,6 +14,9 @@ public struct TypedFieldRow: View {
     let typing: FocusState<Bool>.Binding
     let returnLabel: SubmitLabel
     let onReturn: () -> Void
+    /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ, so the field
+    /// drops a Return it ran.
+    @State private var shown = ""
     /// Off only for the snapshot test, which can't draw a text field: the words are drawn in its place.
     var isField = true
 
@@ -57,15 +60,18 @@ public struct TypedFieldRow: View {
         TextField(
             label,
             text: Binding {
-                text
-            } set: {
+                shown
+            } set: { new in
                 // One line: Return runs the next step instead of adding a line. Words pasted on several lines keep
-                // their first, and aren't a Return (from /code-review on #507).
-                if ReturnKey.pressed(old: text, new: $0) {
+                // their first, and aren't a Return (from /code-review on #507). The field shows what was typed, then
+                // the words a moment later, so a Return that didn't move on doesn't stay in it (Claude review on #511).
+                shown = new
+                if ReturnKey.pressed(old: text, new: new) {
                     onReturn()
                 } else {
-                    text = ReturnKey.firstLine($0)
+                    text = ReturnKey.firstLine(new)
                 }
+                if new != text { Task { await SheetKeyboard.afterAFrame { shown = text } } }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
@@ -77,6 +83,7 @@ public struct TypedFieldRow: View {
         // Its name ("Day"), which the prompt would otherwise stand in for once something is typed.
         .accessibilityLabel(label)
         .accessibilityHint(answer.map { "Return picks \($0)" } ?? "")
+        .onChange(of: text, initial: true) { _, now in if now != shown { shown = now } }
     }
 
     private var drawnWords: some View {
