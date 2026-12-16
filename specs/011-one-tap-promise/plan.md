@@ -14,8 +14,8 @@ one tap", the rhythm nudge's day row, Remind me instead, the details sheet, the 
    Undo" for 6 s. No second sheet.
 2. A rhythm nudge's sheet shows PROMISE FOR: a tile per day up to the due day (the due day's says "due day"), More…
    for the calendar, nothing picked. Tap one and it's promised. Not today is a quiet line.
-3. A promise's sheet is the same glass as a nudge's, as tall as what's on it; day, time, Counts as and place in one
-   card; swipe up for details and who's on it.
+3. A promise's sheet is the same glass as a nudge's, as tall as what's on it; day, time and Counts as in one card;
+   swipe up for details and place (a second card) and who's on it.
 4. While you change anything on a sheet, Save and Cancel take the buttons' place.
 
 ## API (`apps/api`): one change (OK'd by Tim, 2026-12-15)
@@ -60,7 +60,7 @@ calling it off the same day counts as missed (`call-off.ts`).
   (`TodaySheet.promiseDay`). `PromiseSheet.Mode.fromNudge` and its code go.
 - **I3 Undo** on the pill, after S1: the pill's Undo calls the existing undo with the promise's `changeId`.
 - **I4 The promise's sheet.** Glass, `.fit` height with a swipe up to full; one grouped card (Day · Time · Counts
-  as · Place), then details and who below; Save and Cancel replace the footer while anything is changed, on every
+  as), then Details · Place and who below the fold; Save and Cancel replace the footer while anything is changed, on every
   sheet with fields. Builds on the "buttons stay put" change to `NudgeSheet` (branch `sheet-footer-stays-put`).
 - **I5 New promise (+)** gets the same look and opening height.
 
