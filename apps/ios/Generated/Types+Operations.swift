@@ -23652,7 +23652,7 @@ internal enum Operations {
     }
     /// Allow or Not now on the consent sheet
     ///
-    /// One Allow covers all of Nudge's AI: the chat, nightly nudge ideas and text drafts. GET /v1/me shows it.
+    /// Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. (Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)
     ///
     /// - Remark: HTTP `POST /v1/agent/consent`.
     /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.

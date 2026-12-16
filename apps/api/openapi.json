@@ -9703,7 +9703,7 @@
       "post": {
         "operationId": "agentConsent",
         "summary": "Allow or Not now on the consent sheet",
-        "description": "One Allow covers all of Nudge's AI: the chat, nightly nudge ideas and text drafts. GET /v1/me shows it.",
+        "description": "Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. (Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)",
         "requestBody": {
           "required": true,
           "content": {
