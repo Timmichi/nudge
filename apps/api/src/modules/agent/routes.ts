@@ -6,6 +6,7 @@ import { countsAsKinds } from "../../rules/stars.js";
 import { Unauthorized } from "../auth/plugin.js";
 import { NotFound } from "../promises/routes.js";
 import type { Card } from "../ai/tell-cards.js";
+import type { UserStore } from "../me/users.js";
 import type { Agent, AgentAnswer } from "./agent.js";
 
 // The most characters in a message (decision 9), as a person counts them: about 2 minutes of talking.
@@ -59,6 +60,14 @@ const AnswerShape = z
   })
   .meta({ id: "AgentAnswer" });
 const Unavailable = z.object({ error: z.literal("nudge_unavailable") });
+// Speech can run past 2,000 characters (the box then says Too long), so tidying takes up to twice that.
+const TIDY_MAX = 2 * MESSAGE_MAX;
+const Tidy = z.object({ text: Text.trim().refine((s) => s.length > 0 && Array.from(s).length <= TIDY_MAX) });
+const TidyShape = z.object({
+  text: z.string(),
+  tidied: z.boolean().describe('false: your words as they were, marked "not tidied"'),
+});
+const Consent = z.object({ allow: z.boolean().describe("Allow (true) or Not now (false)") });
 
 // A card for the app: nulls left out (the Swift client reads a missing field as nil).
 function cardShape(card: Card): z.infer<typeof CardShape> {
@@ -77,8 +86,8 @@ function present(answer: AgentAnswer): z.infer<typeof AnswerShape> {
   return { outcome: "answered", line: answer.line, answer: shown };
 }
 
-// The chat's route (specs/010-nudge-agent, plan.md "Proposed routes"), 5 messages a minute per account.
-export function agentRoutes(agent: Agent, clock: () => Date) {
+// The chat's routes (specs/010-nudge-agent, plan.md "Proposed routes"), 5 a minute per account.
+export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
   return async (app: FastifyInstance): Promise<void> => {
     await app.register(rateLimit, {
       max: MESSAGES_A_MINUTE,
@@ -107,6 +116,43 @@ export function agentRoutes(agent: Agent, clock: () => Date) {
         if (answer.outcome === "not_found") return reply.code(404).send({ error: "not_found" });
         if (answer.outcome === "nudge_unavailable") return reply.code(503).send({ error: "nudge_unavailable" });
         return present(answer);
+      },
+    );
+
+    routes.post(
+      "/v1/agent/tidy",
+      {
+        schema: {
+          operationId: "tidyWords",
+          summary: "Tidy what you said, after ✓ on the mic",
+          description:
+            "Your words with punctuation and without the ums; your phone numbers and emails never go to the AI and " +
+            "come back as they were. Without Allow, while paused, over the limit or when Nudge can't be reached: " +
+            "your words as they were, tidied false.",
+          security: [{ bearerAuth: [] }],
+          body: Tidy,
+          response: { 200: TidyShape, 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized },
+        },
+      },
+      async (request) => agent.tidy(request.userId, clock(), request.body.text),
+    );
+
+    routes.post(
+      "/v1/agent/consent",
+      {
+        schema: {
+          operationId: "agentConsent",
+          summary: "Allow or Not now on the consent sheet",
+          description: "Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. " +
+            "(Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)",
+          security: [{ bearerAuth: [] }],
+          body: Consent,
+          response: { 204: z.null(), 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const saved = await users.saveConsent(request.userId, request.body.allow, clock());
+        return saved ? reply.code(204).send(null) : reply.code(404).send({ error: "not_found" });
       },
     );
   };

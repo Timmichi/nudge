@@ -18,7 +18,7 @@ struct AccountSyncTests {
 
     // Break: sending a fixed or empty zone, or GET instead of PUT, would save the wrong day boundaries.
     @Test func sendsThePhonesTimeZoneWithPut() async throws {
-        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Asia/Tokyo"}"#)
+        let transport = StubTransport(json: #"{"id":"8f3c2a1e","timeZone":"Asia/Tokyo","agentConsent":false}"#)
         #expect(await send(transport, timeZone: "Asia/Tokyo") == .ready)
         #expect(transport.requests.first?.method == .put)
         #expect(transport.requests.first?.path == "/v1/me")

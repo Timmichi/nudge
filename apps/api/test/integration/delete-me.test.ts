@@ -81,7 +81,7 @@ describe("deleting your account", () => {
     await request("PUT", b.authorization);
 
     expect((await remove(b)).statusCode).toBe(204);
-    expect((await request("GET", a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris" });
+    expect((await request("GET", a.authorization)).json()).toEqual({ id: a.id, timeZone: "Europe/Paris", agentConsent: false });
     expect(accounts.supabase.deleted).not.toContain(a.id);
   });
 

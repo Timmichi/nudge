@@ -123,7 +123,7 @@ export async function testAccounts(
     notes: createNoteStore(pool),
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
     // On, with Anthropic faked by `ai` (or none: the agent is off).
-    agent: createAgent(pool, ai, true, createFriendStore(pool)),
+    agent: createAgent(pool, ai, { tell: true, tidy: true }, createFriendStore(pool)),
     now: () => clock.now ?? new Date(),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,

@@ -5,9 +5,22 @@ import { Unauthorized } from "../auth/plugin.js";
 import { canonicalTimeZone } from "./time-zone.js";
 import type { AppleSignIn } from "./apple.js";
 import type { AppleIdOf, DeleteSignIn } from "./supabase-admin.js";
-import type { UserStore } from "./users.js";
+import type { Account, UserStore } from "./users.js";
 
-export const Me = z.object({ id: z.string(), timeZone: z.string() });
+export const Me = z.object({
+  id: z.string(),
+  timeZone: z.string(),
+  // Allow tapped on the consent sheet: Nudge's AI may be used (specs/010-nudge-agent, decision 8).
+  agentConsent: z.boolean(),
+  // Nudge paused for you until then (decision 9); left out when it never was.
+  agentPausedUntil: z.iso.datetime().optional(),
+});
+const present = ({ id, timeZone, agentConsent, agentPausedUntil }: Account): z.infer<typeof Me> => ({
+  id,
+  timeZone,
+  agentConsent,
+  ...(agentPausedUntil === null ? {} : { agentPausedUntil: agentPausedUntil.toISOString() }),
+});
 const NotFound = z.object({ error: z.literal("not_found") });
 // bad_time_zone: a name that isn't a real time zone; bad_request: a body that isn't { timeZone: "…" } at all.
 const BadRequest = z.object({ error: z.enum(["bad_time_zone", "bad_request"]) });
@@ -49,7 +62,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        return account;
+        return present(account);
       },
     );
 
@@ -67,7 +80,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
       async (request, reply) => {
         const timeZone = canonicalTimeZone(request.body.timeZone);
         if (timeZone === null) return reply.code(400).send({ error: "bad_time_zone" });
-        return users.saveTimeZone(request.userId, timeZone);
+        return present(await users.saveTimeZone(request.userId, timeZone));
       },
     );
 

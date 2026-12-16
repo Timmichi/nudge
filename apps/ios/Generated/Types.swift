@@ -387,6 +387,20 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/agent/messages`.
     /// - Remark: Generated from `#/paths//v1/agent/messages/post(tellNudge)`.
     func tellNudge(_ input: Operations.tellNudge.Input) async throws -> Operations.tellNudge.Output
+    /// Tidy what you said, after ✓ on the mic
+    ///
+    /// Your words with punctuation and without the ums; your phone numbers and emails never go to the AI and come back as they were. Without Allow, while paused, over the limit or when Nudge can't be reached: your words as they were, tidied false.
+    ///
+    /// - Remark: HTTP `POST /v1/agent/tidy`.
+    /// - Remark: Generated from `#/paths//v1/agent/tidy/post(tidyWords)`.
+    func tidyWords(_ input: Operations.tidyWords.Input) async throws -> Operations.tidyWords.Output
+    /// Allow or Not now on the consent sheet
+    ///
+    /// Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. (Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)
+    ///
+    /// - Remark: HTTP `POST /v1/agent/consent`.
+    /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.
+    func agentConsent(_ input: Operations.agentConsent.Input) async throws -> Operations.agentConsent.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -1185,6 +1199,36 @@ extension APIProtocol {
         body: Operations.tellNudge.Input.Body
     ) async throws -> Operations.tellNudge.Output {
         try await tellNudge(Operations.tellNudge.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Tidy what you said, after ✓ on the mic
+    ///
+    /// Your words with punctuation and without the ums; your phone numbers and emails never go to the AI and come back as they were. Without Allow, while paused, over the limit or when Nudge can't be reached: your words as they were, tidied false.
+    ///
+    /// - Remark: HTTP `POST /v1/agent/tidy`.
+    /// - Remark: Generated from `#/paths//v1/agent/tidy/post(tidyWords)`.
+    internal func tidyWords(
+        headers: Operations.tidyWords.Input.Headers = .init(),
+        body: Operations.tidyWords.Input.Body
+    ) async throws -> Operations.tidyWords.Output {
+        try await tidyWords(Operations.tidyWords.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Allow or Not now on the consent sheet
+    ///
+    /// Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. (Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)
+    ///
+    /// - Remark: HTTP `POST /v1/agent/consent`.
+    /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.
+    internal func agentConsent(
+        headers: Operations.agentConsent.Input.Headers = .init(),
+        body: Operations.agentConsent.Input.Body
+    ) async throws -> Operations.agentConsent.Output {
+        try await agentConsent(Operations.agentConsent.Input(
             headers: headers,
             body: body
         ))
