@@ -162,11 +162,12 @@ describe("tell", () => {
     }
   });
 
-  // Decision 3: the check runs on every message, so an answer is never shown without it, and it reads all you sent (the
-  // earlier turns and the pinned bubble too). A check that failed or couldn't be read is "Couldn't reach Nudge", kept
-  // with no answer so Try again calls again. Break: cards shown unchecked, can't help stored for a passing hiccup, or
-  // words in a turn never checked.
-  it("shows no answer the safety check didn't pass, and checks the turns and pinned bubble too", async () => {
+  // Decision 3: the check runs on every message, so an answer is never shown without it. It reads the message and the
+  // pinned bubble; earlier turns were checked when sent, so one harmful message isn't struck again on every later one.
+  // A check that failed or couldn't be read is "Couldn't reach Nudge", kept with no answer so Try again calls again.
+  // Break: cards shown unchecked, can't help stored for a passing hiccup, the pinned bubble unchecked, or old turns
+  // checked (and struck) again.
+  it("shows no answer the safety check didn't pass, and checks the pinned bubble but not old turns", async () => {
     for (const screen of [message('{"harmful":"no"}'), message({ harmful: false }, "max_tokens")]) {
       const user = await newUser();
       expect(await tell(fakeAnthropic(message(cards(dinner)), screen).ai, pool, user, ask("ok"), randomUUID(), NOW)).toEqual({
@@ -181,7 +182,25 @@ describe("tell", () => {
     const turns = [{ from: "you" as const, text: "an earlier message" }];
     await tell(anthropic.ai, pool, await newUser(), { ...ask("ok"), turns, pinned: '{"what":"Lunch"}' }, randomUUID(), NOW);
     const check = JSON.stringify(anthropic.sent.find((r) => r.max_tokens === SCREEN_MAX_TOKENS));
-    expect([check.includes("an earlier message"), check.includes("Lunch")]).toEqual([true, true]);
+    expect([check.includes("an earlier message"), check.includes("Lunch")]).toEqual([false, true]);
+  });
+
+  // Decision 4: a harmful message is one strike. Break: a harmful message whose main call failed answered "Try again",
+  // so each retry strikes again and one message pauses Nudge.
+  it("answers can't help for a harmful message even when the main call failed", async () => {
+    const user = await newUser();
+    const harmful = message({ harmful: true, self_harm: false });
+    let calls = 0;
+    const flaky: Ai = {
+      ask: (request) => {
+        if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(harmful);
+        calls += 1;
+        return Promise.reject(new Anthropic.APIConnectionError({ message: "down" }));
+      },
+      report: () => undefined,
+    };
+    expect(await tell(flaky, pool, user, ask("something harmful"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });
+    expect([calls, (await logged(user.id)).map((r) => r.result)]).toEqual([1, ["blocked", "cannot_help"]]);
   });
 
   // A failed call keeps no answer, so Try again with the same actionId calls again (agent.ts reads only answers).

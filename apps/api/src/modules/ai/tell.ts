@@ -199,10 +199,11 @@ function outcome(
   safety: ReturnType<typeof screened>,
 ): [CallResult, Told] {
   if (safety.selfHarm || form?.outcome === "crisis") return [answer === null ? "failed" : "crisis", { outcome: "crisis" }];
-  if (read === null || (safety.result !== "ok" && safety.result !== "blocked")) return ["failed", { outcome: "nudge_unavailable" }];
+  // Harmful wins over a failed main call, so Try again doesn't strike again.
+  if (safety.result === "blocked") return ["cannot_help", { outcome: "cannot_help" }];
+  if (read === null || safety.result !== "ok") return ["failed", { outcome: "nudge_unavailable" }];
   if (read === "refused") return ["refused", { outcome: "cannot_help" }];
   if (form === null) return ["bad_answer", { outcome: "cannot_help" }];
-  if (safety.result === "blocked") return ["cannot_help", { outcome: "cannot_help" }];
   return [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
 }
 
@@ -214,8 +215,9 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   const yours = [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text)];
   const theirs = [...(ask.about?.recent.map((b) => b.title) ?? []), ...(ask.about?.notes ?? [])];
   const masked = mask([...yours, ...theirs], yours.length);
-  // The check reads all you sent: the message, the pinned bubble and the turns.
-  const checkedWords = masked.texts.slice(0, yours.length).filter((text) => text.length > 0).join("\n\n");
+  // The check reads the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't
+  // struck again on every later message.
+  const checkedWords = masked.texts.slice(0, 2).filter((text) => text.length > 0).join("\n\n");
   const [answer, check] = await Promise.all([
     askOnce(ai, tellRequest(ask, masked.texts), TELL_WAIT),
     askOnce(ai, screenRequest(checkedWords), TELL_WAIT),
