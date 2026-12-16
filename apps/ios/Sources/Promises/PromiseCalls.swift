@@ -98,10 +98,14 @@ enum PromiseCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// POST /bubbles/:id/new-day: a new promise, with the app's id, that makes up for this one.
-    static func newDay(_ api: Client, id: String, newId: String, day: String) async -> Saving.Answer<Saving.Saved> {
+    /// POST /bubbles/:id/new-day: a new promise, with the app's id, that makes up for this one: only `friendIds`'
+    /// parts, or every part that didn't happen when nil.
+    static func newDay(
+        _ api: Client, id: String, newId: String, day: String, friendIds: [String]? = nil
+    ) async -> Saving.Answer<Saving.Saved> {
         do {
-            switch try await api.pickNewDay(path: .init(id: id), body: .json(.init(id: newId, day: day))) {
+            let body = Operations.pickNewDay.Input.Body.jsonPayload(id: newId, day: day, friendIds: friendIds)
+            switch try await api.pickNewDay(path: .init(id: id), body: .json(body)) {
             case .ok, .created: return .saved(.init())
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
