@@ -34,7 +34,9 @@ struct NudgeUISnapshotTests {
     /// nothing turning maroon or stacking, the face leaving the question, or the green "You talked with Noah" going.
     @Test(arguments: [ColorScheme.light, .dark])
     func welcomeBack(_ scheme: ColorScheme) throws {
-        try assertSnapshot(WelcomeBackStates(), named: "welcome-back-\(scheme == .dark ? "dark" : "light")", scheme)
+        let mode = scheme == .dark ? "dark" : "light"
+        try assertSnapshot(WelcomeBackStates(only: .question), named: "welcome-back-\(mode)", scheme)
+        try assertSnapshot(WelcomeBackStates(only: .remember), named: "remember-\(mode)", scheme)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at

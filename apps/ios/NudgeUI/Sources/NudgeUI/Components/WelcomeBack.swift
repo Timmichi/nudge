@@ -252,46 +252,58 @@ struct RememberLines: View {
 /// side, and the line empty and not saved. The field is drawn with its words as plain text, as a text field can't be
 /// drawn off screen; the sheet previews below have the real one.
 public struct WelcomeBackStates: View {
-    public init() {}
+    /// One sheet's states only (the snapshot tests take one picture per sheet); nil, both.
+    public enum Part: Sendable { case question, remember }
+    let part: Part?
+
+    public init(only part: Part? = nil) { self.part = part }
 
     public var body: some View {
-        let noah = Bubble.Person(name: "Noah Kim", shortName: "Noah", photo: SampleFace.named("noah"))
         VStack(alignment: .leading, spacing: NudgeSpace.xxl) {
-            sheet {
-                WelcomeBackQuestion(person: noah, question: "How did it go with Noah?")
-            } footer: {
-                WelcomeBackAnswers(
-                    done: "We talked", notReached: "Didn't reach Noah",
-                    foot: "A missed call doesn't count; the promise stays open today", onDone: {},
-                    onNotReached: {}, onNotYet: {})
-            }
-            sheet {
-                // A friend with no contact photo (their initials), and a name too long for the answers side by side.
-                WelcomeBackQuestion(
-                    person: .init(name: "Alexandra Shah", shortName: "Alexandra"),
-                    question: "How did it go with Alexandra?")
-            } footer: {
-                WelcomeBackAnswers(
-                    done: "We texted", notReached: "Didn't reach Alexandra", foot: nil, onDone: {}, onNotReached: {},
-                    onNotYet: {})
-            }
-            sheet {
-                RememberQuestion(did: "You talked with Noah", question: "Anything to remember about Noah?")
-                RememberBox { Text("He has an interview coming up…").foregroundStyle(NudgeColor.quiet) }
-                RememberLines(hint: "Nudge will bring it back at a good time.", problem: nil)
-            } footer: {
-                NudgeButton("Done") {}
-                NudgeButton("Skip", kind: .quiet) {}
-            }
-            sheet {
-                RememberQuestion(
-                    did: "You met up with Sam and Priya", question: "Anything to remember about Sam and Priya?")
-                RememberBox { Text("Sam's moving to Denver in March") }
-                RememberLines(hint: nil, problem: "Couldn't save that. Try again.")
-            } footer: {
-                NudgeButton("Done") {}
-                NudgeButton("Skip", kind: .quiet) {}
-            }
+            if part != .remember { question }
+            if part != .question { remember }
+        }
+    }
+
+    @ViewBuilder private var question: some View {
+        let noah = Bubble.Person(name: "Noah Kim", shortName: "Noah", photo: SampleFace.named("noah"))
+        sheet {
+            WelcomeBackQuestion(person: noah, question: "How did it go with Noah?")
+        } footer: {
+            WelcomeBackAnswers(
+                done: "We talked", notReached: "Didn't reach Noah",
+                foot: "A missed call doesn't count; the promise stays open today", onDone: {},
+                onNotReached: {}, onNotYet: {})
+        }
+        sheet {
+            // A friend with no contact photo (their initials), and a name too long for the answers side by side.
+            WelcomeBackQuestion(
+                person: .init(name: "Alexandra Shah", shortName: "Alexandra"),
+                question: "How did it go with Alexandra?")
+        } footer: {
+            WelcomeBackAnswers(
+                done: "We texted", notReached: "Didn't reach Alexandra", foot: nil, onDone: {}, onNotReached: {},
+                onNotYet: {})
+        }
+    }
+
+    @ViewBuilder private var remember: some View {
+        sheet {
+            RememberQuestion(did: "You talked with Noah", question: "Anything to remember about Noah?")
+            RememberBox { Text("He has an interview coming up…").foregroundStyle(NudgeColor.quiet) }
+            RememberLines(hint: "Nudge will bring it back at a good time.", problem: nil)
+        } footer: {
+            NudgeButton("Done") {}
+            NudgeButton("Skip", kind: .quiet) {}
+        }
+        sheet {
+            RememberQuestion(
+                did: "You met up with Sam and Priya", question: "Anything to remember about Sam and Priya?")
+            RememberBox { Text("Sam's moving to Denver in March") }
+            RememberLines(hint: nil, problem: "Couldn't save that. Try again.")
+        } footer: {
+            NudgeButton("Done") {}
+            NudgeButton("Skip", kind: .quiet) {}
         }
     }
 
