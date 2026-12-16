@@ -38,12 +38,26 @@ model User {
   agentConsentAt   DateTime?      @map("agent_consent_at") @db.Timestamptz(3)
   // The agent is paused for you until then: after 3 harmful messages in a Nudge day, or set by hand (F9).
   agentPausedUntil DateTime?      @map("agent_paused_until") @db.Timestamptz(3)
+  // The last time the app opened (PUT /v1/me): Nudge's own notifications go quiet after 72 hours without one (F11).
+  openedAt         DateTime?      @map("opened_at") @db.Timestamptz(3)
+  // Settings › Notifications (F11): the evening review and the still-open one, each on or off at its time, and the
+  // check-in warning.
+  reviewOn         Boolean        @default(true) @map("review_on")
+  reviewAt         DateTime       @default(dbgenerated("'20:00:00'::time without time zone")) @map("review_at") @db.Time(0)
+  stillOpenOn      Boolean        @default(true) @map("still_open_on")
+  stillOpenAt      DateTime       @default(dbgenerated("'18:00:00'::time without time zone")) @map("still_open_at") @db.Time(0)
+  checkInWarningOn Boolean        @default(true) @map("check_in_warning_on")
+  // The Nudge day each of the first two was last sent for, so each goes once a day.
+  reviewSentFor    DateTime?      @map("review_sent_for") @db.Date
+  stillOpenSentFor DateTime?      @map("still_open_sent_for") @db.Date
   aiCalls          AiCall[]
   starEvents       StarEvent[]
   checkInDays      CheckInDay[]
   settledDays      SettledDay[]
   notes            Note[]
   noteTags         NoteTag[]
+  reminders        Reminder[]
+  devices          Device[]
 
   @@map("users")
 }
@@ -95,6 +109,7 @@ model Friend {
   bubbleMembers  BubbleMember[]
   drafts         Bubble[]       @relation("DraftFriend")
   noteTags       NoteTag[]
+  reminders      Reminder[]
 
   @@unique([id, userId])
   @@index([userId])
@@ -206,6 +221,7 @@ model Bubble {
   pipChanges         PipChange[]
   makesUpFor         Bubble?        @relation("MakesUp", fields: [makesUpForBubbleId], references: [id], onDelete: SetNull)
   madeUpBy           Bubble[]       @relation("MakesUp")
+  reminder           Reminder?
 
   @@index([makesUpForBubbleId])
   @@index([draftFriendId])
@@ -354,6 +370,8 @@ model CheckInDay {
   settledAt    DateTime? @map("settled_at") @db.Timestamptz(3)
   // submit, closed or unvisited.
   settledBy    String?   @map("settled_by")
+  // When the "Check-in closes at 8:40 PM" warning went, so it goes once (F11).
+  warnedAt     DateTime? @map("warned_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -419,4 +437,76 @@ model NoteTag {
   @@index([friendId])
   @@index([userId])
   @@map("note_tags")
+}
+
+// Something to remember, for a friend or Just me (F11, specs/012-reminders): one title, any number of pings. Never a
+// bubble: no stars, no streak. Checks in migration 0019 hold the limits.
+model Reminder {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  // Empty = Just me; (friend, you) must be one of your own friends.
+  friendId      String?        @map("friend_id") @db.Uuid
+  // 1 to 140 characters.
+  what          String
+  details       String         @default("")
+  // WHEN IT HAPPENS: the day of the thing itself, for reference.
+  happensOn     DateTime?      @map("happens_on") @db.Date
+  // The promise this is the reminder of: at most one per promise, set when made and never changed (Q33).
+  promiseId     String?        @unique @map("promise_id") @db.Uuid
+  // The promise card's Remind me row switched off: kept, and nothing pings. Only on a promise's reminder.
+  switchedOffAt DateTime?      @map("switched_off_at") @db.Timestamptz(3)
+  // WHEN IT HAPPENS, or with none the last ping's day; set directly by New day. Empty = No day yet.
+  day           DateTime?      @db.Date
+  // Keep it: out of the tray until its next ping's day.
+  clearedOn     DateTime?      @map("cleared_on") @db.Date
+  // What the last done, New day or Keep it replaced, for Undo within 10 seconds.
+  undo          Json?
+  // The app's id for the request that made it: a resend makes nothing twice.
+  actionId      String         @map("action_id") @db.Uuid
+  doneAt        DateTime?      @map("done_at") @db.Timestamptz(3)
+  // In Recently deleted since then (30 days).
+  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  friend        Friend?        @relation(fields: [friendId, userId], references: [id, userId], onDelete: Cascade)
+  promise       Bubble?        @relation(fields: [promiseId], references: [id], onDelete: Cascade)
+  pings         ReminderPing[]
+
+  @@unique([userId, actionId])
+  @@index([friendId])
+  @@map("reminders")
+}
+
+// One notification a reminder sends, at a day and time on your clock in your current time zone (F11).
+model ReminderPing {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reminderId String    @map("reminder_id") @db.Uuid
+  // The calendar date the clock shows, not the Nudge day (rules/day.ts dayOrderTime).
+  day        DateTime  @db.Date
+  time       DateTime  @db.Time(0)
+  // Taken by a run of the ping job; one claimed over 5 minutes ago and not sent is sent again.
+  claimedAt  DateTime? @map("claimed_at") @db.Timestamptz(3)
+  sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  reminder   Reminder  @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+
+  @@unique([reminderId, day, time])
+  @@map("reminder_pings")
+}
+
+// An iPhone that gets your pings by APNs (F11). One row per phone, upserted by token; a token Apple calls gone is deleted.
+model Device {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  token       String   @unique
+  // sandbox (builds from Xcode) or production (TestFlight, the App Store).
+  environment String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("devices")
 }
