@@ -76,9 +76,12 @@ describe("a promise's default pings", () => {
           const today = dayAt(zone, now).date;
           const time = `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
           const day = addDays(today, ahead);
+          const promise = momentOf(zone, promiseMoment(day, time)).getTime();
+          // Between midnight and 3 AM, tomorrow's earliest promises are less than an hour away: then the default has
+          // passed, and the test above covers it.
+          fc.pre(promise - 60 * 60_000 > now.getTime());
           const [ping, ...more] = defaultPromisePings(zone, now, { day, time });
           if (ping === undefined) return false;
-          const promise = momentOf(zone, promiseMoment(day, time)).getTime();
           return more.length === 0 && momentOf(zone, ping).getTime() === promise - 60 * 60_000;
         },
       ),
@@ -97,6 +100,12 @@ describe("a reminder's default pings", () => {
     expect(defaultReminderPings(NY, new Date(MON_10AM.getTime() + 30_000), { day: "2026-12-14" })).toEqual([
       { day: "2026-12-14", time: "11:01" },
     ]);
+  });
+
+  // The day Today shows ends at 3 AM: at 1:30 AM on Tuesday it's still Monday, so a blank card for today pings an hour
+  // from now, not Tuesday at 9 AM. Break: the calendar date used for today.
+  it("reads today as the day the app shows, until 3 AM", () => {
+    expect(defaultReminderPings(NY, at(NY, "2026-12-15", "01:30"), {})).toEqual([{ day: "2026-12-15", time: "02:30" }]);
   });
 
   // F11a and spec 1: "With WHEN IT HAPPENS set ('Noah leaves for Indonesia', Mar 28), it pings a week before at 9 AM";

@@ -1,5 +1,6 @@
 // Reminders' rules (specs/012-reminders, spec.md and plan.md "API"): the default pings of a reminder and of a promise.
-// Pure: every rule takes the time zone and the moment it runs at.
+// Pure: every rule takes the time zone and the moment it runs at. Pings ring at real moments, so these read the real
+// day, never staging's pretend days (Next day).
 //
 // A ping is a calendar date and a clock time in the owner's current time zone (reminder_pings), never the Nudge day:
 // a promise at 12:30 AM on its Monday is Tuesday 12:30 AM on the calendar, so its hour-before ping is Monday 11:30 PM.
@@ -14,7 +15,7 @@ export interface Ping {
 
 // A reminder with no time pings at 9 AM (F11), as does New day and a promise with no time.
 export const MORNING = "09:00";
-// A promise this many days ahead or more pings a week before too.
+// A promise more than this many days ahead also pings a week before.
 const WEEK = 7;
 
 const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -81,7 +82,8 @@ export function defaultReminderPings(
   now: Date,
   card: { day?: string | undefined; time?: string | undefined; happensOn?: string | undefined },
 ): Ping[] {
-  const today = localAt(timeZone, now).day;
+  // Today is the Nudge day the app shows (at 1 AM, still yesterday), as for a promise.
+  const today = dayAt(timeZone, now).date;
   if (card.happensOn !== undefined) {
     const weekBefore = addDays(card.happensOn, -WEEK);
     const day = dayNumber(weekBefore) < dayNumber(today) ? today : weekBefore;
