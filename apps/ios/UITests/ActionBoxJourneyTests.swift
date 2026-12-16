@@ -6,7 +6,8 @@ import XCTest
 final class ActionBoxJourneyTests: XCTestCase {
     /// Tim, 2026-12-16 ("This looks better for sure"; `specs/014-quick-promise`): on Today, ＋ Promise, ＋ Reminder
     /// and ＋ Note sit above the action bar without opening the box. (Sample Today's ＋ Promise opens nothing; the new
-    /// promise card has its own journey.) Break: the chips only inside the box again, or drawn under the bar.
+    /// promise card has its own journey.) Break: the chips only inside the box again, drawn under the bar, or leaving the
+    /// reminders tray open behind what they open.
     @MainActor
     func testTodayShowsTheMakeChipsAboveTheBar() throws {
         let app = XCUIApplication()
@@ -21,6 +22,13 @@ final class ActionBoxJourneyTests: XCTestCase {
         XCTAssertLessThan(promise.frame.maxY, bar.frame.minY, "The chips should sit above the action bar")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The chips show without the keyboard")
         attachScreenshot(named: "today-chips")
+
+        // A chip closes the reminders tray (from /code-review on #501): what it opens never shows over the tray.
+        app.buttons["Reminders"].firstMatch.tap()
+        let tray = app.staticTexts["No reminders today"]
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "The reminders button should open the tray")
+        app.buttons["New note"].tap()
+        XCTAssertTrue(tray.waitForNonExistence(timeout: 5), "A chip should close the reminders tray")
     }
 
     /// Tim, 2026-12-15: "The text bubble should be bigger, like a normal text bubble size… it should expand once we get

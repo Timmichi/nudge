@@ -88,10 +88,13 @@ struct BottomChrome: View {
         }
     }
 
-    /// What isn't built yet says so. The box closes first, keeping what was typed, so its frost never hides the words
-    /// (from CodeRabbit).
+    /// What isn't built yet says so. The box and the reminders tray close first, keeping what was typed, so neither
+    /// hides the words (from CodeRabbit; the tray from /code-review on #501).
     private func soon(_ words: String) {
-        withAnimation(motion) { chrome.boxOpen = false }
+        withAnimation(motion) {
+            chrome.boxOpen = false
+            chrome.trayOpen = false
+        }
         onSoon(words)
     }
 
@@ -203,7 +206,10 @@ struct BottomChrome: View {
         MakeChips(
             onSoftPage: !onToday, glass: glass,
             onPromise: {
-                withAnimation(motion) { chrome.boxOpen = false }
+                withAnimation(motion) {
+                    chrome.boxOpen = false
+                    chrome.trayOpen = false
+                }
                 onPromise()
             },
             onReminder: { soon("Reminders are coming soon") },
