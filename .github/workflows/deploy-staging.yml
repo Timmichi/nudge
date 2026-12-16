@@ -318,7 +318,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      actions: read # whether a newer run has started its upload
+      actions: read # whether a newer run has uploaded
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -339,12 +339,12 @@ jobs:
           xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
             -onlyUsePackageVersionsFromResolvedFile -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages"
       # TestFlight refuses a build number lower than one it already has, and runs reach this job out of order (each
-      # waits a while for a Mac). So a run skips only once a newer run on main has started this job: that one uploads,
-      # or has uploaded, a higher number. Otherwise it uploads even if main has moved on, since a newer run that hasn't
-      # started yet uploads a higher number after it (one upload at a time: the concurrency group above). A re-run of
-      # an older commit follows the same rule. "Only main's newest commit uploads" skipped every run while merges kept
-      # coming, since each one's turn came after the next merge.
-      - name: Has a newer run on main started its upload?
+      # waits a while for a Mac). So a run skips only once a newer run on main has uploaded, or may have (its upload
+      # step ran or is running). Otherwise it uploads even if main has moved on, since a newer run that hasn't got here
+      # yet uploads a higher number after it (one upload at a time: the concurrency group above). A re-run of an older
+      # commit follows the same rule. "Only main's newest commit uploads" skipped every run while merges kept coming,
+      # since each one's turn came after the next merge.
+      - name: Has a newer run on main uploaded?
         id: newest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -353,7 +353,7 @@ jobs:
           if [ -z "$newer" ]; then
             echo "upload=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Not uploading run $GITHUB_RUN_NUMBER ($GITHUB_SHA): run $newer, newer, has started its upload, so its build number is higher."
+            echo "::notice::Not uploading run $GITHUB_RUN_NUMBER ($GITHUB_SHA): run $newer, newer, has uploaded (or may have) a higher build number."
             echo "upload=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Build, check, sign and upload Nudge Staging

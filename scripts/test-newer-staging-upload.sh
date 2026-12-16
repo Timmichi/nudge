@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/newer-staging-upload.sh against a stand-in for `gh` (no network). A run skips its TestFlight upload only
-# once a newer run on main has started its upload job, since TestFlight refuses a lower build number; otherwise it
+# once a newer run on main has uploaded, or may have, since TestFlight refuses a lower build number; otherwise it
 # uploads, even if main has moved on (plan.md "TestFlight", "Build numbers").
 set -uo pipefail
 
@@ -33,15 +33,22 @@ chmod +x "$work/bin/gh"
 echo '{"id": 100, "run_number": 50, "workflow_id": 7, "created_at": "2026-12-16T03:00:00Z"}' >"$work/run.json"
 runs() { jq -n '[{workflow_runs: [$ARGS.positional[] | tonumber | {id: (. + 50), run_number: .}]}]' --args "$@" >"$work/runs.json"; }
 # jobs <run id> <attempt:state>...: the run's upload job in each attempt (its other jobs have all run). State "waiting"
-# (for a Mac, or for the upload before it), "ran", or "cancelled" (replaced while waiting by a newer run's upload).
+# (for a Mac, or for the upload before it), "cancelled" (replaced while waiting by a newer run's upload), "uploading",
+# "uploaded", "upload-failed" (the upload step failed: it may have uploaded), or "failed-early" (a step before the
+# upload failed, so the upload step was skipped).
 jobs() {
   local id=$1; shift
-  jq -n --argjson id "$id" '[{jobs: [$ARGS.positional[] | split(":") | (.[0] | tonumber) as $a
-    | {run_id: $id, run_attempt: $a, name: "publish-image / api", status: "completed", conclusion: "success", steps: [{name: "Set up job"}]},
+  jq -n --argjson id "$id" '
+    def steps($upload): [{name: "Set up job", conclusion: "success"}, {name: "Build, check, sign and upload Nudge Staging"} + $upload];
+    [{jobs: [$ARGS.positional[] | split(":") | (.[0] | tonumber) as $a
+    | {run_id: $id, run_attempt: $a, name: "publish-image / api", status: "completed", conclusion: "success", steps: steps({conclusion: "skipped"})},
       {run_id: $id, run_attempt: $a, name: "publish-image / app"} + {
         waiting: {status: "pending", conclusion: null, steps: []},
-        ran: {status: "completed", conclusion: "success", steps: [{name: "Set up job"}]},
-        cancelled: {status: "completed", conclusion: "cancelled", steps: []}}[.[1]]]}]' --args "$@" >"$work/jobs-$id.json"
+        cancelled: {status: "completed", conclusion: "cancelled", steps: []},
+        uploading: {status: "in_progress", conclusion: null, steps: steps({status: "in_progress", conclusion: null})},
+        uploaded: {status: "completed", conclusion: "success", steps: steps({conclusion: "success"})},
+        "upload-failed": {status: "completed", conclusion: "failure", steps: steps({conclusion: "failure"})},
+        "failed-early": {status: "completed", conclusion: "failure", steps: steps({conclusion: "skipped"})}}[.[1]]]}]' --args "$@" >"$work/jobs-$id.json"
 }
 
 failures=0
@@ -53,7 +60,7 @@ check() { # check <expected output> <case name>
   if [ "$got" = "$1" ]; then echo "ok:   $2"; else echo "FAIL: $2 (got '$got', expected '$1')"; failures=$((failures + 1)); fi
 }
 
-jobs 100 1:ran
+jobs 100 1:uploading
 runs 50
 check "" "no newer run on main: upload"
 
@@ -61,24 +68,30 @@ runs 50 51
 jobs 101 1:waiting
 check "" "main has moved on, but the newer run's upload hasn't started: upload (it uploads a higher number later)"
 
-jobs 101 1:ran
-check "51" "a newer run has run its upload: skip"
+jobs 101 1:uploaded
+check "51" "a newer run has uploaded: skip"
+
+jobs 101 1:upload-failed
+check "51" "a newer run's upload step failed (it may have uploaded): skip"
 
 jobs 101 1:cancelled
 check "" "a newer run's upload was cancelled before it started: upload"
 
+jobs 101 1:failed-early
+check "" "a newer run failed before its upload step: upload"
+
 runs 50 51 52
 jobs 101 1:cancelled
-jobs 102 1:ran
-check "52" "of two newer runs, the later one has run its upload: skip"
+jobs 102 1:uploaded
+check "52" "of two newer runs, the later one has uploaded: skip"
 
 runs 50 51
-jobs 101 1:ran 2:waiting
+jobs 101 1:uploaded 2:waiting
 check "51" "a newer run uploaded, then was re-run and waits: skip (its first build is already higher)"
 
 runs 49 50
-jobs 99 1:ran
-check "" "only an older run has run its upload: upload"
+jobs 99 1:uploaded
+check "" "only an older run has uploaded: upload"
 
 touch "$work/down"
 if run >/dev/null 2>&1; then
