@@ -43,13 +43,13 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
 
 ## Acceptance criteria
 
-- A reminder can't be saved without WHAT and at least one ping in the future; one friend or Just me.
+- A reminder can't be made without WHAT and at least one ping in the future; one friend or Just me.
 - Each ping arrives once, at its time in your current time zone, on a physical iPhone with Nudge closed (staging).
 - A done, deleted or switched-off reminder never pings; a called-off promise's reminder never pings; Undo of the
   call-off brings its pings back.
 - The tray and the reminders button agree on the count; a reminder never appears on Today's board or in its count.
-- A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise at 12:30 AM
-  on its day pings the evening before by the calendar) and daylight-saving nights (rule tests).
+- A promise's default pings match the three cases above, across time zones, the 3 AM day end (a promise on Monday at
+  12:30 AM, Tuesday by the calendar, pings Monday at 11:30 PM) and daylight-saving nights (rule tests).
 - "Move it too" shifts every ping by the same amount; "Keep it as it is" changes none.
 - The evening review lists tomorrow's promises at the time set, once; the 6 PM one comes only with something open;
   neither comes after 3 days without an open, and both come back on the next open.
