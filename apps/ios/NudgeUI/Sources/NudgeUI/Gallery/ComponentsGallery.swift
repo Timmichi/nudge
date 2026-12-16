@@ -5,6 +5,7 @@ public struct ComponentsGallery: View {
     @State private var sheetShown: Bool
     @State private var questionShown = false
     @State private var promiseShown = false
+    @State private var consentShown = false
     @State private var sampleChoice = 0
     @State private var sampleSearch = ""
     @FocusState private var sampleSearchFocused: Bool
@@ -56,6 +57,8 @@ public struct ComponentsGallery: View {
                 ChatCardsStates()
                 Text("Listening bar").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ListeningBarStates()
+                Text("Crisis screen").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                CrisisScreen {}.frame(height: 560)
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                 NudgeButton("Already showed up", systemImage: "checkmark") {}
                 HStack(spacing: NudgeSpace.s) {
@@ -91,6 +94,7 @@ public struct ComponentsGallery: View {
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
                 NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }
                 NudgeButton("Open the sample promise", kind: .outlined) { promiseShown = true }
+                NudgeButton("Open the consent sheet", kind: .outlined) { consentShown = true }
             }
             .padding(NudgeSpace.page)
         }
@@ -109,6 +113,9 @@ public struct ComponentsGallery: View {
             }
         }
         .nudgeSheet(isPresented: $promiseShown) { PromiseSheetSample() }
+        .nudgeSheet(isPresented: $consentShown) {
+            AgentConsentSheet(allow: { consentShown = false }, notNow: { consentShown = false })
+        }
         .nudgeSheet(isPresented: $questionShown) {
             NudgeSheet(
                 eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",

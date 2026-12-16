@@ -76,6 +76,15 @@ struct NudgeUISnapshotTests {
             ListeningBarStates(), named: "listening-bar-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
+    /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
+    /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func crisisScreen(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            CrisisScreen {}.frame(height: 600), named: "crisis-screen-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
