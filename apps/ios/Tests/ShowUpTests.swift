@@ -106,6 +106,8 @@ struct ShowUpTests {
         // From /code-review: a short label joined on can make 10 digits too; letters follow an area code, and 611 isn't
         // one (N11 codes are reserved).
         #expect(ContactNumbers.callLink("555-1234-Mob") == nil)
+        // From /code-review: a 7-digit number starting with 1 isn't a 1 and an area code ("123-4567" isn't 1 234 567).
+        #expect(ContactNumbers.callLink("123-4567-Home") == nil)
         #expect(ContactNumbers.callLink("555.1234.Fax") == nil)
         #expect(ContactNumbers.callLink("611-SUPPORT") == nil)
         #expect(ContactNumbers.callLink("*86 voicemail") == nil)
@@ -142,6 +144,25 @@ struct ShowUpTests {
         #expect(ContactNumbers.lookup(after: failed, fullAccess: true) == .failed)
         // From /code-review: with limited access an unknown error still sends you to Settings, as before.
         #expect(ContactNumbers.lookup(after: failed, fullAccess: false) == .notAllowed)
+    }
+
+    /// Breaks if a contact just picked is asked for again when it can't be read back (with "only these contacts" a
+    /// contact not shared can fail as gone, not shared or any other way), though the picker already gave its numbers.
+    @Test func aPickedContactKeepsThePickersNumbers() {
+        let numbers = [ContactNumbers.Number(label: "mobile", digits: "555 123 4567")]
+        #expect(ContactNumbers.afterPicking(.gone, pickerNumbers: numbers) == .numbers(numbers))
+        #expect(ContactNumbers.afterPicking(.notAllowed, pickerNumbers: numbers) == .numbers(numbers))
+        #expect(ContactNumbers.afterPicking(.failed, pickerNumbers: numbers) == .numbers(numbers))
+        #expect(ContactNumbers.afterPicking(.gone, pickerNumbers: []) == .gone)
+    }
+
+    /// Breaks if a number Nudge can't read ("555-1234 Home") says to use Call, which can't call it either, or blames
+    /// the phone; a code only Call can dial (*86) still points to Call.
+    @Test func noLinkSaysWhereToDialIt() {
+        #expect(ContactNumbers.noLink("555-1234 Home", .faceTime) == ContactNumbers.noLink("555-1234 Home", .phone))
+        #expect(ContactNumbers.noLink("555-1234 Home", .phone).contains("Dial it in the Phone app"))
+        #expect(!ContactNumbers.noLink("555-1234 Home", .phone).contains("Your phone won't"))
+        #expect(ContactNumbers.noLink("*86", .faceTime) == "FaceTime can't call *86. Use Call instead.")
     }
 
     /// Breaks if FaceTime (Tim, 2026-12-15) cleans a number differently from Call, so it rings someone else, or offers a

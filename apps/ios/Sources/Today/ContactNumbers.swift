@@ -64,6 +64,27 @@ enum ContactNumbers {
         }
     }
 
+    /// A contact just picked, as read: with "only these contacts" one picked but not shared can't be read back (as
+    /// gone, not shared or otherwise), so the picker's own copy has its numbers for this call.
+    nonisolated static func afterPicking(_ found: Lookup, pickerNumbers: [Number]) -> Lookup {
+        if case .numbers = found { return found }
+        return pickerNumbers.isEmpty ? found : .numbers(pickerNumbers)
+    }
+
+    /// Why Call or FaceTime didn't start, when there's no link for the number: one only Call can dial (*86), or one
+    /// Nudge can't tell the number in ("555-1234 Home").
+    static func noLink(_ number: String, _ way: Way) -> String {
+        if way == .faceTime, callLink(number, .phone) != nil { return refused(number, way) }
+        return "Nudge can't tell which number \"\(number)\" is. Dial it in the Phone app."
+    }
+
+    /// Why Call or FaceTime didn't start, when the phone refused the link (some won't open from an app, like *86).
+    static func refused(_ number: String, _ way: Way) -> String {
+        way == .phone
+            ? "Your phone won't call \(number) from Nudge. Dial it in the Phone app."
+            : "FaceTime can't call \(number). Use Call instead."
+    }
+
     /// How Call reaches them: the Phone app, or FaceTime (Tim, 2026-12-15).
     enum Way {
         case phone, faceTime
@@ -95,6 +116,9 @@ enum ContactNumbers {
         // Whether the next word is joined on: right after a digit, a hyphen or a dot.
         var joined = false
         var plus = false
+        // How many digits each run has ("1-800-555": 1, 3, 3), to tell an area code from a local number.
+        var groups: [Int] = []
+        var afterDigit = false
         var rest = main[...]
         while let character = rest.first {
             if character.isLetter {
@@ -105,7 +129,9 @@ enum ContactNumbers {
                 let pause = word.lowercased().allSatisfy { $0 == "p" || $0 == "w" }
                 if typeable, !pause, digits < 10 {
                     // A label or a vanity number's letters: letters only when they finish one whole number.
-                    guard joined, let letters = vanityDigits(word + rest, after: kept) else { return nil }
+                    guard joined, let letters = vanityDigits(word + rest, after: kept, groups: groups) else {
+                        return nil
+                    }
                     kept += letters
                     break
                 }
@@ -116,9 +142,17 @@ enum ContactNumbers {
             if character == "+", digits == 0 { plus = true }
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
                 kept.append(character)
-                if character.isNumber { digits += 1 }
+                if character.isNumber {
+                    if afterDigit, let last = groups.indices.last {
+                        groups[last] += 1
+                    } else {
+                        groups.append(1)
+                    }
+                    digits += 1
+                }
             }
             joined = character.isNumber || character == "-" || character == "."
+            afterDigit = character.isASCII && character.isNumber
             rest = rest.dropFirst()
         }
         if way == .faceTime, kept.contains(where: { $0 == "*" || $0 == "#" }) { return nil }
@@ -129,10 +163,10 @@ enum ContactNumbers {
     }
 
     /// What the rest of a vanity number stands for, from its first word ("FLOWERS": "3569377"), when it's shaped like
-    /// one: the digits before it are an area code (2 to 9 first, never an N11 code like 611), or that and an exchange,
-    /// after an optional 1; every word is joined on by a hyphen or a dot; and the whole number is 10 digits, or 11
+    /// one: the digits before it are an area code (3 digits, 2 to 9 first, never an N11 code like 611), or that and a
+    /// 3-digit exchange, after an optional 1 of its own ("1-800-555", never "123-4567"); every word is joined on by a hyphen or a dot; and the whole number is 10 digits, or 11
     /// after a leading 1. Nil otherwise, so a label ("555-1234-Mob", "611-SUPPORT") is never dialled.
-    private static func vanityDigits(_ rest: Substring, after kept: String) -> String? {
+    private static func vanityDigits(_ rest: Substring, after kept: String, groups: [Int]) -> String? {
         var tail = ""
         var previous: Character = "-"
         for character in rest {
@@ -148,8 +182,10 @@ enum ContactNumbers {
             previous = character
         }
         let before = kept.filter(\.isNumber)
-        let local = [4, 7].contains(before.count) && before.hasPrefix("1") ? String(before.dropFirst()) : before
-        guard [3, 6].contains(local.count), let first = local.first, first != "0", first != "1",
+        let withOne = groups.first == 1 && before.hasPrefix("1")
+        let local = withOne ? String(before.dropFirst()) : before
+        let runs = Array(groups.dropFirst(withOne ? 1 : 0))
+        guard runs == [3] || runs == [3, 3], let first = local.first, first != "0", first != "1",
             !local.dropFirst().hasPrefix("11")
         else { return nil }
         let whole = before + tail
