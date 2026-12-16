@@ -173,7 +173,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
     }
 
     /// Tim, 2026-12-16 (specs/013-edit-in-place, "Moving the day"): a day that ends the Kept your word bonus says so and
-    /// saves nothing until its button is tapped; Back leaves the day as it was. Break: a costly day saving as soon as
+    /// saves nothing until its button is tapped; Back leaves the day as it was; moving back brings the bonus back. Break: a costly day saving as soon as
     /// it's tapped (edit in place's half second), or Back keeping the day tapped.
     @MainActor
     func testADayWithACostWaitsForItsButton() throws {
@@ -211,6 +211,24 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The button should move it, saved")
         XCTAssertNotEqual(day.label, before, "The day row should say the new day")
         attachScreenshot(named: "moved-with-the-button")
+
+        // Tim, 2026-12-16: back on its first day the bonus is back. Picking it again is free: it saves at once, and
+        // the later day warns again. Break: moving back waiting for a button, or the bonus staying gone.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+        sleep(7)
+        day.tap()
+        let firstDay = calendarDay(app, tomorrow)
+        XCTAssertTrue(firstDay.waitForExistence(timeout: 5), "The Day page should open again")
+        firstDay.tap()
+        XCTAssertTrue(waitUntil(timeout: 10) { day.label == before }, "Its first day again should move it at once")
+        XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The move back should save")
+        sleep(2)
+        day.tap()
+        laterDay = calendarDay(app, later)
+        XCTAssertTrue(laterDay.waitForExistence(timeout: 5), "The Day page should open again")
+        laterDay.tap()
+        XCTAssertTrue(cost.waitForExistence(timeout: 5), "Back on its first day, moving away should warn again")
+        attachScreenshot(named: "bonus-back")
     }
 
     /// A day in the Day page's calendar, turning the month when it's in another one: the page opens on the month of the
