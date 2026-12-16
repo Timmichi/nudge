@@ -7,6 +7,8 @@ import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 export function answerBadRequests(app: FastifyInstance): void {
   app.setErrorHandler((error, _request, reply) => {
     const status = (error as { statusCode?: unknown }).statusCode;
+    // Over a route's rate limit (the agent's 5 a minute).
+    if (status === 429) return reply.code(429).send({ error: "too_many" });
     const clientError = typeof status === "number" && status >= 400 && status < 500;
     if (hasZodFastifySchemaValidationErrors(error) || clientError) return reply.code(400).send({ error: "bad_request" });
     throw error;

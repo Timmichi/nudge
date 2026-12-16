@@ -469,6 +469,267 @@ extension Components {
                 case done
             }
         }
+        /// - Remark: Generated from `#/components/schemas/AgentAnswerInput`.
+        internal struct AgentAnswerInput: Codable, Hashable, Sendable {
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/outcome`.
+            internal enum outcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case answered = "answered"
+                case off_topic = "off_topic"
+                case cannot_help = "cannot_help"
+                case crisis = "crisis"
+                case paused = "paused"
+                case daily_limit = "daily_limit"
+                case no_consent = "no_consent"
+            }
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/outcome`.
+            internal var outcome: Components.Schemas.AgentAnswerInput.outcomePayload
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/line`.
+            internal var line: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer`.
+            internal struct answerPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/kind`.
+                internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case cards = "cards"
+                    case ideas = "ideas"
+                    case feedback = "feedback"
+                }
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/kind`.
+                internal var kind: Components.Schemas.AgentAnswerInput.answerPayload.kindPayload
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload`.
+                internal struct cardsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/kind`.
+                    internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case promise = "promise"
+                        case reminder = "reminder"
+                        case note = "note"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/kind`.
+                    internal var kind: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.kindPayload
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/what`.
+                    internal var what: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/details`.
+                    internal var details: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/line`.
+                    internal var line: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/day`.
+                    internal var day: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/time`.
+                    internal var time: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/happensOn`.
+                    internal var happensOn: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
+                    internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.countsAsPayload?
+                    /// A promise's friends, or a reminder's or note's one friend
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/friendIds`.
+                    internal var friendIds: [Swift.String]
+                    /// Names that aren't exactly one of your friends: "Who is Lily?"
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/unknownNames`.
+                    internal var unknownNames: [Swift.String]
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/pingsPayload`.
+                    internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/pingsPayload/day`.
+                        internal var day: Swift.String
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/pingsPayload/time`.
+                        internal var time: Swift.String
+                        /// Creates a new `pingsPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - day:
+                        ///   - time:
+                        internal init(
+                            day: Swift.String,
+                            time: Swift.String
+                        ) {
+                            self.day = day
+                            self.time = time
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case day
+                            case time
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/pings`.
+                    internal typealias pingsPayload = [Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayloadPayload]
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/pings`.
+                    internal var pings: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayload?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/needed`.
+                    internal var needed: [Swift.String]?
+                    /// Creates a new `cardsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kind:
+                    ///   - what:
+                    ///   - details:
+                    ///   - line:
+                    ///   - day:
+                    ///   - time:
+                    ///   - happensOn:
+                    ///   - countsAs:
+                    ///   - friendIds: A promise's friends, or a reminder's or note's one friend
+                    ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
+                    ///   - pings:
+                    ///   - needed:
+                    internal init(
+                        kind: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.kindPayload,
+                        what: Swift.String? = nil,
+                        details: Swift.String? = nil,
+                        line: Swift.String? = nil,
+                        day: Swift.String? = nil,
+                        time: Swift.String? = nil,
+                        happensOn: Swift.String? = nil,
+                        countsAs: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.countsAsPayload? = nil,
+                        friendIds: [Swift.String],
+                        unknownNames: [Swift.String],
+                        pings: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.pingsPayload? = nil,
+                        needed: [Swift.String]? = nil
+                    ) {
+                        self.kind = kind
+                        self.what = what
+                        self.details = details
+                        self.line = line
+                        self.day = day
+                        self.time = time
+                        self.happensOn = happensOn
+                        self.countsAs = countsAs
+                        self.friendIds = friendIds
+                        self.unknownNames = unknownNames
+                        self.pings = pings
+                        self.needed = needed
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case kind
+                        case what
+                        case details
+                        case line
+                        case day
+                        case time
+                        case happensOn
+                        case countsAs
+                        case friendIds
+                        case unknownNames
+                        case pings
+                        case needed
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cards`.
+                internal typealias cardsPayload = [Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cards`.
+                internal var cards: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayload?
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/offerNote`.
+                internal var offerNote: Swift.Bool?
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload`.
+                internal struct ideasPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/text`.
+                    internal var text: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/details`.
+                    internal var details: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideasPayload/countsAs`.
+                    internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload.countsAsPayload
+                    /// Creates a new `ideasPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - text:
+                    ///   - details:
+                    ///   - countsAs:
+                    internal init(
+                        text: Swift.String,
+                        details: Swift.String,
+                        countsAs: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload.countsAsPayload
+                    ) {
+                        self.text = text
+                        self.details = details
+                        self.countsAs = countsAs
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case text
+                        case details
+                        case countsAs
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideas`.
+                internal typealias ideasPayload = [Components.Schemas.AgentAnswerInput.answerPayload.ideasPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/ideas`.
+                internal var ideas: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayload?
+                /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/words`.
+                internal var words: Swift.String?
+                /// Creates a new `answerPayload`.
+                ///
+                /// - Parameters:
+                ///   - kind:
+                ///   - cards:
+                ///   - offerNote:
+                ///   - ideas:
+                ///   - words:
+                internal init(
+                    kind: Components.Schemas.AgentAnswerInput.answerPayload.kindPayload,
+                    cards: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayload? = nil,
+                    offerNote: Swift.Bool? = nil,
+                    ideas: Components.Schemas.AgentAnswerInput.answerPayload.ideasPayload? = nil,
+                    words: Swift.String? = nil
+                ) {
+                    self.kind = kind
+                    self.cards = cards
+                    self.offerNote = offerNote
+                    self.ideas = ideas
+                    self.words = words
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case kind
+                    case cards
+                    case offerNote
+                    case ideas
+                    case words
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer`.
+            internal var answer: Components.Schemas.AgentAnswerInput.answerPayload?
+            /// Creates a new `AgentAnswerInput`.
+            ///
+            /// - Parameters:
+            ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///   - line:
+            ///   - answer:
+            internal init(
+                outcome: Components.Schemas.AgentAnswerInput.outcomePayload,
+                line: Swift.String? = nil,
+                answer: Components.Schemas.AgentAnswerInput.answerPayload? = nil
+            ) {
+                self.outcome = outcome
+                self.line = line
+                self.answer = answer
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case outcome
+                case line
+                case answer
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Friend`.
         internal struct Friend: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Friend/id`.
@@ -932,6 +1193,267 @@ extension Components {
                 case promiseId
                 case on
                 case done
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/AgentAnswer`.
+        internal struct AgentAnswer: Codable, Hashable, Sendable {
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/outcome`.
+            internal enum outcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case answered = "answered"
+                case off_topic = "off_topic"
+                case cannot_help = "cannot_help"
+                case crisis = "crisis"
+                case paused = "paused"
+                case daily_limit = "daily_limit"
+                case no_consent = "no_consent"
+            }
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/outcome`.
+            internal var outcome: Components.Schemas.AgentAnswer.outcomePayload
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/line`.
+            internal var line: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer`.
+            internal struct answerPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/kind`.
+                internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case cards = "cards"
+                    case ideas = "ideas"
+                    case feedback = "feedback"
+                }
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/kind`.
+                internal var kind: Components.Schemas.AgentAnswer.answerPayload.kindPayload
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload`.
+                internal struct cardsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/kind`.
+                    internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case promise = "promise"
+                        case reminder = "reminder"
+                        case note = "note"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/kind`.
+                    internal var kind: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.kindPayload
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/what`.
+                    internal var what: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/details`.
+                    internal var details: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/line`.
+                    internal var line: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/day`.
+                    internal var day: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/time`.
+                    internal var time: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/happensOn`.
+                    internal var happensOn: Swift.String?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
+                    internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.countsAsPayload?
+                    /// A promise's friends, or a reminder's or note's one friend
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/friendIds`.
+                    internal var friendIds: [Swift.String]
+                    /// Names that aren't exactly one of your friends: "Who is Lily?"
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/unknownNames`.
+                    internal var unknownNames: [Swift.String]
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/pingsPayload`.
+                    internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/pingsPayload/day`.
+                        internal var day: Swift.String
+                        /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/pingsPayload/time`.
+                        internal var time: Swift.String
+                        /// Creates a new `pingsPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - day:
+                        ///   - time:
+                        internal init(
+                            day: Swift.String,
+                            time: Swift.String
+                        ) {
+                            self.day = day
+                            self.time = time
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case day
+                            case time
+                        }
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/pings`.
+                    internal typealias pingsPayload = [Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayloadPayload]
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/pings`.
+                    internal var pings: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayload?
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/needed`.
+                    internal var needed: [Swift.String]?
+                    /// Creates a new `cardsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - kind:
+                    ///   - what:
+                    ///   - details:
+                    ///   - line:
+                    ///   - day:
+                    ///   - time:
+                    ///   - happensOn:
+                    ///   - countsAs:
+                    ///   - friendIds: A promise's friends, or a reminder's or note's one friend
+                    ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
+                    ///   - pings:
+                    ///   - needed:
+                    internal init(
+                        kind: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.kindPayload,
+                        what: Swift.String? = nil,
+                        details: Swift.String? = nil,
+                        line: Swift.String? = nil,
+                        day: Swift.String? = nil,
+                        time: Swift.String? = nil,
+                        happensOn: Swift.String? = nil,
+                        countsAs: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.countsAsPayload? = nil,
+                        friendIds: [Swift.String],
+                        unknownNames: [Swift.String],
+                        pings: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.pingsPayload? = nil,
+                        needed: [Swift.String]? = nil
+                    ) {
+                        self.kind = kind
+                        self.what = what
+                        self.details = details
+                        self.line = line
+                        self.day = day
+                        self.time = time
+                        self.happensOn = happensOn
+                        self.countsAs = countsAs
+                        self.friendIds = friendIds
+                        self.unknownNames = unknownNames
+                        self.pings = pings
+                        self.needed = needed
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case kind
+                        case what
+                        case details
+                        case line
+                        case day
+                        case time
+                        case happensOn
+                        case countsAs
+                        case friendIds
+                        case unknownNames
+                        case pings
+                        case needed
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cards`.
+                internal typealias cardsPayload = [Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cards`.
+                internal var cards: Components.Schemas.AgentAnswer.answerPayload.cardsPayload?
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/offerNote`.
+                internal var offerNote: Swift.Bool?
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload`.
+                internal struct ideasPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/text`.
+                    internal var text: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/details`.
+                    internal var details: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/countsAs`.
+                    internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case text = "text"
+                        case call = "call"
+                        case think_of_them = "think_of_them"
+                        case play = "play"
+                        case give = "give"
+                        case help = "help"
+                        case meet_up = "meet_up"
+                    }
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideasPayload/countsAs`.
+                    internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload.countsAsPayload
+                    /// Creates a new `ideasPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - text:
+                    ///   - details:
+                    ///   - countsAs:
+                    internal init(
+                        text: Swift.String,
+                        details: Swift.String,
+                        countsAs: Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload.countsAsPayload
+                    ) {
+                        self.text = text
+                        self.details = details
+                        self.countsAs = countsAs
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case text
+                        case details
+                        case countsAs
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideas`.
+                internal typealias ideasPayload = [Components.Schemas.AgentAnswer.answerPayload.ideasPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/ideas`.
+                internal var ideas: Components.Schemas.AgentAnswer.answerPayload.ideasPayload?
+                /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/words`.
+                internal var words: Swift.String?
+                /// Creates a new `answerPayload`.
+                ///
+                /// - Parameters:
+                ///   - kind:
+                ///   - cards:
+                ///   - offerNote:
+                ///   - ideas:
+                ///   - words:
+                internal init(
+                    kind: Components.Schemas.AgentAnswer.answerPayload.kindPayload,
+                    cards: Components.Schemas.AgentAnswer.answerPayload.cardsPayload? = nil,
+                    offerNote: Swift.Bool? = nil,
+                    ideas: Components.Schemas.AgentAnswer.answerPayload.ideasPayload? = nil,
+                    words: Swift.String? = nil
+                ) {
+                    self.kind = kind
+                    self.cards = cards
+                    self.offerNote = offerNote
+                    self.ideas = ideas
+                    self.words = words
+                }
+                internal enum CodingKeys: String, CodingKey {
+                    case kind
+                    case cards
+                    case offerNote
+                    case ideas
+                    case words
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer`.
+            internal var answer: Components.Schemas.AgentAnswer.answerPayload?
+            /// Creates a new `AgentAnswer`.
+            ///
+            /// - Parameters:
+            ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///   - line:
+            ///   - answer:
+            internal init(
+                outcome: Components.Schemas.AgentAnswer.outcomePayload,
+                line: Swift.String? = nil,
+                answer: Components.Schemas.AgentAnswer.answerPayload? = nil
+            ) {
+                self.outcome = outcome
+                self.line = line
+                self.answer = answer
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case outcome
+                case line
+                case answer
             }
         }
     }

@@ -27,6 +27,8 @@ import { reminderRoutes } from "./modules/reminders/routes.js";
 import type { ReminderStore } from "./modules/reminders/store.js";
 import type { ReminderAnswers } from "./modules/reminders/answers.js";
 import { reminderAnswerRoutes } from "./modules/reminders/answer-routes.js";
+import type { Agent } from "./modules/agent/agent.js";
+import { agentRoutes } from "./modules/agent/routes.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
 import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
@@ -64,6 +66,8 @@ export interface AppConfig {
   // Your reminders and their pings (reminders, reminder_pings). The server passes the real store; tests that don't use
   // reminders pass one that's never called.
   reminders: ReminderStore & ReminderAnswers;
+  // The chat's Nudge (specs/010-nudge-agent). Tests that don't use it leave it out.
+  agent?: Agent;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.
@@ -163,6 +167,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       defaultPingsRoute(config.users, config.now)(signedIn);
       reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       reminderAnswerRoutes(config.reminders, config.users, config.now)(signedIn);
+      if (config.agent !== undefined) signedIn.register(agentRoutes(config.agent, config.now));
       deletedRoutes(config.bubbles, config.friends, config.reminders, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
