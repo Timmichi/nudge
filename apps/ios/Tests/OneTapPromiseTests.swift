@@ -101,6 +101,18 @@ import Testing
         #expect(store.sheet?.id == "card-n1")
     }
 
+    // An answer the phone can't read may well have saved: Today reads again, and so does Coming up, where a promise
+    // for a later day shows. Break: Coming up keeping its old list (from CodeRabbit).
+    @Test func anUnreadableAnswerReadsComingUpAgainToo() async throws {
+        let (store, _) = await store(then: [.json(.ok, "{}"), Self.today(Self.soup())])
+        let soup = try #require(store.board?.days.first?.open.first)
+        var comingUpRead = false
+        store.afterSave = { comingUpRead = true }
+        await store.promise(soup, on: "2026-12-17", today: "2026-12-15")
+        for _ in 0..<20 where !comingUpRead { await Task.yield() }
+        #expect(comingUpRead)
+    }
+
     // The pill's day words: today, tomorrow, the week ahead by weekday, then the date. Break: "Promised for Tue 15" for
     // today, or a bare weekday for a day weeks away.
     @Test func thePillSaysTheDayPlainly() {

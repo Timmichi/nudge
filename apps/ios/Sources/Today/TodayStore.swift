@@ -440,7 +440,9 @@ import SwiftUI
             if reason != Saving.unreadable { moveStars(by: -stars) }
             redraw()
             await load()
-            // An answer the phone couldn't read may well have saved: Today, read again, shows which.
+            // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
+            // reads again too, where a promise for a later day shows.
+            if reason == Saving.unreadable, let afterSave { Task { await afterSave() } }
             if reason != Saving.unreadable { show(.note("Couldn't save that", detail: Self.why(reason))) }
             return false
         case .failed:
