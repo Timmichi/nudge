@@ -125,7 +125,7 @@ internal protocol APIProtocol: Sendable {
     func deletePromise(_ input: Operations.deletePromise.Input) async throws -> Operations.deletePromise.Output
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -165,9 +165,9 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/friends/{id}/caught-up`.
     /// - Remark: Generated from `#/paths//v1/friends/{id}/caught-up/post(caughtUp)`.
     func caughtUp(_ input: Operations.caughtUp.Input) async throws -> Operations.caughtUp.Output
-    /// Undo a move, call-off, done, Skip or Not today, from the toast
+    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
@@ -530,7 +530,7 @@ extension APIProtocol {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -630,9 +630,9 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Undo a move, call-off, done, Skip or Not today, from the toast
+    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.

@@ -51,7 +51,7 @@ enum NudgeCalls {
         do {
             switch try await api.promiseNudge(path: .init(id: id), body: .json(body)) {
             case .ok(let ok):
-                guard let made = PromiseItem(try ok.body.json) else { return .refused(Saving.unreadable) }
+                guard let made = PromiseItem(try ok.body.json.value1) else { return .refused(Saving.unreadable) }
                 // One made already and since called off (another device) isn't this promise.
                 guard made.state == "open" else { return .refused("not_open") }
                 return .saved(PromiseCalls.Fields(made))

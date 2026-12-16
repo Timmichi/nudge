@@ -6409,7 +6409,7 @@ internal enum Operations {
     }
     /// Promise a nudge: it becomes the promise, with a day
     ///
-    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
+    /// The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/promise`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/promise/post(promiseNudge)`.
@@ -6467,6 +6467,8 @@ internal enum Operations {
                     internal var countsAs: Operations.promiseNudge.Input.Body.jsonPayload.countsAsPayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/place`.
                     internal var place: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/json/actionId`.
+                    internal var actionId: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -6476,13 +6478,15 @@ internal enum Operations {
                     ///   - details:
                     ///   - countsAs:
                     ///   - place:
+                    ///   - actionId:
                     internal init(
                         day: Swift.String,
                         time: Swift.String? = nil,
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
                         countsAs: Operations.promiseNudge.Input.Body.jsonPayload.countsAsPayload? = nil,
-                        place: Swift.String? = nil
+                        place: Swift.String? = nil,
+                        actionId: Swift.String? = nil
                     ) {
                         self.day = day
                         self.time = time
@@ -6490,6 +6494,7 @@ internal enum Operations {
                         self.details = details
                         self.countsAs = countsAs
                         self.place = place
+                        self.actionId = actionId
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case day
@@ -6498,6 +6503,7 @@ internal enum Operations {
                         case details
                         case countsAs
                         case place
+                        case actionId
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/requestBody/content/application\/json`.
@@ -6524,13 +6530,55 @@ internal enum Operations {
             internal struct Ok: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content`.
                 internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value1`.
+                        internal var value1: Components.Schemas.Bubble
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2`.
+                        internal struct Value2Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2/changeId`.
+                            internal var changeId: Swift.String?
+                            /// Creates a new `Value2Payload`.
+                            ///
+                            /// - Parameters:
+                            ///   - changeId:
+                            internal init(changeId: Swift.String? = nil) {
+                                self.changeId = changeId
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case changeId
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/json/value2`.
+                        internal var value2: Operations.promiseNudge.Output.Ok.Body.jsonPayload.Value2Payload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        internal init(
+                            value1: Components.Schemas.Bubble,
+                            value2: Operations.promiseNudge.Output.Ok.Body.jsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        internal init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        internal func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/promise/POST/responses/200/content/application\/json`.
-                    case json(Components.Schemas.Bubble)
+                    case json(Operations.promiseNudge.Output.Ok.Body.jsonPayload)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    internal var json: Components.Schemas.Bubble {
+                    internal var json: Operations.promiseNudge.Output.Ok.Body.jsonPayload {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -9707,9 +9755,9 @@ internal enum Operations {
             }
         }
     }
-    /// Undo a move, call-off, done, Skip or Not today, from the toast
+    /// Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast
     ///
-    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
+    /// Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/undo/post(undoChange)`.
