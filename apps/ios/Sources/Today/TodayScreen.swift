@@ -143,10 +143,8 @@ struct TodayScreen: View {
         afterDrop?.cancel()
         afterDrop = Task {
             try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
-            guard !Task.isCancelled, store.sheet == nil,
-                store.board?.days.first?.open.contains(where: { $0.id == id }) == true
-            else { return }
-            store.sheet = sheet
+            guard !Task.isCancelled else { return }
+            store.openAfterDrop(sheet, for: id)
         }
     }
 

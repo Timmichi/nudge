@@ -167,6 +167,18 @@ import Testing
         #expect(store.sheet == nil)
     }
 
+    // A drop on Promise opens the day row once the bubble floats home; if Today, read again meanwhile, has made it a
+    // promise, nothing opens (CodeRabbit on #382). Break: an empty day sheet over Today.
+    @Test func theDayRowOpensOnlyForANudgeStillOnToday() async throws {
+        let (store, _) = await store(then: [Self.today(Self.soup(kind: "promise", type: nil))])
+        store.openAfterDrop(.promiseDay("n1"), for: "n1")
+        #expect(store.sheet?.id == "promise-day-n1")
+        store.sheet = nil
+        await store.load()
+        store.openAfterDrop(.promiseDay("n1"), for: "n1")
+        #expect(store.sheet == nil)
+    }
+
     // The pill's day words: today, tomorrow, the week ahead by weekday, then the date. Break: "Promised for Tue 15" for
     // today, or a bare weekday for a day weeks away.
     @Test func thePillSaysTheDayPlainly() {

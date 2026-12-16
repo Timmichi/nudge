@@ -281,6 +281,14 @@ import SwiftUI
         }
     }
 
+    /// A sheet a drop opens once the bubble has floated home: unless a sheet opened meanwhile or the bubble left
+    /// Today; the day row only while it's still a nudge (a reload may have made it a promise).
+    func openAfterDrop(_ sheet: TodaySheet, for id: String) {
+        guard self.sheet == nil, let item = board?.days.first?.open.first(where: { $0.id == id }) else { return }
+        if case .promiseDay = sheet, item.nudge == nil { return }
+        self.sheet = sheet
+    }
+
     /// "today", "tomorrow", "Thu 17" in the week ahead, then "Mon, Dec 28": the day words of the promised pill.
     static func promisedFor(_ day: String, today: String) -> String {
         if day == today { return "today" }
