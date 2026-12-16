@@ -1,0 +1,226 @@
+import Foundation
+import NudgeUI
+import Observation
+
+/// The chat with Nudge (specs/010-nudge-agent, tasks I5): what you sent, Nudge's lines and the cards it proposed, kept
+/// on the phone until New chat or 3 AM (spec, "One running chat"). Sending goes through the server, which alone calls
+/// the AI; saving a card goes through the same routes as making it by hand.
+@MainActor @Observable final class ChatStore {
+    private(set) var items: [ChatItem] = []
+    /// What's in the chat's box. A message sent while Nudge is still answering, or while the consent sheet waits, stays
+    /// here to send after (from /code-review: it was lost).
+    var draft = ""
+    /// Nudge is working on an answer.
+    private(set) var cooking = false
+    /// The message waiting on the consent sheet (the server answered `no_consent`).
+    var waitingOnConsent: Waiting?
+    /// The crisis screen shows.
+    var crisisShown = false
+    /// Cards being saved.
+    private(set) var saving: Set<UUID> = []
+    /// Why a card's save didn't go through, shown on it.
+    private(set) var problems: [UUID: String] = [:]
+
+    /// A message sent and not answered yet: Try again resends it with the same action id.
+    struct Waiting: Equatable {
+        let actionId: String
+        let text: String
+        let spoken: Bool
+    }
+
+    private let api: Client
+    private let defaults: UserDefaults
+    private let now: () -> Date
+    private let clock: any Clock<Duration>
+    /// Your friends' names by id, for the cards and the change lines.
+    var name: (String) -> String = { _ in "a friend" }
+    /// Today's date on the server, for "Today" and "Sat 28".
+    var today: () -> String = { ChatDay.of(.now) }
+    /// After a card is saved, so Today, Coming up and Friends read again.
+    var afterSave: () async -> Void = {}
+    /// The last message that got no answer, for Try again.
+    private(set) var unanswered: Waiting?
+
+    /// Where the chat is kept: one per account, so another account on this phone never sees it.
+    private let key: String
+    /// The Nudge day the chat started on.
+    private var day = ""
+    /// Bumped by New chat, so an answer to a message sent before it is dropped.
+    private var generation = 0
+
+    init(
+        api: Client, account: String = "", defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init,
+        clock: any Clock<Duration> = ContinuousClock()
+    ) {
+        self.api = api
+        self.key = "chat-\(account)"
+        self.defaults = defaults
+        self.now = now
+        self.clock = clock
+        load()
+    }
+
+    // MARK: Keeping it on the phone
+
+    private struct Kept: Codable {
+        let day: String
+        let items: [ChatItem]
+    }
+
+    /// The chat as it was, unless it's from before 3 AM today.
+    private func load() {
+        day = ChatDay.of(now())
+        guard let data = defaults.data(forKey: key), let kept = try? JSONDecoder().decode(Kept.self, from: data),
+            kept.day == day
+        else { return }
+        items = kept.items
+    }
+
+    private func keep() {
+        if let data = try? JSONEncoder().encode(Kept(day: day, items: items)) { defaults.set(data, forKey: key) }
+    }
+
+    /// New chat: starts fresh. Also at sign-out.
+    func newChat() {
+        generation += 1
+        items = []
+        unanswered = nil
+        problems = [:]
+        cooking = false
+        waitingOnConsent = nil
+        day = ChatDay.of(now())
+        defaults.removeObject(forKey: key)
+    }
+
+    /// Past 3 AM since the chat started: it starts fresh (spec 010, "One running chat"), even with the app open all
+    /// night (from /code-review).
+    func startFreshIfNewDay() {
+        if day != ChatDay.of(now()) { newChat() }
+    }
+
+    // MARK: Sending
+
+    /// The open chat as the next message sends it back: only what Nudge answered, and its answers. A message Nudge
+    /// refused (can't help, off topic, crisis) never goes back.
+    var turns: [ChatCalls.Turn] {
+        items.compactMap { item in
+            switch item.body {
+            case .you(let text, true, _): .init(from: .you, text: text)
+            case .nudge(_, _, let turn?): .init(from: .nudge, text: turn)
+            default: nil
+            }
+        }
+    }
+
+    /// Nudge is answering, or the consent sheet waits: a new message waits in the box.
+    var busy: Bool { cooking || waitingOnConsent != nil }
+
+    /// Sends `text` to Nudge: your words go in the chat at once, then Nudge's answer. While busy they go in the box.
+    func send(_ text: String, spoken: Bool = false) async {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        guard !busy else {
+            draft = words
+            return
+        }
+        startFreshIfNewDay()
+        await ask(Waiting(actionId: UUID().uuidString, text: words, spoken: spoken), shown: false)
+    }
+
+    /// Try again on "Couldn't reach Nudge": the same message, with the same action id.
+    func tryAgain() async {
+        guard let unanswered, !cooking else { return }
+        items.removeAll { if case .nudge(ChatWords.unreachable, false, nil) = $0.body { true } else { false } }
+        await ask(unanswered, shown: true)
+    }
+
+    private func ask(_ message: Waiting, shown: Bool) async {
+        let sentTurns = turns
+        let mine = shown ? items.lastIndex { if case .you = $0.body { true } else { false } } : nil
+        let you = mine.map { items[$0].id } ?? UUID()
+        if mine == nil { items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil))) }
+        unanswered = nil
+        cooking = true
+        let asked = generation
+        let answer = await ChatCalls.tell(
+            api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: sentTurns)
+        // New chat, or a sign-out, while Nudge answered: the answer belongs to a chat that's gone.
+        guard asked == generation else { return }
+        cooking = false
+        switch answer {
+        case .saved(let answer): await show(answer, to: message, you: you)
+        case .refused("too_many"): say(ChatWords.tooMany)
+        case .refused, .failed:
+            unanswered = message
+            say(ChatWords.unreachable)
+        }
+        keep()
+    }
+
+    private func show(_ answer: ChatCalls.Answer, to message: Waiting, you: UUID) async {
+        switch answer {
+        case .cards(let line, let cards, _), .ideas(let line, let cards):
+            answered(you)
+            let changes = place(cards, you: you)
+            let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
+            if changes == cards.count {
+                items.append(ChatItem(body: .nudge(line: line, fromAI: true, turn: turn)))
+            } else {
+                // The line goes above the new cards it introduces.
+                let firstNew = items.count - (cards.count - changes)
+                items.insert(ChatItem(body: .nudge(line: line, fromAI: true, turn: turn)), at: firstNew)
+            }
+        case .feedback(let line, _):
+            answered(you)
+            items.append(ChatItem(body: .nudge(line: line, fromAI: true, turn: line)))
+            say(ChatWords.feedbackSoon)
+        case .offTopic:
+            say(ChatWords.offTopic)
+            items.append(ChatItem(body: .suggestions(Array(ChatWords.suggestions(friends: []).prefix(2)))))
+        case .cannotHelp: say(ChatWords.cannotHelp)
+        case .paused: say(ChatWords.paused)
+        case .crisis:
+            // No line and no card, and the words aren't kept (spec 010, decision 5).
+            items.removeAll { $0.id == you }
+            crisisShown = true
+        case .dailyLimit: await saveAsNote(message.text, you: you)
+        case .noConsent: waitingOnConsent = message
+        }
+    }
+
+    private func answered(_ you: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == you }),
+            case .you(let text, _, let change) = items[index].body
+        else { return }
+        items[index].body = .you(text: text, answered: true, change: change)
+    }
+
+    /// One of the app's own lines in the chat (never sent back to Nudge).
+    func say(_ line: String) { items.append(ChatItem(body: .nudge(line: line, fromAI: false, turn: nil))) }
+
+    /// Each card goes in the chat. Answers how many changed a card already there: none until changes in place.
+    private func place(_ cards: [ProposedCard], you: UUID) -> Int {
+        items += cards.map { ChatItem(body: .card($0, saved: nil)) }
+        return 0
+    }
+
+    // MARK: Saving as a note
+
+    /// "Saved as a note for now": the whole message in today's note, split into lines the note can hold. A message
+    /// about suicide or self-harm shows the crisis screen and is saved nowhere.
+    private func saveAsNote(_ text: String, you: UUID) async {
+        let lines = NoteLines.split(text).map { (actionId: UUID().uuidString, text: $0, friendIds: [String]()) }
+        let api = api
+        let answer = await Saving.send("chat note", pause: .seconds(1), clock: clock) {
+            await ChatCalls.addLines(api, lines)
+        }
+        switch answer {
+        case .saved: say(ChatWords.savedAsNote)
+        case .refused("crisis"):
+            items.removeAll { $0.id == you }
+            crisisShown = true
+        case .refused("note_full"): say(ChatWords.noteFull)
+        case .refused, .failed: say(ChatWords.couldntSaveNote)
+        }
+    }
+}
