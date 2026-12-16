@@ -37,9 +37,7 @@ CREATE TABLE "reminders" (
     -- Its day: WHEN IT HAPPENS, or with none its last ping's day, worked out on each save; set directly by New day.
     -- Empty = No day yet (no pings).
     "day" DATE,
-    -- Keep it: out of the tray until its next ping's day (the Nudge day it was ticked).
-    "cleared_on" DATE,
-    -- What the last done, New day or Keep it replaced, for Undo within 10 seconds.
+    -- What the last done or New day replaced, for Undo within 10 seconds (Keep it is done's Undo).
     "undo" JSONB,
     -- The app's id for the request that made it: a resend makes nothing twice.
     "action_id" UUID NOT NULL,
