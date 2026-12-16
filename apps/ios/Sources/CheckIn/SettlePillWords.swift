@@ -18,7 +18,7 @@ extension CheckInStore {
         let day = Self.dayWord(soonest.closesAt, now: now)
         // Past its closing time the server settles it on its next run, and the next read takes it away. Under a
         // minute left still counts as "in 1 min".
-        let minutes = Int((left / 60).rounded(.up))
+        let minutes = max(1, Int(left / 60))
         let soon = left <= 0 ? "now" : left < 3600 ? "in\u{A0}\(minutes)\u{A0}min" : nil
         if soonest.streakAtRisk {
             let by = "by\u{A0}" + [day, time].compactMap { $0 }.joined(separator: " ")

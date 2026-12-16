@@ -44,7 +44,7 @@ import Testing
                 == "3 to settle · Monday counts as missed in 42 min")
         #expect(
             pill(store, Self.closes.addingTimeInterval(-59 * 60 - 30))
-                == "3 to settle · Monday counts as missed in 60 min")
+                == "3 to settle · Monday counts as missed in 59 min")
         #expect(pill(store, Self.closes.addingTimeInterval(-30)) == "3 to settle · Monday counts as missed in 1 min")
         #expect(pill(store, Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
     }
