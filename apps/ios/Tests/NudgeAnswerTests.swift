@@ -62,6 +62,30 @@ import Testing
         #expect(store.board?.days.first?.open.isEmpty == true)
     }
 
+    // Break: the server's "friend_today" dropped, so a done that added nothing shows a bare pill with no reason
+    // (Tim, 2026-12-15: "Already got stars for Noah today").
+    @Test func noStarsAddedSaysWhy() async throws {
+        let kept = FakeServer.Answer.json(
+            .ok,
+            #"{"bubble":\#(Self.bubble("done")),"stars":{"kind":0,"keptYourWord":0,"noneBecause":"friend_today"},"#
+                + #""starTotal":40,"changeId":"change-1","rhythmRenewed":[],"stillWant":null}"#)
+        let (store, _) = await store(then: [kept, Self.today(false)])
+        await store.keep(try nudge(store))
+        #expect(
+            store.pill?.kind
+                == .done(.call, "Noah", stars: 0, keptYourWord: 0, noStars: "Already got stars for Noah today"))
+    }
+
+    // Break: a promise to yourself past the 30-a-day cap told it was "already earned", though it never was done before
+    // (the server's yourself_today covers the cap and the same words twice).
+    @Test func eachReasonHasTrueWords() {
+        #expect(
+            TodayStore.noStars("friend_today", names: "Sam and Priya") == "Already got stars for Sam and Priya today")
+        #expect(TodayStore.noStars("yourself_today", names: "") == "No more stars for this today")
+        #expect(TodayStore.noStars("week_full", names: "Noah") == "Full week of stars")
+        #expect(TodayStore.noStars(nil, names: "Noah") == nil)
+    }
+
     // Break (CodeRabbit on #279): kept early from tomorrow's board, the done moment looks for its stars on today's
     // board only, finds none, and plays with 0, so no stars fly.
     @Test func keptFromAnotherDayItPlaysWithItsStars() async throws {

@@ -2,31 +2,32 @@ import CoreGraphics
 import NudgeUI
 
 /// What a held bubble can be dropped on (spec F6): pills around the friend, one meaning to each spot, as in the motion
-/// prototype. High on the right is done, lower on the right a commitment, the left edge at head height sets it aside. Only the actions the app can already save are here; Show up now
-/// comes with its sheet (F6).
+/// prototype. High on the right is done, lower on the right a commitment, the left edge at head height sets it aside.
 enum HoldAction: Equatable, CaseIterable {
-    case didIt, showedUp, promise, skip, notToday, callOff
+    case didIt, showedUp, promise, showUpNow, skip, notToday, callOff
 
-    /// Done, high on the right; a commitment (Promise, later Show up now), lower on the right; or set aside, on the
-    /// left edge.
+    /// Done, high on the right; a commitment (Promise on a nudge, Show up now on a promise), lower on the right; or set
+    /// aside, on the left edge.
     enum Role { case done, commit, aside }
 
     var role: Role {
         switch self {
         case .didIt, .showedUp: .done
-        case .promise: .commit
+        case .promise, .showUpNow: .commit
         case .skip, .notToday, .callOff: .aside
         }
     }
 
-    /// Dropped here, the bubble goes (done or set aside); Promise and Call it off send it home first, to ask.
-    var leavesTheBoard: Bool { self != .promise && self != .callOff }
+    /// Dropped here, the bubble goes (done or set aside); Promise, Show up now and Call it off send it home first, and
+    /// open their sheet.
+    var leavesTheBoard: Bool { ![.promise, .showUpNow, .callOff].contains(self) }
 
     var title: String {
         switch self {
         case .didIt: "Did it"
         case .showedUp: "Already showed up"
         case .promise: "Promise"
+        case .showUpNow: "Show up now"
         case .skip: "Skip"
         case .notToday: "Not today"
         case .callOff: "Call it off"
@@ -37,6 +38,7 @@ enum HoldAction: Equatable, CaseIterable {
         switch self {
         case .didIt, .showedUp: "checkmark"
         case .promise: "calendar.badge.plus"
+        case .showUpNow: "paperplane"
         case .skip: "forward.end"
         case .notToday: "moon.zzz"
         case .callOff: "xmark"
@@ -54,7 +56,7 @@ enum HoldAction: Equatable, CaseIterable {
     }
 
     /// The top's colour while over it (spec F6, decided 2026-12-13): magenta for doing something for the friend (Did
-    /// it, Promise, later Show up now), dark for setting aside.
+    /// it, Promise, Show up now), dark for setting aside.
     var letGoStyle: Toast.Style { role == .aside ? .ink : .maroon }
 
     /// Where it's caught, as a share of the hold stage (`HoldLayout`): a right thumb holding the bubble covers the
@@ -69,10 +71,15 @@ enum HoldAction: Equatable, CaseIterable {
     }
 
     /// The pills for a bubble: a nudge Did it, Promise and Skip (Not today for a rhythm nudge); a promise Already showed
-    /// up and Call it off.
-    static func actions(for kind: Bubble.Kind) -> [HoldAction] {
+    /// up, Show up now and Call it off. A promise to yourself has no Show up now: there's no one to show up for (spec
+    /// F6).
+    static func actions(for bubble: Bubble) -> [HoldAction] {
+        actions(for: bubble.kind, forYourself: bubble.people.isEmpty)
+    }
+
+    static func actions(for kind: Bubble.Kind, forYourself: Bool = false) -> [HoldAction] {
         switch kind {
-        case .promise: [.showedUp, .callOff]
+        case .promise: forYourself ? [.showedUp, .callOff] : [.showedUp, .showUpNow, .callOff]
         case .rhythm: [.didIt, .promise, .notToday]
         case .justInTime, .birthday, .birthdayToday: [.didIt, .promise, .skip]
         }

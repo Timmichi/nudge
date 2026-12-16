@@ -9,16 +9,17 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 
 1. **Hold and drop** any bubble on its actions (built, below).
 2. **Show up now** on a promise (drop it on Show up now, or the button on its sheet) or on a nudge (the button on its
-   sheet, or "Show up now instead" on the promise sheet a drop opens). Not on a promise to yourself: there's no one to
+   sheet; the promise-from-drop sheet with "Show up now instead" was retired 2026-12-15, `specs/011-one-tap-promise`). Not on a promise to yourself: there's no one to
    show up for. With several friends, Text and Call start with who (one friend); the other kinds cover them all. One
    sheet per kind (frames `Show up · Text`,
    `· Call`, `· Think of them`, `· Play`, `· Give`, `· Help`, `· Meet up`):
    - **Text:** an AI draft drawn as the blue message bubble it becomes, which you can edit by hand (tap it) or
      change with Nudge (E, below), then "Open Messages with the draft", as drawn (A). Nothing is ever sent for you:
      "we'll ask if you sent it when you're back".
-   - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one). Not linked to a
-     contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no number: "Add Noah's number
-     in Contacts".
+   - **Call:** starts the call to the friend's number from Contacts (several numbers: pick one), or a FaceTime from
+     the FaceTime button under it, which counts the same and is hidden on a phone without FaceTime (Tim,
+     2026-12-15). Not linked to a contact: "Pick Noah's contact" opens F2's contact link, then calls; linked with no
+     number: "Add Noah's number in Contacts".
    - **Help, Meet up:** the button that finishes it ("I helped", "We met up", as drawn), and "Directions" to the
      place (Apple Maps) only when one is set; with no place, the finishing button is all there is.
    - **Think of them, Play, Give:** one button that finishes it.
@@ -33,8 +34,8 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
 4. **Anything to remember about Noah?** after "We talked" or a done on a Text, Call or Meet up: one optional line,
    Done or Skip, saved as a line in today's note tagged to every friend it covered ("Anything to remember about Sam
    and Priya?" after a meet-up with both) (C). Never after Think of them, Play, Give or Help.
-5. **Remind me instead** on the promise-from-drop sheet shows with F4's small "Soon" tag until reminders exist (F11);
-   never for a rhythm nudge, since a reminder can't renew the rhythm.
+5. **Remind me instead**, a quiet line on a just-in-time or birthday nudge's sheet, shows with F4's small "Soon" tag
+   until reminders exist (F11); never for a rhythm nudge, since a reminder can't renew the rhythm.
 
 ## Already built (F3 to F5, merged)
 
@@ -42,12 +43,12 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
   with no name, their pips and word under it, "Drag onto an action" then the "Let go: …" pill just under the day
   strip, ghosts, colours by the action rule (#266, #265, #269, #261, #270).
 - A bubble lifted on an action waits 0.3 s silently (`HoldActions.swift`).
-- Drop on Promise opens the promise sheet filled in (F4); Did it, Skip, Not today, Call it off by drop and on the
+- Drop on Promise opened the promise sheet filled in (F4; one tap from `specs/011-one-tap-promise`); Did it, Skip, Not today, Call it off by drop and on the
   sheets (F4, F5 task 12).
 - Quiet retries, then undo on screen with "Couldn't save · Try again" (F3, decided 2026-12-06).
 - Sheets are the frosted, floating iOS 26 sheet (`NudgeSheet`), full height when swiped up.
 
-**Still to build:** Show up now (the drop pill on a promise, the buttons on both sheets, "Show up now instead"), the
+**Still to build:** Show up now (the drop pill on a promise, the buttons on both sheets), the
 seven sheets, the Text draft, welcome back, Anything to remember, and the "Soon" Remind me instead.
 
 ## The tables (migration `0015`, approved 2026-12-14; E's columns approved 2026-12-15)
@@ -144,3 +145,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - A remembered line on a day whose note is in Recently deleted goes on that note (nothing can delete a note until F8).
 - The day's 20,000-character limit for a note: checked when F8 lets you type one; a remembered line is 500 at most.
 - Missing frames: the Text sheet with no draft (cap or AI failure), and Call with no number or several numbers.
+- Show up now · Call kept open while another phone changes the bubble (a promise's only friend swapped, its contact
+  relinked): it follows the board, so "We talked" can finish the new friend's part. Two phones only; Tim's one can't.
+- A contact number saved with fullwidth digits ("(２１２) 555-0199") loses them in Call's link; numbers saved in
+  ordinary digits, as Contacts saves them in the US, are whole.

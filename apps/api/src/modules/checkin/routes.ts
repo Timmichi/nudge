@@ -1,0 +1,166 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import type { UserStore } from "../me/users.js";
+import { NotFound } from "../promises/routes.js";
+import { PaidStars } from "../promises/answer-routes.js";
+import type { CheckInStore } from "./store.js";
+
+const AnswerWord = z.enum(["yes", "no", "move_to_today", "skip"]);
+const Row = z.object({
+  bubbleId: z.string(),
+  // Who the row is for, as on a bubble; null for a promise to yourself. contactId is left out when they have none.
+  friendId: z.string().nullable(),
+  shortName: z.string().nullable(),
+  contactId: z.string().optional(),
+  title: z.string(),
+  kind: z.enum(["promise", "rhythm", "just_in_time", "birthday"]),
+  // The day it was left open on (the day it's grouped under).
+  day: z.string(),
+  // False when it may be left blank: a promise to yourself, or a nudge Nudge made after the day started.
+  required: z.boolean(),
+  // The row's two answers, in the order shown: Yes first.
+  answers: z.array(AnswerWord),
+});
+// streakAtRisk: settling the day as missed would end the streak (never miss twice), for "Settle by 8:40 PM to keep
+// your 12-day streak" rather than "Monday counts as missed at 8:40 PM"; streak is the streak's length now.
+const Day = z.object({
+  day: z.string(),
+  closesAt: z.iso.datetime(),
+  streakAtRisk: z.boolean(),
+  streak: z.int(),
+  rows: z.array(Row),
+});
+const Waiting = z.object({ days: z.array(Day) });
+const Submit = z.object({
+  // The app's id for this Submit. A resend finds the days already settled and changes nothing.
+  actionId: z.uuid(),
+  answers: z
+    .array(
+      z.object({
+        bubbleId: z.string(),
+        // Null or left out for a promise to yourself (the app's generated client leaves a nil field out).
+        friendId: z.string().nullish(),
+        answer: AnswerWord,
+        // After a No on a promise with a friend: "Did it another day" (with doneOn, one of the last 7 days, today
+        // included) or "Priya cancelled" (takes the No back: no pip, the day not missed for it, her rhythm renewed).
+        // Pick a new day and Remind me are their own routes, after Submit.
+        after: z.enum(["another_day", "friend_cancelled"]).optional(),
+        doneOn: z.iso.date().optional(),
+      }),
+    )
+    // Every waiting row can be answered at once: 7 days of many promises with several friends each.
+    .max(5000),
+});
+const PipLine = z.object({
+  friendId: z.string(),
+  from: z.int(),
+  to: z.int(),
+  reason: z.enum(["broken_promise", "rhythm_ran_out", "overdue", "earned", "made_up"]),
+});
+// Per day settled: its result, the pips that moved and the stars this Submit paid on it (a Yes counts on its row's
+// day); then the streak after it.
+const Settled = z.object({
+  days: z.array(
+    z.object({
+      day: z.string(),
+      // null on a day that had settled before this Submit paid stars on it (its result stands).
+      result: z.enum(["showed_up", "quiet", "missed"]).nullable(),
+      pips: z.array(PipLine),
+      stars: PaidStars,
+    }),
+  ),
+  streak: z.object({ days: z.int(), best: z.int(), atRisk: z.boolean() }),
+});
+const BadRequest = z.object({ error: z.literal("bad_request") });
+const NotWaiting = z.object({ error: z.literal("not_waiting") });
+
+const DAY_MS = 86_400_000;
+
+// The check-in (spec F7 "Settling a day"; specs/008-stars-streak "The API"). Needs your account (PUT /v1/me).
+export function checkInRoutes(checkIns: CheckInStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.get(
+      "/v1/check-in",
+      {
+        schema: {
+          operationId: "getCheckIn",
+          summary: "The days waiting for your answers, oldest first",
+          description:
+            "Every earlier day with something still open: its rows (one per friend on a bubble), each with its two " +
+            "answers. Reading a day for the first time starts its 12 hours (never past 7 days after it ended); " +
+            "closesAt is when it settles as it stands. Days whose time is up are settled before this answers.",
+          security: [{ bearerAuth: [] }],
+          response: { 200: Waiting, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const { days, streak } = await checkIns.read(account, clock());
+        return {
+          days: days.map((d) => ({
+            day: d.day,
+            streakAtRisk: d.streakAtRisk,
+            streak,
+            // On the real clock: Next day's pretend days run the check-in's clock ahead (rules/checkin.ts clockFor).
+            closesAt: new Date(d.closesAt.getTime() - account.daysAhead * DAY_MS).toISOString(),
+            rows: d.rows.map((r) => ({
+              bubbleId: r.bubbleId,
+              friendId: r.friend?.id ?? null,
+              shortName: r.friend?.shortName ?? null,
+              ...(r.friend?.contactId == null ? {} : { contactId: r.friend.contactId }),
+              title: r.title,
+              kind: r.kind,
+              day: d.day,
+              required: r.required,
+              answers: r.answers,
+            })),
+          })),
+        };
+      },
+    );
+
+    routes.post(
+      "/v1/check-in",
+      {
+        schema: {
+          operationId: "submitCheckIn",
+          summary: "Answer the waiting days and settle them",
+          description:
+            "Every row that's required needs one of its two answers; the others may be left out and settle as they " +
+            "stand. Yes counts on the row's own day (stars, rhythm); No breaks a promise; Skip lets a nudge go; Move " +
+            "to today puts a rhythm nudge on today's board. A No on a promise with a friend may add after: another_day " +
+            "with doneOn (on or before its day it was kept; later, broken but made up, so no pip) or friend_cancelled. " +
+            "Then each day settles in date order, and the answer says what each did: its result for the streak, each " +
+            "pip that moved and the stars paid; then the streak. 400 when a required row is left out, an answer isn't " +
+            "one of the row's two, after doesn't fit, or a row isn't waiting. 409 not_waiting when none of it waits " +
+            "any more (sent again, or its check-in closed by itself): nothing changes; read the check-in again.",
+          security: [{ bearerAuth: [] }],
+          body: Submit,
+          response: { 200: Settled, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotWaiting },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const given = request.body.answers.map((g) => ({ ...g, friendId: g.friendId ?? null }));
+        const result = await checkIns.submit(account, clock(), given);
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status === "not_waiting") return reply.code(409).send({ error: "not_waiting" });
+        return {
+          days: result.days.map((d) => ({
+            day: d.day,
+            result: d.result,
+            pips: d.pips.map((p) => ({ friendId: p.friendId, from: p.from, to: p.to, reason: p.reason })),
+            stars: d.stars,
+          })),
+          streak: { days: result.streak.days, best: result.streak.best, atRisk: result.streak.atRisk },
+        };
+      },
+    );
+  };
+}

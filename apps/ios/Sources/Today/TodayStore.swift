@@ -11,8 +11,9 @@ import SwiftUI
     /// The pill under the day strip (the toast; board "Exploring · F4 promises", d).
     struct Pill: Identifiable, Equatable {
         enum Kind: Equatable {
-            /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words.
-            case done(CountsAs?, String, stars: Int, keptYourWord: Int)
+            /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words. `noStars` is
+            /// the second line saying why nothing was added ("Already got stars for Noah today").
+            case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil)
             /// What you changed: "Called off" over "Basketball with Sam".
             case note(String, detail: String?)
             /// "Reminders are coming soon", until F11.
@@ -138,6 +139,10 @@ import SwiftUI
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
+        // So does Show up now's, once its bubble has been answered or can't be shown up for.
+        if case .showUp(let id) = sheet, board.showUp(id) == nil {
+            sheet = nil
+        }
     }
 
     /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
@@ -191,9 +196,12 @@ import SwiftUI
             guard let self else { return }
             let done: Pill.Kind =
                 promise.isForYourself
-                ? .done(nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord)
+                ? .done(
+                    nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord,
+                    noStars: Self.noStars(kept.noneBecause, names: ""))
                 : .done(
-                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
+                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord,
+                    noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)))
             // Only the newest save's total counts: answers can arrive out of order.
             let newest = move == self.starMoves
             if newest { self.starTotal = kept.starTotal }
@@ -409,6 +417,18 @@ import SwiftUI
         if stars != 0, let total = starTotal { starTotal = max(0, total + stars) }
     }
 
+    /// The done pill's second line when nothing was added, from the server's reason; the app never explains the math
+    /// beyond this (Tim, 2026-12-15).
+    static func noStars(_ because: String?, names: String) -> String? {
+        switch because {
+        case "friend_today": "Already got stars for \(names) today"
+        // The server sends this for the 30-a-day cap and for the same words twice: words true for both.
+        case "yourself_today": "No more stars for this today"
+        case "week_full": "Full week of stars"
+        default: nil
+        }
+    }
+
     /// The server's reason, in words.
     private static func why(_ reason: String) -> String? {
         switch reason {
@@ -438,6 +458,8 @@ enum TodaySheet {
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
     case nudge(String)
+    /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
+    case showUp(String)
 
     /// How tall: the card needs the whole height; a question, Pick a new day's seven days (full height once "Another
     /// date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge), are as
@@ -445,14 +467,14 @@ enum TodaySheet {
     var height: NudgeSheetHeight {
         switch self {
         case .card: .full
-        case .nudge, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
+        case .nudge, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay: .fit
         }
     }
 
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .nudge, .stillWantNudge: nil
+        case .card, .nudge, .showUp, .stillWantNudge: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -465,6 +487,7 @@ enum TodaySheet {
         case .stillWant(let promise): "still-\(promise.id)"
         case .newDay(let promise, _): "new-day-\(promise.id)"
         case .nudge(let id): "nudge-\(id)"
+        case .showUp(let id): "show-up-\(id)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }
     }

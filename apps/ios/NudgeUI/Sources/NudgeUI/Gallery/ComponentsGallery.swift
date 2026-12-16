@@ -118,6 +118,15 @@ extension ComponentsGallery {
                     StripDay(id: "fri", name: "Fri", faces: [face("Noah"), face("Leo"), face("Sam"), face("Ben")]),
                 ]
             ).padding(.horizontal, -NudgeSpace.page)
+            // On another day, with all of today answered: today's pill keeps "✓ 4 / 4" on one line.
+            DayStrip(
+                todayFaces: [StripFace(name: "Jeun", count: 2)], done: 4, total: 4,
+                days: [
+                    StripDay(id: "wed", name: "Wed", faces: []),
+                    StripDay(id: "thu", name: "Thu", faces: [face("Jeun")]),
+                    StripDay(id: "fri", name: "Fri", faces: []),
+                ], selected: 1
+            ).padding(.horizontal, -NudgeSpace.page)
             ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
             HStack(spacing: NudgeChrome.gap) {
                 ActionBar()

@@ -1,0 +1,100 @@
+import NudgeUI
+import Testing
+
+@testable import Nudge
+
+/// Show up now's words (specs/007-hold-drop, "What you can do" 2, and the final frames `Show up · …`).
+struct ShowUpTests {
+    private static func showUp(
+        _ kind: CountsAs, names: [String] = ["Noah"], time: String? = nil, place: String? = nil, promise: Bool = true,
+        stars: Int = 20
+    ) -> ShowUp {
+        let friends = names.enumerated().map {
+            TodayBoard.Friend(id: "f\($0.offset)", shortName: $0.element, contactId: nil)
+        }
+        let card = PromiseItem(
+            id: "b", text: "Bring soup", details: "", countsAs: kind, day: "2026-12-15", time: time, place: place,
+            keptYourWord: true, state: "open",
+            friends: friends.map { .init(id: $0.id, shortName: $0.shortName, contactId: nil, state: "open") })
+        let item = TodayBoard.Item(
+            id: "b", kind: promise ? .promise : .justInTime, label: "Promise", title: "Bring soup", line: nil,
+            stars: stars, countsAs: kind, friends: friends, promise: promise ? card : nil)
+        return ShowUp(item: item, answering: card)
+    }
+
+    /// Breaks if a sheet's heading stops naming what to do as its frame does ("Call Noah", "Take a moment for Noah").
+    @Test func theHeadingSaysWhatToDo() {
+        #expect(Self.showUp(.call).title == "Call Noah")
+        #expect(Self.showUp(.thinkOfThem).title == "Take a moment for Noah")
+        #expect(Self.showUp(.meetUp, names: ["Sam", "Priya"]).title == "Meet up with Sam & Priya")
+        #expect(Self.showUp(.call).eyebrow == "Show up now · Noah")
+    }
+
+    /// Breaks if the finishing button guesses "he" or "she" (the app doesn't know), as the Give frame's "He has it" would.
+    @Test func giveNamesTheFriend() {
+        #expect(Self.showUp(.give).doneWords == "Noah has it")
+        #expect(Self.showUp(.give, names: ["Sam", "Priya"]).doneWords == "They have it")
+        for kind in CountsAs.allCases {
+            let words = Self.showUp(kind).doneWords.split(separator: " ")
+            #expect(!words.contains("He") && !words.contains("She"))
+        }
+    }
+
+    /// Breaks if a promise's time and place drop off its line (frame `Show up · Meet up`: "Meet up · ★ 40 · Sat 12:30 ·
+    /// Café Luna"), or a nudge's "Not yet" line talks about a promise it isn't.
+    @Test func theLineAndNotYet() {
+        #expect(Self.showUp(.meetUp, time: "12:30", place: "Café Luna").line == "Meet up · ★ 20 · 12:30 PM · Café Luna")
+        #expect(Self.showUp(.call).line == "Call · ★ 20")
+        // Nothing left to add shows no number, never "★ 0" (Tim, 2026-12-15).
+        #expect(Self.showUp(.call, stars: 0).line == "Call")
+        #expect(Self.showUp(.help).notYet == "Not yet? Leave it and the promise stays")
+        #expect(Self.showUp(.help, promise: false).notYet == "Not yet? Leave it and it stays on Today")
+    }
+
+    /// Breaks if a number as Contacts writes it ("(555) 123-4567", "+44 20 7946 0958") makes a broken `tel:` link, so
+    /// Call opens nothing, or an extension is run on to the number, so it calls someone else.
+    @Test func aCallLinkKeepsOnlyTheNumber() {
+        #expect(ContactNumbers.callLink("(555) 123-4567")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink(" +44 20 7946 0958")?.absoluteString == "tel:+442079460958")
+        #expect(ContactNumbers.callLink("call me") == nil)
+        // From /code-review: an extension ran on to the number and rang someone else.
+        #expect(ContactNumbers.callLink("+1 (555) 123-4567 x89")?.absoluteString == "tel:+15551234567")
+        #expect(ContactNumbers.callLink("555 123 4567,89")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink("*86")?.absoluteString == "tel:*86")
+        #expect(ContactNumbers.callLink("555 123 4567 ext. 22")?.absoluteString == "tel:5551234567")
+        // From CodeRabbit: a vanity number rang 1800, cut at its first letter. Keypad: F3 L5 O6 W9 E3 R7 S7.
+        #expect(ContactNumbers.callLink("1-800-FLOWERS")?.absoluteString == "tel:18003569377")
+    }
+
+    /// Breaks if FaceTime (Tim, 2026-12-15) cleans a number differently from Call, so it rings someone else, or offers a
+    /// FaceTime to a code like *86, which only the Phone app can dial.
+    @Test func aFaceTimeLinkKeepsTheSameNumberAsCall() {
+        #expect(ContactNumbers.callLink("(555) 123-4567", .faceTime)?.absoluteString == "facetime:5551234567")
+        #expect(ContactNumbers.callLink(" +44 20 7946 0958", .faceTime)?.absoluteString == "facetime:+442079460958")
+        #expect(ContactNumbers.callLink("+1 (555) 123-4567 x89", .faceTime)?.absoluteString == "facetime:+15551234567")
+        #expect(ContactNumbers.callLink("1-800-FLOWERS", .faceTime)?.absoluteString == "facetime:18003569377")
+        #expect(ContactNumbers.callLink("*86", .faceTime) == nil)
+        #expect(ContactNumbers.callLink("555 123 4567#", .faceTime) == nil)
+        #expect(ContactNumbers.callLink("call me", .faceTime) == nil)
+    }
+
+    /// Breaks if Directions shows on a kind with no place to go (spec F6: only Help and Meet up, only with a place), or
+    /// a place with spaces and accents breaks the Maps link.
+    @Test func directionsOnlyWithAPlace() {
+        #expect(Self.showUp(.meetUp, place: "Café Luna").place == "Café Luna")
+        #expect(Self.showUp(.help, place: "").place == nil)
+        #expect(Self.showUp(.give, place: "Café Luna").place == nil)
+        let link = ContactNumbers.directionsLink(to: "Café Luna")
+        #expect(link?.host == "maps.apple.com")
+        #expect(link?.query == "daddr=Caf%C3%A9%20Luna")
+    }
+
+    /// Breaks if calling Sam on a promise with Sam and Priya finishes Priya's part too (from CodeRabbit): the server
+    /// keeps every open friend when no ids are sent, so Priya would get a catch-up that never happened.
+    @Test func aCallFinishesOnlyWhoWasCalled() {
+        let both = Self.showUp(.call, names: ["Sam", "Priya"])
+        #expect(both.doneFor(both.item.friends[0]) == ["f0"])
+        let one = Self.showUp(.call)
+        #expect(one.doneFor(one.item.friends[0]) == nil)
+    }
+}

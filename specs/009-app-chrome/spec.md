@@ -41,8 +41,10 @@ taken from that build, and what is left open. No server change: it is iOS only.
     where the scroll last turned condenses; scrolling up 30 pt, or being within 24 pt of the top, expands; a new tab
     starts expanded. Condensed: the tab's circle on the left, the orb and search on the right, one row.
 - **Typing:** docked 8 pt above the keyboard and 8 pt from its sides; the chips (36 tall, 15 semibold, 14 inside)
-  above the box; the box radius 21, text 17, 1 to 5 lines then it scrolls; its round 36 pt button: the mic (maroon on
-  maroon 12%) while empty, send (white on maroon) with words, stop while listening. The page under it gets a frosted
+  above the box; the box radius 25, text 17, 16 pt above and below the words, two lines tall when empty (76 pt), growing
+  as the words wrap up to half the room above the keyboard, then it scrolls (Tim, 2026-12-15); its round 36 pt button,
+  8 pt into the box's bottom-right corner: the mic (maroon on maroon 12%) while empty, send (white on maroon) with
+  words, stop while listening. The page under it gets a frosted
   veil (thin material at 55%); tapping the veil closes the box.
 - **Search:** a 44 pt field with the magnifier, a clear button and Cancel, docked like the box. With words typed and
   the keyboard put away (a tap outside, a scroll), the field stays docked at the bottom, where the keyboard was;

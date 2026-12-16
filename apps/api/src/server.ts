@@ -16,6 +16,7 @@ import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
+import { checkInStore } from "./modules/checkin/store.js";
 import { buildCommit } from "./release.js";
 import { flushSentry, initSentry, reportProblem } from "./sentry.js";
 
@@ -43,6 +44,7 @@ const stagingRoutes = stagingRoutesAllowed(process.env);
 // Without ANTHROPIC_API_KEY every rhythm nudge comes from the hand-written list.
 const ai = anthropicFrom(process.env, reportProblem);
 const nudges = createNudgeMaker(pool, ai, { pretendDays: stagingRoutes });
+const checkIns = checkInStore(pool, { pretendDays: stagingRoutes });
 // The migrations folder ships next to the code: apps/api/prisma/migrations from src/ or dist/.
 const migrationsDir = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
 const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
@@ -72,6 +74,7 @@ const app = buildApp(
     commit: buildCommit(process.env),
     stagingRoutes,
     nudges: { maker: nudges, days: pretendDays(pool) },
+    checkIns,
     ready: async () => {
       const missing = await databaseReady();
       if (queue.jobs?.running() !== true) missing.push("jobs_not_running");
@@ -131,6 +134,13 @@ queue.jobs = await startJobs(
       },
     );
   },
+  // One person's error is reported and the others go on; theirs is tried next hour. Message and stack only, as above.
+  () =>
+    checkIns.settleEveryone(new Date(), (error, userId) => {
+      const reason = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+      app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "settling failed");
+      reportProblem("settling one person's days failed", `${reason} (account ${userId})`);
+    }),
 );
 if (sentry.on) {
   app.log.info({ environment: sentry.environment, release: sentry.release }, "Sentry is on");

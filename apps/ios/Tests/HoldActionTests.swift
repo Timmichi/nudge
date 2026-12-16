@@ -10,9 +10,51 @@ struct HoldActionTests {
     @Test func doneIsMagentaSettingAsideIsDark() {
         #expect(HoldAction.didIt.letGoStyle == .maroon)
         #expect(HoldAction.showedUp.letGoStyle == .maroon)
-        // A commitment is magenta too, as in the motion prototype.
+        // A commitment is magenta too, as in the motion prototype; so is Show up now (CLAUDE.md, colour).
         #expect(HoldAction.promise.letGoStyle == .maroon)
+        #expect(HoldAction.showUpNow.letGoStyle == .maroon)
         for action in [HoldAction.skip, .notToday, .callOff] { #expect(action.letGoStyle == .ink) }
+    }
+
+    /// Breaks if a drop on Show up now takes the bubble off Today: like Promise, it floats home and its sheet opens, and
+    /// the bubble stays until that sheet finishes it (spec F6).
+    @Test func showUpNowKeepsTheBubble() {
+        #expect(!HoldAction.showUpNow.leavesTheBoard)
+        #expect(HoldAction.showedUp.leavesTheBoard)
+    }
+
+    /// Breaks if Show up now stays open on what it can't show up for (from CodeRabbit): a nudge moved to tomorrow (Not
+    /// today on another phone), or a promise changed to Just you. A promise later in the week still opens it.
+    @Test func showUpNowFindsOnlyWhatItCanShowUpFor() {
+        let noah = [TodayBoard.Friend(id: "f", shortName: "Noah", contactId: nil)]
+        func item(_ id: String, promise: Bool, friends: [TodayBoard.Friend] = noah) -> TodayBoard.Item {
+            let card = PromiseItem(
+                id: id, text: "Call", details: "", countsAs: .call, day: "2026-12-16", time: nil, place: nil,
+                keptYourWord: true, state: "open",
+                friends: friends.map { .init(id: $0.id, shortName: $0.shortName, contactId: nil, state: "open") })
+            return TodayBoard.Item(
+                id: id, kind: promise ? .promise : .rhythm, label: "", title: "Call", line: nil, stars: 20,
+                countsAs: .call, friends: friends, promise: promise ? card : nil)
+        }
+        func day(_ date: String, _ open: [TodayBoard.Item]) -> TodayBoard.Day {
+            .init(date: date, name: "", open: open, faces: [], done: 0, total: open.count)
+        }
+        let board = TodayBoard(
+            hasFriends: true,
+            days: [
+                day("2026-12-15", [item("today", promise: false)]),
+                day(
+                    "2026-12-16",
+                    [
+                        item("moved", promise: false), item("later", promise: true),
+                        item("mine", promise: true, friends: []),
+                    ]),
+            ])
+        #expect(board.showUp("today")?.answering.day == "2026-12-15")
+        #expect(board.showUp("later") != nil)
+        #expect(board.showUp("moved") == nil)
+        #expect(board.showUp("mine") == nil)
+        #expect(board.showUp("gone") == nil)
     }
 
     /// Breaks if the hold stage goes off centre again (Tim, 2026-12-13: the top line and pills sat left of the middle

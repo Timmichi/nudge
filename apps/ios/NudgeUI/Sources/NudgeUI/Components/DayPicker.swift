@@ -261,14 +261,31 @@ public struct DayPicker: View {
 
 /// The next days as tiles, to pick one in a tap (the final Sheet/pick-a-new-day): the weekday over the date, the one
 /// picked in ink. "Another date…" under them opens the day picker.
+///
+/// `.promise` is a rhythm nudge's PROMISE FOR row (frame `Sheet/details · rhythm nudge`, DECIDED 2026-12-15): maroon,
+/// as promise things are; "Today" and "Tomorrow" over their weekday, other days over their date, the due day's tile
+/// saying "due day", and More… as the last tile when `more` is given. A tap picks it at once; nothing is picked before.
 public struct DayTiles: View {
+    public enum Style: Sendable {
+        /// The weekday over the date, the one picked in ink.
+        case week
+        /// Days to promise a rhythm nudge for, counted from `today`, with its `due` day marked.
+        case promise(today: String, due: String?)
+    }
+
     @Binding var selection: String?
     let days: [String]
+    let style: Style
+    let more: (() -> Void)?
 
-    /// - Parameter days: the days to offer, in order ("2026-12-09").
-    public init(selection: Binding<String?>, days: [String]) {
+    /// - Parameters:
+    ///   - days: the days to offer, in order ("2026-12-09").
+    ///   - more: a last tile, More…, for days not shown (the calendar); nil for none.
+    public init(selection: Binding<String?>, days: [String], style: Style = .week, more: (() -> Void)? = nil) {
         _selection = selection
         self.days = days
+        self.style = style
+        self.more = more
     }
 
     /// The 7 days after `today`.
@@ -278,32 +295,75 @@ public struct DayTiles: View {
         HStack(spacing: 6) {
             ForEach(days, id: \.self) { day in
                 let picked = day == selection
+                let words = words(day)
                 Button {
                     selection = day
                 } label: {
-                    VStack(spacing: 2) {
-                        Text(LocalDay.words(day, .dateTime.weekday(.abbreviated))).font(NudgeFont.caption)
-                            .foregroundStyle(picked ? Color.white.opacity(0.8) : NudgeColor.inkSoft)
-                        Text(LocalDay.words(day, .dateTime.day())).font(NudgeFont.display(20, relativeTo: .title3))
-                            .foregroundStyle(picked ? Color.white : NudgeColor.ink)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(
-                        picked ? NudgeColor.night : NudgeColor.paper,
-                        in: RoundedRectangle(cornerRadius: NudgeRadius.small)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: NudgeRadius.small).strokeBorder(
-                            picked ? .clear : NudgeColor.line)
-                    )
-                    .contentShape(Rectangle())
+                    tile(top: words.top, under: words.under, picked: picked)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(LocalDay.words(day, .dateTime.weekday(.wide).month(.wide).day()))
+                .accessibilityLabel(words.under == "due day" ? "\(words.spoken), due day" : words.spoken)
                 .accessibilityAddTraits(picked ? .isSelected : [])
+            }
+            if let more {
+                Button(action: more) { tile(top: "More…", under: nil, picked: false) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("More days")
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// What a tile says: its top line, the line under it, and the day in full for VoiceOver.
+    private func words(_ day: String) -> (top: String, under: String?, spoken: String) {
+        let spoken = LocalDay.words(day, .dateTime.weekday(.wide).month(.wide).day())
+        let weekday = LocalDay.words(day, .dateTime.weekday(.abbreviated))
+        switch style {
+        case .week:
+            return (weekday, LocalDay.words(day, .dateTime.day()), spoken)
+        case .promise(let today, let due):
+            let top =
+                day == today ? "Today" : day == LocalDay.adding(1, to: today) ? "Tomorrow" : weekday
+            let under =
+                day == due
+                ? "due day" : top == weekday ? LocalDay.words(day, .dateTime.month(.abbreviated).day()) : weekday
+            // Says the words on the tile first: "Tomorrow, Wednesday, December 16".
+            return (top, under, top == weekday ? spoken : "\(top), \(spoken)")
+        }
+    }
+
+    @ViewBuilder private func tile(top: String, under: String?, picked: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: NudgeRadius.small)
+        switch style {
+        case .week:
+            VStack(spacing: 2) {
+                if let under {
+                    Text(top).font(NudgeFont.caption)
+                        .foregroundStyle(picked ? Color.white.opacity(0.8) : NudgeColor.inkSoft)
+                    Text(under).font(NudgeFont.display(20, relativeTo: .title3))
+                        .foregroundStyle(picked ? Color.white : NudgeColor.ink)
+                } else {
+                    Text(top).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(picked ? NudgeColor.night : NudgeColor.paper, in: shape)
+            .overlay(shape.strokeBorder(picked ? .clear : NudgeColor.line))
+            .contentShape(Rectangle())
+        case .promise:
+            VStack(spacing: 1) {
+                Text(top).font(NudgeFont.textStrong).foregroundStyle(picked ? Color.white : NudgeColor.maroon)
+                if let under {
+                    Text(under).font(NudgeFont.caption)
+                        .foregroundStyle(picked ? Color.white.opacity(0.8) : NudgeColor.inkSoft)
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(picked ? NudgeColor.maroonFill : NudgeColor.paper, in: shape)
+            .overlay(shape.strokeBorder(picked ? .clear : NudgeColor.maroon))
+            .contentShape(Rectangle())
+        }
     }
 }
 
@@ -312,6 +372,7 @@ struct DayPickerStates: View {
     @State private var day = "2026-12-19"
     @State private var folded = "2026-12-19"
     @State private var tile: String? = "2026-12-11"
+    @State private var promised: String?
     private static let plans: [String: [DayPicker.Plan]] = [
         "2026-12-08": [.init(id: "a", people: [.sam], title: "Basketball · 7 PM")],
         "2026-12-10": [.init(id: "b", people: [.priya, .leo], title: "Dinner")],
@@ -335,6 +396,10 @@ struct DayPickerStates: View {
             // After "Show all 5": the month folds to the week, "Show month" on the right.
             DayPicker(selection: $folded, today: "2026-12-07", plans: Self.plans, listOpen: true)
             DayTiles(selection: $tile, days: DayTiles.week(after: "2026-12-07"))
+            // A rhythm nudge due Fri: Today, Tomorrow, the due day, More… (DECIDED 2026-12-15).
+            DayTiles(
+                selection: $promised, days: ["2026-12-08", "2026-12-09", "2026-12-11"],
+                style: .promise(today: "2026-12-08", due: "2026-12-11"), more: {})
         }
     }
 }

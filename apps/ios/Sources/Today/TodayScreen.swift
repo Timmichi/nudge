@@ -21,7 +21,7 @@ struct TodayScreen: View {
     let pips: (String) -> Int?
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
-    /// A drop on Promise or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
+    /// A drop on Promise, Show up now or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
     @State private var afterDrop: Task<Void, Never>?
     /// Today is the tab showing; it stays mounted under the others (spec 009).
     @Environment(\.tabShown) private var shown
@@ -113,15 +113,9 @@ struct TodayScreen: View {
         case .didIt, .showedUp: Task { await store.keep(item) }
         // The same card the sheet's Promise opens, filled in with the nudge's words, once the bubble has floated home
         // (the prototype's 0.3 s): unless a sheet opened meanwhile, the nudge left the board, or Today closed.
-        case .promise:
-            afterDrop?.cancel()
-            afterDrop = Task {
-                try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
-                guard !Task.isCancelled, store.sheet == nil,
-                    store.board?.days.first?.open.contains(where: { $0.id == id }) == true
-                else { return }
-                store.sheet = .card(.fromNudge(bubble))
-            }
+        case .promise: openAfterDrop(id, .card(.fromNudge(bubble)))
+        // Show up now on a promise: its sheet, the same way.
+        case .showUpNow: openAfterDrop(id, .showUp(id))
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:
@@ -135,6 +129,19 @@ struct TodayScreen: View {
                 else { return }
                 store.startCallOff(item, today: today.date)
             }
+        }
+    }
+
+    /// Opens `sheet` once the dropped bubble has floated home (the prototype's 0.3 s): unless a sheet opened meanwhile,
+    /// the bubble left the board, or Today closed.
+    private func openAfterDrop(_ id: String, _ sheet: TodaySheet) {
+        afterDrop?.cancel()
+        afterDrop = Task {
+            try? await Task.sleep(for: NudgeMotion.Hold.sheetAfterDrop)
+            guard !Task.isCancelled, store.sheet == nil,
+                store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+            else { return }
+            store.sheet = sheet
         }
     }
 
@@ -220,12 +227,11 @@ struct TodayPill: View {
     var body: some View {
         let undo = pill.undo.map { change -> () -> Void in { Task { await store.undo(change) } } }
         switch pill.kind {
-        case .done(let kind, let words, let stars, let bonus):
+        case .done(let kind, let words, let stars, let bonus, let noStars):
             DoneToast(
                 kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
-                // Until F7's limits, no stars means a promise to yourself with the same words was paid
-                // today.
-                noStarsBecause: stars == 0 && kind == nil ? "Stars already earned for this today" : nil,
+                // The server's reason; a promise to yourself with no reason sent was paid for the same words today.
+                noStarsBecause: noStars ?? (stars == 0 && kind == nil ? "No more stars for this today" : nil),
                 keptYourWord: bonus > 0 ? bonus : nil, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)

@@ -15,6 +15,10 @@ struct BottomChrome: View {
     let onSoon: (String) -> Void
     @Namespace private var glass
     @FocusState private var typing: Bool
+    /// The page's height with nothing docked, and the room above the keyboard last time it was up: the box grows to
+    /// half of that room (Tim, 2026-12-15), or half the page while no keyboard has come up (a hardware keyboard).
+    @State private var page: CGFloat?
+    @State private var aboveKeyboard: CGFloat?
     /// Search's field has the keyboard, kept in step with `chrome.searchTyping` so a tap outside can put it away.
     @FocusState private var searching: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -41,6 +45,20 @@ struct BottomChrome: View {
         .nudgeChromeShadow(onSoftPage: !onToday)
         .padding(.horizontal, docked ? NudgeChrome.keyboardInset : NudgeChrome.side)
         .padding(.bottom, docked ? NudgeChrome.keyboardInset : 0)
+        // All the room the frame gives, the pieces at its bottom, so the box knows how far it may grow. The empty room
+        // above them takes no taps.
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        // Docked, the height only counts once the keyboard is up: before it rises it's still the whole page, and a box
+        // reopened with long words would open tall, then shrink.
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: { height in
+            if !docked {
+                page = height
+            } else if let page, height < page - 150 {
+                aboveKeyboard = height
+            }
+        }
         // Only the box and search ride on the keyboard.
         .ignoresSafeArea(.keyboard, edges: docked ? [] : .bottom)
         .animation(motion, value: chrome.boxOpen)
@@ -154,7 +172,8 @@ struct BottomChrome: View {
             },
             onReminder: { soon("Reminders are coming soon") },
             onSpeak: { soon("Talking to Nudge is coming soon") },
-            onSend: { soon("Telling Nudge is coming soon") }
+            onSend: { soon("Telling Nudge is coming soon") },
+            tallest: (aboveKeyboard ?? page).map { $0 / 2 }
         )
         .glassEffectID("entry", in: glass)
         // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set again

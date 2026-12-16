@@ -267,7 +267,25 @@ struct PromiseSheet: View {
         if promise == nil {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
                 .disabled(!hasWords)
-            NudgeButton("Cancel", kind: .quiet, action: close)
+            if let nudge {
+                // Rather just do it: Show up now, with no promise made (frame Sheet/promise-from-drop).
+                NudgeButton("Show up now instead", systemImage: "paperplane", kind: .outlined) {
+                    store.sheet = .showUp(nudge.id)
+                }
+                HStack(spacing: NudgeSpace.xl) {
+                    // Never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it only says
+                    // reminders are coming.
+                    if nudge.kind != .rhythm {
+                        NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
+                            close()
+                            store.show(.soon)
+                        }
+                    }
+                    NudgeButton("Cancel", kind: .quiet, action: close)
+                }
+            } else {
+                NudgeButton("Cancel", kind: .quiet, action: close)
+            }
         } else if changed {
             NudgeButton("Save", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
                 .disabled(!hasWords)
@@ -282,10 +300,19 @@ struct PromiseSheet: View {
                 close()
                 Task { await store.keep(promise) }
             }
-            // Before its day calling it off is free; on its day it's "I can't make it", which asks first. Quiet either
-            // way: setting a promise aside is never maroon (decided 2026-12-13).
-            NudgeButton(onItsDay ? "I can't make it" : "Call it off", systemImage: "xmark", kind: .setAside) {
-                store.startCallOff(promise, today: today)
+            HStack(spacing: NudgeSheetSpace.buttonGap) {
+                // Show up now, beside Call it off (frame Sheet/details · promise): only with someone to show up for,
+                // and while it's on Today's board, which its sheet reads.
+                if !promise.isForYourself, onToday != nil {
+                    NudgeButton("Show up now", systemImage: "paperplane", kind: .outlined) {
+                        store.sheet = .showUp(promise.id)
+                    }
+                }
+                // Before its day calling it off is free; on its day it's "I can't make it", which asks first. Quiet
+                // either way: setting a promise aside is never maroon (decided 2026-12-13).
+                NudgeButton(onItsDay ? "I can't make it" : "Call it off", systemImage: "xmark", kind: .setAside) {
+                    store.startCallOff(promise, today: today)
+                }
             }
             if promise.day > today {
                 HStack(spacing: NudgeSpace.xl) {

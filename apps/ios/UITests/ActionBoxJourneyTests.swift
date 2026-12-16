@@ -1,0 +1,56 @@
+import XCTest
+
+/// The box docked on the keyboard (spec 009), on sample Today data, with no server: run by hand with the
+/// "Nudge Journeys" scheme, like the other journeys. The simulator needs its on-screen keyboard (I/O › Keyboard ›
+/// Connect Hardware Keyboard off), since the box is measured against it.
+final class ActionBoxJourneyTests: XCTestCase {
+    /// Tim, 2026-12-15: "The text bubble should be bigger, like a normal text bubble size… it should expand once we get
+    /// to the halfway point." Empty, the box is two lines tall; long words grow it up to half the room above the
+    /// keyboard, then it scrolls, with send still in its corner.
+    /// Break: the box back to one line when empty, or stopping at five lines, or growing past half the room.
+    @MainActor
+    func testTheBoxIsRoomyAndGrowsToHalfTheRoom() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-today", "-today.heldOnce", "YES", "-today.pagedOnce", "YES", "-appearance", "light"]
+        app.launch()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        bar.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "The box should bring the keyboard up")
+        let chip = app.buttons["New promise"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        sleep(1)
+        attachScreenshot(named: "box-empty")
+
+        // The box runs from 8 pt under "＋ Promise" to 8 pt under its button, which sits in its bottom-right corner.
+        let button = app.buttons.matching(NSPredicate(format: "label IN {'Talk instead', 'Send'}")).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        func boxHeight() -> CGFloat { button.frame.maxY - chip.frame.maxY }
+        XCTAssertGreaterThanOrEqual(boxHeight(), 76, "Empty, the box should be about two lines tall")
+
+        // Half the room above the keyboard: from the status bar down to the box's bottom, 8 pt above the keyboard.
+        let top = app.statusBars.firstMatch.exists ? app.statusBars.firstMatch.frame.maxY : 54
+        let half = (button.frame.maxY + 8 - top) / 2
+        app.typeText(String(repeating: "Remind me to bring Sam's jersey to the game on Thursday. ", count: 9))
+        // Typing from the test hides the on-screen keyboard for a moment (it types as a hardware keyboard does): wait
+        // for it to come back, and for the box to settle on it.
+        let back = Date.now.addingTimeInterval(5)
+        while !(keyboard.exists && keyboard.isHittable) && Date.now < back { usleep(200_000) }
+        XCTAssertTrue(keyboard.isHittable, "The keyboard should be up again after typing")
+        sleep(1)
+        attachScreenshot(named: "box-long")
+        XCTAssertGreaterThan(
+            boxHeight(), half - 40, "Long words should grow the box near half the room, past five lines")
+        XCTAssertLessThanOrEqual(boxHeight(), half + 1, "The box should stop at half the room, then scroll")
+        XCTAssertTrue(app.buttons["Send"].isHittable, "Send should stay in the box's corner")
+    }
+
+    @MainActor
+    private func attachScreenshot(named name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

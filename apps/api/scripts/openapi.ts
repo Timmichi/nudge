@@ -8,6 +8,7 @@ import type { NoteStore } from "../src/modules/notes/lines.js";
 import type { UserStore } from "../src/modules/me/users.js";
 import type { NudgeMaker } from "../src/modules/nudges/night.js";
 import type { PretendDays } from "../src/modules/nudges/pretend-days.js";
+import type { CheckInStore } from "../src/modules/checkin/store.js";
 
 // Building the document never reads accounts or friends, so the stores are never called.
 const noUsers: UserStore = {
@@ -33,6 +34,10 @@ const noBubbles = new Proxy({} as BubbleStore, {
 
 const noNotes: NoteStore = { remember: () => Promise.reject(new Error("not used")) };
 
+const noCheckIns = new Proxy({} as CheckInStore, {
+  get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
+});
+
 const noNudges = new Proxy({} as NudgeMaker & PretendDays, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
@@ -41,7 +46,7 @@ const file = new URL("../openapi.json", import.meta.url);
 // No network is used: building the document never fetches the signing keys.
 // With staging's routes, so the sample and nudge routes (staging only; 404 on production) are in the contract the app
 // uses.
-const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co", allowTestUsers: false }, users: noUsers, friends: noFriends, bubbles: noBubbles, notes: noNotes, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagingRoutes: true, nudges: { maker: noNudges, days: noNudges } });
+const app = buildApp({ auth: { supabaseUrl: "https://example.supabase.co", allowTestUsers: false }, users: noUsers, friends: noFriends, bubbles: noBubbles, notes: noNotes, now: () => new Date(), deletion: null, ready: () => Promise.resolve([]), commit: "unknown", stagingRoutes: true, nudges: { maker: noNudges, days: noNudges }, checkIns: noCheckIns });
 await app.ready();
 const json = JSON.stringify(app.swagger(), null, 2) + "\n";
 await app.close();

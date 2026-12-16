@@ -123,7 +123,7 @@ describe("POST /v1/bubbles/:id/not-today", () => {
     const dueToday = await nudge("rhythm", "Text Sam", "2026-12-10", "2026-12-10");
     const due = await notToday(a, dueToday);
     expect([due.statusCode, due.json()]).toEqual([409, { error: "due_today" }]);
-    const overdue = await nudge("rhythm", "Call Sam", "2026-12-06", "2026-12-08");
+    const overdue = await nudge("rhythm", "Call Sam", "2026-12-10", "2026-12-08"); // overdue: the check-in moved it to today (F7)
     expect((await notToday(a, overdue)).json()).toMatchObject({ bubble: { day: "2026-12-11" } });
     accounts.clock.now = la("2026-12-11T10:00:00");
     expect((await notToday(a, overdue)).json()).toMatchObject({ bubble: { day: "2026-12-12" } });

@@ -87,6 +87,8 @@ targets:
         # Asked the first time you add a friend from Contacts. Photos are read on the phone and never uploaded
         # (specs/003-friends, "Names and contact photo").
         NSContactsUsageDescription: Nudge fills in a friend's name and birthday from Contacts and shows their contact photo. Photos stay on your phone.
+        # Lets Show up now's Call sheet check that FaceTime can open before showing its button (Tim, 2026-12-15).
+        LSApplicationQueriesSchemes: [facetime]
         NudgeAPIBaseURL: $(API_BASE_URL)
         NudgeSupabaseURL: $(SUPABASE_URL)
         NudgeSupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)

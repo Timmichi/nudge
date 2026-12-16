@@ -28,6 +28,8 @@ import { sampleRoutes } from "./modules/debug/samples.js";
 import type { NudgeMaker } from "./modules/nudges/night.js";
 import { nudgeDebugRoutes } from "./modules/nudges/debug-routes.js";
 import type { PretendDays } from "./modules/nudges/pretend-days.js";
+import { checkInRoutes } from "./modules/checkin/routes.js";
+import type { CheckInStore } from "./modules/checkin/store.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { meRoutes, type AccountDeletion } from "./modules/me/routes.js";
@@ -67,6 +69,8 @@ export interface AppConfig {
   // The nightly job and pretend days, for staging's run-nudges, next-day and start-over (only with stagingRoutes).
   // Tests that don't use them leave it out.
   nudges?: { maker: NudgeMaker; days: PretendDays };
+  // The check-in (F7). Tests that don't use it leave it out.
+  checkIns?: CheckInStore;
 }
 
 // A 204 never has a body, but a Zod schema can't say "no body", so openapi.json would promise JSON and the generated
@@ -149,9 +153,10 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       noteRoutes(config.notes, config.users, config.now)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
+      if (config.checkIns !== undefined) checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes && config.nudges !== undefined) {
-        nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now)(signedIn);
+        nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now, config.checkIns)(signedIn);
       }
     }),
   );
