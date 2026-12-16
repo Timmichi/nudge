@@ -72,6 +72,30 @@ describe("pips for a settled day", () => {
       }),
     );
   });
+
+  // "A broken promise made up cancels its own loss": each one gives a pip back, after the day's own change, up to 5.
+  // Break: a make-up blocked by the day's loss or gain, or one giving two.
+  it("gives each make-up one pip back after the day's own change, up to 5 (property)", () => {
+    const day = fc.record({
+      pips: fc.integer({ min: 1, max: 5 }),
+      losses: fc.array(fc.constant(broke), { maxLength: 2 }),
+      didSomething: fc.boolean(),
+      progress: fc.integer({ min: 0, max: 5 }),
+      madeUp: fc.uniqueArray(fc.uuid(), { maxLength: 4 }),
+    });
+    fc.assert(
+      fc.property(day, (d) => {
+        const { changes } = pipsForDay(d);
+        const own = changes.filter((c) => c.reason !== "made_up");
+        const made = changes.filter((c) => c.reason === "made_up");
+        const after = own.at(-1)?.to ?? d.pips;
+        expect(made.map((c) => c.bubbleId)).toEqual(d.madeUp.slice(0, Math.min(d.madeUp.length, 5 - after)));
+        made.forEach((c, i) => {
+          expect([c.from, c.to]).toEqual([after + i, after + i + 1]);
+        });
+      }),
+    );
+  });
 });
 
 describe("what a rhythm costs", () => {
@@ -107,5 +131,26 @@ describe("what a rhythm costs", () => {
     expect(rhythmLoss(noah, "2026-12-15", ["2026-12-30"])).toBe("overdue");
     expect(rhythmLoss({ ...noah, rhythmDays: null }, "2026-12-08", [])).toBeNull();
     expect(rhythmLoss({ ...noah, breakStartedOn: "2026-12-05", breakUntil: null }, "2026-12-08", [])).toBeNull();
+  });
+});
+
+describe("what a rhythm costs (property)", () => {
+  // Q34 b: on the due day, then every rhythm length (at least 7 days) while overdue, and nothing while a promise on or
+  // before the next pip's day covers it. Break: a pip off a day early or late, or one taken under a promise.
+  it("takes a pip on the due day and every max(rhythm, 7) days after, never in between (property)", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 60 }), fc.integer({ min: -30, max: 400 }), (rhythmDays, late) => {
+        const friend: RhythmFriend = {
+          rhythmDays, rhythmDueOn: null, nextRhythmDays: null, addedOn: "2026-11-01", lastCaughtUpOn: "2026-12-01",
+          cancelledOn: [], breakStartedOn: null, breakUntil: null,
+        };
+        const due = addDays("2026-12-01", rhythmDays);
+        const day = addDays(due, late);
+        const step = Math.max(rhythmDays, 7);
+        const expected = late === 0 ? "rhythm_ran_out" : late > 0 && late % step === 0 ? "overdue" : null;
+        expect(rhythmLoss(friend, day, [])).toBe(expected);
+        if (expected === "overdue") expect(rhythmLoss(friend, day, [addDays(day, 3)])).toBeNull();
+      }),
+    );
   });
 });

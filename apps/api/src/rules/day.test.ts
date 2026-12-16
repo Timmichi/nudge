@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { dayAt, isTonight, todayFor } from "./day.js";
 
@@ -57,5 +58,38 @@ describe("your Nudge day", () => {
     // 12:40 AM Tuesday Dec 15 is Monday Dec 14; three pretend days on is Thursday Dec 17, still at 12 AM.
     expect(todayFor(ahead, new Date("2026-12-15T05:40:00Z"))).toEqual({ date: "2026-12-17", hour: 0 });
     expect(todayFor({ ...ahead, daysAhead: 20 }, new Date("2026-12-15T15:00:00Z")).date).toBe("2027-01-04");
+  });
+});
+
+// specs/008-stars-streak "The rules": every rule gives the same answer in UTC−10, UTC+14 and on both daylight-saving
+// nights. Break: a day that ends at midnight, twice in one night, or skips a date where the clocks change.
+describe("your Nudge day, anywhere (property)", () => {
+  const zones = ["Pacific/Honolulu", "Pacific/Kiritimati", "America/New_York", "Europe/Berlin", "Australia/Sydney"];
+  const nextDate = (date: string): string => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+  it("moves on by one date at a time, only when the local clock reaches 3 AM (property)", () => {
+    const start = Date.UTC(2026, 0, 1);
+    fc.assert(
+      fc.property(fc.constantFrom(...zones), fc.integer({ min: 0, max: 365 * 24 }), (timeZone, hours) => {
+        let previous = dayAt(timeZone, new Date(start + hours * 3_600_000));
+        const changedAt: number[] = [];
+        // Two days in hourly steps (every zone here changes its clocks on the hour): each change is to the next date,
+        // at 3 AM, and they come a day apart: 24 hours, or 23 or 25 across a daylight-saving night.
+        for (let step = 1; step <= 48; step += 1) {
+          const now = dayAt(timeZone, new Date(start + (hours + step) * 3_600_000));
+          if (now.date !== previous.date) {
+            changedAt.push(step);
+            expect(now.date).toBe(nextDate(previous.date));
+            expect(now.hour).toBe(3);
+          }
+          previous = now;
+        }
+        expect(changedAt[0]).toBeLessThanOrEqual(25);
+        changedAt.slice(1).forEach((step, i) => {
+          expect(step - (changedAt[i] ?? 0)).toBeGreaterThanOrEqual(23);
+          expect(step - (changedAt[i] ?? 0)).toBeLessThanOrEqual(25);
+        });
+      }),
+    );
   });
 });

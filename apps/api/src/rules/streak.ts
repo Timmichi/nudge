@@ -111,6 +111,16 @@ export function wentUp(seen: number, days: number): { from: number; to: number; 
   return { from: seen, to: days, milestone };
 }
 
+// The header chip: on hold while a day waits in the check-in (nothing is decided yet), at risk the day after a miss,
+// none at 0, going otherwise.
+export type StreakState = "going" | "at_risk" | "on_hold" | "none";
+
+export function stateOf(streak: Streak, onHold: boolean): StreakState {
+  if (onHold) return "on_hold";
+  if (streak.days === 0) return "none";
+  return streak.atRisk ? "at_risk" : "going";
+}
+
 // What's at stake on a waiting day (the to-settle pill, the closing notification): settling it as missed, after every
 // earlier waiting day settles missed too, ends the streak. `between`: the days before it that wait for nothing but
 // haven't settled yet, as they will settle. A day that has already settled can't change: never at stake.
