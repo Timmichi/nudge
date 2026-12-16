@@ -84,6 +84,38 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "swiped-up")
         XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].isHittable, "Who should show")
         XCTAssertTrue(app.buttons["Add a friend"].isHittable)
+
+        // A new sheet in the same place opens at its own height: New promise, swiped up to full height, then "Open it"
+        // on the Basketball already on today opens that promise short again.
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
+        let friendsTabs = app.buttons.matching(identifier: "Friends").allElementsBoundByIndex.filter(\.isHittable)
+        try XCTUnwrap(friendsTabs.max { $0.frame.minY < $1.frame.minY }, "The Friends tab should show").tap()
+        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["Make a promise"].tap()
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        what.tap()
+        what.typeText("Basketball")
+        app.buttons["keyboard-done"].tap()
+        sleep(1)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 80))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 5), "Swiping New promise up shows Details")
+        let openIt = app.buttons["Open it"]
+        XCTAssertTrue(openIt.waitForExistence(timeout: 5), "New promise should say Basketball is already on today")
+        openIt.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Open it should open the promise's sheet")
+        sleep(2)
+        attachScreenshot(named: "opened-from-new-promise")
+        XCTAssertFalse(
+            app.staticTexts["Details"].exists, "The promise's sheet should open short, Details below the fold")
+    }
+
+    private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while !done() && Date.now < deadline { usleep(200_000) }
+        return done()
     }
 
     private func launchWithJeun() throws -> XCUIApplication {
