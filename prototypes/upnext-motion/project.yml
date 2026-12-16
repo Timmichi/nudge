@@ -22,8 +22,21 @@ targets:
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    scheme:
+      testTargets: [UpNextMotionUITests]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.nudge.prototype.upnext-motion
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  UpNextMotionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: UpNextMotion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.nudge.prototype.upnext-motion.uitests
+        GENERATE_INFOPLIST_FILE: YES

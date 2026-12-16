@@ -63,9 +63,13 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: Binding(get: { chrome.newPromise }, set: { chrome.newPromise = $0 })) { NewPromiseSheet() }
+        // The prototype's panels: here, not on Today, so Today's constant redraws never rebuild them.
+        .sheet(isPresented: Binding(get: { chrome.showTuning }, set: { chrome.showTuning = $0 })) { TuningPanel() }
+        .sheet(isPresented: Binding(get: { chrome.showStreakLab }, set: { chrome.showStreakLab = $0 })) { StreakLab() }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chrome.pageWidth = $0 }
         .environment(chrome)
         .sensoryFeedback(.selection, trigger: chrome.tab)
+        .onAppear { chrome.panelActions.resetTuning = resetTuning }
         .task {
             // For the recordings only: launched with `-demoTabs YES`, the tabs step on their own.
             guard UserDefaults.standard.bool(forKey: "demoTabs") else { return }
@@ -80,7 +84,7 @@ struct RootView: View {
 
     private var page: some View {
         ZStack {
-            UpNextView(resetTuning: resetTuning)
+            UpNextView()
                 .opacity(chrome.tab == .today ? 1 : 0)
                 .allowsHitTesting(chrome.tab == .today)
             // As in the app (spec 009): every page stays mounted and crossfades on the chrome's spring.

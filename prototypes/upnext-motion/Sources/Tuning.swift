@@ -63,17 +63,19 @@ import Observation
     var starGlow: Double = 1.0
 
     // Streak moments (F7 tasks 9 and 10), tried from the streak panel (hold the streak chip).
-    /// What the chip shows: 0 going, 1 at risk (the day after a miss), 2 on hold (a day waits to settle), 3 no streak (0).
+    /// What the chip shows: 0 going, 1 warning, 2 on hold (a day waits to settle), 3 no streak (0).
     var chipState: Int = 0
     /// The best streak, kept when one ends.
     var streakBest: Int = 41
+    /// Why the warning shows: 0 yesterday was missed (all day), 1 it's after 6pm and something on Today is open.
+    var warnWhy: Int = 0
+    /// Minutes until it's lost (the day ends at 3 AM). The last 2 hours escalate: wind, stronger gusts, greyer.
+    var warnLeftMinutes: Int = 480
+    /// The last 2 hours: false the flame fights to stay lit, true the whole flame stays grey.
+    var warnGrey: Bool = false
     /// Variants to compare. Each defaults to Claude's pick.
-    /// At risk: 0 gusty (the flame gutters in gusts, in its own colour), 1 orange-red (the at-risk art, throbbing).
-    var atRiskLook: Int = 0
-    /// On hold: 0 a small dot, 1 a moon on the chip and a resting flame.
+    /// On hold: 0 a small dot, 1 a moon on the chip and a resting flame, 2 nothing (the chip just rests, dimmed).
     var onHoldLook: Int = 1
-    /// The evening pulse: 0 the flame and number fade out and back, 1 the flame sinks to an ember and flares back.
-    var pulseLook: Int = 1
     /// The month ring: 0 plain, 1 with a glint running round it.
     var ringLook: Int = 1
     /// The streak going up: 0 glass (Today dims under frosted glass), 1 night (a dark sky with embers),
@@ -81,6 +83,10 @@ import Observation
     var momentLook: Int = 2
     /// The lost sheet: 0 the flame goes out and relights on Start again, 1 calm, with the best streak kept lit.
     var lostLook: Int = 0
+    /// The line under the streak going up: true about what you did yesterday (by what it counted as), false a
+    /// general line about friendship. `lineKind` is what yesterday's catch-up counted as, to try each kind.
+    var lineAbout: Bool = true
+    var lineKind: CatchUpKind = .meetUp
 
     /// How today shows that every bubble needs an answer: 0 time rings on some bubbles (before),
     /// 1 today's count in the strip plus a ring round today's pill, 2 today's count in the strip ("0/4").

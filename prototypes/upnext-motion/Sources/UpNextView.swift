@@ -49,8 +49,6 @@ struct Burst: Identifiable {
 }
 
 struct UpNextView: View {
-    let resetTuning: () -> Void
-
     @Environment(Tuning.self) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var fps = FPSCounter()
@@ -150,11 +148,9 @@ struct UpNextView: View {
     /// The month ring arriving on the chip, and the streak-lost sheet (F7 tasks 9 and 10).
     @State private var ringStart: Date?
     @State private var lostFrom: Int?
-    /// Opened from the drawer's Settings.
-    private var showTuning: Bool {
-        get { chrome.showTuning }
-        nonmutating set { chrome.showTuning = newValue }
-    }
+    /// The streak panel's "On hold" moved to the next morning with yesterday waiting for answers; switching it
+    /// off and on again brings back the same day.
+    @State private var heldFromPanel: (day: String, left: [Bubble])?
     @State private var lastHoldEnd = Date.distantPast
     @State private var shakeAmount: CGFloat = 0
     @State private var shakeTravel: CGFloat = 0
@@ -260,7 +256,7 @@ struct UpNextView: View {
                 Header(dateLine: chrome.tab == .today ? dateLine : chrome.shownLine,
                        dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.eyebrow,
                        title: chrome.tab == .today || !chrome.titleRolls ? ownTitle : chrome.shownTitle,
-                       stars: stars, flameKick: false, evening: (t.evening || t.late) && hasRiskyOpen,
+                       stars: stars, flameKick: false,
                        reduceMotion: reduceMotion, flickerScale: t.flickerScale, flickerAngle: t.flickerAngle,
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
                        onStarChip: { starChip = $0 },
@@ -268,7 +264,7 @@ struct UpNextView: View {
                        onHold: !toSettle.isEmpty || t.chipState == 2,
                        faces: facesAbove ? faceGroups : nil,
                        rollsTitle: chrome.titleRolls && (chrome.tab != .today || !drewOwnWords),
-                       atRisk: t.chipState == 1,
+                       warning: streakWarning,
                        flameAway: chrome.streakMoment != nil,
                        ringStart: ringStart,
                        onStreakChip: { chrome.streakChipFrame = $0 },
@@ -343,24 +339,15 @@ struct UpNextView: View {
         .onChange(of: ownTitle, initial: true) { _, title in chrome.todayTitle = title }
         .onAppear {
             chrome.streakLanded = { m in streakLanded(m) }
+            chrome.panelActions.scenario = { sc in scenario(sc) }
+            chrome.panelActions.allClear = { playAllClear() }
+            chrome.panelActions.streakDemo = { demo in playStreakDemo(demo) }
+            chrome.panelActions.streakPlay = { play in playStreakLab(play) }
             chrome.trayActions = TrayActions(complete: completeReminder, delete: deleteReminder,
                                              threshold: { Haptics.shared.overDrop(t); sound { Sound.shared.overDrop() } })
         }
-        .sheet(isPresented: Binding(get: { showTuning }, set: { showTuning = $0 })) {
-            TuningPanel(t: t,
-                        onScenario: { sc in showTuning = false; scenario(sc) },
-                        onResetTuning: resetTuning,
-                        onAllClear: { showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playAllClear() } },
-                        onStreak: { demo in showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playStreakDemo(demo) } })
-        }
-        .sheet(isPresented: Binding(get: { chrome.showStreakLab }, set: { chrome.showStreakLab = $0 })) {
-            StreakLab(t: t) { play in
-                chrome.showStreakLab = false
-                Task { try? await Task.sleep(for: .seconds(0.45)); playStreakLab(play) }
-            }
-        }
         .sheet(item: Binding(get: { lostFrom.map(LostShown.init) }, set: { lostFrom = $0?.from })) { lost in
-            StreakLostSheet(from: lost.from, best: t.streakBest, t: t)
+            StreakLostSheet(from: lost.from, best: t.streakBest, missed: missedDays, t: t)
                 .sheetLook(t.sheetLook)
         }
         .sheet(isPresented: $showWeek) {
@@ -419,6 +406,7 @@ struct UpNextView: View {
         .onChange(of: t.soundOnSilent) { _, on in Sound.shared.setPlaysOnSilent(on) }
         .task(id: flickerKey) { await flickerLoop() }
         .task { await streakDemo() }
+        .onChange(of: t.chipState) { _, state in chipStateChanged(to: state) }
         .onChange(of: holding) { was, now in
             if was && !now {
                 if let held { endHold(held) }
@@ -1075,7 +1063,7 @@ struct UpNextView: View {
     /// Midnight passes: whatever is still open on today leaves the board and waits to be settled, and the
     /// strip moves on a day. The check-in opens first (Q23 e). A daily promise's next date is already there,
     /// so a missed one doesn't come back as an extra nudge.
-    private func nextMorning() {
+    private func nextMorning(openCheckIn: Bool = true) {
         var left = week.filter { $0.day == 0 }
         if left.isEmpty && !clearedToday && !brokenToday {
             resetBubbles()
@@ -1114,6 +1102,7 @@ struct UpNextView: View {
             if wasBroken { finishSettle(itself: false) }
             return
         }
+        guard openCheckIn else { return }
         Task {
             try? await Task.sleep(for: .seconds(0.6))
             showCheckIn = true
@@ -1171,13 +1160,13 @@ struct UpNextView: View {
         if settleBroken {
             if t.passesLeft > 0 {
                 withAnimation(.snappy) { t.passesLeft -= 1 }
-                showUndo(UndoInfo(text: itself ? "\(day) settled itself · a pass covered it" : "\(day) not cleared · a pass covered it"))
+                showUndo(UndoInfo(text: itself ? "\(day) closed unanswered · a pass kept your streak" : "\(day) had nothing done · a pass kept your streak"))
             } else {
                 withAnimation(.snappy) { t.streakDays = 0 }
-                showUndo(UndoInfo(text: "\(day) not cleared · the streak starts again"))
+                showUndo(UndoInfo(text: "\(day) had nothing done · your streak ended"))
             }
         } else {
-            showUndo(UndoInfo(text: "\(day) cleared", streak: t.streakDays + 1))
+            showUndo(UndoInfo(text: "\(day) done", streak: t.streakDays + 1))
             startMoment(from: t.streakDays, to: t.streakDays + 1)
         }
         settleBroken = false
@@ -1662,9 +1651,12 @@ struct UpNextView: View {
             guard kv.count == 2, let v = Int(kv[1]) else { continue }
             switch kv[0] {
             case "moment": t.momentLook = v
-            case "risk": t.atRiskLook = v
+            case "left": t.warnLeftMinutes = v
+            case "why": t.warnWhy = v
+            case "grey": t.warnGrey = v == 1
+            case "about": t.lineAbout = v == 1
+            case "kind": t.lineKind = CatchUpKind.allCases[v]
             case "hold": t.onHoldLook = v
-            case "pulse": t.pulseLook = v
             case "ring": t.ringLook = v
             case "lost": t.lostLook = v
             default: break
@@ -1672,7 +1664,7 @@ struct UpNextView: View {
         }
         try? await Task.sleep(for: .seconds(5))
         switch demo {
-        case "atRisk": t.chipState = 1
+        case "warning": t.chipState = 1
         case "onHold": t.chipState = 2
         case "none": t.chipState = 3
         case "evening": t.evening = true
@@ -1680,9 +1672,46 @@ struct UpNextView: View {
         case "up": playStreakLab(.up)
         case "lost": playStreakLab(.lost)
         case "lab": chrome.showStreakLab = true
+        case "tuning": chrome.showTuning = true
         default:
             if demo.hasPrefix("milestone"), let m = Int(demo.dropFirst(9)) { playStreakLab(.milestone(m)) }
         }
+    }
+
+    /// The streak's one warning (F7, merged by Tim 2026-12-16): yesterday was missed (all day), or it's after 6pm
+    /// with something on Today still open. From the streak panel, or the tuning panel's "after 6pm".
+    private var streakWarning: StreakWarning? {
+        let days = t.streakDays
+        guard days > 0, t.chipState != 3, t.chipState != 2 else { return nil }
+        let open = max(todayLeft, 1)
+        if t.chipState == 1 {
+            return StreakWarning(why: t.warnWhy == 0 ? .missedYesterday : .openTonight(open), days: days, minutesLeft: t.warnLeftMinutes)
+        }
+        guard (t.evening || t.late), todayLeft > 0 else { return nil }
+        return StreakWarning(why: .openTonight(todayLeft), days: days, minutesLeft: t.late ? min(t.warnLeftMinutes, 120) : t.warnLeftMinutes)
+    }
+
+    /// On hold from the streak panel: yesterday really waits, so the "to settle" pill shows beside the chip (without
+    /// opening the check-in over the panel). Leaving on hold settles it quietly again.
+    private func chipStateChanged(to state: Int) {
+        if state == 2 && toSettle.isEmpty {
+            if let held = heldFromPanel {
+                // Back on hold: the same waiting day as before (the morning moves on only once).
+                withAnimation(.snappy) { settleDay = held.day; toSettle = held.left }
+            } else {
+                nextMorning(openCheckIn: false)
+                heldFromPanel = (settleDay, toSettle)
+            }
+        } else if state != 2, heldFromPanel != nil, !toSettle.isEmpty {
+            withAnimation(.snappy) { toSettle = []; checkInPicks = [:] }
+        }
+    }
+
+    /// The two days before today, by name: the ones a lost streak missed in a row.
+    private var missedDays: [String] {
+        let week = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        let today = week.firstIndex(of: Week.names[0]) ?? 5
+        return [week[(today + 5) % 7], week[(today + 6) % 7]]
     }
 
     /// Tapping the chip says what it means right now (the streak sheet itself is F7 task 11).
@@ -1690,10 +1719,9 @@ struct UpNextView: View {
         Haptics.shared.offDrop(t)
         let days = t.streakDays
         let text = t.chipState == 3 || days == 0 ? "Show up for someone today to start a streak"
-            : t.chipState == 1 ? "Missed yesterday · clear today to keep your \(days) days"
-            : t.chipState == 2 || !toSettle.isEmpty ? "A day is waiting · settle it and it counts"
-            : (t.evening || t.late) && hasRiskyOpen ? "Still open today · clear it to make it \(days + 1)"
-            : "\(days) days showing up · best \(max(t.streakBest, days))"
+            : streakWarning.map { "\($0.title) · \($0.detail.prefix(1).lowercased() + $0.detail.dropFirst())" }
+            ?? (t.chipState == 2 || !toSettle.isEmpty ? "Answer yesterday to keep your \(days) days"
+                : "\(days) days in a row · your best is \(max(t.streakBest, days))")
         showUndo(UndoInfo(text: text))
     }
 
@@ -1720,9 +1748,9 @@ struct UpNextView: View {
             if undo == nil && !toSettle.isEmpty && selectedDay == 0 && heldID == nil {
                 HStack(spacing: 8) {
                     Image(systemName: "moon.stars").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.label)
-                    Text("\(settleDay) · \(toSettle.count) to settle").font(.system(size: 13, weight: .semibold))
+                    Text("\(settleDay) · \(toSettle.count) to answer by 8:40 PM").font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Palette.ink)
-                    Button("Settle") { showCheckIn = true }
+                    Button("Answer") { showCheckIn = true }
                         .font(.system(size: 13, weight: .bold))
                         .padding(.horizontal, 12).frame(height: 26)
                         .background(Capsule().fill(Palette.ink))

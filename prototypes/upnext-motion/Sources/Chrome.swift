@@ -5,6 +5,17 @@ import SwiftUI
 
 enum InputMode { case typing, voice }
 
+/// What the prototype's panels (tuning, streak moments) do on Today. The panels live in RootView and take no
+/// inputs, so Today redrawing many times a second (its bubbles, flame and frame counter) never rebuilds them:
+/// rebuilt mid-tap, a picker could lose the tap and snap back to the old value.
+struct PanelActions {
+    var scenario: (Scenario) -> Void = { _ in }
+    var allClear: () -> Void = {}
+    var streakDemo: (StreakDemo) -> Void = { _ in }
+    var streakPlay: (StreakPlay) -> Void = { _ in }
+    var resetTuning: () -> Void = {}
+}
+
 /// What Today's board does when the tray completes or deletes a reminder (its haptics, sounds and undo).
 struct TrayActions {
     var complete: (Reminder, Bool) -> Void = { _, _ in }
@@ -32,6 +43,7 @@ struct TrayActions {
     var editingIsNew = false
     var newPromise = false
     @ObservationIgnored var trayActions = TrayActions()
+    @ObservationIgnored var panelActions = PanelActions()
     /// The streak going up, full screen over everything (RootView draws it), and where the chip is so the flame
     /// can fly out of it and back. When the flame lands back in the chip, Today takes the new number.
     var streakMoment: StreakMoment?

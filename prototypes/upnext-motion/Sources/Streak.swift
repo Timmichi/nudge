@@ -11,6 +11,48 @@ struct StreakMoment: Equatable, Identifiable {
     var milestone: Bool { Milestone.isMilestone(to) }
 }
 
+/// Why the streak flame is warning, and how long is left before the day ends (3 AM). The words sit beside the
+/// title, under the chip, so nobody has to tap to find out (Tim, 2026-12-16).
+struct StreakWarning: Equatable {
+    enum Why: Equatable {
+        /// Yesterday was missed: today must be cleared or the streak starts again (never miss twice).
+        case missedYesterday
+        /// It's after 6pm and this many things on Today still need an answer.
+        case openTonight(Int)
+    }
+
+    let why: Why
+    let days: Int
+    let minutesLeft: Int
+
+    /// The last 2 hours before it's lost.
+    var urgent: Bool { minutesLeft <= 120 }
+
+    var title: String {
+        switch why {
+        case .missedYesterday: urgent ? "Missed yesterday · \(left) left" : "Missed yesterday"
+        case .openTonight(let n): (n == 1 ? "1 thing left today" : "\(n) things left today") + (urgent ? " · \(left) left" : "")
+        }
+    }
+
+    var detail: String {
+        switch why {
+        case .missedYesterday: "Do something for a friend by 3 AM to keep \(days) days"
+        case .openTonight(let n): "Answer \(n == 1 ? "it" : "them") by 3 AM to reach \(days + 1) days"
+        }
+    }
+
+    private var left: String {
+        let h = minutesLeft / 60, m = minutesLeft % 60
+        return h == 0 ? "\(m) min" : m == 0 ? "\(h) h" : "\(h) h \(m) min"
+    }
+}
+
+extension Palette {
+    /// The warning's words: the flame's own deep ember red (the flame's colours are the colour rule's named exception).
+    static let warn = Color(red: 0.78, green: 0.24, blue: 0.08)
+}
+
 extension FlameTier {
     var name: String {
         switch self {
@@ -37,10 +79,10 @@ extension Milestone {
     /// The milestone said in words, under the number.
     static func words(_ days: Int) -> String {
         switch days {
-        case 7: "A whole week of showing up"
-        case 14: "Two weeks of showing up"
-        case 365: "A whole year of showing up"
-        default: "\(days) days of showing up"
+        case 7: "A week in a row"
+        case 14: "2 weeks in a row"
+        case 365: "A year in a row"
+        default: "\(days) days in a row"
         }
     }
 }
@@ -70,12 +112,16 @@ struct StreakMomentView: View {
     @State private var flooded = false
     @State private var canTap = false
     @State private var pop = false
+    @State private var lineIn = false
+    /// Something to hold onto: about what you did (by what it counted as), or a general line about friendship.
+    private let line: StreakLine
 
     init(moment: StreakMoment, chip: CGRect, t: Tuning, onDone: @escaping () -> Void) {
         self.moment = moment
         self.chip = chip
         self.t = t
         self.onDone = onDone
+        line = StreakLines.line(day: moment.to, about: t.lineAbout ? t.lineKind : nil)
         _flameDays = State(initialValue: moment.from)
         _shown = State(initialValue: moment.from)
     }
@@ -136,20 +182,35 @@ struct StreakMomentView: View {
                                 .transition(.opacity)
                         }
                     } else {
-                        Text("days showing up")
+                        Text("days in a row")
                             .font(.system(size: 18, weight: .semibold, design: .rounded))
                             .foregroundStyle(inkSoft)
                     }
+                    VStack(spacing: 6) {
+                        Text(line.author == nil ? line.text : "“\(line.text)”")
+                            .font(.system(size: 18, weight: .medium, design: .rounded))
+                            .foregroundStyle(ink)
+                        if let author = line.author {
+                            Text(author).font(.system(size: 14, weight: .semibold)).foregroundStyle(inkSoft)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 310)
+                    .padding(.top, 18)
+                    .opacity(lineIn ? 1 : 0)
+                    .offset(y: lineIn ? 0 : 8)
                 }
                 .shadow(color: .black.opacity(flooded ? 0 : 0.18), radius: 8)
-                // Under the bubble (glass) or the flame (night).
-                .position(x: centre.x, y: centre.y + (night ? big * 0.5 + 92 : big * 0.78 + 82))
+                // Hangs from just under the bubble (glass) or the flame (night), so lines appearing never move the number.
+                .frame(width: size.width - 40, height: 440, alignment: .top)
+                .position(x: centre.x, y: centre.y + (night ? big * 0.5 + 24 : big * 0.78 + 14) + 220)
                 .opacity(up ? 1 : 0)
                 .scaleEffect(up ? 1 : 0.85)
-                Text("Tap anywhere to carry on")
+                Text("Tap anywhere to close")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(inkSoft)
-                    .position(x: centre.x, y: size.height - 120)
+                    .position(x: centre.x, y: size.height - 70)
                     .opacity(hint && up ? 1 : 0)
             }
             .frame(width: size.width, height: size.height)
@@ -211,10 +272,12 @@ struct StreakMomentView: View {
             try? await Task.sleep(for: .seconds(0.25))
             withAnimation(.spring(response: 0.45, dampingFraction: 0.65)) { said = true }
         }
-        try? await Task.sleep(for: .seconds(1.3))
+        try? await Task.sleep(for: .seconds(0.45))
+        withAnimation(.easeOut(duration: 0.6)) { lineIn = true }
+        try? await Task.sleep(for: .seconds(1.2))
         withAnimation(.easeOut(duration: 0.5)) { hint = true }
         if UserDefaults.standard.bool(forKey: "streakDemoAutoTap") {
-            try? await Task.sleep(for: .seconds(1.2))
+            try? await Task.sleep(for: .seconds(2.5))
             leave()
         }
     }
@@ -262,6 +325,8 @@ struct Embers: View {
 struct StreakLostSheet: View {
     let from: Int
     let best: Int
+    /// The two days missed in a row, by name ("Monday", "Tuesday").
+    let missed: [String]
     let t: Tuning
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -270,9 +335,10 @@ struct StreakLostSheet: View {
     @State private var relitAt: Date?
     @State private var bestIn = false
 
-    init(from: Int, best: Int, t: Tuning) {
+    init(from: Int, best: Int, missed: [String], t: Tuning) {
         self.from = from
         self.best = best
+        self.missed = missed
         self.t = t
         _shown = State(initialValue: from)
     }
@@ -284,13 +350,13 @@ struct StreakLostSheet: View {
             }
             .frame(height: 120)
             .padding(.top, 30)
-            Text("Your streak ended")
+            Text("Your \(from)-day streak ended")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
                 .foregroundStyle(Palette.ink)
                 .padding(.top, 10)
             VStack(spacing: 8) {
-                Text("Yesterday and the day before were both missed. Two in a row starts the streak again from 0.")
-                Text("Your best, \(best) days, stays. Show up for someone today and you're on day 1.")
+                Text("You missed \(missed.joined(separator: " and ")). Missing 2 days in a row starts it over.")
+                Text("Your best stays at \(best) days. Do something for a friend today to start a new one.")
             }
             .font(.system(size: 15))
             .foregroundStyle(Palette.inkSoft)
@@ -307,13 +373,10 @@ struct StreakLostSheet: View {
             }
             .buttonStyle(.plain)
             .disabled(relitAt != nil)
-            Button("Not now") { dismiss() }
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Palette.inkSoft)
-                .padding(.vertical, 14)
+            .padding(.bottom, 20)
         }
         .padding(.horizontal, 26)
-        .presentationDetents([.height(470)])
+        .presentationDetents([.height(450)])
         .presentationDragIndicator(.visible)
         .task { await play() }
     }
@@ -432,57 +495,96 @@ struct Glint: View {
 
 enum StreakPlay { case up, milestone(Int), lost, ring }
 
+/// Takes no inputs: it reads the one Tuning and the chrome from the environment, so nothing outside it rebuilds it
+/// (see PanelActions).
 struct StreakLab: View {
-    @Bindable var t: Tuning
-    let onPlay: (StreakPlay) -> Void
+    @Environment(Tuning.self) private var tuning
+    @Environment(ChromeModel.self) private var chrome
 
     var body: some View {
+        @Bindable var t = tuning
         NavigationStack {
             Form {
                 Section {
-                    Button("Streak goes up · \(t.streakDays) → \(t.streakDays + 1)") { onPlay(.up) }
-                    Button("Milestone · 7 days (grows orange)") { onPlay(.milestone(7)) }
-                    Button("Milestone · 30 days (grows gold)") { onPlay(.milestone(30)) }
-                    Button("Milestone · 100 days (grows blue)") { onPlay(.milestone(100)) }
-                    Button("Milestone · 365 days (grows violet)") { onPlay(.milestone(365)) }
-                    Button("Milestone · 14 days (same colour)") { onPlay(.milestone(14)) }
-                    Button("Streak lost sheet") { onPlay(.lost) }
-                    Button("The month ring arrives") { onPlay(.ring) }
+                    Button("Streak goes up · \(t.streakDays) → \(t.streakDays + 1)") { play(.up) }
+                    Button("Milestone · 7 days (grows orange)") { play(.milestone(7)) }
+                    Button("Milestone · 30 days (grows gold)") { play(.milestone(30)) }
+                    Button("Milestone · 100 days (grows blue)") { play(.milestone(100)) }
+                    Button("Milestone · 365 days (grows violet)") { play(.milestone(365)) }
+                    Button("Milestone · 14 days (same colour)") { play(.milestone(14)) }
+                    Button("Streak lost sheet") { play(.lost) }
+                    Button("The month ring arrives") { play(.ring) }
                 } header: {
                     Text("Play a moment")
                 } footer: {
-                    Text("A tap anywhere sends the flame back into the chip. Clearing today on the board plays it too, after the all-clear.")
+                    Text("Tap anywhere to send the flame back to the chip. Doing everything on Today plays it too, after the all-clear.")
+                }
+                Section {
+                    Picker("Line", selection: $t.lineAbout) {
+                        Text("About what you did").tag(true)
+                        Text("General").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    if t.lineAbout {
+                        Picker("What it counted as", selection: $t.lineKind) {
+                            ForEach(CatchUpKind.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                    let line = StreakLines.line(day: t.streakDays + 1, about: t.lineAbout ? t.lineKind : nil)
+                    Text(line.author.map { "“\(line.text)” \($0)" } ?? line.text)
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: {
+                    Text("The line when it goes up")
+                } footer: {
+                    Text("A new line each day. The same line never shows 2 days in a row.")
                 }
                 Section {
                     Picker("Chip", selection: $t.chipState) {
                         Text("Going").tag(0)
-                        Text("At risk").tag(1)
+                        Text("Warning").tag(1)
                         Text("On hold").tag(2)
                         Text("No streak").tag(3)
                     }
                     .pickerStyle(.segmented)
-                    Toggle("After 6pm, something still open", isOn: $t.evening)
+                    if t.chipState == 1 {
+                        Picker("Why", selection: $t.warnWhy) {
+                            Text("Missed yesterday").tag(0)
+                            Text("Open after 6pm").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                        Picker("Time left", selection: $t.warnLeftMinutes) {
+                            Text("8 h").tag(480)
+                            Text("4 h").tag(240)
+                            Text("2 h").tag(120)
+                            Text("30 min").tag(30)
+                        }
+                        .pickerStyle(.segmented)
+                        Picker("Last 2 hours", selection: $t.warnGrey) {
+                            Text("Fights to stay lit ★").tag(false)
+                            Text("Stays grey").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    if t.chipState == 2 {
+                        Picker("On hold", selection: $t.onHoldLook) {
+                            Text("Dot").tag(0)
+                            Text("Moon ★").tag(1)
+                            Text("Nothing").tag(2)
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     Toggle("Perfect month (ring)", isOn: $t.perfectMonth)
                     Stepper("Streak: \(t.streakDays) days", value: $t.streakDays, in: 0...999)
                 } header: {
                     Text("The chip, live")
                 } footer: {
-                    Text("Keep this panel half open and watch the chip at the top. Tap the chip to read what it means right now.")
+                    Text(chipNote(t))
                 }
                 Section {
                     variant("Streak goes up", $t.momentLook, ["Glass", "Night", "Glass + night ★"],
-                            ["Today dims under frosted glass; the flame grows in the middle.",
+                            ["Today dims under frosted glass; the flame grows in one of Today's bubbles.",
                              "A dark sky with embers; a milestone floods the screen with the new colour.",
                              "Glass every day (quick and bright), night only for milestones, so they feel rare."])
-                    variant("At risk", $t.atRiskLook, ["Gusty ★", "Orange-red"],
-                            ["Its own colour, bent low by gusts that steal its glow, then it recovers.",
-                             "The orange-red at-risk art, throbbing with heat."])
-                    variant("On hold", $t.onHoldLook, ["Dot", "Moon ★"],
-                            ["A small dot on the chip.",
-                             "A moon on the chip (the settle pill's mark) and a resting flame."])
-                    variant("Evening pulse", $t.pulseLook, ["Fade", "Ember ★"],
-                            ["The flame and number fade out and back in.",
-                             "The flame sinks to an ember and flares back; the number dims a little with it."])
                     variant("Month ring", $t.ringLook, ["Plain", "Glint ★"],
                             ["The thin white-gold ring and two wisps.",
                              "The same, with a glint running round the ring."])
@@ -493,10 +595,28 @@ struct StreakLab: View {
                     Text("Variants (★ Claude's pick)")
                 }
             }
+            .accessibilityIdentifier("panel")
             .navigationTitle("Streak moments")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private func chipNote(_ t: Tuning) -> String {
+        switch t.chipState {
+        case 1: "Calm, with a gust or a throb every 6 to 12 seconds. In the last 2 hours, wind blows across the flame and it fights to stay lit. The words beside the title say why."
+        case 2: "Yesterday still needs an answer. The pill under the days says so, so the chip shows no words."
+        case 3: "A faded flame and 0."
+        default: "Keep this panel half open and watch the chip at the top."
+        }
+    }
+
+    private func play(_ p: StreakPlay) {
+        chrome.showStreakLab = false
+        Task {
+            try? await Task.sleep(for: .seconds(0.45))
+            chrome.panelActions.streakPlay(p)
+        }
     }
 
     private func variant(_ title: String, _ value: Binding<Int>, _ names: [String], _ notes: [String]) -> some View {

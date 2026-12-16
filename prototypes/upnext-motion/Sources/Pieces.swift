@@ -37,7 +37,6 @@ struct Header: View {
     let title: String
     let stars: Int
     let flameKick: Bool
-    let evening: Bool
     let reduceMotion: Bool
     let flickerScale: Double
     let flickerAngle: Double
@@ -53,8 +52,8 @@ struct Header: View {
     var faces: [FaceGroup]? = nil
     /// A tab change (A): the title rolls to the next tab's instead of fading.
     var rollsTitle = false
-    /// The day after a missed day: the at-risk flame.
-    var atRisk = false
+    /// Yesterday was missed, or it's after 6pm with something open: the warning flame, and words saying why.
+    var warning: StreakWarning? = nil
     /// The flame has flown out of the chip for the full-screen moment.
     var flameAway = false
     /// The month ring arriving.
@@ -69,9 +68,8 @@ struct Header: View {
 
     private var flameMood: FlameMood {
         if shownDays == 0 { return .out }
-        if atRisk { return t.atRiskLook == 0 ? .gusty : .scorched }
-        if onHold && t.onHoldLook == 1 { return .resting }
-        if evening && t.pulseLook == 1 { return .ember }
+        if let warning { return .warning(urgent: warning.urgent, grey: t.warnGrey) }
+        if onHold && t.onHoldLook != 0 { return .resting }
         return .alive
     }
 
@@ -83,24 +81,19 @@ struct Header: View {
             } trailing: {
                 HStack(spacing: 6) {
                     chip {
-                        // The evening pulse, look A: the flame and number fade out and back. Look B: the flame sinks
-                        // to an ember and flares back (its mood), and the number fades a little with it.
-                        let pulsing = evening && !reduceMotion
-                        Pulse(on: pulsing && t.pulseLook == 0) {
-                            LivingFlame(days: shownDays, still: reduceMotion, mood: flameMood,
-                                        perfectMonth: t.perfectMonth && shownDays > 0, burst: streakBurst, t: t, ringStart: ringStart)
-                        }
-                        .opacity(flameAway ? 0 : 1)
-                        Pulse(on: pulsing, low: t.pulseLook == 0 ? 0.6 : 0.7, period: t.pulseLook == 0 ? 1.8 : 2.4) {
-                            Text("\(shownDays)").font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(shownDays == 0 ? Palette.inkSoft : Palette.ink)
-                                .contentTransition(.numericText())
-                        }
+                        LivingFlame(days: shownDays, still: reduceMotion, mood: flameMood,
+                                    perfectMonth: t.perfectMonth && shownDays > 0, burst: streakBurst, t: t, ringStart: ringStart)
+                            .opacity(flameAway ? 0 : 1)
+                        Text("\(shownDays)").font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(shownDays == 0 ? Palette.inkSoft : Palette.ink)
+                            .contentTransition(.numericText())
                     }
+                    // On hold, look "Nothing": the chip just rests, dimmed.
+                    .opacity(onHold && warning == nil && t.onHoldLook == 2 && shownDays > 0 ? 0.6 : 1)
                     .overlay(alignment: .topTrailing) {
                         // On hold: a day waits to settle, never broken. Look A a small dot; look B a moon, the
                         // settle pill's own mark, while the flame rests.
-                        if onHold && shownDays > 0 {
+                        if onHold && warning == nil && shownDays > 0 && t.onHoldLook != 2 {
                             Group {
                                 if t.onHoldLook == 0 {
                                     Circle().fill(Palette.flame).frame(width: 7, height: 7)
@@ -148,7 +141,32 @@ struct Header: View {
             }
             .buttonStyle(.plain)
             .frame(height: 42)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Why the flame is warning, in words, on its own line under the title (never while on hold: the pill
+            // under the days says that).
+            if let warning, shownDays > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.warn)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(warning.title).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.warn)
+                        Text(warning.detail).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink.opacity(0.75))
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Palette.warn.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.warn.opacity(0.35), lineWidth: 1))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { onStreakTap() }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: warning)
         .padding(.horizontal, 22)
         // A little closer to the status bar than the system's spacing.
         .padding(.top, -4)
@@ -234,16 +252,47 @@ func smooth(_ x: Double, _ a: Double, _ b: Double) -> Double {
 /// How the flame is doing, apart from its colour (F7 task 9).
 enum FlameMood: Equatable {
     case alive
-    /// At risk, look A: gusts bend it low and steal its glow, then it recovers. It keeps its own colour.
-    case gusty
-    /// At risk, look B (and either look with Reduce Motion): the orange-red at-risk art, throbbing with heat.
-    case scorched
-    /// The evening pulse, look B: it sinks to an ember and flares back.
-    case ember
-    /// On hold, look B: it rests, barely moving, while a day waits to settle.
+    /// The warning (yesterday was missed, or it's after 6pm with something open): mostly calm, with a beat every
+    /// so often (a gust, a throb that drains it towards grey and red, or both). `urgent` is the last 2 hours: wind
+    /// blows across it, the beats come often and hard, and it leans, fighting to stay lit (`grey`: it stays grey).
+    case warning(urgent: Bool, grey: Bool)
+    /// On hold: it rests, barely moving, while a day waits to settle.
     case resting
     /// No streak: faded and grey.
     case out
+}
+
+/// One moment of the warning's beats: how hard a gust is pushing (0–1), the throb's swell (0–1) and how far the
+/// colour has drained (0–1).
+struct WarningBeat {
+    var gust = 0.0, throb = 0.0, drain = 0.0
+
+    init() {}
+
+    /// The beats sit at uneven times in a loop, so they never feel like a metronome: about every 6 to 12 s
+    /// early on, about every 2 to 3 s in the last 2 hours. 0 is a gust, 1 a throb, 2 both.
+    init(time: Double, urgent: Bool) {
+        let loop: Double = urgent ? 14 : 44
+        let beats: [(at: Double, kind: Int)] = urgent
+            ? [(0, 2), (2.6, 0), (5.1, 1), (7.4, 0), (9.9, 2), (12.1, 0)]
+            : [(0, 0), (8.5, 1), (17.5, 2), (28, 0), (35.5, 1)]
+        let ph = time.truncatingRemainder(dividingBy: loop)
+        for b in beats {
+            var d = ph - b.at
+            if d < 0 { d += loop }
+            if b.kind != 1 {
+                let len = urgent ? 1.7 : 1.3
+                let env = d > len ? 0 : d < 0.16 ? smooth(d, 0, 0.16) : 1 - smooth(d, 0.3, len)
+                gust = max(gust, env * (1 + 0.15 * sin(time * 31)))
+            }
+            if b.kind != 0 {
+                // Lub-dub, while the colour drains and comes back.
+                let bump = { (a: Double, e: Double) in d >= a && d <= e ? sin((d - a) / (e - a) * .pi) : 0 }
+                throb = max(throb, max(bump(0, 0.32), 0.75 * bump(0.4, 0.72)))
+                drain = max(drain, d > 2 ? 0 : smooth(d, 0, 0.25) * (1 - smooth(d, 0.9, 2)))
+            }
+        }
+    }
 }
 
 /// The streak flame: the drawn flame for its tier with a hot core, swaying and stretching on layered noise,
@@ -265,63 +314,90 @@ struct LivingFlame: View {
         let tier = FlameTier(days: days)
         let k = size / 20
         let out = mood == .out ? 1 : fade
-        TimelineView(.animation(paused: still)) { tl in
+        var warn: (urgent: Bool, grey: Bool)? = nil
+        if case .warning(let u, let g) = mood { warn = (u, g) }
+        let urgent = warn?.urgent ?? false
+        return TimelineView(.animation(paused: still)) { tl in
             // Wrapped so the noise stays precise.
             let time = still ? 0 : tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
-            // Resting barely moves; a gusty flame is nervous.
-            let calm = mood == .resting ? 0.3 : mood == .gusty ? 1.5 : 1
+            // Resting barely moves; in the last 2 hours it's nervous.
+            let calm = mood == .resting ? 0.3 : urgent ? 1.6 : 1
             let sway = noise(time, 3.1, 7.7, 13.3) * calm
             let stretch = noise(time, 5.3, 11.9, 17.1) * calm
             let core = noise(time + 4, 6.7, 9.3, 15.7) * (mood == .resting ? 0.4 : 1)
-            let g = mood == .gusty && !still ? gust(time) : 0
-            let side: Double = Int(time / 2.8) % 2 == 0 ? 1 : -1
-            let e = mood == .ember && !still ? 0.5 - 0.5 * cos(time * 2 * .pi / 2.4) : 0
-            let h = mood == .scorched && !still ? 0.5 + 0.5 * sin(time * 2 * .pi / 1.1) : 0
+            let beat = warn != nil && !still ? WarningBeat(time: time, urgent: urgent) : WarningBeat()
+            let force = urgent ? 1.5 : 1.0
+            // In the last 2 hours the wind blows from the right: it leans into it and fights back upright.
+            let windLean = urgent && !still ? -8 - 4 * sin(time * 2.3) : 0
+            let side: Double = urgent ? -1 : Int(time / 9) % 2 == 0 ? 1 : -1
+            let colour = warningColour(warn, beat: beat)
             let p = burst.map { min(1, max(0, tl.date.timeIntervalSince($0.start) / $0.duration)) } ?? 1
             // Swells up fast, settles slower; leans side to side as it jumps.
             let swell = still ? 0 : (burst?.strength ?? 0) * smooth(p, 0, 0.22) * (1 - smooth(p, 0.35, 1))
             let lean = still ? 0 : sin(p * .pi * 3) * (1 - p) * (burst?.strength ?? 0)
             let changing = burst.map { $0.from != tier } ?? false
             let grow = changing ? smooth(p, 0.12, 0.42) : 1
-            let glowK = (1 - 0.65 * g) * (1 - 0.8 * e) * (mood == .resting ? 0.55 : 1) * (1 - out)
-            let glow = mood == .scorched ? Color(red: 1, green: 0.33, blue: 0.12) : tier.glow
+            let glowK = (1 - 0.7 * beat.gust) * (1 - 0.5 * colour.grey) * (mood == .resting ? 0.55 : 1) * (1 - out)
+            let glow = colour.red > 0.4 ? Color(red: 1, green: 0.25, blue: 0.1) : tier.glow
 
             ZStack {
                 if perfectMonth && out < 1 { ring(time: time, now: tl.date).opacity(1 - out) }
+                if urgent && !still { wind(time: time, gust: beat.gust) }
                 ZStack {
                     if changing, let from = burst?.from, grow < 1 {
                         flame(from, coreNoise: core).opacity(1 - grow)
                     }
                     flame(tier, coreNoise: core).opacity(grow)
+                    // The red at-risk art shows through as it drains.
+                    if colour.red > 0 { flame(tier, coreNoise: core, atRiskArt: true).opacity(colour.red) }
                 }
                 .frame(width: size, height: size)
-                .saturation(1 - out)
-                .brightness(-0.14 * e - 0.05 * out)
+                .saturation(1 - max(out, colour.grey))
+                .brightness(-0.05 * out)
                 .opacity(1 - 0.45 * out)
-                .scaleEffect(x: (1 - 0.07 * stretch) * (1 + (t.streakSwell - 1) * 0.55 * swell) * (1 + 0.1 * g) * (1 - 0.1 * e) * (1 + 0.05 * h),
-                             y: (1 + 0.12 * stretch) * (1 + (t.streakSwell - 1) * swell) * (1 - 0.26 * g) * (1 - 0.2 * e) * (1 + 0.07 * h) * (1 - 0.22 * out),
+                .scaleEffect(x: (1 - 0.07 * stretch) * (1 + (t.streakSwell - 1) * 0.55 * swell) * (1 + 0.12 * force * beat.gust) * (1 + 0.16 * force * beat.throb),
+                             y: (1 + 0.12 * stretch) * (1 + (t.streakSwell - 1) * swell) * (1 - 0.3 * force * beat.gust) * (1 + 0.2 * force * beat.throb) * (1 - 0.22 * out),
                              anchor: .bottom)
-                .rotationEffect(.degrees(5 * sway + 9 * lean + 20 * g * side), anchor: .bottom)
+                .rotationEffect(.degrees(5 * sway + 9 * lean + 24 * force * beat.gust * side + windLean), anchor: .bottom)
                 .offset(y: -t.streakHop * swell * k)
-                .shadow(color: glow.opacity((0.5 + 0.2 * stretch + 0.35 * swell + 0.3 * h) * glowK),
-                        radius: size * (0.22 + 0.08 * stretch + 0.4 * swell + 0.1 * h))
+                .shadow(color: glow.opacity((0.5 + 0.2 * stretch + 0.35 * swell + 0.5 * beat.throb) * glowK),
+                        radius: size * (0.22 + 0.08 * stretch + 0.4 * swell + 0.25 * beat.throb))
                 if !still && out < 0.5 && mood != .resting { wisps(tier, time: time, burst: burst, p: p) }
             }
             .frame(width: size * (perfectMonth ? 1.3 : 1), height: size)
         }
     }
 
-    /// A gust every 2.8 s: it hits fast, holds a moment with a shiver, and lets go slowly.
-    private func gust(_ time: Double) -> Double {
-        let ph = time.truncatingRemainder(dividingBy: 2.8)
-        let env = ph < 0.16 ? smooth(ph, 0, 0.16) : 1 - smooth(ph, 0.3, 1.2)
-        return env * (1 + 0.15 * sin(time * 31))
+    /// How grey and how red the warning makes it. It drains on a throb; in the last 2 hours it's half grey, and
+    /// mostly grey in a gust (or all grey, in the grey look). With Reduce Motion nothing moves, so the colour says
+    /// it: the red at-risk art, greyed in the last 2 hours.
+    private func warningColour(_ warn: (urgent: Bool, grey: Bool)?, beat: WarningBeat) -> (grey: Double, red: Double) {
+        guard let warn else { return (0, 0) }
+        if still { return (warn.urgent ? (warn.grey ? 0.95 : 0.5) : 0, 1) }
+        if warn.urgent && warn.grey { return (0.95, 0.6 * beat.drain) }
+        let grey = min(1, (warn.urgent ? 0.45 + 0.35 * beat.gust : 0) + 0.8 * beat.drain)
+        let red = min(1, 0.85 * beat.drain + (warn.urgent ? 0.25 : 0))
+        return (grey, red)
+    }
+
+    /// The last 2 hours: thin streaks of air blowing across from the right, thicker in a gust.
+    private func wind(time: Double, gust: Double) -> some View {
+        ZStack {
+            ForEach(0..<4, id: \.self) { i in
+                let q = (time / (0.95 - 0.1 * Double(i % 2)) + Double(i) * 0.27).truncatingRemainder(dividingBy: 1)
+                Capsule()
+                    .fill(LinearGradient(colors: [.clear, Palette.inkSoft.opacity(0.6), .clear], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: size * (1.1 + 0.4 * gust), height: max(1, size * (0.06 + 0.03 * gust)))
+                    .offset(x: size * (2.1 - 4.2 * q), y: size * [-0.32, 0.02, 0.28, -0.12][i] + size * 0.05 * sin(q * 7 + Double(i)))
+                    .opacity(sin(q * .pi) * (0.45 + 0.55 * gust))
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     /// The flame art with its core sitting low inside it, scaled to the tier's height.
-    private func flame(_ tier: FlameTier, coreNoise: Double) -> some View {
+    private func flame(_ tier: FlameTier, coreNoise: Double, atRiskArt: Bool = false) -> some View {
         let k = tier.height
-        let atRiskArt = mood == .scorched || (mood == .gusty && still)
         return ZStack {
             Image(atRiskArt ? "flame-at-risk" : tier.image).resizable()
             Image("flame-core").resizable()
@@ -453,22 +529,6 @@ struct GlowStar: View {
             .scaleEffect(0.3 + 0.9 * k)
             .opacity(k)
             .offset(x: size * x, y: size * y)
-    }
-}
-
-/// After 6pm, while something costs a strike tonight: the flame and number fade out and back in, slowly.
-struct Pulse<Content: View>: View {
-    let on: Bool
-    /// How far it fades (its lowest opacity) and how long one breath takes.
-    var low: Double = 0.6
-    var period: Double = 1.8
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        TimelineView(.animation(paused: !on)) { tl in
-            let t = tl.date.timeIntervalSinceReferenceDate
-            content.opacity(on ? low + (1 - low) * (0.5 + 0.5 * cos(t * 2 * .pi / period)) : 1)
-        }
     }
 }
 
@@ -1111,15 +1171,15 @@ enum StreakDemo { case saved, nextDay, nextMilestone }
 /// Set-ups to try from the tuning panel.
 enum Scenario { case week, busyToday, hints, nextMorning, settleItself }
 
+/// Takes no inputs: it reads the one Tuning and the chrome from the environment, so nothing outside it rebuilds it
+/// (see PanelActions).
 struct TuningPanel: View {
-    @Bindable var t: Tuning
-    let onScenario: (Scenario) -> Void
-    let onResetTuning: () -> Void
-    let onAllClear: () -> Void
-    let onStreak: (StreakDemo) -> Void
+    @Environment(Tuning.self) private var tuning
+    @Environment(ChromeModel.self) private var chrome
     @State private var copied = false
 
     var body: some View {
+        @Bindable var t = tuning
         NavigationStack {
             Form {
                 Section {
@@ -1156,7 +1216,7 @@ struct TuningPanel: View {
                     Text("Sunday always has 6 bubbles too. Calling off today's promise with 0 passes shows the streak at risk.")
                 }
                 Section("Moments") {
-                    Button("Play the all-clear moment", action: onAllClear)
+                    Button("Play the all-clear moment") { onAllClear() }
                     Button("Play: streak saved tonight") { onStreak(.saved) }
                     Button("Play: next day (+1)") { onStreak(.nextDay) }
                     Button("Play: jump to the next milestone") { onStreak(.nextMilestone) }
@@ -1166,7 +1226,7 @@ struct TuningPanel: View {
                         UIPasteboard.general.string = t.summary
                         copied = true
                     }
-                    Button("Reset numbers to the spec's", role: .destructive, action: onResetTuning)
+                    Button("Reset numbers to the spec's", role: .destructive) { onResetTuning() }
                 }
                 Section("Haptics and sound") {
                     slider("Haptic strength", $t.hapticStrength, 0.3...1.5, "×")
@@ -1246,11 +1306,29 @@ struct TuningPanel: View {
                     Toggle("Ten bubbles at once (stress test)", isOn: $t.stressTen)
                 }
             }
+            .accessibilityIdentifier("panel")
             .navigationTitle("Tuning")
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
     }
+
+    private func onScenario(_ sc: Scenario) {
+        chrome.showTuning = false
+        chrome.panelActions.scenario(sc)
+    }
+
+    private func onAllClear() {
+        chrome.showTuning = false
+        Task { try? await Task.sleep(for: .seconds(0.4)); chrome.panelActions.allClear() }
+    }
+
+    private func onStreak(_ demo: StreakDemo) {
+        chrome.showTuning = false
+        Task { try? await Task.sleep(for: .seconds(0.4)); chrome.panelActions.streakDemo(demo) }
+    }
+
+    private func onResetTuning() { chrome.panelActions.resetTuning() }
 
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>, _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
