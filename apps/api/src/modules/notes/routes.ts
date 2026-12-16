@@ -21,7 +21,8 @@ const BadRequest = z.object({ error: z.literal("bad_request") });
 // Save as a note (specs/010-nudge-agent, decision 9): the long text the app split into lines, untagged or tagged.
 const NewLines = z.object({
   lines: z
-    .array(NewLine.extend({ friendIds: z.array(z.uuid()).max(20) }))
+    // Every character kept (spaces and line breaks too), so no trim: 1 to 500 characters as sent.
+    .array(NewLine.extend({ friendIds: z.array(z.uuid()).max(20), text: z.string().min(1).max(500) }))
     .min(1)
     .max(200)
     .refine((lines) => new Set(lines.map((l) => l.actionId.toLowerCase())).size === lines.length, "each actionId once"),

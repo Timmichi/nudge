@@ -35,11 +35,15 @@ describe("POST /v1/notes/today/lines/batch", () => {
   // the lines already saved, so a retry never doubles them". Break: a line cut or dropped, or saved twice.
   it("saves 2,340 characters as lines, every character kept, and a resend saves nothing twice", async () => {
     const a = await signedUp("America/New_York");
-    const texts = Array.from({ length: 5 }, (_, i) => `${String(i)}${"Noah said the trip is on. ".repeat(18)}`.slice(0, 468));
+    // Split at a space, the space kept at the line's end, and a line break as a line of its own.
+    const texts = Array.from({ length: 5 }, (_, i) => `${String(i)}${"Noah said the trip is on. ".repeat(18)}`.slice(0, 467));
+    texts.splice(2, 0, "\n");
+    texts[4] = `${texts[4] ?? ""}    `;
     const body = { lines: texts.map((text) => ({ actionId: randomUUID(), text, friendIds: [] })) };
     const first = await call(a, "POST", "/v1/notes/today/lines/batch", body);
     expect(first.statusCode).toBe(201);
-    expect((await noted(a)).join("").length).toBe(2340);
+    expect((await noted(a)).join("")).toBe(texts.join(""));
+    expect(texts.join("").length).toBe(2340);
     const again = await call(a, "POST", "/v1/notes/today/lines/batch", body);
     expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
     expect(await noted(a)).toEqual(texts);
