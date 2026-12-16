@@ -1,6 +1,20 @@
 import SwiftUI
 import QuartzCore
 
+/// Redraws its content each time `model` changes, without redrawing the view that holds the model. Today draws the
+/// bubbles' physics and the frame counter through this, since both change every frame.
+struct Observing<Model: ObservableObject, Content: View>: View {
+    @ObservedObject var model: Model
+    @ViewBuilder var content: () -> Content
+
+    init(_ model: Model, @ViewBuilder content: @escaping () -> Content) {
+        self.model = model
+        self.content = content
+    }
+
+    var body: some View { content() }
+}
+
 /// Soft physics for the bubbles, so they feel like they float in liquid instead of sliding on rails.
 ///
 /// Every bubble springs gently toward a target spot, and overlapping bubbles push each other apart.

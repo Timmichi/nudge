@@ -51,8 +51,11 @@ struct Burst: Identifiable {
 struct UpNextView: View {
     @Environment(Tuning.self) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @StateObject private var fps = FPSCounter()
-    @StateObject private var sim = Sim()
+    /// Held here but not watched here: the frame counter and the bubbles' physics change every frame, so only the views
+    /// that draw them (`Observing`) redraw with them. When all of Today redrew every frame, SwiftUI also refreshed any
+    /// open sheet or panel every frame, which put its pickers back on the saved choice before a tap could save a new one.
+    @State private var fps = FPSCounter()
+    @State private var sim = Sim()
 
     /// The founder's real week. Today's board shows the bubbles of the day picked in the strip.
     @State private var week = Bubble.week
@@ -307,7 +310,7 @@ struct UpNextView: View {
                 // Toasts (done, moved, undo) and the brief first-time hints drop in here, under the strip.
                 undoTab.frame(height: 40)
                 ZStack(alignment: .bottom) {
-                    GeometryReader { geo in area(geo.size) }
+                    GeometryReader { geo in Observing(sim) { area(geo.size) } }
                         .coordinateSpace(name: "area")
                             .offset(x: dayShift)
                         .overlay(alignment: dayShift < 0 ? .trailing : .leading) { pageCue }
@@ -321,7 +324,7 @@ struct UpNextView: View {
                         }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { areaFrame = $0 }
                     VStack(spacing: 10) {
-                        if !staged { dots.frame(height: 28).transition(.opacity) }
+                        if !staged { Observing(sim) { dots }.frame(height: 28).transition(.opacity) }
                         // The reminders peek, the "Tell Nudge…" pill and the tabs float here, one glass group
                         // (RootView's BottomChrome).
                         Color.clear.frame(height: BottomChrome.todayHeight).allowsHitTesting(false)
@@ -329,7 +332,7 @@ struct UpNextView: View {
                     .animation(.easeOut(duration: 0.25), value: staged)
                 }
             }
-            if t.showFPS { fpsBadge }
+            if t.showFPS { Observing(fps) { fpsBadge } }
             flyingLayer
         }
         .onChange(of: staged, initial: true) { _, now in chrome.staged = now }

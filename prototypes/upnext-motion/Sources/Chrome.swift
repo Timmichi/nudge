@@ -6,8 +6,8 @@ import SwiftUI
 enum InputMode { case typing, voice }
 
 /// What the prototype's panels (tuning, streak moments) do on Today. The panels live in RootView and take no
-/// inputs, so Today redrawing many times a second (its bubbles, flame and frame counter) never rebuilds them:
-/// rebuilt mid-tap, a picker could lose the tap and snap back to the old value.
+/// inputs. (Moving them here did not stop pickers snapping back; the cause was Today's whole body redrawing every
+/// frame, see UpNextView's `sim`.)
 struct PanelActions {
     var scenario: (Scenario) -> Void = { _ in }
     var allClear: () -> Void = {}

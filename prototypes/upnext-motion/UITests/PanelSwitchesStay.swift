@@ -62,14 +62,16 @@ final class PanelSwitchesStay: XCTestCase {
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "the panel's list")
         var seen = Set<String>()
         var lastScreen = ""
+        // Clear of the home bar at the bottom of the screen, where a tap goes to the system instead of the control.
+        let bottom = app.windows.firstMatch.frame.maxY - 60
         for _ in 0..<40 {
             var screen: [String] = []
-            for picker in panel.segmentedControls.allElementsBoundByIndex where picker.isHittable {
+            for picker in panel.segmentedControls.allElementsBoundByIndex where picker.isHittable && picker.frame.maxY < bottom {
                 let k = picker.buttons.allElementsBoundByIndex.map(\.label).joined(separator: "|")
                 screen.append(k)
                 if !k.isEmpty, seen.insert(k).inserted { body(k, picker) }
             }
-            for toggle in panel.switches.allElementsBoundByIndex where toggle.isHittable {
+            for toggle in panel.switches.allElementsBoundByIndex where toggle.isHittable && toggle.frame.maxY < bottom {
                 let k = toggle.label
                 screen.append(k)
                 if !k.isEmpty, seen.insert(k).inserted { body(k, toggle) }
@@ -89,14 +91,12 @@ final class PanelSwitchesStay: XCTestCase {
         return control.buttons.allElementsBoundByIndex.first { $0.isSelected }?.label ?? "?"
     }
 
-    /// Taps that the simulator dropped (the control never moved). Counted, not failed: on a busy simulator a few
-    /// synthetic taps never arrive, in any build.
-    private var dropped = 0
-
     /// Taps, then watches the control for 1.5 seconds. Tim's bug: it moves to the new value, then jumps back by itself.
-    /// That fails at once. A tap that never moved the control is tapped again.
+    /// That fails at once. On the simulator the jump back often comes before the first look, so the control never
+    /// seems to move: that fails too. One retry is allowed for a tap the list took as "stop scrolling".
     private func tapAndWatch(_ k: String, _ tap: () -> Void, shows: () -> Bool) {
-        for _ in 0..<3 {
+        var tries: [[Bool]] = []
+        for _ in 0..<2 {
             tap()
             var seen: [Bool] = []
             let start = Date()
@@ -105,8 +105,9 @@ final class PanelSwitchesStay: XCTestCase {
                 XCTAssertFalse(seen[first...].contains(false), "\(k): moved, then jumped back by itself \(seen)")
                 return
             }
-            dropped += 1
+            tries.append(seen)
         }
+        XCTFail("\(k): never took the tap, twice \(tries)")
     }
 
     /// Flips every control quickly, checking no flip jumps back, and leaves each one on a value other than where it
@@ -161,7 +162,6 @@ final class PanelSwitchesStay: XCTestCase {
         open(panel)
         check(expected, "after the app went to the background")
         close()
-        XCTContext.runActivity(named: "Taps the simulator dropped: \(dropped)") { _ in }
     }
 
     func testStreakPanelKeepsPicks() { checkStays("Streak moments") }
