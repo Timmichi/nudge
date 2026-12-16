@@ -176,7 +176,11 @@ struct PromiseSheet: View {
         }
         // Read again after each saved move too, so a promise past Today's 7 days has a fresh copy: back on its first
         // day, the copy says the bonus is on offer again, and the next move away warns.
-        .task(id: edits?.saved.day) { comingUp = await PromiseCalls.comingUp(store.api) }
+        .task(id: edits?.saved.day) {
+            let read = await PromiseCalls.comingUp(store.api)
+            // A failed read answers empty: it never replaces one already read, nor does a read a newer move replaced.
+            if !Task.isCancelled, !read.isEmpty || comingUp.isEmpty { comingUp = read }
+        }
         .onKeyboard { up in
             typing = up
             edits?.typing = up
