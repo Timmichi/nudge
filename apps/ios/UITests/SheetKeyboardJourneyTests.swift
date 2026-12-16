@@ -104,6 +104,29 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].isHittable, "Cancel should be tappable once the keyboard is gone")
     }
 
+    /// Done on the keyboard (Tim, 2026-12-15). Break: no Done on a sheet's keyboard, so in Details, where Return only
+    /// adds a line, the keyboard can't be put away without a drag and "Promise it" stays under it.
+    @MainActor
+    func testDoneOnTheKeyboardShowsTheButtons() throws {
+        let app = try launchWithJeun()
+        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["Make a promise"].tap()
+        // Details, the first "Optional" field under What; it takes several lines.
+        let details = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Optional'")).element(boundBy: 0)
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "Make a promise should open the card, with Details")
+        details.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping Details should bring the keyboard up")
+        details.typeText("Bring the ball\n")
+        XCTAssertTrue(keyboard.exists, "Return in Details adds a line; the keyboard stays")
+        let done = app.buttons["keyboard-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "The keyboard should have Done on its top edge")
+        attachScreenshot(named: "keyboard-done")
+        done.tap()
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "Done should put the keyboard away")
+        XCTAssertTrue(app.buttons["Promise it"].isHittable, "Promise it should be tappable once the keyboard is gone")
+    }
+
     /// Signs in fresh and adds Jeun, landing on Friends with Jeun in the list.
     @MainActor
     private func launchWithJeun() throws -> XCUIApplication {

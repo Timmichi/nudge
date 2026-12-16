@@ -79,6 +79,19 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
+        // Done on the keyboard's top edge (Tim, 2026-12-15): Return in a field of several lines, like Details, only
+        // adds a line, so this is how to put the keyboard away and reach the buttons without a drag, VoiceOver too.
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+                .font(NudgeFont.body(17, .semibold, relativeTo: .body))
+                .accessibilityIdentifier("keyboard-done")
+            }
+        }
         // Fired as the keyboard comes, goes or changes size; gone, its frame is below the screen.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) {
             guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
