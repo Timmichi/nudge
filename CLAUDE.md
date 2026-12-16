@@ -49,6 +49,8 @@
 
 Status values in the database may use a standard backend word where the screen word differs (`cancelled` in the database and API; "Call it off" and "Called off" on screen). The screen words can change; the database names the behaviour.
 
+Every word a person reads (screens, notifications, the agent's fixed lines, the plain part of PRs and specs) follows `docs/copy.md`: what happened and what to do, in everyday words, and nothing that sounds like AI.
+
 Retired words: idea, reach-out, pick, move, deck, catch-up nudge, timely nudge, kept in a row, weekly streak, Up Next, Later, your nudge, Dismiss, Let it go, pass, Tell Nudge (as a name; now the action bar), GlassChip (now Chip). They do not appear in new code. In code a regular promise is `regular`.
 
 ## Run and test
