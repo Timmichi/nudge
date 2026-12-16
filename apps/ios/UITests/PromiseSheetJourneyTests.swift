@@ -12,7 +12,9 @@ final class PromiseSheetJourneyTests: XCTestCase {
         // Tim's steps: Friends → Jeun → Make a promise, "Basketball" today; then Today, and tap the bubble.
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        let what = app.textFields["What will you do?"]
+        // New promise's title says "What will you do?" until typed in; tapping it gives its field the keyboard.
+        let what = app.descendants(matching: .any)["title-words"]
+        let field = app.descendants(matching: .any)["sheet-title-field"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         attachScreenshot(named: "new-promise")
@@ -35,9 +37,10 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertLessThanOrEqual(newTop.minY, pickTop.minY + 1, "The sheet shouldn't shrink back after Pick a day")
 
         what.tap()
-        what.typeText("Basketball")
+        field.typeText("Basketball")
         app.buttons["keyboard-strip-hide"].tap()
         app.buttons["Promise it"].tap()
+        XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
         // The tab at the bottom (the day strip has a "Today" too).
         let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex.filter(\.isHittable)
         try XCTUnwrap(tabs.max { $0.frame.minY < $1.frame.minY }, "The Today tab should show").tap()
@@ -62,19 +65,26 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(shown.isHittable)
         let start = shown.frame
 
-        // Frame G: turning the time puts Save and Cancel in the answers' place, and the wheel above them.
+        // Edit in place (Tim, 2026-12-16): turning the time saves it by itself, "Saved · Undo" on the top line, and
+        // the answers stay where they are, under the wheel; Undo puts it back.
         app.buttons["Add a time"].tap()
-        let save = app.buttons["Save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5), "Opening the time should swap in Save")
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
+        wheel.adjust(toPickerWheelValue: "7")
+        let undo = app.buttons["saved-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
         sleep(1)
-        attachScreenshot(named: "time-open")
-        XCTAssertFalse(shown.exists, "Already showed up shouldn't be under the thumb while the time is changed")
-        XCTAssertTrue(app.buttons["Cancel"].isHittable)
-        XCTAssertEqual(save.frame.minY, start.minY, accuracy: 3, "Save should take Already showed up's place")
+        attachScreenshot(named: "time-saved")
+        XCTAssertTrue(shown.isHittable, "Already showed up should stay while the time is changed")
+        XCTAssertEqual(shown.frame.minY, start.minY, accuracy: 3, "Already showed up shouldn't move")
         XCTAssertLessThanOrEqual(
-            app.datePickers.firstMatch.frame.maxY, save.frame.minY, "The wheel should show whole above the buttons")
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(shown.waitForExistence(timeout: 5), "Cancel should bring the answers back")
+            app.datePickers.firstMatch.frame.maxY, shown.frame.minY, "The wheel should show whole above the buttons")
+        let picked = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch
+        XCTAssertTrue(picked.exists, "The time row should say the time picked")
+        undo.tap()
+        XCTAssertTrue(waitUntil { !picked.exists }, "Undo should put the time back")
+        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Undo should leave no time")
 
         // Frame F: a swipe up shows Details and who's on it.
         let grabber = app.coordinate(withNormalizedOffset: .zero)
@@ -91,13 +101,41 @@ final class PromiseSheetJourneyTests: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
         XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
+
+        // Words typed in Details save once the keyboard goes, even as the sheet closes: opened again, they're there.
+        bubble.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Tapping the bubble should open its sheet again")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        let details = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Optional'"))
+            .firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5), "Swiping up should show Details")
+        details.tap()
+        details.typeText("Bring the ball")
+        app.buttons["keyboard-strip-hide"].tap()
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
+        sleep(2)
+        bubble.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Tapping the bubble should open its sheet again")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "value == 'Bring the ball'")).firstMatch
+                .waitForExistence(timeout: 5), "What was typed in Details should have saved")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: title.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(waitUntil { !title.exists }, "Dragging the sheet down should close it")
         let friendsTabs = app.buttons.matching(identifier: "Friends").allElementsBoundByIndex.filter(\.isHittable)
         try XCTUnwrap(friendsTabs.max { $0.frame.minY < $1.frame.minY }, "The Friends tab should show").tap()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         what.tap()
-        what.typeText("Basketball")
+        field.typeText("Basketball")
         app.buttons["keyboard-strip-hide"].tap()
         sleep(1)
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 80))

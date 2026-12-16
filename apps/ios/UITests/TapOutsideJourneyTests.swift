@@ -26,8 +26,8 @@ final class TapOutsideJourneyTests: XCTestCase {
 
         run.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(tray.waitForNonExistence(timeout: 5), "A tap outside the tray should close it")
-        // The promise's card: its What field.
-        let card = app.textFields["What will you do?"]
+        // The promise's card: its title.
+        let card = app.descendants(matching: .any)["title-words"]
         XCTAssertFalse(card.waitForExistence(timeout: 2), "The tap that closes the tray shouldn't open the bubble")
 
         // With nothing open, the same tap opens the bubble's card: the tap above did reach the bubble's spot.

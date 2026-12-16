@@ -16,10 +16,10 @@ final class TextDraftJourneyTests: XCTestCase {
         // Friends → Noah → Make a promise, counted as Text, for today.
         app.buttons["Noah"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        let what = app.textFields["What will you do?"]
+        let what = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         what.tap()
-        what.typeText("Wish him luck before Thursday")
+        app.descendants(matching: .any)["sheet-title-field"].typeText("Wish him luck before Thursday")
         app.buttons["keyboard-strip-hide"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Counts as'")).firstMatch.tap()
         app.buttons["Text"].firstMatch.tap()
