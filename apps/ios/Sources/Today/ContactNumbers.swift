@@ -23,7 +23,7 @@ enum ContactNumbers {
         case notAllowed
         /// Full access, and it isn't there: deleted from Contacts, so it's picked again.
         case gone
-        /// Contacts couldn't be read just now: reading again may work.
+        /// Contacts couldn't be read for another reason: reading again may work, or picking the contact again.
         case failed
     }
 
@@ -42,9 +42,13 @@ enum ContactNumbers {
 
     /// What a failed read means.
     nonisolated static func lookup(after error: Error, fullAccess: Bool) -> Lookup {
-        guard (error as? CNError)?.code == .recordDoesNotExist else { return .failed }
-        // With limited access a contact not shared can't be told from one deleted: Settings covers both.
-        return fullAccess ? .gone : .notAllowed
+        switch (error as? CNError)?.code {
+        // Not on this phone: deleted, or an id saved on another phone or before a reinstall. With limited access a
+        // contact not shared can't be told from one deleted: Settings covers both.
+        case .recordDoesNotExist?, .recordIdentifierInvalid?: return fullAccess ? .gone : .notAllowed
+        case .authorizationDenied?: return .notAllowed
+        default: return .failed
+        }
     }
 
     /// A contact's numbers as read: none when they weren't fetched.
@@ -64,10 +68,11 @@ enum ContactNumbers {
 
     /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
     /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
-    /// number. A word that starts before the number has 7 digits stands for part of it (1-800-FLOWERS), dialled as
-    /// its keypad digits; a word after that ("555 123 4567 work", a pause "p89") ends the number. The invisible
-    /// direction marks Contacts can put around a number are dropped first, so they never hide its +. FaceTime can't
-    /// dial a code with * or # (*86): none.
+    /// number. A word stands for part of the number (1-800-FLOWERS, 1-800-555-HELP), dialled as its keypad digits,
+    /// unless it can't be: a lone p or w (a pause, "555-1234p89"), a lowercase word after a space (a label, "555-1234
+    /// work"), or any word once 10 digits are read (a whole number, "555 123 4567 Work"). Those end the number. The
+    /// invisible direction marks Contacts can put around a number are dropped first, so they never hide its +.
+    /// FaceTime can't dial a code with * or # (*86): none.
     static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let visible = String(
             String.UnicodeScalarView(number.unicodeScalars.filter { $0.properties.generalCategory != .format }))
@@ -77,21 +82,29 @@ enum ContactNumbers {
         guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
         var kept = ""
         var digits = 0
-        // Whether the word being read stands for digits: decided at its first letter.
-        var wordIsDigits: Bool?
-        for character in main {
+        var afterSpace = false
+        var rest = main[...]
+        reading: while let character = rest.first {
+            if character.isLetter {
+                let word = rest.prefix(while: \.isLetter)
+                let pause = word.count == 1 && ["p", "w"].contains(word.lowercased())
+                let label = afterSpace && word == word.lowercased()
+                guard !pause, !label, digits < 10 else { break }
+                for letter in word {
+                    guard let digit = keypad[Character(letter.lowercased())] else { break reading }
+                    kept.append(digit)
+                    digits += 1
+                }
+                rest = rest.dropFirst(word.count)
+                afterSpace = false
+                continue
+            }
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
                 kept.append(character)
                 if character.isNumber { digits += 1 }
-                wordIsDigits = nil
-            } else if character.isLetter {
-                if wordIsDigits == nil { wordIsDigits = digits < 7 }
-                guard wordIsDigits == true, let digit = keypad[Character(character.lowercased())] else { break }
-                kept.append(digit)
-                digits += 1
-            } else {
-                wordIsDigits = nil
             }
+            afterSpace = character.isWhitespace
+            rest = rest.dropFirst()
         }
         if way == .faceTime, kept.contains(where: { $0 == "*" || $0 == "#" }) { return nil }
         var link = URLComponents()

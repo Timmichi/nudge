@@ -71,6 +71,10 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("555 123 4567 work")?.absoluteString == "tel:5551234567")
         #expect(ContactNumbers.callLink("+44 20 7946 0958 home")?.absoluteString == "tel:+442079460958")
         #expect(ContactNumbers.callLink("555-1234p89")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555-1234 work")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555 123 4567 Work")?.absoluteString == "tel:5551234567")
+        // From /code-review: letters after 7 digits are still part of the number. Keypad: H4 E3 L5 P7.
+        #expect(ContactNumbers.callLink("1-800-555-HELP")?.absoluteString == "tel:18005554357")
         #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
         #expect(ContactNumbers.callLink("1 800 FLOWERS")?.absoluteString == "tel:18003569377")
         // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
@@ -89,6 +93,11 @@ struct ShowUpTests {
     @Test func aReadErrorIsNotADeletedContact() {
         let deleted = NSError(domain: CNErrorDomain, code: CNError.Code.recordDoesNotExist.rawValue)
         let failed = NSError(domain: CNErrorDomain, code: CNError.Code.communicationError.rawValue)
+        // From /code-review: an id saved on another phone or before a reinstall isn't on this one either.
+        let otherPhone = NSError(domain: CNErrorDomain, code: CNError.Code.recordIdentifierInvalid.rawValue)
+        let denied = NSError(domain: CNErrorDomain, code: CNError.Code.authorizationDenied.rawValue)
+        #expect(ContactNumbers.lookup(after: otherPhone, fullAccess: true) == .gone)
+        #expect(ContactNumbers.lookup(after: denied, fullAccess: true) == .notAllowed)
         #expect(ContactNumbers.lookup(after: deleted, fullAccess: true) == .gone)
         #expect(ContactNumbers.lookup(after: deleted, fullAccess: false) == .notAllowed)
         #expect(ContactNumbers.lookup(after: failed, fullAccess: true) == .failed)

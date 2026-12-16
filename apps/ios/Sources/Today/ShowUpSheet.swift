@@ -111,8 +111,8 @@ struct ShowUpSheet: View {
             let name = friend.shortName
             let contact = linked?.friend == friend.id ? linked?.contact : friend.contactId
             let found = contact.flatMap { contact in lookup?.contact == contact ? lookup?.found : nil }
-            if contact == nil || found == .gone {
-                // Not linked yet, or the linked contact was deleted from Contacts.
+            if contact == nil || found == .gone || found == .failed {
+                // Not linked yet, the linked contact was deleted from Contacts, or it couldn't be read.
                 NudgeButton("Pick \(name)'s contact", systemImage: "person.crop.circle.badge.plus", isLoading: linking)
                 {
                     Task { await link(friend) }
@@ -131,7 +131,7 @@ struct ShowUpSheet: View {
                         if lookup?.contact != contact { lookup = (contact, found) }
                     }
             case .failed?:
-                // Contacts couldn't be read just now (not deleted): reading again may work.
+                // Contacts couldn't be read (not deleted): reading again may work; picking it again is above.
                 Text("Couldn't read \(name)'s contact just now.").font(NudgeFont.textStrong)
                     .foregroundStyle(NudgeColor.danger)
                 NudgeButton("Try again", systemImage: "arrow.clockwise") { lookup = nil }
