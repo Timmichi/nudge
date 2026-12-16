@@ -166,6 +166,15 @@ import Testing
         #expect(!store.shown)
     }
 
+    // Break: opening the app with nothing waiting leaving the sheet to pop open on some later read (/code-review).
+    @Test func theReadAfterOpeningDecidesEvenWhenNothingWaits() async {
+        let server = Server([])
+        let store = await store(server)
+        server.days = [Self.monday]
+        await store.read()
+        #expect(!store.shown)
+    }
+
     // Break: an older read coming back after a newer one, dropping the day the newer one added and its answers
     // (from CodeRabbit).
     @Test func anOlderReadDoesntUndoANewerOne() async {

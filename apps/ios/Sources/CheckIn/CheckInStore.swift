@@ -57,9 +57,10 @@ import Observation
         let ids = Set(rows.map(\.id))
         answers = answers.filter { ids.contains($0.key) }
         stillWant = stillWant.filter { ids.contains($0.key) }
-        if opensOnNextRead && !days.isEmpty {
+        // The read after opening the app decides, even when nothing waits, so a later one never pops the sheet open.
+        if opensOnNextRead {
             opensOnNextRead = false
-            shown = true
+            if !days.isEmpty { shown = true }
         }
         // Nothing waits any more (closed by itself, or settled elsewhere): an open sheet would be empty.
         if days.isEmpty { shown = false }
