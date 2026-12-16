@@ -148,6 +148,15 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
 - The hourly job settles with the time zone it read when listing accounts, not the one at its turn (#366).
 - Next day: a check-in read still running during Start over can mark the new days settled (#366).
 - Next day: on a daylight-saving night, a make-up's day can be dated one day later than the one shown (#373).
+- A rhythm loss reads the friend's rhythm as it is now, not as it was on the day settling (#357, #372).
+- A birthday nudge re-dated by an edit still counts as seen before its new day, so it must be answered (#355).
+- An older row shown again (a birthday turned back on) can keep a check-in open past its closing time (#359).
+- A Submit's answer reports nothing for a day its own first settling pass settled (#360).
+- A Yes that renews a rhythm can close your own edited nudge without asking "Still want to do this?" (#360).
+- A make-up moved to a later day is judged by its new day, not the day it was picked (#373): check both that the day
+  picked (first_day) is within 7 days and that it was kept within 7 days.
+- A promise reopened by restoring a friend waits on a day already settled (#356): a Yes still marks it done and pays
+  stars, but that day's settled result stays as it was.
 
 ## The API (OK'd 2026-12-14)
 
