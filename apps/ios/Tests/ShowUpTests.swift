@@ -1,3 +1,5 @@
+import Contacts
+import Foundation
 import NudgeUI
 import Testing
 
@@ -61,6 +63,36 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("555 123 4567 ext. 22")?.absoluteString == "tel:5551234567")
         // From CodeRabbit: a vanity number rang 1800, cut at its first letter. Keypad: F3 L5 O6 W9 E3 R7 S7.
         #expect(ContactNumbers.callLink("1-800-FLOWERS")?.absoluteString == "tel:18003569377")
+    }
+
+    /// Breaks if a word or pause after a number ("555 123 4567 work", "555-1234p89") is dialled as keypad digits, so
+    /// Call rings a longer, wrong number; vanity numbers, whose letters stand for part of the number, still dial.
+    @Test func wordsAfterANumberAreNotDialled() {
+        #expect(ContactNumbers.callLink("555 123 4567 work")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink("+44 20 7946 0958 home")?.absoluteString == "tel:+442079460958")
+        #expect(ContactNumbers.callLink("555-1234p89")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
+        #expect(ContactNumbers.callLink("1 800 FLOWERS")?.absoluteString == "tel:18003569377")
+        // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
+        #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
+    }
+
+    /// Breaks if the invisible direction marks Contacts can put around a number (U+202A … U+202C, U+200E) hide its
+    /// leading +, so an international number is dialled as a local one.
+    @Test func directionMarksKeepTheLeadingPlus() {
+        #expect(ContactNumbers.callLink("\u{202A}+44 20 7946 0958\u{202C}")?.absoluteString == "tel:+442079460958")
+        #expect(ContactNumbers.callLink("\u{200E}+1 (555) 123-4567")?.absoluteString == "tel:+15551234567")
+    }
+
+    /// Breaks if any failure reading a contact is taken for a deleted contact, so Show up now asks to pick the contact
+    /// again when reading it once more would do.
+    @Test func aReadErrorIsNotADeletedContact() {
+        let deleted = NSError(domain: CNErrorDomain, code: CNError.Code.recordDoesNotExist.rawValue)
+        let failed = NSError(domain: CNErrorDomain, code: CNError.Code.communicationError.rawValue)
+        #expect(ContactNumbers.lookup(after: deleted, fullAccess: true) == .gone)
+        #expect(ContactNumbers.lookup(after: deleted, fullAccess: false) == .notAllowed)
+        #expect(ContactNumbers.lookup(after: failed, fullAccess: true) == .failed)
+        #expect(ContactNumbers.lookup(after: failed, fullAccess: false) == .failed)
     }
 
     /// Breaks if FaceTime (Tim, 2026-12-15) cleans a number differently from Call, so it rings someone else, or offers a

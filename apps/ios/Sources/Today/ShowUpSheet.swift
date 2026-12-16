@@ -130,6 +130,11 @@ struct ShowUpSheet: View {
                         // Picking their contact meanwhile already answered for it (with the picker's numbers).
                         if lookup?.contact != contact { lookup = (contact, found) }
                     }
+            case .failed?:
+                // Contacts couldn't be read just now (not deleted): reading again may work.
+                Text("Couldn't read \(name)'s contact just now.").font(NudgeFont.textStrong)
+                    .foregroundStyle(NudgeColor.danger)
+                NudgeButton("Try again", systemImage: "arrow.clockwise") { lookup = nil }
             case .notAllowed?:
                 // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
                 NudgeButton("Allow Contacts to call \(name)", systemImage: "person.crop.circle.badge.questionmark") {
@@ -186,7 +191,7 @@ struct ShowUpSheet: View {
         var found = await Self.read(contact.id)
         // With "only these contacts", one picked but not shared can't be read again: the picker's own copy has its
         // numbers for this call.
-        if found == .notAllowed, !contact.numbers.isEmpty { found = .numbers(contact.numbers) }
+        if found == .notAllowed || found == .failed, !contact.numbers.isEmpty { found = .numbers(contact.numbers) }
         // Its numbers first, so the sheet never reads this contact a second time over them.
         lookup = (contact.id, found)
         // Kept until Today shows it; none when Today already read it while this was saving (and no earlier pick held).
