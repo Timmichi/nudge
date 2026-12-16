@@ -116,8 +116,8 @@ extension ComponentsGallery {
         let face: (String) -> StripFace = { StripFace(name: $0) }
         return VStack(spacing: NudgeSpace.l) {
             TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
-            // Within 100 of the week's limit the stars chip shows the week.
-            TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 1210, week: (770, 800)).padding(
+            // Within 100 of the week's limit the stars chip shows the week, and the date is the weekday and day alone.
+            TodayHeader(date: "Tue 24", streak: 41, stars: 1210, week: (770, 800)).padding(
                 .horizontal, -NudgeSpace.page)
             DayStrip(
                 todayFaces: [

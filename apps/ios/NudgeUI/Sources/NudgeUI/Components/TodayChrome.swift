@@ -18,7 +18,7 @@ public struct TodayHeader: View {
 
     /// - Parameters:
     ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
-    ///     the screen decides when.
+    ///     the screen decides when, and then passes the date as the weekday and day alone ("Tue 24", Tim 2026-12-15).
     ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
     ///   - onTitle: tapping "Today" (opens Coming up).
     ///   - onMenu: tapping ≡ (opens the drawer).
