@@ -6,7 +6,7 @@
 const PHRASES = [
   /\bsuicid/,
   /\bkill(?:ing)? (?:my|him|her|them)sel(?:f|ves)\b/,
-  /\b(?:end|ending|take|taking) (?:it all|my life|his life|her life|their lives?|my own life)\b/,
+  /\b(?:end|ended|ending|take|took|taking) (?:it all|(?:my|his|her|their|your) (?:own )?li(?:fe|ves))\b/,
   /\bend (?:it|things) (?:tonight|today|now|for good)\b/,
   /\b(?:want|wants|wanna|going|gonna) to die\b/,
   /\bwant to be dead\b/,
