@@ -189,8 +189,7 @@ struct HomeView: View {
                 ) {
                     CheckInSheet(
                         store: checkIn,
-                        today: today.board?.days.first?.date
-                            ?? Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()),
+                        today: today.board?.days.first?.date ?? phoneToday,
                         friend: { id in friends.all.first { $0.id == id } }, photos: photos,
                         onLater: laterCheckIn, onSubmit: submitCheckIn,
                         onTellNudge: {
@@ -239,9 +238,11 @@ struct HomeView: View {
         }
         .onChange(of: scenePhase) { old, new in
             guard old != .active && new == .active else { return }
-            // Back at the front: the check-in opens by itself again if something waits.
+            // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
+            // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
             checkIn.opensOnNextRead = true
             attempt += 1
+            Task { await checkIn.read() }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
@@ -278,6 +279,13 @@ struct HomeView: View {
             sends.seal()
         }
         return outcome
+    }
+
+    /// Today by the phone's clock, before the board has loaded: a Nudge day starts at 3 AM, so at 1:30 AM it's still
+    /// yesterday (/code-review).
+    private var phoneToday: String {
+        let start = Calendar.current.date(byAdding: .hour, value: -BottomLine.dayStartsAtHour, to: .now) ?? .now
+        return start.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
     }
 
     /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
