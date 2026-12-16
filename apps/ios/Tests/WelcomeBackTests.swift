@@ -88,6 +88,18 @@ import Testing
         #expect(cancelled.sheet?.id == nil)
     }
 
+    /// Break: a call cancelled at "Call Priya?" with Show up now left open, then Nudge left later for something else,
+    /// asking how the call went: We talked would give stars for a call that never happened (Claude Code Review, #435).
+    @Test func aCancelledCallAsksNothingLater() async throws {
+        let store = try await store()
+        store.sheet = .showUp("p1")
+        store.leftForShowUp("p1", friendIds: ["priya"], now: Self.at(14))
+        store.cameBack(now: Self.at(14))
+        store.wentAway()
+        store.cameBack(now: Self.at(14, 30))
+        #expect(store.sheet?.id == "show-up-p1")
+    }
+
     /// Break: welcome back popping up in the middle of using Nudge, with no return from anywhere, when a save reads
     /// Today again after the return found another sheet open (from /code-review).
     @Test func itNeverOpensWithoutAReturn() async throws {

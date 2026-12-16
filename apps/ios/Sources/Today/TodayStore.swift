@@ -177,6 +177,14 @@ import SwiftUI
         showUps.save(waiting)
     }
 
+    /// Back at the front of the phone. A Show up now still waiting without Nudge having gone to the background was
+    /// never left for (the call cancelled at "Call Noah?", which only covers Nudge for a moment): it's forgotten, so
+    /// switching apps later for something else asks nothing.
+    func cameBack(now: Date = .now) {
+        if let waiting = showUps.read(), !waiting.left { showUps.clear() }
+        askWelcomeBack(now: now)
+    }
+
     /// Back in Nudge: welcome back opens over Show up now when you left from it the same Nudge day and the bubble is
     /// still open on Today. Once asked it's forgotten, whatever the answer (swiping it away is Not yet). Another day it
     /// asks nothing: the bubble is answered like any other from an earlier day.

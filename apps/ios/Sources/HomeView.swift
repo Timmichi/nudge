@@ -240,7 +240,7 @@ struct HomeView: View {
             if new == .background { today.wentAway() }
             guard old != .active && new == .active else { return }
             // Back from a Show up now: how did it go? (asked again once Today has read the board)
-            today.askWelcomeBack()
+            today.cameBack()
             // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
             // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
             checkIn.opensOnNextRead = true
