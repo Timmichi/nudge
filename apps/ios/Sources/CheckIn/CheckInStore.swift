@@ -30,9 +30,9 @@ import Observation
     /// comes back to the front.
     var opensOnNextRead = true
     private let source: any CheckInSource
-    /// Goes up as a Submit starts and ends, so a read that was on its way then is dropped: it may hold days Submit
-    /// has just settled (from CodeRabbit).
-    private var submits = 0
+    /// Goes up as each read starts, and as a Submit starts and ends. Only the newest read's answer is kept: an older
+    /// one may hold days Submit has just settled, or drop a day a newer read added and its answers (from CodeRabbit).
+    private var generation = 0
 
     init(source: any CheckInSource) { self.source = source }
 
@@ -47,10 +47,12 @@ import Observation
 
     var canSubmit: Bool { !days.isEmpty && left == 0 && !submitting }
 
-    /// Reads what's waiting. A failed read keeps what was there, and so does one that a Submit overtook.
+    /// Reads what's waiting. A failed read keeps what was there, and so does one that a newer read or a Submit
+    /// overtook.
     func read() async {
-        let started = submits
-        guard let waiting = await source.waiting(), started == submits else { return }
+        generation += 1
+        let mine = generation
+        guard let waiting = await source.waiting(), mine == generation else { return }
         days = waiting
         let ids = Set(rows.map(\.id))
         answers = answers.filter { ids.contains($0.key) }
@@ -78,7 +80,7 @@ import Observation
     func submit() async -> [Sent]? {
         guard canSubmit else { return nil }
         submitting = true
-        submits += 1
+        generation += 1
         defer { submitting = false }
         let sent = rows.compactMap { row in
             answers[row.id].map {
@@ -88,7 +90,7 @@ import Observation
             }
         }
         let submitted = await source.submit(actionId: UUID().uuidString, answers: sent)
-        submits += 1
+        generation += 1
         failed = submitted == .failed
         switch submitted {
         case .failed:

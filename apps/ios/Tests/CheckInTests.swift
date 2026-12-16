@@ -144,6 +144,26 @@ import Testing
         #expect(store.days.isEmpty)
     }
 
+    // Break: an older read coming back after a newer one, dropping the day the newer one added and its answers
+    // (from CodeRabbit).
+    @Test func anOlderReadDoesntUndoANewerOne() async {
+        let server = Server([Self.monday])
+        let store = await store(server)
+        server.holdNextRead = true
+        let older = Task { await store.read() }
+        while server.held == nil { await Task.yield() }
+        let callLeo = CheckInRow(
+            day: "2026-12-15", bubbleId: "b4", friendId: "leo", title: "Call Leo", kind: .promise,
+            answers: [.yes, .no], needsAnswer: true)
+        server.days = [Self.monday, CheckInDay(day: "2026-12-15", closesAt: Self.closes, rows: [callLeo])]
+        await store.read()
+        store.pick(.yes, for: callLeo)
+        server.held?.resume()
+        await older.value
+        #expect(store.days.count == 2)
+        #expect(store.answers[callLeo.id] == .yes)
+    }
+
     // Break: a Submit whose answers no longer wait (a resend after a lost answer, or the check-in closed by itself)
     // shown as failed, with the old answers kept (specs/008-stars-streak, "The API": 409 not_waiting).
     @Test func submitNoLongerWaitingReloadsInsteadOfFailing() async {
