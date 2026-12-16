@@ -72,19 +72,23 @@ describe("your Nudge day, anywhere (property)", () => {
     fc.assert(
       fc.property(fc.constantFrom(...zones), fc.integer({ min: 0, max: 365 * 24 }), (timeZone, hours) => {
         let previous = dayAt(timeZone, new Date(start + hours * 3_600_000));
-        let changes = 0;
-        // Two days in hourly steps (every zone here changes its clocks on the hour): two changes, each to the next
-        // date, each at 3 AM.
+        const changedAt: number[] = [];
+        // Two days in hourly steps (every zone here changes its clocks on the hour): each change is to the next date,
+        // at 3 AM, and they come a day apart: 24 hours, or 23 or 25 across a daylight-saving night.
         for (let step = 1; step <= 48; step += 1) {
           const now = dayAt(timeZone, new Date(start + (hours + step) * 3_600_000));
           if (now.date !== previous.date) {
-            changes += 1;
+            changedAt.push(step);
             expect(now.date).toBe(nextDate(previous.date));
             expect(now.hour).toBe(3);
           }
           previous = now;
         }
-        expect(changes).toBe(2);
+        expect(changedAt[0]).toBeLessThanOrEqual(25);
+        changedAt.slice(1).forEach((step, i) => {
+          expect(step - (changedAt[i] ?? 0)).toBeGreaterThanOrEqual(23);
+          expect(step - (changedAt[i] ?? 0)).toBeLessThanOrEqual(25);
+        });
       }),
     );
   });
