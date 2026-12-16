@@ -96,6 +96,15 @@ import Observation
     func change(_ change: Change) async {
         let current = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !current.isEmpty, !isWriting, left != 0 else { return }
+        // The API's limits (spec E), counted as it counts them: said here, since a resend can't make them fit.
+        if current.utf16.count > 500 {
+            problem = "Nudge can change a text of up to 500 characters. Shorten it, or keep editing it yourself."
+            return
+        }
+        if change.asked.utf16.count > 140 {
+            problem = "Say what to change in 140 characters or fewer."
+            return
+        }
         problem = nil
         status = .writing(change.writing)
         let actionId = UUID().uuidString
@@ -118,7 +127,10 @@ import Observation
     /// The words from before the last change, and that change given back.
     func undo() async {
         guard case .changed(_, let actionId) = status else { return }
+        let before = status
         problem = nil
+        // Everything waits while it's on its way, as for a change: a tap or your typing now would be overwritten.
+        status = .writing("Undoing…")
         let answer = await Saving.send("Draft undo", pause: pause, clock: clock) { [api, id] in
             await Self.undo(api, id: id, actionId: actionId)
         }
@@ -127,7 +139,9 @@ import Observation
             show(drafted)
             status = .idle
         case .refused("nothing_to_undo"): status = .idle
-        default: problem = "Couldn't undo · Try again"
+        default:
+            problem = "Couldn't undo · Try again"
+            status = before
         }
     }
 

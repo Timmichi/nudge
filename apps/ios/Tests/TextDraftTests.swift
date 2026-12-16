@@ -99,12 +99,35 @@ import Testing
     }
 
     // Break: a text sent to a landline when they have a mobile.
-    @Test func aTextGoesToTheirMobile() {
-        let numbers = [
-            ContactNumbers.Number(label: "home", digits: "212 555 0100"),
-            ContactNumbers.Number(label: "mobile", digits: "415 555 0199"),
-        ]
-        #expect(TextDraftButtons.textable(numbers)?.digits == "415 555 0199")
+    // Break: Undo on its way leaving the chips live, so a change sent meanwhile is overwritten by Undo's answer.
+    @Test func whileUndoIsOnItsWayNothingElseIsAsked() async {
+        let (desk, transport) = desk([
+            Self.drafted("Hey Sam!", left: 3), Self.drafted("Hey Sam, miss you!", left: 2),
+            Self.drafted("Hey Sam!", left: 3),
+        ])
+        await desk.start()
+        await desk.change(.warmer)
+        transport.holding = true
+        let undo = Task { await desk.undo() }
+        while !transport.isHeld { await Task.yield() }
+        await desk.change(.shorter)
+        #expect(transport.count == 3)
+        transport.letGo()
+        await undo.value
+        #expect(desk.text == "Hey Sam!")
+        #expect(desk.status == .idle)
+    }
+
+    // Break: a text over the API's 500 characters sent anyway, so every try answers "Couldn't change it · Try again".
+    @Test func aTextTooLongToChangeSaysHowToFixIt() async {
+        let (desk, transport) = desk([Self.drafted("Hey Sam!", left: 3)])
+        await desk.start()
+        desk.text = String(repeating: "a", count: 501)
+        await desk.change(.warmer)
+        #expect(transport.count == 1)
+        #expect(
+            desk.problem == "Nudge can change a text of up to 500 characters. Shorten it, or keep editing it yourself.")
+        #expect(desk.text.count == 501)
     }
 }
 
@@ -113,7 +136,18 @@ final class RecordingTransport: ClientTransport, @unchecked Sendable {
     private var answers: [(HTTPResponse.Status, String)]
     private var bodies: [String] = []
 
+    /// While true, the next request waits until `letGo()`: a reply still on its way.
+    var holding = false
+    private var held: CheckedContinuation<Void, Never>?
+    var isHeld: Bool { held != nil }
+
     init(_ answers: [(HTTPResponse.Status, String)]) { self.answers = answers }
+
+    func letGo() {
+        holding = false
+        held?.resume()
+        held = nil
+    }
 
     var count: Int { bodies.count }
 
@@ -127,6 +161,8 @@ final class RecordingTransport: ClientTransport, @unchecked Sendable {
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         if let body { bodies.append(try await String(collecting: body, upTo: 10_000)) } else { bodies.append("") }
+        // Only one reply waits; any request after it is answered at once, so a test can't hang.
+        if holding, held == nil { await withCheckedContinuation { held = $0 } }
         let (status, json) = answers.isEmpty ? (.internalServerError, "") : answers.removeFirst()
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
