@@ -8808,7 +8808,7 @@ internal enum Operations {
     }
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
@@ -8850,25 +8850,31 @@ internal enum Operations {
                     internal var day: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/time`.
                     internal var time: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/json/friendIds`.
+                    internal var friendIds: [Swift.String]?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - id:
                     ///   - day:
                     ///   - time:
+                    ///   - friendIds:
                     internal init(
                         id: Swift.String,
                         day: Swift.String,
-                        time: Swift.String? = nil
+                        time: Swift.String? = nil,
+                        friendIds: [Swift.String]? = nil
                     ) {
                         self.id = id
                         self.day = day
                         self.time = time
+                        self.friendIds = friendIds
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
                         case day
                         case time
+                        case friendIds
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/requestBody/content/application\/json`.
@@ -9003,6 +9009,7 @@ internal enum Operations {
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
                             case bad_request = "bad_request"
                             case past_day = "past_day"
+                            case not_missed = "not_missed"
                         }
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/new-day/POST/responses/400/content/json/error`.
                         internal var error: Operations.pickNewDay.Output.BadRequest.Body.jsonPayload.errorPayload

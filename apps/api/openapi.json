@@ -4237,7 +4237,7 @@
       "post": {
         "operationId": "pickNewDay",
         "summary": "Pick a new day: a new promise that makes this broken or cancelled one up",
-        "description": "For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.",
+        "description": "For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4258,6 +4258,15 @@
                   "time": {
                     "type": "string",
                     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "friendIds": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
                   }
                 },
                 "required": [
@@ -4315,7 +4324,8 @@
                       "type": "string",
                       "enum": [
                         "bad_request",
-                        "past_day"
+                        "past_day",
+                        "not_missed"
                       ]
                     }
                   },

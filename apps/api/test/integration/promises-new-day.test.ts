@@ -106,6 +106,33 @@ describe("POST /v1/bubbles/:id/new-day", () => {
     expect(undone.json()).toMatchObject({ friends: [{ state: "friend_cancelled" }, { state: "open" }] });
   });
 
+  // The check-in's Pick a new day is per friend (specs/008, OK'd 2026-12-16): Priya on Monday, Sam on Tuesday. Break:
+  // friendIds ignored, so the first call makes up both and the second is refused; or Sam's id in capitals not matched.
+  it("makes up only the friends picked, each on its own day", async () => {
+    await breakIt(a, basketball);
+    const withPriya = await newDay(a, basketball, { id: randomUUID(), day: "2026-12-14", friendIds: [priya] });
+    expect(withPriya.statusCode).toBe(201);
+    expect(withPriya.json<{ friends: { id: string }[] }>().friends.map((f) => f.id)).toEqual([priya]);
+    // An id in capitals is the same friend (as done and call-off read it).
+    const withSam = await newDay(a, basketball, { id: randomUUID(), day: "2026-12-15", friendIds: [sam.toUpperCase()] });
+    expect(withSam.statusCode).toBe(201);
+    expect(withSam.json<{ friends: { id: string }[] }>().friends.map((f) => f.id)).toEqual([sam]);
+    expect((await newDay(a, basketball, { id: randomUUID(), day: "2026-12-16" })).json()).toEqual({ error: "nothing_to_make_up" });
+  });
+
+  // Break: making up a part that didn't break (Sam's, still open), one made up already, a friend not on it, or an empty
+  // list read as "everyone".
+  it("refuses a friend whose part isn't waiting to be made up", async () => {
+    await breakIt(a, basketball, [priya]);
+    const refused = (friendIds: string[]) => newDay(a, basketball, { id: randomUUID(), day: "2026-12-14", friendIds });
+    expect([(await refused([sam])).statusCode, (await refused([sam])).json()]).toEqual([400, { error: "not_missed" }]);
+    expect((await refused([priya, sam])).json()).toEqual({ error: "not_missed" });
+    expect((await refused([randomUUID()])).json()).toEqual({ error: "not_missed" });
+    expect((await refused([])).statusCode).toBe(400);
+    expect((await refused([priya])).statusCode).toBe(201);
+    expect((await refused([priya])).json()).toEqual({ error: "not_missed" });
+  });
+
   // Break: making up a promise that's still open, or a day already past.
   it("refuses one with nothing to make up, and a past day", async () => {
     expect((await newDay(a, basketball, { id: randomUUID(), day: "2026-12-13" })).json()).toEqual({ error: "nothing_to_make_up" });

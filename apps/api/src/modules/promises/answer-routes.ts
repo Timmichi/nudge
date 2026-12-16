@@ -73,7 +73,9 @@ const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
-const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional() });
+// friendIds: only those friends' parts (the check-in's Pick a new day is per friend); left out, every part.
+const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
+const NewDayRefused = z.object({ error: z.enum(["bad_request", "past_day", "not_missed"]) });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
 // "We caught up": what you did (it sets the stars), optional words and "Anything to remember", and the day it happened
@@ -211,12 +213,13 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           description:
             "For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each " +
             "part once), with the same words, details, kind and place; it counts as moved, so no Kept your word " +
-            "bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). " +
+            "bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 " +
+            "not_missed when one of them isn't such a part. The same id again: the promise already made (200). " +
             "400 past_day; 409 nothing_to_make_up, id_taken.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: NewDay,
-          response: { 200: BubbleShape, 201: BubbleShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NoNewDay },
+          response: { 200: BubbleShape, 201: BubbleShape, 400: NewDayRefused, 401: Unauthorized, 404: NotFound, 409: NoNewDay },
         },
       },
       async (request, reply) => {
@@ -225,12 +228,13 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         const moment = clock();
         const now = todayFor(account, moment);
         const made = { id: request.body.id, day: request.body.day, time: request.body.time ?? null };
-        const result = await bubbles.newDay(request.userId, now.date, clockFor(account, moment), request.params.id, made);
+        const friends = request.body.friendIds ?? null;
+        const result = await bubbles.newDay(request.userId, now.date, clockFor(account, moment), request.params.id, made, friends);
         if (result.status === "new" || result.status === "again") {
           return reply.code(result.status === "new" ? 201 : 200).send(present(result.bubble, now));
         }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
-        if (result.status === "past_day") return reply.code(400).send({ error: "past_day" });
+        if (result.status === "past_day" || result.status === "not_missed") return reply.code(400).send({ error: result.status });
         return reply.code(409).send({ error: result.status });
       },
     );
