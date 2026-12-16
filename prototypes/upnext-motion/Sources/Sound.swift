@@ -57,6 +57,21 @@ import AVFoundation
         // A milestone ends on a low whoomp of flame, not a chime (founder: the ding sounded corny).
         if milestone { play("whoomp", after: length * 0.72) }
     }
+    /// A streak ending: a soft hiss as the flame goes out, then a low, quiet breath. No chime.
+    func streakOut() {
+        play("hiss")
+        play("whoompLow", after: 0.25)
+    }
+    /// Start again: a match strike and a few crackles as a small flame catches.
+    func streakRelight() {
+        play("strike")
+        for (i, d) in [0.12, 0.18, 0.27, 0.33].enumerated() { play("crackle\(i)", after: d) }
+        play("fire", after: 0.1)
+    }
+    /// The month ring arriving: small rising sparkles round the ring.
+    func ringArrives() {
+        for i in 0..<6 { play("spark\(i)", after: Double(i) * 0.17) }
+    }
     func bonus() {
         play("chime2")
         for i in 0..<6 { play("spark\(i)", after: 0.18 + Double(i) * 0.045) }
@@ -110,6 +125,9 @@ import AVFoundation
         for (i, f) in [1400.0, 1900.0, 2600.0, 3300.0].enumerated() {
             buffers["crackle\(i)"] = synth(0.018, [(1, 0.3)], base: f, decay: 0.004, noise: 0.9, gain: 0.22)
         }
+        buffers["hiss"] = synth(1.0, [(1, 0.05)], base: 90, sweep: 0.5, attack: 0.05, decay: 0.35, noise: 0.35, gain: 0.18)
+        buffers["whoompLow"] = synth(0.5, [(1, 0.6), (2, 0.08)], base: 150, sweep: 0.55, attack: 0.04, decay: 0.18, gain: 0.3)
+        buffers["strike"] = synth(0.12, [(1, 0.2)], base: 2400, sweep: 0.5, attack: 0.002, decay: 0.03, noise: 0.8, gain: 0.25)
         buffers["hum"] = synth(0.45, [(1, 0.5), (2, 0.2), (3, 0.1)], base: 110, sweep: 2.0, attack: 0.25, decay: 0.6, gain: 0.3)
         buffers["rise"] = synth(0.36, [(1, 0.3), (1.5, 0.2)], base: 220, sweep: 5, attack: 0.3, decay: 1.0, noise: 0.35, gain: 0.3)
         buffers["blink"] = chord([note(84), note(88), note(91), note(96)], length: 1.2, gain: 0.3)

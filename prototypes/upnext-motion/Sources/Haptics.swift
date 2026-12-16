@@ -131,6 +131,35 @@ import UIKit
         play(t, events, curves: curves)
     }
 
+    /// The flame landing back in the chip after the full-screen moment: one soft, round thunk.
+    func streakLand(_ t: Tuning) {
+        play(t, [tap(0, 0.55, 0.3), buzz(0.01, 0.08, 0.3, 0.1)])
+    }
+
+    /// The month ring drawing itself round the flame: fine ticks that follow the glint, then a bright click.
+    func ringArrives(_ t: Tuning) {
+        var events: [CHHapticEvent] = []
+        for i in 0..<10 { events.append(tap(Double(i) * 0.1, 0.18 + 0.03 * Double(i), 0.95)) }
+        events.append(tap(1.05, 0.8, 0.9))
+        events.append(tap(1.12, 0.4, 1.0))
+        play(t, events)
+    }
+
+    /// A streak ending: no crackle, no hit. A soft, low swell that fades to nothing as the flame goes out.
+    func streakOut(_ t: Tuning) {
+        let curve = CHHapticParameterCurve(parameterID: .hapticIntensityControl,
+                                           controlPoints: [point(0, 0.35), point(0.25, 0.45), point(1.1, 0)], relativeTime: 0)
+        play(t, [buzz(0, 1.1, 1, 0.02), tap(0, 0.35, 0.15)], curves: [curve])
+    }
+
+    /// Start again: a spark catches. Two quick, light strikes and a small warm rumble.
+    func streakRelight(_ t: Tuning) {
+        let curve = CHHapticParameterCurve(parameterID: .hapticIntensityControl,
+                                           controlPoints: [point(0, 0.2), point(0.15, 0.6), point(0.4, 0)], relativeTime: 0.12)
+        play(t, [tap(0, 0.5, 1.0), tap(0.07, 0.65, 0.9), buzz(0.12, 0.4, 1, 0.2), tap(0.22, 0.3, 0.8), tap(0.3, 0.25, 0.8)],
+             curves: [curve])
+    }
+
     // MARK: Building blocks
 
     private func tap(_ time: Double, _ intensity: Double, _ sharpness: Double) -> CHHapticEvent {

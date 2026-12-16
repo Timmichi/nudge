@@ -32,6 +32,13 @@ struct TrayActions {
     var editingIsNew = false
     var newPromise = false
     @ObservationIgnored var trayActions = TrayActions()
+    /// The streak going up, full screen over everything (RootView draws it), and where the chip is so the flame
+    /// can fly out of it and back. When the flame lands back in the chip, Today takes the new number.
+    var streakMoment: StreakMoment?
+    var streakChipFrame: CGRect = .zero
+    @ObservationIgnored var streakLanded: (StreakMoment) -> Void = { _ in }
+    /// The streak panel (hold the streak chip, or the drawer's "Streak moments").
+    var showStreakLab = false
     var pageWidth: CGFloat = 402
     /// The tab change to try (Tim, 2026-12-15). A: the small line and the big title both roll to the next tab's,
     /// Today included. B: only the small line rolls; the big title crossfades with its page. Launch with
@@ -314,6 +321,11 @@ struct Drawer: View {
                 VStack(spacing: 2) {
                     row("person.badge.plus", "Invite a friend", soon: true) {}
                     row("questionmark.bubble", "Help and feedback") {}
+                    // Prototype only: the streak moments to try (also: hold the streak chip).
+                    row("flame", "Streak moments") {
+                        withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = false }
+                        chrome.showStreakLab = true
+                    }
                     row("gearshape", "Settings") {
                         withAnimation(chromeAnimation(reduceMotion)) { chrome.drawerOpen = false }
                         chrome.showTuning = true

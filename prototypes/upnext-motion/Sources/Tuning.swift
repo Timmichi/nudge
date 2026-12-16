@@ -62,6 +62,26 @@ import Observation
     var wispRise: Double = 26
     var starGlow: Double = 1.0
 
+    // Streak moments (F7 tasks 9 and 10), tried from the streak panel (hold the streak chip).
+    /// What the chip shows: 0 going, 1 at risk (the day after a miss), 2 on hold (a day waits to settle), 3 no streak (0).
+    var chipState: Int = 0
+    /// The best streak, kept when one ends.
+    var streakBest: Int = 41
+    /// Variants to compare. Each defaults to Claude's pick.
+    /// At risk: 0 gusty (the flame gutters in gusts, in its own colour), 1 orange-red (the at-risk art, throbbing).
+    var atRiskLook: Int = 0
+    /// On hold: 0 a small dot, 1 a moon on the chip and a resting flame.
+    var onHoldLook: Int = 1
+    /// The evening pulse: 0 the flame and number fade out and back, 1 the flame sinks to an ember and flares back.
+    var pulseLook: Int = 1
+    /// The month ring: 0 plain, 1 with a glint running round it.
+    var ringLook: Int = 1
+    /// The streak going up: 0 glass (Today dims under frosted glass), 1 night (a dark sky with embers),
+    /// 2 glass every day and night for milestones.
+    var momentLook: Int = 2
+    /// The lost sheet: 0 the flame goes out and relights on Start again, 1 calm, with the best streak kept lit.
+    var lostLook: Int = 0
+
     /// How today shows that every bubble needs an answer: 0 time rings on some bubbles (before),
     /// 1 today's count in the strip plus a ring round today's pill, 2 today's count in the strip ("0/4").
     var dayProgress: Int = 2

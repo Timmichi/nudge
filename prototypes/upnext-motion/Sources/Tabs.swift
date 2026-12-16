@@ -30,6 +30,7 @@ enum AppTab: CaseIterable {
 struct RootView: View {
     let resetTuning: () -> Void
     @State private var chrome = ChromeModel()
+    @Environment(Tuning.self) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far a finger has pulled the drawer (from the left edge) or pushed it back.
     @State private var drag: CGFloat = 0
@@ -52,6 +53,14 @@ struct RootView: View {
                 .shadow(color: .black.opacity(0.18 * progress), radius: 24, x: -6)
                 .offset(x: reduceMotion ? 0 : progress * travel)
             if progress > 0 && reduceMotion { Drawer().opacity(progress) }
+            // The streak going up takes over the whole screen, the tabs too (F7).
+            if let m = chrome.streakMoment {
+                StreakMomentView(moment: m, chip: chrome.streakChipFrame, t: t) {
+                    chrome.streakLanded(m)
+                    chrome.streakMoment = nil
+                }
+                .id(m.id)
+            }
         }
         .sheet(isPresented: Binding(get: { chrome.newPromise }, set: { chrome.newPromise = $0 })) { NewPromiseSheet() }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chrome.pageWidth = $0 }

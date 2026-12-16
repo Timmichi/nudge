@@ -36,6 +36,12 @@ struct UndoInfo {
     var streak: Int? = nil
 }
 
+/// The lost sheet's item: the streak it ended.
+struct LostShown: Identifiable {
+    let from: Int
+    var id: Int { from }
+}
+
 struct Burst: Identifiable {
     let id = UUID()
     let origin: CGPoint
@@ -141,6 +147,9 @@ struct UpNextView: View {
     @State private var flameKick = false
     @State private var streakBurst: StreakBurst?
     @State private var starBoostAt: Date?
+    /// The month ring arriving on the chip, and the streak-lost sheet (F7 tasks 9 and 10).
+    @State private var ringStart: Date?
+    @State private var lostFrom: Int?
     /// Opened from the drawer's Settings.
     private var showTuning: Bool {
         get { chrome.showTuning }
@@ -256,9 +265,15 @@ struct UpNextView: View {
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
                        onStarChip: { starChip = $0 },
                        onWeek: { showWeek = true },
-                       onHold: !toSettle.isEmpty,
+                       onHold: !toSettle.isEmpty || t.chipState == 2,
                        faces: facesAbove ? faceGroups : nil,
-                       rollsTitle: chrome.titleRolls && (chrome.tab != .today || !drewOwnWords))
+                       rollsTitle: chrome.titleRolls && (chrome.tab != .today || !drewOwnWords),
+                       atRisk: t.chipState == 1,
+                       flameAway: chrome.streakMoment != nil,
+                       ringStart: ringStart,
+                       onStreakChip: { chrome.streakChipFrame = $0 },
+                       onStreakTap: streakChipTapped,
+                       onStreakHold: { Haptics.shared.overDrop(t); chrome.showStreakLab = true })
                 DayStrip(counts: Week.dates.indices.map { d in week.filter { $0.day == d }.count },
                          selected: selectedDay,
                          todayGroups: faceGroups,
@@ -327,6 +342,7 @@ struct UpNextView: View {
         .onChange(of: dateLine, initial: true) { _, line in chrome.todayLine = line }
         .onChange(of: ownTitle, initial: true) { _, title in chrome.todayTitle = title }
         .onAppear {
+            chrome.streakLanded = { m in streakLanded(m) }
             chrome.trayActions = TrayActions(complete: completeReminder, delete: deleteReminder,
                                              threshold: { Haptics.shared.overDrop(t); sound { Sound.shared.overDrop() } })
         }
@@ -336,6 +352,16 @@ struct UpNextView: View {
                         onResetTuning: resetTuning,
                         onAllClear: { showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playAllClear() } },
                         onStreak: { demo in showTuning = false; Task { try? await Task.sleep(for: .seconds(0.4)); playStreakDemo(demo) } })
+        }
+        .sheet(isPresented: Binding(get: { chrome.showStreakLab }, set: { chrome.showStreakLab = $0 })) {
+            StreakLab(t: t) { play in
+                chrome.showStreakLab = false
+                Task { try? await Task.sleep(for: .seconds(0.45)); playStreakLab(play) }
+            }
+        }
+        .sheet(item: Binding(get: { lostFrom.map(LostShown.init) }, set: { lostFrom = $0?.from })) { lost in
+            StreakLostSheet(from: lost.from, best: t.streakBest, t: t)
+                .sheetLook(t.sheetLook)
         }
         .sheet(isPresented: $showWeek) {
             WeekSheet(week: week, reminders: reminders, selected: selectedDay, evening: t.evening || t.late) { d in
@@ -392,6 +418,7 @@ struct UpNextView: View {
         .onChange(of: t.soundVolume) { _, v in Sound.shared.setVolume(v) }
         .onChange(of: t.soundOnSilent) { _, on in Sound.shared.setPlaysOnSilent(on) }
         .task(id: flickerKey) { await flickerLoop() }
+        .task { await streakDemo() }
         .onChange(of: holding) { was, now in
             if was && !now {
                 if let held { endHold(held) }
@@ -1150,10 +1177,8 @@ struct UpNextView: View {
                 showUndo(UndoInfo(text: "\(day) not cleared · the streak starts again"))
             }
         } else {
-            let from = FlameTier(days: t.streakDays)
-            withAnimation(.snappy) { t.streakDays += 1 }
-            playStreak(Milestone.isMilestone(t.streakDays) ? .milestone : .newDay, from: from)
-            showUndo(UndoInfo(text: "\(day) cleared", streak: t.streakDays))
+            showUndo(UndoInfo(text: "\(day) cleared", streak: t.streakDays + 1))
+            startMoment(from: t.streakDays, to: t.streakDays + 1)
         }
         settleBroken = false
     }
@@ -1237,10 +1262,8 @@ struct UpNextView: View {
     private func dayCleared() {
         playAllClear()
         Task {
-            try? await Task.sleep(for: .seconds(2.4))
-            let from = FlameTier(days: t.streakDays)
-            withAnimation(.snappy) { t.streakDays += 1 }
-            playStreak(Milestone.isMilestone(t.streakDays) ? .milestone : .newDay, from: from)
+            try? await Task.sleep(for: .seconds(2.8))
+            startMoment(from: t.streakDays, to: t.streakDays + 1)
         }
     }
 
@@ -1546,11 +1569,14 @@ struct UpNextView: View {
 
     // MARK: Streak goes up (F7)
 
-    /// Plays one streak moment on the flame, from the colour it had before the streak changed.
-    private func playStreak(_ kind: StreakBurst.Kind, from: FlameTier? = nil) {
+    /// Plays one streak moment on the flame, from the colour it had before the streak changed. `rumble` false when
+    /// the full-screen moment already played it (the flame landing back in the chip).
+    private func playStreak(_ kind: StreakBurst.Kind, from: FlameTier? = nil, rumble: Bool = true) {
         // The streak changing always rumbles, even with Reduce Motion on (the screen then just changes the number).
-        Haptics.shared.streak(t, milestone: kind == .milestone, saved: kind == .saved)
-        sound { Sound.shared.streak(milestone: kind == .milestone, saved: kind == .saved) }
+        if rumble {
+            Haptics.shared.streak(t, milestone: kind == .milestone, saved: kind == .saved)
+            sound { Sound.shared.streak(milestone: kind == .milestone, saved: kind == .saved) }
+        }
         guard !reduceMotion else { return }
         let b = StreakBurst(kind: kind, from: from ?? FlameTier(days: t.streakDays), start: Date())
         streakBurst = b
@@ -1572,6 +1598,103 @@ struct UpNextView: View {
             withAnimation(.snappy) { t.streakDays = Milestone.next(after: t.streakDays) }
             playStreak(.milestone, from: from)
         }
+    }
+
+    /// The streak goes up: full screen (RootView draws it), or with Reduce Motion only the number in the chip.
+    /// Clearing the day after a miss keeps the streak, so the chip is no longer at risk.
+    private func startMoment(from: Int, to: Int) {
+        t.chipState = 0
+        t.streakDays = from
+        guard !reduceMotion else {
+            withAnimation(.snappy) { t.streakDays = to }
+            t.streakBest = max(t.streakBest, to)
+            playStreak(Milestone.isMilestone(to) ? .milestone : .newDay)
+            return
+        }
+        chrome.streakMoment = StreakMoment(from: from, to: to)
+    }
+
+    /// The flame is back in the chip: the number ticks up and the chip's flame gives a small hop.
+    private func streakLanded(_ m: StreakMoment) {
+        withAnimation(.snappy) { t.streakDays = m.to }
+        t.streakBest = max(t.streakBest, m.to)
+        Haptics.shared.streakLand(t)
+        playStreak(.newDay, from: FlameTier(days: m.to), rumble: false)
+    }
+
+    private func playStreakLab(_ play: StreakPlay) {
+        switch play {
+        case .up:
+            startMoment(from: t.streakDays, to: t.streakDays + 1)
+        case .milestone(let m):
+            startMoment(from: m - 1, to: m)
+        case .lost:
+            // The sheet comes over Today with the chip already at 0; the sheet shows what it was.
+            let from = max(t.streakDays, 1)
+            t.streakBest = max(t.streakBest, from)
+            withAnimation(.snappy) {
+                t.chipState = 0
+                t.streakDays = 0
+                t.perfectMonth = false
+            }
+            lostFrom = from
+        case .ring:
+            if t.streakDays == 0 || t.chipState == 3 { t.streakDays = max(t.streakDays, 12); t.chipState = 0 }
+            t.perfectMonth = true
+            ringStart = Date()
+            guard !reduceMotion else { return }
+            Haptics.shared.ringArrives(t)
+            sound { Sound.shared.ringArrives() }
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                ringStart = nil
+            }
+        }
+    }
+
+    /// For the recordings only: launched with `-streakDemo <name>`, a streak moment plays by itself
+    /// (with `-streakDemoAutoTap YES` its tap comes by itself too).
+    private func streakDemo() async {
+        guard let demo = UserDefaults.standard.string(forKey: "streakDemo") else { return }
+        // `-streakLooks "moment=1,lost=1"` picks the other variants for a recording.
+        for pair in (UserDefaults.standard.string(forKey: "streakLooks") ?? "").split(separator: ",") {
+            let kv = pair.split(separator: "=")
+            guard kv.count == 2, let v = Int(kv[1]) else { continue }
+            switch kv[0] {
+            case "moment": t.momentLook = v
+            case "risk": t.atRiskLook = v
+            case "hold": t.onHoldLook = v
+            case "pulse": t.pulseLook = v
+            case "ring": t.ringLook = v
+            case "lost": t.lostLook = v
+            default: break
+            }
+        }
+        try? await Task.sleep(for: .seconds(5))
+        switch demo {
+        case "atRisk": t.chipState = 1
+        case "onHold": t.chipState = 2
+        case "none": t.chipState = 3
+        case "evening": t.evening = true
+        case "ring": playStreakLab(.ring)
+        case "up": playStreakLab(.up)
+        case "lost": playStreakLab(.lost)
+        case "lab": chrome.showStreakLab = true
+        default:
+            if demo.hasPrefix("milestone"), let m = Int(demo.dropFirst(9)) { playStreakLab(.milestone(m)) }
+        }
+    }
+
+    /// Tapping the chip says what it means right now (the streak sheet itself is F7 task 11).
+    private func streakChipTapped() {
+        Haptics.shared.offDrop(t)
+        let days = t.streakDays
+        let text = t.chipState == 3 || days == 0 ? "Show up for someone today to start a streak"
+            : t.chipState == 1 ? "Missed yesterday · clear today to keep your \(days) days"
+            : t.chipState == 2 || !toSettle.isEmpty ? "A day is waiting · settle it and it counts"
+            : (t.evening || t.late) && hasRiskyOpen ? "Still open today · clear it to make it \(days + 1)"
+            : "\(days) days showing up · best \(max(t.streakBest, days))"
+        showUndo(UndoInfo(text: text))
     }
 
     // MARK: Streak flicker (F7)
