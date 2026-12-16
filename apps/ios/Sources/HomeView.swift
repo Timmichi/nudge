@@ -22,6 +22,8 @@ struct HomeView: View {
     @State private var today: TodayStore
     @State private var comingUp: ComingUpStore
     @State private var recentlyDeleted: RecentlyDeletedStore
+    /// The check-in (F7): opens by itself on the first open with days waiting.
+    @State private var checkIn: CheckInStore
     /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
     @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
@@ -43,8 +45,11 @@ struct HomeView: View {
         self.api = api
         self.isTestUser = isTestUser
         self.signOut = signOut
-        _friends = State(initialValue: FriendsStore(api: api))
-        _today = State(initialValue: TodayStore(api: api))
+        let friends = FriendsStore(api: api)
+        let today = TodayStore(api: api)
+        _friends = State(initialValue: friends)
+        _today = State(initialValue: today)
+        _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
     }
@@ -69,7 +74,8 @@ struct HomeView: View {
                                     }
                                     addFriend("")
                                 },
-                                pips: friends.pips(of:)
+                                pips: friends.pips(of:),
+                                settle: (words: checkIn.pillWords(now:), open: { checkIn.shown = true })
                             )
                             // The list's small line, for Today's to roll to as it fades out (spec 009).
                             .environment(\.listLine, listLine(chrome.listTab))
@@ -130,7 +136,8 @@ struct HomeView: View {
                     .task(id: refresh) {
                         async let friendsRead: Void = friends.load()
                         async let comingUpRead: Void = comingUp.load()
-                        _ = await (friendsRead, comingUpRead)
+                        async let checkInRead: Void = checkIn.read()
+                        _ = await (friendsRead, comingUpRead, checkInRead)
                     }
                     // A nudge's "Nudges about Noah" row opens the friend's page over whichever tab is showing.
                     .navigationDestination(
@@ -172,6 +179,24 @@ struct HomeView: View {
                     }
                 }
                 .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }
+                // Waits for any other sheet to close first.
+                .nudgeSheet(
+                    isPresented: Binding {
+                        checkIn.shown && today.sheet == nil && !addFriendShown
+                    } set: {
+                        if !$0 { checkIn.shown = false }
+                    }, height: .fit
+                ) {
+                    CheckInSheet(
+                        store: checkIn,
+                        today: today.board?.days.first?.date ?? phoneToday,
+                        friend: { id in friends.all.first { $0.id == id } }, photos: photos,
+                        onLater: laterCheckIn, onSubmit: submitCheckIn,
+                        onTellNudge: {
+                            checkIn.shown = false
+                            withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.boxOpen = true }
+                        })
+                }
                 .nudgeSheet(isPresented: $addFriendShown, height: .full) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)
@@ -212,7 +237,12 @@ struct HomeView: View {
             account = result
         }
         .onChange(of: scenePhase) { old, new in
-            if old != .active && new == .active { attempt += 1 }
+            guard old != .active && new == .active else { return }
+            // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
+            // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
+            checkIn.opensOnNextRead = true
+            attempt += 1
+            Task { await checkIn.read() }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
@@ -249,6 +279,52 @@ struct HomeView: View {
             sends.seal()
         }
         return outcome
+    }
+
+    /// Today by the phone's clock, before the board has loaded: a Nudge day starts at 3 AM, so at 1:30 AM it's still
+    /// yesterday (/code-review).
+    private var phoneToday: String {
+        let start = Calendar.current.date(byAdding: .hour, value: -BottomLine.dayStartsAtHour, to: .now) ?? .now
+        return start.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    }
+
+    /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
+    private func laterCheckIn() {
+        checkIn.shown = false
+        if let closes = checkIn.closesAt {
+            today.show(.note("You can finish this until \(CheckInStore.time(closes))", detail: nil))
+        }
+    }
+
+    /// Submit: settles the days, then does what was picked under a No. Today reads again for what changed.
+    private func submitCheckIn() {
+        Task {
+            guard let sent = await checkIn.submit() else {
+                // Already settled (a resend, or it closed by itself): the check-in read itself again; Today too.
+                if !checkIn.failed { refresh += 1 }
+                return
+            }
+            var newDayFailed = false
+            var madeUp: Set<String> = []
+            for answer in sent {
+                // The new day makes up every missed part of the promise at once (F4), so once per promise: a second
+                // ask would be refused as nothing left to make up.
+                guard case .pickNewDay(let day?) = answer.stillWant, madeUp.insert(answer.bubbleId).inserted else {
+                    continue
+                }
+                let saved = await PromiseCalls.newDay(api, id: answer.bubbleId, newId: UUID().uuidString, day: day)
+                if case .saved = saved {} else { newDayFailed = true }
+            }
+            if newDayFailed {
+                today.show(.note("Settled · couldn't make the new promise", detail: "Make it again with Promise"))
+            } else if sent.contains(where: { $0.stillWant == .remindMe }) {
+                // Reminders come with F11.
+                today.show(.soon)
+            } else {
+                today.show(.note("Settled", detail: nil))
+            }
+            refresh += 1
+        }
     }
 
     private func addFriend(_ name: String) {
@@ -302,7 +378,11 @@ struct HomeView: View {
             }
             return StagingTools(
                 addSamples: reloading { [api] in await TodaySamples.add(using: api) },
-                nextDay: { days in await reloading { [api] in await PretendDays.nextDay(using: api, days: days) }() },
+                nextDay: { days in
+                    // A pretend new day is like opening the app on it: the check-in opens by itself if something waits.
+                    checkIn.opensOnNextRead = true
+                    return await reloading { [api] in await PretendDays.nextDay(using: api, days: days) }()
+                },
                 startOver: reloading { [api] in await PretendDays.startOver(using: api) })
         #else
             nil

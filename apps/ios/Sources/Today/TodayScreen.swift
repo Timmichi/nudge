@@ -19,6 +19,9 @@ struct TodayScreen: View {
     var onAddFriend: () -> Void = {}
     /// A friend's pips by their id, from Friends; nil until Friends has loaded.
     let pips: (String) -> Int?
+    /// While days wait in the check-in: the pill's words at a moment, and what Settle does (F7). Any other pill
+    /// (a done, an Undo) shows first.
+    var settle: (words: (Date) -> String?, open: () -> Void)? = nil
     /// Bumped here to load again (Try again, a new day).
     @State private var attempt = 0
     /// A drop on Promise, Show up now or Call it off waiting for its bubble to float home before the sheet opens; leaving Today drops it.
@@ -154,7 +157,16 @@ struct TodayScreen: View {
     /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
     /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
     private var pill: (id: String, view: AnyView)? {
-        store.pill.map { ($0.id, AnyView(TodayPill(pill: $0, store: store))) }
+        if let pill = store.pill { return (pill.id, AnyView(TodayPill(pill: pill, store: store))) }
+        guard let settle, settle.words(.now) != nil else { return nil }
+        // In the last hour it counts down, so it reads again each minute.
+        return (
+            "settle",
+            AnyView(
+                TimelineView(.everyMinute) { context in
+                    if let words = settle.words(context.date) { SettlePill(words, settle: settle.open) }
+                })
+        )
     }
 
     /// The next 6 pm on this phone's clock, today's if it's still ahead.

@@ -163,6 +163,11 @@ its streak result; a late answer counts on the day it happened for stars, pip pr
   it for long, the answer comes back later and less of Undo's window is left (CodeRabbit on #397).
 - `POST /streak/seen` keeps whatever `days` the app sends; a value above the real streak would hide the went-up moment
   until the streak passes it (your own account only; Claude review of #396).
+- Pick a new day in the check-in is per friend, but `POST /bubbles/:id/new-day` makes up every missed friend on the
+  promise at once: with Priya and Noah both No, a new day picked for Priya also makes one for Noah (left on Skip), and
+  two different days can't be kept apart (#364; needs the route to take the friends).
+- A Submit whose answer is lost on the way back is retried as "no longer waiting", so a new day picked under a No is
+  never asked for and nothing says so (#364; keep the pick until its own call goes through).
 
 ## The API (OK'd 2026-12-14)
 
