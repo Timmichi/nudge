@@ -146,15 +146,16 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (before === null || before.deleted) return { status: "not_found" };
         if (change.friendId != null && !(await allYourFriends(db, userId, [change.friendId]))) return { status: "not_found" };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
-        const sent = before.pings.filter((p) => p.sent).map(({ day, time }) => ({ day, time }));
         const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
+        // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
+        // IT HAPPENS: No day yet), and a day needs a ping to come. Any other change keeps the day, so No day yet stays.
+        const timing = change.pings !== undefined || change.happensOn !== undefined;
+        if (change.pings !== undefined && !allToCome(timeZone, toCome, now)) return { status: "past_ping" };
+        if (timing && toCome.length === 0 && happensOn !== null) return { status: "no_ping" };
         if (change.pings !== undefined) {
-          if (!allToCome(timeZone, toCome, now)) return { status: "past_ping" };
-          if (toCome.length === 0 && sent.length === 0 && happensOn !== null) return { status: "no_ping" };
           await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [id]);
           await addPings(db, id, toCome);
         }
-        // New day sets the day directly; any other change works it out again.
         await db.query(
           `update reminders set what = coalesce($3, what), details = coalesce($4, details),
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8
@@ -167,7 +168,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
             change.friendId !== undefined,
             change.friendId ?? null,
             happensOn,
-            reminderDay(happensOn, [...sent, ...toCome]),
+            timing ? reminderDay(happensOn, toCome) : before.day,
           ],
         );
         const reminder = await read(db, userId, id);

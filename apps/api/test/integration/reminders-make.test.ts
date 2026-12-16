@@ -113,6 +113,20 @@ describe("PATCH /v1/reminders/:id", () => {
     const changed = await call(a, "PATCH", `/v1/reminders/${r.id}`, { what: "Send the photos", remove: ["friend", "happensOn"] });
     expect(changed.json()).toMatchObject({ what: "Send the photos", friendId: null, happensOn: null, day: "2026-12-18" });
   });
+
+  // Acceptance: "one with a day has at least one ping in the future"; spec 5: No day yet is never asked again. Break:
+  // the ping checks run only when pings are sent, or the day worked out again from sent pings on any change, which
+  // brings a No day yet reminder back to the tray days late.
+  it("keeps a day only with a ping to come, and No day yet through other changes", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await made(a, { pings: [{ day: "2026-12-15", time: "09:00" }] });
+    await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1", [r.id]);
+    const noDay = await call(a, "PATCH", `/v1/reminders/${r.id}`, { pings: [] });
+    expect(noDay.json()).toMatchObject({ day: null, pings: [{ day: "2026-12-15", time: "09:00", sent: true }] });
+    expect((await call(a, "PATCH", `/v1/reminders/${r.id}`, { what: "Send the photos" })).json()).toMatchObject({ day: null });
+    const dayNoPing = await call(a, "PATCH", `/v1/reminders/${r.id}`, { happensOn: "2026-12-20" });
+    expect([dayNoPing.statusCode, dayNoPing.json()]).toEqual([400, { error: "no_ping" }]);
+  });
 });
 
 describe("two accounts", () => {
