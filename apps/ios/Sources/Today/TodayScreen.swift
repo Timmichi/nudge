@@ -227,12 +227,13 @@ extension TodayView {
         self.week = week
     }
 
-    /// "2026-12-08" → "Tue, Dec 8", the date line above the title.
-    static func headerDate(_ date: String) -> String {
+    /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".
+    static func headerDate(_ date: String, short: Bool = false) -> String {
         let parsed = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
         guard let day = try? parsed.parse(date) else { return date }
         // The date is a calendar day, not a moment: read and written in UTC so no time zone moves it.
-        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
+        if !short { style = style.month(.abbreviated) }
         style.timeZone = .gmt
         style.locale = Locale(identifier: "en_US")
         return day.formatted(style)

@@ -13,7 +13,7 @@ import SwiftUI
         enum Kind: Equatable {
             /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words. `noStars` is
             /// the second line saying why nothing was added ("Already got stars for Noah today"); `weekFull` on the one that
-            /// reached the week's 800 ("· week's stars full", then "Full week ★").
+            /// reached the week's 800, which brings "Full week ★" under it.
             case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil, weekFull: Bool = false)
             /// What you changed: "Called off" over "Basketball with Sam".
             case note(String, detail: String?)

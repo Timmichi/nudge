@@ -6,7 +6,7 @@ import Testing
 @testable import Nudge
 
 /// The week's stars on Today (main spec F7, "Stars"): within 100 of the 800 the stars chip shows the week ("770 /
-/// 800"), the pill that reaches it says "week's stars full", and a friend's other bubbles show what they'd still add
+/// 800"), "Full week ★" comes under the pill that reaches it, and a friend's other bubbles show what they'd still add
 /// right after a done.
 @MainActor struct StarsWeekTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
@@ -72,9 +72,9 @@ import Testing
         #expect(store.starTotal == 1210)
     }
 
-    // Main spec F7: the pill that reaches the 800 pays what's left and says so ("Met up with Sam ★ +30 · week's stars
-    // full"). Break: the answer's weekFull not reaching the pill.
-    @Test func thePillThatReachesTheLimitSaysTheWeeksStarsAreFull() async throws {
+    // Main spec F7: the pill that reaches the 800 pays what's left ("Met up with Sam ★ +30") and brings "Full week ★"
+    // under it. Break: the answer's weekFull not reaching the pill.
+    @Test func thePillThatReachesTheLimitBringsFullWeek() async throws {
         let store = await store([Self.today(week: 770), Self.kept("meet", paid: 30, weekFull: true)])
         await store.keep(try #require(open(store, "meet").promise))
         #expect(

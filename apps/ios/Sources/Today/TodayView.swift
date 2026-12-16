@@ -434,14 +434,23 @@ struct TodayView: View {
         }
     }
 
-    /// Today's own small line: the date of the day showing.
-    private var ownLine: String { Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date)) }
+    /// Today's own small line: the date of the day showing, short while the stars chip shows the week.
+    private var ownLine: String {
+        let weekShown = TodayStore.chipWeek(week, flying: effects.owed) != nil
+        return Self.dateLine(for: selected, today: date, nextDays: nextDays.map(\.date), short: weekShown ? day : nil)
+    }
 
     /// The small line over the title: the date alone on every day, "Tue, Dec 15" (the header shows it in capitals), as on
     /// Today. A suffix ("· Planned") cut it off next to the chips, and the title and the strip already say which day it
-    /// is (Tim, 2026-12-14). `today` is Today's own line; `nextDays` the next days' dates ("2026-12-15").
-    static func dateLine(for selected: Int, today: String, nextDays: [String]) -> String {
-        selected > 0 && selected <= nextDays.count ? headerDate(nextDays[selected - 1]) : today
+    /// is (Tim, 2026-12-14). `today` is Today's own line; `nextDays` the next days' dates ("2026-12-15"). `short` is
+    /// today's date ("2026-12-15") while the stars chip shows the week: then the line is the weekday and day alone
+    /// ("Tue 15"), so it never runs into the wider chip (Tim, 2026-12-15).
+    static func dateLine(for selected: Int, today: String, nextDays: [String], short: String? = nil) -> String {
+        let other = selected > 0 && selected <= nextDays.count ? nextDays[selected - 1] : nil
+        // No closures here: the tests call this off the main actor, and a closure in a view would be held to it.
+        if let short { return headerDate(other ?? short, short: true) }
+        if let other { return headerDate(other) }
+        return today
     }
 
     /// A strip day's short name for the title: "Sun 29" → "Sun".
