@@ -5,7 +5,8 @@ import SwiftUI
 /// sheet for a nudge or a promise, its part by what the bubble counts as. On top the friend, "Show up now · Noah", what
 /// to do ("Call Noah") and its kind and stars; then what you wrote; then its buttons. Call starts the call to the
 /// friend's number from Contacts; Help and Meet up add Directions when a place is set; every other kind has one button
-/// that finishes it, the same done as Did it or Already showed up. With several friends, Call starts with who. It
+/// that finishes it, the same done as Did it or Already showed up; Text and Call finish in welcome back once you're
+/// back from Messages or the call (`WelcomeBackHost`). With several friends, Text and Call start with who. It
 /// reads the bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
 struct ShowUpSheet: View {
     let id: String
@@ -105,9 +106,8 @@ struct ShowUpSheet: View {
             case .call: call(showUp)
             case .text:
                 if let friend = who(showUp), let draft = store.drafts["\(id) \(friend.id)"] {
-                    TextDraftButtons(desk: draft, friend: friend, done: showUp.doneWords) {
-                        store.sheet = nil
-                        Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+                    TextDraftButtons(desk: draft, friend: friend) { link in
+                        leave(to: link, for: showUp.doneFor(friend))
                     }
                 }
             default:
@@ -116,7 +116,9 @@ struct ShowUpSheet: View {
                     Task { await store.keep(answering) }
                 }
                 if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
-                    NudgeButton("Directions", systemImage: "mappin", kind: .soft) { openURL(link) }
+                    NudgeButton("Directions", systemImage: "mappin", kind: .soft) {
+                        leave(to: link, for: nil)
+                    }
                 }
             }
             Text(showUp.notYet).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
@@ -130,6 +132,18 @@ struct ShowUpSheet: View {
         let friends = showUp.item.friends
         if let picked { return friends.first { $0.id == picked } }
         return friends.count == 1 ? friends.first : nil
+    }
+
+    /// Whether the sheet finishes a call itself: when no call can start from it (not linked to a contact, no number,
+    /// Contacts not allowed or not read), you call some other way, and welcome back never asks. Still reading their
+    /// contact: not yet.
+    static func finishesCallHere(contact: String?, found: ContactNumbers.Lookup?) -> Bool {
+        guard contact != nil else { return true }
+        switch found {
+        case nil: return false
+        case .numbers(let numbers)?: return numbers.isEmpty
+        case .notAllowed?, .gone?, .failed?: return true
+        }
     }
 
     /// Call's button, by what Contacts has for them: their number (several: pick one), or the way to get one.
@@ -176,29 +190,36 @@ struct ShowUpSheet: View {
                     }
                 }
             case .numbers(let numbers)?:
-                NudgeButton("Call \(name)", systemImage: "phone") { start(.phone, numbers) }
-                    .confirmationDialog(
-                        choosing == .faceTime ? "FaceTime \(name)" : "Call \(name)",
-                        isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } })
-                    ) {
-                        // Read while the dialog shows: closing it clears `choosing`.
-                        let way = choosing ?? .phone
-                        ForEach(numbers) { number in
-                            Button("\(number.label) · \(number.digits)") { dial(number, way) }
+                NudgeButton("Call \(name)", systemImage: "phone") {
+                    start(.phone, numbers, for: showUp.doneFor(friend))
+                }
+                .confirmationDialog(
+                    choosing == .faceTime ? "FaceTime \(name)" : "Call \(name)",
+                    isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } })
+                ) {
+                    // Read while the dialog shows: closing it clears `choosing`.
+                    let way = choosing ?? .phone
+                    ForEach(numbers) { number in
+                        Button("\(number.label) · \(number.digits)") {
+                            dial(number, way, for: showUp.doneFor(friend))
                         }
                     }
+                }
                 // FaceTime counts the same as Call (Tim, 2026-12-15); hidden on a phone that can't open it.
                 if canFaceTime {
-                    NudgeButton("FaceTime", systemImage: "video", kind: .soft) { start(.faceTime, numbers) }
+                    NudgeButton("FaceTime", systemImage: "video", kind: .soft) {
+                        start(.faceTime, numbers, for: showUp.doneFor(friend))
+                    }
                 }
             case nil: EmptyView()
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
-            // Until welcome back asks how it went (task I5), the call is finished here: for the friend called only,
-            // when there are several (spec F6, "done covers only those friends").
-            NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
-                store.sheet = nil
-                Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+            if Self.finishesCallHere(contact: contact, found: found) {
+                // Called some other way: the friend called only, when there are several (spec F6).
+                NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
+                    store.sheet = nil
+                    Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+                }
             }
         }
     }
@@ -225,8 +246,10 @@ struct ShowUpSheet: View {
         let shown = store.board?.showUp(id)?.item.friends.first(where: { $0.id == friend.id })?.contactId == contact.id
         linked = shown ? nil : (friend.id, contact.id)
         // Calls only while this sheet is still up: closed during the save, it never opens the Phone app by itself.
-        if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id {
-            if !numbers.isEmpty { start(.phone, numbers) }
+        if case .numbers(let numbers) = found, case .showUp(let open)? = store.sheet, open == id,
+            let showUp = store.board?.showUp(id).map({ ShowUp(item: $0.item, answering: $0.answering) })
+        {
+            if !numbers.isEmpty { start(.phone, numbers, for: showUp.doneFor(friend)) }
         }
         await friends.load()
         await photos.load([contact.id])
@@ -237,20 +260,33 @@ struct ShowUpSheet: View {
         URL(string: "facetime:").map { UIApplication.shared.canOpenURL($0) } ?? false
     }
 
-    /// Calls their one number, or asks which when there are several.
-    private func start(_ way: ContactNumbers.Way, _ numbers: [ContactNumbers.Number]) {
-        if numbers.count == 1 { dial(numbers[0], way) } else { choosing = way }
+    /// Calls their one number, or asks which when there are several. `friendIds`: whose part the call is for, as
+    /// welcome back finishes it.
+    private func start(_ way: ContactNumbers.Way, _ numbers: [ContactNumbers.Number], for friendIds: [String]?) {
+        if numbers.count == 1 { dial(numbers[0], way, for: friendIds) } else { choosing = way }
     }
 
     /// Starts the call or FaceTime. The phone refuses some numbers from an app (one with * or #, like *86): then it
     /// says so.
-    private func dial(_ number: ContactNumbers.Number, _ way: ContactNumbers.Way) {
+    /// Started, welcome back asks how it went once you're back.
+    private func dial(_ number: ContactNumbers.Number, _ way: ContactNumbers.Way, for friendIds: [String]?) {
         problem = nil
         guard let link = ContactNumbers.callLink(number.digits, way) else {
             problem = ContactNumbers.noLink(number.digits, way)
             return
         }
-        openURL(link) { accepted in if !accepted { problem = ContactNumbers.refused(number.digits, way) } }
+        leave(to: link, for: friendIds) { problem = ContactNumbers.refused(number.digits, way) }
+    }
+
+    /// Opens Messages, the call or Maps, and remembers what welcome back will ask about. Remembered first: iOS can put
+    /// Nudge in the background before it says the link opened, and welcome back only asks after that.
+    private func leave(to link: URL, for friendIds: [String]?, refused: @escaping () -> Void = {}) {
+        store.leftForShowUp(id, friendIds: friendIds)
+        openURL(link) { opened in
+            guard !opened else { return }
+            store.stayedForShowUp()
+            refused()
+        }
     }
 
     private static func read(_ contact: String) async -> ContactNumbers.Lookup {
@@ -328,7 +364,7 @@ struct ShowUp {
     var notYet: String {
         if kind == .thinkOfThem { return "Nothing to open; just a moment for \(names)" }
         if kind == .call { return "A missed call doesn't count" }
-        if kind == .text { return "Nothing is sent for you: you send it from Messages" }
+        if kind == .text { return "Nudge doesn't send it for you. It asks when you're back" }
         return isPromise ? "Not yet? Leave it and the promise stays" : "Not yet? Leave it and it stays on Today"
     }
 }

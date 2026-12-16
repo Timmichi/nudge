@@ -23,7 +23,7 @@ can do. Server (S) and iOS (I) run as two tracks; I1 to I3 don't need the server
 - [x] **S5. The saved draft read back** (`GET /v1/bubbles/:id/draft`, approved 2026-12-15). Shows: its tests.
 - [x] **I4b. Text opens the saved draft**: reopening Show up now, even after closing the app, shows the draft, its
   changes left and Undo, with no new first draft. Shows: close the app, come back, same words.
-- [ ] **I5. Welcome back** and its answers through done (Did it on a nudge). Shows: leave the app, come back, We
+- [x] **I5. Welcome back** and its answers through done (Did it on a nudge). Shows: leave the app, come back, We
   talked earns the stars; Not yet leaves it open; started at 1 AM, nothing asked at 4 AM.
 - [ ] **I6. Anything to remember**. Shows: the line saved and read back.
 - [ ] **7. F: on your iPhone,** `spec.md`'s last acceptance line.

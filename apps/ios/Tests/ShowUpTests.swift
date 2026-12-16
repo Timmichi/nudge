@@ -139,6 +139,20 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("\u{200E}+1 (555) 123-4567")?.absoluteString == "tel:+15551234567")
     }
 
+    /// Break: a call that can't start from Show up now (Noah not linked, no number, Contacts not allowed) leaving
+    /// nothing on the sheet that finishes it, or "We talked" showing beside a number to call, where welcome back asks
+    /// instead (Claude Code Review, #441).
+    @Test func theSheetFinishesACallOnlyWhenItCantStartOne() {
+        let number = ContactNumbers.Number(label: "mobile", digits: "555 123 4567")
+        #expect(ShowUpSheet.finishesCallHere(contact: nil, found: nil))
+        #expect(ShowUpSheet.finishesCallHere(contact: "c1", found: .numbers([])))
+        #expect(ShowUpSheet.finishesCallHere(contact: "c1", found: .notAllowed))
+        #expect(ShowUpSheet.finishesCallHere(contact: "c1", found: .failed))
+        #expect(ShowUpSheet.finishesCallHere(contact: "c1", found: .gone))
+        #expect(!ShowUpSheet.finishesCallHere(contact: "c1", found: .numbers([number])))
+        #expect(!ShowUpSheet.finishesCallHere(contact: "c1", found: nil))
+    }
+
     /// Breaks if any failure reading a contact is taken for a deleted contact, so Show up now asks to pick the contact
     /// again when reading it once more would do.
     @Test func aReadErrorIsNotADeletedContact() {
