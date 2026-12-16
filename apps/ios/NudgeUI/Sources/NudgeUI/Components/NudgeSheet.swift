@@ -235,7 +235,7 @@ private struct SheetFooterBacking: View {
 }
 
 /// A field inside a sheet: a small label over its value, on white ("WHAT · Help Noah move"). Part of the Sheet card on
-/// the board (the fields drawn in every sheet).
+/// the board (the fields drawn in every sheet). In a `FieldGroup` the group's card is its box.
 public struct NudgeField<Value: View>: View {
     let label: String
     let value: Value
@@ -252,8 +252,7 @@ public struct NudgeField<Value: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(NudgeSheetSpace.insideField)
-        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+        .fieldBox()
     }
 }
 
@@ -265,6 +264,8 @@ extension View {
     ) -> some View {
         self.sheet(isPresented: isPresented) {
             SheetHeight(height: height, sheet: sheet())
+                // A sheet opened from a row of a FieldGroup draws its own fields' boxes.
+                .environment(\.inFieldGroup, false)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
                 .presentationContentInteraction(.scrolls)
