@@ -63,6 +63,18 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("1-800-FLOWERS")?.absoluteString == "tel:18003569377")
     }
 
+    /// Breaks if FaceTime (Tim, 2026-12-15) cleans a number differently from Call, so it rings someone else, or offers a
+    /// FaceTime to a code like *86, which only the Phone app can dial.
+    @Test func aFaceTimeLinkKeepsTheSameNumberAsCall() {
+        #expect(ContactNumbers.callLink("(555) 123-4567", .faceTime)?.absoluteString == "facetime:5551234567")
+        #expect(ContactNumbers.callLink(" +44 20 7946 0958", .faceTime)?.absoluteString == "facetime:+442079460958")
+        #expect(ContactNumbers.callLink("+1 (555) 123-4567 x89", .faceTime)?.absoluteString == "facetime:+15551234567")
+        #expect(ContactNumbers.callLink("1-800-FLOWERS", .faceTime)?.absoluteString == "facetime:18003569377")
+        #expect(ContactNumbers.callLink("*86", .faceTime) == nil)
+        #expect(ContactNumbers.callLink("555 123 4567#", .faceTime) == nil)
+        #expect(ContactNumbers.callLink("call me", .faceTime) == nil)
+    }
+
     /// Breaks if Directions shows on a kind with no place to go (spec F6: only Help and Meet up, only with a place), or
     /// a place with spaces and accents breaks the Maps link.
     @Test func directionsOnlyWithAPlace() {
