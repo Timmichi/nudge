@@ -385,6 +385,46 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
     enum Answer {
         case json(HTTPResponse.Status, String)
         case offline
+        /// An answer that waits until the test lets it go: a save still out.
+        case held(Held)
+    }
+
+    /// An answer held back until `release()`.
+    final class Held: @unchecked Sendable {
+        let answer: Answer
+        private let lock = NSLock()
+        private var released = false
+        private var waiter: CheckedContinuation<Void, Never>?
+        private var asked = false
+
+        init(_ answer: Answer) { self.answer = answer }
+
+        /// Waits, in real time (up to 5 s), until the request it answers has been sent.
+        func sent() async {
+            for _ in 0..<5000 where !lock.withLock({ asked }) { try? await Task.sleep(for: .milliseconds(1)) }
+        }
+
+        func release() {
+            let waiting = lock.withLock {
+                released = true
+                defer { waiter = nil }
+                return waiter
+            }
+            waiting?.resume()
+        }
+
+        fileprivate func wait() async -> Answer {
+            await withCheckedContinuation { (wake: CheckedContinuation<Void, Never>) in
+                let now = lock.withLock {
+                    asked = true
+                    if released { return true }
+                    waiter = wake
+                    return false
+                }
+                if now { wake.resume() }
+            }
+            return answer
+        }
     }
 
     private let lock = NSLock()
@@ -405,10 +445,11 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var text = ""
         if let body { text = try await String(collecting: body, upTo: 10_000) }
-        let answer = lock.withLock {
+        var answer = lock.withLock {
             sent.append((request, text))
             return queued.isEmpty ? Answer.offline : queued.removeFirst()
         }
+        if case .held(let held) = answer { answer = await held.wait() }
         guard case .json(let status, let json) = answer else { throw URLError(.notConnectedToInternet) }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
