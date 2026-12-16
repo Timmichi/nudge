@@ -52,8 +52,9 @@ const answer = async (db: Db, bubbleId: string, text: string): Promise<Drafted> 
   draftsLeft: Math.max(0, DRAFTS - (await used(db, bubbleId))),
 });
 
-// The bubble's saved draft: its words, whom it's for, the request that made it (with when its call was made, and
-// whether Undo gave it back), and the words before it when it was a change.
+// The bubble's saved draft: its words, whom it's for, the request that made it (with when the call whose words were
+// saved was made: a request tried again, its last; and whether Undo gave it back), and the words before it when it was
+// a change.
 interface Saved {
   text: string | null;
   friendId: string | null;
@@ -68,7 +69,7 @@ async function saved(db: Db, bubbleId: string): Promise<Saved> {
             b.draft_before as "before", c.called_at as "calledAt", coalesce(c.given_back, false) as "givenBack"
      from bubbles b
      left join lateral (
-       select min(created_at) as called_at, bool_or(given_back) as given_back from ai_calls
+       select max(created_at) as called_at, bool_or(given_back) as given_back from ai_calls
        where bubble_id = b.id and action_id = b.draft_action_id and purpose = 'text_draft' and result = 'ok'
      ) c on true
      where b.id = $1`,

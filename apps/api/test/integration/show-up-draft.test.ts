@@ -153,6 +153,25 @@ describe("POST /v1/bubbles/:id/draft", () => {
     expect(await result(change(a, id, sam, "casual", "Three", lost))).toEqual([200, { text: "Three, casually", draftsLeft: 0 }]);
   });
 
+  // "Unless a newer draft was saved since": a lost change tried again and saved is newer than a request made before
+  // that retry. Break: the retried draft dated by its first, lost call, so the older request's resend overwrites it.
+  it("answers draft_replaced to a lost change resent after another lost change was tried again and saved", async () => {
+    const id = await textPromise();
+    replies.push(answer("One"));
+    await draft(a, id, sam);
+    const [first, second] = [randomUUID(), randomUUID()];
+    await pool.query(
+      `insert into ai_calls (user_id, purpose, model, input_tokens, output_tokens, cost_usd, result, created_at, bubble_id, action_id)
+       values ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $2, $3, $4),
+              ($1, 'text_draft', 'claude-haiku-5-5', 300, 60, 0.00006, 'ok', $5, $3, $6)`,
+      [a.id, la("2026-12-10T10:01:00"), id, first, la("2026-12-10T10:02:00"), second],
+    );
+    accounts.clock.now = la("2026-12-10T10:03:00");
+    replies.push(answer("One, warmer"));
+    expect((await result(change(a, id, sam, "warmer", "One", first)))[0]).toBe(200);
+    expect(await result(change(a, id, sam, "shorter", "One", second))).toEqual([409, { error: "draft_replaced" }]);
+  });
+
   // "A resent actionId that already got a draft answers the saved draft, with no AI call and no draft used, even at
   // the limit". Break: a resend calling Nudge again, using a draft, or refused at the limit.
   it("answers a resend with the saved draft and no call, even after the last draft and at the daily limit", async () => {
