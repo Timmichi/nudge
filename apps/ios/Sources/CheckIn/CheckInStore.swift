@@ -30,6 +30,9 @@ import Observation
     /// comes back to the front.
     var opensOnNextRead = true
     private let source: any CheckInSource
+    /// Goes up as a Submit starts and ends, so a read that was on its way then is dropped: it may hold days Submit
+    /// has just settled (from CodeRabbit).
+    private var submits = 0
 
     init(source: any CheckInSource) { self.source = source }
 
@@ -44,9 +47,10 @@ import Observation
 
     var canSubmit: Bool { !days.isEmpty && left == 0 && !submitting }
 
-    /// Reads what's waiting. A failed read keeps what was there.
+    /// Reads what's waiting. A failed read keeps what was there, and so does one that a Submit overtook.
     func read() async {
-        guard let waiting = await source.waiting() else { return }
+        let started = submits
+        guard let waiting = await source.waiting(), started == submits else { return }
         days = waiting
         let ids = Set(rows.map(\.id))
         answers = answers.filter { ids.contains($0.key) }
@@ -74,6 +78,7 @@ import Observation
     func submit() async -> [Sent]? {
         guard canSubmit else { return nil }
         submitting = true
+        submits += 1
         defer { submitting = false }
         let sent = rows.compactMap { row in
             answers[row.id].map {
@@ -82,9 +87,11 @@ import Observation
                     stillWant: $0 == .no ? stillWant[row.id] : nil)
             }
         }
-        switch await source.submit(actionId: UUID().uuidString, answers: sent) {
+        let submitted = await source.submit(actionId: UUID().uuidString, answers: sent)
+        submits += 1
+        failed = submitted == .failed
+        switch submitted {
         case .failed:
-            failed = true
             return nil
         case .settled:
             days = []
@@ -94,7 +101,8 @@ import Observation
             return sent
         case .reload:
             // Already settled (a resend, or it closed by itself): show what still waits, if anything, and none of
-            // these answers went in.
+            // these answers went in. The days shown are settled, so a read that fails leaves nothing.
+            days = []
             answers = [:]
             stillWant = [:]
             await read()

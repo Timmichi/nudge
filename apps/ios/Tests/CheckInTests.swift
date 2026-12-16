@@ -6,18 +6,28 @@ import Testing
 /// The check-in's answers before Submit (main spec F7, "Settling a day"; F4, "What happens to the promised thing"),
 /// with the server stood in for at `CheckInSource`.
 @MainActor struct CheckInTests {
-    /// Stands in for the server: the days it has waiting, and what Submit comes to.
+    /// Stands in for the server: the days it has waiting (nil: the read fails), and what Submit comes to.
     @MainActor final class Server: CheckInSource {
-        var days: [CheckInDay]
+        var days: [CheckInDay]?
         var answer: CheckInSubmitted
         private(set) var sent: [[CheckInStore.Sent]] = []
+        /// Holds the next read's answer until `held` is resumed, as a slow network would.
+        var holdNextRead = false
+        private(set) var held: CheckedContinuation<Void, Never>?
 
         init(_ days: [CheckInDay], answer: CheckInSubmitted = .settled) {
             self.days = days
             self.answer = answer
         }
 
-        func waiting() async -> [CheckInDay]? { days }
+        func waiting() async -> [CheckInDay]? {
+            let answer = days
+            if holdNextRead {
+                holdNextRead = false
+                await withCheckedContinuation { held = $0 }
+            }
+            return answer
+        }
 
         func submit(actionId: String, answers: [CheckInStore.Sent]) async -> CheckInSubmitted {
             sent.append(answers)
@@ -115,6 +125,23 @@ import Testing
                 .init(day: "2026-12-14", bubbleId: "b2", friendId: "noah", answer: .yes, stillWant: nil),
             ])
         #expect(store.days.isEmpty)
+        #expect(!store.failed)
+    }
+
+    // Break: a read that left before Submit settled the days, coming back after and showing them again, unanswered
+    // (from CodeRabbit).
+    @Test func aReadOvertakenBySubmitIsDropped() async {
+        let server = Server([Self.monday])
+        let store = await store(server)
+        store.pick(.yes, for: Self.callPriya)
+        store.pick(.yes, for: Self.textNoah)
+        server.holdNextRead = true
+        let reading = Task { await store.read() }
+        while server.held == nil { await Task.yield() }
+        #expect(await store.submit() != nil)
+        server.held?.resume()
+        await reading.value
+        #expect(store.days.isEmpty)
     }
 
     // Break: a Submit whose answers no longer wait (a resend after a lost answer, or the check-in closed by itself)
@@ -128,6 +155,19 @@ import Testing
         #expect(await store.submit() == nil)
         #expect(!store.failed)
         #expect(store.answers.isEmpty)
+        #expect(store.days.isEmpty)
+        #expect(!store.shown)
+    }
+
+    // Break: after "no longer waiting", a read that fails putting the settled days back, asking for answers again
+    // (from CodeRabbit).
+    @Test func noLongerWaitingWithAFailedReadShowsNothing() async {
+        let server = Server([Self.monday], answer: .reload)
+        let store = await store(server)
+        store.pick(.yes, for: Self.callPriya)
+        store.pick(.yes, for: Self.textNoah)
+        server.days = nil
+        #expect(await store.submit() == nil)
         #expect(store.days.isEmpty)
         #expect(!store.shown)
     }
