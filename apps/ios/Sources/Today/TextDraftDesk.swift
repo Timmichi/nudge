@@ -88,13 +88,20 @@ import Observation
     /// Show up now opening: the bubble's saved draft when it's for this friend, with its changes left and Undo (read back,
     /// so closing the app loses nothing and uses no draft); else Nudge's first draft.
     func open() async {
+        problem = nil
         status = .writing("Writing a draft…")
         let found = await Saving.send("Saved draft", pause: pause, clock: clock) { [api, id] in
             await Self.saved(api, id: id)
         }
-        guard case .saved(let saved) = found, let words = saved.text,
-            saved.friendId?.lowercased() == friendId.lowercased()
-        else { return await start() }
+        guard case .saved(let saved) = found else {
+            // Not read: a first draft now would replace the saved one and use a draft. Opening it again tries again.
+            problem = "Couldn't get your draft. Close this and open it again, or write your own."
+            status = .idle
+            return
+        }
+        guard let words = saved.text, saved.friendId?.lowercased() == friendId.lowercased() else {
+            return await start()
+        }
         given = words
         text = words
         left = saved.draftsLeft

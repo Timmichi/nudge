@@ -138,6 +138,17 @@ import Testing
         #expect(try transport.body(1)["change"] == nil)
     }
 
+    // Break: a saved draft that couldn't be read replaced by a new first draft, which uses one of the 4 and loses the
+    // saved words and Undo ("no new first draft, so none is used up").
+    @Test func aDraftThatCantBeReadAsksNoFirstDraft() async {
+        let (desk, transport) = desk([])
+        await desk.open()
+        #expect(transport.posts == 0)
+        #expect(desk.text.isEmpty)
+        #expect(desk.problem == "Couldn't get your draft. Close this and open it again, or write your own.")
+        #expect(!desk.isWriting)
+    }
+
     // Break: Undo on its way leaving the chips live, so a change sent meanwhile is overwritten by Undo's answer.
     @Test func whileUndoIsOnItsWayNothingElseIsAsked() async {
         let (desk, transport) = desk([
@@ -189,6 +200,8 @@ final class RecordingTransport: ClientTransport, @unchecked Sendable {
     }
 
     var count: Int { bodies.count }
+    /// Requests sent with a body (a draft, a change, an Undo), not reads.
+    var posts: Int { bodies.filter { !$0.isEmpty }.count }
 
     /// The JSON body of the request at `index`.
     func body(_ index: Int) throws -> [String: Any] {
