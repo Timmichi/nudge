@@ -22,7 +22,7 @@ export type NewDayAnswered = Answered | { status: "past_day" | "past_ping" };
 export type Undone = Answered | { status: "nothing_to_undo" | "too_late" };
 
 export interface ReminderAnswers {
-  // Ticks it: done, out of the tray, no more pings. Already done: answered as it is.
+  // Ticks it: done, out of the tray, no more pings. Already done: stays done.
   done(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
   // Moves it to `day` with one ping that day at 9 AM (WHEN IT HAPPENS moves with it); null is No day yet: no pings,
   // no day.
@@ -74,8 +74,13 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
       return inTransaction(pool, async (db) => {
         const found = await locked(db, userId, id);
         if (found === null) return { status: "not_found" };
-        if (found.undo?.actionId === actionId || found.reminder.done) return { status: "answered", reminder: found.reminder };
-        await db.query("update reminders set done_at = $2, undo = $3 where id = $1", [id, now, undoOf(found, actionId, now)]);
+        if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
+        // Already done (ticked on another phone): kept done, with an Undo for this tick that puts it back as it was.
+        await db.query("update reminders set done_at = coalesce(done_at, $2), undo = $3 where id = $1", [
+          id,
+          now,
+          undoOf(found, actionId, now),
+        ]);
         return answered(db, userId, id);
       });
     },

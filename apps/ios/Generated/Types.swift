@@ -265,7 +265,7 @@ internal protocol APIProtocol: Sendable {
     func deleteReminderNow(_ input: Operations.deleteReminderNow.Input) async throws -> Operations.deleteReminderNow.Output
     /// Tick a reminder: done, out of the tray, no more pings
     ///
-    /// Also Done on "Still need it?". With a ping still to come, the app asks "Keep your reminder for Sat 9 AM?" first and sends this only for Mark it done (Keep it sends nothing). Undo within 10 seconds with the same actionId. Already done, or a resend: answered as it is.
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "Keep your reminder for Sat 9 AM?" first and sends this only for Mark it done (Keep it sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
@@ -279,7 +279,7 @@ internal protocol APIProtocol: Sendable {
     func reminderNewDay(_ input: Operations.reminderNewDay.Input) async throws -> Operations.reminderNewDay.Output
     /// Undo a reminder's done or New day, from the toast
     ///
-    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
+    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/undo/post(undoReminderAnswer)`.
@@ -952,7 +952,7 @@ extension APIProtocol {
     }
     /// Tick a reminder: done, out of the tray, no more pings
     ///
-    /// Also Done on "Still need it?". With a ping still to come, the app asks "Keep your reminder for Sat 9 AM?" first and sends this only for Mark it done (Keep it sends nothing). Undo within 10 seconds with the same actionId. Already done, or a resend: answered as it is.
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "Keep your reminder for Sat 9 AM?" first and sends this only for Mark it done (Keep it sends nothing). Undo within 10 seconds with the same actionId. A resend: answered as it is. Already done: stays done, with its Undo.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
@@ -986,7 +986,7 @@ extension APIProtocol {
     }
     /// Undo a reminder's done or New day, from the toast
     ///
-    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
+    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer with no change since (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
     ///
     /// - Remark: HTTP `POST /v1/reminders/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/undo/post(undoReminderAnswer)`.
