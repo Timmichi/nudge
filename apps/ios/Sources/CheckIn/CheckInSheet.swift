@@ -60,13 +60,17 @@ struct CheckInSheet: View {
         return "Did these happen on \(LocalDay.words(day, .dateTime.weekday(.wide)))?"
     }
 
+    /// What counts and by when. Each day closes on its own clock even without Submit, so after days away it names the
+    /// soonest that can be missed too; a day with only rows you can leave (a promise to yourself) just closes (from
+    /// CodeRabbit).
     private var rule: String {
-        if severalDays {
-            return "Answers for the last 7 days count like any other day. Your streak waits until you submit."
+        let first =
+            severalDays ? "Answers for the last 7 days count like any other day." : "Nothing counts until you submit."
+        guard let missable = store.soonestMissable else {
+            return "\(first) It closes at \(store.closesAt.map(CheckInStore.time) ?? "tonight")."
         }
-        let day = store.days.first.map { LocalDay.words($0.day, .dateTime.weekday(.wide)) } ?? "that day"
-        let time = store.closesAt.map(CheckInStore.time) ?? "tonight"
-        return "Nothing counts until you submit. Answer by \(time), or \(day) counts as missed."
+        let day = LocalDay.words(missable.day, .dateTime.weekday(.wide))
+        return "\(first) Answer by \(CheckInStore.time(missable.closesAt)), or \(day) counts as missed."
     }
 }
 
