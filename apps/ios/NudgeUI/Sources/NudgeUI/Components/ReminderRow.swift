@@ -1,32 +1,90 @@
 import SwiftUI
 
+/// Where "New day" moves a reminder that's 3 days late (spec F11a, "Still need it?").
+public enum ReminderNewDay: CaseIterable, Sendable {
+    case tomorrow
+    /// The coming Saturday (on a Saturday or Sunday, the next one).
+    case thisWeekend
+    /// Next Monday.
+    case nextWeek
+    /// Out of the tray, into Coming up's "No day yet"; it never asks again.
+    case noDayYet
+
+    public var title: String {
+        switch self {
+        case .tomorrow: "Tomorrow"
+        case .thisWeekend: "This weekend"
+        case .nextWeek: "Next week"
+        case .noDayYet: "No day yet"
+        }
+    }
+}
+
 /// One reminder in Today's tray (the approved `ReminderRow` design, 2026-11-28; tray frame "ReminderTray · open",
 /// 2026-12-14): a box to tick, the friend's face (none for Just me), what, a quiet line under it, and on the right its
 /// time, or its day when that isn't today ("Sun"). Drawn only: the tray's screen adds the swipes, the tap that opens
 /// the card and the menu (`ReminderRowMenu`). Ticking acts at once; the screen shows the Undo toast.
+///
+/// 3 days after its day, still unticked, the row asks "Still need it?" with New day (its four choices), Done and
+/// Delete, each acting at once (spec F11a; no frame yet, so this is a proposal in the tray's own language).
 public struct ReminderRow: View {
+    /// A reminder 3 or more days past its day, with what its answers do. New day and Delete come with it, so a late
+    /// row can't be made without them.
+    public struct Late {
+        let days: Int
+        let newDay: (ReminderNewDay) -> Void
+        let delete: () -> Void
+
+        /// - Parameter days: how many days past its day; the row asks only from 3 on.
+        public init(days: Int, newDay: @escaping (ReminderNewDay) -> Void, delete: @escaping () -> Void) {
+            self.days = days
+            self.newDay = newDay
+            self.delete = delete
+        }
+    }
+
     let what: String
     let detail: String?
     let when: String
     let person: Bubble.Person?
+    let late: Late?
     let done: Bool
     let tick: () -> Void
+    /// New day was tapped: its four choices show in the row in place of the answers.
+    @State private var choosingDay: Bool
 
     /// - Parameters:
     ///   - detail: the quiet line under it ("For Noah", "Basketball with Sam"); nil for none.
     ///   - when: "6 PM", or its day when that isn't today ("Sun").
     ///   - person: the friend whose face shows; nil for Just me.
+    ///   - late: how late it is and what New day and Delete do; nil when it isn't late.
     ///   - done: ticked, for the moment before it leaves the tray.
     public init(
-        what: String, detail: String? = nil, when: String, person: Bubble.Person?, done: Bool = false,
-        tick: @escaping () -> Void
+        what: String, detail: String? = nil, when: String, person: Bubble.Person?, late: Late? = nil,
+        done: Bool = false, tick: @escaping () -> Void
     ) {
         self.what = what
         self.detail = detail
         self.when = when
         self.person = person
+        self.late = late
         self.done = done
         self.tick = tick
+        _choosingDay = State(initialValue: false)
+    }
+
+    /// Late, with New day's choices already showing, for the snapshot tests (which can't tap).
+    init(lateChoosingDay what: String, detail: String, person: Bubble.Person?) {
+        self.init(
+            what: what, detail: detail, when: "", person: person, late: Late(days: 3, newDay: { _ in }, delete: {}),
+            tick: {})
+        _choosingDay = State(initialValue: true)
+    }
+
+    /// Late enough to ask, and not ticked (a ticked row is on its way out).
+    private var asking: Late? {
+        guard let late, late.days >= 3, !done else { return nil }
+        return late
     }
 
     public var body: some View {
@@ -42,9 +100,12 @@ public struct ReminderRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(when).font(NudgeFont.body(12, .bold, relativeTo: .caption)).foregroundStyle(NudgeColor.ink)
-                    .fixedSize()
+                if asking == nil {
+                    Text(when).font(NudgeFont.body(12, .bold, relativeTo: .caption)).foregroundStyle(NudgeColor.ink)
+                        .fixedSize()
+                }
             }
+            if let asking { stillNeedIt(asking) }
         }
         .padding(.vertical, NudgeSpace.s).padding(.horizontal, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -52,9 +113,11 @@ public struct ReminderRow: View {
         .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
     }
 
-    /// What it is; struck through once ticked.
+    /// What it is, and when it's late "· 3 days late" after it in ink soft.
     private var title: some View {
-        Text(what).foregroundStyle(done ? NudgeColor.inkSoft : NudgeColor.ink)
+        let words = Text(what).foregroundStyle(done ? NudgeColor.inkSoft : NudgeColor.ink)
+        let lateWords = Text(asking.map { " · \($0.days) days late" } ?? "").foregroundStyle(NudgeColor.inkSoft)
+        return Text("\(words)\(lateWords)")
             .font(NudgeFont.body(14, .bold, relativeTo: .subheadline)).strikethrough(done, color: NudgeColor.inkSoft)
     }
 
@@ -81,6 +144,103 @@ public struct ReminderRow: View {
         .padding(-11)
         .accessibilityLabel(done ? "Done" : "Mark done")
         .accessibilityValue(what)
+    }
+
+    /// "Still need it?" then New day, Done and Delete: links in ink soft (controls, 2026-12-07), Delete quiet, as setting
+    /// aside is. New day opens its four choices right in the row, as compact pills (the check-in's answers), and the
+    /// one tapped acts at once; Back closes them.
+    @ViewBuilder private func stillNeedIt(_ late: Late) -> some View {
+        if choosingDay {
+            VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                Text("Pick a new day").font(NudgeFont.link).foregroundStyle(NudgeColor.ink)
+                FlowLine(spacing: NudgeSpace.s) {
+                    ForEach(ReminderNewDay.allCases, id: \.self) { day in
+                        ChoicePill(day.title, selected: false, size: .compact) {
+                            choosingDay = false
+                            late.newDay(day)
+                        }
+                    }
+                    answer("Back", ink: NudgeColor.inkSoft) { choosingDay = false }
+                }
+            }
+            .padding(.leading, 32)
+        } else {
+            FlowLine(spacing: NudgeSpace.m) {
+                Text("Still need it?").font(NudgeFont.link).foregroundStyle(NudgeColor.ink).frame(minHeight: 44)
+                answer("New day", ink: NudgeColor.inkSoft) { choosingDay = true }
+                answer("Done", ink: NudgeColor.inkSoft, action: tick)
+                answer("Delete", ink: NudgeColor.quiet, action: late.delete)
+            }
+            .padding(.leading, 32).padding(.vertical, -NudgeSpace.s)
+        }
+    }
+
+    private func answer(_ title: String, ink: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(NudgeFont.link).foregroundStyle(ink)
+                // Drawn as a word; the tap area is the full 44.
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Lays its views out left to right, starting a new line when the next doesn't fit (the late row's answers, and a
+/// promise's pings).
+struct FlowLine: Layout {
+    /// Between views on a line.
+    var spacing: CGFloat
+    /// Between lines; 0 when each view's tap area (44) already spaces them.
+    var lineSpacing: CGFloat = 0
+
+    private struct Row {
+        var items: [Int] = []
+        var width: CGFloat = 0
+        var y: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: rows.map(\.width).max() ?? 0, height: rows.last.map { $0.y + $0.height } ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in row.items {
+                let size = Self.size(of: subviews[index], width: bounds.width)
+                subviews[index].place(
+                    at: CGPoint(x: x, y: bounds.minY + row.y + (row.height - size.height) / 2), anchor: .topLeading,
+                    proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+        }
+    }
+
+    /// Its size on one line, or wrapped to `width` when it's wider (a long word at the largest text sizes).
+    private static func size(of view: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        return ideal.width <= width ? ideal : view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = Self.size(of: subviews[index], width: width)
+            let needed = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            if needed > width && !row.items.isEmpty {
+                rows.append(row)
+                row = Row(items: [index], width: size.width, y: row.y + row.height + lineSpacing, height: size.height)
+            } else {
+                row.items.append(index)
+                row.width = needed
+                row.height = max(row.height, size.height)
+            }
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
     }
 }
 
@@ -111,21 +271,39 @@ public struct ReminderRowMenu: View {
 }
 
 /// Every state of the tray and its rows, for previews, the gallery and the snapshot tests: today's tray with a friend's
-/// reminder at its time, one on another day ("Sun"), Just me, and one just ticked; then the empty tray with
-/// notifications off.
+/// reminder at its time, one on another day ("Sun"), Just me, both "Still need it?" steps, and one just ticked; then
+/// the empty tray with notifications off. `.lateRow` is the late row alone, for a snapshot small enough to see one
+/// word's colour.
 public struct ReminderTrayStates: View {
-    public init() {}
+    public enum Part: Sendable { case all, lateRow }
+
+    let part: Part
+
+    public init(_ part: Part = .all) { self.part = part }
 
     public var body: some View {
-        VStack(spacing: NudgeSpace.xl) {
-            ReminderTray(count: 4, add: {}, onClose: {}) {
-                ReminderRow(what: "Pick up Sam's jersey", detail: "For Sam", when: "6 PM", person: .sam, tick: {})
-                ReminderRow(what: "Buy a card for Mom", detail: "For Mom", when: "Sun", person: .mom, tick: {})
-                ReminderRow(what: "Gym", detail: "Just me", when: "7 PM", person: nil, tick: {})
-                ReminderRow(what: "Call the dentist", when: "9 AM", person: nil, done: true, tick: {})
+        switch part {
+        case .all:
+            VStack(spacing: NudgeSpace.xl) {
+                ReminderTray(count: 6, add: {}, onClose: {}) {
+                    ReminderRow(what: "Pick up Sam's jersey", detail: "For Sam", when: "6 PM", person: .sam, tick: {})
+                    ReminderRow(what: "Buy a card for Mom", detail: "For Mom", when: "Sun", person: .mom, tick: {})
+                    ReminderRow(what: "Gym", detail: "Just me", when: "7 PM", person: nil, tick: {})
+                    lateRow
+                    ReminderRow(lateChoosingDay: "Water Mom's plants", detail: "For Mom", person: .mom)
+                    ReminderRow(what: "Call the dentist", when: "9 AM", person: nil, done: true, tick: {})
+                }
+                ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
             }
-            ReminderTray(count: 0, notificationsOff: true, add: {}, onClose: {}) { EmptyView() }
+        case .lateRow:
+            lateRow.padding(NudgeSpace.m)
         }
+    }
+
+    private var lateRow: ReminderRow {
+        ReminderRow(
+            what: "Send Sam the photos", detail: "For Sam", when: "Sat", person: .sam,
+            late: ReminderRow.Late(days: 3, newDay: { _ in }, delete: {}), tick: {})
     }
 }
 

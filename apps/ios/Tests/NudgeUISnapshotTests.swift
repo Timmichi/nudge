@@ -110,12 +110,19 @@ struct NudgeUISnapshotTests {
     }
 
     /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
-    /// "Sun" for another day, a ticked row, and the empty tray with notifications off. Break: Just me getting a face,
-    /// the time moving off the right, the ticked row losing its sage tick, or the + losing its maroon.
+    /// "Sun" for another day, a ticked row, both "Still need it?" steps, and the empty tray with notifications off.
+    /// Break: Just me getting a face, a late row losing New day, Done or Delete, New day losing a choice, or the +
+    /// losing its maroon.
     @Test(arguments: [ColorScheme.light, .dark])
     func reminderTray(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ReminderTrayStates(), named: "reminder-tray-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink
+    /// soft). Break: Delete turning red or maroon, or New day and Done losing their ink soft.
+    @Test func reminderRowStillNeedIt() throws {
+        try assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
