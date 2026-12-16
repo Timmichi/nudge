@@ -86,7 +86,8 @@ public struct StreakMonth: View {
                 }
             }
             .accessibilityHidden(true)
-            ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
+            ForEach(Array(weeks.enumerated()), id: \.offset) { index, week in
+                let last = index == weeks.count - 1
                 HStack(spacing: NudgeSpace.xs) {
                     ForEach(Array(week.enumerated()), id: \.offset) { _, day in
                         Group {
@@ -95,10 +96,11 @@ public struct StreakMonth: View {
                         .frame(maxWidth: .infinity).frame(height: 30)
                     }
                 }
-                // The why of a missed day this week hangs over the next week, as the frame draws it.
-                .overlay(alignment: .top) {
+                // The why of a missed day this week hangs over the next week, as the frame draws it; in the last week,
+                // over the week before, so it stays inside the month.
+                .overlay(alignment: last ? .bottom : .top) {
                     if let day = week.compactMap(\.self).first(where: { $0.id == picked }), let why = day.why {
-                        MissedDayCard(date: day.date, why: why).offset(y: 36)
+                        MissedDayCard(date: day.date, why: why).offset(y: last ? -36 : 36)
                             .onTapGesture { picked = nil }
                             .transition(.opacity)
                     }
@@ -269,6 +271,18 @@ struct StreakSheetStates: View {
     StreakMonth(
         name: "December", missed: nil, weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
         days: (1...31).map { StreakDay(id: "d\($0)", number: $0, result: .notSettled, isToday: $0 == 1) }
+    )
+    .padding(NudgeSpace.l).background(NudgeColor.sky)
+}
+
+#Preview("A missed day in the last week, tapped") {
+    StreakMonth(
+        name: "December", missed: "1 missed day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
+        days: (1...31).map {
+            StreakDay(
+                id: "d\($0)", number: $0, result: $0 == 29 ? .missed : .showedUp, date: "Tue, Dec 29",
+                why: "Broke Basketball with Sam.")
+        }, showing: "d29"
     )
     .padding(NudgeSpace.l).background(NudgeColor.sky)
 }
