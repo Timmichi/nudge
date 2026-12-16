@@ -190,6 +190,22 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   return { outcome: answer.kind };
 }
 
+// What the message gets, and the tell call's result. Self-harm wins over any answer, even none (decision 5). With no
+// answer, or no readable safety check (decision 3: nothing is shown without it), Couldn't reach Nudge and Try again.
+function outcome(
+  answer: Message | null,
+  read: CallResult | null,
+  form: Told | null,
+  safety: ReturnType<typeof screened>,
+): [CallResult, Told] {
+  if (safety.selfHarm || form?.outcome === "crisis") return [answer === null ? "failed" : "crisis", { outcome: "crisis" }];
+  if (read === null || (safety.result !== "ok" && safety.result !== "blocked")) return ["failed", { outcome: "nudge_unavailable" }];
+  if (read === "refused") return ["refused", { outcome: "cannot_help" }];
+  if (form === null) return ["bad_answer", { outcome: "cannot_help" }];
+  if (safety.result === "blocked") return ["cannot_help", { outcome: "cannot_help" }];
+  return [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
+}
+
 // Asks Nudge, with the safety check beside it, and logs both calls by the message's actionId. A crisis keeps no words;
 // a harmful message is one strike (gate.ts, strike).
 export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId: string, now: Date): Promise<Told> {
@@ -209,21 +225,13 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   await logCall(db, { userId: user.id, purpose: "screen", result: safety.result, actionId, ...tokens(check) }, now);
   if (safety.result === "blocked") await strike(db, user, now);
 
-  let result: CallResult;
-  let told: Told;
   const read = answer === null ? null : parsed(answer, Form);
   const form = read?.value == null ? null : checked(read.value, ask, masked.kept, now);
-  // Self-harm wins over any answer, even none (decision 5).
-  if (safety.selfHarm || form?.outcome === "crisis") [result, told] = [answer === null ? "failed" : "crisis", { outcome: "crisis" }];
-  else if (read === null) [result, told] = ["failed", { outcome: "nudge_unavailable" }];
-  else if (read.result === "refused") [result, told] = ["refused", { outcome: "cannot_help" }];
-  else if (form === null) [result, told] = ["bad_answer", { outcome: "cannot_help" }];
-  // Harmful, or a check that failed or couldn't be read: no answer is shown without the check (decision 3).
-  else if (safety.result !== "ok") [result, told] = ["cannot_help", { outcome: "cannot_help" }];
-  else [result, told] = [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
-  // A crisis keeps no words; a failed call keeps no answer, so a retry calls again.
-  const words =
-    told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output: result === "failed" ? null : JSON.stringify(told) };
+  const [result, told] = outcome(answer, read?.result ?? null, form, safety);
+  // A crisis keeps no words; a failed call keeps no answer, so a retry calls again. Your details are kept masked, as sent.
+  let output = result === "failed" ? null : JSON.stringify(told);
+  for (const [marker, value] of masked.kept) output = output?.replaceAll(value, marker) ?? null;
+  const words = told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, ...tokens(answer) }, now);
   return told;
 }

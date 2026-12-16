@@ -115,6 +115,8 @@ describe("tell", () => {
       ["tell", "ok", actionId],
     ]);
     expect(rows[1]?.input_text).toBe("Dinner with Noah Fri 7, remind me at 6, call [phone 1]");
+    // Kept words are masked both ways (decision 10): the answer's number is a marker too.
+    expect([rows[1]?.output_text?.includes("[phone 1]"), rows[1]?.output_text?.includes("555")]).toEqual([true, false]);
   });
 
   // Spec, "When Anthropic says no" and decision 9's limits: a refusal, a wrong form or a 141-character What is never
@@ -161,14 +163,19 @@ describe("tell", () => {
   });
 
   // Decision 3: the check runs on every message, so an answer is never shown without it, and it reads all you sent (the
-  // earlier turns and the pinned bubble too). Break: cards shown when the check failed or couldn't be read, or words
-  // in a turn never checked.
+  // earlier turns and the pinned bubble too). A check that failed or couldn't be read is "Couldn't reach Nudge", kept
+  // with no answer so Try again calls again. Break: cards shown unchecked, can't help stored for a passing hiccup, or
+  // words in a turn never checked.
   it("shows no answer the safety check didn't pass, and checks the turns and pinned bubble too", async () => {
     for (const screen of [message('{"harmful":"no"}'), message({ harmful: false }, "max_tokens")]) {
       const user = await newUser();
       expect(await tell(fakeAnthropic(message(cards(dinner)), screen).ai, pool, user, ask("ok"), randomUUID(), NOW)).toEqual({
-        outcome: "cannot_help",
+        outcome: "nudge_unavailable",
       });
+      expect((await logged(user.id)).map((r) => [r.purpose, r.result, r.output_text])).toEqual([
+        ["screen", "bad_answer", null],
+        ["tell", "failed", null],
+      ]);
     }
     const anthropic = fakeAnthropic(message(cards(dinner)));
     const turns = [{ from: "you" as const, text: "an earlier message" }];
