@@ -29,8 +29,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   just-in-time or birthday nudge it answers in the same transaction, Remind me instead). `pings` left out = the
   default; `pings: []` with no `happensOn` = No day yet.
 - `PATCH /reminders/:id` (any field; `pings` replaces the ones not yet sent; `on` for a promise's reminder).
-- `POST /reminders/:id/done` (Keep it is its Undo: not done after all, still in the tray, its next ping still comes;
-  Tim, 2026-12-16), `POST /reminders/:id/new-day` (`day`: a date, or null for
+- `POST /reminders/:id/done` (with a ping still to come the app asks first: Keep it sends nothing, so the reminder
+  stays in the tray with its next ping, Tim, 2026-12-16; Mark it done sends this), `POST /reminders/:id/new-day` (`day`: a date, or null for
   No day yet; one ping that day at 9 AM), `POST /reminders/:id/undo` (the last of those, within 10 s, as a bubble's).
 - `DELETE /reminders/:id`, `POST /reminders/:id/restore`, `DELETE /recently-deleted/reminders/:id`;
   `GET /recently-deleted` lists reminders too.

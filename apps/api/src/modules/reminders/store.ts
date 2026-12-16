@@ -8,7 +8,7 @@ import { allToCome, defaultReminderPings, reminderDay, type Ping } from "../../r
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 
-type Db = Pick<pg.PoolClient, "query">;
+export type Db = Pick<pg.PoolClient, "query">;
 
 export interface SavedPing extends Ping {
   sent: boolean;
@@ -85,7 +85,7 @@ const columns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_o
             from reminder_pings p where p.reminder_id = r.id), '[]') as pings`;
 
 // Your reminder with this id, deleted or not (`deleted` says which), locked for the change when `lock`.
-async function read(db: Db, userId: string, id: string, lock = false): Promise<(Reminder & { deleted: boolean }) | null> {
+export async function read(db: Db, userId: string, id: string, lock = false): Promise<(Reminder & { deleted: boolean }) | null> {
   if (!isFriendId(id)) return null;
   const found = await db.query<Reminder & { deleted: boolean }>(
     `select ${columns}, r.deleted_at is not null as deleted from reminders r where r.user_id = $1 and r.id = $2
@@ -95,18 +95,18 @@ async function read(db: Db, userId: string, id: string, lock = false): Promise<(
   return found.rows[0] ?? null;
 }
 
-const shown = (row: Reminder & { deleted: boolean }): Reminder => {
+export const shown = (row: Reminder & { deleted: boolean }): Reminder => {
   const { id, friendId, what, details, happensOn, day, pings, promiseId, on, done } = row;
   return { id, friendId, what, details, happensOn, day, pings, promiseId, on, done };
 };
 
 // Each ping once, in order.
-const unique = (pings: Ping[]): Ping[] =>
+export const unique = (pings: Ping[]): Ping[] =>
   [...new Map(pings.map((p) => [`${p.day} ${p.time}`, p])).values()].sort((a, b) =>
     `${a.day} ${a.time}` < `${b.day} ${b.time}` ? -1 : 1,
   );
 
-async function addPings(db: Db, reminderId: string, pings: Ping[]): Promise<void> {
+export async function addPings(db: Db, reminderId: string, pings: Ping[]): Promise<void> {
   if (pings.length === 0) return;
   await db.query(
     `insert into reminder_pings (reminder_id, day, time)
