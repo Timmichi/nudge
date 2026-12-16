@@ -235,6 +235,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
     func makeReminder(_ input: Operations.makeReminder.Input) async throws -> Operations.makeReminder.Output
+    /// Change a reminder
+    ///
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted.
+    ///
+    /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
+    func changeReminder(_ input: Operations.changeReminder.Input) async throws -> Operations.changeReminder.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -835,6 +842,23 @@ extension APIProtocol {
         body: Operations.makeReminder.Input.Body
     ) async throws -> Operations.makeReminder.Output {
         try await makeReminder(Operations.makeReminder.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Change a reminder
+    ///
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted.
+    ///
+    /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
+    internal func changeReminder(
+        path: Operations.changeReminder.Input.Path,
+        headers: Operations.changeReminder.Input.Headers = .init(),
+        body: Operations.changeReminder.Input.Body
+    ) async throws -> Operations.changeReminder.Output {
+        try await changeReminder(Operations.changeReminder.Input(
+            path: path,
             headers: headers,
             body: body
         ))

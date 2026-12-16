@@ -14911,6 +14911,436 @@ internal enum Operations {
             }
         }
     }
+    /// Change a reminder
+    ///
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted.
+    ///
+    /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
+    internal enum changeReminder {
+        internal static let id: Swift.String = "changeReminder"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/path`.
+            internal struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/path/id`.
+                internal var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                internal init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            internal var path: Operations.changeReminder.Input.Path
+            /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.changeReminder.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.changeReminder.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.changeReminder.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/what`.
+                    internal var what: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/details`.
+                    internal var details: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/friendId`.
+                    internal var friendId: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/happensOn`.
+                    internal var happensOn: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/pingsPayload`.
+                    internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/pingsPayload/day`.
+                        internal var day: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/pingsPayload/time`.
+                        internal var time: Swift.String
+                        /// Creates a new `pingsPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - day:
+                        ///   - time:
+                        internal init(
+                            day: Swift.String,
+                            time: Swift.String
+                        ) {
+                            self.day = day
+                            self.time = time
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case day
+                            case time
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/pings`.
+                    internal typealias pingsPayload = [Operations.changeReminder.Input.Body.jsonPayload.pingsPayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/pings`.
+                    internal var pings: Operations.changeReminder.Input.Body.jsonPayload.pingsPayload?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/removePayload`.
+                    internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case friend = "friend"
+                        case happensOn = "happensOn"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/remove`.
+                    internal typealias removePayload = [Operations.changeReminder.Input.Body.jsonPayload.removePayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/remove`.
+                    internal var remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload?
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - what:
+                    ///   - details:
+                    ///   - friendId:
+                    ///   - happensOn:
+                    ///   - pings:
+                    ///   - remove:
+                    internal init(
+                        what: Swift.String? = nil,
+                        details: Swift.String? = nil,
+                        friendId: Swift.String? = nil,
+                        happensOn: Swift.String? = nil,
+                        pings: Operations.changeReminder.Input.Body.jsonPayload.pingsPayload? = nil,
+                        remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload? = nil
+                    ) {
+                        self.what = what
+                        self.details = details
+                        self.friendId = friendId
+                        self.happensOn = happensOn
+                        self.pings = pings
+                        self.remove = remove
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case what
+                        case details
+                        case friendId
+                        case happensOn
+                        case pings
+                        case remove
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/content/application\/json`.
+                case json(Operations.changeReminder.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.changeReminder.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                path: Operations.changeReminder.Input.Path,
+                headers: Operations.changeReminder.Input.Headers = .init(),
+                body: Operations.changeReminder.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/200/content/application\/json`.
+                    case json(Components.Schemas.Reminder)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Components.Schemas.Reminder {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeReminder.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeReminder.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.changeReminder.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.changeReminder.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                            case past_ping = "past_ping"
+                            case no_ping = "no_ping"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/400/content/json/error`.
+                        internal var error: Operations.changeReminder.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeReminder.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/400/content/application\/json`.
+                    case json(Operations.changeReminder.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeReminder.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeReminder.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeReminder.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.changeReminder.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.changeReminder.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/401/content/json/error`.
+                        internal var error: Operations.changeReminder.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeReminder.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/401/content/application\/json`.
+                    case json(Operations.changeReminder.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeReminder.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeReminder.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeReminder.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.changeReminder.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.changeReminder.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/404/content/json/error`.
+                        internal var error: Operations.changeReminder.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.changeReminder.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/responses/404/content/application\/json`.
+                    case json(Operations.changeReminder.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.changeReminder.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.changeReminder.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.changeReminder.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.changeReminder.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.changeReminder.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.

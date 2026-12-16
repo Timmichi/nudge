@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testAccounts, type TestAccounts } from "../support/accounts.js";
 import { promiseHelpers, type Signed } from "../support/promises.js";
 
-// Making reminders (specs/012-reminders, plan.md "Routes"; tasks S3), on the real
+// Making and changing reminders (specs/012-reminders, plan.md "Routes"; tasks S3), on the real
 // database. Expected answers from the spec, on Mon Dec 14 2026 at 10 AM in New York.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
@@ -87,13 +87,45 @@ describe("POST /v1/reminders", () => {
   });
 });
 
+describe("PATCH /v1/reminders/:id", () => {
+  // Plan: "pings replaces the ones not yet sent"; the day is worked out again. Break: sent pings deleted (sent twice
+  // later), or the day left at the old last ping.
+  it("replaces the pings to come, keeps the sent ones, and works out the day", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await made(a, { pings: [{ day: "2026-12-15", time: "09:00" }, { day: "2026-12-16", time: "09:00" }] });
+    await pool.query("update reminder_pings set sent_at = now() where reminder_id = $1 and day = '2026-12-15'", [r.id]);
+    const changed = await call(a, "PATCH", `/v1/reminders/${r.id}`, { pings: [{ day: "2026-12-19", time: "18:30" }] });
+    expect(changed.json()).toMatchObject({
+      day: "2026-12-19",
+      pings: [
+        { day: "2026-12-15", time: "09:00", sent: true },
+        { day: "2026-12-19", time: "18:30", sent: false },
+      ],
+    });
+  });
+
+  // F11a: For can be a friend or Just me; WHEN IT HAPPENS can be taken off. Break: remove ignored, or a field not
+  // sent changed.
+  it("changes only what's sent, and makes it Just me", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    const r = await made(a, { friendId: sam, happensOn: "2026-12-20", pings: [{ day: "2026-12-18", time: "09:00" }] });
+    const changed = await call(a, "PATCH", `/v1/reminders/${r.id}`, { what: "Send the photos", remove: ["friend", "happensOn"] });
+    expect(changed.json()).toMatchObject({ what: "Send the photos", friendId: null, happensOn: null, day: "2026-12-18" });
+  });
+});
+
 describe("two accounts", () => {
   // Acceptance: B can't use A's things (404, per route); here, B can't put A's friend on a reminder. Break: the friend
   // checked without the caller's user_id.
-  it("gives B a 404 for A's friend", async () => {
+  it("gives B a 404 for A's reminder and A's friend", async () => {
     const a = await signedUp("America/New_York");
     const b = await signedUp("America/New_York");
     const sam = await friend(a, "Sam");
     expect((await make(b, { friendId: sam })).statusCode).toBe(404);
+    const r = await made(a, { friendId: sam });
+    expect((await call(b, "PATCH", `/v1/reminders/${r.id}`, { what: "Mine now" })).statusCode).toBe(404);
+    const mine = await made(b, {});
+    expect((await call(b, "PATCH", `/v1/reminders/${mine.id}`, { friendId: sam })).statusCode).toBe(404);
   });
 });

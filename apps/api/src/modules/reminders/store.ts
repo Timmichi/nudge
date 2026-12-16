@@ -39,14 +39,26 @@ export interface NewReminder {
   pings: Ping[] | null;
 }
 
+export interface ReminderChange {
+  what?: string | undefined;
+  details?: string | undefined;
+  // null: Just me.
+  friendId?: string | null | undefined;
+  // null: no WHEN IT HAPPENS.
+  happensOn?: string | null | undefined;
+  // Replaces the pings not sent yet.
+  pings?: Ping[] | undefined;
+}
 
 // past_ping: a ping not in the future; no_ping: a day (WHEN IT HAPPENS) but no ping.
 type Refused = { status: "not_found" | "past_ping" | "no_ping" };
 export type Made = { status: "made" | "resent"; reminder: Reminder } | Refused;
+export type Changed = { status: "changed"; reminder: Reminder } | Refused;
 
 
 export interface ReminderStore {
   make(userId: string, timeZone: string, now: Date, reminder: NewReminder): Promise<Made>;
+  change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange): Promise<Changed>;
 }
 
 const columns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_on::text as "happensOn", r.day::text as day,
@@ -55,12 +67,12 @@ const columns = `r.id, r.friend_id as "friendId", r.what, r.details, r.happens_o
                                               'sent', p.sent_at is not null) order by p.day, p.time)
             from reminder_pings p where p.reminder_id = r.id), '[]') as pings`;
 
-// Your reminder with this id, deleted or not (`deleted` says which).
-async function read(db: Db, userId: string, id: string): Promise<(Reminder & { deleted: boolean }) | null> {
+// Your reminder with this id, deleted or not (`deleted` says which), locked for the change when `lock`.
+async function read(db: Db, userId: string, id: string, lock = false): Promise<(Reminder & { deleted: boolean }) | null> {
   if (!isFriendId(id)) return null;
   const found = await db.query<Reminder & { deleted: boolean }>(
     `select ${columns}, r.deleted_at is not null as deleted from reminders r where r.user_id = $1 and r.id = $2
-`,
+     ${lock ? "for update of r" : ""}`,
     [userId, id],
   );
   return found.rows[0] ?? null;
@@ -125,6 +137,42 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const reminder = await read(db, userId, id);
         if (reminder === null) throw new Error("a reminder just made can't be read");
         return { status: "made", reminder: shown(reminder) };
+      });
+    },
+
+    change(userId, timeZone, now, id, change) {
+      return inTransaction(pool, async (db) => {
+        const before = await read(db, userId, id, true);
+        if (before === null || before.deleted) return { status: "not_found" };
+        if (change.friendId != null && !(await allYourFriends(db, userId, [change.friendId]))) return { status: "not_found" };
+        const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
+        const sent = before.pings.filter((p) => p.sent).map(({ day, time }) => ({ day, time }));
+        const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
+        if (change.pings !== undefined) {
+          if (!allToCome(timeZone, toCome, now)) return { status: "past_ping" };
+          if (toCome.length === 0 && sent.length === 0 && happensOn !== null) return { status: "no_ping" };
+          await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [id]);
+          await addPings(db, id, toCome);
+        }
+        // New day sets the day directly; any other change works it out again.
+        await db.query(
+          `update reminders set what = coalesce($3, what), details = coalesce($4, details),
+             friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8
+           where user_id = $1 and id = $2`,
+          [
+            userId,
+            id,
+            change.what ?? null,
+            change.details ?? null,
+            change.friendId !== undefined,
+            change.friendId ?? null,
+            happensOn,
+            reminderDay(happensOn, [...sent, ...toCome]),
+          ],
+        );
+        const reminder = await read(db, userId, id);
+        if (reminder === null) throw new Error("a reminder just changed can't be read");
+        return { status: "changed", reminder: shown(reminder) };
       });
     },
 
