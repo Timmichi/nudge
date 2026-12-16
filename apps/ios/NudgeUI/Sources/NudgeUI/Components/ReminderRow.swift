@@ -111,6 +111,10 @@ public struct ReminderRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(NudgeColor.trayRow, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
         .contentShape(RoundedRectangle(cornerRadius: NudgeRadius.field))
+        // Ticked with the choices open: close them, so Undo brings back "Still need it?".
+        .onChange(of: done) { _, ticked in
+            if ticked { choosingDay = false }
+        }
     }
 
     /// What it is, and when it's late "· 3 days late" after it in ink soft.
