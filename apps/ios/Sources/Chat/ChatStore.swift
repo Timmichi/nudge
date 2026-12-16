@@ -16,8 +16,9 @@ import Observation
     var waitingOnConsent: Waiting?
     /// The crisis screen shows.
     var crisisShown = false
-    /// Cards being saved.
+    /// Cards being saved, and the parts a message just changed (lit for a moment).
     private(set) var saving: Set<UUID> = []
+    private(set) var lit: [UUID: Set<ChatPromisePart>] = [:]
     /// Why a card's save didn't go through, shown on it.
     private(set) var problems: [UUID: String] = [:]
 
@@ -198,10 +199,40 @@ import Observation
     /// One of the app's own lines in the chat (never sent back to Nudge).
     func say(_ line: String) { items.append(ChatItem(body: .nudge(line: line, fromAI: false, turn: nil))) }
 
-    /// Each card goes in the chat. Answers how many changed a card already there: none until changes in place.
+    /// Each card changes the open card from before this answer that it's the same thing as, in place; any other is
+    /// added. The first change gets the line under your words, for its Undo. Answers how many matched.
     private func place(_ cards: [ProposedCard], you: UUID) -> Int {
-        items += cards.map { ChatItem(body: .card($0, saved: nil)) }
-        return 0
+        // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
+        let earlier = items.count
+        var matched = 0
+        // Each earlier card answers to one card of this answer at most.
+        var claimed: Set<UUID> = []
+        for card in cards {
+            let open = items[..<earlier].lastIndex { item in
+                guard !claimed.contains(item.id), case .card(let shown, nil) = item.body else { return false }
+                return shown.isSameThing(as: card)
+            }
+            guard let open, case .card(let before, _) = items[open].body else {
+                items.append(ChatItem(body: .card(card, saved: nil)))
+                continue
+            }
+            matched += 1
+            claimed.insert(items[open].id)
+            let changed = parts(changedFrom: before, to: card)
+            guard !changed.isEmpty else { continue }
+            let id = items[open].id
+            items[open].body = .card(card, saved: nil)
+            light(id, changed)
+            if let index = items.firstIndex(where: { $0.id == you }),
+                case .you(let text, let answered, nil) = items[index].body
+            {
+                let words = ChatWords.change(from: before, to: card, today: today(), name: name)
+                items[index].body = .you(
+                    text: text, answered: answered, change: .init(words: words, cardId: id, before: before, after: card)
+                )
+            }
+        }
+        return matched
     }
 
     // MARK: Saving as a note
@@ -221,6 +252,45 @@ import Observation
             crisisShown = true
         case .refused("note_full"): say(ChatWords.noteFull)
         case .refused, .failed: say(ChatWords.couldntSaveNote)
+        }
+    }
+
+    // MARK: Undo
+
+    /// Undo on a change line: the card goes back to how it was before that message, while it isn't saved yet.
+    func undo(_ you: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == you }),
+            case .you(let text, let answered, var change?) = items[index].body, !change.undone,
+            let card = items.firstIndex(where: { $0.id == change.cardId }),
+            case .card(let now, nil) = items[card].body
+        else { return }
+        // A later message (or a day picked by hand) changed it again: undoing this one would drop that change unseen.
+        guard now == change.after else { return say(ChatWords.changedSince) }
+        items[card].body = .card(change.before, saved: nil)
+        light(change.cardId, parts(changedFrom: now, to: change.before))
+        change.undone = true
+        items[index].body = .you(text: text, answered: answered, change: change)
+        keep()
+    }
+
+    private func parts(changedFrom before: ProposedCard, to after: ProposedCard) -> Set<ChatPromisePart> {
+        var parts: Set<ChatPromisePart> = []
+        if before.what != after.what { parts.insert(.what) }
+        if before.details != after.details { parts.insert(.details) }
+        if before.friendIds != after.friendIds || before.unknownNames != after.unknownNames { parts.insert(.friends) }
+        if before.day != after.day { parts.insert(.day) }
+        if before.time != after.time { parts.insert(.time) }
+        if before.countsAs != after.countsAs { parts.insert(.countsAs) }
+        if before.pings != after.pings { parts.insert(.reminder) }
+        return parts
+    }
+
+    /// Lights what changed, and puts it out a moment later.
+    private func light(_ card: UUID, _ parts: Set<ChatPromisePart>) {
+        lit[card] = parts
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1400))
+            if self?.lit[card] == parts { self?.lit[card] = nil }
         }
     }
 }

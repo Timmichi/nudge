@@ -46,6 +46,32 @@ import Testing
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    /// I5's example: "make it Sunday" changes the same card, says so under your words, and Undo brings Friday back.
+    /// The second message carries the first and the card as turns, so Nudge knows what "it" is. Break: a new card for
+    /// the change, the card not sent back, or Undo leaving Sunday.
+    @Test func makeItSundayChangesTheSameCardAndUndoBringsFridayBack() async throws {
+        let (store, server) = store([Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-20", line: "Moved it.")])
+        await store.send("Dinner with Noah Fri 7, remind me at 6")
+        await store.send("make it Sunday")
+
+        #expect(cards(store).count == 1)
+        #expect(cards(store).first?.0.day == "2026-12-20")
+        let turns = try #require(try sent(server, 1)["turns"] as? [[String: String]])
+        #expect(turns.first == ["from": "you", "text": "Dinner with Noah Fri 7, remind me at 6"])
+        #expect(turns.last?["from"] == "nudge")
+        #expect(
+            turns.last?["text"]?.contains(#"promise: "Dinner with Noah", with Noah, on 2026-12-18 at 19:00"#) == true)
+
+        let you = try #require(store.items.last { if case .you = $0.body { true } else { false } })
+        guard case .you(_, _, let change?) = you.body else {
+            Issue.record("no change line")
+            return
+        }
+        #expect(change.words == "Moved to Sun 20")
+        store.undo(you.id)
+        #expect(cards(store).first?.0.day == "2026-12-18")
+    }
+
     /// A message Nudge didn't answer never goes back as context (spec 010, "Fixed words"; the server doesn't check old
     /// turns). Break: off-topic words sent back with the next message.
     @Test func aRefusedMessageNeverGoesBack() async throws {
@@ -63,6 +89,40 @@ import Testing
         await store.send("she says she'll end it tonight")
         #expect(store.crisisShown)
         #expect(store.items.isEmpty)
+    }
+
+    /// Undo on an older change line, after a newer change to the same card, leaves the card and says why. Break:
+    /// Sunday's Undo silently dropping the 8 PM change (from the Claude review).
+    @Test func undoWaitsForTheNewestChange() async throws {
+        let (store, _) = store([
+            Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-20"), Self.dinner(on: "2026-12-20", time: "20:00"),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        await store.send("make it Sunday")
+        await store.send("at 8")
+        let sunday = try #require(
+            store.items.first { if case .you("make it Sunday", _, _) = $0.body { true } else { false } })
+        store.undo(sunday.id)
+        #expect(cards(store).first?.0.time == "20:00")
+        #expect(store.items.last?.body == .nudge(line: ChatWords.changedSince, fromAI: false, turn: nil))
+    }
+
+    /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from
+    /// /code-review).
+    @Test func twoCardsForOneFriendInOneAnswerStayTwo() async {
+        let (store, _) = store([
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"Two plans.","answer":{"kind":"cards","cards":[
+                {"kind":"promise","what":"Dinner with Noah","day":"2026-12-18","countsAs":"meet_up","friendIds":["n1"],
+                "unknownNames":[]},
+                {"kind":"promise","what":"Coffee with Noah","day":"2026-12-20","countsAs":"meet_up","friendIds":["n1"],
+                "unknownNames":[]}]}}
+                """)
+        ])
+        await store.send("Dinner with Noah Friday and coffee with Noah Sunday")
+        #expect(cards(store).map(\.0.what) == ["Dinner with Noah", "Coffee with Noah"])
     }
 
     /// A message sent while Nudge is still answering waits in the box. Break: the words cleared and never sent (from
