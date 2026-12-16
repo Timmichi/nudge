@@ -22,8 +22,11 @@ included, through `POST /v1/bubbles`.
 
 - **`POST /v1/agent/messages`**: `actionId`, `text` (1 to 2,000), `spoken`, `pinned` (a card or nudge id, optional),
   `turns` (the last 10). Runs the gate, prepare, `screen` beside `tell`, and the answer check; answers
-  `{ line, answer }` or one of Nudge's fixed outcomes (`off_topic`, `cannot_help`, `crisis`, `paused`, `daily_limit`).
-  A resent `actionId` answers the same thing with no second call.
+  `{ outcome: "answered", line, answer }` or one of Nudge's fixed outcomes (`off_topic`, `cannot_help`, `crisis`,
+  `paused`, `daily_limit`, and `no_consent` when Allow was never tapped: the app shows the consent sheet; 2026-12-16,
+  needs Tim's OK). The agent switched off and the app's month used up answer `daily_limit` (the same screen). 503
+  `nudge_unavailable` when Nudge can't be reached ("Couldn't reach Nudge · Try again"), 429 at 6 a minute. A resent
+  `actionId` answers the same thing with no second call.
 - **`POST /v1/agent/tidy`**: `text` → `{ text }`, contact details masked and restored; falls back to the raw words.
 - **`POST /v1/agent/consent`**: `allow` (true / false) → 204; one Allow covers all of Nudge's AI (the agent, nightly
   nudge ideas, text drafts; Tim 2026-12-14); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
