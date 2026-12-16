@@ -103,8 +103,8 @@ final class TapOutsideJourneyTests: XCTestCase {
         }
         XCTAssertNotNil(onScreen, "Should land on Today, with Add a friend")
         onScreen?.tap()
-        app.textFields["First name"].typeText(name)
-        app.buttons["Next"].tap()
+        // The keyboard covers the sheet's Next; its own "next" key does the same.
+        app.textFields["First name"].typeText(name + "\n")
         let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
         close.tap()
