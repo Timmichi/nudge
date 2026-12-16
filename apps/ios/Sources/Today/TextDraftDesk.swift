@@ -1,0 +1,204 @@
+import Foundation
+import Observation
+
+/// Show up now · Text's draft for one friend (specs/007-hold-drop, "Show up now" and E): Nudge's first draft, then up
+/// to 3 changes (Warmer, Shorter, More casual, or your own words), each rewriting the words in the bubble, your edits
+/// included. Undo goes back one step, and goes away once you edit the words by hand, so it never throws your typing
+/// away. A change that fails keeps your words. Nothing is ever sent for you.
+@MainActor @Observable final class TextDraftDesk {
+    /// A change, as asked: one of the three quick changes, or your own words.
+    enum Change: Equatable, Sendable {
+        case warmer, shorter, casual
+        case words(String)
+
+        /// What the server is sent: the chip's name, or your words.
+        var asked: String {
+            switch self {
+            case .warmer: "warmer"
+            case .shorter: "shorter"
+            case .casual: "casual"
+            case .words(let words): words
+            }
+        }
+
+        /// While it's written: "Making it warmer…".
+        var writing: String {
+            switch self {
+            case .warmer: "Making it warmer…"
+            case .shorter: "Making it shorter…"
+            case .casual: "Making it more casual…"
+            case .words: "Changing it…"
+            }
+        }
+
+        /// Once it's done, beside Undo: "Made it warmer".
+        var done: String {
+            switch self {
+            case .warmer: "Made it warmer"
+            case .shorter: "Made it shorter"
+            case .casual: "Made it more casual"
+            case .words: "Changed it"
+            }
+        }
+    }
+
+    /// What's under the words.
+    enum Status: Equatable {
+        case idle
+        case writing(String)
+        /// A change just landed: its words, and the request Undo gives back.
+        case changed(String, actionId: String)
+    }
+
+    /// The words in the bubble: Nudge's, as you've edited them.
+    var text = ""
+    /// Changes left, once the server has said.
+    private(set) var left: Int?
+    private(set) var status = Status.idle
+    /// Why the last tap didn't go through, in plain words.
+    private(set) var problem: String?
+    /// The words as Nudge last gave them: different words are your edit.
+    private var given = ""
+
+    private let api: Client
+    private let id: String
+    private let friendId: String
+    private let clock: any Clock<Duration>
+    private let pause: Duration
+
+    init(api: Client, bubble id: String, friend friendId: String, clock: any Clock<Duration>, retryPause: Duration) {
+        self.api = api
+        self.id = id
+        self.friendId = friendId
+        self.clock = clock
+        self.pause = retryPause
+    }
+
+    var isWriting: Bool {
+        if case .writing = status { return true }
+        return false
+    }
+
+    /// "3 changes left", "1 change left", "No changes left"; nothing until the server has said.
+    var leftWords: String? {
+        guard let left else { return nil }
+        return left == 0 ? "No changes left" : left == 1 ? "1 change left" : "\(left) changes left"
+    }
+
+    /// Nudge's first draft. With none (Nudge down, or today's 40 used), the bubble stays empty to type in.
+    func start() async {
+        status = .writing("Writing a draft…")
+        if case .saved(let drafted) = await send(change: nil) { show(drafted) }
+        status = .idle
+    }
+
+    /// Rewrites the words in the bubble as asked. Waits for words, and for any change on its way.
+    func change(_ change: Change) async {
+        let current = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !current.isEmpty, !isWriting, left != 0 else { return }
+        problem = nil
+        status = .writing(change.writing)
+        let actionId = UUID().uuidString
+        switch await send(change: (change.asked, current), actionId: actionId) {
+        case .saved(let drafted):
+            show(drafted)
+            status = .changed(change.done, actionId: actionId)
+        case .refused("no_drafts_left"):
+            left = 0
+            status = .idle
+        case .refused("daily_limit"):
+            problem = "Nudge can change it again after 3 AM. You can still edit it yourself."
+            status = .idle
+        default:
+            problem = "Couldn't change it · Try again"
+            status = .idle
+        }
+    }
+
+    /// The words from before the last change, and that change given back.
+    func undo() async {
+        guard case .changed(_, let actionId) = status else { return }
+        problem = nil
+        let answer = await Saving.send("Draft undo", pause: pause, clock: clock) { [api, id] in
+            await Self.undo(api, id: id, actionId: actionId)
+        }
+        switch answer {
+        case .saved(let drafted):
+            show(drafted)
+            status = .idle
+        case .refused("nothing_to_undo"): status = .idle
+        default: problem = "Couldn't undo · Try again"
+        }
+    }
+
+    /// The words changed: by hand, Undo goes (it would throw your typing away).
+    func edited() {
+        if case .changed = status, text != given { status = .idle }
+    }
+
+    private func show(_ drafted: Drafted) {
+        given = drafted.text
+        text = drafted.text
+        left = drafted.draftsLeft
+    }
+
+    private func send(change: (asked: String, current: String)?, actionId: String = UUID().uuidString) async
+        -> Saving.Answer<Drafted>
+    {
+        await Saving.send("Draft", pause: pause, clock: clock) { [api, id, friendId] in
+            await Self.draft(api, id: id, actionId: actionId, friendId: friendId, change: change)
+        }
+    }
+
+    /// A draft and the changes left after it.
+    struct Drafted: Sendable, Equatable {
+        let text: String
+        let draftsLeft: Int
+    }
+
+    /// POST /bubbles/:id/draft: a first draft, or with `change` a rewrite of `current`. A resend with the same
+    /// `actionId` answers the same words.
+    nonisolated static func draft(
+        _ api: Client, id: String, actionId: String, friendId: String, change: (asked: String, current: String)?
+    ) async -> Saving.Answer<Drafted> {
+        let body = Operations.draftText.Input.Body.jsonPayload(
+            actionId: actionId, friendId: friendId, change: change?.asked, current: change?.current)
+        do {
+            switch try await api.draftText(path: .init(id: id), body: .json(body)) {
+            case .ok(let ok):
+                let drafted = try ok.body.json
+                return .saved(Drafted(text: drafted.text, draftsLeft: drafted.draftsLeft))
+            case .badRequest: return .refused("bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /bubbles/:id/draft/undo: the words from before the change `actionId`.
+    nonisolated static func undo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<Drafted> {
+        do {
+            switch try await api.undoDraftChange(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok):
+                let drafted = try ok.body.json
+                return .saved(Drafted(text: drafted.text, draftsLeft: drafted.draftsLeft))
+            case .badRequest: return .refused("bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// Messages with the words filled in (`sms:`), to their number when there is one; you send it yourself.
+    nonisolated static func messagesLink(to number: String?, body: String) -> URL? {
+        // The number as a call would dial it; the words with everything but letters and digits escaped, so & or + in
+        // them can't end the body early.
+        let to = number.flatMap { ContactNumbers.callLink($0)?.path } ?? ""
+        let words = body.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return URL(string: "sms:\(to)&body=\(words)")
+    }
+}

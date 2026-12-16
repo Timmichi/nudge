@@ -1,0 +1,135 @@
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import Testing
+
+@testable import Nudge
+
+/// Show up now · Text's draft and Change it (specs/007-hold-drop E; board "Exploring · Text draft, Change it"). The
+/// network is faked; the answers are the API's, as `specs/007-hold-drop` "The API" gives them.
+@MainActor struct TextDraftTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+
+    /// A desk for Sam on bubble b1 whose server answers each request with the next of `answers`.
+    private func desk(_ answers: [(HTTPResponse.Status, String)]) -> (TextDraftDesk, RecordingTransport) {
+        let transport = RecordingTransport(answers)
+        let api = APIClient.make(config: config, transport: transport, accessToken: { realToken })
+        return (
+            TextDraftDesk(api: api, bubble: "b1", friend: "f1", clock: ContinuousClock(), retryPause: .zero), transport
+        )
+    }
+
+    private static func drafted(_ text: String, left: Int) -> (HTTPResponse.Status, String) {
+        (.ok, #"{"text":"\#(text)","draftsLeft":\#(left)}"#)
+    }
+
+    // Break: Undo still showing after you edit the words by hand, so a tap on it throws your typing away (E: "it goes
+    // away once you edit the words by hand").
+    @Test func undoGoesAwayOnceYouEditTheWords() async {
+        let (desk, _) = desk([Self.drafted("Hey Sam!", left: 3), Self.drafted("Hey Sam, miss you!", left: 2)])
+        await desk.start()
+        await desk.change(.warmer)
+        guard case .changed("Made it warmer", _) = desk.status else {
+            Issue.record("expected Made it warmer · Undo, got \(desk.status)")
+            return
+        }
+        desk.text = "Hey Sam, miss you! Lunch Friday?"
+        desk.edited()
+        #expect(desk.status == .idle)
+    }
+
+    // Break: Undo sending another request than the change's, or the words before it not shown with the change given
+    // back (E: "brings the earlier words back and gives the change back").
+    @Test func undoBringsTheWordsBeforeTheChangeBack() async throws {
+        let (desk, transport) = desk([
+            Self.drafted("Hey Sam!", left: 3), Self.drafted("Hey Sam, miss you!", left: 2),
+            Self.drafted("Hey Sam!", left: 3),
+        ])
+        await desk.start()
+        await desk.change(.warmer)
+        await desk.undo()
+        #expect(desk.text == "Hey Sam!")
+        #expect(desk.leftWords == "3 changes left")
+        #expect(desk.status == .idle)
+        let change = try transport.body(1)
+        let undo = try transport.body(2)
+        #expect(undo["actionId"] as? String == change["actionId"] as? String)
+    }
+
+    // Break: a change sent with Nudge's last words instead of yours, so a number you typed into the draft is lost
+    // (E: "a change rewrites the words in the bubble, your hand edits included").
+    @Test func aChangeSendsTheWordsInTheBubbleWithYourEdits() async throws {
+        let (desk, transport) = desk([
+            Self.drafted("Hey Sam!", left: 3), Self.drafted("Sam! Call 415-555-0199", left: 2),
+        ])
+        await desk.start()
+        desk.text = "Hey Sam! Call me at 415-555-0199"
+        await desk.change(.shorter)
+        let sent = try transport.body(1)
+        #expect(sent["change"] as? String == "shorter")
+        #expect(sent["current"] as? String == "Hey Sam! Call me at 415-555-0199")
+        #expect(desk.text == "Sam! Call 415-555-0199")
+    }
+
+    // Break: a change that fails clearing your words or using a change (E: "a change that fails keeps your words").
+    @Test func aChangeThatFailsKeepsYourWords() async {
+        let (desk, _) = desk([Self.drafted("Hey Sam!", left: 3), (.conflict, #"{"error":"nudge_unavailable"}"#)])
+        await desk.start()
+        desk.text = "Hey Sam! See you Friday"
+        await desk.change(.words("mention the game"))
+        #expect(desk.text == "Hey Sam! See you Friday")
+        #expect(desk.leftWords == "3 changes left")
+        #expect(desk.problem == "Couldn't change it · Try again")
+    }
+
+    // Break: a change asked with none left (a fifth draft), or the words left showing changes (decision B: 4 in all).
+    @Test func withNoChangesLeftNothingIsAsked() async {
+        let (desk, transport) = desk([Self.drafted("Hey Sam!", left: 0)])
+        await desk.start()
+        await desk.change(.casual)
+        #expect(desk.leftWords == "No changes left")
+        #expect(transport.count == 1)
+    }
+
+    // Break: an & or + in the words ending the text early in Messages, or the number's brackets breaking the link.
+    @Test func messagesGetsTheWholeTextAndTheNumber() {
+        let link = TextDraftDesk.messagesLink(to: "(415) 555-0199", body: "Pizza & a movie? +1 if yes")
+        #expect(link?.absoluteString == "sms:4155550199&body=Pizza%20%26%20a%20movie%3F%20%2B1%20if%20yes")
+        #expect(TextDraftDesk.messagesLink(to: nil, body: "Hi")?.absoluteString == "sms:&body=Hi")
+    }
+
+    // Break: a text sent to a landline when they have a mobile.
+    @Test func aTextGoesToTheirMobile() {
+        let numbers = [
+            ContactNumbers.Number(label: "home", digits: "212 555 0100"),
+            ContactNumbers.Number(label: "mobile", digits: "415 555 0199"),
+        ]
+        #expect(TextDraftButtons.textable(numbers)?.digits == "415 555 0199")
+    }
+}
+
+/// Answers each request with the next scripted answer and keeps the bodies sent. No network.
+final class RecordingTransport: ClientTransport, @unchecked Sendable {
+    private var answers: [(HTTPResponse.Status, String)]
+    private var bodies: [String] = []
+
+    init(_ answers: [(HTTPResponse.Status, String)]) { self.answers = answers }
+
+    var count: Int { bodies.count }
+
+    /// The JSON body of the request at `index`.
+    func body(_ index: Int) throws -> [String: Any] {
+        let data = Data(bodies[index].utf8)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        if let body { bodies.append(try await String(collecting: body, upTo: 10_000)) } else { bodies.append("") }
+        let (status, json) = answers.isEmpty ? (.internalServerError, "") : answers.removeFirst()
+        var response = HTTPResponse(status: status)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(json))
+    }
+}
