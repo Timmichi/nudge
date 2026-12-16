@@ -21,7 +21,6 @@ public struct Toast: View {
     let detail: String?
     let systemImage: String?
     let stars: Int?
-    let afterStars: String?
     let star: Bool
     let style: Style
     let next: Next?
@@ -45,20 +44,18 @@ public struct Toast: View {
     ///   - detail: a quieter second line, only to say why no stars were added ("Full week of stars"), or what was
     ///     changed ("Basketball with Sam").
     ///   - stars: the stars just earned, shown after the title; nil for none.
-    ///   - afterStars: quieter words after the stars, on the same line ("week's stars full").
     ///   - star: the star alone after the title, with no number ("Full week ★").
     ///   - next: a next step after the title ("· Add a time"); nil for none.
     ///   - undo: puts it back; nil for a pill with nothing to undo ("Reminders are coming soon").
     public init(
         _ title: String, detail: String? = nil, systemImage: String? = nil, stars: Int? = nil,
-        afterStars: String? = nil, star: Bool = false, style: Style = .ink, next: Next? = nil,
+        star: Bool = false, style: Style = .ink, next: Next? = nil,
         undo: (() -> Void)? = nil
     ) {
         self.title = title
         self.detail = detail
         self.systemImage = systemImage
         self.stars = stars
-        self.afterStars = afterStars
         self.star = star
         self.style = style
         self.next = next
@@ -78,9 +75,13 @@ public struct Toast: View {
         guard let stars, stars > 0 else { return star ? Text("\(title) \(starArt)") : Text(title) }
         // Only the number takes the pill's tint, so nothing can paint the star one colour.
         let count = Text("+\(stars)").foregroundStyle(isGold ? words : NudgeColor.gold)
-        guard let afterStars else { return Text("\(title)  \(starArt) \(count)") }
-        let after = Text(" · \(afterStars)").font(NudgeFont.pillDetail).foregroundStyle(words.opacity(0.7))
-        return Text("\(title)  \(starArt) \(count)\(after)")
+        return Text("\(title)  \(starArt) \(count)")
+    }
+
+    /// What VoiceOver says: everything the pill shows, in order ("Met up with Sam, 30 stars").
+    var spoken: String {
+        [title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, detail].compactMap(\.self).joined(
+            separator: ", ")
     }
 
     public var body: some View {
@@ -97,9 +98,7 @@ public struct Toast: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                [title, stars.flatMap { $0 > 0 ? "\($0) stars" : nil }, afterStars, detail].compactMap(\.self).joined(
-                    separator: ", "))
+            .accessibilityLabel(spoken)
             if let next {
                 Button(action: next.action) {
                     // One line, kept whole: the title wraps instead.
@@ -211,9 +210,9 @@ public enum CountsAs: String, CaseIterable, Sendable {
 /// The done moment (spec F7, the done pills, 2026-12-07): the first pill says what you did, with its stars and Undo
 /// ("Met up with Sam ★ +80"; a promise to yourself, "Go for a run · done ★ +10"). When Kept your word is earned, a gold
 /// pill slides in 8 pt under it 0.4 s later ("Kept your word ★ +40"). When no stars were added the first pill says why
-/// on a second line, never a bare zero. The one that reaches the week's 800 says so after its stars ("Met up with Sam
-/// ★ +30 · week's stars full"), and a gold "Full week ★" slides in under it, with Kept your word's beat (main spec F7:
-/// the limit reads as a win, not a wall). Like `Toast`, the screen gives each one its own `.id`.
+/// on a second line, never a bare zero. Under the one that reaches the week's 800 ("Met up with Sam ★ +30") a gold
+/// "Full week ★" slides in, with Kept your word's beat (main spec F7: the limit reads as a win, not a wall; it alone
+/// says the week is full, Tim 2026-12-15). Like `Toast`, the screen gives each one its own `.id`.
 public struct DoneToast: View {
     /// What was done.
     public enum Done: Sendable {
@@ -248,21 +247,23 @@ public struct DoneToast: View {
         self.undo = undo
     }
 
-    /// "week's stars full", after the stars of the one that reached the week's 800.
-    private var full: String? { weekFull ? "week's stars full" : nil }
+    /// The first pill: what was done, its stars and Undo.
+    var first: Toast {
+        switch done {
+        case .friend(let kind, let name):
+            Toast(
+                kind.done(with: name), detail: noStarsBecause, systemImage: kind.systemImage, stars: stars,
+                undo: undo)
+        case .yourself(let title):
+            Toast(
+                "\(title) · done", detail: noStarsBecause, systemImage: "person", stars: stars,
+                undo: undo)
+        }
+    }
 
     public var body: some View {
         VStack(spacing: NudgeSpace.s) {
-            switch done {
-            case .friend(let kind, let name):
-                Toast(
-                    kind.done(with: name), detail: noStarsBecause, systemImage: kind.systemImage, stars: stars,
-                    afterStars: full, undo: undo)
-            case .yourself(let title):
-                Toast(
-                    "\(title) · done", detail: noStarsBecause, systemImage: "person", stars: stars, afterStars: full,
-                    undo: undo)
-            }
+            first
             if bonusShown, let keptYourWord {
                 Toast("Kept your word", stars: keptYourWord, style: .gold)
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
@@ -292,9 +293,7 @@ struct ToastStates: View {
             DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Already got stars for Noah today") {}
             DoneToast(.friend(.call, "Noah"), stars: nil, noStarsBecause: "Full week of stars") {}
             // The one that reaches the week's 800, then "Full week ★" under it (shown here at once).
-            Toast(
-                "Met up with Sam", systemImage: CountsAs.meetUp.systemImage, stars: 30, afterStars: "week's stars full"
-            ) {}
+            Toast("Met up with Sam", systemImage: CountsAs.meetUp.systemImage, stars: 30) {}
             Toast("Full week", star: true, style: .gold)
             Toast("Moved to Sat", detail: "No Kept your word bonus") {}
             Toast("Called off", detail: "Basketball with Sam") {}
