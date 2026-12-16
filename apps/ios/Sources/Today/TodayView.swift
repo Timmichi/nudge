@@ -12,8 +12,8 @@ struct TodayView: View {
     let todayFaces: [StripFace]
     let streak: Int
     var stars: Int
-    let done: Int
-    let total: Int
+    var done: Int
+    var total: Int
     let days: [StripDay]
     /// The next days' open bubbles, one entry for each of `days`, with its date ("2026-11-29"); empty where there are
     /// no other days to move to.
@@ -130,8 +130,9 @@ struct TodayView: View {
                     bubbles: ordered, spots: Self.spots, board: Self.board, scale: scale, area: geo.size,
                     stage: HoldLayout.stage(area: geo.size, below: rowBelow), pips: pips,
                     onOpen: onOpen,
-                    // Another day's bubbles are only for looking: answering happens on their day.
-                    onDrop: other == nil ? onDrop : nil, moment: moment,
+                    // On a later day a promise can be done early or called off; a nudge is only to look at (Tim,
+                    // 2026-12-15).
+                    onDrop: onDrop, laterDay: other != nil, moment: moment,
                     onMoment: { effects.play($0, at: $1, reduceMotion: reduceMotion) },
                     onOver: { holdOver = $0 },
                     onHolding: { held in
@@ -218,7 +219,7 @@ struct TodayView: View {
                     // (Tim, 2026-12-13), where the pill above sits otherwise.
                     .overlay(alignment: .top) {
                         if holding {
-                            LetGoBanner(over: holdOver).padding(.top, NudgeSpace.s)
+                            LetGoBanner(over: holdOver, laterDay: other != nil).padding(.top, NudgeSpace.s)
                                 .animation(
                                     reduceMotion ? NudgeMotion.Hold.stageFade : NudgeMotion.Hold.bannerSpring,
                                     value: holdOver
@@ -466,6 +467,9 @@ private struct BoardClip: Shape {
         @State private var answered: Set<String> = []
         /// Done ones play the done moment and add their stars, so the count can be seen rolling up.
         @State private var earned = 0
+        /// Done ones join today's count as done, a later day's too (spec F4: "1 of 7" becomes "2 of 8").
+        @State private var doneMore = 0
+        @State private var laterDone = 0
         @State private var moment: TodayStore.Moment?
 
         var body: some View {
@@ -489,14 +493,22 @@ private struct BoardClip: Shape {
             {
                 today.bubbles = Array(today.bubbles.prefix(count))
             }
-            let stars = Dictionary(today.bubbles.map { ($0.id, $0.stars) }, uniquingKeysWith: { a, _ in a })
+            let later = Set(today.nextDays.flatMap { $0.bubbles.map(\.id) })
+            let stars = Dictionary(
+                (today.bubbles + today.nextDays.flatMap(\.bubbles)).map { ($0.id, $0.stars) },
+                uniquingKeysWith: { a, _ in a })
             today.bubbles.removeAll { answered.contains($0.id) }
+            today.nextDays = today.nextDays.map { ($0.date, $0.bubbles.filter { !answered.contains($0.id) }) }
             today.stars += earned
+            today.done += doneMore
+            today.total += laterDone
             today.moment = moment
             today.onDrop = { id, action in
                 if action.leavesTheBoard { answered.insert(id) }
                 if action.role == .done, let won = stars[id] {
                     earned += won
+                    doneMore += 1
+                    if later.contains(id) { laterDone += 1 }
                     moment = TodayStore.Moment(bubbleId: id, kind: .done(stars: won), counted: true)
                 }
             }

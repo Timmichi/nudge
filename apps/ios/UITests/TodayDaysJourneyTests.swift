@@ -43,6 +43,41 @@ final class TodayDaysJourneyTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 3), "The row should come back once the bubble is home")
     }
 
+    /// Tim, 2026-12-15: a promise on a later day can be held and dropped on Already showed up, and done early it joins
+    /// today's count as done (spec F4, F6): the sample's "1 of 7" becomes "2 of 8". Break: another day's bubbles only
+    /// for looking again (no drop off today), or Already showed up missing from a later day's promise.
+    @MainActor
+    func testAPromiseOnALaterDayCanBeDoneEarly() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-today", "-today.heldOnce", "YES", "-today.pagedOnce", "YES"]
+        app.launch()
+        let count = { (words: String) in
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today, \(words) done")).firstMatch
+        }
+        XCTAssertTrue(count("1 of 7").waitForExistence(timeout: 10))
+        pick("Wed", in: app)
+        let jersey = any(app, containing: "Give Sam his jersey back")
+        XCTAssertTrue(jersey.waitForExistence(timeout: 3))
+        // Wed's one promise sits in the board's middle (the middle of its element, which spans the board); Already
+        // showed up is high on the right of the hold stage. Held there a second: on a busy simulator the pills can be
+        // measured only once the finger is on one, which counts as lifting on an action, live after its 0.3 s wait.
+        jersey.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+            forDuration: 0.6, thenDragTo: app.coordinate(withNormalizedOffset: Self.alreadyShowedUp),
+            withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertTrue(count("2 of 8").waitForExistence(timeout: 3), "Done early should join today's count")
+        XCTAssertFalse(jersey.exists, "The promise should leave Wed's board")
+        // Still on Wed: the board doesn't jump back to today.
+        XCTAssertTrue(app.buttons["Wed"].exists)
+    }
+
+    /// Where Already showed up's pill sits on the hold stage of an iPhone 18 Pro, as a share of the screen.
+    private static let alreadyShowedUp = CGVector(dx: 0.75, dy: 0.443)
+
+    @MainActor
+    private func any(_ app: XCUIApplication, containing words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
     @MainActor
     private func pick(_ day: String, in app: XCUIApplication) {
         let pill = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(day), ")).firstMatch

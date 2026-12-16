@@ -104,10 +104,12 @@ struct TodayScreen: View {
         store.leftToday()
     }
 
-    /// A held bubble dropped on an action: the same store call its sheet's button makes.
+    /// A held bubble dropped on an action: the same store call its sheet's button makes. On a later day only a promise
+    /// lifts, with Already showed up and Call it off (`HoldAction.actions(for:laterDay:)`).
     private func drop(_ id: String, on action: HoldAction, board: TodayBoard) {
-        guard let today = board.days.first, let bubble = today.open.first(where: { $0.id == id }),
-            let item = bubble.answering(on: today.date)
+        guard let today = board.days.first,
+            let day = board.days.first(where: { $0.open.contains { $0.id == id } }),
+            let bubble = day.open.first(where: { $0.id == id }), let item = bubble.answering(on: day.date)
         else { return }
         switch action {
         case .didIt, .showedUp: Task { await store.keep(item) }
@@ -124,13 +126,13 @@ struct TodayScreen: View {
         case .skip: Task { await store.skip(item) }
         case .notToday: Task { await store.notToday(item) }
         case .callOff:
-            // The bubble floats back first, then the question comes up: unless a sheet opened meanwhile, or the
-            // promise left the board, or Today closed.
+            // The bubble floats back first, then the question comes up (on a later day it's free, so it goes at once):
+            // unless a sheet opened meanwhile, or the promise left the board, or Today closed.
             afterDrop?.cancel()
             afterDrop = Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled, store.sheet == nil,
-                    store.board?.days.first?.open.contains(where: { $0.id == id }) == true
+                    store.board?.days.contains(where: { $0.open.contains { $0.id == id } }) == true
                 else { return }
                 store.startCallOff(item, today: today.date)
             }
@@ -202,8 +204,9 @@ extension TodayView {
             nextDays: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
             onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, pill: pill, moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
-        // The friend a bubble is for is its first one; a promise to yourself has none.
-        self.pips = (today?.open ?? []).reduce(into: [:]) { all, item in
+        // The friend a bubble is for is its first one; a promise to yourself has none. Any day's: a later day's promise
+        // can be held too.
+        self.pips = board.days.flatMap(\.open).reduce(into: [:]) { all, item in
             if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
         }
     }

@@ -113,6 +113,8 @@ private struct DropPill: View {
 struct LetGoBanner: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let over: HoldAction?
+    /// The day showing is a later one: Call it off there is before its day.
+    var laterDay = false
 
     var body: some View {
         Group {
@@ -120,7 +122,7 @@ struct LetGoBanner: View {
                 let maroon = over.letGoStyle == .maroon
                 HStack(spacing: NudgeSpace.xs) {
                     Image(systemName: over.systemImage).font(NudgeFont.pill)
-                    Text(over.letGo).font(NudgeFont.textStrong)
+                    Text(over.letGo(laterDay: laterDay)).font(NudgeFont.textStrong)
                 }
                 .foregroundStyle(NudgeColor.onFill)
                 // Its words never cut short: "· counts as broken" has to show, so a long line wraps, as many lines as
