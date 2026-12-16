@@ -94,7 +94,11 @@ struct RootView: View {
             case .signedIn(let userID):
                 if let session {
                     // A new identity per user, so a different user never sees the last one's answer.
-                    HomeView(api: session.api, isTestUser: session.isTestUser, signOut: session.signOut).id(userID)
+                    HomeView(
+                        api: session.api, account: userID.uuidString, isTestUser: session.isTestUser,
+                        signOut: session.signOut
+                    )
+                    .id(userID)
                 }
             }
         }

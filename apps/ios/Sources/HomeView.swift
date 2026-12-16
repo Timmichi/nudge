@@ -24,6 +24,9 @@ struct HomeView: View {
     @State private var recentlyDeleted: RecentlyDeletedStore
     /// The check-in (F7): opens by itself on the first open with days waiting.
     @State private var checkIn: CheckInStore
+    /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
+    @State private var chat: ChatStore
+    @State private var chatShown = false
     /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
     @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
@@ -41,7 +44,8 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(api: Client, isTestUser: Bool, signOut: @escaping () async -> Void) {
+    /// - Parameter account: who's signed in, so the chat kept on this phone is theirs alone.
+    init(api: Client, account: String, isTestUser: Bool, signOut: @escaping () async -> Void) {
         self.api = api
         self.isTestUser = isTestUser
         self.signOut = signOut
@@ -52,6 +56,7 @@ struct HomeView: View {
         _checkIn = State(initialValue: CheckInStore(source: CheckInCalls(api: api)))
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
+        _chat = State(initialValue: ChatStore(api: api, account: account))
     }
 
     var body: some View {
@@ -118,6 +123,10 @@ struct HomeView: View {
                     .appFrame(
                         chrome: chrome, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
+                        onSend: { text in
+                            chatShown = true
+                            Task { await chat.send(text) }
+                        },
                         onSoon: { today.show(.note($0, detail: nil)) }
                     ) {
                         Drawer(
@@ -149,7 +158,7 @@ struct HomeView: View {
                     ) { id in FriendPage(id: id, store: friends, photos: photos) }
                     .navigationDestination(isPresented: $settingsShown) {
                         SettingsView(
-                            signOut: signOut, deleteAccount: deleteAccount, staging: staging,
+                            signOut: signOutClearingChat, deleteAccount: deleteAccount, staging: staging,
                             recentlyDeleted: recentlyDeleted)
                     }
                     // Pushed pages (a friend's, Settings, Recently deleted) hide the system bar; the edge swipe still
@@ -197,6 +206,39 @@ struct HomeView: View {
                             withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.boxOpen = true }
                         })
                 }
+                .nudgeSheet(isPresented: $chatShown, height: .full) {
+                    ChatSheet(
+                        store: chat, friendNames: friends.all.map(\.firstName),
+                        onPromise: {
+                            chatShown = false
+                            today.newPromise(onToday: chrome.tab == .today)
+                        },
+                        close: { chatShown = false })
+                }
+                // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
+                // answered (from /code-review).
+                .onChange(of: chat.crisisShown) { _, shown in if shown { chatShown = true } }
+                // The first real send asks once (spec 010, decision 8): the chat steps aside for the consent sheet (a
+                // sheet over the chat's sheet can't fit its words), and comes back after Allow or Not now. A swipe
+                // can't skip it.
+                .onChange(of: chat.waitingOnConsent == nil) { _, answered in chatShown = answered }
+                .nudgeSheet(
+                    isPresented: Binding {
+                        chat.waitingOnConsent != nil && !chatShown
+                    } set: { _ in
+                    }
+                ) {
+                    AgentConsentSheet(
+                        allowing: chat.allowing, allow: { Task { await chat.allow() } },
+                        notNow: { Task { await chat.notNow() } })
+                }
+                // The chat names your friends, words days by the server's today, and a saved card shows on Today,
+                // Coming up and Friends.
+                .task {
+                    chat.name = { [friends] id in friends.all.first { $0.id == id }?.firstName ?? "a friend" }
+                    chat.today = { [today] in today.board?.days.first?.date ?? NudgeDay.of(.now) }
+                    chat.afterSave = { refresh += 1 }
+                }
                 .nudgeSheet(isPresented: $addFriendShown, height: .full) {
                     AddFriendSheet(
                         name: addFriendName, photos: photos, add: friends.add, restore: friends.restore(_:contactId:)
@@ -211,7 +253,7 @@ struct HomeView: View {
                         attempt += 1
                     }
                     if account == .unauthorized {
-                        NudgeButton("Sign out", kind: .quiet) { Task { await signOut() } }
+                        NudgeButton("Sign out", kind: .quiet) { Task { await signOutClearingChat() } }
                     }
                 }
                 .padding(NudgeSpace.page)
@@ -254,6 +296,12 @@ struct HomeView: View {
             NSTimeZone.resetSystemTimeZone()
             attempt += 1
         }
+    }
+
+    /// Signing out clears the chat, so the next account never sees it.
+    private func signOutClearingChat() async {
+        chat.newChat()
+        await signOut()
     }
 
     /// Pauses time-zone sends (their answers can't change the screen while Apple's sheet is open), confirms with Apple,

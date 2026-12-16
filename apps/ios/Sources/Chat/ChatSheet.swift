@@ -1,0 +1,219 @@
+import NudgeUI
+import SwiftUI
+
+/// The chat (specs/010-nudge-agent, task I5; frames Tell/review, Tell/sent, Tell/one-thing): what you sent on the right,
+/// Nudge's lines and its cards on the left, and the box at the bottom to add or change something. It opens by itself
+/// when you send from the action bar. Nothing is saved until a card's button is tapped.
+struct ChatSheet: View {
+    @Bindable var store: ChatStore
+    /// Your friends' first names, for the suggestions.
+    let friendNames: [String]
+    /// "＋ Promise" in the box: the chat closes and the promise card opens.
+    let onPromise: () -> Void
+    let close: () -> Void
+    @FocusState private var typing: Bool
+    @State private var suggestions: [String] = []
+    /// The card whose day is being picked, and the day picked so far.
+    @State private var pickingDay: UUID?
+    @State private var pickedDay = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: NudgeSpace.m) {
+                        if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
+                        ForEach(store.items) { item in row(item).id(item.id) }
+                        if store.cooking { NudgeCooking().id("cooking") }
+                    }
+                    .padding(NudgeSheetSpace.side)
+                }
+                .defaultScrollAnchor(.bottom)
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: store.items.count) { scrollToEnd(scroll) }
+                .onChange(of: store.cooking) { scrollToEnd(scroll) }
+            }
+            ActionBox(
+                text: $store.draft, listening: false, onSoftPage: true, typing: $typing, onPromise: onPromise,
+                onReminder: { store.say("Reminders are coming soon") },
+                onSpeak: { store.say("Talking to Nudge is coming soon") },
+                onSend: send, tallest: 160
+            )
+            .padding(NudgeChrome.keyboardInset)
+        }
+        .onAppear {
+            store.startFreshIfNewDay()
+            suggestions = ChatWords.suggestions(friends: friendNames)
+        }
+        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+        .nudgeSheet(
+            isPresented: Binding {
+                pickingDay != nil
+            } set: {
+                if !$0 { pickingDay = nil }
+            }
+        ) { dayPicker }
+    }
+
+    private var header: some View {
+        HStack(spacing: NudgeSpace.s) {
+            NudgeMark(size: 18)
+            Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
+            Spacer(minLength: 0)
+            if !store.items.isEmpty {
+                Button("New chat") {
+                    store.newChat()
+                    suggestions = ChatWords.suggestions(friends: friendNames)
+                }
+                .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+            }
+            Button("Done", action: close).font(NudgeFont.button).foregroundStyle(NudgeColor.ink)
+                .padding(.horizontal, NudgeSpace.m).frame(minHeight: 44)
+        }
+        .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
+    }
+
+    @ViewBuilder private func row(_ item: ChatItem) -> some View {
+        switch item.body {
+        case .you(let text, _, let change):
+            YouSaid(
+                text,
+                change: change.map { change in ChangeLine(change.words, undone: change.undone) { store.undo(item.id) } }
+            )
+        case .nudge(let line, let fromAI, _):
+            if line == ChatWords.unreachable, store.unanswered != nil {
+                Button {
+                    Task { await store.tryAgain() }
+                } label: {
+                    NudgeSaid(line, fromAI: false)
+                }.buttonStyle(.plain)
+            } else {
+                NudgeSaid(line, fromAI: fromAI)
+            }
+        case .card(_, let saved?):
+            ChatCardSaved(saved)
+        case .card(let card, nil):
+            cardView(card, id: item.id)
+        case .suggestions(let list):
+            SuggestionChips(list, pick: fill)
+        }
+    }
+
+    private func cardView(_ card: ProposedCard, id: UUID) -> some View {
+        let words = ChatCardWords(card, name: store.name, today: store.today())
+        return ChatCard(eyebrow: words.eyebrow) {
+            switch card.kind {
+            case .promise:
+                // No Remind me row yet: a promise's reminder comes with spec 012's I6, linked to the promise.
+                ChatPromiseFields(
+                    what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
+                    whoNeeded: !card.unknownNames.isEmpty, day: words.day, time: card.time.map(PromiseItem.clock),
+                    countsAs: card.kindOfPromise, reminder: nil, changed: store.lit[id] ?? []
+                ) { part in
+                    if part == .day {
+                        pickedDay = card.day ?? store.today()
+                        pickingDay = id
+                    } else {
+                        typing = true
+                    }
+                }
+            case .reminder:
+                VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                    NudgeField("What") { Text(card.what) }
+                    FieldGroup {
+                        if let day = words.day { FieldRow(systemImage: "calendar", label: "Happens", value: day) }
+                        FieldRow(systemImage: "bell", label: "Remind me", value: words.reminder ?? "Needed")
+                    }
+                }
+            case .note:
+                ChatNoteFields(line: card.what, friend: card.friendIds.first.map(store.name))
+            }
+        } footer: {
+            NudgeButton(words.button, systemImage: "checkmark", isLoading: store.saving.contains(id)) {
+                Task { await store.save(id, savedWords: words.saved) }
+            }
+            .disabled(!card.ready)
+            if let problem = store.problems[id] {
+                Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            }
+        }
+    }
+
+    private var dayPicker: some View {
+        VStack(spacing: NudgeSpace.l) {
+            DayPicker(selection: $pickedDay, today: store.today(), plans: [:])
+            NudgeButton("Done") {
+                if let id = pickingDay { store.change(id, day: pickedDay) }
+                pickingDay = nil
+            }
+        }
+        .padding(NudgeSheetSpace.side)
+    }
+
+    /// A suggestion fills the box (spec 010, item 11); nothing is sent until Send.
+    private func fill(_ words: String) {
+        store.draft = words
+        typing = true
+    }
+
+    /// While Nudge answers, the words wait in the box.
+    private func send() {
+        let text = store.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !store.busy else { return }
+        guard ChatCalls.length(text) <= ChatCalls.longest else {
+            store.say(ChatWords.tooLong(ChatCalls.length(text)))
+            return
+        }
+        store.draft = ""
+        Task { await store.send(text) }
+    }
+
+    private func scrollToEnd(_ scroll: ScrollViewProxy) {
+        withAnimation(NudgeMotion.settle) {
+            if store.cooking {
+                scroll.scrollTo("cooking", anchor: .bottom)
+            } else if let last = store.items.last {
+                scroll.scrollTo(last.id, anchor: .bottom)
+            }
+        }
+    }
+}
+
+/// How a card is worded on screen: "New promise · Noah", "Fri, Dec 18", "Fri 6 PM", and the line it becomes once
+/// saved.
+struct ChatCardWords {
+    let eyebrow: String
+    let who: String
+    let day: String?
+    let reminder: String?
+    let button: String
+    let saved: String
+
+    init(_ card: ProposedCard, name: (String) -> String, today: String) {
+        let people = card.friendIds.map(name) + card.unknownNames
+        let with = people.isEmpty ? "" : " · \(PromiseItem.joined(people))"
+        who = people.isEmpty ? "Just you" : PromiseItem.joined(people)
+        day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+        reminder = card.pings.first.map { ping in
+            let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"
+            return card.pings.count > 1 ? "\(first) +\(card.pings.count - 1)" : first
+        }
+        let when = [card.day.map { ChatWords.dayWords($0, today: today) }, card.time.map(PromiseItem.clock)]
+            .compactMap { $0 }.joined(separator: ", ")
+        switch card.kind {
+        case .promise:
+            eyebrow = "New promise" + with
+            button = "Promise it"
+            saved = ["Promised", card.what, when].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .reminder:
+            eyebrow = "New reminder" + with
+            button = "Remind me"
+            saved = "Reminder set · \(card.what)"
+        case .note:
+            eyebrow = "New note line" + with
+            button = "Add to notes"
+            saved = "Added to today's note · \(card.what)"
+        }
+    }
+}

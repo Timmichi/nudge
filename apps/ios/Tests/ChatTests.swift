@@ -79,4 +79,16 @@ struct ChatTests {
         #expect(ChatDay.of(late, calendar: calendar) == "2026-12-16")
         #expect(ChatDay.of(morning, calendar: calendar) == "2026-12-17")
     }
+
+    /// The card's words (frames Tell/review, Tell/one-thing) and the one line it becomes. Break: the saved line
+    /// losing its day, or a stranger's name left off the card.
+    @Test func aCardIsWordedAsTheFramesShow() {
+        var card = promise()
+        card.unknownNames = ["Lily"]
+        let words = ChatCardWords(card, name: { _ in "Noah" }, today: "2026-12-16")
+        #expect(words.eyebrow == "New promise · Noah & Lily")
+        #expect(words.day == "Fri, Dec 18")
+        #expect(words.saved == "Promised · Dinner with Noah · Fri 18, 7 PM")
+        #expect(!card.ready)
+    }
 }
