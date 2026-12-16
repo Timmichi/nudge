@@ -16,7 +16,12 @@ excludes=(
 if tree=$(git merge-tree --write-tree "$base" HEAD); then
   range=("$base" "$tree")
 else
-  echo "Note: $base and HEAD conflict, so counting from their merge base instead (it can over-count a squash-merged parent)."
+  status=$?
+  # 1 means conflicts. Anything else (git older than 2.38, a missing commit) is an error to fix, not a count to guess.
+  if [ "$status" -ne 1 ]; then echo "::error::git merge-tree failed with status $status (needs git 2.38 or later)."; exit "$status"; fi
+  # The PR can't merge into $base until it is rebased, and the count from the merge base can include a squash-merged
+  # parent's lines again until then.
+  echo "Note: $base and HEAD conflict, so counting from their merge base. Rebase onto $base to get the exact count."
   range=("$base...HEAD")
 fi
 # Generated files are left out by git itself (pathspecs), so unusual filenames can't slip past a text match.
