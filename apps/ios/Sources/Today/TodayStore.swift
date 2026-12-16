@@ -97,6 +97,8 @@ import SwiftUI
             if let id = sheet?.editing { inPlace[id]?.reopen() }
         }
     }
+    /// The Show up now welcome back will ask about, kept on the phone.
+    private let showUps: ShowUpMemory
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
     /// back) and opening it again finds your words, edits and Undo, and asks Nudge for no new first draft.
     var drafts: [String: TextDraftDesk] = [:]
@@ -141,10 +143,65 @@ import SwiftUI
 
     /// - Parameters:
     ///   - clock: what times the pill and the pauses between retries (a fake one in tests).
-    init(api: Client, clock: any Clock<Duration> = ContinuousClock(), retryPause: Duration = .milliseconds(700)) {
+    ///   - showUps: where a Show up now that sent you out of Nudge waits for welcome back (a test's own defaults).
+    init(
+        api: Client, clock: any Clock<Duration> = ContinuousClock(), retryPause: Duration = .milliseconds(700),
+        showUps: ShowUpMemory = ShowUpMemory()
+    ) {
         self.api = api
         self.clock = clock
         self.retryPause = retryPause
+        self.showUps = showUps
+    }
+
+    /// Show up now just sent you to Messages, a call or Directions, from its sheet: welcome back asks how it went when
+    /// you're back, the same Nudge day (specs/007-hold-drop, "What you can do" 3).
+    func leftForShowUp(_ id: String, friendIds: [String]?, now: Date = .now) {
+        showUps.save(WaitingShowUp(bubbleId: id, friendIds: friendIds, day: NudgeDay.of(now)))
+    }
+
+    /// iOS didn't open it after all (a number it refuses): nothing to ask about.
+    func stayedForShowUp() {
+        showUps.clear()
+    }
+
+    /// Nudge went to the background. Only a Show up now whose sheet is still open is waiting: one closed since (the
+    /// call cancelled at "Call Noah?", say) is forgotten, so leaving Nudge later for something else asks nothing.
+    func wentAway() {
+        guard var waiting = showUps.read() else { return }
+        guard case .showUp(waiting.bubbleId)? = sheet else {
+            if !waiting.left { showUps.clear() }
+            return
+        }
+        waiting.left = true
+        showUps.save(waiting)
+    }
+
+    /// Back in Nudge: welcome back opens over Show up now when you left from it the same Nudge day and the bubble is
+    /// still open on Today. Once asked it's forgotten, whatever the answer (swiping it away is Not yet). Another day it
+    /// asks nothing: the bubble is answered like any other from an earlier day.
+    func askWelcomeBack(now: Date = .now) {
+        guard let waiting = showUps.read(), waiting.left else { return }
+        guard waiting.day == NudgeDay.of(now) else {
+            showUps.clear()
+            return
+        }
+        // Read on the way back (Nudge was closed while you were away); asked once Today has read it.
+        guard let board else { return }
+        guard board.showUp(waiting.bubbleId) != nil else {
+            showUps.clear()
+            return
+        }
+        switch sheet {
+        case nil: break
+        case .showUp(let id) where id == waiting.bubbleId: break
+        // Another sheet is open: you've moved on, so it asks nothing, now or later.
+        default:
+            showUps.clear()
+            return
+        }
+        showUps.clear()
+        sheet = .welcomeBack(waiting)
     }
 
     var board: TodayBoard? {
@@ -191,6 +248,11 @@ import SwiftUI
         if case .showUp(let id) = sheet, board.showUp(id) == nil {
             sheet = nil
         }
+        // And welcome back's.
+        if case .welcomeBack(let waiting) = sheet, board.showUp(waiting.bubbleId) == nil {
+            sheet = nil
+        }
+        askWelcomeBack()
     }
 
     /// Shows a nudge's new words, saved, before Today is read again: a read that fails keeps this board.
@@ -621,6 +683,8 @@ enum TodaySheet {
     case nudge(String)
     /// Show up now on a nudge or a promise, by the bubble's id (spec F6): one sheet, its part by the bubble's kind.
     case showUp(String)
+    /// Back from Messages, a call or Directions: how did it go?
+    case welcomeBack(WaitingShowUp)
     /// The promise's card with its time wheel open: Add a time on the promised pill.
     case addTime(PromiseItem)
     /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
@@ -634,7 +698,7 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .addTime, .nudge, .promiseDay, .showUp, .stillWantNudge, .stars, .streak: nil
+        case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .stillWantNudge, .stars, .streak: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -661,6 +725,7 @@ enum TodaySheet {
         case .stars: "stars"
         case .streak: "streak"
         case .showUp(let id): "show-up-\(id)"
+        case .welcomeBack(let waiting): "welcome-back-\(waiting.bubbleId)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }
     }

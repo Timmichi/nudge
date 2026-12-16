@@ -25,8 +25,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    - **Think of them, Play, Give:** one button that finishes it.
 3. **Welcome back** (`Show up · C · welcome back`): back in Nudge the same day after leaving for Messages, a call or
    Directions,
-   "How did it go with Noah?": "We talked" (the kind's words) finishes it as done; "Didn't reach him" keeps it open
-   for later today; "Not yet" just closes. On a nudge, done is Did it, and Not yet leaves it a nudge with nothing at
+   "How did it go with Noah?": "We talked" (the kind's words) finishes it as done; "Didn't reach Noah" (the frame's
+   "him": the app never says he or she) keeps it open for later today; "Not yet" just closes. Asked once, on the first
+   return after leaving Nudge from the open Show up now sheet; swiping it away is Not yet. On a nudge, done is Did it, and Not yet leaves it a nudge with nothing at
    stake. The phone remembers which Show up now is waiting and for which friends (nothing on the server), and done
    covers only those friends. It is only asked the same Nudge
    day: started at 1 AM and back at 4 AM, nothing is asked or saved, and the bubble is answered like any other from
