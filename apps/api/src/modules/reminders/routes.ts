@@ -1,0 +1,90 @@
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { Unauthorized } from "../auth/plugin.js";
+import type { UserStore } from "../me/users.js";
+import { Details, NotFound } from "../promises/routes.js";
+import { Ping } from "./default-pings.js";
+import type { Reminder, ReminderStore } from "./store.js";
+
+// WHAT: 1 to 140 characters after the spaces around it, no NUL (Postgres can't store it).
+const What = z
+  .string()
+  .trim()
+  .min(1)
+  .max(140)
+  .refine((s) => !s.includes("\u0000"));
+const Pings = z.array(Ping).max(20);
+const NewReminder = z.object({
+  // The app's id for this reminder: a resend with it answers the reminder already made.
+  actionId: z.uuid(),
+  // Left out: Just me.
+  friendId: z.uuid().optional(),
+  what: What,
+  details: Details.optional(),
+  happensOn: z.iso.date().optional(),
+  // Left out: the default. [] with no happensOn: No day yet.
+  pings: Pings.optional(),
+});
+export const ReminderShape = z
+  .object({
+    id: z.string(),
+    friendId: z.string().nullable(),
+    what: z.string(),
+    details: z.string(),
+    happensOn: z.string().nullable(),
+    day: z.string().nullable(),
+    pings: z.array(z.object({ day: z.string(), time: z.string(), sent: z.boolean() })),
+    promiseId: z.string().nullable(),
+    on: z.boolean(),
+    done: z.boolean(),
+  })
+  .meta({ id: "Reminder" });
+// past_ping: a ping not in the future; no_ping: WHEN IT HAPPENS with no ping.
+const BadRequest = z.object({ error: z.enum(["bad_request", "past_ping", "no_ping"]) });
+
+export const present = (reminder: Reminder): z.infer<typeof ReminderShape> => reminder;
+
+// Reminders (specs/012-reminders, plan.md "Routes"). Needs your account, for your time zone; anyone else's reminder or
+// friend is 404, never 403.
+export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock: () => Date) {
+  return (app: FastifyInstance): void => {
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+
+    routes.post(
+      "/v1/reminders",
+      {
+        schema: {
+          operationId: "makeReminder",
+          summary: "Make a reminder, for a friend or Just me",
+          description:
+            "pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn " +
+            "is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId " +
+            "answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for " +
+            "happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.",
+          security: [{ bearerAuth: [] }],
+          body: NewReminder,
+          response: { 200: ReminderShape, 201: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const body = request.body;
+        const made = await reminders.make(account.id, account.timeZone, clock(), {
+          actionId: body.actionId,
+          friendId: body.friendId?.toLowerCase() ?? null,
+          what: body.what,
+          details: body.details ?? "",
+          happensOn: body.happensOn ?? null,
+          pings: body.pings ?? null,
+        });
+        if (made.status === "made") return reply.code(201).send(present(made.reminder));
+        if (made.status === "resent") return reply.code(200).send(present(made.reminder));
+        if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        return reply.code(400).send({ error: made.status });
+      },
+    );
+
+  };
+}

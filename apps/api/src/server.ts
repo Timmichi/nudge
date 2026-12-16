@@ -12,6 +12,7 @@ import { createUserStore } from "./modules/me/users.js";
 import { createFriendStore } from "./modules/friends/friends.js";
 import { createBubbleStore } from "./modules/today/bubbles.js";
 import { createNoteStore } from "./modules/notes/lines.js";
+import { createReminderStore } from "./modules/reminders/store.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
@@ -62,6 +63,7 @@ const app = buildApp(
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
+    reminders: createReminderStore(pool),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null

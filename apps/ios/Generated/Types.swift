@@ -228,6 +228,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/reminders/default-pings`.
     /// - Remark: Generated from `#/paths//v1/reminders/default-pings/get(defaultPings)`.
     func defaultPings(_ input: Operations.defaultPings.Input) async throws -> Operations.defaultPings.Output
+    /// Make a reminder, for a friend or Just me
+    ///
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders`.
+    /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
+    func makeReminder(_ input: Operations.makeReminder.Input) async throws -> Operations.makeReminder.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -815,6 +822,21 @@ extension APIProtocol {
         try await defaultPings(Operations.defaultPings.Input(
             query: query,
             headers: headers
+        ))
+    }
+    /// Make a reminder, for a friend or Just me
+    ///
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders`.
+    /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
+    internal func makeReminder(
+        headers: Operations.makeReminder.Input.Headers = .init(),
+        body: Operations.makeReminder.Input.Body
+    ) async throws -> Operations.makeReminder.Output {
+        try await makeReminder(Operations.makeReminder.Input(
+            headers: headers,
+            body: body
         ))
     }
     /// Bring a promise back from Recently deleted

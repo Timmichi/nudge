@@ -176,3 +176,7 @@ export function shiftPings(
     return { day: addDays("1970-01-01", day), time: clockOf(total - day * 24 * 60) };
   });
 }
+
+// Whether every ping is still to come: a reminder can't be saved with a ping in the past.
+export const allToCome = (timeZone: string, pings: Ping[], now: Date): boolean =>
+  pings.every((ping) => isAfter(timeZone, ping, now));
