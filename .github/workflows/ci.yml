@@ -155,13 +155,14 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
-          SKIPPABLE: '^(docs/|specs/|ops/|apps/api/(prisma|src|test)/|\.github/(pull_request_template\.md|workflows/(size|claude-code-review|secrets|deploy-staging|promote)\.yml)$)|\.md$'
+          SKIPPABLE: '^(docs/|specs/|ops/|apps/api/(prisma|src|test)/|[^/]+\.md$|\.github/(pull_request_template\.md|workflows/(size|claude-code-review|secrets|deploy-staging|promote)\.yml)$)'
         run: |
           if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Files that never change what the iOS job builds or checks. Anything else, including a new kind of file,
           # runs it. apps/api/openapi.json is not on this list: the Swift client is generated from it.
           # Renamed files list both names, so a file moved out of an iOS folder still counts.
-          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          # If GitHub's API fails, run the job: a skipped check counts as passed, so a failure here must never skip it.
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)') || files=""
           other=$(echo "$files" | grep -vE "$SKIPPABLE" || true)
           echo "Files that need the iOS job:"; echo "${other:-none}"
           # An empty file list is odd, so it runs the job too.
@@ -170,7 +171,8 @@ jobs:
   ios:
     needs: ios-needed
     # Skipped, which counts as passed for the required check, when a PR touches nothing iOS-related.
-    if: needs.ios-needed.outputs.run == 'true' || github.event_name != 'pull_request'
+    # If the question itself failed, it runs: a skip must come only from a clear "no".
+    if: ${{ !cancelled() && (needs.ios-needed.result != 'success' || needs.ios-needed.outputs.run == 'true' || github.event_name != 'pull_request') }}
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
     runs-on: xcode-27
     timeout-minutes: 45
