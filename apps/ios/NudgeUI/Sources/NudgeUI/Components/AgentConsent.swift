@@ -27,6 +27,9 @@ public struct AgentConsentSheet: View {
             NudgeButton("Allow", systemImage: "checkmark", isLoading: allowing, action: allow)
             NudgeButton("Not now", kind: .quiet, action: notNow).disabled(allowing)
         }
+        // Answered with Allow or Not now, never swiped away: a swipe would leave the waiting words neither sent nor
+        // saved as a note (from /code-review).
+        .interactiveDismissDisabled()
     }
 }
 
