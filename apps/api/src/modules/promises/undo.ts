@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { canUndo, type MemberState } from "../../rules/promises.js";
-import { lockYours, setFriends, valuesOf, writeBubble } from "./change.js";
+import { friendRhythms, lockYours, PROMISED_COLUMNS, setFriends, valuesOf, writeBubble } from "./change.js";
 import { fingerprint, isBubbleId, type Db, type YourBubble } from "./read.js";
 import { madeUpParts } from "./new-day.js";
 import { inTransaction } from "../../db.js";
@@ -24,12 +24,17 @@ interface Before extends Record<string, unknown> {
   rows?: { friendId: string | null; state: MemberState; doneOn: string | null; starsEarned: number | null }[];
   // A keep's or catch-up's friends' rhythm and rhythm nudge as they were (F5).
   rhythm?: RhythmBefore[];
+  // A one-tap promise's nudge as it was, by column, and its friends' last catch-up and rhythm due day then.
+  nudge?: Record<string, unknown>;
+  friends?: string;
 }
 interface After {
   after?: string;
   caughtUp?: string[];
   // The day a keep or catch-up was done on.
   doneOn?: string;
+  // A one-tap promise's last-changed time: any edit since, even one changed back, moves it.
+  updatedAt?: string | null;
 }
 
 // A friend's last catch-up, worked out again from the done rows left, so Undo never erases a later catch-up.
@@ -40,6 +45,29 @@ async function recatchUp(db: Db, userId: string, friendIds: string[]): Promise<v
      where f.user_id = $1 and f.id = any($2::uuid[])`,
     [userId, friendIds],
   );
+}
+
+// A one-tap promise taken back (specs/011-one-tap-promise): the same nudge returns, every column the promise wrote
+// put back and each row's promised_on with it. Nothing was earned, so nothing is paid back. False, and nothing
+// written, once the promise was edited since (even back to how it was) or a catch-up with a friend on it renewed
+// their rhythm since.
+async function unpromise(db: Db, userId: string, bubble: YourBubble, old: Before, updatedAt: string | null): Promise<boolean> {
+  const now = await db.query<{ updated_at: string }>("select updated_at::text from bubbles where id = $1", [bubble.id]);
+  if (now.rows[0]?.updated_at !== updatedAt) return false;
+  if ((await friendRhythms(db, userId, bubble)) !== old.friends) return false;
+  const sets = PROMISED_COLUMNS.map((column) => `${column} = r.${column}`).join(", ");
+  await db.query(`update bubbles b set ${sets} from jsonb_populate_record(null::bubbles, $2::jsonb) r where b.id = $1`, [
+    bubble.id,
+    old.nudge ?? {},
+  ]);
+  for (const [friendId, promisedOn] of Object.entries(old.promisedOn ?? {})) {
+    await db.query(
+      `update bubble_members set promised_on = $4
+       where bubble_id = $1 and user_id = $2 and friend_id is not distinct from nullif($3, '')::uuid`,
+      [bubble.id, userId, friendId, promisedOn],
+    );
+  }
+  return true;
 }
 
 export function undoStore(pool: pg.Pool): UndoStore {
@@ -72,6 +100,12 @@ export function undoStore(pool: pg.Pool): UndoStore {
         // (A later change counts even if the bubble looks as it did: moved to Sunday, back, and to Sunday again.)
         const unchanged = change.new.after === fingerprint(bubble) && !change.later;
         if (!canUndo(change.created_at, now, unchanged)) return { status: "too_late" };
+        if (change.kind === "promised") {
+          const promised = await unpromise(db, userId, bubble, change.old, change.new.updatedAt ?? null);
+          if (!promised) return { status: "too_late" };
+          await db.query("update bubble_changes set undone_at = $2 where id = $1", [changeId, now]);
+          return { status: "undone", bubble: await reread(db, userId, bubble.id) };
+        }
         // A call-off whose part Pick a new day has made up stands: undoing it would leave both counting.
         const madeUp = await madeUpParts(db, userId, bubble.id);
         if (change.kind === "cancelled" && (change.old.rows ?? []).some((r) => madeUp.includes(r.friendId ?? ""))) {

@@ -24,8 +24,11 @@ export interface PromiseChanges {
   actionId?: string | undefined;
 }
 
-// What promising a nudge may set: its day, and any of the card's fields (not who's on it).
-export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs" | "time" | "place"> & { day: string };
+// What promising a nudge may set: its day, and any of the card's fields (not who's on it); actionId: the app's id
+// for this tap, so a resend answers the same change (installed apps send none: the server makes one).
+export type NudgePromised = Pick<PromiseChanges, "text" | "details" | "countsAs" | "time" | "place" | "actionId"> & {
+  day: string;
+};
 
 // The answer to a change, or why there's none. changeId: the move, for Undo.
 export type Changed =
@@ -33,8 +36,9 @@ export type Changed =
   | { status: "not_found" | "not_open" | "locked_on_its_day" | "past_day" | "bad_place" | "bad_request" };
 
 // Turning a nudge into a promise (POST /v1/bubbles/:id/promise): its day, and anything else that changes.
+// changeId: the promise, for Undo; null for one made before Undo could take it back, or already undone.
 export type Promised =
-  | { status: "promised"; bubble: YourBubble }
+  | { status: "promised"; bubble: YourBubble; changeId: string | null }
   | { status: "not_found" | "not_open" | "past_day" | "past_due_day" | "bad_place" };
 
 // One of your bubbles, locked with its friends until the transaction ends, so two changes at once take turns; null
@@ -100,8 +104,9 @@ export interface ChangeStore {
   // Before its day anything changes; on its day not the day, and nobody is taken off. A move is kept in
   // bubble_changes, for Undo and the promise's history; `now` is the moment, for Undo's window.
   change(userId: string, today: string, now: Date, id: string, changes: PromiseChanges): Promise<Changed>;
-  // The nudge becomes a promise; one already a promise is answered as it is.
-  promise(userId: string, today: string, id: string, changes: NudgePromised): Promise<Promised>;
+  // The nudge becomes a promise, kept in bubble_changes for Undo; one already a promise is answered as it is.
+  // `now` is the moment, for Undo's window.
+  promise(userId: string, today: string, now: Date, id: string, changes: NudgePromised): Promise<Promised>;
 }
 
 export function changeStore(pool: pg.Pool): ChangeStore {
@@ -149,7 +154,12 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         // The first move is when the bonus goes; moving back to its first day doesn't bring it back.
         if (moves) Object.assign(fields, { day: changes.day, moved_at: bubble.movedAt ?? now });
         await writeBubble(db, bubble.id, fields);
-        if (changes.friendIds !== undefined) await setFriends(db, userId, bubble, changes.friendIds, today);
+        if (changes.friendIds !== undefined) {
+          await setFriends(db, userId, bubble, changes.friendIds, today);
+          // Who's on it is an edit too: the bubble's last-changed time moves, so a one-tap promise's Undo sees it
+          // even when the same friends come back later (specs/011-one-tap-promise).
+          await db.query("update bubbles set updated_at = clock_timestamp() where id = $1", [bubble.id]);
+        }
         const changed = await reread(db, userId, bubble.id);
         if (!moves) return { status: "changed", bubble: changed, changeId: null };
         // A move is kept, with every value this change touched before and after, so Undo can put all of it back.
@@ -173,11 +183,22 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         return { status: "changed", bubble: changed, changeId: insertedId(change.rows) };
       });
     },
-    promise(userId, today, id, changes) {
+    promise(userId, today, now, id, changes) {
       return inTransaction(pool, async (db) => {
+        // One action at a time for you, so a resend that arrives while the first is still saving waits and finds it.
+        await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+        // A resend of this tap: the same change; undone since, the nudge as it is now, not promised again.
+        const known = changes.actionId === undefined ? null : await knownAction(db, userId, changes.actionId);
+        if (known !== null) {
+          if (known.kind !== "promised" || known.bubbleId !== id.toLowerCase()) return { status: "not_found" };
+          const again = await lockYours(db, userId, known.bubbleId);
+          if (again === null) return { status: "not_found" };
+          return { status: "promised", bubble: again, changeId: again.kind === "promise" ? known.id : null };
+        }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
-        if (bubble.kind === "promise") return { status: "promised", bubble };
+        // Already a promise (a resend from an app that sends no actionId): its promise's change, if it still stands.
+        if (bubble.kind === "promise") return { status: "promised", bubble, changeId: await promisedChange(db, bubble.id) };
         if (bubble.state !== "open") return { status: "not_open" };
         if (changes.day < today) return { status: "past_day" };
         if (bubble.nudgeType === "rhythm") {
@@ -187,6 +208,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const place = placeAfter(bubble, changes);
         if (place === null) return { status: "bad_place" };
         const countsAs = changes.countsAs ?? bubble.countsAs;
+        const nudgeBefore = await nudgeColumns(db, bubble.id);
         // The nudge becomes the promise (it isn't copied): its day as first set, its kind as promised, each friend
         // promised today. A promise has no due day and no rerolls (specs/006-nudges, the bubbles_due_on check), and isn't
         // moved: the nudge's Move to today (F7) doesn't cost the new promise its Kept your word.
@@ -209,7 +231,24 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           userId,
           today,
         ]);
-        return { status: "promised", bubble: await reread(db, userId, bubble.id) };
+        const promised = await reread(db, userId, bubble.id);
+        // Kept for Undo (specs/011-one-tap-promise): the nudge as it was, and each friend's rhythm as it stood, so a
+        // catch-up since (which renews it) ends Undo; after it, the promise's fingerprint and last-changed time, so
+        // any edit since, even one changed back, ends it too.
+        const after = await db.query<{ updated_at: string }>("select updated_at::text from bubbles where id = $1", [bubble.id]);
+        const change = await db.query<{ id: string }>(
+          `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
+           values ($1, $2, 'promised', coalesce($3::uuid, gen_random_uuid()), $4, $5, $6) returning id`,
+          [
+            userId,
+            bubble.id,
+            changes.actionId ?? null,
+            { nudge: nudgeBefore, promisedOn: promisedOnOf(bubble), friends: await friendRhythms(db, userId, bubble) },
+            { after: fingerprint(promised), updatedAt: after.rows[0]?.updated_at ?? null },
+            now,
+          ],
+        );
+        return { status: "promised", bubble: promised, changeId: insertedId(change.rows) };
       });
     },
   };
@@ -242,6 +281,45 @@ async function changeNudge(db: Db, userId: string, bubble: YourBubble, changes: 
     ...(countsAs === undefined ? {} : { counts_as: countsAs }),
   });
   return { status: "changed", bubble: await reread(db, userId, bubble.id), changeId: null };
+}
+
+// The columns promising a nudge writes, as they were: Undo writes them all back (undo.ts), so the same nudge returns.
+export const PROMISED_COLUMNS = [
+  "kind", "due_on", "rerolls_left", "moved_at", "day", "first_day", "counts_as", "promised_counts_as", "text", "details",
+  "time", "place",
+] as const;
+
+async function nudgeColumns(db: Db, id: string): Promise<Record<string, unknown>> {
+  const found = await db.query<{ old: Record<string, unknown> }>(
+    `select jsonb_build_object(${PROMISED_COLUMNS.map((c) => `'${c}', ${c}`).join(", ")}) as old from bubbles where id = $1`,
+    [id],
+  );
+  return found.rows[0]?.old ?? {};
+}
+
+// When each of your rows was promised (none yet, on a nudge), by friend ("" for you alone).
+const promisedOnOf = (bubble: YourBubble): Record<string, string | null> =>
+  Object.fromEntries(bubble.rows.map((r) => [r.friend?.id ?? "", r.promisedOn]));
+
+// Each friend on it: their last catch-up and rhythm due day, which a catch-up since changes.
+export async function friendRhythms(db: Db, userId: string, bubble: YourBubble): Promise<string> {
+  const ids = bubble.rows.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
+  const found = await db.query<{ now: string }>(
+    `select coalesce(jsonb_agg(jsonb_build_array(id, last_caught_up_on, rhythm_due_on) order by id), '[]')::text as now
+     from friends where user_id = $1 and id = any($2::uuid[])`,
+    [userId, ids],
+  );
+  return found.rows[0]?.now ?? "[]";
+}
+
+// The latest promise change of a bubble still standing, for a resent tap; null when there's none.
+async function promisedChange(db: Db, bubbleId: string): Promise<string | null> {
+  const found = await db.query<{ id: string }>(
+    `select id from bubble_changes where bubble_id = $1 and kind = 'promised' and undone_at is null
+     order by created_at desc limit 1`,
+    [bubbleId],
+  );
+  return found.rows[0]?.id ?? null;
 }
 
 // A bubble's own values, by column, as a change row keeps them.

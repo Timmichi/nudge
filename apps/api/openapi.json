@@ -2775,7 +2775,7 @@
       "post": {
         "operationId": "promiseNudge",
         "summary": "Promise a nudge: it becomes the promise, with a day",
-        "description": "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.",
+        "description": "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). Already a promise: answered as it is, with its changeId while Undo could still find it. 400 past_day for a day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2815,6 +2815,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
+                  },
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -2845,7 +2850,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Bubble"
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Bubble"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "changeId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -4007,8 +4024,8 @@
     "/v1/bubbles/{id}/undo": {
       "post": {
         "operationId": "undoChange",
-        "summary": "Undo a move, call-off, done, Skip or Not today, from the toast",
-        "description": "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.",
+        "summary": "Undo a move, call-off, done, Skip, Not today or a nudge's promise, from the toast",
+        "description": "Puts it back as it was: a move's day (and with it the Kept your word bonus), a call-off's, done's or Skip's answers and catch-ups, a Not today's day, a promised nudge back to the same nudge. Works for about 10 s and only on the bubble's latest change (409 too_late). Already undone: answered as it is.",
         "requestBody": {
           "required": true,
           "content": {
