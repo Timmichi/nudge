@@ -388,11 +388,14 @@ struct PromiseSheet: View {
         guard let promise else { return nil }
         let read = current ?? promise
         let moves = edits?.moves ?? 0
+        // The day the server has: a move still in edit in place's half second hasn't cost anything yet, so picking the
+        // day it had again costs nothing either.
+        let day = edits?.saved.day ?? draft.day
         return MoveCost.of(
             MoveCost.Promise(
-                day: draft.day, firstDay: read.firstDay,
-                // Offered when Today last read it, with no move made here since, saved or waiting.
-                bonusOnOffer: read.keptYourWord && moves == 0 && draft.day == read.day,
+                day: day, firstDay: read.firstDay,
+                // Offered when Today last read it, with no move saved here since.
+                bonusOnOffer: read.keptYourWord && moves == 0,
                 bonusStars: bonusStars, makesUp: read.makesUp,
                 // The one move made here can still be taken back by the server's Undo, bonus and all.
                 undoBringsBonusBack: promise.keptYourWord && moves == 1 && edits?.undoesMoveTo == read.firstDay),

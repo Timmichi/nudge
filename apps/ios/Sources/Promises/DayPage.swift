@@ -24,6 +24,8 @@ struct DayPage: View {
     let close: () -> Void
     /// A day picked that costs something: it waits for its button, unsaved.
     @State private var waiting: String?
+    /// The slide back after a day with no cost; any other tap, or the page going, stops it.
+    @State private var closing: Task<Void, Never>?
 
     var body: some View {
         let shown = waiting ?? day
@@ -53,10 +55,13 @@ struct DayPage: View {
                 }
             }
         }
+        // Back, or the swipe, while a slide back is waiting: the page that opens next stays open.
+        .onDisappear { closing?.cancel() }
     }
 
     private func pick(_ picked: String) {
         guard picked >= today else { return }
+        closing?.cancel()
         guard picked != day else {
             waiting = nil
             return
@@ -67,10 +72,10 @@ struct DayPage: View {
         }
         waiting = nil
         day = picked
-        // The maroon day shows for a moment before the page slides back; a Back tapped meanwhile wins.
-        Task {
+        // The maroon day shows for a moment before the page slides back.
+        closing = Task {
             try? await Task.sleep(for: .milliseconds(250))
-            if day == picked { close() }
+            if !Task.isCancelled { close() }
         }
     }
 
