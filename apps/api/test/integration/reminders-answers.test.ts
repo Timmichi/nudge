@@ -71,6 +71,33 @@ describe("done and its Undo", () => {
   });
 });
 
+describe("Undo after something else", () => {
+  // Undo gives back only the latest answer: a change or a delete after it makes Undo too late to apply, so the change
+  // that answered 200 is never lost. Break: Undo putting back the old pings over a later PATCH.
+  it("refuses Undo once the reminder has been changed since", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await photos(a);
+    const actionId = randomUUID();
+    await answer(a, r, "new-day", { actionId, day: "2026-12-19" });
+    await call(a, "PATCH", `/v1/reminders/${r.id}`, { pings: [{ day: "2026-12-18", time: "18:00" }] });
+    expect((await answer(a, r, "undo", { actionId })).json()).toEqual({ error: "nothing_to_undo" });
+    // A resend of that New day is still seen as one, so it never undoes the change.
+    const resent = await answer(a, r, "new-day", { actionId, day: "2026-12-19" });
+    expect(resent.json()).toMatchObject({ pings: [{ day: "2026-12-18", time: "18:00", sent: false }] });
+  });
+
+  // Ticked on another phone, then ticked again from a tray not yet updated: the answer shows Undo, and Undo un-ticks it,
+  // back in the tray as that phone showed it. Break: no undo kept for the second tick (409), or one that leaves it done.
+  it("keeps an Undo for a tick on one already done", async () => {
+    const a = await signedUp("America/New_York");
+    const r = await photos(a);
+    await answer(a, r, "done", { actionId: randomUUID() });
+    const again = randomUUID();
+    expect((await answer(a, r, "done", { actionId: again })).json()).toMatchObject({ done: true });
+    expect((await answer(a, r, "undo", { actionId: again })).json()).toMatchObject({ done: false });
+  });
+});
+
 describe("New day", () => {
   // Tasks S3: "New day then Undo gives back the old day and pings". Spec 5: New day moves it with one ping that day at
   // 9 AM, and WHEN IT HAPPENS moves with it; a ping already sent stays sent. Break: the old pings kept, the sent ping

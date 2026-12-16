@@ -14,6 +14,8 @@ interface Undo {
   at: string;
   // When Undo gave it back (ISO); null until then.
   undoneAt: string | null;
+  // Set by a change or a delete since (store.ts): Undo would put back what that change replaced.
+  ended?: true;
   old: { doneAt: string | null; day: string | null; happensOn: string | null; pings: Ping[] };
 }
 
@@ -22,7 +24,7 @@ export type NewDayAnswered = Answered | { status: "past_day" | "past_ping" };
 export type Undone = Answered | { status: "nothing_to_undo" | "too_late" };
 
 export interface ReminderAnswers {
-  // Ticks it: done, out of the tray, no more pings. Already done: answered as it is.
+  // Ticks it: done, out of the tray, no more pings. Already done: stays done.
   done(userId: string, now: Date, id: string, actionId: string): Promise<Answered>;
   // Moves it to `day` with one ping that day at 9 AM (WHEN IT HAPPENS moves with it); null is No day yet: no pings,
   // no day.
@@ -74,8 +76,15 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
       return inTransaction(pool, async (db) => {
         const found = await locked(db, userId, id);
         if (found === null) return { status: "not_found" };
-        if (found.undo?.actionId === actionId || found.reminder.done) return { status: "answered", reminder: found.reminder };
-        await db.query("update reminders set done_at = $2, undo = $3 where id = $1", [id, now, undoOf(found, actionId, now)]);
+        if (found.undo?.actionId === actionId) return { status: "answered", reminder: found.reminder };
+        // Already done (ticked on another phone): kept done, and this tick's Undo un-ticks it, back in the tray as this
+        // phone showed it.
+        const undo = undoOf(found, actionId, now);
+        await db.query("update reminders set done_at = coalesce(done_at, $2), undo = $3 where id = $1", [
+          id,
+          now,
+          { ...undo, old: { ...undo.old, doneAt: null } },
+        ]);
         return answered(db, userId, id);
       });
     },
@@ -107,6 +116,7 @@ export function createReminderAnswers(pool: pg.Pool): ReminderAnswers {
         const { undo } = found;
         if (undo?.actionId !== actionId) return { status: "nothing_to_undo" };
         if (undo.undoneAt !== null) return { status: "answered", reminder: found.reminder };
+        if (undo.ended === true) return { status: "nothing_to_undo" };
         if (now.getTime() - Date.parse(undo.at) > UNDO_SECONDS * 1000) return { status: "too_late" };
         await replacePings(db, id, undo.old.pings);
         await db.query("update reminders set done_at = $2, day = $3, happens_on = $4, undo = $5 where id = $1", [
