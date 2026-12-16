@@ -114,3 +114,29 @@ struct KeyboardAwayGestures: UIViewRepresentable {
         ) -> Bool { true }
     }
 }
+
+/// What Return does in a sheet's title, when the sheet walks the keyboard through its fields (a new promise, spec 014:
+/// Who, What, Day, Time). Without it Return puts the keyboard away. The title stays the same field while Return runs
+/// `action`, so the keyboard never drops and comes back up.
+public struct SheetTitleReturn {
+    /// What the Return key says ("next").
+    let label: SubmitLabel
+    /// Whether the title has the keyboard, both ways: the sheet sets it to give the title the keyboard (on opening),
+    /// and reads it.
+    let typing: Binding<Bool>
+    let action: () -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var sheetTitleReturn: SheetTitleReturn?
+}
+
+extension View {
+    /// Return in this sheet's title says `label` and runs `action`, with the keyboard kept up; `typing` gives the title
+    /// the keyboard and says when it has it.
+    public func sheetTitleReturn(
+        _ label: SubmitLabel, typing: Binding<Bool>, action: @escaping () -> Void
+    ) -> some View {
+        environment(\.sheetTitleReturn, SheetTitleReturn(label: label, typing: typing, action: action))
+    }
+}

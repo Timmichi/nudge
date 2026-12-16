@@ -361,14 +361,15 @@ extension NudgeSheet where Content == EmptyView, More == EmptyView {
 }
 
 /// The bubble's words as a sheet's title, changed in place: the words with the pencil after them until tapped, then
-/// the field in their place. They're one line of words, so Return puts the keyboard away rather than adding a line;
-/// the words still wrap when they're long.
+/// the field in their place. They're one line of words, so Return puts the keyboard away rather than adding a line, or
+/// does what the sheet asks with `sheetTitleReturn`; the words still wrap when they're long.
 private struct SheetTitleField: View {
     @Binding var text: String
     let prompt: String
     let names: [String]
     let buttons: AnyView?
     @FocusState private var typing: Bool
+    @Environment(\.sheetTitleReturn) private var onReturn
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -396,6 +397,14 @@ private struct SheetTitleField: View {
             }
         }
         .animation(NudgeMotion.settle, value: WhatField.namesFound(in: text, names: names))
+        // Kept in step with the sheet's own, when it walks the keyboard: it gives the title the keyboard, and knows when
+        // the title has it.
+        .onChange(of: onReturn?.typing.wrappedValue, initial: true) { _, wanted in
+            if let wanted, wanted != typing { typing = wanted }
+        }
+        .onChange(of: typing) { _, now in
+            if let onReturn, onReturn.typing.wrappedValue != now { onReturn.typing.wrappedValue = now }
+        }
     }
 
     private var field: some View {
@@ -407,12 +416,12 @@ private struct SheetTitleField: View {
                 // At most What's 40 characters, as the server checks them.
                 text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
                 guard $0.contains("\n") else { return }
-                SheetKeyboard.putAway()
+                if let onReturn { onReturn.action() } else { SheetKeyboard.putAway() }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
         .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-        .submitLabel(.done)
+        .submitLabel(onReturn?.label ?? .done)
         .focused($typing)
         .accessibilityIdentifier("sheet-title-field")
     }
