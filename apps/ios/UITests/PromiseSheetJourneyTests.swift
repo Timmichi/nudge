@@ -4,7 +4,7 @@ import XCTest
 /// real app against `pnpm dev`, run by hand with the "Nudge Journeys" scheme like the other journeys.
 final class PromiseSheetJourneyTests: XCTestCase {
     /// Break: the sheet, or New promise's, opening at full height with everything on it, the day, time and Counts as
-    /// rows missing from its card, its buttons moving through Pick a day, the answers staying under the thumb while the
+    /// rows missing from its card, its buttons moving through the Day page, the answers staying under the thumb while the
     /// time is changed, or a swipe up not showing the details and who's on it.
     @MainActor
     func testAPromisesSheetOpensShortAndSwipesUpForTheRest() throws {
@@ -24,17 +24,18 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "New promise's Counts as should be in the card")
         XCTAssertFalse(app.staticTexts["Details"].exists, "New promise's Details should wait for a swipe up")
 
-        // Pick a day and back (picking today again): the sheet is never shorter than Pick a day made it.
+        // The Day page and Back: the sheet is never shorter than the Day page made it.
         app.buttons["promise-day"].tap()
-        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 5), "Change should open Pick a day")
+        let back = app.buttons["sheet-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Change should open the Day page")
         sleep(1)
-        let pickTop = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pick a day'")).firstMatch.frame
-        pick.tap()
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Pick should go back to New promise")
+        let pickTop = back.frame
+        back.tap()
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Back should go back to New promise")
         sleep(1)
         let newTop = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'New promise'")).firstMatch.frame
-        XCTAssertLessThanOrEqual(newTop.minY, pickTop.minY + 1, "The sheet shouldn't shrink back after Pick a day")
+        // Back's tap area is taller than the eyebrow's line, so their middles are compared.
+        XCTAssertLessThanOrEqual(newTop.midY, pickTop.midY + 3, "The sheet shouldn't shrink back after the Day page")
 
         what.tap()
         field.typeText("Basketball")
@@ -156,29 +157,91 @@ final class PromiseSheetJourneyTests: XCTestCase {
     @MainActor
     func testAPromiseMovedToTodayGoesByItsNewDay() throws {
         let app = try launchWithJeun()
-        let english = Locale(identifier: "en_US")
+        let day = try openLunchTomorrow(app)
+        XCTAssertTrue(app.buttons["Call it off"].exists, "Before its day it's Call it off")
+        day.tap()
+        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(.now))).firstMatch
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 5), "The Day page should show today")
+        todayCell.tap()
+        // Today locks it (specs/013-edit-in-place, "Moving the day"): said first, then moved by the button.
+        app.buttons["Move to today"].tap()
+        XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The move should save by itself")
+        attachScreenshot(named: "moved-to-today")
+        XCTAssertEqual(day.value as? String, "Locked on its day")
+        XCTAssertTrue(app.buttons["I can't make it"].exists, "On its day it's I can't make it")
+        XCTAssertFalse(app.buttons["Call it off"].exists, "Call it off is only for before its day")
+    }
+
+    /// Tim, 2026-12-16 (specs/013-edit-in-place, "Moving the day"): a day that ends the Kept your word bonus says so and
+    /// saves nothing until its button is tapped; Back leaves the day as it was. Break: a costly day saving as soon as
+    /// it's tapped (edit in place's half second), or Back keeping the day tapped.
+    @MainActor
+    func testADayWithACostWaitsForItsButton() throws {
+        let app = try launchWithJeun()
+        let day = try openLunchTomorrow(app)
+        let before = day.label
+        let later = Calendar.current.date(byAdding: .day, value: 3, to: .now) ?? .now
+        let laterDay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(later))).firstMatch
+
+        day.tap()
+        XCTAssertTrue(laterDay.waitForExistence(timeout: 5), "The Day page should show the days ahead")
+        sleep(1)
+        attachScreenshot(named: "day-page")
+        laterDay.tap()
+        let cost = app.descendants(matching: .any)["move-cost"]
+        XCTAssertTrue(cost.waitForExistence(timeout: 5), "A day that ends the bonus should say so")
+        XCTAssertTrue(cost.label.contains("ends the Kept your word bonus"), "It should name the bonus: \(cost.label)")
+        attachScreenshot(named: "day-page-bonus")
+        // Well past edit in place's half second: nothing saved.
+        sleep(2)
+        XCTAssertFalse(app.buttons["saved-undo"].exists, "Nothing should save before the button")
+        app.buttons["sheet-back"].tap()
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "Back should go back to the promise")
+        sleep(1)
+        XCTAssertEqual(day.label, before, "Back should leave the day as it was")
+        XCTAssertFalse(app.buttons["saved-undo"].exists, "Back should save nothing")
+
+        day.tap()
+        XCTAssertTrue(laterDay.waitForExistence(timeout: 5), "The Day page should open again")
+        laterDay.tap()
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move to '")).firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "The day should wait for its button")
+        move.tap()
+        XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The button should move it, saved")
+        XCTAssertNotEqual(day.label, before, "The day row should say the new day")
+        attachScreenshot(named: "moved-with-the-button")
+    }
+
+    /// "Wednesday, December 16", as the calendar's days and the quick picks start their labels.
+    private static func long(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(Locale(identifier: "en_US")))
+    }
+
+    /// Friends → Jeun → Make a promise, "Lunch" tomorrow (so its bonus is on offer); then Today → tomorrow on the strip
+    /// → Lunch. Answers its day row.
+    @MainActor
+    private func openLunchTomorrow(_ app: XCUIApplication) throws -> XCUIElement {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
-        let long = { (date: Date) in date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english)) }
-        // Friends → Jeun → Make a promise, "Lunch" tomorrow.
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         let what = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         app.buttons["promise-day"].tap()
-        let tomorrowCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", long(tomorrow))).firstMatch
-        XCTAssertTrue(tomorrowCell.waitForExistence(timeout: 5), "Pick a day should show tomorrow")
+        let tomorrowCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(tomorrow)))
+            .firstMatch
+        XCTAssertTrue(tomorrowCell.waitForExistence(timeout: 5), "The Day page should show tomorrow")
+        // A new promise has nothing to lose: the tap picks it and slides back.
         tomorrowCell.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch.tap()
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Pick should go back to New promise")
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Picking a day should go back to New promise")
+        sleep(1)
         what.tap()
         app.descendants(matching: .any)["sheet-title-field"].typeText("Lunch\n")
         app.buttons["Promise it"].tap()
         XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
 
-        // Today → tomorrow on the strip → Lunch → Move it to today.
         let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex.filter(\.isHittable)
         try XCTUnwrap(tabs.max { $0.frame.minY < $1.frame.minY }, "The Today tab should show").tap()
-        let short = tomorrow.formatted(.dateTime.weekday(.abbreviated).locale(english))
+        let short = tomorrow.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_US")))
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(short), ")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "The strip should show tomorrow")
         tile.tap()
@@ -188,17 +251,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         bubble.tap()
         let day = app.buttons["promise-day"]
         XCTAssertTrue(day.waitForExistence(timeout: 5), "Tapping Lunch should open its sheet")
-        XCTAssertTrue(app.buttons["Call it off"].exists, "Before its day it's Call it off")
-        day.tap()
-        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", long(.now))).firstMatch
-        XCTAssertTrue(todayCell.waitForExistence(timeout: 5), "Pick a day should show today")
-        todayCell.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The move should save by itself")
-        attachScreenshot(named: "moved-to-today")
-        XCTAssertEqual(day.value as? String, "Locked on its day")
-        XCTAssertTrue(app.buttons["I can't make it"].exists, "On its day it's I can't make it")
-        XCTAssertFalse(app.buttons["Call it off"].exists, "Call it off is only for before its day")
+        sleep(1)
+        return day
     }
 
     private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {
