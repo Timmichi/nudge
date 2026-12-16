@@ -130,7 +130,7 @@ way past, and each has a test.
    is published in Settings › Help and on the App Store page.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
-   all of it goes in the box, Send greys out, and the line reads "Too long for Nudge —
+   all of it goes in the box, Send greys out, and the line reads "Too long for Nudge ·
    2,340 / 2,000. Shorten it, or save it as a note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
    shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
    line breaks and sentence ends (each line ≤ 500, the note store's limit; a longer sentence is split at the last
@@ -174,7 +174,7 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
-- **Too long:** "Too long for Nudge — 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
+- **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
 - **Over the daily limit / AI unavailable:** "Saved as a note for now" (F9, unchanged).
 - **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
   each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,
