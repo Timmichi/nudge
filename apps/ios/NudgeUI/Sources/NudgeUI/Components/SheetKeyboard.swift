@@ -7,6 +7,14 @@ enum SheetKeyboard {
     static func putAway() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
+
+    /// Runs `change` once the field has drawn what was typed. Set back in the same frame, the field never sees the
+    /// words change, and keeps showing what wasn't kept (a Return the sheet ran).
+    @MainActor
+    static func afterAFrame(_ change: () -> Void) async {
+        try? await Task.sleep(for: .milliseconds(34))
+        change()
+    }
 }
 
 /// A thin strip along the keyboard's top edge, in the keyboard's own colour, with the hide-keyboard icon at its right:

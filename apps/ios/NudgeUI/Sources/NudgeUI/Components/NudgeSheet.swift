@@ -370,6 +370,9 @@ private struct SheetTitleField: View {
     let buttons: AnyView?
     @FocusState private var typing: Bool
     @Environment(\.sheetTitleReturn) private var onReturn
+    /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
+    /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
+    @State private var shown = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -414,29 +417,33 @@ private struct SheetTitleField: View {
         }
     }
 
+    /// The field's words changed: at most What's 40 characters, as the server checks them. Return, or words pasted
+    /// on several lines (their first is kept), which only a sheet that walks the keyboard tells apart (from /code-review
+    /// on #506).
+    private func typed(_ new: String) {
+        if !new.contains("\n") {
+            text = WhatField.fitted(new)
+        } else if let onReturn, ReturnKey.pressed(old: text, new: new) {
+            onReturn.action()
+        } else if onReturn != nil {
+            text = WhatField.fitted(ReturnKey.firstLine(new))
+        } else {
+            text = WhatField.fitted(new.replacingOccurrences(of: "\n", with: ""))
+            SheetKeyboard.putAway()
+        }
+    }
+
     private var field: some View {
         TextField(
             "Title",
             text: Binding {
-                text
-            } set: {
-                // At most What's 40 characters, as the server checks them.
-                // Return, or words pasted on several lines (their first is kept), which only a sheet that walks the
-                // keyboard tells apart (from /code-review on #506).
-                guard $0.contains("\n") else {
-                    text = WhatField.fitted($0)
-                    return
-                }
-                if let onReturn {
-                    if ReturnKey.pressed(old: text, new: $0) {
-                        onReturn.action()
-                    } else {
-                        text = WhatField.fitted(ReturnKey.firstLine($0))
-                    }
-                } else {
-                    text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
-                    SheetKeyboard.putAway()
-                }
+                shown
+            } set: { new in
+                shown = new
+                typed(new)
+                // The field shows what was typed, then the words a moment later, so a Return the sheet ran or a
+                // 41st character doesn't stay in it.
+                if new != text { Task { await SheetKeyboard.afterAFrame { shown = text } } }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
@@ -444,6 +451,7 @@ private struct SheetTitleField: View {
         .submitLabel(onReturn?.label ?? .done)
         .focused($typing)
         .accessibilityIdentifier("sheet-title-field")
+        .onChange(of: text, initial: true) { _, now in if now != shown { shown = now } }
     }
 }
 
