@@ -76,13 +76,18 @@ struct ShowUpTests {
         // From /code-review: letters after 7 digits are still part of the number. Keypad: H4 E3 L5 P7.
         #expect(ContactNumbers.callLink("1-800-555-HELP")?.absoluteString == "tel:18005554357")
         #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
-        // From /code-review: a word after a space can't be told from a label ("555-1234 Home"), so it ends the
-        // number; with too few digits left, nothing is called rather than a cut-off number.
+        // From /code-review: a word after a space is a label once there's a number before it, and part of the number
+        // before that. Keypad: G4 O6 T8, J5 U8 N6 K5.
         #expect(ContactNumbers.callLink("555-1234 Home")?.absoluteString == "tel:5551234")
-        #expect(ContactNumbers.callLink("1 800 FLOWERS") == nil)
-        #expect(ContactNumbers.callLink("1 800 flowers") == nil)
-        // From /code-review: a word with a letter no key has adds none of its letters.
+        #expect(ContactNumbers.callLink("1 800 FLOWERS")?.absoluteString == "tel:18003569377")
+        #expect(ContactNumbers.callLink("1 800 flowers")?.absoluteString == "tel:18003569377")
+        #expect(ContactNumbers.callLink("(800) GOT-JUNK")?.absoluteString == "tel:8004685865")
+        // From /code-review: a doubled pause ends the number too.
+        #expect(ContactNumbers.callLink("555-1234pp89")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("555-1234wp89")?.absoluteString == "tel:5551234")
+        // From /code-review: a word with a letter no key has adds none of its letters, and leaves no cut-off number.
         #expect(ContactNumbers.callLink("555-1234-Café")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("1 800 Café") == nil)
         // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
         #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
     }

@@ -69,11 +69,12 @@ enum ContactNumbers {
 
     /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
     /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
-    /// number. A word joined to the number by a hyphen or a dot stands for part of it (1-800-FLOWERS, 1-800-555-HELP),
-    /// dialled as its keypad digits. Any other word ends the number: one after a space (a label, "555-1234 Home"), a
-    /// lone p or w (a pause, "555-1234p89"), one with a letter no key has ("Café"), and any word once 10 digits are
-    /// read. When that leaves fewer than 7 digits ("1 800 FLOWERS") there's no link, rather than a cut-off number that
-    /// rings someone else. The invisible direction marks Contacts can put around a number are dropped first, so they
+    /// number. A word stands for part of the number, dialled as its keypad digits, when it's joined to it by a hyphen
+    /// or a dot (1-800-FLOWERS, 1-800-555-HELP), or comes before the number has 7 digits ("(800) GOT-JUNK", "1 800
+    /// FLOWERS"). Any other word ends the number: one after a space once 7 digits are read (a label, "555-1234 Home"),
+    /// one of only p and w (a pause, "555-1234pp89"), and any word once 10 digits are read. A word with a letter no key
+    /// has ("Café") ends it too, adding none of its letters, and with fewer than 7 digits there's no link, rather than
+    /// a cut-off number that rings someone else. The invisible direction marks Contacts can put around a number are dropped first, so they
     /// never hide its +. FaceTime can't dial a code with * or # (*86): none.
     static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let visible = String(
@@ -84,18 +85,19 @@ enum ContactNumbers {
         guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
         var kept = ""
         var digits = 0
-        // Whether the next word would be joined to the number: right after a digit, a hyphen, a dot or another word.
+        // Whether the next word is joined to the number: right after a digit, a hyphen, a dot or another word.
         var joined = false
         var rest = main[...]
         while let character = rest.first {
             if character.isLetter {
                 let word = rest.prefix(while: \.isLetter)
                 let keys = word.compactMap { keypad[Character($0.lowercased())] }
-                let pause = word.count == 1 && ["p", "w"].contains(word.lowercased())
-                guard joined, !pause, keys.count == word.count, digits < 10 else {
+                let pause = word.lowercased().allSatisfy { $0 == "p" || $0 == "w" }
+                guard keys.count == word.count else {
                     if digits < 7 { return nil }
                     break
                 }
+                guard !pause, joined || digits < 7, digits < 10 else { break }
                 kept.append(contentsOf: keys)
                 digits += keys.count
                 rest = rest.dropFirst(word.count)
