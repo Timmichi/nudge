@@ -37,7 +37,7 @@ extension CheckInStore {
     }
 
     /// nil when `date` is today, "tomorrow", or its weekday ("Thursday") further out.
-    private static func dayWord(_ date: Date, now: Date) -> String? {
+    static func dayWord(_ date: Date, now: Date) -> String? {
         let calendar = Calendar.current
         let days =
             calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date))
