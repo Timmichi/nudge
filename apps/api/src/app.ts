@@ -23,6 +23,8 @@ import { draftRoutes } from "./modules/show-up/draft-routes.js";
 import type { NoteStore } from "./modules/notes/lines.js";
 import { noteRoutes } from "./modules/notes/routes.js";
 import { defaultPingsRoute } from "./modules/reminders/default-pings.js";
+import { reminderRoutes } from "./modules/reminders/routes.js";
+import type { ReminderStore } from "./modules/reminders/store.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
 import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
@@ -57,6 +59,9 @@ export interface AppConfig {
   // Your notes (notes, note_tags). The server passes the real store; tests that don't use notes pass one that's never
   // called.
   notes: NoteStore;
+  // Your reminders and their pings (reminders, reminder_pings). The server passes the real store; tests that don't use
+  // reminders pass one that's never called.
+  reminders: ReminderStore;
   // The clock, for "today" in your time zone. The server passes the real one; tests can set it.
   now: () => Date;
   // What DELETE /v1/me needs from Supabase and Apple. null when SUPABASE_SECRET_KEY isn't set: deleting then answers 503.
@@ -154,6 +159,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       draftRoutes(config.bubbles, config.users, config.now)(signedIn);
       noteRoutes(config.notes, config.users, config.now)(signedIn);
       defaultPingsRoute(config.users, config.now)(signedIn);
+      reminderRoutes(config.reminders, config.users, config.now)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);

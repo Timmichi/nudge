@@ -291,6 +291,76 @@
           "friends"
         ]
       },
+      "ReminderInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done"
+        ]
+      },
       "Friend": {
         "type": "object",
         "properties": {
@@ -567,6 +637,76 @@
           "bonusStars",
           "makesUpForBubbleId",
           "friends"
+        ]
+      },
+      "Reminder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done"
         ]
       }
     }
@@ -5808,6 +5948,167 @@
                       "type": "string",
                       "enum": [
                         "bad_request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reminders": {
+      "post": {
+        "operationId": "makeReminder",
+        "summary": "Make a reminder, for a friend or Just me",
+        "description": "pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "friendId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "what": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "details": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "happensOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "pings": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "day": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "time": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "time"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "what"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminder"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reminder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request",
+                        "past_ping",
+                        "no_ping"
                       ]
                     }
                   },

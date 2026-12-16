@@ -8,6 +8,7 @@ import { memoryUsers } from "./support/memory-users.js";
 import { unusedFriends } from "./support/unused-friends.js";
 import { unusedBubbles } from "./support/unused-bubbles.js";
 import { unusedNotes } from "./support/unused-notes.js";
+import { unusedReminders } from "./support/unused-reminders.js";
 import { unusedCheckIns } from "./support/unused-check-ins.js";
 import { stagingRoutesAllowed } from "../src/modules/debug/routes.js";
 import { initSentry, scrubEvent, StagedError } from "../src/sentry.js";
@@ -53,7 +54,7 @@ beforeEach(() => {
 function appWith(stagingRoutes: boolean) {
   return buildApp({
     auth: { supabaseUrl: "https://example.supabase.co", keys: () => Promise.reject(new Error("unused")), allowTestUsers: false },
-    users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, notes: unusedNotes, checkIns: unusedCheckIns, now: () => new Date(), deletion: null,
+    users: memoryUsers(), friends: unusedFriends, bubbles: unusedBubbles, notes: unusedNotes, reminders: unusedReminders, checkIns: unusedCheckIns, now: () => new Date(), deletion: null,
     ready: () => Promise.resolve([]),
     commit: "unknown",
     stagingRoutes,
