@@ -148,6 +148,26 @@ describe("delete, restore and Delete now", () => {
   });
 });
 
+describe("deleting a friend", () => {
+  // Spec: "Deleting a friend takes their reminders to Recently deleted with them"; restoring the friend brings back
+  // those, not one you deleted yourself before. Break: a deleted friend's reminder left live (it would still ping), or
+  // restore bringing back every deleted one.
+  it("takes their reminders to Recently deleted, and restoring them brings those back", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    const photos = await made(a, { friendId: sam, what: "Send Sam the photos" });
+    const gift = await made(a, { friendId: sam, what: "Get Sam a gift" });
+    await call(a, "DELETE", `/v1/reminders/${gift.id}`);
+    accounts.clock.now = new Date("2026-12-14T15:05:00Z");
+    expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBe(204);
+    expect((await deleted(a)).map((d) => d.what)).toEqual(["Send Sam the photos", "Get Sam a gift"]);
+    expect((await call(a, "PATCH", `/v1/reminders/${photos.id}`, { what: "x" })).statusCode).toBe(404);
+    expect((await call(a, "POST", `/v1/friends/${sam}/restore`)).statusCode).toBe(200);
+    expect((await deleted(a)).map((d) => d.what)).toEqual(["Get Sam a gift"]);
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+  });
+});
+
 describe("two accounts", () => {
   // Acceptance: "B can't read, change, tick, move, delete or restore A's reminders (404, per route)", and can't put
   // A's friend on one. Break: any query here not by the caller's own user_id.
