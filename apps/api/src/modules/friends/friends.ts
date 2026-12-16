@@ -442,12 +442,21 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
     },
     async remove(userId, now, id) {
       if (!isFriendId(id)) return "not_found";
-      // Only the friend changes: their bubbles' rows stay as they are, hidden with them (promises/read.ts).
-      const result = await pool.query(
-        "update friends set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2",
-        [userId, id, now],
-      );
-      return result.rowCount === 1 ? "deleted" : "not_found";
+      // Their bubbles' rows stay as they are, hidden with them (promises/read.ts). Their reminders go to Recently
+      // deleted with them, at the same moment, so restoring them brings back those and no others (specs/012-reminders).
+      return inTransaction(pool, async (db) => {
+        const result = await db.query<{ deleted_at: Date }>(
+          "update friends set deleted_at = coalesce(deleted_at, $3) where user_id = $1 and id = $2 returning deleted_at",
+          [userId, id, now],
+        );
+        const deletedAt = result.rows[0]?.deleted_at;
+        if (deletedAt === undefined) return "not_found";
+        await db.query(
+          "update reminders set deleted_at = $3 where user_id = $1 and friend_id = $2 and deleted_at is null",
+          [userId, id, deletedAt],
+        );
+        return "deleted";
+      });
     },
     restore(userId, timeZone, today, realToday, id) {
       if (!isFriendId(id)) return Promise.resolve(null);
@@ -464,6 +473,11 @@ export function createFriendStore(pool: pg.Pool): FriendStore {
         }
         if (deletedAt !== null) {
           await db.query("update friends set deleted_at = null where user_id = $1 and id = $2", [userId, id]);
+          await db.query("update reminders set deleted_at = null where user_id = $1 and friend_id = $2 and deleted_at = $3", [
+            userId,
+            id,
+            deletedAt,
+          ]);
           // Their open part of a promise comes back called off, so restoring never breaks a promise or reopens one:
           // when its day passed while they were hidden, the day they were deleted included (rules/promises.ts
           // restoredState; one already overdue when they were deleted waits for the check-in), or when your other

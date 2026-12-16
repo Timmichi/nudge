@@ -23,7 +23,7 @@ const unknownZone = "u.time_zone not in (select name from pg_timezone_names)";
 export async function wipeRecentlyDeleted(
   pool: pg.Pool,
   now: Date,
-): Promise<{ promises: number; friends: number; skipped: number }> {
+): Promise<{ promises: number; friends: number; reminders: number; skipped: number }> {
   const promises = await pool.query<{ user_id: string; bubble_id: string }>(
     `with ${known}
      select distinct p.user_id, b.id as bubble_id
@@ -75,5 +75,10 @@ export async function wipeRecentlyDeleted(
       return (await wipeFriend(db, userId, friendId)) ? 1 : 0;
     });
   }
-  return { promises: wipedPromises, friends: wipedFriends, skipped: skipped.rows[0]?.n ?? 0 };
+  // Reminders (F11): nothing hangs off one but its pings, which go with it.
+  const reminders = await pool.query(
+    `with ${known} delete from reminders r using known u where r.user_id = u.id and ${due("r.deleted_at")}`,
+    [now],
+  );
+  return { promises: wipedPromises, friends: wipedFriends, reminders: reminders.rowCount ?? 0, skipped: skipped.rows[0]?.n ?? 0 };
 }

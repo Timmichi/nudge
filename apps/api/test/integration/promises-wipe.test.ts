@@ -90,4 +90,20 @@ describe("the wipe of Recently deleted", () => {
     // A promise never deleted stays.
     expect((await call(paris.who, "PATCH", `/v1/bubbles/${paris.kept}`, {})).statusCode).toBe(200);
   });
+
+  // Spec F11, 11: "A deleted reminder waits 30 days in Settings › Recently deleted, like a promise." Break: reminders
+  // left out of the wipe, so they stay forever, or wiped early.
+  it("wipes a reminder on day 31, like a promise", async () => {
+    accounts.clock.now = new Date("2026-12-08T09:00:00Z");
+    const who = await signedUp("Europe/Paris");
+    const made = await call(who, "POST", "/v1/reminders", { actionId: randomUUID(), what: "Pick up Sam's jersey" });
+    const id = made.json<{ id: string }>().id;
+    accounts.clock.now = new Date("2026-12-10T09:00:00Z");
+    await call(who, "DELETE", `/v1/reminders/${id}`);
+    const left = async () => (await pool.query("select id from reminders where id = $1", [id])).rowCount;
+    await wipeRecentlyDeleted(pool, new Date("2027-01-09T09:00:00Z"));
+    expect(await left()).toBe(1);
+    await wipeRecentlyDeleted(pool, new Date("2027-01-10T09:00:00Z"));
+    expect(await left()).toBe(0);
+  });
 });
