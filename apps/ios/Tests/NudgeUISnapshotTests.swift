@@ -67,6 +67,15 @@ struct NudgeUISnapshotTests {
             ChatCardsStates([.notes]), named: "chat-note-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The listening bar (spec 010, "Speaking"): ✕, the waveform, the time and ✓; before any sound, at 0:42, and in the
+    /// last 10 seconds. Break: words showing while you talk, ✓ losing its maroon, ✕ turning maroon, the time losing its
+    /// "sec left", or the waveform's newest bar leaving the right. The glass isn't drawn off screen.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func listeningBar(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ListeningBarStates(), named: "listening-bar-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
