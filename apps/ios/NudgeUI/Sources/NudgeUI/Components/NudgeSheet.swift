@@ -400,7 +400,14 @@ private struct SheetTitleField: View {
         // Kept in step with the sheet's own, when it walks the keyboard: it gives the title the keyboard, and knows when
         // the title has it.
         .onChange(of: onReturn?.typing.wrappedValue, initial: true) { _, wanted in
-            if let wanted, wanted != typing { typing = wanted }
+            guard let wanted, wanted != typing else { return }
+            typing = wanted
+            // Asked while the sheet is still sliding up, the keyboard may not come: the sheet's Bool then says so, so
+            // asking again works (from /code-review on #506).
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if let onReturn, onReturn.typing.wrappedValue != typing { onReturn.typing.wrappedValue = typing }
+            }
         }
         .onChange(of: typing) { _, now in
             if let onReturn, onReturn.typing.wrappedValue != now { onReturn.typing.wrappedValue = now }
@@ -414,9 +421,22 @@ private struct SheetTitleField: View {
                 text
             } set: {
                 // At most What's 40 characters, as the server checks them.
-                text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
-                guard $0.contains("\n") else { return }
-                if let onReturn { onReturn.action() } else { SheetKeyboard.putAway() }
+                // Return, or words pasted on several lines (their first is kept), which only a sheet that walks the
+                // keyboard tells apart (from /code-review on #506).
+                guard $0.contains("\n") else {
+                    text = WhatField.fitted($0)
+                    return
+                }
+                if let onReturn {
+                    if ReturnKey.pressed(old: text, new: $0) {
+                        onReturn.action()
+                    } else {
+                        text = WhatField.fitted(ReturnKey.firstLine($0))
+                    }
+                } else {
+                    text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
+                    SheetKeyboard.putAway()
+                }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
