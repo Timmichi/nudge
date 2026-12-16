@@ -28,6 +28,8 @@ struct TodaySheetView: View {
             PromiseDaySheet(id: id, store: store, friends: friends)
         case .showUp(let id):
             ShowUpSheet(id: id, store: store, photos: photos, friends: friends)
+        case .welcomeBack(let waiting):
+            WelcomeBackHost(waiting: waiting, store: store, photos: photos, friends: friends)
         case .stillWantNudge(let asked):
             StillWantNudgeSheet(asked: asked, store: store)
         case .stars:

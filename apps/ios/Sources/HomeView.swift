@@ -237,7 +237,10 @@ struct HomeView: View {
             account = result
         }
         .onChange(of: scenePhase) { old, new in
+            if new == .background { today.wentAway() }
             guard old != .active && new == .active else { return }
+            // Back from a Show up now: how did it go? (asked again once Today has read the board)
+            today.cameBack()
             // Back at the front: the check-in opens by itself again if something waits. It reads now, not only when
             // the zone send loads Today, so a later read (adding a friend, say) doesn't pop it open (/code-review).
             checkIn.opensOnNextRead = true
@@ -283,10 +286,7 @@ struct HomeView: View {
 
     /// Today by the phone's clock, before the board has loaded: a Nudge day starts at 3 AM, so at 1:30 AM it's still
     /// yesterday (/code-review).
-    private var phoneToday: String {
-        let start = Calendar.current.date(byAdding: .hour, value: -BottomLine.dayStartsAtHour, to: .now) ?? .now
-        return start.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
-    }
+    private var phoneToday: String { NudgeDay.of(.now) }
 
     /// Later: the sheet closes and says until when (main spec F7); the pill under the strip brings it back.
     private func laterCheckIn() {
