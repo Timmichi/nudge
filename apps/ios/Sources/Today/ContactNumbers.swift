@@ -47,7 +47,8 @@ enum ContactNumbers {
         // contact not shared can't be told from one deleted: Settings covers both.
         case .recordDoesNotExist?, .recordIdentifierInvalid?: return fullAccess ? .gone : .notAllowed
         case .authorizationDenied?: return .notAllowed
-        default: return .failed
+        // Anything else: with full access reading again may work; with limited access Settings covers it, as above.
+        default: return fullAccess ? .failed : .notAllowed
         }
     }
 
@@ -68,11 +69,12 @@ enum ContactNumbers {
 
     /// The link that starts a call, `tel:` or `facetime:`: the number's digits, a leading +, and * and #, so spaces and
     /// brackets never break it. An extension or pause ("x89", "ext. 89", ",89") is left off rather than run on to the
-    /// number. A word stands for part of the number (1-800-FLOWERS, 1-800-555-HELP), dialled as its keypad digits,
-    /// unless it can't be: a lone p or w (a pause, "555-1234p89"), a lowercase word after a space (a label, "555-1234
-    /// work"), or any word once 10 digits are read (a whole number, "555 123 4567 Work"). Those end the number. The
-    /// invisible direction marks Contacts can put around a number are dropped first, so they never hide its +.
-    /// FaceTime can't dial a code with * or # (*86): none.
+    /// number. A word joined to the number by a hyphen or a dot stands for part of it (1-800-FLOWERS, 1-800-555-HELP),
+    /// dialled as its keypad digits. Any other word ends the number: one after a space (a label, "555-1234 Home"), a
+    /// lone p or w (a pause, "555-1234p89"), one with a letter no key has ("Café"), and any word once 10 digits are
+    /// read. When that leaves fewer than 7 digits ("1 800 FLOWERS") there's no link, rather than a cut-off number that
+    /// rings someone else. The invisible direction marks Contacts can put around a number are dropped first, so they
+    /// never hide its +. FaceTime can't dial a code with * or # (*86): none.
     static func callLink(_ number: String, _ way: Way = .phone) -> URL? {
         let visible = String(
             String.UnicodeScalarView(number.unicodeScalars.filter { $0.properties.generalCategory != .format }))
@@ -82,28 +84,28 @@ enum ContactNumbers {
         guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
         var kept = ""
         var digits = 0
-        var afterSpace = false
+        // Whether the next word would be joined to the number: right after a digit, a hyphen, a dot or another word.
+        var joined = false
         var rest = main[...]
-        reading: while let character = rest.first {
+        while let character = rest.first {
             if character.isLetter {
                 let word = rest.prefix(while: \.isLetter)
+                let keys = word.compactMap { keypad[Character($0.lowercased())] }
                 let pause = word.count == 1 && ["p", "w"].contains(word.lowercased())
-                let label = afterSpace && word == word.lowercased()
-                guard !pause, !label, digits < 10 else { break }
-                for letter in word {
-                    guard let digit = keypad[Character(letter.lowercased())] else { break reading }
-                    kept.append(digit)
-                    digits += 1
+                guard joined, !pause, keys.count == word.count, digits < 10 else {
+                    if digits < 7 { return nil }
+                    break
                 }
+                kept.append(contentsOf: keys)
+                digits += keys.count
                 rest = rest.dropFirst(word.count)
-                afterSpace = false
                 continue
             }
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
                 kept.append(character)
                 if character.isNumber { digits += 1 }
             }
-            afterSpace = character.isWhitespace
+            joined = character.isNumber || character == "-" || character == "."
             rest = rest.dropFirst()
         }
         if way == .faceTime, kept.contains(where: { $0 == "*" || $0 == "#" }) { return nil }

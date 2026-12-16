@@ -76,7 +76,13 @@ struct ShowUpTests {
         // From /code-review: letters after 7 digits are still part of the number. Keypad: H4 E3 L5 P7.
         #expect(ContactNumbers.callLink("1-800-555-HELP")?.absoluteString == "tel:18005554357")
         #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
-        #expect(ContactNumbers.callLink("1 800 FLOWERS")?.absoluteString == "tel:18003569377")
+        // From /code-review: a word after a space can't be told from a label ("555-1234 Home"), so it ends the
+        // number; with too few digits left, nothing is called rather than a cut-off number.
+        #expect(ContactNumbers.callLink("555-1234 Home")?.absoluteString == "tel:5551234")
+        #expect(ContactNumbers.callLink("1 800 FLOWERS") == nil)
+        #expect(ContactNumbers.callLink("1 800 flowers") == nil)
+        // From /code-review: a word with a letter no key has adds none of its letters.
+        #expect(ContactNumbers.callLink("555-1234-Café")?.absoluteString == "tel:5551234")
         // GO, then FEDEX: each word stands for digits (keypad: G4 O6, F3 E3 D3 E3 X9).
         #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
     }
@@ -101,7 +107,8 @@ struct ShowUpTests {
         #expect(ContactNumbers.lookup(after: deleted, fullAccess: true) == .gone)
         #expect(ContactNumbers.lookup(after: deleted, fullAccess: false) == .notAllowed)
         #expect(ContactNumbers.lookup(after: failed, fullAccess: true) == .failed)
-        #expect(ContactNumbers.lookup(after: failed, fullAccess: false) == .failed)
+        // From /code-review: with limited access an unknown error still sends you to Settings, as before.
+        #expect(ContactNumbers.lookup(after: failed, fullAccess: false) == .notAllowed)
     }
 
     /// Breaks if FaceTime (Tim, 2026-12-15) cleans a number differently from Call, so it rings someone else, or offers a
