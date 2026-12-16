@@ -256,6 +256,25 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/check-in`.
     /// - Remark: Generated from `#/paths//v1/check-in/post(submitCheckIn)`.
     func submitCheckIn(_ input: Operations.submitCheckIn.Input) async throws -> Operations.submitCheckIn.Output
+    /// Your stars this week against 800, and what each kind earns
+    ///
+    /// - Remark: HTTP `GET /v1/stars`.
+    /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
+    func getStars(_ input: Operations.getStars.Input) async throws -> Operations.getStars.Output
+    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    ///
+    /// month is YYYY-MM, this month when left out. Days with no row had nothing on them (quiet).
+    ///
+    /// - Remark: HTTP `GET /v1/streak`.
+    /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
+    func getStreak(_ input: Operations.getStreak.Input) async throws -> Operations.getStreak.Output
+    /// The app has shown this streak, and the lost sheet for lostOn
+    ///
+    /// Ends wentUp on GET /v1/today until the streak changes again, and clears lost only when its day is lostOn, so a late call never clears a newer loss.
+    ///
+    /// - Remark: HTTP `POST /v1/streak/seen`.
+    /// - Remark: Generated from `#/paths//v1/streak/seen/post(streakSeen)`.
+    func streakSeen(_ input: Operations.streakSeen.Input) async throws -> Operations.streakSeen.Output
     /// Staging only: replace your sample bubbles with fresh ones, and set your first friends' rhythms
     ///
     /// Seven bubbles: a promise to yourself, then for your first three friends today's promise, a birthday, rhythm nudges, a just-in-time nudge and a promise in two days (six with two friends). Each rhythm nudge is linked to its friend, and those friends are changed to match: rhythms of 7, 14 and 30 days due today, in 3 days and in 6, no rhythm change waiting, no break, added 400 days ago; their own open rhythm nudge is replaced. 404 on production, where the route doesn't exist.
@@ -813,6 +832,43 @@ extension APIProtocol {
         body: Operations.submitCheckIn.Input.Body
     ) async throws -> Operations.submitCheckIn.Output {
         try await submitCheckIn(Operations.submitCheckIn.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Your stars this week against 800, and what each kind earns
+    ///
+    /// - Remark: HTTP `GET /v1/stars`.
+    /// - Remark: Generated from `#/paths//v1/stars/get(getStars)`.
+    internal func getStars(headers: Operations.getStars.Input.Headers = .init()) async throws -> Operations.getStars.Output {
+        try await getStars(Operations.getStars.Input(headers: headers))
+    }
+    /// Your streak, best, days showed up, the next milestone, and a month's settled days
+    ///
+    /// month is YYYY-MM, this month when left out. Days with no row had nothing on them (quiet).
+    ///
+    /// - Remark: HTTP `GET /v1/streak`.
+    /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.
+    internal func getStreak(
+        query: Operations.getStreak.Input.Query = .init(),
+        headers: Operations.getStreak.Input.Headers = .init()
+    ) async throws -> Operations.getStreak.Output {
+        try await getStreak(Operations.getStreak.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// The app has shown this streak, and the lost sheet for lostOn
+    ///
+    /// Ends wentUp on GET /v1/today until the streak changes again, and clears lost only when its day is lostOn, so a late call never clears a newer loss.
+    ///
+    /// - Remark: HTTP `POST /v1/streak/seen`.
+    /// - Remark: Generated from `#/paths//v1/streak/seen/post(streakSeen)`.
+    internal func streakSeen(
+        headers: Operations.streakSeen.Input.Headers = .init(),
+        body: Operations.streakSeen.Input.Body
+    ) async throws -> Operations.streakSeen.Output {
+        try await streakSeen(Operations.streakSeen.Input(
             headers: headers,
             body: body
         ))

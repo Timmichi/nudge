@@ -29,6 +29,7 @@ import type { NudgeMaker } from "./modules/nudges/night.js";
 import { nudgeDebugRoutes } from "./modules/nudges/debug-routes.js";
 import type { PretendDays } from "./modules/nudges/pretend-days.js";
 import { checkInRoutes } from "./modules/checkin/routes.js";
+import { streakRoutes } from "./modules/checkin/streak-routes.js";
 import type { CheckInStore } from "./modules/checkin/store.js";
 import type { ReadinessCheck } from "./modules/health/readiness.js";
 import { healthRoutes } from "./modules/health/routes.js";
@@ -154,6 +155,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
+      streakRoutes(config.checkIns, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes && config.nudges !== undefined) {
         nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now, config.checkIns)(signedIn);
