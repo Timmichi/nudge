@@ -70,7 +70,8 @@ describe("PATCH /v1/bubbles/:id", () => {
     expect(late.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 } });
   });
 
-  // Break: a make-up (Pick a new day counts as moved: no bonus) earning one by being moved away and back to its day.
+  // Break: a make-up (Pick a new day counts as moved: no bonus) earning one by being moved away and back to its day,
+  // also once its link to the broken promise is gone (the original deleted for good empties it).
   it("never gives a make-up the bonus, moved back or not", async () => {
     await pool.query("update bubble_members set state = 'missed' where bubble_id = $1", [basketball]);
     accounts.clock.now = saturday;
@@ -79,6 +80,10 @@ describe("PATCH /v1/bubbles/:id", () => {
     await patch(a, id, { day: "2026-12-15", actionId: randomUUID() });
     const back = await patch(a, id, { day: "2026-12-14", actionId: randomUUID() });
     expect(back.json()).toMatchObject({ bubble: { day: "2026-12-14", firstDay: "2026-12-14", keptYourWord: false } });
+    await pool.query("update bubbles set makes_up_for_bubble_id = null where id = $1", [id]);
+    await patch(a, id, { day: "2026-12-15", actionId: randomUUID() });
+    const unlinked = await patch(a, id, { day: "2026-12-14", actionId: randomUUID() });
+    expect(unlinked.json()).toMatchObject({ bubble: { day: "2026-12-14", makesUpForBubbleId: null, keptYourWord: false } });
   });
 
   // Break: Undo of the move back leaving the bonus on offer though the promise is on the later day again.
