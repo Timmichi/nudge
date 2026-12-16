@@ -16,6 +16,7 @@ import { atStake, dayResult, streakOf, type Settled, type Streak } from "../../r
 import type { Db, FriendOn } from "../promises/read.js";
 import { brokenOn, closeRows, settleDay, settledDays, toToday, waitingRows, type DaySettled, type Waiting, type You } from "./settle.js";
 import { doneFor } from "./settle-pips.js";
+import { summaryOf, type Summary } from "./summary.js";
 
 export interface Person {
   id: string;
@@ -81,6 +82,8 @@ export interface CheckInStore {
   read(person: Person, now: Date): Promise<CheckIn>;
   // Answers every waiting day's rows (optional ones may be left blank and settle as they stand), then settles them.
   submit(person: Person, now: Date, given: Given[]): Promise<Submitted>;
+  // What Today shows of the streak, stars and check-in (summary.ts). Settles what's due; never starts a day's 12 hours.
+  summary(person: Person, now: Date): Promise<Summary>;
 }
 
 // "Did it another day" (a day from the last 7, today included) and "Priya cancelled" follow only a No on a promise
@@ -119,7 +122,7 @@ async function makeUpKept(
   return (await keepRows(db, userId, bubble, bubble.rows, on, today)).awards;
 }
 
-const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
+export const lock = (db: Db, userId: string) => db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
 
 const kindOf = (row: Waiting): CheckInRow["kind"] => (row.kind === "promise" ? "promise" : (row.nudgeType ?? "just_in_time"));
 
@@ -187,7 +190,7 @@ async function settlingBetween(
 
 // What's due now, inside the caller's transaction.
 // upTo: settle no day after it (Submit settles each day before answering the next).
-async function settleDueIn(db: Db, person: Person, now: Date, upTo?: string): Promise<DaySettled[]> {
+export async function settleDueIn(db: Db, person: Person, now: Date, upTo?: string): Promise<DaySettled[]> {
   const today = todayFor(person, now).date;
   const clock = clockFor(person, now);
   const you = { id: person.id, timeZone: person.timeZone };
@@ -236,6 +239,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
     });
   return {
     settleDue,
+    summary: summaryOf(pool),
     async settleEveryone(now, onError) {
       const people = await pool.query<Person>(
         `select id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead" from users order by id`,

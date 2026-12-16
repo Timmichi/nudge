@@ -26,11 +26,16 @@ export interface Waiting extends WaitingRow {
 // Your open rows from days before `today`, by day, oldest first: promises and nudges from their day. A nudge with no
 // day and an overdue rhythm nudge stay on Today (rules/today.ts isOnBoard, stillOverdue), and a nudge hidden on its day
 // (a break, birthday nudges off) is on no board: they wait for nothing.
-export async function waitingRows(db: Db, you: You, today: string): Promise<Waiting[]> {
+export const waitingRows = (db: Db, you: You, today: string): Promise<Waiting[]> => openRows(db, you, today, "b.day < $2");
+
+// Today's open rows, each with whether it needs an answer for today to clear (GET /today's provisional streak).
+export const todayRows = (db: Db, you: You, today: string): Promise<Waiting[]> => openRows(db, you, today, "b.day = $2");
+
+async function openRows(db: Db, you: You, today: string, days: "b.day < $2" | "b.day = $2"): Promise<Waiting[]> {
   const bubbles = await readBubbles(
     db,
     you.id,
-    `p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and b.day < $2`,
+    `p.state = 'open' and b.deleted_at is null and b.kind in ('promise', 'nudge') and ${days}`,
     [today],
   );
   const rows: Waiting[] = [];

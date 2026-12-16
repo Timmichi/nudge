@@ -1,0 +1,97 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// GET /v1/today's streak, stars and "to settle" (specs/008-stars-streak "The API" and "Before 3 AM"), end to end on
+// the real database with the clock faked. Every expected answer is the spec's, worked out by hand: a Meet up is 80
+// stars, a Text 10. Days are Paris days; a day ends at 3 AM (02:00 UTC in December).
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+let accounts: TestAccounts;
+const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
+const at = (iso: string) => new Date(iso);
+
+interface Today {
+  streak: { days: number; state: string; monthRing: boolean; wentUp: { from: number; to: number; milestone: number | null } | null; lost: unknown };
+  stars: { total: number; week: number };
+  toSettle: { count: number; closesAt: string | null } | null;
+}
+const today = async (who: Signed) => (await call(who, "GET", "/v1/today")).json<Today>();
+const done = (who: Signed, id: string) => call(who, "POST", `/v1/bubbles/${id}/done`, { actionId: randomUUID() });
+const promise = async (who: Signed, day: string, friendIds: string[], countsAs = "meet_up") =>
+  (await make(who, { day, friendIds, countsAs })).json<{ id: string }>().id;
+
+let a: Signed;
+let sam: string;
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+});
+
+beforeEach(async () => {
+  accounts.clock.now = at("2026-12-10T09:00:00Z"); // Thursday Dec 10, 10 AM in Paris
+  a = await signedUp("Europe/Paris");
+  sam = await friend(a, "Sam");
+  await pool.query("update users set created_at = $2 where id = $1", [a.id, accounts.clock.now]);
+});
+
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+describe("GET /v1/today: the streak and stars chips", () => {
+  // Break: the new fields missing, or a streak or stars that don't start at nothing.
+  it("starts at nothing", async () => {
+    expect(await today(a)).toMatchObject({
+      streak: { days: 0, state: "none", monthRing: false, wentUp: null, lost: null },
+      stars: { total: 0, week: 0 },
+      toSettle: null,
+    });
+  });
+
+  // "Before 3 AM … the streak can already go up: when the last open thing on Today is answered on a day you showed up
+  // for someone", and an Undo takes it back. Break: today counted while something's open, or kept after the Undo.
+  it("counts today once its last open thing is done, and takes it back on an Undo", async () => {
+    const basketball = await promise(a, "2026-12-10", [sam]);
+    const soup = await promise(a, "2026-12-10", [sam], "text");
+    await done(a, basketball);
+    expect((await today(a)).streak).toMatchObject({ days: 0, state: "none" });
+    const last = (await done(a, soup)).json<{ changeId: string }>();
+    expect((await today(a)).streak).toEqual({ days: 1, state: "going", monthRing: false, wentUp: { from: 0, to: 1, milestone: null }, lost: null });
+    // Sam's stars once a day: the meet-up's 80 (the text after it adds nothing).
+    expect((await today(a)).stars).toEqual({ total: 80, week: 80 });
+    await call(a, "POST", `/v1/bubbles/${soup}/undo`, { changeId: last.changeId });
+    expect((await today(a)).streak).toMatchObject({ days: 0, state: "none", wentUp: null });
+  });
+
+  // "A day with something still waiting puts the streak on hold", and the pill counts its rows; the closing time only
+  // once the check-in has shown it. Break: yesterday's open promise not waiting, or GET /today starting its 12 hours.
+  it("is on hold while yesterday waits, with the rows to settle and their closing time once shown", async () => {
+    await promise(a, "2026-12-10", [sam]);
+    accounts.clock.now = at("2026-12-11T09:00:00Z"); // Friday 10 AM
+    expect(await today(a)).toMatchObject({ streak: { state: "on_hold" }, toSettle: { count: 1, closesAt: null } });
+    await call(a, "GET", "/v1/check-in");
+    expect((await today(a)).toSettle).toEqual({ count: 1, closesAt: "2026-12-11T21:00:00.000Z" });
+  });
+
+  // Settled days count, the ring shows a month with no miss, and one miss puts the streak at risk (never miss twice).
+  // Break: settled days not counted, or a miss shown as going.
+  it("counts settled days, rings the month, and is at risk the day after a miss", async () => {
+    await done(a, await promise(a, "2026-12-10", [sam]));
+    accounts.clock.now = at("2026-12-11T09:00:00Z"); // Friday: Thursday settles as showed up
+    expect((await today(a)).streak).toMatchObject({ days: 1, state: "going", monthRing: true });
+    const friday = await promise(a, "2026-12-11", [sam]);
+    await call(a, "POST", `/v1/bubbles/${friday}/call-off`, { actionId: randomUUID(), countsAsBroken: true });
+    accounts.clock.now = at("2026-12-12T09:00:00Z"); // Saturday: Friday settles as missed
+    expect((await today(a)).streak).toMatchObject({ days: 1, state: "at_risk", monthRing: false });
+  });
+
+  // Break: B seeing A's streak or stars.
+  it("shows only your own", async () => {
+    await done(a, await promise(a, "2026-12-10", [sam]));
+    const b = await signedUp("Europe/Paris");
+    expect(await today(b)).toMatchObject({ streak: { days: 0 }, stars: { total: 0 } });
+  });
+});

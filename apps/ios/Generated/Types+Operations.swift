@@ -4791,25 +4791,195 @@ internal enum Operations {
                         internal var days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload
                         /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/rerollsPaused`.
                         internal var rerollsPaused: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak`.
+                        internal struct streakPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/days`.
+                            internal var days: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/state`.
+                            internal enum statePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case going = "going"
+                                case at_risk = "at_risk"
+                                case on_hold = "on_hold"
+                                case none = "none"
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/state`.
+                            internal var state: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.statePayload
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/monthRing`.
+                            internal var monthRing: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/wentUp`.
+                            internal struct wentUpPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/wentUp/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/wentUp/to`.
+                                internal var to: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/wentUp/milestone`.
+                                internal var milestone: Swift.Int?
+                                /// Creates a new `wentUpPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - from:
+                                ///   - to:
+                                ///   - milestone:
+                                internal init(
+                                    from: Swift.Int,
+                                    to: Swift.Int,
+                                    milestone: Swift.Int? = nil
+                                ) {
+                                    self.from = from
+                                    self.to = to
+                                    self.milestone = milestone
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case from
+                                    case to
+                                    case milestone
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/wentUp`.
+                            internal var wentUp: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload?
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/lost`.
+                            internal struct lostPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/lost/on`.
+                                internal var on: Swift.String
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/lost/from`.
+                                internal var from: Swift.Int
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/lost/best`.
+                                internal var best: Swift.Int
+                                /// Creates a new `lostPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - on:
+                                ///   - from:
+                                ///   - best:
+                                internal init(
+                                    on: Swift.String,
+                                    from: Swift.Int,
+                                    best: Swift.Int
+                                ) {
+                                    self.on = on
+                                    self.from = from
+                                    self.best = best
+                                }
+                                internal enum CodingKeys: String, CodingKey {
+                                    case on
+                                    case from
+                                    case best
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak/lost`.
+                            internal var lost: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.lostPayload?
+                            /// Creates a new `streakPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - days:
+                            ///   - state:
+                            ///   - monthRing:
+                            ///   - wentUp:
+                            ///   - lost:
+                            internal init(
+                                days: Swift.Int,
+                                state: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.statePayload,
+                                monthRing: Swift.Bool,
+                                wentUp: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.wentUpPayload? = nil,
+                                lost: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload.lostPayload? = nil
+                            ) {
+                                self.days = days
+                                self.state = state
+                                self.monthRing = monthRing
+                                self.wentUp = wentUp
+                                self.lost = lost
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case days
+                                case state
+                                case monthRing
+                                case wentUp
+                                case lost
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/streak`.
+                        internal var streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload?
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars`.
+                        internal struct starsPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars/total`.
+                            internal var total: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars/week`.
+                            internal var week: Swift.Int
+                            /// Creates a new `starsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - total:
+                            ///   - week:
+                            internal init(
+                                total: Swift.Int,
+                                week: Swift.Int
+                            ) {
+                                self.total = total
+                                self.week = week
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case total
+                                case week
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/stars`.
+                        internal var stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload?
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle`.
+                        internal struct toSettlePayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle/count`.
+                            internal var count: Swift.Int
+                            /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle/closesAt`.
+                            internal var closesAt: Swift.String?
+                            /// Creates a new `toSettlePayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - count:
+                            ///   - closesAt:
+                            internal init(
+                                count: Swift.Int,
+                                closesAt: Swift.String? = nil
+                            ) {
+                                self.count = count
+                                self.closesAt = closesAt
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case count
+                                case closesAt
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/toSettle`.
+                        internal var toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload?
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - hasFriends:
                         ///   - days:
                         ///   - rerollsPaused:
+                        ///   - streak:
+                        ///   - stars:
+                        ///   - toSettle:
                         internal init(
                             hasFriends: Swift.Bool,
                             days: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayload,
-                            rerollsPaused: Swift.Bool
+                            rerollsPaused: Swift.Bool,
+                            streak: Operations.getToday.Output.Ok.Body.jsonPayload.streakPayload? = nil,
+                            stars: Operations.getToday.Output.Ok.Body.jsonPayload.starsPayload? = nil,
+                            toSettle: Operations.getToday.Output.Ok.Body.jsonPayload.toSettlePayload? = nil
                         ) {
                             self.hasFriends = hasFriends
                             self.days = days
                             self.rerollsPaused = rerollsPaused
+                            self.streak = streak
+                            self.stars = stars
+                            self.toSettle = toSettle
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case hasFriends
                             case days
                             case rerollsPaused
+                            case streak
+                            case stars
+                            case toSettle
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/application\/json`.

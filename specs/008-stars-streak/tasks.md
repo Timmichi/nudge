@@ -28,6 +28,7 @@ Server
 - [ ] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
   `wentUp` and `lost` once each, then gone after `seen`; a bubble that would add nothing has `stars` 0 and shows no number
   (never "★ 0"; the bubble part shipped early, 2026-12-15).
+  `/today`'s fields: done (`test/integration/today-streak.test.ts`).
 
 iOS
 - [ ] **8. The check-in sheet and the "to settle" pill** (frames `Sheet/check-in · …`, `Toast · to settle`). Shows:

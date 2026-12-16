@@ -1,0 +1,80 @@
+// What Today shows of the streak, the stars and the check-in (specs/008-stars-streak "The API", GET /today): settles
+// what's due first, as the check-in does, but never starts a day's 12 hours (only the check-in sheet does).
+import type pg from "pg";
+import { inTransaction } from "../../db.js";
+import { todayFor } from "../../rules/day.js";
+import { weekOf } from "../../rules/stars.js";
+import { monthRing, stateOf, streakOf, wentUp, type Settled, type StreakState } from "../../rules/streak.js";
+import { addDays } from "../../rules/today.js";
+import { brokenOn, settledDays, todayRows, waitingRows } from "./settle.js";
+import { doneFor } from "./settle-pips.js";
+import { lock, settleDueIn, type Person } from "./store.js";
+
+export interface Summary {
+  streak: {
+    days: number;
+    state: StreakState;
+    monthRing: boolean;
+    // Since the app last showed the number (POST /streak/seen): the full-screen moment, and the lost sheet.
+    wentUp: { from: number; to: number; milestone: number | null } | null;
+    lost: { on: string; from: number; best: number } | null;
+  };
+  // All your stars, and this week's (Monday to Sunday) against the 800.
+  stars: { total: number; week: number };
+  // What waits in the check-in: how many rows, and when the soonest closes once the check-in has shown it.
+  toSettle: { count: number; closesAt: Date | null } | null;
+}
+
+// Today as settling will judge it, if nothing changes before 3 AM (spec "Before 3 AM"): every row on it that needs an
+// answer is answered, nothing broke, and something was done for someone. Provisional: an Undo takes it back down.
+async function clearedToday(db: Parameters<typeof brokenOn>[0], you: { id: string; timeZone: string }, today: string): Promise<boolean> {
+  const open = (await todayRows(db, you, today)).filter((r) => r.required);
+  if (open.length > 0) return false;
+  if (((await brokenOn(db, you, today)).rowCount ?? 0) > 0) return false;
+  return (await doneFor(db, you, today, today)).size > 0;
+}
+
+export function summaryOf(pool: pg.Pool) {
+  return (person: Person, now: Date): Promise<Summary> =>
+    inTransaction(pool, async (db) => {
+      await lock(db, person.id);
+      await settleDueIn(db, person, now);
+      const today = todayFor(person, now).date;
+      const you = { id: person.id, timeZone: person.timeZone };
+      const waiting = await waitingRows(db, you, today);
+      // Only a row that must be answered holds the streak; a day with optional rows only settles as it stands.
+      const onHold = waiting.some((r) => r.required);
+      const settled = await settledDays(db, you);
+      const counted: Settled[] = !onHold && (await clearedToday(db, you, today)) ? [...settled, { day: today, result: "showed_up" }] : settled;
+      const streak = streakOf(counted);
+      let toSettle: Summary["toSettle"] = null;
+      if (waiting.length > 0) {
+        const days = [...new Set(waiting.map((r) => r.day))];
+        const clocks = await db.query<{ closes_at: Date | null }>(
+          "select min(closes_at) as closes_at from check_in_days where user_id = $1 and day = any($2::date[]) and settled_at is null",
+          [person.id, days],
+        );
+        toSettle = { count: waiting.length, closesAt: clocks.rows[0]?.closes_at ?? null };
+      }
+      const user = await db.query<{ streak_seen: number; streak_lost: Summary["streak"]["lost"]; total: number; week: number }>(
+        `select u.streak_seen, u.streak_lost,
+           (select coalesce(sum(amount), 0)::int from star_events where user_id = u.id) as total,
+           (select coalesce(sum(amount), 0)::int from star_events where user_id = u.id and day between $2::date and $3::date) as week
+         from users u where u.id = $1`,
+        [person.id, weekOf(today), addDays(weekOf(today), 6)],
+      );
+      const row = user.rows[0];
+      if (row === undefined) throw new Error("the account being read has no row");
+      return {
+        streak: {
+          days: streak.days,
+          state: stateOf(streak, onHold),
+          monthRing: monthRing(settled, today),
+          wentUp: wentUp(row.streak_seen, streak.days),
+          lost: row.streak_lost,
+        },
+        stars: { total: row.total, week: row.week },
+        toSettle,
+      };
+    });
+}

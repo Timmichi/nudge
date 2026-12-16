@@ -70,7 +70,7 @@ export interface AppConfig {
   // Tests that don't use them leave it out.
   nudges?: { maker: NudgeMaker; days: PretendDays };
   // The check-in (F7). Tests that don't use it leave it out.
-  checkIns?: CheckInStore;
+  checkIns: CheckInStore;
 }
 
 // A 204 never has a body, but a Zod schema can't say "no body", so openapi.json would promise JSON and the generated
@@ -143,7 +143,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       answerBadRequests(signedIn);
       meRoutes(config.users, config.deletion)(signedIn);
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
-      todayRoutes(config.bubbles, config.users, config.now)(signedIn);
+      todayRoutes(config.bubbles, config.users, config.now, config.checkIns)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);
       changeRoutes(config.bubbles, config.users, config.now)(signedIn);
       answerRoutes(config.bubbles, config.users, config.now)(signedIn);
@@ -153,7 +153,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       noteRoutes(config.notes, config.users, config.now)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
-      if (config.checkIns !== undefined) checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
+      checkInRoutes(config.checkIns, config.users, config.now)(signedIn);
       if (config.stagingRoutes) sampleRoutes(config.bubbles, config.users, config.now)(signedIn);
       if (config.stagingRoutes && config.nudges !== undefined) {
         nudgeDebugRoutes(config.nudges.maker, config.nudges.days, config.users, config.now, config.checkIns)(signedIn);
