@@ -13592,6 +13592,680 @@ internal enum Operations {
             }
         }
     }
+    /// Save as a note: every line on today's note, or none
+    ///
+    /// For a message too long for Nudge: the app splits it into lines (each 1 to 500 characters, every character kept) and sends them all. 201 the lines, all saved in one go; a resend (every actionId saved) answers them (200) and saves nothing. 422 crisis when the words mention suicide or self-harm: the app shows the crisis screen, and nothing is saved. 409 note_full when today's note hasn't room (20,000 characters a day): nothing is saved. 400 when a friend isn't yours.
+    ///
+    /// - Remark: HTTP `POST /v1/notes/today/lines/batch`.
+    /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)`.
+    internal enum addNoteLines {
+        internal static let id: Swift.String = "addNoteLines"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.addNoteLines.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.addNoteLines.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.addNoteLines.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json/linesPayload`.
+                    internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json/linesPayload/actionId`.
+                        internal var actionId: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json/linesPayload/friendIds`.
+                        internal var friendIds: [Swift.String]
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json/linesPayload/text`.
+                        internal var text: Swift.String
+                        /// Creates a new `linesPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - actionId:
+                        ///   - friendIds:
+                        ///   - text:
+                        internal init(
+                            actionId: Swift.String,
+                            friendIds: [Swift.String],
+                            text: Swift.String
+                        ) {
+                            self.actionId = actionId
+                            self.friendIds = friendIds
+                            self.text = text
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case actionId
+                            case friendIds
+                            case text
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json/lines`.
+                    internal typealias linesPayload = [Operations.addNoteLines.Input.Body.jsonPayload.linesPayloadPayload]
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/json/lines`.
+                    internal var lines: Operations.addNoteLines.Input.Body.jsonPayload.linesPayload
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - lines:
+                    internal init(lines: Operations.addNoteLines.Input.Body.jsonPayload.linesPayload) {
+                        self.lines = lines
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case lines
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/requestBody/content/application\/json`.
+                case json(Operations.addNoteLines.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.addNoteLines.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.addNoteLines.Input.Headers = .init(),
+                body: Operations.addNoteLines.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/linesPayload`.
+                        internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/linesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/linesPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/linesPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/linesPayload/friendIds`.
+                            internal var friendIds: [Swift.String]
+                            /// Creates a new `linesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - text:
+                            ///   - day:
+                            ///   - friendIds:
+                            internal init(
+                                id: Swift.String,
+                                text: Swift.String,
+                                day: Swift.String,
+                                friendIds: [Swift.String]
+                            ) {
+                                self.id = id
+                                self.text = text
+                                self.day = day
+                                self.friendIds = friendIds
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case text
+                                case day
+                                case friendIds
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/lines`.
+                        internal typealias linesPayload = [Operations.addNoteLines.Output.Ok.Body.jsonPayload.linesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/json/lines`.
+                        internal var lines: Operations.addNoteLines.Output.Ok.Body.jsonPayload.linesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - lines:
+                        internal init(lines: Operations.addNoteLines.Output.Ok.Body.jsonPayload.linesPayload) {
+                            self.lines = lines
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case lines
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/200/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.addNoteLines.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.addNoteLines.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/linesPayload`.
+                        internal struct linesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/linesPayload/id`.
+                            internal var id: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/linesPayload/text`.
+                            internal var text: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/linesPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/linesPayload/friendIds`.
+                            internal var friendIds: [Swift.String]
+                            /// Creates a new `linesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - text:
+                            ///   - day:
+                            ///   - friendIds:
+                            internal init(
+                                id: Swift.String,
+                                text: Swift.String,
+                                day: Swift.String,
+                                friendIds: [Swift.String]
+                            ) {
+                                self.id = id
+                                self.text = text
+                                self.day = day
+                                self.friendIds = friendIds
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case id
+                                case text
+                                case day
+                                case friendIds
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/lines`.
+                        internal typealias linesPayload = [Operations.addNoteLines.Output.Created.Body.jsonPayload.linesPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/json/lines`.
+                        internal var lines: Operations.addNoteLines.Output.Created.Body.jsonPayload.linesPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - lines:
+                        internal init(lines: Operations.addNoteLines.Output.Created.Body.jsonPayload.linesPayload) {
+                            self.lines = lines
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case lines
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/201/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.Created.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.Created.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.Created.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.addNoteLines.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            internal var created: Operations.addNoteLines.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/400/content/json/error`.
+                        internal var error: Operations.addNoteLines.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addNoteLines.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/400/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.addNoteLines.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.addNoteLines.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/401/content/json/error`.
+                        internal var error: Operations.addNoteLines.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addNoteLines.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/401/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.addNoteLines.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.addNoteLines.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/404/content/json/error`.
+                        internal var error: Operations.addNoteLines.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addNoteLines.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/404/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.addNoteLines.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.addNoteLines.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case note_full = "note_full"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content/json/error`.
+                        internal var error: Operations.addNoteLines.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addNoteLines.Output.Conflict.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/409/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.addNoteLines.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.addNoteLines.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct UnprocessableContent: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/422/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/422/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/422/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case crisis = "crisis"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/422/content/json/error`.
+                        internal var error: Operations.addNoteLines.Output.UnprocessableContent.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.addNoteLines.Output.UnprocessableContent.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/notes/today/lines/batch/POST/responses/422/content/application\/json`.
+                    case json(Operations.addNoteLines.Output.UnprocessableContent.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.addNoteLines.Output.UnprocessableContent.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.addNoteLines.Output.UnprocessableContent.Body
+                /// Creates a new `UnprocessableContent`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.addNoteLines.Output.UnprocessableContent.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/notes/today/lines/batch/post(addNoteLines)/responses/422`.
+            ///
+            /// HTTP response code: `422 unprocessableContent`.
+            case unprocessableContent(Operations.addNoteLines.Output.UnprocessableContent)
+            /// The associated value of the enum case if `self` is `.unprocessableContent`.
+            ///
+            /// - Throws: An error if `self` is not `.unprocessableContent`.
+            /// - SeeAlso: `.unprocessableContent`.
+            internal var unprocessableContent: Operations.addNoteLines.Output.UnprocessableContent {
+                get throws {
+                    switch self {
+                    case let .unprocessableContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unprocessableContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Add a line to today's note, tagged to friends
     ///
     /// "Anything to remember about Noah?": the line (1 to 500 characters) goes on today's note (made if there's none), tagged to every friend sent. 201 the line; a resend with the same actionId answers the line already saved (200) and saves nothing. 400 when a friend isn't yours.

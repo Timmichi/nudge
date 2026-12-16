@@ -122,7 +122,7 @@ way past, and each has a test.
 7. **No persona.** The prompt forbids a human name, feelings, or questions about how you feel; the evals check it.
    This keeps Nudge a productivity tool, outside California's and New York's AI-companion laws.
 8. **Consent and labels.** A one-time consent sheet (copy below), shown the first time you actually send something
-   to Nudge: a typed message sent, or ✓ after speaking. Opening the chat, tapping a suggestion chip or a card, or
+   to Nudge: a typed message sent, ✓ after speaking, or the first Text draft (Show up now on a Text bubble, once drafts check it). Opening the chat, tapping a suggestion chip or a card, or
    tapping an Ask Nudge pill never shows it (Tim, 2026-12-16); "Not now" keeps everything
    working by hand, and the bar saves your words as a note. An "AI" tag on Nudge's lines and on each proposed
    card, idea and draft. **Report** on every AI item opens Mail to the support address with the item's id and words
@@ -130,7 +130,7 @@ way past, and each has a test.
    is published in Settings › Help and on the App Store page.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
-   all of it goes in the box, Send greys out, and the line reads "Too long for Nudge —
+   all of it goes in the box, Send greys out, and the line reads "Too long for Nudge ·
    2,340 / 2,000. Shorten it, or save it as a note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
    shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
    line breaks and sentence ends (each line ≤ 500, the note store's limit; a longer sentence is split at the last
@@ -174,13 +174,18 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
-- **Too long:** "Too long for Nudge — 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
+- **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
 - **Over the daily limit / AI unavailable:** "Saved as a note for now" (F9, unchanged).
 - **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
   each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,
   what you've noted about them, and your recent plans with them (what, when, and how they went). Anthropic doesn't
   train on it and deletes it within 30 days, unless its safety systems flag it, which it may keep longer." Buttons
-  **Allow** and **Not now**; one Allow covers all of Nudge's AI. Settings › Privacy can change it later.
+  **Allow** and **Not now**. Settings › Privacy can change it later.
+
+**What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."): the chat, tidying speech and Text drafts. Before
+Allow, the chat and the draft call answer `no_consent` with no AI call, so the app shows the consent sheet the first
+time; tidying gives your words back as they were. The nightly nudge ideas don't check it. The draft's check (#477)
+waits for the app's consent sheet (tasks I3): until then no account can tap Allow, so drafts don't check it yet.
 
 ## The AI calls
 
@@ -239,9 +244,11 @@ stripping and restoring numbers and emails are ordinary API tests
 
 ## Before launch (not checked yet)
 
+Decided 2026-12-16 (Tim: "Yeah, this is all fine."): `no_consent` in the chat's answer, the `tidied` flag on tidy's
+answer (`{ text, tidied }`), what Allow covers (above), and a promise card's What at 40.
+
 - Crisis-line numbers for every country Nudge launches in, checked against the official services.
 - New York's Article 48 (from 2027-01-01) and the UK's Ofcom guidance, read before launch.
-- Whether consent also covers the nightly nudge ideas and Text drafts (it should: one consent for all AI).
 - Real cost and added wait, from the first week of logs.
 
 ## Not in F9
