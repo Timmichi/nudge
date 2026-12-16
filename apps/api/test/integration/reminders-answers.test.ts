@@ -81,17 +81,20 @@ describe("Undo after something else", () => {
     await answer(a, r, "new-day", { actionId, day: "2026-12-19" });
     await call(a, "PATCH", `/v1/reminders/${r.id}`, { pings: [{ day: "2026-12-18", time: "18:00" }] });
     expect((await answer(a, r, "undo", { actionId })).json()).toEqual({ error: "nothing_to_undo" });
+    // A resend of that New day is still seen as one, so it never undoes the change.
+    const resent = await answer(a, r, "new-day", { actionId, day: "2026-12-19" });
+    expect(resent.json()).toMatchObject({ pings: [{ day: "2026-12-18", time: "18:00", sent: false }] });
   });
 
-  // Ticked on another phone, then ticked again from a tray not yet updated: the answer shows Undo, so Undo must work.
-  // Break: no undo kept for the second tick (409 on the toast's Undo).
+  // Ticked on another phone, then ticked again from a tray not yet updated: the answer shows Undo, and Undo un-ticks it,
+  // back in the tray as that phone showed it. Break: no undo kept for the second tick (409), or one that leaves it done.
   it("keeps an Undo for a tick on one already done", async () => {
     const a = await signedUp("America/New_York");
     const r = await photos(a);
     await answer(a, r, "done", { actionId: randomUUID() });
     const again = randomUUID();
     expect((await answer(a, r, "done", { actionId: again })).json()).toMatchObject({ done: true });
-    expect((await answer(a, r, "undo", { actionId: again })).statusCode).toBe(200);
+    expect((await answer(a, r, "undo", { actionId: again })).json()).toMatchObject({ done: false });
   });
 });
 

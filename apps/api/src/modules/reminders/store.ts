@@ -164,7 +164,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         if (change.friendId != null && !(await allYourFriends(db, userId, [change.friendId]))) return { status: "not_found" };
         const happensOn = change.happensOn === undefined ? before.happensOn : change.happensOn;
         const toCome = change.pings === undefined ? before.pings.filter((p) => !p.sent) : unique(change.pings);
-        // A change ends the last answer's Undo (reminders/answers.ts), so Undo never puts back what it replaced.
+        // A change ends the last answer's Undo (reminders/answers.ts), so Undo never puts back what it replaced; its
+        // actionId stays, so a resend of that answer is still seen as one.
         // A change to the pings or WHEN IT HAPPENS works the day out again from those still to come (none and no WHEN
         // IT HAPPENS: No day yet), and a day needs a ping to come. Any other change keeps the day, so No day yet stays.
         const timing = change.pings !== undefined || change.happensOn !== undefined;
@@ -175,7 +176,7 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
           await addPings(db, id, toCome);
         }
         await db.query(
-          `update reminders set what = coalesce($3, what), details = coalesce($4, details), undo = null,
+          `update reminders set what = coalesce($3, what), details = coalesce($4, details), undo = undo || '{"ended": true}',
              friend_id = case when $5 then $6::uuid else friend_id end, happens_on = $7, day = $8
            where user_id = $1 and id = $2`,
           [
@@ -198,7 +199,8 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
     async remove(userId, id, now) {
       if (!isFriendId(id)) return false;
       const result = await pool.query(
-        "update reminders set deleted_at = coalesce(deleted_at, $3), undo = null where user_id = $1 and id = $2",
+        `update reminders set deleted_at = coalesce(deleted_at, $3), undo = undo || '{"ended": true}'
+         where user_id = $1 and id = $2`,
         [userId, id, now],
       );
       return result.rowCount === 1;
