@@ -39,7 +39,7 @@ struct TodayScreen: View {
                 EmptyTodayView(onMenu: onMenu, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
-                    board: board, photos: photos, stars: store.starTotal ?? 0, week: store.chipWeek, onMenu: onMenu,
+                    board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and

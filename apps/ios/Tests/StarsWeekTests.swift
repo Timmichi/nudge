@@ -48,10 +48,13 @@ import Testing
         )
     }
 
-    private func store(_ answers: [FakeServer.Answer]) async -> TodayStore {
+    private let clock = ManualClock()
+
+    private func store(_ answers: [FakeServer.Answer], transport: FakeServer? = nil) async -> TodayStore {
         let store = TodayStore(
-            api: APIClient.make(config: config, transport: FakeServer(answers), accessToken: { realToken }),
-            clock: ManualClock(), retryPause: .seconds(1))
+            api: APIClient.make(
+                config: config, transport: transport ?? FakeServer(answers), accessToken: { realToken }),
+            clock: clock, retryPause: .seconds(1))
         await store.load()
         return store
     }
@@ -86,6 +89,34 @@ import Testing
         let store = await store([Self.today(week: 720), Self.kept("meet", paid: 0, noneBecause: "friend_today")])
         await store.keep(try #require(open(store, "meet").promise))
         #expect(store.chipWeek == 720)
+    }
+
+    // Two dones at once, the older answer last: each settles the week by what it paid. At 770, Basketball (★80) waits
+    // to try again while Sam's text (★10) goes through and pays 10; then Basketball pays nothing (Sam already earned
+    // today): 780. Today can't be read again here, so only the answers can put it right. Break: only the newest answer
+    // settling the week, so the meet-up's 80 stays and the chip shows "800 / 800".
+    @Test func overlappingDonesEachSettleTheWeek() async throws {
+        let transport = FakeServer([Self.today(week: 770)])
+        let store = await store([], transport: transport)
+        transport.answers = [.offline]
+        let meet = try #require(open(store, "meet").promise)
+        let text = try #require(open(store, "text").promise)
+        let first = Task { await store.keep(meet) }
+        await clock.waitForSleepers()
+        transport.answers = [Self.kept("text", paid: 10)]
+        await store.keep(text)
+        transport.answers = [Self.kept("meet", paid: 0, noneBecause: "friend_today")]
+        clock.advance(by: .seconds(1))
+        await first.value
+        #expect(store.chipWeek == 780)
+    }
+
+    // Stars still flying are held back from the chip, and only then is the week checked against 700 and 800: at 790 a
+    // ★80 done counts up from "790 / 800", and at 650 it shows the total until the week reaches 700. Break: the 800 cap
+    // or the 700 cut applied before the flying stars are taken off ("720 / 800" on the way to 800, or "650 / 800").
+    @Test(arguments: [(870, 80, 790), (870, 0, 800), (730, 80, nil), (730, 0, 730)] as [(Int, Int, Int?)])
+    func theChipHoldsBackStarsStillFlyingBeforeTheLimits(week: Int, flying: Int, shown: Int?) {
+        #expect(TodayStore.chipWeek(week, flying: flying) == shown)
     }
 
     // Main spec F7: "text Sam, and his meet-up goes from ★80 to ★70" and his other text shows no number, never ★ 0,

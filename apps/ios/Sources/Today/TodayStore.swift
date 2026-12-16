@@ -74,9 +74,13 @@ import SwiftUI
     /// The week's limit (main spec F7), and where the stars chip starts showing the week against it ("770 / 800").
     static let weekLimit = 800
     static let weekShownFrom = 700
-    /// The week for the stars chip, from 700 (never past the limit, even while a done is on its way); nil for the total.
-    var chipWeek: Int? {
-        weekStars.flatMap { $0 >= Self.weekShownFrom ? min($0, Self.weekLimit) : nil }
+    /// The week for the stars chip, with no stars flying.
+    var chipWeek: Int? { Self.chipWeek(weekStars, flying: 0) }
+
+    /// The week for the stars chip: `week` without the stars still flying to it, from 700 and never past the limit
+    /// (even while a done is on its way); nil for the total.
+    static func chipWeek(_ week: Int?, flying: Int) -> Int? {
+        week.map { $0 - flying }.flatMap { $0 >= weekShownFrom ? min($0, weekLimit) : nil }
     }
     /// Saves that moved the stars, numbered as they start, so an older answer's total arriving late is ignored.
     private var starMoves = 0
@@ -247,11 +251,10 @@ import SwiftUI
                     noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)), weekFull: kept.weekFull)
             // Only the newest save's total counts: answers can arrive out of order.
             let newest = move == self.starMoves
-            if newest {
-                self.starTotal = kept.starTotal
-                // The week moved by what the bubble showed; it paid what it paid (a ★80 can pay +30 at the limit).
-                self.weekStars = self.weekStars.map { $0 - moved + kept.stars + kept.keptYourWord }
-            }
+            if newest { self.starTotal = kept.starTotal }
+            // The week moved by what the bubble showed; it paid what it paid (a ★80 can pay +30 at the limit). Every
+            // answer settles its own part, in any order.
+            self.weekStars = self.weekStars.map { $0 - moved + kept.stars + kept.keptYourWord }
             if kept.keptYourWord > 0 {
                 self.moment = Moment(
                     bubbleId: promise.id, kind: .keptYourWord(kept.keptYourWord), counted: newest)

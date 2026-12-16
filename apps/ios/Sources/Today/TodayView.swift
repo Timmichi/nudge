@@ -44,7 +44,7 @@ struct TodayView: View {
     var clearing = false
     /// Undos tapped (`TodayStore.undos`): the last bubble is on its way back, so the day isn't clear after all.
     var undos = 0
-    /// This week's stars, when the stars chip shows the week instead of the total ("770 / 800"); nil for the total.
+    /// This week's stars, for the stars chip near the week's limit ("770 / 800"); nil when not known.
     var week: Int?
 
     /// Today's own space: where the done moment's stars burst and fly.
@@ -115,7 +115,8 @@ struct TodayView: View {
                 title: other.map { Self.shortName(days[$0].name) } ?? "Today", streak: streak,
                 stars: max(stars - effects.owed, 0),
                 // Stars still flying are held back from the week too, so it counts up as they land.
-                week: week.map { (max($0 - effects.owed, 0), TodayStore.weekLimit) }, starsLanded: effects.landedAt,
+                week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
+                starsLanded: effects.landedAt,
                 onMenu: onMenu
             )
             // The small line rolls when it changes with an animation: a tab change. A day swipe changes it with animation
