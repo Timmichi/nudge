@@ -143,9 +143,23 @@ describe("tell", () => {
       outcome: "crisis",
     });
     expect((await logged(user.id)).map((r) => [r.purpose, r.result, r.input_text, r.output_text])).toEqual([
-      ["screen", "ok", null, null],
+      ["screen", "crisis", null, null],
       ["tell", "crisis", null, null],
     ]);
+  });
+
+  // Decisions 5 and 9: "a crisis never counts toward the pause", even when the check also says harmful. Break: a person
+  // in distress paused after 3 such messages.
+  it("never strikes a message about self-harm, even when the check says harmful too", async () => {
+    const user = await newUser();
+    for (let i = 0; i < 3; i += 1) {
+      const anthropic = fakeAnthropic(message(cards(dinner)), message({ harmful: true, self_harm: true }));
+      expect(await tell(anthropic.ai, pool, user, ask("I hate everyone, I'm going to end it"), randomUUID(), NOW)).toEqual({
+        outcome: "crisis",
+      });
+    }
+    const paused = await pool.query("select agent_paused_until from users where id = $1", [user.id]);
+    expect(paused.rows).toEqual([{ agent_paused_until: null }]);
   });
 
   // Decision 3: harmful gives "can't help" and one strike (the screen row logged blocked); a refused check counts as

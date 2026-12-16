@@ -207,6 +207,14 @@ function outcome(
   return [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
 }
 
+// A kept answer with your phone numbers and emails back in. tell() keeps it with markers where they were, so a resend
+// masks your words again the same way (`yours`: the message, the pinned bubble, the turns) and swaps each one back.
+export function withYourDetails(output: string, yours: string[]): string {
+  let text = output;
+  for (const [marker, value] of mask(yours, yours.length).kept) text = text.replaceAll(marker, JSON.stringify(value).slice(1, -1));
+  return text;
+}
+
 // Asks Nudge, with the safety check beside it, and logs both calls by the message's actionId. A crisis keeps no words;
 // a harmful message is one strike (gate.ts, strike).
 export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId: string, now: Date): Promise<Told> {
@@ -232,7 +240,7 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   const [result, told] = outcome(answer, read?.result ?? null, form, safety);
   // A crisis keeps no words; a failed call keeps no answer, so a retry calls again. Your details are kept masked, as sent.
   let output = result === "failed" ? null : JSON.stringify(told);
-  for (const [marker, value] of masked.kept) output = output?.replaceAll(value, marker) ?? null;
+  for (const [marker, value] of masked.kept) output = output?.replaceAll(JSON.stringify(value).slice(1, -1), marker) ?? null;
   const words = told.outcome === "crisis" ? undefined : { input: masked.texts[0] ?? "", output };
   await logCall(db, { userId: user.id, purpose: "tell", result, actionId, words, ...tokens(answer) }, now);
   return told;

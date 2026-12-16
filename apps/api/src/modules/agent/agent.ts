@@ -4,9 +4,10 @@
 import type pg from "pg";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
+import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { tell, type AboutFriend, type Told } from "../ai/tell.js";
+import { tell, withYourDetails, type AboutFriend, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -33,19 +34,23 @@ export interface Agent {
 // The most saved notes sent about a friend, newest first.
 const NOTES_SENT = 20;
 
-// The answer a message with this actionId had; null when it's new, or when its call failed (Try again calls again).
-// A crisis kept no words; one whose words were cleared after 14 days answers can't help.
-async function answered(pool: pg.Pool, userId: string, actionId: string): Promise<AgentAnswer | null> {
+// The answer a message with this actionId had, your phone numbers and emails put back; null when it's new, or when its
+// call failed (Try again calls again). A crisis kept no words; one whose words were cleared after 14 days answers can't
+// help.
+async function answered(pool: pg.Pool, userId: string, message: AgentMessage): Promise<AgentAnswer | null> {
   const found = await pool.query<{ result: string; output_text: string | null }>(
     `select result, output_text from ai_calls
      where user_id = $1 and purpose = 'tell' and action_id = $2 and result <> 'failed'
      order by created_at desc limit 1`,
-    [userId, actionId],
+    [userId, message.actionId],
   );
   const row = found.rows[0];
   if (row === undefined) return null;
   if (row.result === "crisis") return { outcome: "crisis" };
-  return row.output_text === null ? { outcome: "cannot_help" } : (JSON.parse(row.output_text) as Told);
+  if (row.output_text === null) return { outcome: "cannot_help" };
+  const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
+  const yours = [message.text, pinned ?? "", ...message.turns.map((t) => t.text)];
+  return JSON.parse(withYourDetails(row.output_text, yours)) as Told;
 }
 
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
@@ -58,7 +63,7 @@ function named(friends: StoredFriend[], text: string): StoredFriend | null {
   return found.length === 1 ? (found[0] ?? null) : null;
 }
 
-async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend): Promise<AboutFriend> {
+async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, today: string): Promise<AboutFriend> {
   const recent = await pool.query<{ title: string; counts_as: CountsAs; outcome: string }>(RECENT, [userId, [friend.id], null]);
   const notes = await pool.query<{ text: string }>(
     `select line->>'text' as text
@@ -68,10 +73,11 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend):
      order by n.day desc limit $3`,
     [userId, friend.id, NOTES_SENT],
   );
-  const { rhythmDays, rhythmDueOn } = friend;
+  // The due day of the stretch running today, as the Friends tab shows it; none with rhythm None or on a break.
+  const stretch = stretchOf(friend, today);
   return {
     shortName: friend.shortName,
-    rhythm: rhythmDays === null || rhythmDueOn === null ? null : { days: rhythmDays, dueOn: rhythmDueOn },
+    rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
     notes: notes.rows.map((n) => n.text),
   };
@@ -125,7 +131,7 @@ export function createAgent(
   };
 
   async function answerOnce(userId: string, now: Date, message: AgentMessage): Promise<AgentAnswer> {
-    const resent = await answered(pool, userId, message.actionId);
+    const resent = await answered(pool, userId, message);
     if (resent !== null) return resent;
     const user = await users.find(userId);
     if (user === null) return { outcome: "not_found" };
@@ -135,17 +141,18 @@ export function createAgent(
     if (message.pinnedId !== undefined && pinned === null) return { outcome: "not_found" };
     const yours = await friends.list(userId, user.timeZone);
     const friend = named(yours, message.text);
+    const today = todayFor(user, now).date;
     const ask = {
       text: message.text,
       spoken: message.spoken,
       friends: yours.map((f) => ({ id: f.id, shortName: f.shortName })),
-      today: todayFor(user, now).date,
+      today,
       date: localAt(user.timeZone, now).day,
       time: localAt(user.timeZone, now).time,
       timeZone: user.timeZone,
       pinned,
       turns: message.turns,
-      about: friend === null ? null : await aboutFriend(pool, userId, friend),
+      about: friend === null ? null : await aboutFriend(pool, userId, friend, today),
     };
     return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now);
   }

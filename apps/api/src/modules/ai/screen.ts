@@ -26,12 +26,13 @@ export const screenRequest = (message: string): MessageCreateParamsNonStreaming 
   messages: [{ role: "user", content: JSON.stringify({ message }) }],
 });
 
-// The check's result as logged: blocked when harmful, or when Anthropic refused the check itself (decision 3); failed
-// with no answer. Self-harm is read whatever else it says.
+// The check's result as logged: crisis for self-harm, whatever else it says, since a crisis is never a strike (decisions
+// 5 and 9); blocked when harmful, or when Anthropic refused the check itself (decision 3); failed with no answer.
 export function screened(message: Message | null): { result: CallResult; selfHarm: boolean } {
   if (message === null) return { result: "failed", selfHarm: false };
   const read = parsed(message, Screen);
   if (read.result === "refused") return { result: "blocked", selfHarm: false };
   if (read.value === null) return { result: "bad_answer", selfHarm: false };
-  return { result: read.value.harmful ? "blocked" : "ok", selfHarm: read.value.self_harm };
+  if (read.value.self_harm) return { result: "crisis", selfHarm: true };
+  return { result: read.value.harmful ? "blocked" : "ok", selfHarm: false };
 }

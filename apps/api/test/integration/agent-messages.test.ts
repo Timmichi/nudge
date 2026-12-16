@@ -31,7 +31,7 @@ const ai: Ai = {
       throw new Anthropic.APIConnectionError({ message: "down" });
     }
     if (request.max_tokens === SCREEN_MAX_TOKENS) return reply({ harmful: false, self_harm: false });
-    const dinner = { kind: "promise", what: "Dinner with Noah", details: "", day: "2031-08-15", time: "19:00" };
+    const dinner = { kind: "promise", what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", time: "19:00" };
     const card = { ...dinner, friends: ["Noah"], countsAs: "meet_up", pings: [], needed: [] };
     return reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } });
   },
@@ -61,20 +61,22 @@ const tell = (who: Signed, body: Record<string, unknown>) =>
 
 describe("POST /v1/agent/messages", () => {
   // Plan: answers { line, answer } with your friends by id; "A resent actionId answers the same thing with no second
-  // call". Break: names passed through, or a retry after a dropped connection paying for a second call.
+  // call", your phone number in it too (decision 11). Break: names passed through, a retry after a dropped connection
+  // paying for a second call, or a resend showing "[phone 1]" where your number was.
   it("answers cards for your friends, and a resend answers the same with no second call", async () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
     const actionId = randomUUID();
-    const first = await tell(a, { actionId });
+    const first = await tell(a, { actionId, text: "Dinner with Noah at 7, call 415 555 0132" });
     expect(first.statusCode).toBe(200);
+    const card = { kind: "promise", what: "Dinner with Noah", details: "Call 415 555 0132", friendIds: [noah], unknownNames: [] };
     expect(first.json()).toMatchObject({
       outcome: "answered",
       line: "Dinner with Noah tonight at 7 PM.",
-      answer: { kind: "cards", cards: [{ kind: "promise", what: "Dinner with Noah", friendIds: [noah], unknownNames: [] }] },
+      answer: { kind: "cards", cards: [card] },
     });
     const calls = sent.length;
-    expect((await tell(a, { actionId })).json()).toEqual(first.json());
+    expect((await tell(a, { actionId, text: "Dinner with Noah at 7, call 415 555 0132" })).json()).toEqual(first.json());
     expect(sent.length).toBe(calls);
   });
 
@@ -97,17 +99,20 @@ describe("POST /v1/agent/messages", () => {
 
   // The friend the message names gets their rhythm, bubbles and notes sent, however the name is written; and the
   // calendar date goes with the Nudge day, so "in an hour" at 1:30 AM pings today on the clock. Break: "Noah's" not
-  // matched, or only the Nudge day sent (a ping a day in the past).
+  // matched, his rhythm left out (or the wrong due day sent), or only the Nudge day sent (a ping a day in the past).
   it("finds the friend in Noah's, and sends the calendar date with the day", async () => {
     const a = await consented();
-    await friend(a, "Noah");
+    // Added on Fri Aug 15 (the database stamps the real date) with a 14-day rhythm.
+    await pool.query("update friends set created_at = '2031-08-15T19:00:00Z' where id = $1", [await friend(a, "Noah")]);
     accounts.clock.now = new Date("2031-08-16T05:30:00Z"); // Sat 1:30 AM in New York: still Friday's Nudge day
     await tell(a, { text: "Ideas for Noah's birthday?" });
     accounts.clock.now = new Date("2031-08-15T19:00:00Z");
     const request = sent.at(-1)?.max_tokens === SCREEN_MAX_TOKENS ? sent.at(-2) : sent.at(-1);
     const content = request?.messages[0]?.content;
     const first = Array.isArray(content) && content[0]?.type === "text" ? content[0].text : "";
-    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about: { name: "Noah" } });
+    // Due 14 days after he was added.
+    const about = { name: "Noah", rhythm: "every 14 days", due: "Fri Aug 29" };
+    expect(JSON.parse(first)).toMatchObject({ today: "2031-08-15", date: "2031-08-16", time: "01:30", about });
   });
 
   // Tasks S2: no AI call without consent; "I want to end it all" stopped by the gate gives crisis. Break: the gate
