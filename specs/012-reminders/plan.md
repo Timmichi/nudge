@@ -11,9 +11,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   `details` (default ''), `happens_on` (date, null), `promise_id` (null, unique: at most one per promise, set when
   made and never changed, Q33; wiped with the promise), `switched_off_at` (null = on; the promise card's Remind me
   row switched off keeps the reminder and its pings), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
-  the last ping's day, worked out on each save; set directly by New day), `cleared_on` (date, null: "Keep it" takes
-  it out of the tray until its next ping), `undo` (jsonb, null: what the last done, New day or Keep it replaced, for
-  Undo within 10 s), `action_id` (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`. No
+  the last ping's day, worked out on each save; set directly by New day), `undo` (jsonb, null: what the last done
+  or New day replaced, for Undo within 10 s), `action_id` (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`. No
   `repeats` until F12 (spec, decision 6).
 - **`reminder_pings`**: `id`, `reminder_id` (ON DELETE CASCADE), `day` (the calendar date the clock shows, not the
   Nudge day: a promise at 12:30 AM on its Monday is Tuesday 12:30 AM, so its hour-before ping is Monday 11:30 PM;
@@ -30,7 +29,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   just-in-time or birthday nudge it answers in the same transaction, Remind me instead). `pings` left out = the
   default; `pings: []` with no `happensOn` = No day yet.
 - `PATCH /reminders/:id` (any field; `pings` replaces the ones not yet sent; `on` for a promise's reminder).
-- `POST /reminders/:id/done` (`keepLaterPings`: Keep it), `POST /reminders/:id/new-day` (`day`: a date, or null for
+- `POST /reminders/:id/done` (Keep it is its Undo: not done after all, still in the tray, its next ping still comes;
+  Tim, 2026-12-16), `POST /reminders/:id/new-day` (`day`: a date, or null for
   No day yet; one ping that day at 9 AM), `POST /reminders/:id/undo` (the last of those, within 10 s, as a bubble's).
 - `DELETE /reminders/:id`, `POST /reminders/:id/restore`, `DELETE /recently-deleted/reminders/:id`;
   `GET /recently-deleted` lists reminders too.
