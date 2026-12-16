@@ -17,7 +17,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         // Tim's steps: Friends → Jeun → Make a promise.
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        let what = app.textFields["What will you do?"]
+        // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
+        let what = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         let promise = app.buttons["Promise it"]
@@ -27,14 +28,16 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         // The keyboard covers the buttons where they are; What stays in view above it.
         what.tap()
         let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping What should bring the keyboard up")
-        what.typeText("Dinner")
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping the title should bring the keyboard up")
+        app.descendants(matching: .any)["sheet-title-field"].typeText("Dinner")
         sleep(1)
         attachScreenshot(named: "keyboard-up")
         assertSame(promise.frame, start, "Promise it shouldn't move when the keyboard comes up")
         XCTAssertGreaterThanOrEqual(promise.frame.minY, keyboard.frame.minY, "The keyboard should cover Promise it")
         XCTAssertFalse(promise.isHittable, "Promise it shouldn't be tappable through the keyboard")
-        XCTAssertLessThanOrEqual(what.frame.maxY, keyboard.frame.minY, "What should stay above the keyboard")
+        XCTAssertLessThanOrEqual(
+            app.descendants(matching: .any)["sheet-title-field"].frame.maxY, keyboard.frame.minY,
+            "What should stay above the keyboard")
 
         // Dragging the fields down puts the keyboard away; the buttons are where they were.
         // From the day's row: the lock line is below the fold now (New promise fits, I5).
@@ -113,7 +116,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         // Details is below the fold (New promise fits, I5): swipe the sheet up from its grabber first.
-        let what = app.textFields["What will you do?"]
+        // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
+        let what = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 50))
@@ -151,7 +155,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         let app = try launchWithJeun()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        let what = app.textFields["What will you do?"]
+        // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
+        let what = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         let keyboard = app.keyboards.firstMatch
@@ -164,7 +169,7 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         ]
         for (way, putAway) in ways {
             what.tap()
-            XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping What should bring the keyboard up")
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping the title should bring the keyboard up")
             sleep(1)
             // Where the sheet's top is while typing: iOS opens it to full height for the keyboard.
             if top == nil { top = eyebrow.frame.minY }

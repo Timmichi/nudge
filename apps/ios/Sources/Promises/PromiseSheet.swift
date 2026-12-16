@@ -4,7 +4,8 @@ import SwiftUI
 /// The promise card (specs/005-promises, step 8; the final Sheet/new-promise and Sheet/details · promise, with the
 /// board "Exploring · F4 promises" picks): one sheet to make a promise and to see, change or answer one. Who it's with,
 /// What, Details, the day on the month calendar, an optional time, Counts as, and a place for Help and Meet up. A
-/// change shows Save; with none, the answers show. On its day only the day is locked.
+/// promise's changes save by themselves, in place (specs/013-edit-in-place); a new one is made with Promise it. On its
+/// day only the day is locked.
 struct PromiseSheet: View {
     enum Mode {
         /// A new promise, with these friends on it (none is just you), and its words if they're already known.
@@ -30,8 +31,12 @@ struct PromiseSheet: View {
     /// The server's today.
     private let today: String
     private let original: PromiseCalls.Fields
-    @State private var draft: PromiseCalls.Fields
-    @State private var friends: [PromiseItem.Friend]
+    /// A new promise's fields until Promise it.
+    @State private var newDraft: PromiseCalls.Fields
+    /// Everyone who has been on the card, so a friend taken off and put back (or an Undo) still has a face.
+    @State private var known: [PromiseItem.Friend]
+    /// A text field has the keyboard: the words wait for it to go before they're saved.
+    @State private var typing = false
     @State private var pickingDay = false
     @State private var pickingFriends = false
     @Environment(\.nudgeSheetExpanded) private var expanded
@@ -39,13 +44,14 @@ struct PromiseSheet: View {
     @State private var comingUp: [String: [PromiseItem]] = [:]
     @State private var pickedDay: String
     @State private var timeShown = false
+    /// Promise it is out.
     @State private var saving = false
-    /// Why the last save didn't go through, shown on the card.
+    /// Why Promise it didn't go through, shown on the card.
     @State private var problem: String?
-    /// What the first save that got no answer sent: the server may have it.
+    /// What the first Promise it that got no answer sent: the server may have it.
     @State private var sent: PromiseCalls.Fields?
-    /// The ids a resend uses, so a retry never makes a second promise or a second move. A new promise keeps its id for
-    /// good; a change gets a new action id once what's sent changes.
+    /// The ids a resend uses, so a retry never makes a second promise: it keeps its id for good, and the change that
+    /// follows a made one gets a new action id once what's sent changes.
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
 
@@ -80,13 +86,41 @@ struct PromiseSheet: View {
             fields = .init(promise)
         }
         original = fields
-        _draft = State(initialValue: fields)
-        _friends = State(initialValue: people)
+        _newDraft = State(initialValue: fields)
+        _known = State(initialValue: people)
         _pickedDay = State(initialValue: fields.day)
     }
 
     private var promise: PromiseItem? {
         if case .edit(let promise) = mode { promise } else { nil }
+    }
+
+    /// A promise's changes, saved in place; nil until the first one.
+    private var edits: InPlaceEdits? { promise.flatMap { store.inPlace[$0.id] } }
+
+    /// What the card shows: a new promise's fields, or a promise's as changed in place, which every change saves.
+    private var draft: PromiseCalls.Fields {
+        get { edits?.shown ?? newDraft }
+        nonmutating set {
+            guard let promise else {
+                newDraft = newValue
+                return
+            }
+            let edits = store.editing(promise.id, promise: true, from: original)
+            edits.typing = typing
+            edits.change(newValue)
+        }
+    }
+    private var fields: Binding<PromiseCalls.Fields> {
+        Binding {
+            draft
+        } set: {
+            draft = $0
+        }
+    }
+    /// Who it's with, as the card shows them.
+    private var friends: [PromiseItem.Friend] {
+        draft.friendIds.compactMap { id in known.first { $0.id == id } }
     }
     private var onItsDay: Bool { promise?.day == today }
     /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
@@ -122,10 +156,12 @@ struct PromiseSheet: View {
                     locked: Set(
                         promise?.friends.filter { onItsDay || $0.state != "open" }.map(\.id) ?? [])
                 ) { chosen in
-                    friends = chosen
-                    draft.friendIds = chosen.map(\.id)
+                    known += chosen.filter { friend in !known.contains { $0.id == friend.id } }
+                    var next = draft
+                    next.friendIds = chosen.map(\.id)
                     // Just you has no place (it's only for Help and Meet up with someone).
-                    if chosen.isEmpty { draft.place = "" }
+                    if chosen.isEmpty { next.place = "" }
+                    draft = next
                     pickingFriends = false
                 } cancel: {
                     pickingFriends = false
@@ -135,6 +171,10 @@ struct PromiseSheet: View {
             }
         }
         .task { comingUp = await PromiseCalls.comingUp(store.api) }
+        .onKeyboard { up in
+            typing = up
+            edits?.typing = up
+        }
         // Pick a day and Who is it with? open the sheet to full height first, so going there and back never changes its
         // height under the buttons (a fitted sheet never shrinks while it's open).
         .onChange(of: pickingDay || pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
@@ -142,24 +182,17 @@ struct PromiseSheet: View {
 
     /// The board's promise sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G): the
     /// words as the title, then the day, time and Counts as in one card; swiped up, Details and Place, and who's on it.
-    /// A new promise is the same glass with What in its box at the top ("Remove the name") in place of the title.
+    /// The title is edited in place, by tapping it or its pencil; a new promise's says "What will you do?" until then,
+    /// with "Remove the name" under it when it names who it's with.
     private var card: some View {
         NudgeSheet(
             eyebrow: eyebrow, eyebrowEnd: promise.map { "· \(dayWords($0.day))" },
             // A promise's own sheet keeps its maroon.
             eyebrowTint: promise == nil ? NudgeColor.inkSoft : NudgeColor.maroon,
-            editableTitle: promise == nil ? nil : $draft.text, titlePrompt: "What will you do?"
+            editableTitle: fields.text, titlePrompt: "What will you do?",
+            titleNames: promise == nil ? friends.map { Self.firstName($0.shortName) } : [], saveLine: saveLine
         ) {
-            if promise == nil {
-                WhatField(text: $draft.text, names: friends.map { Self.firstName($0.shortName) })
-            }
-            if !renewing.isEmpty {
-                Label(
-                    "Renews your rhythm with \(PromiseItem.joined(renewing))",
-                    systemImage: "arrow.triangle.2.circlepath"
-                )
-                .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.blueText)
-            }
+            if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
             if let promise, promise.keptYourWord, draft.day != promise.day {
                 // Spec F4: the move sheet says it before you confirm.
                 Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
@@ -196,16 +229,16 @@ struct PromiseSheet: View {
                     store.sheet = .card(.edit(match))
                 }
             }
-            if let problem {
+            if let problem = problem ?? edits?.refusal {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
         } more: {
             FieldGroup {
                 NudgeField("Details") {
-                    TextField("Details", text: $draft.details, prompt: Text("Optional"), axis: .vertical)
+                    TextField("Details", text: fields.details, prompt: Text("Optional"), axis: .vertical)
                 }
                 if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
-                    NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
+                    NudgeField("Place") { TextField("Place", text: fields.place, prompt: Text("Optional")) }
                 }
             }
             who
@@ -213,7 +246,17 @@ struct PromiseSheet: View {
             footer
         }
         .disabled(saving)
-        .nudgeSheetStaysOpen(saving || changed)
+        // A promise's changes are already saving; a new one's words would be lost.
+        .nudgeSheetStaysOpen(promise == nil && (saving || changed))
+    }
+
+    /// "Saved · Undo" or "Couldn't save · Try again" on the top line, for a promise's changes in place.
+    private var saveLine: SheetSaveLine? {
+        switch edits?.line {
+        case .saved: .saved { edits?.undo() }
+        case .failed: .failed { edits?.tryAgain() }
+        case nil: nil
+        }
     }
 
     /// "New promise", or "Promise · Sam" before the day ("· Sat 28"), which always shows whole.
@@ -243,6 +286,7 @@ struct PromiseSheet: View {
     }
 
     /// An optional time: tap to set it on a wheel, open under its row; Done closes it, "Remove the time" takes it off.
+    /// Each turn of the wheel is a change; the last one is saved once the wheel stops.
     @ViewBuilder private var time: some View {
         // Opening the wheel changes nothing until it's turned.
         Button {
@@ -283,21 +327,9 @@ struct PromiseSheet: View {
 
     @ViewBuilder private var footer: some View {
         if promise == nil {
-            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
+            NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
                 .disabled(!hasWords)
             NudgeButton("Cancel", kind: .quiet, action: close)
-        } else if changed || timeShown {
-            // While anything is being changed, Save and Cancel take the answers' place, so Already showed up is never
-            // under the thumb (frame G; spec, the details sheet).
-            NudgeButton("Save", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
-                .disabled(!hasWords || !changed)
-            NudgeButton("Cancel", kind: .setAside) {
-                draft = original
-                // The friends picked go back too, or the next save would add them.
-                if let promise { friends = promise.friends }
-                problem = nil
-                timeShown = false
-            }
         } else if let promise {
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 close()
@@ -340,6 +372,11 @@ struct PromiseSheet: View {
             DayPicker(selection: $pickedDay, today: today, plans: plans)
             if let warning = moveWarning(for: pickedDay) {
                 MoveWarningLine(warning: warning)
+            }
+            // Spec F4: said before a day is picked, as the move saves once it is.
+            if promise?.keptYourWord == true {
+                Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
+                    .foregroundStyle(NudgeColor.inkSoft)
             }
         } footer: {
             NudgeButton("Pick \(LocalDay.words(pickedDay, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
@@ -390,57 +427,36 @@ struct PromiseSheet: View {
         }
     }
 
-    /// Saves a new promise, or what changed. Once saved the card closes and Today reads again; a move shows its pill
-    /// with Undo. If it can't be saved the card stays as you left it, with "Couldn't save · Try again".
-    private func save() async {
+    /// Makes the new promise. Once made the card closes and Today reads again. If it can't be made the card stays as
+    /// you left it, with "Couldn't save · Try again".
+    private func make() async {
         saving = true
         problem = nil
-        draft.friendIds = friends.map(\.id)
-        // What the server may have now: the card as opened, or as an earlier unanswered try left it.
-        let base = base()
         if let sent, sent != draft { actionId = UUID().uuidString }
         if sent == nil { sent = draft }
+        let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
+            [api = store.api, newId, draft] in
+            await PromiseCalls.make(api, id: newId, draft)
+        }
         let answer: Saving.Answer<String?>
-        if let promise {
-            answer = await Saving.send("Change", pause: .milliseconds(700), clock: ContinuousClock()) {
-                [api = store.api, actionId, draft] in
-                await PromiseCalls.change(api, id: promise.id, actionId: actionId, from: base, to: draft)
-            }
+        if case .saved(false) = made, let first = sent, first != draft {
+            // An earlier try had made it with what it sent then: change it to what the card says now.
+            answer = await change(newId, since: first, actionId: actionId)
         } else {
-            let made = await Saving.send("Make", pause: .milliseconds(700), clock: ContinuousClock()) {
-                [api = store.api, newId, draft] in
-                await PromiseCalls.make(api, id: newId, draft)
-            }
-            if case .saved(false) = made, let first = sent, first != draft {
-                // An earlier try had made it with what it sent then: change it to what the card says now.
-                answer = await change(newId, since: first, actionId: actionId)
-            } else {
-                answer = made.map { _ -> String? in nil }
-            }
+            answer = made.map { _ -> String? in nil }
         }
         saving = false
         switch answer {
-        case .saved(let changeId):
+        case .saved, .refused(Saving.unreadable):
+            // An answer that couldn't be read may well have saved: Today and Coming up, read again, show which.
             sent = nil
             close()
-            if let promise, let changeId {
-                store.show(
-                    .note(
-                        "Moved to \(dayWords(draft.day))",
-                        detail: promise.keptYourWord ? "No Kept your word bonus" : nil),
-                    undo: TodayStore.Undo(bubbleId: promise.id, changeId: changeId))
-            }
             await store.load()
-            // A made or moved promise shows in Coming up too.
-            if let afterSave = store.afterSave { Task { await afterSave() } }
-        case .refused(Saving.unreadable):
-            // An answer that couldn't be read may well have saved: Today and Coming up, read again, show which.
-            close()
-            await store.load()
+            // A made promise shows in Coming up too.
             if let afterSave = store.afterSave { Task { await afterSave() } }
         case .refused(let reason):
-            // This try saved nothing, but an earlier unanswered one still may have: keep what it sent.
-            problem = Self.why(reason)
+            // This try made nothing, but an earlier unanswered one still may have: keep what it sent.
+            problem = InPlaceEdits.why(reason)
             await store.load()
         case .failed:
             problem = "Couldn't save · Try again"
@@ -458,34 +474,6 @@ struct PromiseSheet: View {
             await PromiseCalls.change(api, id: id, actionId: actionId, from: first, to: draft)
         }
         .map { _ -> String? in nil }
-    }
-
-    /// The card as opened, with whatever an earlier unanswered try changed and the card has since put back: the server
-    /// may have that try's value, so it's sent again.
-    private func base() -> PromiseCalls.Fields {
-        guard let sent else { return original }
-        var base = original
-        if sent.text != original.text, draft.text == original.text { base.text = sent.text }
-        if sent.details != original.details, draft.details == original.details { base.details = sent.details }
-        if sent.countsAs != original.countsAs, draft.countsAs == original.countsAs { base.countsAs = sent.countsAs }
-        if sent.day != original.day, draft.day == original.day { base.day = sent.day }
-        if sent.time != original.time, draft.time == original.time { base.time = sent.time }
-        if sent.place != original.place, draft.place == original.place { base.place = sent.place }
-        if sent.friendIds != original.friendIds, draft.friendIds == original.friendIds {
-            base.friendIds = sent.friendIds
-        }
-        return base
-    }
-
-    /// The server's no, in words; trying again won't change it.
-    private static func why(_ reason: String) -> String {
-        switch reason {
-        case "locked_on_its_day": "It's its day now, so the day can't change."
-        case "past_day": "That day has passed. Pick another."
-        case "past_due_day": "That's after the due day. Pick an earlier day to keep the rhythm."
-        case "not_open": "It was already answered."
-        default: "Couldn't save that."
-        }
     }
 
     /// "Today", "Sat 28" within the next week, "Sat, Dec 19" after.
@@ -512,6 +500,17 @@ struct PromiseSheet: View {
     }
 }
 
+/// "↻ Renews your rhythm with Sam" under a sheet's title: doing this would renew their rhythm (spec F5), on a promise's
+/// sheet and a nudge's alike.
+struct RenewsRhythmLine: View {
+    let names: [String]
+
+    var body: some View {
+        Label("Renews your rhythm with \(PromiseItem.joined(names))", systemImage: "arrow.triangle.2.circlepath")
+            .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.blueText)
+    }
+}
+
 extension Saving.Answer {
     /// The same answer with its value changed.
     func map<Other: Sendable>(_ change: (Value) -> Other) -> Saving.Answer<Other> {
@@ -520,5 +519,15 @@ extension Saving.Answer {
         case .refused(let reason): .refused(reason)
         case .failed: .failed
         }
+    }
+}
+
+extension View {
+    /// Says when the keyboard comes up (true) and goes (false): a sheet's words wait for it to go before they're saved.
+    func onKeyboard(_ up: @escaping (Bool) -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in up(true) }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                up(false)
+            }
     }
 }
