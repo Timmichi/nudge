@@ -28,6 +28,9 @@ final class NudgeSheetJourneyTests: XCTestCase {
         XCTAssertTrue(dice.isHittable, "The dice should follow the pencil")
         XCTAssertLessThan(app.buttons["title-pencil"].frame.maxX, dice.frame.minX, "The dice come after the pencil")
         XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
+        // Doing it renews Noah's rhythm, so the sheet says so under the title, as a promise's does (Tim, 2026-12-16).
+        XCTAssertTrue(
+            app.staticTexts["Renews your rhythm with Noah"].exists, "The rhythm nudge should say it renews the rhythm")
 
         // Details typed, the keyboard put away: it saves by itself, and Undo takes it back.
         // Details is the sheet's only text field while the title isn't being edited; the samples fill it.
