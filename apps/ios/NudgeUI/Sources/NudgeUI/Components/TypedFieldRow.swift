@@ -74,6 +74,8 @@ public struct TypedFieldRow: View {
         .textInputAutocapitalization(.never).autocorrectionDisabled()
         .submitLabel(returnLabel)
         .focused(typing)
+        // Its name ("Day"), which the prompt would otherwise stand in for once something is typed.
+        .accessibilityLabel(label)
         .accessibilityHint(answer.map { "Return picks \($0)" } ?? "")
     }
 
