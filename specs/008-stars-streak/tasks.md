@@ -48,7 +48,7 @@ iOS
 - [x] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
   The friend page and the hold stage read `GET /v1/friends`' pips, read again after Submit, Next day and coming back
   to the app (`HomeView`'s refresh); the check-in's lines draw no pips, only say "gets the pip back", which the
-  server's make-up rule keeps true. Screenshots in #NNN.
+  server's make-up rule keeps true. Screenshots in #424.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
 - [ ] **14. Close F7:** tick `spec.md`'s criteria, each with its test or your check, and link the rules' mutation reports.
