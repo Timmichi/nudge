@@ -32,7 +32,7 @@ why: `docs/history.md`, 2026-12-16.
      its way to 7:30. When every time it can mean has passed today, none lights, and Return leaves the time empty.
    - After Time, the keyboard goes and the whole promise shows, with Promise it. One tap makes it. iOS can't name
      the Return key "Promise it", so Return never makes a promise unseen.
-6. **A hardware keyboard:** Tab moves between the fields; Command-Return is Promise it.
+6. **A hardware keyboard:** Command-Return is Promise it.
 7. **Opened with someone already on it** (a friend's page, a chat card, "Still want to…?"), the sheet starts on What;
    with the words known too, it opens with the keyboard down, ready for Promise it.
 
@@ -51,3 +51,5 @@ For yourself: tap ＋ Promise, Return (Me), type "Gym", Return, Return, Return, 
 - The + on a promise's card (the friend picker) still lists friends A to Z; it can take this order too.
 - Typing a full date ("dec 3") into the Day field.
 - The reminders tray rises over the chips on Today, not straight out of its button (Claude review on #501).
+- Tab on a hardware keyboard walking Who, What, Day and Time as Return does. Until then Tab goes where iOS sends it.
+- At the largest text sizes on a small phone, the open box can push the wrapped chips above it under the status bar: the box's cap of half the room doesn't count the chips (/code-review on #500).

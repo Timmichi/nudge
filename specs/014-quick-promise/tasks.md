@@ -9,7 +9,7 @@ Status: DECIDED (2026-12-16). One `gh stack`. **F** marks a step only Tim can do
 - [x] **3. Q2 Today's chips.** Shows: UI test, screenshot of Today.
 - [x] **4. Q3 NudgeUI `FacePicker` and `QuickPicks`.** Shows: previews, snapshot tests, screenshots.
 - [x] **5. Q4 Who first** (after #481 is on `main`). Shows: `WhoPick` unit tests, UI test, screenshots.
-- [ ] **6. Q5 Day and Time on the keyboard.** Shows: `DayWords` and `TimeWords` unit tests, UI test, screenshots.
+- [x] **6. Q5 Day and Time on the keyboard.** Shows: `DayWords` and `TimeWords` unit tests, UI test, screenshots.
 - [ ] **7. F: on your iPhone (try build):** tap ＋ Promise on Today; Return picks Me; type "Gym", Return three times,
   Promise it. Then pick Noah and Priya, type, type "fri" and "7". Watch that the keyboard never drops between steps.
   Turn on VoiceOver and swipe through the day picks.
