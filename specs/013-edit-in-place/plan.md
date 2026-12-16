@@ -46,6 +46,21 @@ None. Saves use the existing change call (`PATCH /v1/bubbles/:id`: `PromiseCalls
 - `NudgeDetailsSheet`: the title with the pencil and dice replaces the WHAT box; Save and "Cancel, keep it as it was"
   go; `NudgeEdit` goes (its job is `InPlaceEdits`').
 
+## Moving the day (2026-12-16)
+
+No API change: `firstDay` and `bonusStars` are already in every promise the server sends; the app starts reading them.
+
+- NudgeUI: `NudgeSheet(back:)` shows Back named after the page before, in place of the eyebrow, and takes a swipe from
+  the left edge; `.sheetPage()` and `.sheetPageUnder()` slide a page in and the page under it out; `NudgeMotion.page`
+  times both, with the sheet's growth to full height in the same animation.
+- `MoveCost.of(...)`: what a move costs, as words and a button, from the day picked, the day shown, today, the first
+  day, whether the bonus is on offer, its stars and whether Undo can still take the last move back. Pure, unit tested.
+- `InPlaceEdits.moves`: the moves this sheet saved that the server's Undo hasn't taken back, so the bonus counts as
+  gone at once, even for a promise past Today's 7 days whose copy isn't read again. `undoesMoveTo`: the day Undo
+  would put back with the server's Undo.
+- `PromiseSheet`'s Day page replaces Pick a day: a tap with a cost waits for the button; without, it saves and slides
+  back.
+
 ## Tests
 
 Unit (fake network and clock): typing goes on while a save is out; two quick picks are one save; the latest wins
