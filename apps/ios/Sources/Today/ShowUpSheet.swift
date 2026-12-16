@@ -134,6 +134,18 @@ struct ShowUpSheet: View {
         return friends.count == 1 ? friends.first : nil
     }
 
+    /// Whether the sheet finishes a call itself: when no call can start from it (not linked to a contact, no number,
+    /// Contacts not allowed or not read), you call some other way, and welcome back never asks. Still reading their
+    /// contact: not yet.
+    static func finishesCallHere(contact: String?, found: ContactNumbers.Lookup?) -> Bool {
+        guard contact != nil else { return true }
+        switch found {
+        case nil: return false
+        case .numbers(let numbers)?: return numbers.isEmpty
+        case .notAllowed?, .gone?, .failed?: return true
+        }
+    }
+
     /// Call's button, by what Contacts has for them: their number (several: pick one), or the way to get one.
     @ViewBuilder private func call(_ showUp: ShowUp) -> some View {
         if let friend = who(showUp) {
@@ -202,6 +214,13 @@ struct ShowUpSheet: View {
             case nil: EmptyView()
             }
             if let problem { Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger) }
+            if Self.finishesCallHere(contact: contact, found: found) {
+                // Called some other way: the friend called only, when there are several (spec F6).
+                NudgeButton(showUp.doneWords, systemImage: "checkmark", kind: .soft) {
+                    store.sheet = nil
+                    Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+                }
+            }
         }
     }
 
