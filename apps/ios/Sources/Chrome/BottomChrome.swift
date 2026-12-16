@@ -11,7 +11,9 @@ struct BottomChrome: View {
     let remindersLeft: Int?
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
-    /// What isn't built yet says so (sending and talking until F9, reminders until F11).
+    /// Send: the words go to the chat, which opens (spec 010).
+    let onSend: (String) -> Void
+    /// What isn't built yet says so (talking until F9's I4, reminders until F11).
     let onSoon: (String) -> Void
     @Namespace private var glass
     @FocusState private var typing: Bool
@@ -90,6 +92,19 @@ struct BottomChrome: View {
     private func soon(_ words: String) {
         withAnimation(motion) { chrome.boxOpen = false }
         onSoon(words)
+    }
+
+    /// Send: the box closes empty and the chat opens with the words. Over 2,000 characters they stay in the box and a
+    /// line says so (spec 010, decision 9).
+    private func send() {
+        let text = chrome.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        guard ChatCalls.length(text) <= ChatCalls.longest else {
+            return soon(ChatWords.tooLong(ChatCalls.length(text)))
+        }
+        withAnimation(motion) { chrome.boxOpen = false }
+        chrome.draft = ""
+        onSend(text)
     }
 
     /// The bottom when nothing is docked on the keyboard. One `TabBar` for every tab, never rebuilt on a tab change, so
@@ -172,7 +187,7 @@ struct BottomChrome: View {
             },
             onReminder: { soon("Reminders are coming soon") },
             onSpeak: { soon("Talking to Nudge is coming soon") },
-            onSend: { soon("Telling Nudge is coming soon") },
+            onSend: send,
             tallest: (aboveKeyboard ?? page).map { $0 / 2 }
         )
         .glassEffectID("entry", in: glass)

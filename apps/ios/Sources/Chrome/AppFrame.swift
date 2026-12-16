@@ -8,11 +8,12 @@ extension View {
     /// page (a friend's, Settings), so the edge swipe never fights the back swipe.
     func appFrame(
         chrome: ChromeState, remindersLeft: Int?, onPromise: @escaping () -> Void,
-        onSoon: @escaping (String) -> Void, @ViewBuilder drawer: () -> Drawer
+        onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
-                chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSoon: onSoon, drawer: drawer()))
+                chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend, onSoon: onSoon,
+                drawer: drawer()))
     }
 }
 
@@ -20,6 +21,7 @@ private struct AppFrame: ViewModifier {
     @Bindable var chrome: ChromeState
     let remindersLeft: Int?
     let onPromise: () -> Void
+    let onSend: (String) -> Void
     let onSoon: (String) -> Void
     let drawer: Drawer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -37,7 +39,7 @@ private struct AppFrame: ViewModifier {
             .overlay { outside }
             .overlay(alignment: .bottom) {
                 BottomChrome(
-                    chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSoon: onSoon)
+                    chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend, onSoon: onSoon)
             }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)
