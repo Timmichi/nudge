@@ -24,6 +24,8 @@ struct ShowUpSheet: View {
     @State private var choosing: ContactNumbers.Way?
     /// Picking and saving their contact, so a second pick can't land before the first is saved.
     @State private var linking = false
+    /// Text's draft, for the friend it's for; a new one when another friend is picked (task I4).
+    @State private var draft: TextDraftDesk?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -73,16 +75,36 @@ struct ShowUpSheet: View {
                     }
                 }
             }
-            if showUp.kind == .call, who(showUp) == nil {
-                // Several friends: Call starts with who (spec F6).
-                Text("Who do you want to call?").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
+            if [.call, .text].contains(showUp.kind), who(showUp) == nil {
+                // Several friends: Text and Call start with who (spec F6).
+                Text(showUp.kind == .call ? "Who do you want to call?" : "Who do you want to text?")
+                    .font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
                 ForEach(showUp.item.friends, id: \.id) { friend in
                     ChoiceCard(friend.shortName, selected: false) { picked = friend.id }
+                }
+            }
+            if showUp.kind == .text, let friend = who(showUp) {
+                // A VStack, not a Group: a Group passes .task to its children, and there are none until the desk is made.
+                VStack(alignment: .leading, spacing: NudgeSpace.m) {
+                    if let draft { TextDraftPart(desk: draft, name: friend.shortName) }
+                }
+                .task(id: friend.id) {
+                    let desk = TextDraftDesk(
+                        api: store.api, bubble: id, friend: friend.id, clock: store.clock, retryPause: store.retryPause)
+                    draft = desk
+                    await desk.start()
                 }
             }
         } footer: {
             switch showUp.kind {
             case .call: call(showUp)
+            case .text:
+                if let friend = who(showUp), let draft {
+                    TextDraftButtons(desk: draft, friend: friend, done: showUp.doneWords) {
+                        store.sheet = nil
+                        Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }
+                    }
+                }
             default:
                 NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
                     store.sheet = nil
@@ -301,6 +323,7 @@ struct ShowUp {
     var notYet: String {
         if kind == .thinkOfThem { return "Nothing to open; just a moment for \(names)" }
         if kind == .call { return "A missed call doesn't count" }
+        if kind == .text { return "Nothing is sent for you: you send it from Messages" }
         return isPromise ? "Not yet? Leave it and the promise stays" : "Not yet? Leave it and it stays on Today"
     }
 }

@@ -1,0 +1,62 @@
+import XCTest
+
+/// Show up now · Text through the real app, run by hand with the "Nudge Journeys" scheme against `pnpm dev`, like
+/// FriendsJourneyTests. Without an AI key `pnpm dev` writes no first draft, so the bubble opens empty to write in.
+final class TextDraftJourneyTests: XCTestCase {
+    /// Show up now on a Text promise opens its draft and Messages. Break: the draft part not starting (2026-12-15: its
+    /// `.task` sat on an empty Group, so it never ran, and Text showed only "You wrote", with no way to send).
+    @MainActor
+    func testShowUpNowOpensTheTextDraft() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session", "-appearance", "light"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        try addNoah(app)
+
+        // Friends → Noah → Make a promise, counted as Text, for today.
+        app.buttons["Noah"].press(forDuration: 1)
+        app.buttons["Make a promise"].tap()
+        let what = app.textFields["What will you do?"]
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        what.tap()
+        what.typeText("Wish him luck before Thursday")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Counts as'")).firstMatch.tap()
+        app.buttons["Text"].firstMatch.tap()
+        app.buttons["Promise it"].tap()
+
+        // Today (the tab bar's) → the promise → Show up now.
+        let todayTab = app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex.last
+        try XCTUnwrap(todayTab, "The tab bar should have Today").tap()
+        let bubble = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wish him luck'")).firstMatch
+        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "The promise should be on Today")
+        bubble.tap()
+        let showUp = app.buttons["Show up now"]
+        XCTAssertTrue(showUp.waitForExistence(timeout: 5), "The promise's sheet should have Show up now")
+        showUp.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Your text to Noah · tap to edit"].waitForExistence(timeout: 10),
+            "Text should open the draft for Noah")
+        XCTAssertTrue(app.buttons["Open Messages with the draft"].exists, "Text should offer Messages")
+    }
+
+    /// Adds Noah from the empty Today's Add a friend (the one on screen; the hidden Friends tab has its own).
+    @MainActor
+    private func addNoah(_ app: XCUIApplication) throws {
+        let buttons = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        var onScreen: XCUIElement?
+        while onScreen == nil && Date.now < deadline {
+            onScreen = buttons.allElementsBoundByIndex.first { $0.isHittable }
+            if onScreen == nil { sleep(1) }
+        }
+        try XCTUnwrap(onScreen, "Should land on Today, with Add a friend").tap()
+        app.textFields["First name"].typeText("Noah\n")
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+        app.buttons["Add Noah"].tap()
+        XCTAssertTrue(app.buttons["Noah"].waitForExistence(timeout: 10), "Noah should be in the list")
+    }
+}
