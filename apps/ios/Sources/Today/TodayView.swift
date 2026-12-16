@@ -46,6 +46,8 @@ struct TodayView: View {
     var undos = 0
     /// This week's stars, for the stars chip near the week's limit ("770 / 800"); nil when not known.
     var week: Int?
+    /// Tapping the stars chip: the stars sheet. Nil where there's none (the sample).
+    var onStars: (() -> Void)?
 
     /// Today's own space: where the done moment's stars burst and fly.
     static let space = "today"
@@ -117,7 +119,7 @@ struct TodayView: View {
                 // Stars still flying are held back from the week too, so it counts up as they land.
                 week: TodayStore.chipWeek(week, flying: effects.owed).map { ($0, TodayStore.weekLimit) },
                 starsLanded: effects.landedAt,
-                onMenu: onMenu
+                onMenu: onMenu, onStars: onStars
             )
             // The small line rolls when it changes with an animation: a tab change. A day swipe changes it with animation
             // off, so it doesn't. Only the line takes this: the title and the chips' numbers keep their own.

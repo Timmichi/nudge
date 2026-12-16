@@ -1,0 +1,105 @@
+import XCTest
+
+/// Stars on Today and the stars sheet (main spec F7, "Stars"), run by hand with the "Nudge Journeys" scheme against
+/// `pnpm dev`, like the other journeys.
+final class StarsJourneyTests: XCTestCase {
+    /// Main spec F7: "text Sam, and his meet-up goes from ★80 to ★70 … already met up, and his text shows no number,
+    /// never ★ 0". With one friend the samples are all Noah's: Basketball (meet up, ★80), "Ask how the offer went" (a
+    /// text, ★10) and his birthday (a text, ★10). Did it on the birthday: the others drop to what they'd still add.
+    /// Then the stars chip opens the sheet with each kind's value. Break: Today not read again after a done (the old
+    /// numbers stay), a bubble that would add nothing showing "★ 0", or the chip opening nothing.
+    @MainActor
+    func testAFriendsBubblesTakeTheirNewNumberAndTheSheetListsTheValues() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        fillTodayWithSamples(app)
+
+        let basketball = bubble(app, "Basketball")
+        XCTAssertTrue(basketball.waitForExistence(timeout: 10), "Today should show the sample bubbles")
+        XCTAssertTrue(basketball.label.hasSuffix(", 80 stars"), basketball.label)
+        XCTAssertTrue(bubble(app, "Ask how the offer went").label.hasSuffix(", 10 stars"))
+        // The bubbles drift in and settle.
+        sleep(2)
+        let birthday = bubble(app, "Wish a happy birthday")
+        birthday.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let didIt = app.buttons["Did it"]
+        XCTAssertTrue(didIt.waitForExistence(timeout: 5), "Tapping the birthday should open its sheet")
+        didIt.tap()
+
+        let dropped = expectation(
+            for: NSPredicate(format: "label ENDSWITH ', 70 stars'"), evaluatedWith: bubble(app, "Basketball"))
+        wait(for: [dropped], timeout: 10)
+        let offer = bubble(app, "Ask how the offer went").label
+        XCTAssertFalse(offer.contains("stars"), "A bubble that would add nothing shows no number: \(offer)")
+        attachScreenshot(named: "1-after-the-birthday")
+
+        let chip = app.buttons["stars-chip"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        chip.tap()
+        let week = app.descendants(matching: .any)["This week, 10 of 800 stars"]
+        XCTAssertTrue(week.waitForExistence(timeout: 10), "The stars chip should open the stars sheet")
+        for row in [
+            "Text, 10 stars", "Think of them, 20 stars", "Call, 40 stars", "Play, 40 stars", "Give, 40 stars",
+            "Help, 80 stars", "Meet up, 80 stars", "A promise to yourself, 10 stars",
+        ] {
+            XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The sheet should list \(row)")
+        }
+        attachScreenshot(named: "2-stars-sheet")
+    }
+
+    /// One bubble on Today, by words it shows.
+    @MainActor
+    private func bubble(_ app: XCUIApplication, _ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    @MainActor
+    private func attachScreenshot(named name: String) {
+        Thread.sleep(forTimeInterval: 0.6)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Adds a friend from the empty Today's Add a friend (the one on screen; the hidden Friends tab has its own).
+    @MainActor
+    private func addFriend(_ name: String, _ app: XCUIApplication) {
+        let buttons = app.buttons.matching(NSPredicate(format: "label == 'Add a friend'"))
+        let deadline = Date.now.addingTimeInterval(20)
+        var onScreen: XCUIElement?
+        while onScreen == nil && Date.now < deadline {
+            onScreen = buttons.allElementsBoundByIndex.first { $0.isHittable }
+            if onScreen == nil { sleep(1) }
+        }
+        XCTAssertNotNil(onScreen, "Should land on Today, with Add a friend")
+        onScreen?.tap()
+        app.textFields["First name"].typeText(name + "\n")
+        let close = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Close friends'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Next should ask how close you are")
+        close.tap()
+        app.buttons["Add \(name)"].tap()
+        XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 10), "\(name) should be in the list")
+    }
+
+    /// Settings' "Fill Today with samples" (Debug and Staging builds), then back to Today.
+    @MainActor
+    private func fillTodayWithSamples(_ app: XCUIApplication) {
+        app.buttons.matching(NSPredicate(format: "label == 'Menu'")).allElementsBoundByIndex.first { $0.isHittable }?
+            .tap()
+        app.buttons["Settings"].tap()
+        let fill = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fill Today with samples'")).firstMatch
+        XCTAssertTrue(fill.waitForExistence(timeout: 5), "Settings should have the staging rows")
+        fill.tap()
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Go back to Today'"))
+            .firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The samples should be added")
+        app.buttons["Back"].tap()
+        let today = app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }
+        today?.tap()
+    }
+}

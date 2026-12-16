@@ -6,8 +6,8 @@ import Testing
 @testable import Nudge
 
 /// The week's stars on Today (main spec F7, "Stars"): within 100 of the 800 the stars chip shows the week ("770 /
-/// 800"), "Full week ★" comes under the pill that reaches it, and a friend's other bubbles show what they'd still add
-/// right after a done.
+/// 800"), "Full week ★" comes under the pill that reaches it, a friend's other bubbles show what they'd still add
+/// right after a done, and the stars sheet lists each kind's value.
 @MainActor struct StarsWeekTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
@@ -128,5 +128,21 @@ import Testing
         #expect(try open(store, "meet").stars == 80)
         await store.keep(try #require(open(store, "text").promise))
         #expect(try open(store, "meet").stars == 70)
+    }
+
+    // GET /v1/stars, as the stars sheet lists it: each kind with its own value, in the main spec's order, then a
+    // promise to yourself. The values are all different here so a swap shows. Break: a kind shown with another
+    // kind's value.
+    @Test func theStarsSheetListsEachKindWithItsOwnValue() async throws {
+        let answer = FakeServer.Answer.json(
+            .ok,
+            #"{"total":1210,"week":770,"weekLimit":800,"values":{"text":1,"call":3,"think_of_them":2,"play":4,"#
+                + #""give":5,"help":6,"meet_up":7},"yourself":8}"#)
+        let read = try #require(
+            await StarsRead.load(
+                from: APIClient.make(config: config, transport: FakeServer([answer]), accessToken: { realToken })))
+        #expect(read.values.map(\.kind) == [.text, .thinkOfThem, .call, .play, .give, .help, .meetUp])
+        #expect(read.values.map(\.stars) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(read.week == 770 && read.weekLimit == 800 && read.yourself == 8)
     }
 }

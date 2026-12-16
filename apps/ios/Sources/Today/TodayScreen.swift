@@ -40,6 +40,7 @@ struct TodayScreen: View {
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
+                    onStars: { store.sheet = .stars },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -182,6 +183,7 @@ extension TodayView {
     /// against its limit near it (`week`).
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
+        onStars: (() -> Void)? = nil,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
@@ -225,6 +227,7 @@ extension TodayView {
             if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
         }
         self.week = week
+        self.onStars = onStars
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".
