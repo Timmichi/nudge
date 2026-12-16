@@ -11,35 +11,39 @@ datasource db {
 // set by us. Every later table's user_id references it with ON DELETE CASCADE, so deleting this row deletes
 // everything of yours.
 model User {
-  id              String         @id @db.Uuid
+  id               String         @id @db.Uuid
   // A time zone name as Node writes it (e.g. America/Los_Angeles), never an offset like +05:30.
-  timeZone        String         @map("time_zone")
-  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
-  friends         Friend[]
-  pipChanges      PipChange[]
-  friendChanges   FriendChange[]
-  bubbleMembers   BubbleMember[]
-  bubbleChanges   BubbleChange[]
+  timeZone         String         @map("time_zone")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  friends          Friend[]
+  pipChanges       PipChange[]
+  friendChanges    FriendChange[]
+  bubbleMembers    BubbleMember[]
+  bubbleChanges    BubbleChange[]
   // Stars of rows wiped for good (Delete now, the 30-day job), so the worked-out total never drops. Still added to
   // until a later contract migration, so a rollback never loses stars; F7's ledger total never reads it.
-  starsFromWiped  Int            @default(0) @map("stars_from_wiped")
+  starsFromWiped   Int            @default(0) @map("stars_from_wiped")
   // The last of your days the nightly nudge job finished (F5).
-  nudgesMadeFor   DateTime?      @map("nudges_made_for") @db.Date
+  nudgesMadeFor    DateTime?      @map("nudges_made_for") @db.Date
   // Next day's count, 0 or more: staging and local only, production always uses 0 (F5).
-  daysAhead       Int            @default(0) @map("days_ahead")
+  daysAhead        Int            @default(0) @map("days_ahead")
   // The streak the app last showed, so the number ticks up on the next open (F7).
-  streakSeen      Int            @default(0) @map("streak_seen")
+  streakSeen       Int            @default(0) @map("streak_seen")
   // Set when settling ends a streak: {"on": the day it ended, "from": the streak it ended, "best"} (F7).
-  streakLost      Json?          @map("streak_lost")
+  streakLost       Json?          @map("streak_lost")
   // The Monday of the week "Full week ★" last played (F7).
-  fullWeekShownOn DateTime?      @map("full_week_shown_on") @db.Date
-  aiCalls         AiCall[]
-  starEvents      StarEvent[]
-  checkInDays     CheckInDay[]
-  settledDays     SettledDay[]
-  notes           Note[]
-  noteTags        NoteTag[]
+  fullWeekShownOn  DateTime?      @map("full_week_shown_on") @db.Date
+  // When you tapped Allow on the Nudge agent's consent sheet; empty until then (F9).
+  agentConsentAt   DateTime?      @map("agent_consent_at") @db.Timestamptz(3)
+  // The agent is paused for you until then: after 3 harmful messages in a Nudge day, or set by hand (F9).
+  agentPausedUntil DateTime?      @map("agent_paused_until") @db.Timestamptz(3)
+  aiCalls          AiCall[]
+  starEvents       StarEvent[]
+  checkInDays      CheckInDay[]
+  settledDays      SettledDay[]
+  notes            Note[]
+  noteTags         NoteTag[]
 
   @@map("users")
 }
@@ -268,26 +272,31 @@ model BubbleChange {
   @@map("bubble_changes")
 }
 
-// One row per call to the AI model (F5, specs/006-nudges): no words, only what the caps and the bill need.
+// One row per call to the AI model (F5, specs/006-nudges): what the caps and the bill need, and the agent's words for
+// 14 days (F9, specs/010-nudge-agent decision 10).
 model AiCall {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   // Empty once the account is deleted: the call still counts towards the month (question G).
   userId       String?  @map("user_id") @db.Uuid
-  // nightly_nudges, reroll or text_draft (F9 adds tell, F8 notes).
+  // nightly_nudges, reroll, text_draft, tell, tidy or screen (the safety check beside tell and a draft).
   purpose      String
   model        String
   inputTokens  Int      @map("input_tokens")
   outputTokens Int      @map("output_tokens")
   // Dollars, exact (numeric with no fixed scale); rounded only for display.
   costUsd      Decimal  @map("cost_usd") @db.Decimal
-  // ok, failed, refused, bad_answer or capped (stopped by a cap, $0, never counts towards one).
+  // ok, failed, refused, bad_answer, capped (stopped by a cap, $0, never counts towards one), off_topic, cannot_help,
+  // crisis, or blocked (a screen that found the message harmful: a strike toward the pause, F9).
   result       String
   // A text_draft call's bubble (emptied if it's ever wiped) and the app's actionId, so drafts count per bubble and a
-  // resend is recognised. Only on text_draft.
+  // resend is recognised. The bubble only on text_draft; the actionId also on tell (required) and screen.
   bubbleId     String?  @map("bubble_id") @db.Uuid
   actionId     String?  @map("action_id") @db.Uuid
   // A text_draft change given back by Undo (F6 E): the draft count skips it; it still counts toward the caps.
   givenBack    Boolean  @default(false) @map("given_back")
+  // Your message and the answer (F9): emptied 14 days on, and when the account is deleted; never for tidy or a crisis.
+  inputText    String?  @map("input_text")
+  outputText   String?  @map("output_text")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
   user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
