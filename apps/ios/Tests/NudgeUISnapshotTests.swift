@@ -159,7 +159,8 @@ struct NudgeUISnapshotTests {
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
-    private func assertSnapshot(
+    /// Also used by the app's own snapshot tests (`MoveCostSnapshotTests`), which keep their pictures beside these.
+    func assertSnapshot(
         _ view: some View, named name: String, _ scheme: ColorScheme, typeSize: DynamicTypeSize = .large,
         filePath: String = #filePath
     ) async throws {

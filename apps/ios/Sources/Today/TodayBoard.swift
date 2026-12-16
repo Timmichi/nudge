@@ -148,7 +148,8 @@ struct TodayBoard: Equatable, Sendable {
                                                 id: $0.id, shortName: $0.shortName, contactId: $0.contactId,
                                                 state: $0.state.rawValue, rhythmDueOn: $0.rhythmDueOn,
                                                 rhythmOverdue: $0.rhythmOverdue == true)
-                                        }), bubble),
+                                        }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars,
+                                        makesUp: bubble.makesUpForBubbleId != nil), bubble),
                                 nudge: bubble.kind == .nudge ? nudge(bubble) : nil,
                                 renewsRhythmFor: bubble.renewsRhythmFor?.map(\.friendId) ?? [])
                         },

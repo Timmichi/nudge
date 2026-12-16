@@ -233,4 +233,30 @@ import Testing
         #expect(server.changes == [["day": "2026-12-10"], ["countsAs": "call"]])
         #expect(edits.saved.countsAs == .call && edits.saved.day == "2026-12-08")
     }
+
+    // The Day page (2026-12-16): a move saved here ends the bonus at once, even for a promise whose copy isn't read
+    // again; only the server's Undo of it brings it back. Break: a second move warned about as if the bonus were still
+    // on offer, or a move changed back by hand counted as bringing it back.
+    @Test func movesCountUntilTheServersUndoTakesThemBack() async {
+        let server = Server([
+            .saved(changeId: "move-1"), .saved(changeId: nil), .saved(changeId: "move-2"), .saved(changeId: "move-3"),
+        ])
+        let edits = edits(server)
+        with(edits) { $0.day = "2026-12-10" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        #expect(edits.moves == 1 && edits.undoesMoveTo == "2026-12-08")
+        edits.undo()
+        await until { edits.shown.day == "2026-12-08" && edits.moves == 0 }
+        #expect(edits.moves == 0 && edits.undoesMoveTo == nil)
+
+        // Moved, then moved back by hand: two moves, so the bonus stays gone.
+        with(edits) { $0.day = "2026-12-10" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        with(edits) { $0.day = "2026-12-08" }
+        await quietHalfSecond()
+        await until { edits.saved.day == "2026-12-08" && edits.line == .saved }
+        #expect(edits.moves == 2 && server.changes.count == 3)
+    }
 }
