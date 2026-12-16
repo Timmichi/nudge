@@ -35,6 +35,8 @@ public struct ComponentsGallery: View {
                 StreakSheetStates()
                 Text("Stars sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StarsSheetStates()
+                Text("Welcome back").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                WelcomeBackStates()
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PromiseCardStates()
                 Text("Title with buttons").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)

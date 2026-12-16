@@ -46,7 +46,7 @@ struct NudgeApp: App {
             // Xcode builds only, never the session or Sentry (spec Q28):
             // -gallery: the tokens; -components: NudgeUI's parts (add -sheet to open the sample sheet);
             // -today: Today with sample bubbles (add -empty for the empty Today, -bubbles 3 for only the first 3, -promise
-            // for the sample promise sheet over it);
+            // for the sample promise sheet over it, -welcome-back or -remember for those sheets);
             // -settings: Settings (add -sheet for the delete sheet).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
@@ -54,6 +54,12 @@ struct NudgeApp: App {
                 SampleToday(empty: CommandLine.arguments.contains("-empty"))
                     .nudgeSheet(isPresented: .constant(CommandLine.arguments.contains("-promise"))) {
                         PromiseSheetSample()
+                    }
+                    .nudgeSheet(isPresented: .constant(CommandLine.arguments.contains("-welcome-back"))) {
+                        WelcomeBackSample(remember: false)
+                    }
+                    .nudgeSheet(isPresented: .constant(CommandLine.arguments.contains("-remember"))) {
+                        WelcomeBackSample(remember: true)
                     }
             } else if CommandLine.arguments.contains("-settings") {
                 SettingsView(

@@ -48,6 +48,9 @@ public enum NudgeColor {
     public static let openRow = Color(light: 0xA3304F, lightAlpha: 0.06, dark: 0xFF5C8A, darkAlpha: 0.10)
     /// Done and kept.
     public static let sage = Color(light: 0x5E9A72, dark: 0x5CC98A)
+    /// Words for something just done ("✓ You talked with Noah" on Anything to remember): a deeper green than `sage`,
+    /// so small capitals stay readable on the sheet's glass (frame `Sheet/welcome-back · anything to remember`).
+    public static let doneInk = Color(light: 0x1F7A55, dark: 0x5CC98A)
     /// Stars, birthdays and quests.
     public static let gold = Color(light: 0xE8B04A, dark: 0xE8B04A)
     /// The streak flame. Obsidian keeps one warm colour, so in dark the flame is gold.
