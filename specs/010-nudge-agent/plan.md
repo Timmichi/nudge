@@ -1,6 +1,6 @@
 # 010 The Nudge agent (F9, with F11's reminders): plan
 
-Status: DRAFT (2026-12-14), waiting for the founder's OK on the tables and the API below. For today's users only
+Status: approved by the founder on 2026-12-16, the tables and the API below included. For today's users only
 (CLAUDE.md, "Build for now"). **Builds on F6** (`specs/007-hold-drop`): its migration brings `note`, `note_tag`,
 `ai_calls.action_id` and the `text_draft` call, and its `POST /v1/bubbles/:id/draft` is the draft the agent redrafts.
 F6 is merged first. Reminders' own rules, tables and routes (the card, pings, the tray, Settings, devices) are in
@@ -14,7 +14,7 @@ included, through `POST /v1/bubbles`.
   `output_text` (text, nullable), emptied by the nightly job after 14 days and always empty for `tidy` and `crisis`.
   Each CHECK added NOT VALID then validated, as `0011` does. *Why:* caps, the pause and debugging read it.
 - **`users`, two columns.** `agent_consent_at` (timestamptz, null until Allow) and `agent_paused_until`
-  (timestamptz, set after 5 blocked messages in a Nudge day, or by hand). *Why:* the gate checks both before any AI call.
+  (timestamptz, set after 3 harmful messages in a Nudge day, spec decision 9, or by hand). *Why:* the gate checks both before any AI call.
 - **Reminders, pings and devices:** `specs/012-reminders/plan.md`.
 - **No chat table.** The chat lives on the phone (spec, decision 10). No feedback table: feedback goes by mail.
 

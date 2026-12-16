@@ -1,18 +1,20 @@
 # 012 Reminders (F11 and F11a): plan
 
-Status: DRAFT (2026-12-16). **The tables and routes below are proposed, and need Tim's OK.** They replace the
+Status: approved by the founder on 2026-12-16, the tables and routes included. They replace the
 reminder parts of `specs/010-nudge-agent/plan.md`, which now points here, so each is listed once. Builds on F4's
 promises, Undo and Recently deleted, F7's check-in, and the jobs in `src/modules/jobs/boss.ts`.
 
-## Proposed tables (needs Tim's OK; the next free migration number; each with `created_at`, `updated_at` and its
+## Tables (OK'd 2026-12-16; the next free migration number; each with `created_at`, `updated_at` and its
 trigger, an index on each foreign key, limits as CHECKs added NOT VALID then validated)
 
 - **`reminders`**: `id`, `user_id`, `friend_id` (null = Just me; wiped with the friend), `what` (1 to 140),
   `details` (default ''), `happens_on` (date, null), `promise_id` (null, unique: at most one per promise, set when
   made and never changed, Q33; wiped with the promise), `switched_off_at` (null = on; the promise card's Remind me
-  row switched off keeps the reminder and its pings), `cleared_on` (date, null; only if question D is yes: "Keep it"
-  takes it out of the tray until its next ping), `action_id` (unique per user: a resend makes nothing twice),
-  `done_at`, `deleted_at`. No `repeats` until F12 (question F).
+  row switched off keeps the reminder and its pings), `day` (date, null = No day yet: WHEN IT HAPPENS, or with none
+  the last ping's day, worked out on each save; set directly by New day), `cleared_on` (date, null: "Keep it" takes
+  it out of the tray until its next ping), `undo` (jsonb, null: what the last done, New day or Keep it replaced, for
+  Undo within 10 s), `action_id` (unique per user: a resend makes nothing twice), `done_at`, `deleted_at`. No
+  `repeats` until F12 (spec, decision 6).
 - **`reminder_pings`**: `id`, `reminder_id` (ON DELETE CASCADE), `day` (the calendar date the clock shows, not the
   Nudge day: a promise at 12:30 AM on its Monday is Tuesday 12:30 AM, so its hour-before ping is Monday 11:30 PM;
   `rules/day.ts` `dayOrderTime`), `time`, `claimed_at`, `sent_at`; unique (`reminder_id`, `day`, `time`).
@@ -22,20 +24,23 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   `review_on` / `review_at` (true, 20:00), `still_open_on` / `still_open_at` (true, 18:00), `check_in_warning_on`
   (true), and `review_sent_for` / `still_open_sent_for` (dates: each goes once a day). **`check_in_days.warned_at`**.
 
-## Proposed routes (needs Tim's OK; all under `/v1`, into `openapi.json`, then the Swift client)
+## Routes (OK'd 2026-12-16; all under `/v1`, into `openapi.json`, then the Swift client)
 
 - `POST /reminders` (`actionId`, `friendId`, `what`, `details`, `happensOn`, `pings`, optional `fromBubbleId`: a
-  just-in-time nudge it answers in the same transaction, question A). `pings` left out = the default.
+  just-in-time or birthday nudge it answers in the same transaction, Remind me instead). `pings` left out = the
+  default; `pings: []` with no `happensOn` = No day yet.
 - `PATCH /reminders/:id` (any field; `pings` replaces the ones not yet sent; `on` for a promise's reminder).
-- `POST /reminders/:id/done` (`keepLaterPings` for question D), `POST /reminders/:id/undo` (10 s, as a bubble's).
+- `POST /reminders/:id/done` (`keepLaterPings`: Keep it), `POST /reminders/:id/new-day` (`day`: a date, or null for
+  No day yet; one ping that day at 9 AM), `POST /reminders/:id/undo` (the last of those, within 10 s, as a bubble's).
 - `DELETE /reminders/:id`, `POST /reminders/:id/restore`, `DELETE /recently-deleted/reminders/:id`;
   `GET /recently-deleted` lists reminders too.
 - `GET /reminders/default-pings?day=&time=&happensOn=` → `{ pings }`, so the card shows the server's default before
   saving, as `GET /friends/:id/rhythm-choices` does for the rhythm picker. The rule stays on the server.
 - `POST /devices` (`token`, `environment`) → 204, upserted by token. `PATCH /me` (the notification settings; the
   first `PATCH /me`, which changes only the fields sent, as the main spec planned).
-- **Changed:** `GET /today` gains `reminders` (the tray) and each promise's `reminder` (`on`, `pings`); `GET
-  /coming-up` gains items `{ type: "reminder", reminder }` (a new value in an existing list, so the app build that
+- **Changed:** `GET /today` gains `reminders` (the tray, each with `daysLate` from 3 on, for "Still need it?") and
+  each promise's `reminder` (`on`, `pings`); `GET /coming-up` gains items `{ type: "reminder", reminder }` and a
+  `noDayYet` list (a new value in an existing list, so the app build that
   reads it ships first, section 9); `POST /bubbles` takes `reminder` (left out = the default, `{ on: false }`, or
   pings); `PATCH /bubbles/:id` takes `reminder: "move" | "keep"` when the day or time changes; done marks it done
   when no ping is left; call-off deletes its unsent pings, kept in the `bubble_changes` row so Undo puts them back;
@@ -46,8 +51,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 
 ## API (`apps/api`)
 
-- **`src/rules/reminders.ts`**: the default pings, the tray (Nudge day of each ping, carried over), Coming up's day,
-  shifting pings on a move. Plain values, fast-check across time zones, the 3 AM day end and daylight saving.
+- **`src/rules/reminders.ts`**: the default pings, a reminder's day, the tray (from the Nudge day of its first ping,
+  until ticked), "Still need it?" (3 days after its day), New day's dates, shifting pings on a move. Plain values, fast-check across time zones, the 3 AM day end and daylight saving.
 - **`src/modules/reminders/`**: the routes, and one pg-boss job **each minute** (cron `* * * * *`; the others are
   hourly). It works out each ping's moment from the owner's current time zone, as promises do (`specs/002`: after a
   flight, the old zone until the app opens). At least once: a ping is claimed, sent, then marked; one claimed over
@@ -62,12 +67,12 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
 ## iOS (`apps/ios`), the second track
 
 - **NudgeUI first, each its own PR** with previews of every state and Tim's OK: the reminder card (F11a; also used
-  by 010's chat); the tray with its rows (the approved `ReminderRow` design, tick, day mark, +); the bell on `Bubble`
+  by 010's chat); the tray with its rows (the approved `ReminderRow` design, tick, day mark, the "Still need it?" row, +); the bell on `Bubble`
   and the Remind me row on the promise card.
 - **Screens:** "Soon" tags and "Reminders are coming soon" go (promise sheet, nudge sheet, check-in, call-off,
-  rhythm-kept sheet, Coming up, the tray, ＋ Reminder); Coming up's Reminders chip and search; Settings › Notifications.
+  rhythm-kept sheet, Coming up, the tray, ＋ Reminder); Coming up's Reminders chip, "No day yet" and search; Settings › Notifications.
 - **Notifications:** the Push Notifications capability (`aps-environment` in `project.yml`), the token to
-  `POST /devices` on each open, iOS's question at the first save that pings (question G), a tap opening the tray,
+  `POST /devices` on each open, iOS's question at the first save that pings (spec, decision 7), a tap opening the tray,
   tomorrow or the check-in, and `providesAppNotificationSettings` so iOS Settings links to ours.
 
 ## Setup only the founder can do

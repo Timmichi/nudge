@@ -1,14 +1,15 @@
 # 010 The Nudge agent (F9, with F11's reminders): tasks
 
-Status: DRAFT (2026-12-14). One visible behaviour per task, one small PR each. **F** marks a step only the founder
+Status: approved (2026-12-16). One visible behaviour per task, one small PR each. **F** marks a step only the founder
 can do. Server (S) and iOS (I) run as two tracks once F6 is merged; I1 to I4 don't need the server.
 
-- [ ] **0. F: OK the tables and routes in `plan.md`**, and the questions in its PR.
-- [ ] **0b. Reminders' spec** (F11 and F11a): `specs/012-reminders/`, for the founder's OK. Its tasks replace S6, S6b
+- [x] **0. F: OK the tables and routes in `plan.md`**, and the questions in its PR (2026-12-16).
+- [x] **0b. Reminders' spec** (F11 and F11a): `specs/012-reminders/`, approved 2026-12-16. Its tasks replace S6, S6b
   and I6 here, and its I1 is the reminder card the chat uses.
 - [ ] **S1. The agent's tables.** Shows: the schema test; a `tidy` row with words refused; the 14-day clear.
 - [ ] **S2. The gate and the crisis word list.** Shows: no AI call without consent, when paused, at 40 today, at
-  20,000 this month, over 2,000 characters, or at 6 a minute; "I want to end it all" while over the limit gives
+  20,000 this month, over 2,000 characters, or at 6 a minute; paused after the 3rd harmful message in a Nudge day,
+  never after cursing, off-topic, can't help or crisis; "I want to end it all" while over the limit gives
   `crisis` and saves nothing.
 - [ ] **S3. `tell` with `screen`.** Shows: a fake Anthropic answering each form; a refusal, a wrong form or a
   141-character What thrown away as `cannot_help`; `screen` saying self-harm wins over any card; notes sent in their
