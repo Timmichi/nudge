@@ -693,6 +693,8 @@ enum TodaySheet {
     case showUp(String)
     /// Back from Messages, a call or Directions: how did it go?
     case welcomeBack(WaitingShowUp)
+    /// After a done on a Text, Call or Meet up from Show up now: anything to remember about them?
+    case remember(RememberAsk)
     /// The promise's card with its time wheel open: Add a time on the promised pill.
     case addTime(PromiseItem)
     /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
@@ -706,7 +708,8 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .stillWantNudge, .stars, .streak: nil
+        case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .stars, .streak:
+            nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -734,6 +737,7 @@ enum TodaySheet {
         case .streak: "streak"
         case .showUp(let id): "show-up-\(id)"
         case .welcomeBack(let waiting): "welcome-back-\(waiting.bubbleId)"
+        case .remember(let ask): "remember-\(ask.bubbleId)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }
     }

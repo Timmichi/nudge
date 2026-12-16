@@ -35,7 +35,9 @@ building needs, and what is already built. Frames: `nudge-v1-final.pen`.
    an earlier day (a nudge stays on Today, F5 E; a promise waits for F7's check-in, as in F4).
 4. **Anything to remember about Noah?** after "We talked" or a done on a Text, Call or Meet up: one optional line,
    Done or Skip, saved as a line in today's note tagged to every friend it covered ("Anything to remember about Sam
-   and Priya?" after a meet-up with both) (C). Never after Think of them, Play, Give or Help.
+   and Priya?" after a meet-up with both) (C). Never after Think of them, Play, Give or Help. Asked from Show up now
+   only: welcome back's done, or Meet up's "We met up"; a Did it by drop or on a details sheet asks nothing (as built,
+   2026-12-16). "Nudge will bring it back at a good time" under the field waits for F8's nudges from notes.
 5. **Remind me instead**, a quiet line on a just-in-time or birthday nudge's sheet, shows with F4's small "Soon" tag
    until reminders exist (F11); never for a rhythm nudge, since a reminder can't renew the rhythm.
 

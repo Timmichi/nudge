@@ -112,7 +112,8 @@ struct ShowUpSheet: View {
                 }
             default:
                 NudgeButton(showUp.doneWords, systemImage: showUp.kind.systemImage) {
-                    store.sheet = nil
+                    // "We met up" asks anything to remember; the other kinds just close.
+                    store.sheet = RememberAsk.after(showUp, friendIds: nil).map { .remember($0) }
                     Task { await store.keep(answering) }
                 }
                 if let place = showUp.place, let link = ContactNumbers.directionsLink(to: place) {
