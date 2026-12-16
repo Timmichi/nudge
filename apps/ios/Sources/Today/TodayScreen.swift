@@ -40,7 +40,7 @@ struct TodayScreen: View {
             case .loaded(let board):
                 TodayView(
                     board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
-                    onStars: { store.sheet = .stars },
+                    onStars: { store.sheet = .stars }, onStreak: { store.sheet = .streak },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -179,11 +179,11 @@ struct TodayScreen: View {
 
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
-    /// the streak reads 0 until F7 counts it (question F: shown, not hidden); the stars are your total, or this week's
+    /// the streak is the server's (0 shown, not hidden: question F); the stars are your total, or this week's
     /// against its limit near it (`week`).
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
-        onStars: (() -> Void)? = nil,
+        onStars: (() -> Void)? = nil, onStreak: (() -> Void)? = nil,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
@@ -213,7 +213,7 @@ extension TodayView {
             date: Self.headerDate(today?.date ?? ""),
             bubbles: (today?.open ?? []).map(bubble),
             todayFaces: (today?.faces ?? []).map(todayFace),
-            streak: 0, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
+            streak: board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
@@ -228,6 +228,7 @@ extension TodayView {
         }
         self.week = week
         self.onStars = onStars
+        self.onStreak = onStreak
     }
 
     /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".

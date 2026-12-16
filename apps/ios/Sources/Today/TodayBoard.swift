@@ -93,6 +93,9 @@ struct TodayBoard: Equatable, Sendable {
     /// All your stars, and this week's (Monday 3 AM to Monday 3 AM), for the stars chip; nil from a server that doesn't
     /// send them yet.
     var stars: Stars? = nil
+    /// The streak's days, counting today once it's cleared (specs/008-stars-streak, "The API"); 0 from a server that
+    /// doesn't send it yet.
+    var streak = 0
 
     struct Stars: Equatable, Sendable {
         let total: Int
@@ -155,7 +158,8 @@ struct TodayBoard: Equatable, Sendable {
                         done: day.done,
                         total: day.total)
                 },
-                rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) }))
+                rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) },
+                streak: body.streak?.days ?? 0))
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload

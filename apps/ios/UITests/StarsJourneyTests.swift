@@ -1,6 +1,6 @@
 import XCTest
 
-/// Stars on Today and the stars sheet (main spec F7, "Stars"), run by hand with the "Nudge Journeys" scheme against
+/// Stars on Today, and the stars and streak sheets (main spec F7, "Stars" and "Streak"), run by hand with the "Nudge Journeys" scheme against
 /// `pnpm dev`, like the other journeys.
 final class StarsJourneyTests: XCTestCase {
     /// Main spec F7: "text Sam, and his meet-up goes from ★80 to ★70 … already met up, and his text shows no number,
@@ -48,6 +48,30 @@ final class StarsJourneyTests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)[row].exists, "The sheet should list \(row)")
         }
         attachScreenshot(named: "2-stars-sheet")
+    }
+
+    /// Main spec F7: tapping the streak chip opens the streak sheet: the streak, this month with today ringed, never
+    /// miss twice, and the best, days showed up and next milestone. A new account has nothing settled yet. Break: the
+    /// chip opening nothing, or the sheet stuck on its spinner (GET /v1/streak not read).
+    @MainActor
+    func testTheStreakChipOpensTheMonth() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        fillTodayWithSamples(app)
+
+        let chip = app.buttons["streak-chip"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        chip.tap()
+        let count = app.descendants(matching: .any)["0 day streak"]
+        XCTAssertTrue(count.waitForExistence(timeout: 10), "The streak chip should open the streak sheet")
+        let any = app.descendants(matching: .any)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label ENDSWITH ', today'")).firstMatch.exists, "Today ringed")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Never miss twice'")).firstMatch.exists)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS '3 · in 3 days'")).firstMatch.exists)
+        attachScreenshot(named: "3-streak-sheet")
     }
 
     /// One bubble on Today, by words it shows.

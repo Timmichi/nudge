@@ -566,6 +566,8 @@ enum TodaySheet {
     case stillWantNudge(StillWantNudge)
     /// The stars chip: this week against 800, and what each kind is worth.
     case stars
+    /// The streak chip: this month's days, never miss twice, the best and the next milestone.
+    case streak
     /// Pick a new day, after a call-off or after "Sam cancelled" (`cancelled`).
     case newDay(PromiseItem, cancelled: PromiseItem.Friend?)
     /// A nudge's details sheet, by the bubble's id: it reads the bubble from the board, so a reroll shows in place.
@@ -585,7 +587,7 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .addTime, .nudge, .promiseDay, .showUp, .stillWantNudge, .stars: nil
+        case .card, .addTime, .nudge, .promiseDay, .showUp, .stillWantNudge, .stars, .streak: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
     }
@@ -601,6 +603,7 @@ enum TodaySheet {
         case .nudge(let id): "nudge-\(id)"
         case .promiseDay(let id): "promise-day-\(id)"
         case .stars: "stars"
+        case .streak: "streak"
         case .showUp(let id): "show-up-\(id)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         }

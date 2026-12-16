@@ -121,7 +121,7 @@ struct HomeView: View {
                         onSoon: { today.show(.note($0, detail: nil)) }
                     ) {
                         Drawer(
-                            name: "You", initials: nil, streak: 0, stars: today.starTotal ?? 0,
+                            name: "You", initials: nil, streak: today.board?.streak ?? 0, stars: today.starTotal ?? 0,
                             onSettings: {
                                 chrome.drawerOpen = false
                                 settingsShown = true
