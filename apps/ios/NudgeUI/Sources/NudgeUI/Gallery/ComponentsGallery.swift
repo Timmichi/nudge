@@ -28,6 +28,8 @@ public struct ComponentsGallery: View {
                 ToastStates()
                 Text("Settle pill").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 SettlePill("3 to settle · closes 8:40 PM") {}
+                Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                TextDraftStates()
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PromiseCardStates()
                 Text("Day picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)

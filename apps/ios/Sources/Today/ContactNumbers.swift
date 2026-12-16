@@ -10,6 +10,8 @@ enum ContactNumbers {
     struct Number: Equatable, Identifiable, Sendable {
         let label: String
         let digits: String
+        /// Contacts' own mobile or iPhone label, whatever the phone's language shows for it.
+        var mobile = false
         var id: String { "\(label) \(digits)" }
     }
 
@@ -60,7 +62,8 @@ enum ContactNumbers {
         return contact.phoneNumbers.map {
             Number(
                 label: $0.label.map { CNLabeledValue<CNPhoneNumber>.localizedString(forLabel: $0) } ?? "phone",
-                digits: $0.value.stringValue)
+                digits: $0.value.stringValue,
+                mobile: [CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone].contains($0.label))
         }
     }
 
