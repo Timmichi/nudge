@@ -7,8 +7,11 @@ import SwiftUI
 public struct ListeningBar: View {
     let levels: [CGFloat]
     let elapsed: Duration
+    let onSoftPage: Bool
     let cancel: () -> Void
     let finish: () -> Void
+    /// The reader's text size, as the box's words grow with it.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
 
     /// The most you can talk (spec 010, decision 9).
     public static let longest: Duration = .seconds(120)
@@ -18,13 +21,16 @@ public struct ListeningBar: View {
     /// - Parameters:
     ///   - levels: how loud you've been lately, each 0 to 1, oldest first; the newest `bars` show.
     ///   - elapsed: how long you've talked.
+    ///   - onSoftPage: on a list's soft page, as the box it replaces.
     ///   - cancel: ✕: throw the recording away.
     ///   - finish: ✓: stop and put your words in the box.
     public init(
-        levels: [CGFloat], elapsed: Duration, cancel: @escaping () -> Void, finish: @escaping () -> Void
+        levels: [CGFloat], elapsed: Duration, onSoftPage: Bool = false, cancel: @escaping () -> Void,
+        finish: @escaping () -> Void
     ) {
         self.levels = levels
         self.elapsed = elapsed
+        self.onSoftPage = onSoftPage
         self.cancel = cancel
         self.finish = finish
     }
@@ -59,8 +65,8 @@ public struct ListeningBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Done talking")
         }
-        .padding(.horizontal, NudgeSpace.s).frame(minHeight: 72)
-        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: true, interactive: false)
+        .padding(.horizontal, NudgeSpace.s).frame(minHeight: ActionBox.emptyHeight(textScale))
+        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: onSoftPage, interactive: false)
     }
 }
 
@@ -94,7 +100,7 @@ public struct ListeningBarStates: View {
         return VStack(spacing: NudgeSpace.l) {
             ListeningBar(levels: [], elapsed: .zero, cancel: {}, finish: {})
             ListeningBar(levels: talking, elapsed: .seconds(42), cancel: {}, finish: {})
-            ListeningBar(levels: talking, elapsed: .seconds(112), cancel: {}, finish: {})
+            ListeningBar(levels: talking, elapsed: .seconds(112), onSoftPage: true, cancel: {}, finish: {})
         }
     }
 }

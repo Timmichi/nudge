@@ -123,11 +123,17 @@ public struct ActionBox: View {
     }
 
     /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
-    private var lineHeight: CGFloat {
+    private var lineHeight: CGFloat { Self.lineHeight(textScale) }
+
+    /// One line of the box's words at `textScale`, the reader's text size on the `.body` curve.
+    static func lineHeight(_ textScale: CGFloat) -> CGFloat {
         NudgeFonts.register()
         let font = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: "DM Sans"]), size: 17)
         return font.lineHeight * textScale
     }
+
+    /// The empty box's height: its two lines and the room above and below them. The listening bar takes the same.
+    static func emptyHeight(_ textScale: CGFloat) -> CGFloat { 2 * lineHeight(textScale) + 2 * inside }
 
     /// The most lines that fit in `tallest`, never fewer than the two it starts with.
     private var mostLines: Int {
