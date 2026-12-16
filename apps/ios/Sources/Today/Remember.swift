@@ -1,0 +1,130 @@
+import Foundation
+import NudgeUI
+import OpenAPIRuntime
+import SwiftUI
+
+/// "Anything to remember about Noah?" (specs/007-hold-drop, "What you can do" 4; frame `Sheet/welcome-back · anything
+/// to remember`): after "We talked" in welcome back, or "We met up" on Show up now, one optional line, saved on today's
+/// note tagged to every friend it covered. Never after Think of them, Play, Give or Help.
+struct RememberAsk {
+    let bubbleId: String
+    let kind: CountsAs
+    let friends: [TodayBoard.Friend]
+
+    /// Asked after a done from Show up now on a Text, Call or Meet up, for the friends it covered (nil: all on it).
+    static func after(_ showUp: ShowUp, friendIds: [String]?) -> RememberAsk? {
+        guard [.text, .call, .meetUp].contains(showUp.kind) else { return nil }
+        let friends = showUp.item.friends.filter { friendIds?.contains($0.id) ?? true }
+        guard !friends.isEmpty else { return nil }
+        return RememberAsk(bubbleId: showUp.item.id, kind: showUp.kind, friends: friends)
+    }
+
+    /// "Noah", "Sam and Priya", "Sam, Priya and Leo", as the spec words it.
+    var names: String {
+        let all = friends.map(\.shortName)
+        guard let last = all.last else { return "" }
+        return all.count == 1 ? last : all.dropLast().joined(separator: ", ") + " and " + last
+    }
+
+    /// What was just done, over the question.
+    var did: String {
+        switch kind {
+        case .text: "You texted \(names)"
+        case .meetUp: "You met up with \(names)"
+        default: "You talked with \(names)"
+        }
+    }
+
+    var question: String { "Anything to remember about \(names)?" }
+
+    /// The frame's example, about the first friend, never "he" or "she".
+    var placeholder: String { "\(friends.first?.shortName ?? "They") has an interview coming up…" }
+
+    /// The server keeps a line of at most 500 characters (a JavaScript string's length, UTF-16 units).
+    static let limit = 500
+
+    /// `line` cut to the limit.
+    static func fitted(_ line: String) -> String {
+        var cut = line
+        while cut.utf16.count > limit { cut.removeLast() }
+        return cut
+    }
+}
+
+/// Saving the line (POST /v1/notes/today/lines).
+enum NoteCalls {
+    static func addLine(_ api: Client, actionId: String, friendIds: [String], text: String) async
+        -> Saving.Answer<Saving.Saved>
+    {
+        do {
+            switch try await api.addNoteLine(
+                body: .json(.init(actionId: actionId, friendIds: friendIds, text: text)))
+            {
+            case .ok, .created: return .saved(Saving.Saved())
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+}
+
+extension TodayStore {
+    /// Saves the line for `ask`'s friends, tried again quietly when it can't get through. Nothing typed (or only
+    /// spaces) saves nothing: Done is then the same as Skip. `actionId` is the sheet's, so a resend never saves twice.
+    /// Answers whether the sheet can close.
+    func remember(_ ask: RememberAsk, line: String, actionId: UUID) async -> Bool {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return true }
+        let answer = await Saving.send("Remember", pause: retryPause, clock: clock) { [api] in
+            await NoteCalls.addLine(
+                api, actionId: actionId.uuidString.lowercased(), friendIds: ask.friends.map(\.id), text: text)
+        }
+        if case .saved = answer { return true }
+        return false
+    }
+}
+
+/// The sheet, over Today.
+struct RememberHost: View {
+    let ask: RememberAsk
+    let store: TodayStore
+    @State private var line = ""
+    /// The line's id, made once; a new one only when the words change after a try that failed, so a resend of the
+    /// same words never saves twice and changed words are never answered with the old line.
+    @State private var actionId = UUID()
+    @State private var isSaving = false
+    @State private var failed = false
+
+    var body: some View {
+        RememberSheet(
+            did: ask.did, question: ask.question, text: $line, placeholder: ask.placeholder,
+            // "Nudge will bring it back at a good time." waits for F8's nudges from notes: until then it isn't true.
+            hint: nil, problem: failed ? "Couldn't save that. Try again." : nil, isSaving: isSaving,
+            onDone: save, onSkip: { store.sheet = nil }
+        )
+        .onChange(of: line) { _, typed in
+            let fitted = RememberAsk.fitted(typed)
+            if fitted != typed { line = fitted }
+            if failed {
+                failed = false
+                actionId = UUID()
+            }
+        }
+    }
+
+    private func save() {
+        guard !isSaving else { return }
+        isSaving = true
+        failed = false
+        Task {
+            if await store.remember(ask, line: line, actionId: actionId) {
+                if case .remember(let open)? = store.sheet, open.bubbleId == ask.bubbleId { store.sheet = nil }
+            } else {
+                failed = true
+            }
+            isSaving = false
+        }
+    }
+}

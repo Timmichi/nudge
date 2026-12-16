@@ -90,7 +90,8 @@ struct WelcomeBackHost: View {
                     photo: photos.photo(for: face?.contactId)),
                 question: words.question, done: showUp.doneWords, notReached: words.notReached, foot: words.foot,
                 onDone: {
-                    store.sheet = nil
+                    // Then anything to remember, after a text, a call or a meet-up.
+                    store.sheet = RememberAsk.after(showUp, friendIds: waiting.friendIds).map { .remember($0) }
                     Task { await store.keep(found.answering, friendIds: waiting.friendIds) }
                 },
                 onNotReached: { store.sheet = nil },
