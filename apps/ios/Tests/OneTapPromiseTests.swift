@@ -62,6 +62,30 @@ import Testing
         #expect(store.board?.days.first?.open.first?.promise?.text == "Bring Noah some soup")
     }
 
+    // Code review, 2026-12-16: words changed on the nudge's sheet go into the promise, and the nudge's changes go with
+    // it. Break: the promise made with the old words, or its own sheet later showing the nudge's changes (and saving
+    // them as a nudge's).
+    @Test func promisingTakesTheWordsAsShownAndStartsAfresh() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, transport) = await store(then: [.json(.ok, promised), Self.today(promised)])
+        let soup = try #require(store.board?.days.first?.open.first)
+        let edits = store.editing(
+            "n1", promise: false,
+            from: .init(
+                text: "Bring Noah some soup", details: "Chicken broth", countsAs: .help, day: "2026-12-15", time: nil,
+                place: "", friendIds: ["noah"]))
+        edits.typing = true
+        var mine = edits.shown
+        mine.text = "Bring Noah soup and bread"
+        edits.change(mine)
+        await store.promise(soup, on: "2026-12-15", today: "2026-12-15")
+        let sent = try #require(
+            zip(transport.requests, transport.bodies).first { $0.0.path == "/v1/bubbles/n1/promise" }?.1)
+        let body = try #require(try JSONSerialization.jsonObject(with: Data(sent.utf8)) as? [String: AnyHashable])
+        #expect(body["text"] as? String == "Bring Noah soup and bread")
+        #expect(store.inPlace["n1"] == nil)
+    }
+
     // Spec: only a rhythm nudge's pill says "renews rhythm"; any other nudge's offers Add a time, even one that also
     // renews a rhythm (here Noah is due, so keeping it would). Seen in the simulator, 2026-12-15: the birthday's pill lost Add a time.
     @Test func aNudgeThatAlsoRenewsARhythmStillOffersAddATime() async throws {

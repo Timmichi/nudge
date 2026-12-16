@@ -140,13 +140,19 @@ import Observation
         line = nil
         undoing = true
         guard let move = undoTo.move else { return putBack(undoTo.fields) }
+        // What the move saved: the server's Undo puts back only the parts it changed.
+        let moved = saved
         Task {
             switch await undoMove(move) {
             case .saved:
-                // Fields changed since the move keep the change, and go as usual.
-                shown = shown.taking(undoTo.fields) { !waits($0) }
-                saved = undoTo.fields
+                let undone = { (part: PromiseCalls.Fields.Part) in !undoTo.fields.same(part, as: moved) }
+                // Parts changed since the move keep the change; one saved while the Undo was out stays saved.
+                shown = shown.taking(undoTo.fields) { undone($0) && !waits($0) }
+                saved = saved.taking(undoTo.fields) { undone($0) && saved.same($0, as: moved) }
                 undoing = false
+                if !shown.taking(saved, where: { typing && $0.typed }).sameAsSent(saved) { sendSoon() }
+                wake()
+                finishIfDone()
             case .failed, .refused: putBack(undoTo.fields)
             }
         }
@@ -221,6 +227,10 @@ import Observation
             if closed { closedProblem?(outcome) }
         case .refused(let reason):
             refusal = Self.why(reason)
+            // What the server said no to goes back to what it has, so the next change doesn't carry it again; a new
+            // action id, as the server answers the same one the same way.
+            shown = shown.taking(saved) { !sent.same($0, as: saved) && shown.same($0, as: sent) }
+            actionId = UUID().uuidString
             if closed { closedProblem?(outcome) }
         }
         wake()

@@ -191,6 +191,20 @@ import Testing
         #expect(store.inPlace["n1"] == nil, "The sheet shows the roll, not the words it had")
     }
 
+    // Code review, 2026-12-16: a roll that doesn't go through leaves your words as they were. Break: tapping the dice
+    // throwing away words not yet saved (here still being typed) though the roll was refused.
+    @Test func aRefusedRollKeepsYourWords() async {
+        let no = FakeServer.Answer.json(.init(code: 409), #"{"error":"no_rerolls_left"}"#)
+        let (store, _) = await store(then: [no, Self.today])
+        let edits = store.editing("n1", promise: false, from: Self.before)
+        edits.typing = true
+        var mine = Self.before
+        mine.text = "Ask about the new job"
+        edits.change(mine)
+        #expect(await store.reroll("n1", .surprise) == "No rerolls left on this one")
+        #expect(store.inPlace["n1"]?.shown.text == "Ask about the new job")
+    }
+
     private static let before = PromiseCalls.Fields(
         text: "Ask how the week went", details: "", countsAs: .call, day: "2026-12-13", time: nil, place: "",
         friendIds: ["noah"])

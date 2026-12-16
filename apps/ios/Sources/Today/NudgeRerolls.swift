@@ -78,10 +78,10 @@ extension TodayStore {
         guard rolling == nil else { return Self.rerollWhy("rolling") }
         rolling = id
         defer { rolling = nil }
-        // A roll replaces the words, yours included (spec F5): a save from the sheet still out lands first, then the
-        // sheet's changes go, so no late answer or Try again can bring older words back over the roll.
+        // A roll replaces the words, yours included (spec F5): a save from the sheet still out lands first, and once
+        // the roll goes through the sheet's changes go, so no late answer or Try again can bring older words back over
+        // it. A roll that doesn't go through keeps them, with their Try again.
         if let edits = inPlace[id] { await edits.settle() }
-        dropEdits(of: id)
         let roll = PendingRoll(id: id, how: how, actionId: UUID().uuidString)
         // The same roll after one whose outcome isn't known goes with its action id: a resend, never a second roll.
         let actionId = pendingRoll.flatMap { $0.id == id && $0.how == how ? $0.actionId : nil } ?? roll.actionId
@@ -91,6 +91,7 @@ extension TodayStore {
         }
         switch answer {
         case .saved(let words):
+            dropEdits(of: id)
             show(id, words: words)
             rolled()
         case .failed, .refused(Saving.unreadable):

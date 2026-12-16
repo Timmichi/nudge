@@ -28,6 +28,13 @@ final class NudgeSheetJourneyTests: XCTestCase {
         XCTAssertTrue(dice.isHittable, "The dice should follow the pencil")
         XCTAssertLessThan(app.buttons["title-pencil"].frame.maxX, dice.frame.minX, "The dice come after the pencil")
         XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
+        // While the words are being typed the dice wait, as the pencil does (code review, 2026-12-16): tapped then,
+        // the keyboard went first and closed their menu before it opened.
+        app.buttons["title-pencil"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The pencil should bring the keyboard up")
+        XCTAssertFalse(dice.exists, "The dice should wait while the words are typed")
+        app.buttons["keyboard-strip-hide"].tap()
+        XCTAssertTrue(waitUntil { dice.isHittable }, "The dice should be back once the keyboard goes")
         // Doing it renews Noah's rhythm, so the sheet says so under the title, as a promise's does (Tim, 2026-12-16).
         XCTAssertTrue(
             app.staticTexts["Renews your rhythm with Noah"].exists, "The rhythm nudge should say it renews the rhythm")

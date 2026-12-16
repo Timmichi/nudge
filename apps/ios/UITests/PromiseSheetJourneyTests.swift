@@ -151,6 +151,56 @@ final class PromiseSheetJourneyTests: XCTestCase {
             app.staticTexts["Details"].exists, "The promise's sheet should open short, Details below the fold")
     }
 
+    /// Code review, 2026-12-16: once a move saves in place the sheet goes by the new day. Break: a promise moved to
+    /// today keeping its day row open and offering Call it off, which is only for before its day.
+    @MainActor
+    func testAPromiseMovedToTodayGoesByItsNewDay() throws {
+        let app = try launchWithJeun()
+        let english = Locale(identifier: "en_US")
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+        let long = { (date: Date) in date.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(english)) }
+        // Friends → Jeun → Make a promise, "Lunch" tomorrow.
+        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["Make a promise"].tap()
+        let what = app.descendants(matching: .any)["title-words"]
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        app.buttons["promise-day"].tap()
+        let tomorrowCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", long(tomorrow))).firstMatch
+        XCTAssertTrue(tomorrowCell.waitForExistence(timeout: 5), "Pick a day should show tomorrow")
+        tomorrowCell.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch.tap()
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Pick should go back to New promise")
+        what.tap()
+        app.descendants(matching: .any)["sheet-title-field"].typeText("Lunch\n")
+        app.buttons["Promise it"].tap()
+        XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
+
+        // Today → tomorrow on the strip → Lunch → Move it to today.
+        let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex.filter(\.isHittable)
+        try XCTUnwrap(tabs.max { $0.frame.minY < $1.frame.minY }, "The Today tab should show").tap()
+        let short = tomorrow.formatted(.dateTime.weekday(.abbreviated).locale(english))
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(short), ")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "The strip should show tomorrow")
+        tile.tap()
+        sleep(2)
+        let bubble = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lunch'")).firstMatch
+        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "Lunch should be on tomorrow")
+        bubble.tap()
+        let day = app.buttons["promise-day"]
+        XCTAssertTrue(day.waitForExistence(timeout: 5), "Tapping Lunch should open its sheet")
+        XCTAssertTrue(app.buttons["Call it off"].exists, "Before its day it's Call it off")
+        day.tap()
+        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", long(.now))).firstMatch
+        XCTAssertTrue(todayCell.waitForExistence(timeout: 5), "Pick a day should show today")
+        todayCell.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The move should save by itself")
+        attachScreenshot(named: "moved-to-today")
+        XCTAssertEqual(day.value as? String, "Locked on its day")
+        XCTAssertTrue(app.buttons["I can't make it"].exists, "On its day it's I can't make it")
+        XCTAssertFalse(app.buttons["Call it off"].exists, "Call it off is only for before its day")
+    }
+
     private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {
         let deadline = Date.now.addingTimeInterval(timeout)
         while !done() && Date.now < deadline { usleep(200_000) }
