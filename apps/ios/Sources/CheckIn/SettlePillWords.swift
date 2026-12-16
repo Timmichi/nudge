@@ -20,7 +20,7 @@ extension CheckInStore {
         // Past its closing time the server settles it on its next run, and the next read takes it away. Under a
         // minute left still counts as "in 1 min".
         let minutes = Int((left / 60).rounded(.up))
-        let soon = left <= 0 ? "now" : minutes < 60 ? "in\u{A0}\(minutes)\u{A0}min" : nil
+        let soon = left <= 0 ? "now" : left < 3600 ? "in\u{A0}\(minutes)\u{A0}min" : nil
         if soonest.streakAtRisk {
             let by = "by\u{A0}" + [day, time].compactMap { $0 }.joined(separator: " ")
             return "Settle \(soon ?? by) to keep your \(soonest.streak)\u{2011}day streak"

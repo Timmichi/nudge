@@ -30,9 +30,9 @@ import Testing
         #expect(pill(await store([]), Self.closes) == nil)
     }
 
-    // Break: the pill not naming the day that counts as missed, not counting down in the last hour, saying "now" with
-    // seconds still left, or still counting once the time has passed (main spec F7, the pill's wording 2026-12-15: "2 to settle · Monday counts as missed at
-    // 8:40 PM", "… in 42 min").
+    // Break: the pill not naming the day that counts as missed, not counting down for the whole last hour, saying "now"
+    // with seconds still left, or still counting once the time has passed (main spec F7, the pill's wording
+    // 2026-12-15: "2 to settle · Monday counts as missed at 8:40 PM", "… in 42 min").
     @Test func thePillNamesTheDayAndCountsDownInTheLastHour() async {
         let store = await store([Self.monday])
         let at = CheckInStore.time(Self.closes)
@@ -42,6 +42,9 @@ import Testing
         #expect(
             pill(store, Self.closes.addingTimeInterval(-42 * 60))
                 == "3 to settle · Monday counts as missed in 42 min")
+        #expect(
+            pill(store, Self.closes.addingTimeInterval(-59 * 60 - 30))
+                == "3 to settle · Monday counts as missed in 60 min")
         #expect(pill(store, Self.closes.addingTimeInterval(-30)) == "3 to settle · Monday counts as missed in 1 min")
         #expect(pill(store, Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
     }
