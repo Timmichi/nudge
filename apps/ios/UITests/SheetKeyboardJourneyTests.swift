@@ -111,9 +111,18 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         let app = try launchWithJeun()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        // Details, the first "Optional" field under What; it takes several lines.
-        let details = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Optional'")).element(boundBy: 0)
-        XCTAssertTrue(details.waitForExistence(timeout: 5), "Make a promise should open the card, with Details")
+        // Details: the first "Optional" field below its label (Place, further down, is one too). It takes several
+        // lines; iOS 26 shows it as a text field, earlier versions as a text view.
+        let label = app.staticTexts["Details"]
+        XCTAssertTrue(label.waitForExistence(timeout: 5), "Make a promise should open the card, with Details")
+        let kinds = [XCUIElement.ElementType.textField, .textView].map(\.rawValue)
+        let fields = app.descendants(matching: .any).matching(
+            NSPredicate(format: "placeholderValue == 'Optional' AND elementType IN %@", kinds))
+        let details = try XCTUnwrap(
+            fields.allElementsBoundByIndex.filter { $0.frame.minY > label.frame.maxY }.min {
+                $0.frame.minY < $1.frame.minY
+            },
+            "Details should have a field under its label")
         details.tap()
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping Details should bring the keyboard up")
