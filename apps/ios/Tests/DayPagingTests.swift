@@ -67,4 +67,12 @@ struct DayPagingTests {
             TodayView.dateLine(for: 2, today: "Mon, Dec 14", nextDays: ["2026-12-15", "2026-12-16"]) == "Wed, Dec 16")
         #expect(TodayView.dateLine(for: 0, today: "Mon, Dec 14", nextDays: ["2026-12-15"]) == "Mon, Dec 14")
     }
+
+    /// Tim, 2026-12-15: while the stars chip shows "770 / 800", the date beside it is the weekday and day alone ("TUE
+    /// 24" in the header's capitals), never cut off with "…". Breaks if the line keeps its month next to the wider chip.
+    @Test func theDateIsShortWhileTheChipShowsTheWeek() {
+        let next = ["2026-11-25", "2026-11-26"]
+        #expect(TodayView.dateLine(for: 0, today: "Tue, Nov 24", nextDays: next, short: "2026-11-24") == "Tue 24")
+        #expect(TodayView.dateLine(for: 2, today: "Tue, Nov 24", nextDays: next, short: "2026-11-24") == "Thu 26")
+    }
 }

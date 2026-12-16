@@ -41,11 +41,16 @@ iOS
   first). Shows: a video for the founder before the app PR.
 - [ ] **10. The streak going up full screen, milestones and the lost sheet** (in the motion prototype first; `Streak/lost`). Shows: the
   prototype video for the founder, then the app's.
-- [ ] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
+- [x] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
   The stars sheet lists the kinds' values and the week against 800, with no worked examples (Tim, 2026-12-15).
-  Also the stars chip's "770 / 800" from 700, "· week's stars full" on the pill that reaches it, and a friend's
-  bubbles taking their new number right after a done.
-- [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
+  Also the stars chip's "770 / 800" from 700 (the date beside it "TUE 24"), "Full week ★" under the pill that reaches
+  it (no "· week's stars full" on the pill; Tim, 2026-12-15), and a friend's bubbles taking their new number right
+  after a done. (NudgeUI #416, #417; screens #419, #420, #423; `StarsWeekTests`, `StreakSheetTests`,
+  `UITests/StarsJourneyTests`.)
+- [x] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
+  The friend page and the hold stage read `GET /v1/friends`' pips, read again after Submit, Next day and coming back
+  to the app (`HomeView`'s refresh); the check-in's lines draw no pips, only say "gets the pip back", which the
+  server's make-up rule keeps true. Screenshots in #424.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
 - [ ] **14. Close F7:** tick `spec.md`'s criteria, each with its test or your check, and link the rules' mutation reports.

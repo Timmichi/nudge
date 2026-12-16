@@ -277,6 +277,8 @@ struct FriendGroup: Identifiable, Equatable {
         let changeId: String
         let kind: CountsAs
         let stars: Int
+        /// It reached the week's 800: its pill says so, and "Full week ★" plays.
+        var weekFull = false
         /// Made by an earlier try whose answer was lost (200): its 10 s of Undo started then, so none is offered now.
         var earlier = false
     }
@@ -298,10 +300,14 @@ struct FriendGroup: Identifiable, Equatable {
             switch try await api.caughtUp(path: .init(id: friendId), body: .json(body)) {
             case .created(let created):
                 let answer = try created.body.json
-                made = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
+                made = Self.caughtUp(
+                    answer.bubble, changeId: answer.changeId, stars: answer.stars.kind,
+                    weekFull: answer.stars.weekFull == true)
             case .ok(let ok):
                 let answer = try ok.body.json
-                var earlier = Self.caughtUp(answer.bubble, changeId: answer.changeId, stars: answer.stars.kind)
+                var earlier = Self.caughtUp(
+                    answer.bubble, changeId: answer.changeId, stars: answer.stars.kind,
+                    weekFull: answer.stars.weekFull == true)
                 earlier.earlier = true
                 made = earlier
             default:
@@ -318,10 +324,12 @@ struct FriendGroup: Identifiable, Equatable {
         return made
     }
 
-    private static func caughtUp(_ bubble: Components.Schemas.Bubble, changeId: String, stars: Int) -> CaughtUp {
+    private static func caughtUp(
+        _ bubble: Components.Schemas.Bubble, changeId: String, stars: Int, weekFull: Bool
+    ) -> CaughtUp {
         CaughtUp(
             bubbleId: bubble.id, changeId: changeId, kind: CountsAs(rawValue: bubble.countsAs.rawValue) ?? .text,
-            stars: stars)
+            stars: stars, weekFull: weekFull)
     }
 
     /// Undo from the done pill (POST /v1/bubbles/:id/undo): takes the catch-up back. False when it's too late (over

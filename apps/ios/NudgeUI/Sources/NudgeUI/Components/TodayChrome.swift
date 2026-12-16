@@ -7,25 +7,44 @@ public struct TodayHeader: View {
     let title: String
     let streak: Int
     let stars: Int
+    /// The week's stars against its limit, shown in the stars chip instead of the total ("770 / 800"); nil for the
+    /// total.
+    let week: (stars: Int, limit: Int)?
     let starsLanded: Date?
     let onTitle: () -> Void
     let onMenu: () -> Void
+    let onStreak: (() -> Void)?
+    let onStars: (() -> Void)?
 
     /// - Parameters:
+    ///   - week: the week's stars and its limit, when the chip shows the week (main spec F7: within 100 of the limit);
+    ///     the screen decides when, and then passes the date as the weekday and day alone ("Tue 24", Tim 2026-12-15).
     ///   - starsLanded: when stars last landed in the stars chip, so its star glows brighter for a moment.
     ///   - onTitle: tapping "Today" (opens Coming up).
     ///   - onMenu: tapping ≡ (opens the drawer).
+    ///   - onStreak: tapping the streak chip (opens the streak sheet); nil for a chip that only shows.
+    ///   - onStars: tapping the stars chip (opens the stars sheet); nil for a chip that only shows.
     public init(
-        date: String, title: String = "Today", streak: Int, stars: Int, starsLanded: Date? = nil,
-        onTitle: @escaping () -> Void = {}, onMenu: @escaping () -> Void = {}
+        date: String, title: String = "Today", streak: Int, stars: Int, week: (stars: Int, limit: Int)? = nil,
+        starsLanded: Date? = nil, onTitle: @escaping () -> Void = {}, onMenu: @escaping () -> Void = {},
+        onStreak: (() -> Void)? = nil, onStars: (() -> Void)? = nil
     ) {
         self.date = date
         self.title = title
         self.streak = streak
         self.stars = stars
+        self.week = week
         self.starsLanded = starsLanded
         self.onTitle = onTitle
         self.onMenu = onMenu
+        self.onStreak = onStreak
+        self.onStars = onStars
+    }
+
+    /// The stars chip's number: the total, or the week's stars, with its limit after them, quieter (" / 800").
+    private var starsText: String { "\(week?.stars ?? stars)" }
+    private var starsLabel: String {
+        week.map { "\($0.stars) of \($0.limit) stars this week" } ?? "\(stars) stars"
     }
 
     public var body: some View {
@@ -35,9 +54,13 @@ public struct TodayHeader: View {
                 Text(date).eyebrow(.header).foregroundStyle(NudgeColor.headerLine).lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: NudgeSpace.xs)
-                Chip(text: "\(streak)", label: "\(streak) day streak") { StreakFlame(days: streak) }
-                Chip(text: "\(stars)", label: "\(stars) stars") { GlowingStar(boostedAt: starsLanded) }
-                    .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
+                Chip(text: "\(streak)", label: "\(streak) day streak", action: onStreak) { StreakFlame(days: streak) }
+                    .accessibilityIdentifier("streak-chip")
+                Chip(text: starsText, after: week.map { " / \($0.limit)" }, label: starsLabel, action: onStars) {
+                    GlowingStar(boostedAt: starsLanded)
+                }
+                .accessibilityIdentifier("stars-chip")
+                .anchorPreference(key: StarsChipAnchor.self, value: .bounds) { $0 }
             }
             .frame(minHeight: 46)
             Button(action: onTitle) {

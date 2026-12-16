@@ -30,6 +30,10 @@ struct TodaySheetView: View {
             ShowUpSheet(id: id, store: store, photos: photos, friends: friends)
         case .stillWantNudge(let asked):
             StillWantNudgeSheet(asked: asked, store: store)
+        case .stars:
+            StarsSheet(api: store.api)
+        case .streak:
+            StreakSheet(api: store.api, today: store.board?.days.first?.date ?? "")
         }
     }
 }

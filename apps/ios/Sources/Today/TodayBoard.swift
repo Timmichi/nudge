@@ -87,9 +87,20 @@ struct TodayBoard: Equatable, Sendable {
     /// The empty Today ("Add a friend"): no friends and nothing on any day, so a promise to yourself still shows.
     var asksForAFriend: Bool { !hasFriends && days.allSatisfy { $0.open.isEmpty } }
     /// Today first, then the next 6 days.
-    let days: [Day]
+    var days: [Day]
     /// You're at today's limit of calls to Nudge's AI: the dice say "More rerolls at 3 AM" before you tap.
     var rerollsPaused = false
+    /// All your stars, and this week's (Monday 3 AM to Monday 3 AM), for the stars chip; nil from a server that doesn't
+    /// send them yet.
+    var stars: Stars? = nil
+    /// The streak's days, counting today once it's cleared (specs/008-stars-streak, "The API"); 0 from a server that
+    /// doesn't send it yet.
+    var streak = 0
+
+    struct Stars: Equatable, Sendable {
+        let total: Int
+        let week: Int
+    }
 
     /// Every contact on the board once, first seen first, to read their photos. Each day's faces include everyone on
     /// its bubbles.
@@ -147,7 +158,8 @@ struct TodayBoard: Equatable, Sendable {
                         done: day.done,
                         total: day.total)
                 },
-                rerollsPaused: body.rerollsPaused))
+                rerollsPaused: body.rerollsPaused, stars: body.stars.map { Stars(total: $0.total, week: $0.week) },
+                streak: body.streak?.days ?? 0))
     }
 
     private typealias Payload = Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload

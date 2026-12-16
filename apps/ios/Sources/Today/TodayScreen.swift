@@ -39,7 +39,8 @@ struct TodayScreen: View {
                 EmptyTodayView(onMenu: onMenu, onAddFriend: onAddFriend)
             case .loaded(let board):
                 TodayView(
-                    board: board, photos: photos, stars: store.starTotal ?? 0, onMenu: onMenu,
+                    board: board, photos: photos, stars: store.starTotal ?? 0, week: store.weekStars, onMenu: onMenu,
+                    onStars: { store.sheet = .stars }, onStreak: { store.sheet = .streak },
                     // A promise opens its card; a nudge its details sheet.
                     onOpen: { id in
                         // Any day's: a promise on another day opens its card too. A nudge's sheet answers it, and
@@ -178,10 +179,11 @@ struct TodayScreen: View {
 
 extension TodayView {
     /// Today from the server's board. Photo circles show the friend's contact photo, or initials when there's none;
-    /// the streak reads 0 until F7 counts it (question F: shown, not hidden); the stars are the total the last keep
-    /// answered with, 0 until one has (Today doesn't send it yet).
+    /// the streak is the server's (0 shown, not hidden: question F); the stars are your total, or this week's
+    /// against its limit near it (`week`).
     init(
-        board: TodayBoard, photos: ContactPhotos, stars: Int, onMenu: @escaping () -> Void,
+        board: TodayBoard, photos: ContactPhotos, stars: Int, week: Int? = nil, onMenu: @escaping () -> Void,
+        onStars: (() -> Void)? = nil, onStreak: (() -> Void)? = nil,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
         onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
         pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
@@ -211,7 +213,7 @@ extension TodayView {
             date: Self.headerDate(today?.date ?? ""),
             bubbles: (today?.open ?? []).map(bubble),
             todayFaces: (today?.faces ?? []).map(todayFace),
-            streak: 0, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
+            streak: board.streak, stars: stars, done: today?.done ?? 0, total: today?.total ?? 0,
             days: board.days.dropFirst().map { day in
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
@@ -224,14 +226,18 @@ extension TodayView {
         self.pips = board.days.flatMap(\.open).reduce(into: [:]) { all, item in
             if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
         }
+        self.week = week
+        self.onStars = onStars
+        self.onStreak = onStreak
     }
 
-    /// "2026-12-08" → "Tue, Dec 8", the date line above the title.
-    static func headerDate(_ date: String) -> String {
+    /// "2026-12-08" → "Tue, Dec 8", the date line above the title; `short`, "Tue 8".
+    static func headerDate(_ date: String, short: Bool = false) -> String {
         let parsed = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
         guard let day = try? parsed.parse(date) else { return date }
         // The date is a calendar day, not a moment: read and written in UTC so no time zone moves it.
-        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day()
+        if !short { style = style.month(.abbreviated) }
         style.timeZone = .gmt
         style.locale = Locale(identifier: "en_US")
         return day.formatted(style)
@@ -248,12 +254,12 @@ struct TodayPill: View {
     var body: some View {
         let undo = pill.undo.map { change -> () -> Void in { Task { await store.undo(change) } } }
         switch pill.kind {
-        case .done(let kind, let words, let stars, let bonus, let noStars):
+        case .done(let kind, let words, let stars, let bonus, let noStars, let weekFull):
             DoneToast(
                 kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
                 // The server's reason; a promise to yourself with no reason sent was paid for the same words today.
                 noStarsBecause: noStars ?? (stars == 0 && kind == nil ? "No more stars for this today" : nil),
-                keptYourWord: bonus > 0 ? bonus : nil, undo: undo ?? {})
+                keptYourWord: bonus > 0 ? bonus : nil, weekFull: weekFull, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)
         case .soon:
