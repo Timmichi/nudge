@@ -17,6 +17,7 @@ final class TextDraftJourneyTests: XCTestCase {
         app.buttons["Noah"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         let what = app.descendants(matching: .any)["title-words"]
+        putAwayOpeningKeyboard(app)
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         what.tap()
         app.descendants(matching: .any)["sheet-title-field"].typeText("Wish him luck before Thursday")
@@ -88,5 +89,15 @@ final class TextDraftJourneyTests: XCTestCase {
         close.tap()
         app.buttons["Add Noah"].tap()
         XCTAssertTrue(app.buttons["Noah"].waitForExistence(timeout: 10), "Noah should be in the list")
+    }
+
+    /// New promise opens with the keyboard on What when a friend is already on it (spec 014, point 7). This puts it
+    /// away with the strip's button, so the test starts from the sheet at rest.
+    @MainActor
+    private func putAwayOpeningKeyboard(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "New promise should open with the keyboard on What")
+        app.buttons["keyboard-strip-hide"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3), "The strip's button should put the keyboard away")
     }
 }
