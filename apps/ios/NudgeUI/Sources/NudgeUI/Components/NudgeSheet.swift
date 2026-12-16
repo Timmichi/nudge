@@ -168,7 +168,8 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         // Once the sheet has settled: while it rises it's shorter than it will be.
         .task(id: shownHeight) {
             guard folds, tallest > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
-            cutShort = shownHeight + 2 < tallest
+            // Not while the keyboard is up, which takes its room from the sheet.
+            cutShort = !keyboardOverButtons && shownHeight + 2 < tallest
         }
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
