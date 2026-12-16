@@ -92,6 +92,6 @@ struct TextDraftButtons: View {
 
     /// The number a text goes to: a mobile or iPhone one first, else the first.
     static func textable(_ numbers: [ContactNumbers.Number]) -> ContactNumbers.Number? {
-        numbers.first { ["mobile", "iphone"].contains($0.label.lowercased()) } ?? numbers.first
+        numbers.first(where: \.mobile) ?? numbers.first
     }
 }

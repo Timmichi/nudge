@@ -39,6 +39,36 @@ final class TextDraftJourneyTests: XCTestCase {
             app.staticTexts["Your text to Noah · tap to edit"].waitForExistence(timeout: 10),
             "Text should open the draft for Noah")
         XCTAssertTrue(app.buttons["Open Messages with the draft"].exists, "Text should offer Messages")
+
+        // Break: a new draft each time the sheet opens, so coming back from Messages loses your words.
+        let words = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "label == 'Your text to Noah · tap to edit' AND (elementType == %d OR elementType == %d)",
+                XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue)
+        ).firstMatch
+        XCTAssertTrue(waitUntil { words.isEnabled }, "The draft should be editable once Nudge is done")
+        words.tap()
+        words.typeText(" See you!")
+        app.buttons["Done"].firstMatch.tap()
+        let grabber = app.buttons["Sheet Grabber"].firstMatch.coordinate(
+            withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grabber.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(waitUntil { !showUp.exists && !words.exists }, "Dragging down should close the sheet")
+        bubble.tap()
+        XCTAssertTrue(showUp.waitForExistence(timeout: 5), "The promise's sheet should open again")
+        showUp.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "Text should open the draft again")
+        XCTAssertTrue(
+            (words.value as? String ?? "").contains("See you!"),
+            "Your words should still be there, got \(words.value ?? "")")
+    }
+
+    /// Waits up to 10 seconds for `condition`.
+    @MainActor
+    private func waitUntil(_ condition: () -> Bool) -> Bool {
+        let deadline = Date.now.addingTimeInterval(10)
+        while !condition() && Date.now < deadline { usleep(200_000) }
+        return condition()
     }
 
     /// Adds Noah from the empty Today's Add a friend (the one on screen; the hidden Friends tab has its own).

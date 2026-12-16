@@ -24,8 +24,6 @@ struct ShowUpSheet: View {
     @State private var choosing: ContactNumbers.Way?
     /// Picking and saving their contact, so a second pick can't land before the first is saved.
     @State private var linking = false
-    /// Text's draft, for the friend it's for; a new one when another friend is picked (task I4).
-    @State private var draft: TextDraftDesk?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -84,22 +82,29 @@ struct ShowUpSheet: View {
                 }
             }
             if showUp.kind == .text, let friend = who(showUp) {
-                // A VStack, not a Group: a Group passes .task to its children, and there are none until the desk is made.
+                // The friend's own draft, made once (a VStack, not a Group: a Group hands .task to its children, and
+                // there are none until the desk is made).
+                let key = "\(id) \(friend.id)"
                 VStack(alignment: .leading, spacing: NudgeSpace.m) {
-                    if let draft { TextDraftPart(desk: draft, name: friend.shortName) }
+                    if let draft = store.drafts[key] { TextDraftPart(desk: draft, name: friend.shortName) }
                 }
-                .task(id: friend.id) {
-                    let desk = TextDraftDesk(
-                        api: store.api, bubble: id, friend: friend.id, clock: store.clock, retryPause: store.retryPause)
-                    draft = desk
-                    await desk.start()
+                .task(id: key) {
+                    let desk =
+                        store.drafts[key]
+                        ?? TextDraftDesk(
+                            api: store.api, bubble: id, friend: friend.id, clock: store.clock,
+                            retryPause: store.retryPause)
+                    store.drafts[key] = desk
+                    // A first draft that never came (the sheet closed too soon, or Nudge was down) is asked again
+                    // while the bubble is still empty; never over words you typed.
+                    if desk.leftWords == nil, !desk.isWriting, desk.text.isEmpty { await desk.start() }
                 }
             }
         } footer: {
             switch showUp.kind {
             case .call: call(showUp)
             case .text:
-                if let friend = who(showUp), let draft {
+                if let friend = who(showUp), let draft = store.drafts["\(id) \(friend.id)"] {
                     TextDraftButtons(desk: draft, friend: friend, done: showUp.doneWords) {
                         store.sheet = nil
                         Task { await store.keep(showUp.answering, friendIds: showUp.doneFor(friend)) }

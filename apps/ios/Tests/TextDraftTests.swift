@@ -98,6 +98,16 @@ import Testing
         #expect(TextDraftDesk.messagesLink(to: nil, body: "Hi")?.absoluteString == "sms:&body=Hi")
     }
 
+    // Break: the mobile told by the label's words, which are in the phone's language ("Mobil"), so a text goes to a
+    // landline listed first.
+    @Test func aTextGoesToTheirMobile() {
+        let numbers = [
+            ContactNumbers.Number(label: "Privat", digits: "212 555 0100"),
+            ContactNumbers.Number(label: "Mobil", digits: "415 555 0199", mobile: true),
+        ]
+        #expect(TextDraftButtons.textable(numbers)?.digits == "415 555 0199")
+    }
+
     // Break: Undo on its way leaving the chips live, so a change sent meanwhile is overwritten by Undo's answer.
     @Test func whileUndoIsOnItsWayNothingElseIsAsked() async {
         let (desk, transport) = desk([

@@ -74,6 +74,9 @@ import SwiftUI
     var afterSave: (() async -> Void)?
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
     var sheet: TodaySheet?
+    /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
+    /// back) and opening it again finds your words, edits and Undo, and asks Nudge for no new first draft.
+    var drafts: [String: TextDraftDesk] = [:]
     /// A friend's page to open over the tabs (a nudge's "Nudges about Noah" row), by the friend's id. HomeView shows it.
     var friendPage: String?
     let api: Client
