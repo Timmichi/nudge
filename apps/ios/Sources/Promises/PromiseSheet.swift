@@ -251,6 +251,9 @@ struct PromiseSheet: View {
                         systemImage: "clock", text: $timeTyped, prompt: "Type a time", label: "Time",
                         answer: litTime.map(NewPromisePicks.words), typing: $timeTyping, returnLabel: .done
                     ) {
+                        // Words that aren't a time keep the row open, as Day does; when every time they can mean
+                        // has passed today, nothing is lit and the time is left empty (spec 014, point 5).
+                        guard !timePicks.isEmpty else { return }
                         setTime(litTime)
                         go(nil)
                     }

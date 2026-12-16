@@ -75,7 +75,8 @@ final class QuickPromiseJourneyTests: XCTestCase {
 
     /// Spec 5: a tap on a day pick takes that day and goes on to Time, keyboard up; Return on Time with nothing typed
     /// keeps a time already on the card, as Day keeps its day. Break: the tap putting the keyboard away, or the walk
-    /// quietly emptying a time set with the wheel (/code-review on the sheet).
+    /// quietly emptying a time set with the wheel, with nothing typed or with a typo (/code-review on the sheet,
+    /// Claude review on #511).
     @MainActor
     func testAPickTapKeepsTheKeyboardAndReturnKeepsTheTime() throws {
         let app = try launchWithJeun()
@@ -85,7 +86,12 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "A new promise should open with the keyboard up")
         app.typeText("\n")
         XCTAssertTrue(app.staticTexts["Stars for you. The streak is for friends."].waitForExistence(timeout: 3))
+        // Return on an empty What does nothing, and leaves no blank line in the title (Claude review on #511).
+        app.typeText("\n")
         app.typeText("Gym")
+        XCTAssertEqual(
+            app.descendants(matching: .any)["sheet-title-field"].value as? String, "Gym",
+            "Return on an empty What shouldn't leave a line before the words")
         app.buttons["keyboard-strip-hide"].tap()
         app.buttons["Add a time"].tap()
         let wheel = app.pickerWheels.firstMatch
@@ -102,6 +108,10 @@ final class QuickPromiseJourneyTests: XCTestCase {
         tomorrow.tap()
         XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3), "Tapping a day should go on to Time")
         XCTAssertTrue(keyboard.exists, "A tap on a day pick should leave the keyboard up")
+        // Words that aren't a time: Return keeps the row open, as Day does (Claude review on #511).
+        app.typeText("xyz\n")
+        XCTAssertTrue(keyboard.exists, "Return on words that aren't a time should keep the keyboard up")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
         app.typeText("\n")
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3), "Return on Time should put the keyboard away")
         XCTAssertTrue(sevenPM.waitForExistence(timeout: 3), "Return on Time with nothing typed should keep 7 PM")
