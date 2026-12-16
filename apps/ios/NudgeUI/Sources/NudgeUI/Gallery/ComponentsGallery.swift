@@ -31,6 +31,8 @@ public struct ComponentsGallery: View {
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 TextDraftStates()
+                Text("Streak sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                StreakSheetStates()
                 Text("Stars sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StarsSheetStates()
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
