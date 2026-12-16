@@ -48,9 +48,12 @@ public struct Bubble: Identifiable, Sendable {
     /// Who it's for, in the promise's order: one for a nudge, up to 5 on a promise, none for a promise to yourself
     /// (which has no chip).
     public let people: [Person]
+    /// A promise whose Remind me is on: a small bell after its small line ("Promise · 7 PM 🔔"; spec F11, Q33).
+    public let reminds: Bool
 
     public init(
-        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, people: [Person]
+        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, people: [Person],
+        reminds: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -59,15 +62,17 @@ public struct Bubble: Identifiable, Sendable {
         self.subline = subline
         self.stars = stars
         self.people = people
+        self.reminds = reminds
     }
 
     /// A bubble for one friend, or for yourself (nil).
     public init(
-        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person?
+        id: String, kind: Kind, eyebrow: String, title: String, subline: String? = nil, stars: Int, person: Person?,
+        reminds: Bool = false
     ) {
         self.init(
             id: id, kind: kind, eyebrow: eyebrow, title: title, subline: subline, stars: stars,
-            people: person.map { [$0] } ?? [])
+            people: person.map { [$0] } ?? [], reminds: reminds)
     }
 }
 
@@ -100,7 +105,8 @@ public struct BubbleView: View {
         let person = bubble.people.isEmpty ? "" : bubble.people.map(\.name).joined(separator: ", ") + ", "
         let subline = bubble.subline.map { $0.isEmpty ? "" : ", \($0)" } ?? ""
         let stars = bubble.stars > 0 ? ", \(bubble.stars) stars" : ""
-        return "\(person)\(bubble.eyebrow), \(bubble.title)\(subline)\(stars)"
+        let bell = bubble.reminds ? ", reminder on" : ""
+        return "\(person)\(bubble.eyebrow)\(bell), \(bubble.title)\(subline)\(stars)"
     }
 
     public var body: some View {
@@ -113,7 +119,7 @@ public struct BubbleView: View {
             }
             // On the birthday itself the look says it, so the small line goes (each fact said once, 2026-12-12).
             if bubble.kind != .birthdayToday {
-                Text(bubble.eyebrow).eyebrow(.bubble).fixedSize().foregroundStyle(lines)
+                BubbleEyebrow(text: bubble.eyebrow, reminds: bubble.reminds).foregroundStyle(lines)
             }
             // No line limit: a title is at most 40 characters (PR #127), and the circle grows to show all of it.
             Text(bubble.title).font(NudgeFont.bubbleTitleStandard).foregroundStyle(NudgeColor.ink)
@@ -155,6 +161,20 @@ public struct BubbleView: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+}
+
+/// A bubble's small line ("PROMISE · 7 PM"), and after it a small bell when the promise's Remind me is on (spec F11,
+/// Q33). In the line's own colour.
+struct BubbleEyebrow: View {
+    let text: String
+    let reminds: Bool
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(text).eyebrow(.bubble).fixedSize()
+            if reminds { Image(systemName: "bell.fill").font(EyebrowStyle.bubble.font) }
+        }
     }
 }
 
