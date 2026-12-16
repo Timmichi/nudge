@@ -104,7 +104,7 @@ import Testing
     }
 
     /// Break: the sheet saying "him" or "her" (the app doesn't know), or "stays open today" about a nudge or a promise
-    /// on a later day (frame: "A missed call doesn't count; the promise stays open today").
+    /// on a later day (frame: "A missed call doesn't count; the promise stays open today", in docs/copy.md's words).
     @Test func theWords() throws {
         let friends = [
             TodayBoard.Friend(id: "sam", shortName: "Sam", contactId: nil),
@@ -126,9 +126,9 @@ import Testing
         let call = words(.call, only: ["priya"])
         #expect(call.question == "How did it go with Priya?")
         #expect(call.notReached == "Didn't reach Priya")
-        #expect(call.foot == "A missed call doesn't count; the promise stays open today")
-        #expect(words(.call, promise: false).foot == "A missed call doesn't count; it stays on Today")
-        #expect(words(.meetUp, day: "2026-12-19").foot == "Not yet? The promise stays")
+        #expect(call.foot == "No answer? The promise stays open today")
+        #expect(words(.call, promise: false).foot == "No answer? It stays on Today")
+        #expect(words(.meetUp, day: "2026-12-19").foot == "Not yet? The promise stays on Today")
         #expect(words(.meetUp).question == "How did it go with Sam & Priya?")
     }
 }

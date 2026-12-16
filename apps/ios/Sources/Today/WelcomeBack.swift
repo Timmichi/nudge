@@ -63,14 +63,10 @@ struct WelcomeBackWords {
     var foot: String {
         let stays =
             !showUp.isPromise
-            ? "it stays on Today" : showUp.answering.day == today ? "the promise stays open today" : "the promise stays"
-        return showUp.kind == .call ? "A missed call doesn't count; \(stays)" : "Not yet? \(stays.capitalizedFirst)"
+            ? "It stays on Today"
+            : showUp.answering.day == today ? "The promise stays open today" : "The promise stays on Today"
+        return showUp.kind == .call ? "No answer? \(stays)" : "Not yet? \(stays)"
     }
-}
-
-extension String {
-    /// "it stays on Today" → "It stays on Today".
-    fileprivate var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// Welcome back over Today, from Today's board by the bubble's id: once the bubble is answered elsewhere it closes by
