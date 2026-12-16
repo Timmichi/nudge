@@ -121,8 +121,8 @@ struct NudgeUISnapshotTests {
 
     /// The late row alone, small enough that one word's colour shows (CLAUDE.md: setting aside is quiet, links ink
     /// soft). Break: Delete turning red or maroon, or New day and Done losing their ink soft.
-    @Test func reminderRowStillNeedIt() throws {
-        try assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
+    @Test func reminderRowStillNeedIt() async throws {
+        try await assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
