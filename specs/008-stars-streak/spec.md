@@ -12,8 +12,9 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
    Sam and his meet-up drops from ★80 to ★70, and its pill says "Met up with Sam ★ +70". The weekly limit never changes
    a bubble: within 100 of it the stars chip shows "770 / 800", the pill that reaches it says "★ +30 · week's stars
    full", and "Full week ★" plays once. The done pill still says why when nothing was added ("Already got stars for
-   Noah today", "Full week of stars"). A bubble that would add nothing shows no number, never ★ 0, and the app never
-   explains the math beyond that pill and the stars sheet's values (Tim, 2026-12-15).
+   Noah today", "Full week of stars"). A bubble that would add nothing before the weekly limit shows no number, never
+   ★ 0 (at the weekly limit it keeps its number), and the app never explains the math beyond that pill and the stars
+   sheet's values (Tim, 2026-12-15).
 2. **A real streak.** The flame counts the days you showed up for someone. A day is cleared when everything on Today is
    answered and nothing broke. Promises to yourself, and a nudge Nudge made, re-dated or reopened after the day had
    started (not one your own Undo brought back), never stop a day clearing or put the streak on hold (main spec F7). Never miss twice: one missed day leaves the streak as it is, and the day after shows
