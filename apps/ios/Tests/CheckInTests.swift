@@ -144,6 +144,28 @@ import Testing
         #expect(store.days.isEmpty)
     }
 
+    // Break: a day that closed while you answered making every retry fail the same way, or an open sheet left empty
+    // when nothing waits any more (/code-review).
+    @Test func aFailedSubmitReadsAgainAndKeepsWhatStillWaits() async {
+        let callLeo = CheckInRow(
+            day: "2026-12-15", bubbleId: "b4", friendId: "leo", title: "Call Leo", kind: .promise,
+            answers: [.yes, .no], needsAnswer: true)
+        let tuesday = CheckInDay(day: "2026-12-15", closesAt: Self.closes, rows: [callLeo])
+        let server = Server([Self.monday, tuesday], answer: .failed)
+        let store = await store(server)
+        store.pick(.yes, for: Self.callPriya)
+        store.pick(.yes, for: Self.textNoah)
+        store.pick(.yes, for: callLeo)
+        server.days = [tuesday]
+        #expect(await store.submit() == nil)
+        #expect(store.failed)
+        #expect(store.days.map(\.day) == ["2026-12-15"])
+        #expect(store.answers == [callLeo.id: .yes])
+        server.days = []
+        await store.read()
+        #expect(!store.shown)
+    }
+
     // Break: an older read coming back after a newer one, dropping the day the newer one added and its answers
     // (from CodeRabbit).
     @Test func anOlderReadDoesntUndoANewerOne() async {

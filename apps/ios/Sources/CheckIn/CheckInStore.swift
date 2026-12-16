@@ -61,6 +61,8 @@ import Observation
             opensOnNextRead = false
             shown = true
         }
+        // Nothing waits any more (closed by itself, or settled elsewhere): an open sheet would be empty.
+        if days.isEmpty { shown = false }
     }
 
     func pick(_ answer: CheckInAnswer, for row: CheckInRow) {
@@ -94,6 +96,9 @@ import Observation
         failed = submitted == .failed
         switch submitted {
         case .failed:
+            // Some of it may no longer wait (a day closed while you answered): read again, which drops those rows and
+            // keeps your answers for the rest, so a retry sends only what still waits. Offline, it keeps everything.
+            await read()
             return nil
         case .settled:
             days = []
