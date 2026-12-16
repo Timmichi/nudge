@@ -167,9 +167,14 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
       const bubble = await readBubble(pool, userId, id);
       if (bubble === null) return { status: "not_found" };
       if (!isOpen(bubble)) return { status: "not_open" };
+      const draftsLeft = await left(pool, id);
       const draft = await saved(pool, id);
+      // A draft that no longer fits the bubble (changed from Text, or its friend taken off it) is no draft, as a resend
+      // of it is draft_replaced.
+      const fits = bubble.countsAs === "text" && bubble.rows.some((r) => r.friend !== null && r.friend.id === draft.friendId);
+      if (!fits) return { status: "saved", text: null, friendId: null, draftsLeft, undo: null };
       const undo = draft.before !== null && !draft.givenBack ? draft.actionId : null;
-      return { status: "saved", text: draft.text, friendId: draft.friendId, draftsLeft: await left(pool, id), undo };
+      return { status: "saved", text: draft.text, friendId: draft.friendId, draftsLeft, undo };
     },
 
     // One step back only: when the bubble's draft is that change. The first time, the words before it come back and

@@ -362,6 +362,22 @@ describe("GET /v1/bubbles/:id/draft", () => {
     expect(sent).toHaveLength(2);
   });
 
+  // A saved draft that no longer fits the bubble reads as none, as a resend of it is draft_replaced ("for another
+  // friend, or none, the app asks a first draft"). Break: a draft for a friend taken off the bubble, or on a bubble
+  // that's now a Call, shown with its Undo.
+  it("reads a draft as none once its friend is off the bubble or it's no longer a Text", async () => {
+    const both = await textPromise([sam, priya], "2026-12-11");
+    const id = await textPromise();
+    replies.push(answer("Hey Priya!"), answer("Hey Sam!"), answer("Hey Sam, miss you!"));
+    await draft(a, both, priya);
+    await draft(a, id, sam);
+    await change(a, id, sam, "warmer", "Hey Sam!");
+    expect((await request(a, "PATCH", `/v1/bubbles/${both}`, { friendIds: [sam] })).statusCode).toBe(200);
+    expect((await request(a, "PATCH", `/v1/bubbles/${id}`, { countsAs: "call" })).statusCode).toBe(200);
+    expect(await read(a, both)).toEqual([200, { text: null, friendId: null, draftsLeft: 3, undo: null }]);
+    expect(await read(a, id)).toEqual([200, { text: null, friendId: null, draftsLeft: 2, undo: null }]);
+  });
+
   // "404 for anyone else's bubble; 409 not_open once it's done or deleted." Break: someone else's draft readable, or
   // a kept bubble's words answered.
   it("answers 404 for anyone else's bubble and not_open once it's done", async () => {
