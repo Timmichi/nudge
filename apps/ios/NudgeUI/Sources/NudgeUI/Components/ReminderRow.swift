@@ -60,7 +60,11 @@ public struct ReminderRow: View {
 
     /// The round box: empty, or ticked in sage.
     private var tickBox: some View {
-        Button(action: tick) {
+        Button {
+            // Ticked, it waits to leave; a second tap mustn't tick it again (Undo is on the toast). Not `.disabled`,
+            // which would fade the sage tick.
+            if !done { tick() }
+        } label: {
             Group {
                 if done {
                     Image(systemName: "checkmark").font(NudgeFont.body(11, .heavy, relativeTo: .caption2))
