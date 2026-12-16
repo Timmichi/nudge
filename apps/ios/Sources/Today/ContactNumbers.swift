@@ -43,9 +43,11 @@ enum ContactNumbers {
     /// What a failed read means.
     nonisolated static func lookup(after error: Error, fullAccess: Bool) -> Lookup {
         switch (error as? CNError)?.code {
-        // Not on this phone: deleted, or an id saved on another phone or before a reinstall. With limited access a
-        // contact not shared can't be told from one deleted: Settings covers both.
-        case .recordDoesNotExist?, .recordIdentifierInvalid?: return fullAccess ? .gone : .notAllowed
+        // An id saved on another phone or before a reinstall: never on this phone, whatever Settings allows, so it's
+        // picked again (which also shares it with "only these contacts").
+        case .recordIdentifierInvalid?: return .gone
+        // Deleted. With limited access a contact not shared can't be told from one deleted: Settings covers both.
+        case .recordDoesNotExist?: return fullAccess ? .gone : .notAllowed
         case .authorizationDenied?: return .notAllowed
         // Anything else: with full access reading again may work; with limited access Settings covers it, as above.
         default: return fullAccess ? .failed : .notAllowed
@@ -81,7 +83,11 @@ enum ContactNumbers {
         let visible = String(
             String.UnicodeScalarView(number.unicodeScalars.filter { $0.properties.generalCategory != .format }))
         let trimmed = visible.trimmingCharacters(in: .whitespaces)
-        let cut = trimmed.range(of: #"(?i)\s*(x|ext\.?|extension)\s*\d|[,;]"#, options: .regularExpression)
+        // Looked for after the first digit, so a label before the number ("Fax", "Text") isn't taken for one.
+        let firstDigit = trimmed.firstIndex { $0.isASCII && $0.isNumber } ?? trimmed.endIndex
+        let cut = trimmed.range(
+            of: #"(?i)\s*(x|ext\.?|extension)\s*\d|[,;]"#, options: .regularExpression,
+            range: firstDigit..<trimmed.endIndex)
         let main = cut.map { trimmed[..<$0.lowerBound] } ?? Substring(trimmed)
         guard main.contains(where: { $0.isASCII && $0.isNumber }) else { return nil }
         var kept = ""
@@ -122,9 +128,10 @@ enum ContactNumbers {
         return link.url
     }
 
-    /// What the rest of a vanity number stands for, from its first word ("FLOWERS": "3569377"), when every word is
-    /// joined on by a hyphen or a dot and with the digits before it makes one whole number: 10 digits, or 11 after a
-    /// leading 1. Nil otherwise.
+    /// What the rest of a vanity number stands for, from its first word ("FLOWERS": "3569377"), when it's shaped like
+    /// one: the digits before it are an area code (2 to 9 first, never an N11 code like 611), or that and an exchange,
+    /// after an optional 1; every word is joined on by a hyphen or a dot; and the whole number is 10 digits, or 11
+    /// after a leading 1. Nil otherwise, so a label ("555-1234-Mob", "611-SUPPORT") is never dialled.
     private static func vanityDigits(_ rest: Substring, after kept: String) -> String? {
         var tail = ""
         var previous: Character = "-"
@@ -140,7 +147,12 @@ enum ContactNumbers {
             }
             previous = character
         }
-        let whole = kept.filter(\.isNumber) + tail
+        let before = kept.filter(\.isNumber)
+        let local = [4, 7].contains(before.count) && before.hasPrefix("1") ? String(before.dropFirst()) : before
+        guard [3, 6].contains(local.count), let first = local.first, first != "0", first != "1",
+            !local.dropFirst().hasPrefix("11")
+        else { return nil }
+        let whole = before + tail
         return whole.count == (whole.hasPrefix("1") ? 11 : 10) ? tail : nil
     }
 

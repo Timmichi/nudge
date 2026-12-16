@@ -78,6 +78,9 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("моб. 916 123-45-67")?.absoluteString == "tel:9161234567")
         #expect(ContactNumbers.callLink("W 555-1234")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("Mobile +44 20 7946 0958")?.absoluteString == "tel:+442079460958")
+        // From /code-review: a label ending in x or ext isn't an extension.
+        #expect(ContactNumbers.callLink("Fax 555-123-4567")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink("Text 555-1234")?.absoluteString == "tel:5551234")
         // A vanity word, joined on, finishing one whole number (11 digits after a 1). Keypad: F3 L5 O6 W9 E3 R7 S7;
         // H4 E3 L5 P7; G4 O6, F3 E3 D3 E3 X9.
         #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
@@ -100,6 +103,11 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("555.1234.CELL") == nil)
         #expect(ContactNumbers.callLink("611 Support") == nil)
         #expect(ContactNumbers.callLink("611 SUPPORT") == nil)
+        // From /code-review: a short label joined on can make 10 digits too; letters follow an area code, and 611 isn't
+        // one (N11 codes are reserved).
+        #expect(ContactNumbers.callLink("555-1234-Mob") == nil)
+        #expect(ContactNumbers.callLink("555.1234.Fax") == nil)
+        #expect(ContactNumbers.callLink("611-SUPPORT") == nil)
         #expect(ContactNumbers.callLink("*86 voicemail") == nil)
         // From the Claude review: a capitals label after a space, before 7 digits.
         #expect(ContactNumbers.callLink("(800) 555 MOBILE") == nil)
@@ -126,6 +134,8 @@ struct ShowUpTests {
         let otherPhone = NSError(domain: CNErrorDomain, code: CNError.Code.recordIdentifierInvalid.rawValue)
         let denied = NSError(domain: CNErrorDomain, code: CNError.Code.authorizationDenied.rawValue)
         #expect(ContactNumbers.lookup(after: otherPhone, fullAccess: true) == .gone)
+        // From /code-review: sharing it in Settings can't make another phone's id valid; picking it again can.
+        #expect(ContactNumbers.lookup(after: otherPhone, fullAccess: false) == .gone)
         #expect(ContactNumbers.lookup(after: denied, fullAccess: true) == .notAllowed)
         #expect(ContactNumbers.lookup(after: deleted, fullAccess: true) == .gone)
         #expect(ContactNumbers.lookup(after: deleted, fullAccess: false) == .notAllowed)
