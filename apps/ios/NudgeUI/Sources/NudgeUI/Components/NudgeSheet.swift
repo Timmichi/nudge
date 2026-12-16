@@ -61,7 +61,11 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// A drag that put the keyboard away is still under the finger: the sheet stays open until it lets go.
     @State private var draggingKeyboardAway = false
     /// How far a swipe from the left edge has pulled a page with Back to the right.
-    @State private var backDrag: CGFloat = 0
+    /// How far a swipe from the left edge has pulled the page; back to 0 by itself when the swipe ends or the system
+    /// cancels it (a call, Control Center), so the page never stays pushed aside. It springs back; with Reduce Motion
+    /// it never moves, so there's nothing to animate.
+    @GestureState(resetTransaction: Transaction(animation: NudgeMotion.page(reduceMotion: false)))
+    private var backDrag: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The keyboard covers some of the buttons.
     private var keyboardOverButtons: Bool { keyboardTop < footerTop + footerHeight }
@@ -158,19 +162,20 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
-        // A page with Back follows a swipe from the left edge, and goes back past a third of the way or on a flick.
+        // A page with Back follows a swipe from the left edge, and goes back past 100 points or on a flick.
         .offset(x: backDrag)
         .overlay(alignment: .leading) {
             if let back {
                 Color.clear.frame(width: NudgeSheetSpace.backSwipeEdge).contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 10, coordinateSpace: .global)
-                            .onChanged { backDrag = reduceMotion ? 0 : max(0, $0.translation.width) }
+                            .updating(
+                                $backDrag,
+                                body: { drag, pulled, _ in pulled = reduceMotion ? 0 : max(0, drag.translation.width) }
+                            )
                             .onEnded { drag in
                                 if drag.translation.width > 100 || drag.predictedEndTranslation.width > 200 {
                                     back.go()
-                                } else {
-                                    withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { backDrag = 0 }
                                 }
                             }
                     )
