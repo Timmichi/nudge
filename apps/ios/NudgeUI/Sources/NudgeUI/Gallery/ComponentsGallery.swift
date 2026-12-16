@@ -4,6 +4,7 @@ import SwiftUI
 public struct ComponentsGallery: View {
     @State private var sheetShown: Bool
     @State private var questionShown = false
+    @State private var promiseShown = false
     @State private var sampleChoice = 0
     @State private var sampleSearch = ""
     @FocusState private var sampleSearchFocused: Bool
@@ -74,6 +75,7 @@ public struct ComponentsGallery: View {
                 Text("Sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 NudgeButton("Open the sample sheet", kind: .outlined) { sheetShown = true }
                 NudgeButton("Open the sample question", kind: .outlined) { questionShown = true }
+                NudgeButton("Open the sample promise", kind: .outlined) { promiseShown = true }
             }
             .padding(NudgeSpace.page)
         }
@@ -91,6 +93,7 @@ public struct ComponentsGallery: View {
                 NudgeButton("Make it a reminder instead", kind: .quiet) {}
             }
         }
+        .nudgeSheet(isPresented: $promiseShown) { PromiseSheetSample() }
         .nudgeSheet(isPresented: $questionShown) {
             NudgeSheet(
                 eyebrow: "Plan a surprise picnic for two", eyebrowEnd: "with Jeun · Today",

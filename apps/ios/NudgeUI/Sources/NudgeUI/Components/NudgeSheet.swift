@@ -9,12 +9,21 @@ import SwiftUI
 /// it covers them, so they never ride on its top edge where a thumb reaching for a key taps them ("Promise it" pressed
 /// by accident while typing), and never move into the fields. The fields still scroll clear of the keyboard, so the one
 /// being typed in stays in view, and dragging them down puts the keyboard away.
-public struct NudgeSheet<Content: View, Footer: View>: View {
+///
+/// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone; `more` shows below it
+/// once the sheet is swiped up (or straight away when the content already fills the screen). What opens in the content
+/// with `shownWholeInSheet()` (the time wheel) scrolls the words at the top away, so the content shows from its top,
+/// and grows the sheet only by what still doesn't fit (frame "G · Change the time").
+public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let eyebrow: String?
     let eyebrowEnd: String?
+    let eyebrowTint: Color
     let title: String?
+    let editableTitle: Binding<String>?
+    let titlePrompt: String
     let message: String?
     let content: Content
+    let more: More
     let footer: Footer
     /// Where the fields end and the buttons start, on screen. The fields run under the buttons when they end lower:
     /// with the keyboard up, or a sheet longer than the screen.
@@ -24,6 +33,16 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     /// these two, as the system puts the home indicator's strip below it.
     @State private var fieldsHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
+    /// How tall the words at the top and the content are, without `more`.
+    @State private var contentHeight: CGFloat = 0
+    /// How tall what's open with `shownWholeInSheet()` is, and the words at the top that scroll away to make room
+    /// for it: the sheet grows only by the rest.
+    @State private var heldHeight: CGFloat = 0
+    @State private var topHeight: CGFloat = 0
+    @Namespace private var contentTop
+    /// How tall the sheet is on screen, and whether it's shorter than its content asked for (the screen's too short).
+    @State private var shownHeight: CGFloat = 0
+    @State private var cutShort = false
     /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
     /// days) but never shrinks while it's open. It grows upward from its bottom edge, so its buttons stay put.
     @State private var tallest: CGFloat = 0
@@ -34,32 +53,62 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     /// The keyboard covers some of the buttons.
     private var keyboardOverButtons: Bool { keyboardTop < footerTop + footerHeight }
     @Environment(\.nudgeSheetFit) private var fit
+    @Environment(\.nudgeSheetExpanded) private var expanded
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// `more` shows: swiped up to full height; a sheet the screen can't open as tall as its content, which no swipe
+    /// would open further; with VoiceOver, below the fold where it scrolls to it, so it needs no swipe; or anywhere
+    /// but a fitted sheet (a preview).
+    private var moreShown: Bool { expanded?.wrappedValue ?? true || cutShort || voiceOver }
 
     /// - Parameters:
     ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label. Always one
     ///     line: when it's too long it ends in "…".
     ///   - eyebrowEnd: the eyebrow's last part, which always shows whole after it ("with Jeun · Today" after a long
     ///     promise's words).
+    ///   - eyebrowTint: maroon on a promise's own sheet (board "Exploring · one-tap promise and the promise sheet").
     ///   - title: the question or heading ("Call off this promise?").
+    ///   - editableTitle: the bubble's words as the title, changed in place ("Basketball with Sam"), in place of
+    ///     `title`. One line of words: Return puts the keyboard away.
+    ///   - titlePrompt: what the title field says while it's empty.
     ///   - message: the words under the title, in ink soft.
     ///   - content: fields and rows, under the title and words.
+    ///   - more: what swiping up shows (a promise's details and who's on it); the sheet opens without it.
     ///   - footer: one main button; or two side by side; or a main button and a quiet link under it.
     public init(
-        eyebrow: String? = nil, eyebrowEnd: String? = nil, title: String? = nil, message: String? = nil,
-        @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
+        eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
+        title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
+        message: String? = nil,
+        @ViewBuilder content: () -> Content, @ViewBuilder more: () -> More, @ViewBuilder footer: () -> Footer
     ) {
         self.eyebrow = eyebrow
         self.eyebrowEnd = eyebrowEnd
+        self.eyebrowTint = eyebrowTint
         self.title = title
+        self.editableTitle = editableTitle
+        self.titlePrompt = titlePrompt
         self.message = message
         self.content = content()
+        self.more = more()
         self.footer = footer()
     }
+
+    /// The sheet has a part below the fold.
+    private var folds: Bool { More.self != EmptyView.self }
 
     public var body: some View {
         ZStack(alignment: .bottom) {
             // The fields scroll clear of the keyboard as before; with it down, they keep room for the buttons too.
-            ScrollView { fields }
+            ScrollViewReader { scroller in
+                ScrollView {
+                    fields.environment(\.nudgeSheetHeld, $heldHeight)
+                }
+                // Scrolled, the fields go under the clear strip at the top, never under the grabber (frame G).
+                .padding(.top, NudgeSheetSpace.top)
+                .task(id: heldHeight > 0) {
+                    // Once it's laid out, so the scroll knows where the content starts.
+                    guard heldHeight > 0, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+                    withAnimation(NudgeMotion.settle) { scroller.scrollTo(contentTop, anchor: .top) }
+                }
                 // While the keyboard is up the fields always drag, even when they fit above it, so dragging them down
                 // takes the keyboard with the finger and uncovers the buttons, rather than moving the sheet.
                 .scrollBounceBehavior(keyboardOverButtons ? .always : .basedOnSize)
@@ -67,6 +116,7 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
                 // Room for the part of the buttons the keyboard doesn't cover: all of them with it away, none under
                 // the iPhone's keyboard, most of them under a hardware keyboard's short bar.
                 .safeAreaPadding(.bottom, min(max(keyboardTop - footerTop, 0), footerHeight))
+            }
             // The buttons ignore the keyboard, so it covers them where they are instead of lifting them. When fields
             // run under them, they get the sheet's own backing, so no words show through and no tap lands on a field
             // hidden behind them; scrolling brings every field up above them. With nothing under them, no backing, so
@@ -100,40 +150,64 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardTop = .infinity
         }
-        .onChange(of: fieldsHeight + footerHeight, initial: true) { _, height in
-            guard fieldsHeight > 0 && footerHeight > 0 && height > tallest else { return }
+        // While the keyboard is up a drag on the fields scrolls them and puts it away, as on every sheet; otherwise a
+        // swipe up on a sheet with `more` opens it. Typing opens it too: iOS would lift it above the keyboard, buttons
+        // and all, so it opens to full height first, where the keyboard covers them where they are.
+        .onChange(of: keyboardTop == .infinity, initial: true) { _, keyboardAway in
+            fit?.wrappedValue.swipeOpens = folds && keyboardAway
+            if folds && !keyboardAway { expanded?.wrappedValue = true }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            shownHeight = $0
+        }
+        // Once the sheet has settled: while it rises it's shorter than it will be.
+        .task(id: shownHeight) {
+            guard folds, tallest > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            cutShort = shownHeight + 2 < tallest
+        }
+        .onChange(of: fittedHeight, initial: true) {
+            // Read now: the measurements can land after the change that called this.
+            let height = fittedHeight
+            guard height > tallest, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
             tallest = height
-            fit?.wrappedValue = height
+            fit?.wrappedValue.height = height
         }
     }
 
-    /// The words at the top and the sheet's own content, with the gap down to the buttons.
+    /// The fields and the buttons; with `more`, the fields only to the end of the content.
+    private var fittedHeight: CGFloat {
+        let fields =
+            folds ? contentHeight + NudgeSheetSpace.toButtons - NudgeSpace.s : fieldsHeight
+        let held = min(heldHeight, topHeight + NudgeSheetSpace.between)
+        return NudgeSheetSpace.top + fields - held + footerHeight
+    }
+
+    /// The words at the top and the sheet's own content, then `more`, with the gap down to the buttons.
     private var fields: some View {
         VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
-            if eyebrow != nil || title != nil || message != nil {
-                VStack(alignment: .leading, spacing: 0) {
-                    if eyebrow != nil || eyebrowEnd != nil {
-                        SheetEyebrow(words: eyebrow, end: eyebrowEnd)
-                    }
-                    if let title {
-                        Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    if let message {
-                        Text(message).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, NudgeSheetSpace.titleToMessage)
-                    }
+            VStack(alignment: .leading, spacing: NudgeSheetSpace.between) {
+                top.onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    topHeight = $0
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: NudgeSheetSpace.between) { content }.id(contentTop)
             }
-            content
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                contentHeight = $0
+            }
+            // Only once swiped up, so nothing of it peeks out under the buttons (frame `Sheet/details · promise`).
+            if moreShown {
+                more.transition(.opacity)
+            }
         }
+        .animation(NudgeMotion.settle, value: moreShown)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, NudgeSheetSpace.side)
-        .padding(.top, NudgeSheetSpace.top)
         // With the footer's own top padding, the gap from the last field to the first button.
         .padding(.bottom, NudgeSheetSpace.toButtons - NudgeSpace.s)
         .onGeometryChange(for: CGFloat.self) {
@@ -147,6 +221,33 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
             $0.size.height
         } action: {
             fieldsHeight = $0
+        }
+    }
+
+    /// The eyebrow, the title and the words under it.
+    @ViewBuilder private var top: some View {
+        let hasTitle = title != nil || editableTitle != nil
+        if eyebrow != nil || hasTitle || message != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                if eyebrow != nil || eyebrowEnd != nil {
+                    SheetEyebrow(words: eyebrow, end: eyebrowEnd, tint: eyebrowTint)
+                }
+                if let editableTitle {
+                    SheetTitleField(text: editableTitle, prompt: titlePrompt)
+                        .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
+                } else if let title {
+                    Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                if let message {
+                    Text(message).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, NudgeSheetSpace.titleToMessage)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -169,7 +270,22 @@ public struct NudgeSheet<Content: View, Footer: View>: View {
     }
 }
 
-extension NudgeSheet where Content == EmptyView {
+extension NudgeSheet where More == EmptyView {
+    /// A sheet that opens as tall as all that's on it.
+    public init(
+        eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
+        title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
+        message: String? = nil,
+        @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
+    ) {
+        self.init(
+            eyebrow: eyebrow, eyebrowEnd: eyebrowEnd, eyebrowTint: eyebrowTint, title: title,
+            editableTitle: editableTitle, titlePrompt: titlePrompt, message: message, content: content,
+            more: { EmptyView() }, footer: footer)
+    }
+}
+
+extension NudgeSheet where Content == EmptyView, More == EmptyView {
     /// A question with only its words and buttons ("Call off this promise?").
     public init(
         eyebrow: String? = nil, eyebrowEnd: String? = nil, title: String? = nil, message: String? = nil,
@@ -181,10 +297,44 @@ extension NudgeSheet where Content == EmptyView {
     }
 }
 
+/// The bubble's words as a sheet's title, changed in place. They're one line of words, so Return puts the keyboard
+/// away rather than adding a line; the words still wrap when they're long.
+private struct SheetTitleField: View {
+    @Binding var text: String
+    let prompt: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+            TextField(
+                "Title",
+                text: Binding {
+                    text
+                } set: {
+                    // At most What's 40 characters, as the server checks them.
+                    text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
+                    guard $0.contains("\n") else { return }
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                },
+                prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
+            )
+            .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+            .submitLabel(.done)
+            .accessibilityIdentifier("sheet-title")
+            // "9 left" from 30 characters on, as on What.
+            if let counter = WhatField.counter(for: text) {
+                Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .accessibilityLabel("\(max(0, WhatField.limit - text.count)) characters left")
+            }
+        }
+    }
+}
+
 /// A sheet's eyebrow on one line: its words end in "…" before the end part gives way.
 private struct SheetEyebrow: View {
     let words: String?
     let end: String?
+    let tint: Color
 
     var body: some View {
         HStack(spacing: 0) {
@@ -195,7 +345,7 @@ private struct SheetEyebrow: View {
                 Text(end).eyebrow(.page).lineLimit(1).layoutPriority(1)
             }
         }
-        .foregroundStyle(NudgeColor.inkSoft)
+        .foregroundStyle(tint)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -210,9 +360,40 @@ public enum NudgeSheetHeight: Sendable {
     case full
 }
 
+extension View {
+    /// When this opens inside a sheet, the words at the top scroll away and the sheet grows by what's left, so the
+    /// content shows whole from its top, this included: the time wheel opening in a promise's card (frame "G · Change
+    /// the time").
+    public func shownWholeInSheet() -> some View { modifier(ShownWholeInSheet()) }
+}
+
+private struct ShownWholeInSheet: ViewModifier {
+    @Environment(\.nudgeSheetHeld) private var held
+
+    func body(content: Content) -> some View {
+        content
+            // In the same layout pass as the content's own height, so the sheet never grows more than it needs.
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                held?.wrappedValue = $0
+            }
+            .onDisappear { held?.wrappedValue = 0 }
+    }
+}
+
+/// How tall a fitted sheet's content is, and whether a swipe up on it opens it to full height (more is below its fold
+/// and the keyboard is away).
+struct SheetFit: Equatable {
+    var height: CGFloat = 0
+    var swipeOpens = false
+}
+
 extension EnvironmentValues {
     /// Where a sheet presented with `.nudgeSheet(height: .fit)` writes how tall its content is.
-    @Entry var nudgeSheetFit: Binding<CGFloat>?
+    @Entry var nudgeSheetFit: Binding<SheetFit>?
+    /// Where `shownWholeInSheet()` writes how tall it is.
+    @Entry var nudgeSheetHeld: Binding<CGFloat>?
     /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise
     /// make the sheet grow under the finger (Pick a new day's month calendar). Nil in a sheet that's already full.
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
@@ -268,7 +449,6 @@ extension View {
                 .environment(\.inFieldGroup, false)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
-                .presentationContentInteraction(.scrolls)
                 .modifier(SheetBackground())
         }
     }
@@ -297,7 +477,7 @@ private struct SheetBackground: ViewModifier {
 private struct SheetHeight<Sheet: View>: View {
     let height: NudgeSheetHeight
     let sheet: Sheet
-    @State private var content: CGFloat = 0
+    @State private var content = SheetFit()
     /// Swiped up to full height: it stays there, whatever its content does.
     @State private var expanded = false
 
@@ -312,13 +492,16 @@ private struct SheetHeight<Sheet: View>: View {
                     expanded ? .large : fitted
                 } set: {
                     expanded = $0 == .large && fitted != .large
-                })
+                }
+            )
+            // A swipe up on a sheet with more below its fold opens it to full height; on any other, the fields scroll.
+            .presentationContentInteraction(content.swipeOpens ? .resizes : .scrolls)
     }
 
     private var fitted: PresentationDetent {
         switch height {
         case .full: .large
-        case .fit: content > 0 ? .height(content) : .medium
+        case .fit: content.height > 0 ? .height(content.height) : .medium
         }
     }
 }
