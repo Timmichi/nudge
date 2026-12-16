@@ -489,6 +489,12 @@ import SwiftUI
         show(.couldntSaveChange(edits.shown.text))
     }
 
+    /// A roll replaces the words: a sheet's change waiting to be tried again would put the old ones back.
+    func dropEdits(of id: String) {
+        inPlace[id] = nil
+        retries.removeAll { $0.bubble == id && $0.words != nil }
+    }
+
     /// Sends one save for `bubble` (the one `hiding`, unless said). The bubble `hiding` leaves Today at once; once
     /// saved, `then` shows its pill and Today is read again. If the server says no, Today is read again (it knows best)
     /// and the pill says why. If it never answers, the bubble comes back, with "Couldn't save · Try again", which

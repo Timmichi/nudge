@@ -162,6 +162,35 @@ import Testing
         #expect(patch == ["text": "Ask about the new job"])
     }
 
+    // Edit in place (specs/013-edit-in-place): a roll while your words are being saved. Break: the roll sent while the
+    // save is out, so the save lands after it and puts your words back over Nudge's idea, or a late answer (or a Try
+    // again) showing the older words over the rolled ones.
+    @Test func aRollIsNeverOverwrittenByASaveThatWasOut() async throws {
+        let rolledBubble = Self.bubble.replacingOccurrences(of: "Ask how the week went", with: "Grab a coffee")
+        let mine = Self.bubble.replacingOccurrences(of: "Ask how the week went", with: "Ask about the new job")
+        let held = FakeServer.Held(.json(.ok, #"{"bubble":\#(mine),"changeId":null}"#))
+        let (store, transport) = await store(then: [
+            .held(held), Self.today, .json(.ok, #"{"bubble":\#(rolledBubble),"rerollsLeft":2}"#),
+            .json(.ok, Self.todayJSON.replacingOccurrences(of: "Ask how the week went", with: "Grab a coffee")),
+        ])
+        let edits = store.editing("n1", promise: false, from: Self.before)
+        var mineFields = Self.before
+        mineFields.text = "Ask about the new job"
+        edits.change(mineFields)
+        await clock.waitForSleepers()
+        clock.advance(by: InPlaceEdits.quiet)
+        await held.sent()
+        let rolling = Task { await store.reroll("n1", .surprise) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sent(transport, to: "/v1/bubbles/n1/reroll").isEmpty, "The roll waits for the save that's out")
+        held.release()
+        #expect(await rolling.value == nil)
+        let paths = transport.requests.map(\.path).filter { $0 != "/v1/today" }
+        #expect(paths == ["/v1/bubbles/n1", "/v1/bubbles/n1/reroll"])
+        #expect(store.board?.days.first?.open.first?.title == "Grab a coffee")
+        #expect(store.inPlace["n1"] == nil, "The sheet shows the roll, not the words it had")
+    }
+
     private static let before = PromiseCalls.Fields(
         text: "Ask how the week went", details: "", countsAs: .call, day: "2026-12-13", time: nil, place: "",
         friendIds: ["noah"])
@@ -206,23 +235,6 @@ import Testing
         let shown = store.board?.days.first?.open.first
         #expect(shown?.title == "Call Noah" && shown?.nudge?.details == "And the commute")
         #expect(shown?.countsAs == .text && shown?.stars == 10)
-    }
-
-    // Break: a field you didn't touch sent back as it read when you started (changing only Details on this phone
-    // after Today read a new title from another device saved the old title over it).
-    @Test func onlyTheFieldsYouChangedAreSaved() {
-        let edit = NudgeEdit(details: "And the commute")
-        var elsewhere = Self.before
-        elsewhere.text = "Call Noah"
-        let draft = edit.applied(to: elsewhere)
-        #expect(draft.text == "Call Noah" && draft.details == "And the commute")
-    }
-
-    // Break: typing a letter and deleting it leaving an edit behind, so new words from the server (a roll whose
-    // answer was lost, another device) show as stale "Edit ·" words, and Save puts the old ones back.
-    @Test func wordsBackAsTheyWereAreNoEdit() {
-        #expect(NudgeEdit().isEmpty)
-        #expect(NudgeEdit(text: "Ask how the week went").applied(to: Self.before) == Self.before)
     }
 
     /// Noah's rhythm nudge kept with Did it, which renews his rhythm (next due Dec 27); `then` answers what follows.

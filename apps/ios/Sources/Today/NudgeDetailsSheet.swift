@@ -5,18 +5,18 @@ import SwiftUI
 /// `Sheet/details · nudge`, with the colours of board "Exploring · F5 nudge sheet colours", DECIDED 2026-12-12): what
 /// and details, why it's here (your rhythm, or the birthday), its day, then Did it, Show up now, Promise and Not today
 /// (a rhythm nudge) or Skip (any other), and a last row that opens "Nudges about Noah" on the friend's page. Its words
-/// are edited in place, then Save (frame `Sheet/rhythm-nudge`); a rhythm nudge's dice roll a new idea. It reads the
-/// bubble from Today's board by its id, so it closes by itself once the bubble is answered elsewhere.
+/// are the title, changed in place and saved by themselves (specs/013-edit-in-place); a rhythm nudge's dice, after the
+/// pencil, roll a new idea. It reads the bubble from Today's board by its id, so it closes by itself once the bubble is
+/// answered elsewhere.
 struct NudgeDetailsSheet: View {
     let id: String
     let store: TodayStore
     let friends: FriendsStore
     /// On the due day: "Noah's due today, so it can't wait…", shown after tapping the locked Not today.
     @State private var tipShown = false
-    /// Your changes to the words, field by field; nil shows the nudge's own.
-    @State private var edit: NudgeEdit?
-    @State private var saving = false
-    /// Why a save or a roll didn't go through ("More rerolls at 3 AM").
+    /// A text field has the keyboard: the words wait for it to go before they're saved.
+    @State private var typing = false
+    /// Why a roll didn't go through ("More rerolls at 3 AM").
     @State private var problem: String?
 
     var body: some View {
@@ -24,51 +24,64 @@ struct NudgeDetailsSheet: View {
             let nudge = item.nudge
         {
             sheet(item, nudge: nudge, today: today.date)
+                .onKeyboard { up in
+                    typing = up
+                    edits?.typing = up
+                }
         }
     }
+
+    /// The nudge's changes, saved in place; nil until the first one, and again once a roll replaces them.
+    private var edits: InPlaceEdits? { store.inPlace[id] }
 
     private func sheet(_ item: TodayBoard.Item, nudge: TodayBoard.Nudge, today: String) -> some View {
         let words = NudgeWords(item: item, nudge: nudge, friend: friend(item))
         let original = Self.fields(item, nudge: nudge, today: today)
-        let draft = edit?.applied(to: original) ?? original
-        let changed = draft != original
-        let field = {
-            (path: WritableKeyPath<PromiseCalls.Fields, String>, change: WritableKeyPath<NudgeEdit, String?>) in
+        // What you changed while it's saving, else the nudge as Today has it.
+        let draft = edits?.shown ?? original
+        let change = { (next: PromiseCalls.Fields) in
+            // A roll on its way replaces the words: nothing changes until it answers.
+            guard !rolling else { return }
+            let edits = store.editing(id, promise: false, from: original)
+            edits.typing = typing
+            edits.change(next)
+            problem = nil
+        }
+        let field = { (path: WritableKeyPath<PromiseCalls.Fields, String>) in
             Binding {
                 draft[keyPath: path]
             } set: {
-                var next = edit ?? NudgeEdit()
-                next[keyPath: change] = $0 == original[keyPath: path] ? nil : $0
-                edit = next.isEmpty ? nil : next
-                problem = nil
+                var next = draft
+                next[keyPath: path] = $0
+                change(next)
             }
         }
-        return NudgeSheet(eyebrow: changed ? "Edit · \(words.eyebrow)" : words.eyebrow, eyebrowEnd: words.eyebrowEnd) {
-            // A rhythm nudge's dice sit in the What card, on its right (frame `Sheet/rhythm-nudge`); the words stop
-            // short of them, so a long title or its "N left" count is never covered. Nothing changes while a save or
-            // a roll is out, so what it sent is what you see.
-            WhatField(text: field(\.text, \.text), placeholder: "What to do") {
-                if let left = nudge.rerollsLeft {
-                    NudgeDice(
-                        name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
-                        rolling: rolling,
-                        resend: store.pendingRoll.flatMap { lost in
-                            lost.id == item.id ? { roll(item.id, lost.how) } : nil
-                        }
-                    ) {
-                        roll(item.id, $0)
-                    } refused: {
-                        problem = $0
-                    } stillPaused: {
-                        await store.stillPaused()
+        // A rhythm nudge's dice follow the pencil after the title's last word (Tim, 2026-12-16). Nothing changes while
+        // a roll is out, so the words it replaces are what you see.
+        let dice = nudge.rerollsLeft.map { left in
+            AnyView(
+                NudgeDice(
+                    name: words.name ?? "them", left: left, paused: store.board?.rerollsPaused == true,
+                    rolling: rolling,
+                    resend: store.pendingRoll.flatMap { lost in
+                        lost.id == item.id ? { roll(item.id, lost.how) } : nil
                     }
-                }
-            }
-            .disabled(saving || rolling)
+                ) {
+                    roll(item.id, $0)
+                } refused: {
+                    problem = $0
+                } stillPaused: {
+                    await store.stillPaused()
+                })
+        }
+        return NudgeSheet(
+            eyebrow: words.eyebrow, eyebrowEnd: words.eyebrowEnd, editableTitle: field(\.text),
+            titlePrompt: "What to do", titleButtons: dice, saveLine: saveLine
+        ) {
             NudgeField("Details") {
-                TextField("Details", text: field(\.details, \.details), prompt: Text("Optional"), axis: .vertical)
+                TextField("Details", text: field(\.details), prompt: Text("Optional"), axis: .vertical)
             }
-            .disabled(saving || rolling)
+            .disabled(rolling)
             if let why = words.why { WhyNudge(title: why.title, text: why.text) }
             // A rhythm nudge's day is picked in its PROMISE FOR row, its due day marked there (2026-12-15).
             if item.kind != .rhythm {
@@ -79,9 +92,9 @@ struct NudgeDetailsSheet: View {
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
                     Button(kind.title, systemImage: kind.systemImage) {
-                        var next = edit ?? NudgeEdit()
-                        next.countsAs = kind == original.countsAs ? nil : kind
-                        edit = next.isEmpty ? nil : next
+                        var next = draft
+                        next.countsAs = kind
+                        change(next)
                     }
                 }
             } label: {
@@ -96,9 +109,11 @@ struct NudgeDetailsSheet: View {
                 .padding(.horizontal, NudgeSpace.s)
             }
             .buttonStyle(.plain)
-            .disabled(saving || rolling)
+            .disabled(rolling)
         } footer: {
-            if let problem { Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft) }
+            if let problem = problem ?? edits?.refusal {
+                Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
+            }
             // The tip from frame UpNext/hold-rhythm-due · tip, in the spec's words.
             if tipShown, nudge.notToday == .lockedDueToday, let name = words.name {
                 NudgeField("\(name)'s due today") {
@@ -107,28 +122,16 @@ struct NudgeDetailsSheet: View {
                             + "caught up.")
                 }
             }
-            if changed {
-                NudgeButton("Save", systemImage: "checkmark", isLoading: saving) {
-                    Task { await save(item.id, from: original, to: draft) }
-                }
-                .disabled(draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                NudgeButton("Cancel, keep it as it was", kind: .quiet) {
-                    edit = nil
-                    problem = nil
-                }
-                .disabled(saving || rolling)
-            } else {
-                answers(item, nudge: nudge, today: today)
-                // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it
-                // only says reminders are coming (specs/011-one-tap-promise, frame Sheet/details · nudge).
-                if item.kind != .rhythm {
-                    NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
-                        store.sheet = nil
-                        store.show(.soon)
-                    }
+            answers(item, nudge: nudge, today: today)
+            // A quiet line, never on a rhythm nudge: a reminder can't renew the rhythm (spec F6). Until F11 it only says
+            // reminders are coming (specs/011-one-tap-promise, frame Sheet/details · nudge).
+            if item.kind != .rhythm {
+                NudgeButton("Remind me instead · Soon", systemImage: "bell", kind: .quiet) {
+                    store.sheet = nil
+                    store.show(.soon)
                 }
             }
-            if !changed, let friend = friend(item) {
+            if let friend = friend(item) {
                 Button {
                     store.sheet = nil
                     store.friendPage = friend.id
@@ -156,7 +159,7 @@ struct NudgeDetailsSheet: View {
         if item.kind == .rhythm {
             // PROMISE FOR with its days, then Not today as a quiet line (frame Sheet/details · rhythm nudge).
             PromiseDayRow(
-                item: item, today: today, due: friend(item)?.rhythmDueOn, store: store, disabled: saving || rolling)
+                item: item, today: today, due: friend(item)?.rhythmDueOn, store: store, disabled: rolling)
             switch nudge.notToday {
             case .lockedDueToday:
                 // Due today it can't wait: a lock, and a tap says why (frame UpNext/hold-rhythm-due · tip). Not faded:
@@ -193,22 +196,20 @@ struct NudgeDetailsSheet: View {
             time: nil, place: "", friendIds: item.friends.map(\.id))
     }
 
-    private func save(_ id: String, from original: PromiseCalls.Fields, to draft: PromiseCalls.Fields) async {
-        saving = true
-        switch await store.change(id, actionId: UUID().uuidString, from: original, to: draft) {
-        case .saved: problem = nil
-        case .failed: problem = "Couldn't save · Try again"
-        case .refused(let reason): problem = InPlaceEdits.why(reason)
+    /// "Saved · Undo" or "Couldn't save · Try again" on the top line.
+    private var saveLine: SheetSaveLine? {
+        switch edits?.line {
+        case .saved: .saved { edits?.undo() }
+        case .failed: .failed { edits?.tryAgain() }
+        case nil: nil
         }
-        saving = false
-        if problem == nil { edit = nil }
     }
 
     /// A roll replaces the words, yours included.
     private func roll(_ id: String, _ how: NudgeCalls.Reroll) {
         guard !rolling else { return }
         problem = nil
-        Task { problem = await store.reroll(id, how) { edit = nil } }
+        Task { problem = await store.reroll(id, how) }
     }
 
     /// A roll on its way (`TodayStore.rolling`), from this sheet or a resend: the words stay locked until it answers.
