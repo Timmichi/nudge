@@ -44,6 +44,8 @@ public enum NudgeColor {
     /// Show up now · Text's draft, drawn as the blue message bubble it becomes (the named exception to "blue is a
     /// nudge"). Obsidian has no blue for nudges, but a message is blue: a deeper one in dark, so white words stay readable.
     public static let draftBubble = Color(light: 0x3D6FC4, dark: 0x2F5FB3)
+    /// A reminder's row in the tray: white at 60% on the tray's glass (frame "ReminderTray · open"); a faint lift in dark.
+    public static let trayRow = Color(light: 0xFFFFFF, lightAlpha: 0.6, dark: 0xFFFFFF, darkAlpha: 0.06)
     /// A promise card's row whose wheel is open under it ("6 PM · Done ⌃"): a faint maroon wash.
     public static let openRow = Color(light: 0xA3304F, lightAlpha: 0.06, dark: 0xFF5C8A, darkAlpha: 0.10)
     /// Done and kept.
