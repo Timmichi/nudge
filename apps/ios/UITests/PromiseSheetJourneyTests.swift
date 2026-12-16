@@ -3,9 +3,9 @@ import XCTest
 /// A promise's own sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G), through the
 /// real app against `pnpm dev`, run by hand with the "Nudge Journeys" scheme like the other journeys.
 final class PromiseSheetJourneyTests: XCTestCase {
-    /// Break: the sheet opening at full height with everything on it, the day, time and Counts as rows missing from
-    /// its card, the answers staying under the thumb while the time is changed, or a swipe up not showing the details
-    /// and who's on it.
+    /// Break: the sheet, or New promise's, opening at full height with everything on it, the day, time and Counts as
+    /// rows missing from its card, its buttons moving through Pick a day, the answers staying under the thumb while the
+    /// time is changed, or a swipe up not showing the details and who's on it.
     @MainActor
     func testAPromisesSheetOpensShortAndSwipesUpForTheRest() throws {
         let app = try launchWithJeun()
@@ -14,6 +14,26 @@ final class PromiseSheetJourneyTests: XCTestCase {
         app.buttons["Make a promise"].tap()
         let what = app.textFields["What will you do?"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        sleep(1)
+        attachScreenshot(named: "new-promise")
+        // New promise is the same glass: What, then the card; Details and who wait for a swipe up.
+        XCTAssertTrue(app.buttons["promise-day"].isHittable, "New promise's day row should be in the card")
+        XCTAssertTrue(app.buttons["Add a time"].isHittable, "New promise's time row should be in the card")
+        XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "New promise's Counts as should be in the card")
+        XCTAssertFalse(app.staticTexts["Details"].exists, "New promise's Details should wait for a swipe up")
+
+        // Pick a day and back (picking today again): the sheet is never shorter than Pick a day made it.
+        app.buttons["promise-day"].tap()
+        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5), "Change should open Pick a day")
+        sleep(1)
+        let pickTop = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pick a day'")).firstMatch.frame
+        pick.tap()
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Pick should go back to New promise")
+        sleep(1)
+        let newTop = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'New promise'")).firstMatch.frame
+        XCTAssertLessThanOrEqual(newTop.minY, pickTop.minY + 1, "The sheet shouldn't shrink back after Pick a day")
+
         what.tap()
         what.typeText("Basketball")
         app.buttons["keyboard-done"].tap()
