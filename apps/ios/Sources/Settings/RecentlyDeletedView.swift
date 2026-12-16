@@ -98,7 +98,7 @@ private struct RestoreSheet: View {
             .disabled(running == .restore)
             NudgeButton("Cancel", kind: .quiet, action: close).disabled(busy)
         }
-        .interactiveDismissDisabled(busy)
+        .nudgeSheetStaysOpen(busy)
     }
 
     private var explanation: String {

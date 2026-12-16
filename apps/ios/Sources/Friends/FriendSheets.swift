@@ -56,7 +56,7 @@ private struct FriendSheetFrame<Content: View>: View {
             .disabled(!enabled)
             NudgeButton(cancel, kind: .quiet, action: close).disabled(isSaving)
         }
-        .interactiveDismissDisabled(isSaving)
+        .nudgeSheetStaysOpen(isSaving)
     }
 }
 

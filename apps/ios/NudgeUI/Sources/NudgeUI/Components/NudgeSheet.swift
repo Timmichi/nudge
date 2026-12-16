@@ -8,7 +8,9 @@ import SwiftUI
 /// Its buttons never move (Tim, 2026-12-15): they stay at its bottom the whole time it's open. While the keyboard is up
 /// it covers them, so they never ride on its top edge where a thumb reaching for a key taps them ("Promise it" pressed
 /// by accident while typing), and never move into the fields. The fields still scroll clear of the keyboard, so the one
-/// being typed in stays in view, and dragging them down puts the keyboard away.
+/// being typed in stays in view. The keyboard goes with a drag down, a tap outside a field, or the icon on the strip
+/// along its top edge (Tim, 2026-12-16); once typed in, the sheet keeps its height until it closes, so it never shrinks
+/// under what was just typed.
 ///
 /// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone; `more` shows below it
 /// once the sheet is swiped up (or straight away when the content already fills the screen). What opens in the content
@@ -50,6 +52,10 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// with the keyboard already up (presenting it puts the keyboard away), so its frame-change notifications are
     /// enough.
     @State private var keyboardTop: CGFloat = .infinity
+    /// The screen keeps the sheet open (`nudgeSheetStaysOpen`), as while a save is on its way.
+    @Environment(\.nudgeSheetStaysOpen) private var staysOpen
+    /// A drag that put the keyboard away is still under the finger: the sheet stays open until it lets go.
+    @State private var draggingKeyboardAway = false
     /// The keyboard covers some of the buttons.
     private var keyboardOverButtons: Bool { keyboardTop < footerTop + footerHeight }
     @Environment(\.nudgeSheetFit) private var fit
@@ -104,6 +110,10 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                 }
                 // Scrolled, the fields go under the clear strip at the top, never under the grabber (frame G).
                 .padding(.top, NudgeSheetSpace.top)
+                // The strip with the hide-keyboard icon, on the keyboard's top edge while it's up.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if keyboardTop.isFinite { KeyboardStrip() }
+                }
                 .task(id: heldHeight > 0) {
                     // Once it's laid out, so the scroll knows where the content starts.
                     guard heldHeight > 0, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
@@ -129,23 +139,20 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
-        // Done on the keyboard's top edge (Tim, 2026-12-15): Return in a field of several lines, like Details, only
-        // adds a line, so this is how to put the keyboard away and reach the buttons without a drag, VoiceOver too.
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    UIApplication.shared.sendAction(
-                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                }
-                .font(NudgeFont.body(17, .semibold, relativeTo: .body))
-                .accessibilityIdentifier("keyboard-done")
-            }
-        }
+        // A drag down or a tap outside a field puts the keyboard away, wherever on the sheet it lands.
+        .background { KeyboardAwayGestures(keyboardUp: keyboardTop.isFinite) { draggingKeyboardAway = $0 } }
+        // The drag that puts the keyboard away never closes the sheet, nor does a swipe while the screen asks it to stay.
+        .interactiveDismissDisabled(staysOpen || keyboardTop.isFinite || draggingKeyboardAway)
         // Fired as the keyboard comes, goes or changes size; gone, its frame is below the screen.
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) {
             guard let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             keyboardTop = frame.minY
+        }
+        // Once typed in, the sheet keeps the height it has while typing (iOS opens it to full height for the keyboard),
+        // so what was typed stays in view when the keyboard goes (Tim, 2026-12-16).
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            fit?.wrappedValue.held = true
+            expanded?.wrappedValue = true
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardTop = .infinity
@@ -317,8 +324,7 @@ private struct SheetTitleField: View {
                     // At most What's 40 characters, as the server checks them.
                     text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
                     guard $0.contains("\n") else { return }
-                    UIApplication.shared.sendAction(
-                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    SheetKeyboard.putAway()
                 },
                 prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
             )
@@ -391,6 +397,8 @@ private struct ShownWholeInSheet: ViewModifier {
 struct SheetFit: Equatable {
     var height: CGFloat = 0
     var swipeOpens = false
+    /// Typed in since it opened: it stays at the height it has now until it closes.
+    var held = false
 }
 
 extension EnvironmentValues {
@@ -493,8 +501,9 @@ private struct SheetHeight<Sheet: View>: View {
             .environment(\.nudgeSheetFit, height == .fit ? $content : nil)
             .environment(\.nudgeSheetExpanded, height == .fit ? $expanded : nil)
             // The choice follows the offered heights in the same update, so it's never one the sheet doesn't offer.
+            // Once typed in, only the height it has.
             .presentationDetents(
-                [fitted, .large],
+                content.held ? [expanded ? .large : fitted] : [fitted, .large],
                 selection: Binding {
                     expanded ? .large : fitted
                 } set: {
@@ -502,8 +511,11 @@ private struct SheetHeight<Sheet: View>: View {
                 }
             )
             // A swipe up on a sheet with more below its fold opens it to full height; on any other, the fields scroll.
-            .presentationContentInteraction(content.swipeOpens ? .resizes : .scrolls)
-            .onChange(of: id) { expanded = false }
+            .presentationContentInteraction(content.swipeOpens && !content.held ? .resizes : .scrolls)
+            .onChange(of: id) {
+                expanded = false
+                content.held = false
+            }
     }
 
     private var fitted: PresentationDetent {
@@ -589,4 +601,16 @@ private struct SheetHeight<Sheet: View>: View {
     }
     .padding()
     .background(NudgeColor.background)
+}
+
+extension EnvironmentValues {
+    /// The screen keeps its sheet open: a swipe down doesn't close it.
+    @Entry var nudgeSheetStaysOpen = false
+}
+
+extension View {
+    /// Keeps a `NudgeSheet` open against a swipe down while `open` (a save on its way). Use it in place of
+    /// `interactiveDismissDisabled`, which, set on the sheet from outside, overrides the sheet's own: it stays open while
+    /// the keyboard is up, so the drag that puts the keyboard away never closes it.
+    public func nudgeSheetStaysOpen(_ open: Bool) -> some View { environment(\.nudgeSheetStaysOpen, open) }
 }

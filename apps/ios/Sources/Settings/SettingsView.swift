@@ -134,7 +134,7 @@ struct DeleteAccountSheet: View {
             NudgeButton("Cancel", kind: .quiet, action: cancel).disabled(isDeleting)
         }
         // A delete under way can't be swiped away: it would look cancelled while it carries on.
-        .interactiveDismissDisabled(isDeleting)
+        .nudgeSheetStaysOpen(isDeleting)
     }
 
     private var message: String? {
