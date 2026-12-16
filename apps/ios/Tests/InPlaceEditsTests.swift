@@ -19,6 +19,7 @@ import Testing
         var answers: [InPlaceEdits.Outcome]
         /// What each save changed, as the change call sends it.
         private(set) var changes: [[String: String]] = []
+        private(set) var undone: [String] = []
         /// The next save waits until `release()`.
         var holdNext = false
         private var held: CheckedContinuation<Void, Never>?
@@ -31,6 +32,11 @@ import Testing
                 holdNext = false
                 await withCheckedContinuation { held = $0 }
             }
+            return answers.isEmpty ? .failed : answers.removeFirst()
+        }
+
+        func undo(_ changeId: String) async -> InPlaceEdits.Outcome {
+            undone.append(changeId)
             return answers.isEmpty ? .failed : answers.removeFirst()
         }
 
@@ -53,7 +59,11 @@ import Testing
     }
 
     private func edits(_ server: Server) -> InPlaceEdits {
-        InPlaceEdits(Self.basketball, clock: clock) { _, from, to in await server.save(from, to) }
+        InPlaceEdits(Self.basketball, clock: clock) { _, from, to in
+            await server.save(from, to)
+        } undoMove: { changeId in
+            await server.undo(changeId)
+        }
     }
 
     /// Half a second with nothing changed: what's waiting goes.
@@ -146,5 +156,40 @@ import Testing
         await until { edits.line == .saved }
         #expect(edits.shown.details == "Bring the ball" && edits.shown.time == "18:00")
         #expect(server.changes == [["details": "Bring the ball"], ["details": "Bring the ball", "time": "18:00"]])
+    }
+
+    // Break: Undo doing nothing, or offering Undo again for the Undo.
+    @Test func undoPutsBackWhatYouHadBefore() async {
+        let server = Server([.saved(changeId: nil), .saved(changeId: nil)])
+        let edits = edits(server)
+        with(edits) { $0.details = "Bring the ball" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        edits.undo()
+        await until { edits.saved.details == "" }
+        #expect(server.changes == [["details": "Bring the ball"], ["details": ""]])
+        #expect(edits.shown.details == "" && edits.line == nil)
+    }
+
+    // 2026-12-16, option (a): a moved day undone by the server's own Undo, so the Kept your word bonus comes back;
+    // changed back only once that's too late. Break: Undo sending the day back as a second move, which ends the bonus.
+    @Test func undoingAMoveUsesTheServersUndo() async {
+        let server = Server([.saved(changeId: "move-1"), .saved(changeId: nil)])
+        let edits = edits(server)
+        with(edits) { $0.day = "2026-12-10" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        edits.undo()
+        await until { edits.shown.day == "2026-12-08" }
+        #expect(server.undone == ["move-1"] && server.changes == [["day": "2026-12-10"]])
+
+        // Too late for the server's Undo: the day is changed back instead.
+        server.answers = [.saved(changeId: "move-2"), .refused("too_late"), .saved(changeId: "move-3")]
+        with(edits) { $0.day = "2026-12-11" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        edits.undo()
+        await until { server.changes.count == 3 }
+        #expect(server.undone == ["move-1", "move-2"] && server.changes.last == ["day": "2026-12-08"])
     }
 }

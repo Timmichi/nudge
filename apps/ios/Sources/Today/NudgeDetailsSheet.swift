@@ -195,7 +195,11 @@ struct NudgeDetailsSheet: View {
 
     private func save(_ id: String, from original: PromiseCalls.Fields, to draft: PromiseCalls.Fields) async {
         saving = true
-        problem = await store.change(id, from: original, to: draft)
+        switch await store.change(id, actionId: UUID().uuidString, from: original, to: draft) {
+        case .saved: problem = nil
+        case .failed: problem = "Couldn't save · Try again"
+        case .refused(let reason): problem = InPlaceEdits.why(reason)
+        }
         saving = false
         if problem == nil { edit = nil }
     }

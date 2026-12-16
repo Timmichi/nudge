@@ -157,7 +157,7 @@ import Testing
             friendIds: ["noah"])
         var after = before
         after.text = "Ask about the new job"
-        #expect(await store.change("n1", from: before, to: after) == nil)
+        #expect(await store.change("n1", actionId: "a1", from: before, to: after) == .saved(changeId: nil))
         let patch = sent(transport, to: "/v1/bubbles/n1").first
         #expect(patch == ["text": "Ask about the new job"])
     }
@@ -174,9 +174,9 @@ import Testing
         let saved = FakeServer.Answer.json(
             .ok, Self.todayJSON.replacingOccurrences(of: "Ask how the week went", with: "Ask about the new job"))
         let (gone, _) = await store(then: [.json(.ok, "{not json"), saved])
-        #expect(await gone.change("n1", from: Self.before, to: after) == nil)
+        #expect(await gone.change("n1", actionId: "a1", from: Self.before, to: after) == .saved(changeId: nil))
         let (lost, _) = await store(then: [.json(.ok, "{not json"), Self.today])
-        #expect(await lost.change("n1", from: Self.before, to: after) == "Couldn't save · Try again")
+        #expect(await lost.change("n1", actionId: "a1", from: Self.before, to: after) == .failed)
         // Only what the save changed is checked: Details saved while the title changed elsewhere went through.
         var details = Self.before
         details.details = "And the commute"
@@ -185,7 +185,7 @@ import Testing
             Self.todayJSON.replacingOccurrences(of: "Ask how the week went", with: "Call Noah")
                 .replacingOccurrences(of: #""details":"""#, with: #""details":"And the commute""#))
         let (elsewhere, _) = await store(then: [.json(.ok, "{not json"), both])
-        #expect(await elsewhere.change("n1", from: Self.before, to: details) == nil)
+        #expect(await elsewhere.change("n1", actionId: "a1", from: Self.before, to: details) == .saved(changeId: nil))
     }
 
     // Break: a save that went through shown with the old words when Today's next read fails, so the sheet looks
@@ -202,7 +202,7 @@ import Testing
             .json(.ok, #"{"bubble":\#(held),"changeId":null}"#), .json(.internalServerError, "{}"),
             .json(.internalServerError, "{}"), .json(.internalServerError, "{}"),
         ])
-        #expect(await store.change("n1", from: Self.before, to: after) == nil)
+        #expect(await store.change("n1", actionId: "a1", from: Self.before, to: after) == .saved(changeId: nil))
         let shown = store.board?.days.first?.open.first
         #expect(shown?.title == "Call Noah" && shown?.nudge?.details == "And the commute")
         #expect(shown?.countsAs == .text && shown?.stars == 10)

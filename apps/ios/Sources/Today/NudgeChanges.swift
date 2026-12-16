@@ -3,9 +3,11 @@ import NudgeUI
 
 /// Changing a nudge's idea (specs/006-nudges, flow 4): your own words, saved; it stays a nudge, in your words.
 extension TodayStore {
-    /// Saves your own words on a nudge (What, Details, Counts as). Answers nil once saved, else the words to show.
-    func change(_ id: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields) async -> String? {
-        let actionId = UUID().uuidString
+    /// Saves your own words on a nudge (What, Details, Counts as), from its sheet in place (specs/013-edit-in-place).
+    /// Once saved, the nudge shows as the server now has it, before Today is read again.
+    func change(_ id: String, actionId: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields) async
+        -> InPlaceEdits.Outcome
+    {
         let answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
             await PromiseCalls.changed(api, id: id, actionId: actionId, from: before, to: after)
         }
@@ -21,13 +23,74 @@ extension TodayStore {
         }
         await load()
         switch answer {
-        case .saved: return nil
+        case .saved: return .saved(changeId: nil)
         // An answer that couldn't be read may well have saved: Today, read again, says whether it did.
-        case .refused(Saving.unreadable): return shows(id, before, after) ? nil : "Couldn't save · Try again"
-        case .refused("not_open"): return "Couldn't save that. It was already answered."
-        case .refused: return "Couldn't save that."
-        case .failed: return "Couldn't save · Try again"
+        case .refused(Saving.unreadable): return shows(id, before, after) ? .saved(changeId: nil) : .failed
+        case .refused(let reason): return .refused(reason)
+        case .failed: return .failed
         }
+    }
+
+    /// Saves a change to a promise from its sheet in place; Today and Coming up read again once it's saved.
+    func changePromise(
+        _ id: String, actionId: String, from before: PromiseCalls.Fields, to after: PromiseCalls.Fields
+    ) async -> InPlaceEdits.Outcome {
+        let answer = await Saving.send("Change", pause: retryPause, clock: clock) { [api] in
+            await PromiseCalls.change(api, id: id, actionId: actionId, from: before, to: after)
+        }
+        await readAgain(after: answer)
+        switch answer {
+        case .saved(let changeId): return .saved(changeId: changeId)
+        // It may well have saved: a retry resends it with the same action id, which the server answers as saved.
+        case .refused(Saving.unreadable), .failed: return .failed
+        case .refused(let reason): return .refused(reason)
+        }
+    }
+
+    /// The server's own Undo of a move saved in place, so the Kept your word bonus comes back (2026-12-16).
+    func undoMove(_ id: String, changeId: String) async -> InPlaceEdits.Outcome {
+        let answer = await Saving.send("Undo", pause: retryPause, clock: clock) { [api] in
+            await PromiseCalls.undo(api, id: id, changeId: changeId)
+        }
+        await readAgain(after: answer)
+        switch answer {
+        case .saved: return .saved(changeId: nil)
+        case .refused(let reason): return .refused(reason)
+        case .failed: return .failed
+        }
+    }
+
+    /// Today, and Coming up where a promise for a later day shows, read again after a save that may have gone through.
+    private func readAgain<Value>(after answer: Saving.Answer<Value>) async {
+        if case .failed = answer { return }
+        await load()
+        if let afterSave { Task { await afterSave() } }
+    }
+
+    /// A bubble's changes in place, made the first time its sheet changes something; held while a save is out.
+    func editing(_ id: String, promise: Bool, from fields: PromiseCalls.Fields) -> InPlaceEdits {
+        if let edits = inPlace[id] { return edits }
+        let edits = InPlaceEdits(fields, clock: clock) { [weak self] actionId, before, after in
+            guard let self else { return .failed }
+            return promise
+                ? await self.changePromise(id, actionId: actionId, from: before, to: after)
+                : await self.change(id, actionId: actionId, from: before, to: after)
+        } undoMove: { [weak self] changeId in
+            await self?.undoMove(id, changeId: changeId) ?? .failed
+        }
+        edits.closedProblem = { [weak self, weak edits] outcome in
+            guard let self, let edits else { return }
+            if case .refused(let reason) = outcome {
+                self.show(.note("Couldn't save your change", detail: InPlaceEdits.why(reason)))
+            } else {
+                self.couldntSave(edits, of: id)
+            }
+        }
+        edits.done = { [weak self, weak edits] in
+            if let self, self.inPlace[id] === edits { self.inPlace[id] = nil }
+        }
+        inPlace[id] = edits
+        return edits
     }
 
     /// Whether Today shows the nudge with what the save changed (trimmed, as sent); the rest may have changed

@@ -21,6 +21,9 @@ import SwiftUI
             case soon
             /// A save that didn't get through; tapping it tries again.
             case couldntSave
+            /// A change from a sheet that didn't get through after the sheet closed: "Couldn't save your change" over
+            /// its words; tapping it tries again (specs/013-edit-in-place).
+            case couldntSaveChange(String)
             /// "Rhythm with Noah renewed · next due Dec 16", after the done pill (board "F5 done pills", DECIDED).
             case renewed(String)
             /// A nudge promised in one tap: "Promised for today · Add a time" (board "Exploring · one-tap promise",
@@ -87,7 +90,13 @@ import SwiftUI
     /// Runs after every save that went through, once Today has been read again: Coming up reads again too.
     var afterSave: (() async -> Void)?
     /// The sheet that's open over Today or Friends: a promise's card, or a question after an answer. HomeView shows it.
-    var sheet: TodaySheet?
+    var sheet: TodaySheet? {
+        didSet {
+            // A sheet's changes in place go as it closes, or as another sheet takes its place.
+            if let id = oldValue?.editing, id != sheet?.editing { inPlace[id]?.close() }
+            if let id = sheet?.editing { inPlace[id]?.reopen() }
+        }
+    }
     /// Text drafts by bubble and friend ("b1 f1"), kept while the app runs, so closing Show up now (to Messages and
     /// back) and opening it again finds your words, edits and Undo, and asks Nudge for no new first draft.
     var drafts: [String: TextDraftDesk] = [:]
@@ -96,8 +105,10 @@ import SwiftUI
     let api: Client
     let clock: any Clock<Duration>
     let retryPause: Duration
-    /// The saves behind "Couldn't save · Try again", each sent again with the same ids.
-    private var retries: [(bubble: String?, send: () async -> Void)] = []
+    /// The saves behind "Couldn't save · Try again", each sent again with the same ids; `words` for a sheet's change.
+    private var retries: [(bubble: String?, words: String?, send: () async -> Void)] = []
+    /// Each bubble's changes from its sheet, saved in the background, while it's open or a save is still out.
+    var inPlace: [String: InPlaceEdits] = [:]
     /// Reads started, and the latest one whose answer is showing: an older read that finishes late is ignored.
     private var readsStarted = 0
     private var readShown = 0
@@ -299,6 +310,9 @@ import SwiftUI
     func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
         guard promising.insert(nudge.id).inserted else { return }
         defer { promising.remove(nudge.id) }
+        // Promised with its words as saved: a change from its sheet still out goes first.
+        if let edits = inPlace[nudge.id] { await edits.settle() }
+        let nudge = board?.item(nudge.id) ?? nudge
         // A nudge from an earlier day still on Today is promised for today: the server refuses a day gone by.
         let day = max(day, today)
         let fields = PromiseCalls.Fields(
@@ -454,7 +468,25 @@ import SwiftUI
         pill = nil
         for retry in waiting { await retry.send() }
         // Some still couldn't get through: Try again stays on offer.
-        if !retries.isEmpty { show(.couldntSave) }
+        if let words = retries.lazy.compactMap(\.words).first {
+            show(.couldntSaveChange(words))
+        } else if !retries.isEmpty {
+            show(.couldntSave)
+        }
+    }
+
+    /// A sheet's change that couldn't get through once its sheet had closed: the pill says so, and Try again sends it.
+    func couldntSave(_ edits: InPlaceEdits, of id: String) {
+        retries.removeAll { $0.bubble == id && $0.words != nil }
+        retries.append(
+            (
+                id, edits.shown.text,
+                {
+                    edits.tryAgain()
+                    await edits.settle()
+                }
+            ))
+        show(.couldntSaveChange(edits.shown.text))
     }
 
     /// Sends one save for `bubble` (the one `hiding`, unless said). The bubble `hiding` leaves Today at once; once
@@ -479,6 +511,8 @@ import SwiftUI
             }
         }
         moveStars(by: stars)
+        // A change from the bubble's sheet goes first, so an answer never arrives before the words it was given.
+        if let key = bubble ?? hiding, let edits = inPlace[String(key.prefix { $0 != "/" })] { await edits.settle() }
         // The pill showing stays until this save has one of its own, so a call-off's Undo outlasts Pick a new day.
         unanswered += 1
         let answer = await Saving.send(name, pause: retryPause, clock: clock, attempt)
@@ -510,7 +544,7 @@ import SwiftUI
             redraw()
             retries.append(
                 (
-                    bubble ?? hiding,
+                    bubble ?? hiding, nil,
                     { [weak self] in
                         await self?.save(name, hiding: hiding, bubble: bubble, stars: stars, attempt, then: then)
                     }
@@ -589,6 +623,15 @@ enum TodaySheet {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .stillWantNudge, .stars, .streak: nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
+        }
+    }
+
+    /// The bubble whose words, day and details this sheet changes in place.
+    var editing: String? {
+        switch self {
+        case .card(.edit(let promise)), .addTime(let promise): promise.id
+        case .nudge(let id): id
+        default: nil
         }
     }
 
