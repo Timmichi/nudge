@@ -58,10 +58,12 @@ final class TodayDaysJourneyTests: XCTestCase {
         pick("Wed", in: app)
         let jersey = any(app, containing: "Give Sam his jersey back")
         XCTAssertTrue(jersey.waitForExistence(timeout: 3))
-        // Wed's one promise sits in the board's middle; Already showed up is high on the right of the hold stage.
+        // Wed's one promise sits in the board's middle (the middle of its element, which spans the board); Already
+        // showed up is high on the right of the hold stage. Held there a second: on a busy simulator the pills can be
+        // measured only once the finger is on one, which counts as lifting on an action, live after its 0.3 s wait.
         jersey.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
             forDuration: 0.6, thenDragTo: app.coordinate(withNormalizedOffset: Self.alreadyShowedUp),
-            withVelocity: .slow, thenHoldForDuration: 0.3)
+            withVelocity: .slow, thenHoldForDuration: 1)
         XCTAssertTrue(count("2 of 8").waitForExistence(timeout: 3), "Done early should join today's count")
         XCTAssertFalse(jersey.exists, "The promise should leave Wed's board")
         // Still on Wed: the board doesn't jump back to today.
