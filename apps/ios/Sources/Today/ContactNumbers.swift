@@ -119,11 +119,13 @@ enum ContactNumbers {
         // How many digits each run has ("1-800-555": 1, 3, 3), to tell an area code from a local number.
         var groups: [Int] = []
         var afterDigit = false
+        var afterSpace = true
         var rest = main[...]
         while let character = rest.first {
             if character.isLetter {
                 let word = rest.prefix(while: \.isLetter)
                 rest = rest.dropFirst(word.count)
+                afterSpace = false
                 if digits == 0 { continue }
                 let typeable = word.allSatisfy { keypad[Character($0.lowercased())] != nil }
                 let pause = word.lowercased().allSatisfy { $0 == "p" || $0 == "w" }
@@ -139,7 +141,9 @@ enum ContactNumbers {
                 guard digits >= 7 else { return nil }
                 break
             }
-            if character == "+", digits == 0 { plus = true }
+            // A + of its own before the number ("+44", "Mobile +44"); never one inside a label ("Home+").
+            if character == "+", digits == 0 { plus = afterSpace }
+            afterSpace = character.isWhitespace || character == "("
             if (character.isASCII && character.isNumber) || character == "*" || character == "#" {
                 kept.append(character)
                 if character.isNumber {
@@ -164,8 +168,10 @@ enum ContactNumbers {
 
     /// What the rest of a vanity number stands for, from its first word ("FLOWERS": "3569377"), when it's shaped like
     /// one: the digits before it are an area code (3 digits, 2 to 9 first, never an N11 code like 611), or that and a
-    /// 3-digit exchange, after an optional 1 of its own ("1-800-555", never "123-4567"); every word is joined on by a hyphen or a dot; and the whole number is 10 digits, or 11
-    /// after a leading 1. Nil otherwise, so a label ("555-1234-Mob", "611-SUPPORT") is never dialled.
+    /// 3-digit exchange, after an optional 1 of its own ("1-800-555", never "123-4567"), or a local exchange alone
+    /// ("555-HELP"); every word is joined on by a hyphen or a dot; and the whole number is 10 digits, or 11
+    /// after a leading 1, or 7 for a local one. Nil otherwise, so a label ("555-1234-Mob", "611-SUPPORT") is never
+    /// dialled.
     private static func vanityDigits(_ rest: Substring, after kept: String, groups: [Int]) -> String? {
         var tail = ""
         var previous: Character = "-"
@@ -189,7 +195,9 @@ enum ContactNumbers {
             !local.dropFirst().hasPrefix("11")
         else { return nil }
         let whole = before + tail
-        return whole.count == (whole.hasPrefix("1") ? 11 : 10) ? tail : nil
+        // 11 digits after a 1, 10 with an area code, or 7 for a local one ("555-HELP").
+        let lengths = withOne ? [11] : runs == [3] ? [7, 10] : [10]
+        return lengths.contains(whole.count) ? tail : nil
     }
 
     /// A phone keypad's letters and their digits.

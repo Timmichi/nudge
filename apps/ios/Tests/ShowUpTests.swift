@@ -81,6 +81,9 @@ struct ShowUpTests {
         // From /code-review: a label ending in x or ext isn't an extension.
         #expect(ContactNumbers.callLink("Fax 555-123-4567")?.absoluteString == "tel:5551234567")
         #expect(ContactNumbers.callLink("Text 555-1234")?.absoluteString == "tel:5551234")
+        // From /code-review: a + inside a label isn't a country code.
+        #expect(ContactNumbers.callLink("Home+ 555 123 4567")?.absoluteString == "tel:5551234567")
+        #expect(ContactNumbers.callLink("A+ 555-1234")?.absoluteString == "tel:5551234")
         // A vanity word, joined on, finishing one whole number (11 digits after a 1). Keypad: F3 L5 O6 W9 E3 R7 S7;
         // H4 E3 L5 P7; G4 O6, F3 E3 D3 E3 X9.
         #expect(ContactNumbers.callLink("1-800-Flowers")?.absoluteString == "tel:18003569377")
@@ -88,6 +91,10 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("1-800-555-help")?.absoluteString == "tel:18005554357")
         #expect(ContactNumbers.callLink("1 (800) 555-Help")?.absoluteString == "tel:18005554357")
         #expect(ContactNumbers.callLink("1-800-GO-FEDEX")?.absoluteString == "tel:18004633339")
+        // From /code-review: a 7-digit local vanity number still dials, as on main. Keypad: H4 E3 L5 P7.
+        #expect(ContactNumbers.callLink("555-HELP")?.absoluteString == "tel:5554357")
+        // A 3- or 6-digit run is never a whole number, so letters after it can only be part of it.
+        #expect(ContactNumbers.callLink("212-555-Home")?.absoluteString == "tel:2125554663")
         // A pause, or a word no keypad can type, ends the number; before 7 digits that leaves no link.
         #expect(ContactNumbers.callLink("555-1234p89")?.absoluteString == "tel:5551234")
         #expect(ContactNumbers.callLink("555-1234pp89")?.absoluteString == "tel:5551234")
@@ -118,6 +125,8 @@ struct ShowUpTests {
         #expect(ContactNumbers.callLink("1 800 FLOWERS") == nil)
         #expect(ContactNumbers.callLink("+1 800 555 HELP") == nil)
         #expect(ContactNumbers.callLink("(800) GOT-JUNK") == nil)
+        // A spaced word after 7 to 9 digits too: a label here ("912 34 567 mobil") or letters ("+1 800 555 HELP").
+        #expect(ContactNumbers.callLink("912 34 567 mobil") == nil)
     }
 
     /// Breaks if the invisible direction marks Contacts can put around a number (U+202A … U+202C, U+200E) hide its
