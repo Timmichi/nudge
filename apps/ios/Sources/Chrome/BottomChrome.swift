@@ -179,20 +179,31 @@ struct BottomChrome: View {
     }
 
     private var box: some View {
-        ActionBox(
-            text: $chrome.draft, listening: false, onSoftPage: !onToday, typing: $typing,
+        VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
+            makeChips
+            ActionBox(
+                text: $chrome.draft, listening: false, onSoftPage: !onToday, typing: $typing,
+                onSpeak: { soon("Talking to Nudge is coming soon") },
+                onSend: send,
+                tallest: (aboveKeyboard ?? page).map { $0 / 2 }
+            )
+            .glassEffectID("entry", in: glass)
+            // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set
+            // again once the box is on screen.
+            .onAppear { typing = true }
+        }
+    }
+
+    /// "＋ Promise", "＋ Reminder" and "＋ Note", with the same glass IDs wherever they show, so they move with the box.
+    private var makeChips: some View {
+        MakeChips(
+            onSoftPage: !onToday, glass: glass,
             onPromise: {
                 withAnimation(motion) { chrome.boxOpen = false }
                 onPromise()
             },
             onReminder: { soon("Reminders are coming soon") },
-            onSpeak: { soon("Talking to Nudge is coming soon") },
-            onSend: send,
-            tallest: (aboveKeyboard ?? page).map { $0 / 2 }
+            onNote: { soon("Notes are coming soon") }
         )
-        .glassEffectID("entry", in: glass)
-        // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set again
-        // once the box is on screen.
-        .onAppear { typing = true }
     }
 }
