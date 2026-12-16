@@ -325,7 +325,7 @@ describe("GET /v1/today", () => {
     await bubble(a.id, sam, { kind: "promise", text: "Lunch", day: "2026-12-08", at: 3 });
     const kept = await bubble(a.id, sam, { kind: "promise", text: "Dinner", day: "2026-12-08", state: "done", doneOn: "2026-12-08" });
     await pool.query("insert into bubble_members (bubble_id, user_id, friend_id, state) values ($1, $2, $3, 'missed')", [kept, a.id, priya]);
-    // Promised two days ahead, except Lunch (promised today, its day); Coffee was moved and moved back.
+    // Promised two days ahead, except Lunch (promised today, its day); Coffee counts as moved (a make-up's moved_at).
     await pool.query("update bubble_members set promised_on = '2026-12-06' where bubble_id = any($1)", [[ahead, moved, kept]]);
     await pool.query("update bubble_members set promised_on = '2026-12-08' where promised_on is null and user_id = $1", [a.id]);
     await pool.query("update bubbles set moved_at = now() where id = $1", [moved]);
