@@ -37,8 +37,8 @@ struct EmptyTodayView: View {
             }
             .padding(.horizontal, NudgeSpace.xxl * 2)
             Spacer()
-            // Room for the app frame's bottom.
-            Color.clear.frame(height: NudgeChrome.bottomHeight)
+            // Room for the app frame's bottom, chips included.
+            Color.clear.frame(height: chrome?.bottomHeight ?? NudgeChrome.bottomHeight)
         }
         .nudgeSky()
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {

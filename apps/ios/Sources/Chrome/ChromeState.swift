@@ -27,10 +27,11 @@ import SwiftUI
     var condensed = false
     /// Today's reminders tray is open, risen from the reminders button.
     var trayOpen = false
-    /// A bubble is held on Today: the row (the action bar and the reminders button) steps aside for the hold stage.
+    /// A bubble is held on Today: the row (the make chips, the action bar and the reminders button) steps aside for the
+    /// hold stage.
     var staged = false
-    /// Today's bottom as drawn, measured so larger text sizes keep bubbles clear of it: Today's row (measured on Today
-    /// only), and the tabs (the same bar on every tab).
+    /// Today's bottom as drawn, measured so larger text sizes keep bubbles clear of it: Today's row with its chips
+    /// (measured on Today only), and the tabs (the same bar on every tab).
     var rowHeight = NudgeChrome.rowHeight
     var tabsHeight = NudgeChrome.tabsHeight
     /// Today's whole bottom: the row, the gap and the tabs.

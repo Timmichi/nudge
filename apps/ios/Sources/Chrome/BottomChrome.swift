@@ -2,7 +2,8 @@ import NudgeUI
 import SwiftUI
 
 /// The bottom of every tab (spec 009), one glass group so its pieces morph into each other: one tab bar for every tab;
-/// above it on Today the action bar's pill and the reminders button, the reminders tray rising from the button; on the
+/// above it on Today the action bar's pill and the reminders button with the make chips over them, the reminders tray
+/// rising from the button; on the
 /// other tabs Nudge's orb and search, or all in one row once the list has condensed. The box and search ride up on the
 /// keyboard; the rest stays at the bottom.
 struct BottomChrome: View {
@@ -141,21 +142,24 @@ struct BottomChrome: View {
         }
     }
 
-    /// Today's row: the action bar's pill and the reminders button.
+    /// Today's row: the make chips (`specs/014-quick-promise`), then the action bar's pill and the reminders button.
     @ViewBuilder private var todayRow: some View {
-        // A held bubble's stage takes the row's space (spec F6). Glass ignores opacity, so the row goes and its space
-        // stays, keeping the tabs where they are.
+        // A held bubble's stage takes the row's space, chips included (spec F6). Glass ignores opacity, so the row goes
+        // and its space stays, keeping the tabs where they are.
         if chrome.staged {
             Color.clear.frame(height: chrome.rowHeight)
         } else {
-            HStack(spacing: NudgeChrome.gap) {
-                ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
-                    .glassEffectID("entry", in: glass)
-                RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
-                    withAnimation(motion) { chrome.trayOpen.toggle() }
+            VStack(alignment: .leading, spacing: NudgeChrome.gap) {
+                makeChips
+                HStack(spacing: NudgeChrome.gap) {
+                    ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
+                        .glassEffectID("entry", in: glass)
+                    RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
+                        withAnimation(motion) { chrome.trayOpen.toggle() }
+                    }
+                    // Search's glass: going to a list, the button becomes the search button.
+                    .glassEffectID("search", in: glass)
                 }
-                // Search's glass: going to a list, the button becomes the search button.
-                .glassEffectID("search", in: glass)
             }
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
