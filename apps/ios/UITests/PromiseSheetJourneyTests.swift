@@ -160,7 +160,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let day = try openLunchTomorrow(app)
         XCTAssertTrue(app.buttons["Call it off"].exists, "Before its day it's Call it off")
         day.tap()
-        let todayCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(.now))).firstMatch
+        let todayCell = calendarDay(app, .now)
         XCTAssertTrue(todayCell.waitForExistence(timeout: 5), "The Day page should show today")
         todayCell.tap()
         // Today locks it (specs/013-edit-in-place, "Moving the day"): said first, then moved by the button.
@@ -181,9 +181,9 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let day = try openLunchTomorrow(app)
         let before = day.label
         let later = Calendar.current.date(byAdding: .day, value: 3, to: .now) ?? .now
-        let laterDay = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(later))).firstMatch
 
         day.tap()
+        var laterDay = calendarDay(app, later)
         XCTAssertTrue(laterDay.waitForExistence(timeout: 5), "The Day page should show the days ahead")
         sleep(1)
         attachScreenshot(named: "day-page")
@@ -202,6 +202,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["saved-undo"].exists, "Back should save nothing")
 
         day.tap()
+        laterDay = calendarDay(app, later)
         XCTAssertTrue(laterDay.waitForExistence(timeout: 5), "The Day page should open again")
         laterDay.tap()
         let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move to '")).firstMatch
@@ -210,6 +211,19 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The button should move it, saved")
         XCTAssertNotEqual(day.label, before, "The day row should say the new day")
         attachScreenshot(named: "moved-with-the-button")
+    }
+
+    /// A day in the Day page's calendar, turning the month when it's in another one: the page opens on the month of the
+    /// promise's day, so near a month's end the day asked for can be in the next or the one before.
+    @MainActor
+    private func calendarDay(_ app: XCUIApplication, _ date: Date) -> XCUIElement {
+        let cell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(date))).firstMatch
+        if cell.waitForExistence(timeout: 3) { return cell }
+        app.buttons["Next month"].tap()
+        if cell.waitForExistence(timeout: 2) { return cell }
+        app.buttons["Previous month"].tap()
+        app.buttons["Previous month"].tap()
+        return cell
     }
 
     /// "Wednesday, December 16", as the calendar's days start their labels.
@@ -227,8 +241,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let what = app.descendants(matching: .any)["title-words"]
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         app.buttons["promise-day"].tap()
-        let tomorrowCell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.long(tomorrow)))
-            .firstMatch
+        let tomorrowCell = calendarDay(app, tomorrow)
         XCTAssertTrue(tomorrowCell.waitForExistence(timeout: 5), "The Day page should show tomorrow")
         // A new promise has nothing to lose: the tap picks it and slides back.
         tomorrowCell.tap()

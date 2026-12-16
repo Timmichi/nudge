@@ -174,7 +174,9 @@ struct PromiseSheet: View {
                 card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
             }
         }
-        .task { comingUp = await PromiseCalls.comingUp(store.api) }
+        // Read again after each saved move too, so a promise past Today's 7 days has a fresh copy: back on its first
+        // day, the copy says the bonus is on offer again, and the next move away warns.
+        .task(id: edits?.saved.day) { comingUp = await PromiseCalls.comingUp(store.api) }
         .onKeyboard { up in
             typing = up
             edits?.typing = up
@@ -392,17 +394,24 @@ struct PromiseSheet: View {
         return MoveCost.of(
             MoveCost.Promise(
                 day: saved,
-                // Today's copy (read again after each save) and the one the sheet opened with.
-                bonusOnOffer: MoveCost.bonusOnOffer(saved: saved, readings: [current, promise].compactMap { $0 }),
+                // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
+                bonusOnOffer: MoveCost.bonusOnOffer(
+                    saved: saved, readings: [onComingUp, current, promise].compactMap { $0 }),
                 bonusStars: bonusStars),
             picked: picked, today: today)
+    }
+
+    /// This promise in Coming up's answer, when it's after today.
+    private var onComingUp: PromiseItem? {
+        guard let promise else { return nil }
+        return comingUp.values.lazy.flatMap { $0 }.first { $0.id == promise.id }
     }
 
     /// The bonus's stars, from Coming up's answer, with one person on it: the server's number is per friend, so with
     /// several the line leaves it out rather than add them up.
     private var bonusStars: Int? {
-        guard let promise, friends.count <= 1 else { return nil }
-        let stars = comingUp.values.lazy.flatMap { $0 }.first { $0.id == promise.id }?.bonusStars
+        guard friends.count <= 1 else { return nil }
+        let stars = onComingUp?.bonusStars
         return stars.flatMap { $0 > 0 ? $0 : nil }
     }
 
