@@ -16,15 +16,24 @@ struct NudgeUISnapshotTests {
     /// Break: a row drawing its own box inside the group again, the lines between rows going, the open row losing its
     /// wash or "Done ⌃", or the locked day turning back to ink.
     @Test(arguments: [ColorScheme.light, .dark])
-    func fieldGroup(_ scheme: ColorScheme) throws {
-        try assertSnapshot(FieldGroupStates(), named: "field-group-\(scheme == .dark ? "dark" : "light")", scheme)
+    func fieldGroup(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(FieldGroupStates(), named: "field-group-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// A sheet's title with the round glass pencil and a rhythm nudge's dice after its last word (Tim, 2026-12-16).
+    /// Break: the buttons dropping to a line of their own, hanging past the line's end, sitting on the first line of a
+    /// wrapped title, or leaving the last line's middle. The glass itself isn't drawn off screen (see above).
+    @Test(arguments: [ColorScheme.light, .dark])
+    func titleWithButtons(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            TitleWithButtonsStates(), named: "title-with-buttons-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
-    /// the default text size whatever the simulator's is set to.
+    /// the default text size whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
         _ view: some View, named name: String, _ scheme: ColorScheme, filePath: String = #filePath
-    ) throws {
+    ) async throws {
         let renderer = ImageRenderer(
             content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
                 .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
@@ -33,6 +42,17 @@ struct NudgeUISnapshotTests {
         // `pngData()` nil: a CI hiccup, not the component.
         // Laid out at 2x too, so text and lines land on the same pixels as on the phone.
         renderer.scale = 2
+        // A view that measures itself (the title keeps room for its buttons once it knows their width) settles a moment
+        // after its first layout: drawn before that, it was sized for one and drawn as the other, so the picture
+        // flickered between two heights.
+        var size = CGSize.zero
+        for _ in 0..<20 {
+            var laidOut = CGSize.zero
+            renderer.render { measured, _ in laidOut = measured }
+            if laidOut == size { break }
+            size = laidOut
+            try await Task.sleep(for: .milliseconds(20))
+        }
         var drawn: Data?
         renderer.render(rasterizationScale: 2) { size, draw in
             let format = UIGraphicsImageRendererFormat()
