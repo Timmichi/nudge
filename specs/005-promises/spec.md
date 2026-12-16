@@ -7,7 +7,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
 
 ## What you can do when F4 is done
 
-1. **Make a promise** from Coming up's + or a friend's page: the person chip (one or more friends, or "Just you"),
+1. **Make a promise** from ＋ Promise on Today, Coming up's + or a friend's page (since 2026-12-16 it opens on
+   "Who's it for?", then What, Day and Time on the keyboard: `specs/014-quick-promise`): the person chip (one or more friends, or "Just you"),
    What (at most 40 characters, a counter from 30, "Remove the name"), Details, the day on a month calendar that
    shows what's on each day (two faces then "+3", maroon sections, "Show less" / "Show month"; any day can be picked,
    with no warning; it starts on the day Today's strip shows when ＋ Promise is tapped there, else today, Tim

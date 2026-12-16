@@ -12,7 +12,8 @@ taken from that build, and what is left open. No server change: it is iOS only.
 3. **Friends, Coming up and Notes:** the soft page; nothing to tap at the top; the title shrinks into the bar as you
    scroll; at the bottom right, Nudge's orb and search above the tabs; the tabs shrink to one circle while you
    scroll down.
-4. **Typing** happens in a box docked on the keyboard, with "＋ Promise" and "＋ Reminder" above it.
+4. **Typing** happens in a box docked on the keyboard, with "＋ Promise", "＋ Reminder" and "＋ Note" above it. On
+   Today those chips sit above the action bar all the time (Tim, 2026-12-16; `specs/014-quick-promise`).
 5. **Search** is a roomy field docked on the keyboard; the tabs stay put.
 
 ## Numbers (from the prototype; to tune on a phone)

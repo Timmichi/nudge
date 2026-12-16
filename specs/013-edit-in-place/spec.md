@@ -22,7 +22,8 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 6. **The keyboard goes three ways:** a drag down, a tap outside a field, or the hide-keyboard icon on a strip on its
    top edge. The sheet keeps its height when it goes.
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
-   pencil and keyboard handling.
+   pencil and keyboard handling. Since 2026-12-16 it opens on "Who's it for?" with the keyboard up
+   (`specs/014-quick-promise`).
 8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm,
    as a promise's sheet does: a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself.
 

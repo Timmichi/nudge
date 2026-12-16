@@ -1,0 +1,51 @@
+# 014 A quick new promise: spec
+
+Status: DECIDED by Tim on 2026-12-16, on the board "Exploring · a faster new promise (concept, 2026-12-16)" in
+`nudge-explore-new-promise.pen` ("This looks better for sure."; on showing what's on each day: "Yeah, this all
+sounds fine."). The rules are in `nudge-rebuild-spec.md` (the action bar, the sheet frame, the New promise card);
+why: `docs/history.md`, 2026-12-16.
+
+## What changes for you
+
+1. **＋ Promise, ＋ Reminder and ＋ Note sit above the action bar on Today all the time.** They're the chips the box
+   already shows when you type, so opening the box doesn't move them. While a bubble is held they go with the action
+   bar's row. ＋ Note says "Notes are coming soon" until notes are built (F8), as ＋ Reminder does until F11. Other
+   tabs keep the orb; the chips show there only above the box.
+2. **The New promise sheet opens on "Who's it for?"** at full height, with the keyboard up and the cursor in the big
+   title. Under it a row of faces: Me first, then your friends in the Friends tab's order (Needs you, This week,
+   everyone else, then those taking a break). Typing narrows the faces by name; the first one has a ring, and Return
+   picks it (with nothing typed, that's Me). "Tap a face or type a name. Return picks Me." sits under the faces.
+3. **Me and friends never mix.** Picking Me hides your friends; tapping Me again brings them back. Picking a friend
+   hides Me; tap more faces to add them, at most 5 (the server's limit), and tap a picked face to take it off. The
+   eyebrow says who: "NEW PROMISE · JUST ME", "NEW PROMISE · NOAH & PRIYA".
+4. **After a pick, the cursor is on What** in the same title: "What will you do?" (Me) or "What will you do for
+   Noah & Priya?". The faces stay, so another tap adds someone without moving the cursor.
+5. **The keyboard's Return walks the steps:** Who, What, Day, Time. It reads "next", and "done" on Time.
+   - **Day:** the Day row becomes a small field and the keyboard stays up. On the keyboard's top edge: Today and the
+     next 6 days ("Today", "Tomorrow", then "Thu 26"), then "More days…". Each shows who's already on that day, as
+     Today's strip does: two faces, then "+2"; a dot for a promise to yourself. The sheet's day is lit first.
+     Typing narrows them: "fri" lights Fri 27, "tom" Tomorrow, "27" the next 27th. Return takes the lit one.
+     "More days…" opens the Day page (`specs/013-edit-in-place`, "Moving the day"), where each day shows who's on
+     it and the list under the month says what's on the picked day ("Movie night with Noah · 8 PM").
+   - **Time:** the same, with "No time" (lit first), "9 AM", "12 PM", "6 PM", "7 PM" and "Pick a time…", which opens
+     the wheel. Typing "7" shows 7 AM and 7 PM and lights the first one not already past on that day.
+   - After Time, the keyboard goes and the whole promise shows, with Promise it. One tap makes it. iOS can't name
+     the Return key "Promise it", so Return never makes a promise unseen.
+6. **A hardware keyboard:** Tab moves between the fields; Command-Return is Promise it.
+7. **Opened with someone already on it** (a friend's page, a chat card, "Still want to…?"), the sheet starts on What;
+   with the words known too, it opens with the keyboard down, ready for Promise it.
+
+Nothing is saved before Promise it, as before. A day past a friend's due day still shows the rhythm warning on the
+card once it's picked.
+
+## Example
+
+Tap ＋ Promise on Today. The keyboard is up on "Who's it for?". Tap Noah, then Priya. Type "Dinner at Bestia",
+Return. Type "fri", Return (Fri 27, which already shows Noah and Leo). Type "7", Return (7 PM). Tap Promise it.
+For yourself: tap ＋ Promise, Return (Me), type "Gym", Return, Return, Return, tap Promise it.
+
+## Later
+
+- The reminder card (`specs/012-reminders`, built like this sheet) gets the same Who step if Tim likes it here.
+- The + on a promise's card (the friend picker) still lists friends A to Z; it can take this order too.
+- Typing a full date ("dec 3") into the Day field.
