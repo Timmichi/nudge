@@ -10,14 +10,23 @@ struct WhoPick: Equatable {
     /// Friend ids in the order picked, or just `me`.
     private(set) var picked: [String] = []
 
+    /// Still on the Who step: nothing has been picked yet, so the title is the name filter and Return picks. Once a
+    /// face is picked the title holds What for good, even if every face comes off again.
+    private(set) var choosing = true
+
+    /// - Parameter picked: who the sheet opens with (spec 7, a friend's page): then it starts on What.
+    init(picked: [String] = []) {
+        self.picked = picked
+        choosing = picked.isEmpty
+    }
+
     var isMe: Bool { picked == [Self.me] }
     var friendIds: [String] { isMe ? [] : picked }
-    /// Nothing is picked yet: the title is the name filter, and Return picks.
-    var choosing: Bool { picked.isEmpty }
 
     /// A tap on a face: picks it, or takes it off when it's picked. Me can't join friends, nor a friend Me, and a sixth
     /// friend isn't added.
     mutating func tap(_ id: String) {
+        choosing = false
         if let index = picked.firstIndex(of: id) {
             picked.remove(at: index)
         } else if id == Self.me {
@@ -28,7 +37,8 @@ struct WhoPick: Equatable {
     }
 
     /// The faces to show, in order: Me while no friend is picked, then the friends while Me isn't. While choosing,
-    /// only the ones whose name has what was typed (Me answers to "me").
+    /// only the ones whose name has what was typed (Me answers to "me"); after that, the title's words are What and
+    /// filter nothing.
     func shown(_ friends: [(id: String, name: String)], typed: String) -> [String] {
         let typed = choosing ? typed.trimmingCharacters(in: .whitespaces) : ""
         let showsMe = friendIds.isEmpty && (typed.isEmpty || "me".hasPrefix(typed.lowercased()))
@@ -93,13 +103,9 @@ enum TimeWords {
         guard !words.isEmpty else { return usual }
         if "notime".hasPrefix(words) { return [.noTime] }
         let number = words.prefix { $0.isNumber || $0 == ":" }
-        let digits = number.filter(\.isNumber)
         let rest = words.dropFirst(number.count)
-        guard !digits.isEmpty, digits.count <= 4, rest.isEmpty || "am".hasPrefix(rest) || "pm".hasPrefix(rest),
-            let value = Int(digits)
+        guard rest.isEmpty || "am".hasPrefix(rest) || "pm".hasPrefix(rest), let (hour, minute) = Self.clock(number)
         else { return [] }
-        let (hour, minute) = digits.count <= 2 ? (value, 0) : (value / 100, value % 100)
-        guard (1...12).contains(hour), (0...59).contains(minute) else { return [] }
         func clock(_ hour24: Int) -> Pick { .at(String(format: "%02d:%02d", hour24, minute)) }
         let morning = clock(hour == 12 ? 0 : hour)
         let evening = clock(hour == 12 ? 12 : hour + 12)
@@ -108,13 +114,33 @@ enum TimeWords {
         return [morning, evening]
     }
 
-    /// Which to light: on today, the first not already past `now` ("10:30"); on a later day, the first.
+    /// The hour (1 to 12) and minute in "7", "730", "1030" or "7:30". With a colon the minutes are what follows it,
+    /// and one digit there is still being typed: "12:3" is on its way to 12:30.
+    private static func clock(_ number: Substring) -> (hour: Int, minute: Int)? {
+        let parts = number.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        let hourDigits: Substring
+        var minuteDigits: Substring
+        if parts.count == 2 {
+            (hourDigits, minuteDigits) = (parts[0], parts[1])
+            if minuteDigits.count == 1 { minuteDigits += "0" }
+        } else {
+            let digits = parts.first ?? ""
+            (hourDigits, minuteDigits) = digits.count <= 2 ? (digits, "") : (digits.dropLast(2), digits.suffix(2))
+        }
+        guard (1...2).contains(hourDigits.count), minuteDigits.count <= 2, !minuteDigits.contains(":"),
+            let hour = Int(hourDigits), let minute = minuteDigits.isEmpty ? 0 : Int(minuteDigits),
+            (1...12).contains(hour), (0...59).contains(minute)
+        else { return nil }
+        return (hour, minute)
+    }
+
+    /// Which to light: on a later day, the first; on today, the first not already past `now` ("10:30"; the current
+    /// minute isn't past), or nothing when every one has passed, so Return never makes a promise for a time that's over.
     static func lit(_ picks: [Pick], day: String, today: String, now: String) -> Pick? {
         guard day == today else { return picks.first }
-        let ahead = picks.first {
-            if case .at(let time) = $0 { return time > now }
+        return picks.first {
+            if case .at(let time) = $0 { return time >= now }
             return true
         }
-        return ahead ?? picks.first
     }
 }

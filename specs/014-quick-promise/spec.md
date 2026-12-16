@@ -28,7 +28,8 @@ why: `docs/history.md`, 2026-12-16.
      "More days…" opens the Day page (`specs/013-edit-in-place`, "Moving the day"), where each day shows who's on
      it and the list under the month says what's on the picked day ("Movie night with Noah · 8 PM").
    - **Time:** the same, with "No time" (lit first), "9 AM", "12 PM", "6 PM", "7 PM" and "Pick a time…", which opens
-     the wheel. Typing "7" shows 7 AM and 7 PM and lights the first one not already past on that day.
+     the wheel. Typing "7" shows 7 AM and 7 PM and lights the first one not already past on that day; "7:3" is on
+     its way to 7:30. When every time it can mean has passed today, none lights, and Return leaves the time empty.
    - After Time, the keyboard goes and the whole promise shows, with Promise it. One tap makes it. iOS can't name
      the Return key "Promise it", so Return never makes a promise unseen.
 6. **A hardware keyboard:** Tab moves between the fields; Command-Return is Promise it.

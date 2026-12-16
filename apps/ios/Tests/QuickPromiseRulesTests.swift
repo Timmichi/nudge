@@ -62,6 +62,20 @@ struct QuickPromiseRulesTests {
         #expect(who.friendIds == ["priya", "sam", "leo", "mom"])
     }
 
+    // Spec 3, from /code-review on #505: taking the last face off after typing What brings every face back, and the
+    // What words don't filter them. Break: an empty row with nothing to tap.
+    @Test func takingTheLastFaceOffBringsThemAllBack() {
+        var who = WhoPick()
+        who.tap("noah")
+        who.tap("noah")
+        #expect(who.shown(friends, typed: "Dinner at Bestia").count == 7)
+        #expect(who.ringed(who.shown(friends, typed: "Dinner at Bestia")) == nil)
+        var me = WhoPick()
+        me.tap(WhoPick.me)
+        me.tap(WhoPick.me)
+        #expect(me.shown(friends, typed: "Gym").count == 7)
+    }
+
     // Spec 5, Day: "fri" is Fri 27, "tom" Wed 25, "27" the 27th, "tue" today, "3" Dec 3, "31" skips November.
     // Break: "tue" lighting next Tuesday, "31" landing on Dec 1, or one letter guessing a day.
     @Test(arguments: [
@@ -91,6 +105,12 @@ struct QuickPromiseRulesTests {
         #expect(TimeWords.times("no") == [.noTime])
         #expect(TimeWords.times("13") == [])
         #expect(TimeWords.times("7x") == [])
+        // Half typed (from /code-review on #505): "12:3" is on its way to 12:30, never 1:23.
+        #expect(TimeWords.times("12:3") == [.at("12:30")])
+        #expect(TimeWords.times("10:4") == [.at("10:40"), .at("22:40")])
+        #expect(TimeWords.times("7:") == [.at("07:00"), .at("19:00")])
+        #expect(TimeWords.times("7:3") == [.at("07:30"), .at("19:30")])
+        #expect(TimeWords.times("7:75") == [])
         #expect(TimeWords.times("") == TimeWords.usual)
     }
 
@@ -100,7 +120,11 @@ struct QuickPromiseRulesTests {
         #expect(TimeWords.lit(both, day: "2026-11-24", today: "2026-11-24", now: "10:30") == .at("19:00"))
         #expect(TimeWords.lit(both, day: "2026-11-27", today: "2026-11-24", now: "10:30") == .at("07:00"))
         #expect(TimeWords.lit(TimeWords.usual, day: "2026-11-24", today: "2026-11-24", now: "10:30") == .noTime)
+        // From /code-review on #505: when every time it can mean has passed today, nothing lights, so Return never
+        // makes a promise for a time that's over; the current minute isn't past yet.
+        #expect(TimeWords.lit(TimeWords.times("7a"), day: "2026-11-24", today: "2026-11-24", now: "10:30") == nil)
+        #expect(TimeWords.lit(both, day: "2026-11-24", today: "2026-11-24", now: "20:00") == nil)
         #expect(
-            TimeWords.lit(TimeWords.times("7a"), day: "2026-11-24", today: "2026-11-24", now: "10:30") == .at("07:00"))
+            TimeWords.lit(TimeWords.times("7p"), day: "2026-11-24", today: "2026-11-24", now: "19:00") == .at("19:00"))
     }
 }
