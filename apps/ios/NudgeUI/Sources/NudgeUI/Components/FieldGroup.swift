@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Rows grouped in one white card, with a hairline between them (board "Exploring · one-tap promise and the promise
 /// sheet", decided 2026-12-15): a promise's day, time and Counts as in one card, its details and place in another.
-/// `FieldRow`s and `NudgeField`s inside it drop their own box, so the card is the only edge. Anything else in it (the
-/// time wheel under its open row) sits on the card as it is.
+/// `FieldRow`s and `NudgeField`s that are its rows drop their own box, so the card is the only edge; anything nested in
+/// them, or a sheet a row presents, keeps its own. Anything else in it (the time wheel under its open row) sits on the
+/// card as it is.
 public struct FieldGroup<Content: View>: View {
     let content: Content
 
@@ -21,6 +22,7 @@ public struct FieldGroup<Content: View>: View {
                 }
             }
         }
+        // For its rows; each row's `fieldBox()` turns it off again for what's nested in it.
         .environment(\.inFieldGroup, true)
         .background(NudgeColor.paper, in: card)
         .clipShape(card)

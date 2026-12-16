@@ -93,12 +93,14 @@ private struct FieldBox: ViewModifier {
     @Environment(\.inFieldGroup) private var grouped
 
     func body(content: Content) -> some View {
+        // Only the group's own rows go without a box: a field inside a row's value has its own again.
+        let inner = content.environment(\.inFieldGroup, false)
         if grouped {
-            content
+            inner
         } else {
-            content
-                .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-                .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+            let box = RoundedRectangle(cornerRadius: NudgeRadius.field)
+            // Clipped, so an open row's wash keeps to the rounded corners.
+            inner.clipShape(box).background(NudgeColor.paper, in: box).overlay(box.strokeBorder(NudgeColor.line))
         }
     }
 }

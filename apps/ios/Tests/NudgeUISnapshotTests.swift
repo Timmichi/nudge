@@ -20,13 +20,14 @@ struct NudgeUISnapshotTests {
         try assertSnapshot(FieldGroupStates(), named: "field-group-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background.
+    /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
+    /// the default text size whatever the simulator's is set to.
     private func assertSnapshot(
         _ view: some View, named name: String, _ scheme: ColorScheme, filePath: String = #filePath
     ) throws {
         let renderer = ImageRenderer(
             content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
-                .environment(\.colorScheme, scheme))
+                .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
         renderer.scale = 2
         let image = try #require(renderer.uiImage?.pngData(), "\(name) didn't render")
         let url = URL(fileURLWithPath: filePath).deletingLastPathComponent()

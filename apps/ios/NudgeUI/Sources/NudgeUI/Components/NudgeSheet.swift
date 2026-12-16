@@ -264,6 +264,8 @@ extension View {
     ) -> some View {
         self.sheet(isPresented: isPresented) {
             SheetHeight(height: height, sheet: sheet())
+                // A sheet opened from a row of a FieldGroup draws its own fields' boxes.
+                .environment(\.inFieldGroup, false)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(NudgeRadius.sheet)
                 .presentationContentInteraction(.scrolls)
