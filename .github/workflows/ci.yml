@@ -93,7 +93,8 @@ jobs:
       DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_test
     services:
       postgres:
-        image: postgres:17-alpine
+        # Amazon's public mirror of the official image: Docker Hub refused pulls from GitHub's machines (429, 2026-12-16).
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_DB: nudge_test
           POSTGRES_USER: nudge
