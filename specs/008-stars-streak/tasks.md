@@ -41,8 +41,9 @@ iOS
   prototype video for the founder, then the app's.
 - [ ] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
   The stars sheet lists the kinds' values and the week against 800, with no worked examples (Tim, 2026-12-15).
-  Also the stars chip's "770 / 800" from 700, "· week's stars full" on the pill that reaches it, and a friend's
-  bubbles taking their new number right after a done.
+  Also the stars chip's "770 / 800" from 700 (the date beside it "TUE 24"), "Full week ★" under the pill that reaches
+  it (no "· week's stars full" on the pill; Tim, 2026-12-15), and a friend's bubbles taking their new number right
+  after a done.
 - [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.
 
 - [ ] **13. F: on your iPhone,** Nudge Staging with Next day: the spec's last acceptance line.
