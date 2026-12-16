@@ -98,9 +98,11 @@ struct KeyboardAwayGestures: UIViewRepresentable {
             }
         }
 
-        /// A tap in a text field types there instead.
+        /// A tap in a text field types there instead; a tap on a `keepsKeyboard()` view leaves the keyboard up.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard recognizer === tap else { return true }
+            let point = touch.location(in: nil)
+            if KeyboardKeepers.frames.values.contains(where: { $0.contains(point) }) { return false }
             var view = touch.view
             while let shown = view {
                 if shown is UITextField || shown is UITextView { return false }
@@ -113,6 +115,32 @@ struct KeyboardAwayGestures: UIViewRepresentable {
             _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
         ) -> Bool { true }
     }
+}
+
+/// Where a tap leaves the keyboard up, in the window's coordinates: the faces and day picks of a new promise, which
+/// pick something while you type (spec 014). Every other tap outside a field puts the keyboard away.
+@MainActor
+enum KeyboardKeepers {
+    static var frames: [UUID: CGRect] = [:]
+}
+
+private struct KeepsKeyboard: ViewModifier {
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                KeyboardKeepers.frames[id] = $0
+            }
+            .onDisappear { KeyboardKeepers.frames[id] = nil }
+    }
+}
+
+extension View {
+    /// A tap here leaves the sheet's keyboard up, so its buttons can pick something while you type.
+    public func keepsKeyboard() -> some View { modifier(KeepsKeyboard()) }
 }
 
 /// Return in a field of one line, which arrives as a new line.
