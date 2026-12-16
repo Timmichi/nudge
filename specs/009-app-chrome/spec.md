@@ -49,6 +49,9 @@ taken from that build, and what is left open. No server change: it is iOS only.
 - **Search:** a 44 pt field with the magnifier, a clear button and Cancel, docked like the box. With words typed and
   the keyboard put away (a tap outside, a scroll), the field stays docked at the bottom, where the keyboard was;
   tapping it, or clearing it, brings the keyboard back.
+- **Done on the keyboard:** in every sheet, the keyboard's top edge carries Done at its right (17 semibold); it puts
+  the keyboard away. Return in a field of several lines, like Details, only adds a line, so Done is how to reach the
+  sheet's buttons without a drag, with VoiceOver too (Tim, 2026-12-15). Not on the action bar's box, which has send.
 - **A tap outside** the reminders tray or empty search, on the page, closes it on the chrome's spring, by the same
   morph as its own close, and goes no further; the bottom's buttons still work (rule in `nudge-rebuild-spec.md`).
 - **Header:** sides 22. First row 46 tall: the menu (a 44 pt glass circle, ≡ at 19 semibold), 10 pt, the small line
