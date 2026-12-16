@@ -53,6 +53,14 @@ struct NudgeUISnapshotTests {
             QuickPicksStates(scrolls: false), named: "quick-picks-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A new promise's Day and Time while the keyboard walks them (`specs/014-quick-promise`, board frame 6). Break:
+    /// the maroon edge lost, or what Return takes missing from the right.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func typedFieldRow(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            TypedFieldRowStates(fields: false), named: "typed-field-row-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Welcome back and Anything to remember (frames `Show up · C · welcome back` and `Sheet/welcome-back · anything to
     /// remember`). Break: "We talked" losing its maroon or its place as the one main button, the two answers that save
     /// nothing turning maroon or stacking, the face leaving the question, or the green "You talked with Noah" going.
