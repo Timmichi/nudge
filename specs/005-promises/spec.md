@@ -146,6 +146,8 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   add a person (promised that day); swapping is "Sam cancelled" plus a new promise.
 - **Making up**: Pick a new day makes a new promise with `makes_up_for_bubble_id` set, for the friends whose rows are
   `missed`, `friend_cancelled` or `cancelled` and not yet made up (a free call-off gets no pip back), copying what, details, kind and place; it counts as moved.
+  With `friendIds` it makes up only those friends' parts, so friends can be made up on different days (the check-in
+  sends, for each promise, the friends who picked the same day; F7).
 - **Deleting**: only an open promise, only before its day (on its day: "I can't make it" or call it off). It's hidden
   everywhere, restored from Recently deleted, or wiped by "Delete now" or by a pg-boss job 30 days on (it runs
   hourly, so day 31 is day 31 in every time zone).
@@ -175,7 +177,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 | `POST /bubbles/:id/done` | `{ actionId, friendIds? }` | 200 `{ bubble, stars: { kind, keptYourWord }, starTotal, changeId }` (`streak` joins in F7, which builds it). On a `friend_cancelled` row: "I went anyway" (the follow-up sends Sam's id). A known `actionId`: 200, nothing new. 409 `not_open`, 409 `in_check_in`. |
 | `POST /bubbles/:id/call-off` | `{ actionId, friendIds?, countsAsBroken? }` | 200 the bubble and `changeId`: `cancelled` before its day; on its day 409 `would_break` without `countsAsBroken: true`, else `missed`. A known `actionId`: 200. |
 | `POST /bubbles/:id/friend-cancelled` | `{ friendId }` | 200 the bubble. 409 `not_its_day`, 409 `no_friend`. |
-| `POST /bubbles/:id/new-day` | `{ id, day, time? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). |
+| `POST /bubbles/:id/new-day` | `{ id, day, time?, friendIds? }` | 201 the new promise. 409 `nothing_to_make_up` unless a row is `missed`, `friend_cancelled` or `cancelled` and not made up (same `id`: 200). With `friendIds` (at least one), only those friends' parts; 400 `not_missed` when one of them isn't such a part. |
 | `POST /bubbles/:id/promise` | `{ day, time?, text?, details?, countsAs?, place? }` | 200 the bubble, now a promise. Already one: 200. 400 a past day. |
 | `POST /bubbles/:id/undo` | `{ changeId }` | 200 the bubble as before. Already undone: 200. 409 `too_late` (over 10 s, or the bubble changed since, by any edit or action). The toast offers it for 6 s; the server allows 10 so a late tap on a slow connection still lands. |
 | `DELETE /bubbles/:id` | | 204, to Recently deleted. 409 `on_its_day`, 409 `not_open`. Already deleted: 204. |
