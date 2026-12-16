@@ -50,7 +50,8 @@ describe("checkedCards", () => {
   });
 
   // Decision 9: 1 to 5 cards; a promise's What fits a bubble (40), a reminder's ≤ 140, Details ≤ 500, a note's line
-  // ≤ 280. Over → the whole answer is thrown away. Break: a limit off by one, or one card over passing the rest.
+  // ≤ 280; and what the save routes refuse, so a card shown can always be saved. Over → the whole answer is thrown
+  // away. Break: a limit off by one, one card over passing the rest, or a card the tap can't save.
   it("throws the answer away when any card is over a limit", () => {
     expect(check(promise, reminder, note)).not.toBeNull();
     expect(check({ ...reminder, what: "x".repeat(140) })).not.toBeNull();
@@ -62,6 +63,10 @@ describe("checkedCards", () => {
       [{ ...reminder, details: "x".repeat(501) }],
       [promise, promise, promise, promise, promise, promise],
       [],
+      // What the save routes refuse: 6 friends on a promise, 21 pings, WHEN IT HAPPENS with no ping.
+      [{ ...promise, friends: ["Noah", "Ana", "Ben", "Cal", "Dee", "Eve"] }],
+      [{ ...reminder, pings: Array.from({ length: 21 }, (_, i) => ({ day: "2031-07-18", time: `0${String(i % 10)}:${String(10 + i)}` })) }],
+      [{ ...reminder, pings: [] }],
     ]) {
       expect(check(...over)).toBeNull();
     }

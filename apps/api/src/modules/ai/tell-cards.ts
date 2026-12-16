@@ -51,6 +51,9 @@ const CARDS_MAX = 5;
 const REMINDER_WHAT_MAX = 140;
 const DETAILS_MAX = 500;
 const NOTE_LINE_MAX = 280;
+// As the save routes take them: POST /v1/bubbles (5 friends) and POST /v1/reminders (20 pings).
+const FRIENDS_MAX = 5;
+const PINGS_MAX = 20;
 
 const length = (text: string): number => Array.from(text).length;
 const isDate = (day: string): boolean => z.iso.date().safeParse(day).success;
@@ -87,18 +90,20 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   }
   const what = put(card.what);
   const details = put(card.details);
-  if (length(details) > DETAILS_MAX || !pingsFit(card.pings, context, now)) return null;
+  if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsFit(card.pings, context, now)) return null;
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
     if (needed.has("what") ? length(what) > 40 : !titleFits(what)) return null;
     if (card.day === null ? !needed.has("day") : !isDate(card.day) || card.day < context.today) return null;
-    if (card.time !== null && !isTime(card.time)) return null;
+    if ((card.time !== null && !isTime(card.time)) || card.friends.length > FRIENDS_MAX) return null;
     const { friends, ...rest } = card;
     const { ids, unknown } = matched(friends, context.friends);
     return { ...rest, what, details, friendIds: ids, unknownNames: unknown };
   }
   if (length(what) > REMINDER_WHAT_MAX || (length(what) < 1 && !card.needed.includes("what"))) return null;
   if (card.happensOn !== null && (!isDate(card.happensOn) || card.happensOn < context.today)) return null;
+  // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
+  if (card.happensOn !== null && card.pings.length === 0 && !card.needed.includes("pings")) return null;
   const { friend, ...rest } = card;
   const { ids, unknown } = matched(friend === null ? [] : [friend], context.friends);
   return { ...rest, what, details, friendId: ids[0] ?? null, unknownNames: unknown };
