@@ -102,6 +102,8 @@ emoji, for the activity; never "free" or "cost" ("won't count against you").
   Monday. WHEN IT HAPPENS moves with it, if it had one.
 - Coming up's "No day yet" is one line under Repeating ("No day yet · 2"); tapping it opens the list. The reminder
   card's REMIND ME can also be set to No day yet.
+- A promise more than 7 days ahead pings 7 days before at 9 AM and that morning: 9 AM, or an hour before its time if
+  that is earlier (2026-12-16).
 - A promise whose default ping has already passed: with no time, an hour from now (F11's rule); with a time, at the
   promise's time; if that has passed too, the row starts off.
 - Promises made before F11 ships start with the row off, so nothing pings by surprise.
