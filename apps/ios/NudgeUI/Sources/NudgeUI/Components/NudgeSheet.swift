@@ -54,9 +54,11 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     private var keyboardOverButtons: Bool { keyboardTop < footerTop + footerHeight }
     @Environment(\.nudgeSheetFit) private var fit
     @Environment(\.nudgeSheetExpanded) private var expanded
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     /// `more` shows: swiped up to full height; a sheet the screen can't open as tall as its content, which no swipe
-    /// would open further; or anywhere but a fitted sheet (a preview).
-    private var moreShown: Bool { expanded?.wrappedValue ?? true || cutShort }
+    /// would open further; with VoiceOver, below the fold where it scrolls to it, so it needs no swipe; or anywhere
+    /// but a fitted sheet (a preview).
+    private var moreShown: Bool { expanded?.wrappedValue ?? true || cutShort || voiceOver }
 
     /// - Parameters:
     ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label. Always one
