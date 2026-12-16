@@ -22,6 +22,7 @@ import { rerollRoutes } from "./modules/nudges/reroll-routes.js";
 import { draftRoutes } from "./modules/show-up/draft-routes.js";
 import type { NoteStore } from "./modules/notes/lines.js";
 import { noteRoutes } from "./modules/notes/routes.js";
+import { defaultPingsRoute } from "./modules/reminders/default-pings.js";
 import { deletedRoutes } from "./modules/promises/deleted-routes.js";
 import { comingUpRoutes } from "./modules/promises/coming-up.js";
 import { sampleRoutes } from "./modules/debug/samples.js";
@@ -152,6 +153,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
       rerollRoutes(config.bubbles, config.users, config.now)(signedIn);
       draftRoutes(config.bubbles, config.users, config.now)(signedIn);
       noteRoutes(config.notes, config.users, config.now)(signedIn);
+      defaultPingsRoute(config.users, config.now)(signedIn);
       deletedRoutes(config.bubbles, config.friends, config.users, config.now)(signedIn);
       comingUpRoutes(config.bubbles, config.users, config.now)(signedIn);
       checkInRoutes(config.checkIns, config.users, config.now)(signedIn);

@@ -34,7 +34,8 @@ trigger, an index on each foreign key, limits as CHECKs added NOT VALID then val
   No day yet; one ping that day at 9 AM), `POST /reminders/:id/undo` (the last of those, within 10 s, as a bubble's).
 - `DELETE /reminders/:id`, `POST /reminders/:id/restore`, `DELETE /recently-deleted/reminders/:id`;
   `GET /recently-deleted` lists reminders too.
-- `GET /reminders/default-pings?day=&time=&happensOn=` → `{ pings }`, so the card shows the server's default before
+- `GET /reminders/default-pings?for=&day=&time=&happensOn=` → `{ pings }` (`for`: `promise` or `reminder`, required:
+  the two differ for a day more than 7 days ahead; 2026-12-16), so the card shows the server's default before
   saving, as `GET /friends/:id/rhythm-choices` does for the rhythm picker. The rule stays on the server.
 - `POST /devices` (`token`, `environment`) → 204, upserted by token. `PATCH /me` (the notification settings; the
   first `PATCH /me`, which changes only the fields sent, as the main spec planned).
