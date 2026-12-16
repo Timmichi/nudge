@@ -30,6 +30,9 @@ import Observation
     /// comes back to the front.
     var opensOnNextRead = true
     private let source: any CheckInSource
+    /// Goes up as each read starts, and as a Submit starts and ends. Only the newest read's answer is kept: an older
+    /// one may hold days Submit has just settled, or drop a day a newer read added and its answers (from CodeRabbit).
+    private var generation = 0
 
     init(source: any CheckInSource) { self.source = source }
 
@@ -44,17 +47,23 @@ import Observation
 
     var canSubmit: Bool { !days.isEmpty && left == 0 && !submitting }
 
-    /// Reads what's waiting. A failed read keeps what was there.
+    /// Reads what's waiting. A failed read keeps what was there, and so does one that a newer read or a Submit
+    /// overtook.
     func read() async {
-        guard let waiting = await source.waiting() else { return }
+        generation += 1
+        let mine = generation
+        guard let waiting = await source.waiting(), mine == generation else { return }
         days = waiting
         let ids = Set(rows.map(\.id))
         answers = answers.filter { ids.contains($0.key) }
         stillWant = stillWant.filter { ids.contains($0.key) }
-        if opensOnNextRead && !days.isEmpty {
+        // The read after opening the app decides, even when nothing waits, so a later one never pops the sheet open.
+        if opensOnNextRead {
             opensOnNextRead = false
-            shown = true
+            if !days.isEmpty { shown = true }
         }
+        // Nothing waits any more (closed by itself, or settled elsewhere): an open sheet would be empty.
+        if days.isEmpty { shown = false }
     }
 
     func pick(_ answer: CheckInAnswer, for row: CheckInRow) {
@@ -74,6 +83,7 @@ import Observation
     func submit() async -> [Sent]? {
         guard canSubmit else { return nil }
         submitting = true
+        generation += 1
         defer { submitting = false }
         let sent = rows.compactMap { row in
             answers[row.id].map {
@@ -82,9 +92,14 @@ import Observation
                     stillWant: $0 == .no ? stillWant[row.id] : nil)
             }
         }
-        switch await source.submit(actionId: UUID().uuidString, answers: sent) {
+        let submitted = await source.submit(actionId: UUID().uuidString, answers: sent)
+        generation += 1
+        failed = submitted == .failed
+        switch submitted {
         case .failed:
-            failed = true
+            // Some of it may no longer wait (a day closed while you answered): read again, which drops those rows and
+            // keeps your answers for the rest, so a retry sends only what still waits. Offline, it keeps everything.
+            await read()
             return nil
         case .settled:
             days = []
@@ -94,11 +109,14 @@ import Observation
             return sent
         case .reload:
             // Already settled (a resend, or it closed by itself): show what still waits, if anything, and none of
-            // these answers went in.
+            // these answers went in. The days shown are settled, so a read that fails leaves nothing; whichever read
+            // brings what still waits opens it.
+            days = []
             answers = [:]
             stillWant = [:]
+            shown = false
+            opensOnNextRead = true
             await read()
-            shown = !days.isEmpty
             return nil
         }
     }
