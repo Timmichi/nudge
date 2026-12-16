@@ -60,18 +60,7 @@ struct CheckInSheet: View {
         return "Did these happen on \(LocalDay.words(day, .dateTime.weekday(.wide)))?"
     }
 
-    /// What counts and by when. Each day closes on its own clock even without Submit, so after days away it names the
-    /// soonest that can be missed too; a day with only rows you can leave (a promise to yourself) just closes (from
-    /// CodeRabbit).
-    private var rule: String {
-        let first =
-            severalDays ? "Answers for the last 7 days count like any other day." : "Nothing counts until you submit."
-        guard let missable = store.soonestMissable else {
-            return "\(first) It closes at \(store.closesAt.map(CheckInStore.time) ?? "tonight")."
-        }
-        let day = LocalDay.words(missable.day, .dateTime.weekday(.wide))
-        return "\(first) Answer by \(CheckInStore.time(missable.closesAt)), or \(day) counts as missed."
-    }
+    private var rule: String { store.noteWords(severalDays: severalDays, now: .now) }
 }
 
 /// One thing left open: the friend's face, what it was and what kind, its two answers, and after a No on a promise
@@ -128,5 +117,27 @@ private struct CheckInCard: View {
         case .birthday:
             return several ? "Birthday · \(day)" : "Birthday"
         }
+    }
+}
+
+extension CheckInStore {
+    /// The sheet's note under its title: by when, about the soonest day that can be missed (main spec F7): "Answer by
+    /// 8:40 PM, or Monday counts as missed." ("tomorrow 3:05 AM" when it closes after today, as the pill says). Each
+    /// day closes on its own even without Submit (from CodeRabbit). With only rows you can leave (a promise to
+    /// yourself) nothing can be missed: "It closes at 8:40 PM." One day waiting starts "Nothing counts until you
+    /// submit."; after days away it's only the deadline (Tim, 2026-12-15: fewer words).
+    func noteWords(severalDays: Bool, now: Date) -> String {
+        let deadline: String
+        if let missable = soonestMissable {
+            let by = [Self.dayWord(missable.closesAt, now: now), Self.time(missable.closesAt)].compactMap { $0 }
+            let day = LocalDay.words(missable.day, .dateTime.weekday(.wide))
+            deadline = "Answer by \(by.joined(separator: " ")), or \(day) counts as missed."
+        } else if let closes = closesAt {
+            let at = [Self.dayWord(closes, now: now), "at \(Self.time(closes))"].compactMap { $0 }
+            deadline = "It closes \(at.joined(separator: " "))."
+        } else {
+            deadline = ""
+        }
+        return severalDays ? deadline : "Nothing counts until you submit. \(deadline)"
     }
 }
