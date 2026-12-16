@@ -130,15 +130,11 @@ export function reminderDay(happensOn: string | null, pings: Ping[]): string | n
 }
 
 // Whether a reminder is in the tray on `today` (a Nudge day): from its first ping's day until it's ticked or deleted
-// (the caller leaves those out), and never with No day yet. After Keep it (`clearedOn`, the day it was ticked), it's
-// out until the day of its next ping after that.
-export function inTray(reminder: { day: string | null; pings: Ping[]; clearedOn: string | null }, today: string): boolean {
+// (the caller leaves those out; Keep it un-ticks it), and never with No day yet.
+export function inTray(reminder: { day: string | null; pings: Ping[] }, today: string): boolean {
   if (reminder.day === null) return false;
-  const days = reminder.pings.map(pingNudgeDay);
-  const first = earliest(days);
-  if (first === null || first > today) return false;
-  const { clearedOn } = reminder;
-  return clearedOn === null || days.some((d) => d > clearedOn && d <= today);
+  const first = earliest(reminder.pings.map(pingNudgeDay));
+  return first !== null && first <= today;
 }
 
 // How late a reminder is on `today`, from the 3rd day after its day ("· 3 days late", "Still need it?"); null before.
