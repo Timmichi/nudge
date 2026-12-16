@@ -345,7 +345,7 @@ struct ShowUp {
     var notYet: String {
         if kind == .thinkOfThem { return "Nothing to open; just a moment for \(names)" }
         if kind == .call { return "A missed call doesn't count" }
-        if kind == .text { return "Nothing is sent for you · we'll ask if you sent it when you're back" }
+        if kind == .text { return "Nudge doesn't send it for you. It asks when you're back" }
         return isPromise ? "Not yet? Leave it and the promise stays" : "Not yet? Leave it and it stays on Today"
     }
 }
