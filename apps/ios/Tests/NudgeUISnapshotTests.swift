@@ -93,14 +93,31 @@ struct NudgeUISnapshotTests {
             CrisisScreen {}.frame(height: 600), named: "crisis-screen-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The reminder card (spec F11a, frame `Sheet/new-reminder · for a friend`): a friend with WHEN IT HAPPENS, two
+    /// pings, Just me, No day yet, and the sheet's and the chat's footers; and at the largest text size, where its rows
+    /// must wrap rather than cut. Break: "Change" or "+ Add another time" turning maroon, No day yet offering another
+    /// time, the For row losing the face, or the chat's footer showing Cancel.
+    /// In parts, so each picture stays under the 200 KB image limit.
+    @Test(arguments: [ColorScheme.light, .dark], [ReminderCardStates.Part.friend, .twoPings, .justMe])
+    func reminderCard(_ scheme: ColorScheme, _ part: ReminderCardStates.Part) async throws {
+        try await assertSnapshot(
+            ReminderCardStates(part), named: "reminder-card-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    @Test func reminderCardLargestText() async throws {
+        try await assertSnapshot(
+            ReminderCardStates(.twoPings), named: "reminder-card-largest-text", .light, typeSize: .accessibility3)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
-    /// the default text size whatever the simulator's is set to, once its layout has settled.
+    /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
-        _ view: some View, named name: String, _ scheme: ColorScheme, filePath: String = #filePath
+        _ view: some View, named name: String, _ scheme: ColorScheme, typeSize: DynamicTypeSize = .large,
+        filePath: String = #filePath
     ) async throws {
         let renderer = ImageRenderer(
             content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
-                .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, .large))
+                .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, typeSize))
         // Drawn straight into a bitmap on the CPU. `uiImage` hands back a picture drawn later on the GPU, and on CI's
         // simulator that drawing can time out ("image provider timed out while waiting for phase 6"), leaving
         // `pngData()` nil: a CI hiccup, not the component.
