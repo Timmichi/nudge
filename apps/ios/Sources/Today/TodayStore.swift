@@ -63,6 +63,8 @@ import SwiftUI
     private var promised: PromiseItem?
     /// Nudges being promised now: a second tap before the answer does nothing.
     private var promising: Set<String> = []
+    /// The day Today's strip shows, the server's date; nil for today.
+    var shownDay: String?
     private(set) var moment: Moment?
     /// Your stars, the header's chip: nil until an answer has said (Today doesn't send it yet; F7's star records will).
     private(set) var starTotal: Int?
@@ -171,6 +173,15 @@ import SwiftUI
 
     /// Forgets the board, so the screen shows it loading again (Try again).
     func forget() { result = nil }
+
+    /// ＋ Promise: a new promise on the day Today's strip shows when Today is the tab showing (Tim, 2026-12-15: "the
+    /// app should automatically detect if you're on a different day and default the promise to that day"); else today.
+    func newPromise(onToday: Bool) {
+        let days = board?.days.map(\.date) ?? []
+        // The empty screen (no friends, nothing open) shows today, whatever day the strip was on before it.
+        let day = onToday && board?.asksForAFriend == false ? shownDay.flatMap { days.contains($0) ? $0 : nil } : nil
+        sheet = .card(.new([], day: day))
+    }
 
     /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
     func show(_ kind: Pill.Kind, undo: Undo? = nil, shownFor: Duration = NudgeMotion.undoWindow) {

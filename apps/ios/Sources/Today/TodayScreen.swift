@@ -50,6 +50,7 @@ struct TodayScreen: View {
                     },
                     onDrop: { id, action in drop(id, on: action, board: board) },
                     onLift: { afterDrop?.cancel() },
+                    onDayShown: { store.shownDay = $0 },
                     pill: pill, moment: store.moment, clears: store.clears,
                     clearing: store.clearing, undos: store.undos, pips: pips)
             case .failed:
@@ -170,7 +171,8 @@ extension TodayView {
     init(
         board: TodayBoard, photos: ContactPhotos, stars: Int, onMenu: @escaping () -> Void,
         onOpen: ((String) -> Void)? = nil, onDrop: ((String, HoldAction) -> Void)? = nil,
-        onLift: @escaping () -> Void = {}, pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
+        onLift: @escaping () -> Void = {}, onDayShown: @escaping (String?) -> Void = { _ in },
+        pill: (id: String, view: AnyView)?, moment: TodayStore.Moment? = nil,
         clears: Int = 0, clearing: Bool = false,
         undos: Int = 0, pips: (String) -> Int?
     ) {
@@ -202,7 +204,8 @@ extension TodayView {
                 StripDay(id: day.date, name: day.name, faces: day.faces.map(face))
             },
             nextDays: board.days.dropFirst().map { ($0.date, $0.open.map(bubble)) },
-            onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, pill: pill, moment: moment,
+            onMenu: onMenu, onOpen: onOpen, onDrop: onDrop, onLift: onLift, onDayShown: onDayShown, pill: pill,
+            moment: moment,
             day: today?.date ?? "", clears: clears, clearing: clearing, undos: undos)
         // The friend a bubble is for is its first one; a promise to yourself has none. Any day's: a later day's promise
         // can be held too.
