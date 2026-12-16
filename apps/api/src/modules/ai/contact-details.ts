@@ -2,13 +2,15 @@
 // swapped for markers ("[email 1]", "[phone 1]"), and after it the ones from your own words are put back
 // (specs/007-hold-drop, "The API"; the same as specs/010-nudge-agent's tidying).
 
-// An email, or a run of 7 to 15 digits with the usual spaces, dots, dashes, brackets and a leading +.
+// An email, or a run of 7 to 15 digits with the usual spaces, dots, dashes, brackets and a leading +, ending in a group
+// of 3 or more (so a date like 2026-12-20, or times like 9.30 - 10.45, aren't taken for a number).
 const EMAIL = /[^\s@<>()[\]"',;:]+@[^\s@<>()[\]"',;:]+\.[A-Za-z]{2,}/g;
 const PHONE = /\+?\(?\d[\d\s().-]{5,}\d/g;
 // A marker, with the space before it, to take out.
 const MARKER = / ?\[(?:email|phone) \d+\]/g;
 
 const digits = (text: string): number => text.replace(/\D/g, "").length;
+const isPhone = (run: string): boolean => digits(run) >= 7 && digits(run) <= 15 && /\d{3}$/.test(run);
 
 export interface Masked {
   // Each text as it is sent, with markers in place of the details.
@@ -36,7 +38,7 @@ export function mask(texts: string[], keep: number): Masked {
   const masked = texts.map((text, index) =>
     text
       .replace(EMAIL, (email) => swap(email, "email", index))
-      .replace(PHONE, (run) => (digits(run) >= 7 && digits(run) <= 15 ? swap(run, "phone", index) : run)),
+      .replace(PHONE, (run) => (isPhone(run) ? swap(run, "phone", index) : run)),
   );
   return { texts: masked, kept };
 }

@@ -103,14 +103,15 @@ describe("draftText", () => {
   });
 
   // "Phone numbers and emails in them are swapped for markers before the call and put back after" (a number typed
-  // into the draft survives Warmer). Break: a number or address sent to Anthropic, or the marker left in the words.
+  // into the draft survives Warmer); a date or a time isn't a number. Break: a number or address sent to Anthropic,
+  // the marker left in the words, or a date masked (the change then can't touch it and is wasted).
   it("masks the phone numbers and emails in your words and puts them back", async () => {
     const { user, draft } = await newUser();
     const anthropic = fakeAnthropic(answer("So good to hear from you! Call me on [phone 1] or write to [email 1]"));
-    const current = "Call me on (415) 555-0199 or write to sam@example.com";
+    const current = "Call me on (415) 555-0199 or write to sam@example.com, 2026-12-20, 9.30 - 10.45";
     const drafted = await draftText(anthropic.ai, pool, user, { ...ask, change: { asked: "warmer", current } }, draft, NOW);
     expect(drafted).toEqual({ status: "drafted", text: "So good to hear from you! Call me on (415) 555-0199 or write to sam@example.com" });
-    expect(userContent(anthropic.sent)).toMatchObject({ current: "Call me on [phone 1] or write to [email 1]" });
+    expect(userContent(anthropic.sent)).toMatchObject({ current: "Call me on [phone 1] or write to [email 1], 2026-12-20, 9.30 - 10.45" });
   });
 
   // "A marker from change is never put back (dropped if the AI returns it), so 'don't mention ana@x.com' never adds
