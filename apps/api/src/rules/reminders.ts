@@ -1,10 +1,11 @@
-// Reminders' rules (specs/012-reminders, spec.md and plan.md "API"): the default pings of a reminder and of a promise.
-// Pure: every rule takes the time zone and the moment it runs at. Pings ring at real moments, so these read the real
-// day, never staging's pretend days (Next day).
+// Reminders' rules (specs/012-reminders, spec.md and plan.md "API"): the default pings of a reminder and of a promise,
+// a reminder's day, the tray, "Still need it?", New day's dates and shifting pings when a promise moves. Pure: every
+// rule takes the time zone and the moment it runs at. Pings ring at real moments, so these read the real day, never
+// staging's pretend days (Next day).
 //
 // A ping is a calendar date and a clock time in the owner's current time zone (reminder_pings), never the Nudge day:
 // a promise at 12:30 AM on its Monday is Tuesday 12:30 AM on the calendar, so its hour-before ping is Monday 11:30 PM.
-import { dayAt, dayOrderTime } from "./day.js";
+import { DAY_ENDS_AT, dayAt, dayOrderTime } from "./day.js";
 import { addDays, dayNumber } from "./today.js";
 
 export interface Ping {
@@ -15,10 +16,14 @@ export interface Ping {
 
 // A reminder with no time pings at 9 AM (F11), as does New day and a promise with no time.
 export const MORNING = "09:00";
+// "Still need it?" from the 3rd day after a reminder's day.
+export const LATE_FROM = 3;
 // A promise more than this many days ahead also pings a week before.
 const WEEK = 7;
 
 const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clockOf = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 // The calendar date and clock time (to the minute) of a moment in a time zone.
 export function localAt(timeZone: string, moment: Date): Ping {
@@ -109,4 +114,65 @@ export function defaultPromisePings(timeZone: string, now: Date, promise: { day:
   const before = hourBefore(timeZone, at);
   if (isAfter(timeZone, before, now)) return [before];
   return isAfter(timeZone, at, now) ? [at] : [];
+}
+
+// The Nudge day a ping comes on: before 3 AM on the clock is the day before.
+export const pingNudgeDay = (ping: Ping): string =>
+  minutesOf(ping.time) < DAY_ENDS_AT * 60 ? addDays(ping.day, -1) : ping.day;
+
+const latest = (days: string[]): string | null => days.reduce<string | null>((a, d) => (a === null || d > a ? d : a), null);
+const earliest = (days: string[]): string | null =>
+  days.reduce<string | null>((a, d) => (a === null || d < a ? d : a), null);
+
+// A reminder's day (F11a): WHEN IT HAPPENS, or with none its last ping's day; null (No day yet) with neither.
+export function reminderDay(happensOn: string | null, pings: Ping[]): string | null {
+  return happensOn ?? latest(pings.map(pingNudgeDay));
+}
+
+// Whether a reminder is in the tray on `today` (a Nudge day): from its first ping's day until it's ticked or deleted
+// (the caller leaves those out; Keep it un-ticks it), and never with No day yet.
+export function inTray(reminder: { day: string | null; pings: Ping[] }, today: string): boolean {
+  if (reminder.day === null) return false;
+  const first = earliest(reminder.pings.map(pingNudgeDay));
+  return first !== null && first <= today;
+}
+
+// How late a reminder is on `today`, from the 3rd day after its day ("· 3 days late", "Still need it?"); null before.
+export function daysLate(day: string | null, today: string): number | null {
+  if (day === null) return null;
+  const late = dayNumber(today) - dayNumber(day);
+  return late >= LATE_FROM ? late : null;
+}
+
+export const newDayChoices = ["tomorrow", "this_weekend", "next_week"] as const;
+export type NewDayChoice = (typeof newDayChoices)[number];
+
+// New day's dates from `today` (a Nudge day): Tomorrow; This weekend, the coming Saturday, or the one after on a
+// Saturday or Sunday; Next week, next Monday (a week on, on a Monday).
+export function newDayDate(choice: NewDayChoice, today: string): string {
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 Sunday … 6 Saturday
+  if (choice === "tomorrow") return addDays(today, 1);
+  if (choice === "this_weekend") return addDays(today, weekday === 6 ? 7 : 6 - weekday);
+  return addDays(today, weekday === 1 ? 7 : (8 - weekday) % 7);
+}
+
+// New day's one ping: that day at 9 AM.
+export const newDayPing = (day: string): Ping => ({ day, time: MORNING });
+
+// "Move it too" (spec acceptance): every ping shifted on the clock by as much as the promise moved. With a time on
+// both sides, by days and minutes (Mon 7 PM to Tue 8 PM is a day and an hour); otherwise by whole days.
+export function shiftPings(
+  pings: Ping[],
+  from: { day: string; time: string | null },
+  to: { day: string; time: string | null },
+): Ping[] {
+  const days = dayNumber(to.day) - dayNumber(from.day);
+  const minutes =
+    from.time === null || to.time === null ? 0 : minutesOf(dayOrderTime(to.time)) - minutesOf(dayOrderTime(from.time));
+  const shift = days * 24 * 60 + minutes;
+  return pings.map((ping) => {
+    const total = dayNumber(ping.day) * 24 * 60 + minutesOf(ping.time) + shift;
+    const day = Math.floor(total / (24 * 60));
+    return { day: addDays("1970-01-01", day), time: clockOf(total - day * 24 * 60) };
+  });
 }
