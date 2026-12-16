@@ -263,6 +263,27 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/recently-deleted/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/recently-deleted/reminders/{id}/delete(deleteReminderNow)`.
     func deleteReminderNow(_ input: Operations.deleteReminderNow.Input) async throws -> Operations.deleteReminderNow.Output
+    /// Tick a reminder: done, out of the tray, no more pings
+    ///
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "Keep your reminder for Sat 9 AM?" first and sends this only for Mark it done (Keep it sends nothing). Undo within 10 seconds with the same actionId. Already done, or a resend: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
+    func reminderDone(_ input: Operations.reminderDone.Input) async throws -> Operations.reminderDone.Output
+    /// New day on "Still need it?": move a reminder to a day, or to No day yet
+    ///
+    /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
+    func reminderNewDay(_ input: Operations.reminderNewDay.Input) async throws -> Operations.reminderNewDay.Output
+    /// Undo a reminder's done or New day, from the toast
+    ///
+    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/undo/post(undoReminderAnswer)`.
+    func undoReminderAnswer(_ input: Operations.undoReminderAnswer.Input) async throws -> Operations.undoReminderAnswer.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -927,6 +948,57 @@ extension APIProtocol {
         try await deleteReminderNow(Operations.deleteReminderNow.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Tick a reminder: done, out of the tray, no more pings
+    ///
+    /// Also Done on "Still need it?". With a ping still to come, the app asks "Keep your reminder for Sat 9 AM?" first and sends this only for Mark it done (Keep it sends nothing). Undo within 10 seconds with the same actionId. Already done, or a resend: answered as it is.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/done`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/done/post(reminderDone)`.
+    internal func reminderDone(
+        path: Operations.reminderDone.Input.Path,
+        headers: Operations.reminderDone.Input.Headers = .init(),
+        body: Operations.reminderDone.Input.Body
+    ) async throws -> Operations.reminderDone.Output {
+        try await reminderDone(Operations.reminderDone.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// New day on "Still need it?": move a reminder to a day, or to No day yet
+    ///
+    /// With day: one ping that day at 9 AM in place of those not sent yet, and WHEN IT HAPPENS moves with it if it had one; it asks again 3 days after that day. With none: No day yet, no pings, out of the tray, never asked again. Undo within 10 seconds with the same actionId; a resend answers it as it is. 400 past_day for a day before today, past_ping when that day's 9 AM has passed.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/new-day`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/new-day/post(reminderNewDay)`.
+    internal func reminderNewDay(
+        path: Operations.reminderNewDay.Input.Path,
+        headers: Operations.reminderNewDay.Input.Headers = .init(),
+        body: Operations.reminderNewDay.Input.Body
+    ) async throws -> Operations.reminderNewDay.Output {
+        try await reminderNewDay(Operations.reminderNewDay.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Undo a reminder's done or New day, from the toast
+    ///
+    /// Puts it back as it was (done, its day, WHEN IT HAPPENS and the pings not sent yet). Within 10 seconds (409 too_late), and only for its latest answer (409 nothing_to_undo). Already undone: answered as it is. A delete's Undo is restore.
+    ///
+    /// - Remark: HTTP `POST /v1/reminders/{id}/undo`.
+    /// - Remark: Generated from `#/paths//v1/reminders/{id}/undo/post(undoReminderAnswer)`.
+    internal func undoReminderAnswer(
+        path: Operations.undoReminderAnswer.Input.Path,
+        headers: Operations.undoReminderAnswer.Input.Headers = .init(),
+        body: Operations.undoReminderAnswer.Input.Body
+    ) async throws -> Operations.undoReminderAnswer.Output {
+        try await undoReminderAnswer(Operations.undoReminderAnswer.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Bring a promise back from Recently deleted

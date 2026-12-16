@@ -10,6 +10,7 @@ import { createFriendStore } from "../../src/modules/friends/friends.js";
 import { createBubbleStore } from "../../src/modules/today/bubbles.js";
 import { createNoteStore } from "../../src/modules/notes/lines.js";
 import { createReminderStore } from "../../src/modules/reminders/store.js";
+import { createReminderAnswers } from "../../src/modules/reminders/answers.js";
 import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
 import { checkInStore } from "../../src/modules/checkin/store.js";
@@ -119,7 +120,7 @@ export async function testAccounts(
     friends: createFriendStore(pool),
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
-    reminders: createReminderStore(pool),
+    reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
     now: () => clock.now ?? new Date(),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,
