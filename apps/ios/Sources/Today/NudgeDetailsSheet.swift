@@ -78,6 +78,7 @@ struct NudgeDetailsSheet: View {
             eyebrow: words.eyebrow, eyebrowEnd: words.eyebrowEnd, editableTitle: field(\.text),
             titlePrompt: "What to do", titleButtons: dice, saveLine: saveLine
         ) {
+            if !words.renews.isEmpty { RenewsRhythmLine(names: words.renews) }
             NudgeField("Details") {
                 TextField("Details", text: field(\.details), prompt: Text("Optional"), axis: .vertical)
             }
@@ -249,6 +250,13 @@ struct NudgeWords {
     }
 
     var eyebrowEnd: String? { when.map { "· \($0)" } }
+
+    /// Who doing it renews the rhythm of ("Noah"): the friends the server says any bubble renews (`renewsRhythmFor`,
+    /// as on a promise's sheet), and a rhythm nudge's own friend, as it is their rhythm (Tim, 2026-12-16).
+    var renews: [String] {
+        let ids = item.kind == .rhythm ? item.friends.map(\.id) : item.renewsRhythmFor
+        return item.friends.filter { ids.contains($0.id) }.map(\.shortName)
+    }
 
     /// A rhythm nudge's day comes from the rhythm, and a birthday's from the birthday: only Promise picks another.
     var fixed: Bool { nudge.day != nil }

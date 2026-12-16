@@ -53,6 +53,24 @@ import Testing
         #expect(birthday.nudge?.notToday == nil)
     }
 
+    // Tim, 2026-12-16: "Why is it only on a promise?" A nudge that would renew a friend's rhythm says so under its
+    // title, as a promise's sheet does, from the same `renewsRhythmFor`; a rhythm nudge renews its own. Break: the line
+    // missing on a just-in-time nudge for a friend whose rhythm is in its window, or shown for a friend with no rhythm.
+    @Test func aNudgeSaysWhenDoingItRenewsTheRhythm() async throws {
+        let inWindow = try await item(
+            Self.today(
+                type: "just_in_time", label: "Today only", line: nil,
+                extra: #","renewsRhythmFor":[{"friendId":"noah","nextDueOn":"2026-12-27"}]"#))
+        #expect(NudgeWords(item: inWindow, nudge: try #require(inWindow.nudge), friend: noah).renews == ["Noah"])
+        let noRhythm = try await item(Self.today(type: "just_in_time", label: "Today only", line: nil, extra: ""))
+        #expect(NudgeWords(item: noRhythm, nudge: try #require(noRhythm.nudge), friend: nil).renews.isEmpty)
+        let rhythm = try await item(
+            Self.today(
+                type: "rhythm", label: "Rhythm · due Fri", line: "This, or any catch-up by Fri",
+                extra: #","rerollsLeft":3,"notToday":"allowed""#))
+        #expect(NudgeWords(item: rhythm, nudge: try #require(rhythm.nudge), friend: noah).renews == ["Noah"])
+    }
+
     // Break: a nudge answered on another device (Did it, or Not today, which moves it to tomorrow) leaving its sheet
     // open and empty over Today; or a read that still has the nudge closing it.
     @Test func theSheetClosesOnceItsNudgeIsGone() async throws {

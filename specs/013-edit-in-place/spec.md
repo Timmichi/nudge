@@ -21,6 +21,8 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
    top edge. The sheet keeps its height when it goes.
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
    pencil and keyboard handling.
+8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm,
+   as a promise's sheet does: a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself.
 
 ## Example
 
