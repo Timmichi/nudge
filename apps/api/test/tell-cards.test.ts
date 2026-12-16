@@ -49,15 +49,18 @@ describe("checkedCards", () => {
     expect(check({ ...note, friend: "Lily" })).toEqual([{ kind: "note", line: note.line, friendId: null, unknownNames: ["Lily"] }]);
   });
 
-  // Decision 9: 1 to 5 cards; a promise's What fits a bubble (40), a reminder's ≤ 140, Details ≤ 500, a note's line
-  // ≤ 280; and what the save routes refuse, so a card shown can always be saved. Over → the whole answer is thrown
-  // away. Break: a limit off by one, one card over passing the rest, or a card the tap can't save.
+  // Decision 9: 1 to 5 cards; a promise's What ≤ 40 as when you type a promise (Tim, 2026-12-16), a reminder's ≤ 140,
+  // Details ≤ 500, a note's line ≤ 280; and what the save routes refuse, so a card shown can always be saved. Over →
+  // the whole answer is thrown away. Break: a limit off by one, a promise held to the reminder's 140, one card over
+  // passing the rest, or a card the tap can't save.
   it("throws the answer away when any card is over a limit", () => {
     expect(check(promise, reminder, note)).not.toBeNull();
+    expect(check({ ...promise, what: "x".repeat(40) })).not.toBeNull();
     expect(check({ ...reminder, what: "x".repeat(140) })).not.toBeNull();
     expect(check({ ...note, line: "x".repeat(280) })).not.toBeNull();
     for (const over of [
       [{ ...promise, what: "x".repeat(41) }],
+      [{ ...promise, what: "x".repeat(41), needed: ["what" as const] }],
       [promise, { ...reminder, what: "x".repeat(141) }],
       [{ ...note, line: "x".repeat(281) }],
       [{ ...reminder, details: "x".repeat(501) }],

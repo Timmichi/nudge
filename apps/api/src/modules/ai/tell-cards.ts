@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { allToCome, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { titleFits } from "../../rules/title.js";
+import { TITLE_MAX, titleFits } from "../../rules/title.js";
 
 interface PingForm {
   day: string;
@@ -93,7 +93,8 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsFit(card.pings, context, now)) return null;
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
-    if (needed.has("what") ? length(what) > 40 : !titleFits(what)) return null;
+    // A promise's What is a bubble's title, 40 at most, as when you type a promise (Tim, 2026-12-16).
+    if (needed.has("what") ? length(what) > TITLE_MAX : !titleFits(what)) return null;
     if (card.day === null ? !needed.has("day") : !isDate(card.day) || card.day < context.today) return null;
     if ((card.time !== null && !isTime(card.time)) || card.friends.length > FRIENDS_MAX) return null;
     const { friends, ...rest } = card;
