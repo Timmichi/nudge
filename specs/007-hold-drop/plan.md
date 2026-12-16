@@ -12,7 +12,7 @@ now"). Builds on F5 (merged through `0012_rerolled`).
   output checked with Zod, the same caps and log as reroll; no words kept.
 - **`POST /v1/bubbles/:id/draft`**: Text bubbles only; drafts per bubble from `ai_calls` (B); the draft and its friend are saved on the
   bubble, so a resent `actionId` with an `ok` call answers it with no AI call (`spec.md`, The API). Into `openapi.json`, then the Swift client.
-- **Change it (E, after Tim's OK on its API)**: the next migration (`bubbles.draft_action_id`, `draft_before`,
+- **Change it (E, API approved 2026-12-15)**: the next migration (`bubbles.draft_action_id`, `draft_before`,
   `ai_calls.given_back`), saved in one update with `draft_text`; `change` and `current` on the draft call in place
   of `tell`, phone numbers and emails masked and put back as F9's tidying does; the count skips given-back calls;
   `POST /v1/bubbles/:id/draft/undo`, which change it is judged from the bubble row (`draft_action_id`), never from the latest `ai_calls` row. Then `openapi.json` and the
