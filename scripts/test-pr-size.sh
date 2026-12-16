@@ -25,7 +25,7 @@ g checkout -q -b parent && lines_of 150 p1 >parent1.txt && g add . && g commit -
 # The child PR starts on the parent's commits and adds 150 lines of its own.
 g checkout -q -b child && lines_of 150 c >child.txt && g add . && g commit -q -m child || exit 1
 # The parent is squash-merged into main: one new commit, not the parent's two.
-g checkout -q main && g merge -q --squash parent && g commit -q -m "parent (squashed)" || exit 1
+g checkout -q main && g merge -q --squash parent >/dev/null && g commit -q -m "parent (squashed)" || exit 1
 g checkout -q child
 
 check "a child of a squash-merged parent counts only its own 150 lines" 150 0

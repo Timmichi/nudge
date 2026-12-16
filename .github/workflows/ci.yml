@@ -235,6 +235,8 @@ jobs:
           fetch-depth: 0
       - name: The size check's rule and its app-icon exception work
         run: scripts/test-image-size.sh
+      - name: The Size check counts only a PR's own lines, even after its parent was squash-merged
+        run: scripts/test-pr-size.sh
       - name: No image over 200 KB (the app icon up to 1.5 MB)
         run: scripts/image-size.sh "${{ github.event.pull_request.base.sha }}"
 
