@@ -50,11 +50,6 @@ import Observation
 
     /// What the server has, as far as the phone knows.
     private(set) var saved: PromiseCalls.Fields
-    /// Moves saved from here that the server's Undo hasn't taken back: any one ends the Kept your word bonus, even
-    /// before Today is read again (the Day page, 2026-12-16).
-    private(set) var moves = 0
-    /// While "Saved · Undo" can take the last move back with the server's Undo: the day it puts back.
-    var undoesMoveTo: String? { undoTo?.move == nil ? nil : undoTo?.fields.day }
     /// The save that's out.
     private var sending: PromiseCalls.Fields?
     /// What a save with no answer sent: the server may have it.
@@ -150,7 +145,6 @@ import Observation
         Task {
             switch await undoMove(move) {
             case .saved:
-                moves = max(0, moves - 1)
                 let undone = { (part: PromiseCalls.Fields.Part) in !undoTo.fields.same(part, as: moved) }
                 // Parts changed since the move keep the change; one saved while the Undo was out stays saved.
                 shown = shown.taking(undoTo.fields) { undone($0) && !waits($0) }
@@ -215,7 +209,6 @@ import Observation
         case .saved(let changeId):
             unsure = nil
             actionId = UUID().uuidString
-            if sent.day != saved.day { moves += 1 }
             saved = sent.trimmed
             runSaves.append(changeId)
             // Only fields with nothing changed since take the server's values.

@@ -2,14 +2,13 @@ import NudgeUI
 import SwiftUI
 
 /// What moving a promise to a day costs, said on the Day page before it moves (Tim, 2026-12-16;
-/// specs/013-edit-in-place, "Moving the day"): the Kept your word bonus ending, the day locking when it's today, or the
-/// bonus not coming back when it goes back to its first day. A move with none of these has no cost and saves at once.
+/// specs/013-edit-in-place, "Moving the day"): the Kept your word bonus ending, or the day locking when it's today. A
+/// move with neither has no cost and saves at once; moving back to its first day is one, as it brings the bonus back.
 struct MoveCost: Equatable {
     /// Which of the costs it is, for the line's icon.
     enum Kind: Equatable {
         case endsBonus
         case locks
-        case noBonusBack
     }
 
     let kind: Kind
@@ -20,18 +19,19 @@ struct MoveCost: Equatable {
 
     /// The promise as the Day page needs it.
     struct Promise: Equatable {
-        /// The day the sheet shows now (saved or waiting to be).
+        /// The day the server has: a move still in edit in place's half second hasn't cost anything yet.
         let day: String
-        /// Its day as first set; nil when the server didn't send it.
-        let firstDay: String?
         /// Keeping it would still earn the bonus.
         let bonusOnOffer: Bool
         /// The bonus's stars, when there's one number to say (one person on it); nil leaves the number out.
         let bonusStars: Int?
-        /// It was made by Pick a new day, so it never had a bonus to bring back.
-        let makesUp: Bool
-        /// "Saved · Undo" can still take the last move back to `firstDay` with the server's Undo, bonus included.
-        let undoBringsBonusBack: Bool
+    }
+
+    /// Whether the bonus is on offer with the server's day `saved`: only on its first day, and only if a reading taken
+    /// while it was on its first day offered it. Moving back to the first day brings it back (Tim, 2026-12-16); a
+    /// make-up, or one promised on its own day, never offered it.
+    static func bonusOnOffer(saved: String, readings: [PromiseItem]) -> Bool {
+        readings.contains { $0.firstDay == saved && $0.day == saved && $0.keptYourWord }
     }
 
     /// nil when moving `promise` to `picked` costs nothing (or isn't a move).
@@ -47,17 +47,8 @@ struct MoveCost: Equatable {
                     : "On its day a promise is locked. You can't move it again: you keep it or say you can't make it.",
                 button: "Move to today")
         }
-        if promise.bonusOnOffer {
-            return MoveCost(kind: .endsBonus, line: "Moving it to \(to) ends \(bonus).", button: "Move to \(to)")
-        }
-        if picked == promise.firstDay, !promise.makesUp {
-            let line = "Moving it back to \(to) won't bring back the Kept your word bonus."
-            return MoveCost(
-                kind: .noBonusBack,
-                line: promise.undoBringsBonusBack ? line + " Tap Undo at the top to get it back." : line,
-                button: "Move back to \(to)")
-        }
-        return nil
+        guard promise.bonusOnOffer else { return nil }
+        return MoveCost(kind: .endsBonus, line: "Moving it to \(to) ends \(bonus).", button: "Move to \(to)")
     }
 
     /// "today", "tomorrow", "Sun" within the week, "Sun Dec 27" after.
@@ -91,7 +82,6 @@ struct MoveCostLine: View {
         switch cost.kind {
         case .endsBonus: "star"
         case .locks: "lock"
-        case .noBonusBack: "arrow.uturn.backward"
         }
     }
 }
