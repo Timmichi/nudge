@@ -98,7 +98,6 @@ import Testing
         #expect(TextDraftDesk.messagesLink(to: nil, body: "Hi")?.absoluteString == "sms:&body=Hi")
     }
 
-    // Break: a text sent to a landline when they have a mobile.
     // Break: Undo on its way leaving the chips live, so a change sent meanwhile is overwritten by Undo's answer.
     @Test func whileUndoIsOnItsWayNothingElseIsAsked() async {
         let (desk, transport) = desk([
