@@ -22,7 +22,7 @@ building needs. It builds on F4's done, Undo and Kept your word, and on F5's rhy
 3. **The check-in.** When your day ends (3 AM), nothing is decided. Open things wait, and the next open starts with
    "Did these happen yesterday?" (or "Welcome back", a section per day, up to 7 days back). Each row has two answers,
    and Submit settles each day in order: pips, missed days and the streak, stars, rhythms. The "2 to settle · Monday counts as
-   missed at 8:40 PM" pill ("Settle by 8:40 PM to keep your 12-day streak" when that day would end it; "tomorrow at 3:05 AM" when it closes after today) brings it back after Later.
+   missed at 8:40 PM" pill ("Settle by 8:40 PM to keep your 12-day streak" when that day would end it; "closes at 8:40 PM" when only rows you can leave wait; "tomorrow at 3:05 AM" when it closes after today) brings it back after Later.
 4. **Pips that move.** Down one for a broken promise or a rhythm running out (then one more every rhythm length while overdue), up
    one for every three separate days you did something for that friend, at most one change per friend a day.
 5. **Moments.** Every day the streak goes up takes over the screen for a moment: the flame grows in the middle, the

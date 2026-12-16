@@ -30,8 +30,8 @@ import Testing
         #expect(pill(await store([]), Self.closes) == nil)
     }
 
-    // Break: the pill not naming the day that counts as missed, not counting down in the last hour, or still counting
-    // once the time has passed (main spec F7, the pill's wording 2026-12-15: "2 to settle · Monday counts as missed at
+    // Break: the pill not naming the day that counts as missed, not counting down in the last hour, saying "now" with
+    // seconds still left, or still counting once the time has passed (main spec F7, the pill's wording 2026-12-15: "2 to settle · Monday counts as missed at
     // 8:40 PM", "… in 42 min").
     @Test func thePillNamesTheDayAndCountsDownInTheLastHour() async {
         let store = await store([Self.monday])
@@ -42,7 +42,23 @@ import Testing
         #expect(
             pill(store, Self.closes.addingTimeInterval(-42 * 60))
                 == "3 to settle · Monday counts as missed in 42 min")
+        #expect(pill(store, Self.closes.addingTimeInterval(-30)) == "3 to settle · Monday counts as missed in 1 min")
         #expect(pill(store, Self.closes.addingTimeInterval(60)) == "3 to settle · Monday counts as missed now")
+    }
+
+    // Break: a day with only rows you can leave (a promise to yourself) called missed, when leaving them makes it quiet
+    // (main spec F7: "those can be left unanswered at no cost"); or such a day closing first hiding the one that can be.
+    @Test func aDayThatCantBeMissedIsntCalledMissed() async {
+        let run = CheckInRow(
+            day: "2026-12-13", bubbleId: "b9", friendId: nil, title: "Go for a run", kind: .promise,
+            answers: [.yes, .no],
+            needsAnswer: false)
+        let sunday = CheckInDay(day: "2026-12-13", closesAt: Self.closes.addingTimeInterval(-3600), rows: [run])
+        let time = CheckInStore.time(sunday.closesAt)
+        #expect(pill(await store([sunday]), Self.at(14, 15, 5)) == "1 to settle · closes at \(time)")
+        #expect(
+            pill(await store([sunday, Self.monday]), Self.at(14, 15, 5))
+                == "4 to settle · Monday counts as missed at \(CheckInStore.time(Self.closes))")
     }
 
     // Break: the pill not saying the streak is at stake when the server says that day would end it (main spec F7:
