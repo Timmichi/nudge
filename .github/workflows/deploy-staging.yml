@@ -318,6 +318,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      actions: read # whether a newer run has uploaded
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -337,17 +338,22 @@ jobs:
           defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool YES
           xcodebuild -resolvePackageDependencies -project Nudge.xcodeproj -scheme "Nudge Staging" \
             -onlyUsePackageVersionsFromResolvedFile -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages"
-      # TestFlight refuses a build number lower than one it already has, and merges can finish out of order. So only
-      # the newest commit on main uploads; an older run (or a re-run of one) skips, since a newer build is on its way.
-      - name: Is this still the newest commit on main?
+      # TestFlight refuses a build number lower than one it already has, and runs reach this job out of order (each
+      # waits a while for a Mac). So a run skips only once a newer run on main has uploaded, or may have (its upload
+      # step ran or is running). Otherwise it uploads even if main has moved on, since a newer run that hasn't got here
+      # yet uploads a higher number after it (one upload at a time: the concurrency group above). A re-run of an older
+      # commit follows the same rule. "Only main's newest commit uploads" skipped every run while merges kept coming,
+      # since each one's turn came after the next merge.
+      - name: Has a newer run on main uploaded?
         id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
-          [[ $head =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Couldn't read main's newest commit."; exit 1; }
-          if [ "$head" = "$GITHUB_SHA" ]; then
+          newer=$(scripts/newer-staging-upload.sh)
+          if [ -z "$newer" ]; then
             echo "upload=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Not uploading $GITHUB_SHA: main has moved on to $head, whose run uploads instead."
+            echo "::notice::Not uploading run $GITHUB_RUN_NUMBER ($GITHUB_SHA): run $newer, newer, has uploaded (or may have) a higher build number."
             echo "upload=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Build, check, sign and upload Nudge Staging
