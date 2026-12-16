@@ -1,6 +1,17 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { defaultPromisePings, defaultReminderPings, momentOf, promiseMoment } from "./reminders.js";
+import {
+  daysLate,
+  defaultPromisePings,
+  defaultReminderPings,
+  inTray,
+  momentOf,
+  newDayDate,
+  newDayPing,
+  promiseMoment,
+  reminderDay,
+  shiftPings,
+} from "./reminders.js";
 import { dayAt } from "./day.js";
 import { addDays } from "./today.js";
 
@@ -117,5 +128,112 @@ describe("a reminder's default pings", () => {
     expect(defaultReminderPings(NY, at(NY, "2026-12-14", "07:00"), { happensOn: "2026-12-18" })).toEqual([
       { day: "2026-12-14", time: "09:00" },
     ]);
+  });
+});
+
+describe("a reminder's day", () => {
+  // Spec 2: "Send Sam the photos" for Sunday with a ping on Friday is on Sunday; with no WHEN IT HAPPENS, its last
+  // ping's day; neither, No day yet. A ping at 1 AM Tuesday is still Monday's (the 3 AM day end). Break: the first
+  // ping's day used, or the calendar date of a late-night ping.
+  it("is WHEN IT HAPPENS, else its last ping's day, else none", () => {
+    const friday = { day: "2026-12-18", time: "09:00" };
+    expect(reminderDay("2026-12-20", [friday])).toBe("2026-12-20");
+    expect(reminderDay(null, [{ day: "2026-12-20", time: "09:00" }, friday])).toBe("2026-12-20");
+    expect(reminderDay(null, [{ day: "2026-12-22", time: "01:00" }])).toBe("2026-12-21");
+    expect(reminderDay(null, [])).toBeNull();
+  });
+});
+
+describe("the tray", () => {
+  const photos = { day: "2026-12-20", pings: [{ day: "2026-12-18", time: "09:00" }], clearedOn: null };
+
+  // Spec 2 and 4: "Friday's ping comes, it's in the tray from Friday, marked 'Sun'", and stays until ticked; No day
+  // yet is never in it. Break: the tray reading the reminder's day instead of its first ping's, or dropping it after
+  // its day.
+  it("holds a reminder from its first ping's day until it's ticked", () => {
+    expect(["2026-12-17", "2026-12-18", "2026-12-20", "2026-12-30"].map((d) => inTray(photos, d))).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(inTray({ day: null, pings: [], clearedOn: null }, "2026-12-18")).toBe(false);
+  });
+
+  // Spec 4: Keep it "leaves the tray until that ping". Break: Keep it ignored (still in the tray) or for good.
+  it("leaves it out after Keep it until its next ping's day", () => {
+    const kept = { ...photos, pings: [...photos.pings, { day: "2026-12-19", time: "09:00" }], clearedOn: "2026-12-18" };
+    expect(inTray(kept, "2026-12-18")).toBe(false);
+    expect(inTray(kept, "2026-12-19")).toBe(true);
+  });
+});
+
+describe("Still need it?", () => {
+  // Acceptance: "shows on the 3rd day after a reminder's day, not before". Break: off by one, or shown on No day yet.
+  it("asks from the 3rd day after the reminder's day", () => {
+    expect(daysLate("2026-12-20", "2026-12-22")).toBeNull();
+    expect(daysLate("2026-12-20", "2026-12-23")).toBe(3);
+    expect(daysLate("2026-12-20", "2026-12-30")).toBe(10);
+    expect(daysLate(null, "2026-12-30")).toBeNull();
+  });
+});
+
+describe("New day", () => {
+  // "This weekend is the coming Saturday (on a Saturday or Sunday, the next one); Next week is next Monday." Dec 2026:
+  // Wed 16, Sat 19, Sun 20, Mon 21. Break: This weekend on a Saturday giving that same day, or Next week on a Monday
+  // giving today.
+  it.each([
+    ["Wednesday", "2026-12-16", { tomorrow: "2026-12-17", this_weekend: "2026-12-19", next_week: "2026-12-21" }],
+    ["Saturday", "2026-12-19", { tomorrow: "2026-12-20", this_weekend: "2026-12-26", next_week: "2026-12-21" }],
+    ["Sunday", "2026-12-20", { tomorrow: "2026-12-21", this_weekend: "2026-12-26", next_week: "2026-12-21" }],
+    ["Monday", "2026-12-21", { tomorrow: "2026-12-22", this_weekend: "2026-12-26", next_week: "2026-12-28" }],
+  ] as const)("on a %s", (_day, today, dates) => {
+    expect(newDayDate("tomorrow", today)).toBe(dates.tomorrow);
+    expect(newDayDate("this_weekend", today)).toBe(dates.this_weekend);
+    expect(newDayDate("next_week", today)).toBe(dates.next_week);
+  });
+
+  // Spec 5: "A day moves the reminder there with one ping that day at 9 AM."
+  it("pings that day at 9 AM", () => {
+    expect(newDayPing("2026-12-19")).toEqual({ day: "2026-12-19", time: "09:00" });
+  });
+});
+
+describe("Move it too", () => {
+  // Acceptance: "'Move it too' shifts every ping by the same amount". Fri 7 PM to Sat 8 PM is a day and an hour.
+  // Break: only the day moved, or only the first ping.
+  it("shifts every ping by as much as the promise moved", () => {
+    const pings = [
+      { day: "2026-12-11", time: "09:00" },
+      { day: "2026-12-18", time: "18:00" },
+    ];
+    expect(shiftPings(pings, { day: "2026-12-18", time: "19:00" }, { day: "2026-12-19", time: "20:00" })).toEqual([
+      { day: "2026-12-12", time: "10:00" },
+      { day: "2026-12-19", time: "19:00" },
+    ]);
+    expect(shiftPings(pings, { day: "2026-12-18", time: null }, { day: "2026-12-20", time: "20:00" })).toEqual([
+      { day: "2026-12-13", time: "09:00" },
+      { day: "2026-12-20", time: "18:00" },
+    ]);
+  });
+
+  // The 3 AM day end: Monday 11 PM to Monday 12:30 AM (Tuesday on the calendar) is an hour and a half later. Break:
+  // 12:30 AM read as the start of Monday, shifting the ping 22 and a half hours back.
+  it("reads a time before 3 AM as the end of its day", () => {
+    expect(shiftPings([{ day: "2026-12-21", time: "22:00" }], { day: "2026-12-21", time: "23:00" }, { day: "2026-12-21", time: "00:30" })).toEqual([
+      { day: "2026-12-21", time: "23:30" },
+    ]);
+  });
+
+  // Moving back where it was brings every ping back. Break: rounding or the day end making a round trip drift.
+  it("comes back to the same pings when moved back", () => {
+    const clock = fc.integer({ min: 0, max: 24 * 60 - 1 }).map((m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    const day = fc.integer({ min: 0, max: 800 }).map((n) => addDays("2026-01-01", n));
+    const when = fc.record({ day, time: fc.option(clock, { nil: null }) });
+    fc.assert(
+      fc.property(fc.array(fc.record({ day, time: clock }), { maxLength: 4 }), when, when, (pings, from, to) => {
+        expect(shiftPings(shiftPings(pings, from, to), to, from)).toEqual(pings);
+      }),
+    );
   });
 });
