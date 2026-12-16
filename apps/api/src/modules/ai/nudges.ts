@@ -168,6 +168,22 @@ const waitMayHelp = (error: unknown): boolean =>
 // One call for a user, within the caps: logged as one row in ai_calls (capped when a cap stopped it, and then not
 // sent), its answer read by `read`. A failed call costs nothing and doesn't count towards a cap. `cap` says which cap
 // stopped it; `value` is null unless the answer was read as ok. `draft` ties a text_draft call to its bubble and actionId.
+// One request, or null when it failed (an outage, a timeout). Anthropic's own errors count as failed; anything else is
+// a bug and is thrown. One that waiting won't fix (a bad key, a request it refuses) is reported too, by its name and
+// status only.
+export async function askOnce(ai: Ai, request: MessageCreateParamsNonStreaming, within?: number): Promise<Message | null> {
+  try {
+    return await ai.ask(request, within);
+  } catch (error) {
+    if (!(error instanceof Anthropic.AnthropicError)) throw error;
+    if (!waitMayHelp(error)) {
+      const status = error instanceof Anthropic.APIError ? ` ${String(error.status)}` : "";
+      ai.report("A call to Anthropic was turned away", `${error.name}${status}`);
+    }
+    return null;
+  }
+}
+
 export async function askCounted<T>(
   ai: Ai,
   db: Db,
@@ -185,17 +201,8 @@ export async function askCounted<T>(
     await logCall(db, { ...call, result: "capped" }, now);
     return { result: "capped", cap, value: null };
   }
-  let message: Message;
-  try {
-    message = await ai.ask(request, within);
-  } catch (error) {
-    // Anthropic's own errors count as failed; anything else is a bug and is thrown. One that waiting won't fix (a bad
-    // key, a request it refuses) is reported too, by its name and status only.
-    if (!(error instanceof Anthropic.AnthropicError)) throw error;
-    if (!waitMayHelp(error)) {
-      const status = error instanceof Anthropic.APIError ? ` ${String(error.status)}` : "";
-      ai.report("A call to Anthropic was turned away", `${error.name}${status}`);
-    }
+  const message = await askOnce(ai, request, within);
+  if (message === null) {
     await logCall(db, { ...call, result: "failed" }, now);
     return { result: "failed", cap: null, value: null };
   }
