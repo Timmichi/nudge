@@ -151,9 +151,11 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             keyboardTop = .infinity
         }
         // While the keyboard is up a drag on the fields scrolls them and puts it away, as on every sheet; otherwise a
-        // swipe up on a sheet with `more` opens it.
+        // swipe up on a sheet with `more` opens it. Typing opens it too: iOS would lift it above the keyboard, buttons
+        // and all, so it opens to full height first, where the keyboard covers them where they are.
         .onChange(of: keyboardTop == .infinity, initial: true) { _, keyboardAway in
             fit?.wrappedValue.swipeOpens = folds && keyboardAway
+            if folds && !keyboardAway { expanded?.wrappedValue = true }
         }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
