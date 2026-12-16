@@ -98,7 +98,8 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   plus 3 changes, shown as "3 changes left". A change rewrites the words in the bubble, your hand edits included;
   while it writes, the old words fade under "Making it warmer…" and can't be edited, and Open Messages waits, so
   nothing typed meanwhile can be lost. "Made it warmer · Undo"
-  brings the earlier words back and gives the change back. When no changes are left (`draftsLeft` 0; a first draft for another friend uses one too) the chips and the field fade: "That's all
+  brings the earlier words back and gives the change back; it goes away once you edit the words by hand, so Undo never
+  throws away your typing. When no changes are left (`draftsLeft` 0; a first draft for another friend uses one too) the chips and the field fade: "That's all
   the changes for this text. Tap it to change the words yourself." The draft stays editable by hand throughout.
 
 ## Changes to `nudge-rebuild-spec.md`
