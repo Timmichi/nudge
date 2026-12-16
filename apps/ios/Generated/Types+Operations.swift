@@ -11848,7 +11848,7 @@ internal enum Operations {
     }
     /// A text message from Nudge for a Text bubble's friend
     ///
-    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. 4 drafts per bubble (the first and 3 new), counted in draftsLeft; tell (up to 300 characters) says how a redo should differ. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (show an empty bubble to type in). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced when that draft is now for another friend or was cleared.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
@@ -11888,27 +11888,33 @@ internal enum Operations {
                     internal var actionId: Swift.String
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/draft/POST/requestBody/json/friendId`.
                     internal var friendId: Swift.String
-                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/draft/POST/requestBody/json/tell`.
-                    internal var tell: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/draft/POST/requestBody/json/change`.
+                    internal var change: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/draft/POST/requestBody/json/current`.
+                    internal var current: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - actionId:
                     ///   - friendId:
-                    ///   - tell:
+                    ///   - change:
+                    ///   - current:
                     internal init(
                         actionId: Swift.String,
                         friendId: Swift.String,
-                        tell: Swift.String? = nil
+                        change: Swift.String? = nil,
+                        current: Swift.String? = nil
                     ) {
                         self.actionId = actionId
                         self.friendId = friendId
-                        self.tell = tell
+                        self.change = change
+                        self.current = current
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
                         case friendId
-                        case tell
+                        case change
+                        case current
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/draft/POST/requestBody/content/application\/json`.

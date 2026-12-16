@@ -14,11 +14,12 @@ import { isBubbleId, readBubble, type YourBubble } from "../promises/read.js";
 export const DRAFTS = 4;
 
 // `actionId` is the app's id for this draft request: a resend with it answers the saved draft. `friendId` is the friend
-// it's for (one of the bubble's), `tell` your words for a redo.
+// it's for (one of the bubble's). A change (E) has `asked` (warmer, shorter, casual, or your words) and `current`, the
+// words in the bubble now, hand edits included.
 export interface DraftRequest {
   actionId: string;
   friendId: string;
-  tell?: string | undefined;
+  change?: { asked: string; current: string } | undefined;
 }
 
 export type DraftAnswer =
@@ -95,7 +96,7 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
       if (refused !== null) return refused;
       const friend = bubble.rows.find((r) => r.friend?.id === request.friendId.toLowerCase())?.friend;
       if (friend == null) return { status: "bad_request" };
-      const ask = { shortName: friend.shortName, what: bubble.text, details: bubble.details, countsAs: bubble.countsAs, tell: request.tell };
+      const ask = { shortName: friend.shortName, what: bubble.text, details: bubble.details, countsAs: bubble.countsAs, change: request.change };
       const drafted = await draftText(ai, pool, user, ask, { bubbleId: bubble.id, actionId: request.actionId }, now);
       if (drafted.status !== "drafted") return { status: drafted.status };
       return inTransaction(pool, async (db) => {

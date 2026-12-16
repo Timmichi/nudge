@@ -7,14 +7,18 @@ import { NotFound } from "../promises/routes.js";
 import type { DraftStore } from "./draft.js";
 
 const BubbleId = z.object({ id: z.string() });
-const Draft = z.object({
-  // The app's id for this request: a resend with it answers the saved draft.
-  actionId: z.uuid(),
-  // The friend it's for: one of the bubble's.
-  friendId: z.uuid(),
-  // A redo's wish, in your words. Sent to Nudge's AI as data, never logged.
-  tell: z.string().trim().min(1).max(300).optional(),
-});
+const Draft = z
+  .object({
+    // The app's id for this request: a resend with it answers the saved draft.
+    actionId: z.uuid(),
+    // The friend it's for: one of the bubble's.
+    friendId: z.uuid(),
+    // A change (Change it): warmer, shorter, casual, or your own words. Sent to Nudge's AI as data, never logged.
+    change: z.string().trim().min(1).max(140).optional(),
+    // With a change: the words in the bubble now, your edits included. Sent as data, never logged.
+    current: z.string().trim().min(1).max(500).optional(),
+  })
+  .refine((d) => (d.change === undefined) === (d.current === undefined));
 const Drafted = z.object({ text: z.string(), draftsLeft: z.int() });
 // An actionId already used for another bubble, a bubble that isn't Text, a friend who isn't on it, or a body that
 // doesn't fit.
@@ -34,10 +38,12 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
           summary: "A text message from Nudge for a Text bubble's friend",
           description:
             "Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the " +
-            "latest is kept on the bubble. 4 drafts per bubble (the first and 3 new), counted in draftsLeft; tell " +
-            "(up to 300 characters) says how a redo should differ. Waits at most 15 seconds. Text bubbles only. " +
-            "409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at " +
-            "3 AM), nudge_unavailable when Nudge can't write one now (show an empty bubble to type in). A resend " +
+            "latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 " +
+            "characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone " +
+            "numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in " +
+            "draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, " +
+            "no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't " +
+            "write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend " +
             "with the same actionId answers the saved draft with no new call, even at the limit; draft_replaced " +
             "when that draft is now for another friend or was cleared.",
           security: [{ bearerAuth: [] }],
@@ -51,7 +57,9 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
         if (account === null) return reply.code(404).send({ error: "not_found" });
         // The caps count real days, never Next day's pretend ones.
         const user = { id: account.id, timeZone: account.timeZone };
-        const result = await drafts.draft(user, clock(), request.params.id, request.body);
+        const { actionId, friendId, change, current } = request.body;
+        const asked = change === undefined || current === undefined ? undefined : { asked: change, current };
+        const result = await drafts.draft(user, clock(), request.params.id, { actionId, friendId, change: asked });
         if (result.status === "drafted") return { text: result.text, draftsLeft: result.draftsLeft };
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
