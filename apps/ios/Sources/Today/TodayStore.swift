@@ -146,6 +146,10 @@ import SwiftUI
         if case .nudge(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
             sheet = nil
         }
+        // A rhythm nudge's day sheet (a drop on Promise) reads the same list.
+        if case .promiseDay(let id) = sheet, board.days.first?.open.first(where: { $0.id == id })?.nudge == nil {
+            sheet = nil
+        }
         // So does Show up now's, once its bubble has been answered or can't be shown up for.
         if case .showUp(let id) = sheet, board.showUp(id) == nil {
             sheet = nil

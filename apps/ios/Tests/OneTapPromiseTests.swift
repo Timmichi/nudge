@@ -157,6 +157,16 @@ import Testing
         #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
     }
 
+    // A rhythm nudge's day sheet (a drop on Promise) closes once Today, read again, no longer has the nudge (answered
+    // on another phone), as its details sheet does. Break: an empty sheet left over Today (from CodeRabbit).
+    @Test func theDaySheetClosesWhenItsNudgeIsGone() async throws {
+        let promised = Self.soup(kind: "promise", type: nil)
+        let (store, _) = await store(then: [Self.today(promised)])
+        store.sheet = .promiseDay("n1")
+        await store.load()
+        #expect(store.sheet == nil)
+    }
+
     // The pill's day words: today, tomorrow, the week ahead by weekday, then the date. Break: "Promised for Tue 15" for
     // today, or a bare weekday for a day weeks away.
     @Test func thePillSaysTheDayPlainly() {
