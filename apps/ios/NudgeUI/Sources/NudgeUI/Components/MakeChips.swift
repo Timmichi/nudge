@@ -23,12 +23,28 @@ public struct MakeChips: View {
     }
 
     public var body: some View {
-        HStack(spacing: NudgeSpace.s) {
-            chip("Promise", action: onPromise)
-            chip("Reminder", action: onReminder)
-            chip("Note", action: onNote)
+        // At large text sizes, or on a small phone, the three don't fit across: they wrap, never cut short.
+        ViewThatFits(in: .horizontal) {
+            row { all }
+            VStack(alignment: .leading, spacing: NudgeSpace.s) {
+                row {
+                    chip("Promise", action: onPromise)
+                    chip("Reminder", action: onReminder)
+                }
+                row { chip("Note", action: onNote) }
+            }
+            VStack(alignment: .leading, spacing: NudgeSpace.s) { all }.padding(.leading, NudgeSpace.xs)
         }
-        .padding(.leading, NudgeSpace.xs)
+    }
+
+    @ViewBuilder private var all: some View {
+        chip("Promise", action: onPromise)
+        chip("Reminder", action: onReminder)
+        chip("Note", action: onNote)
+    }
+
+    private func row(@ViewBuilder _ chips: () -> some View) -> some View {
+        HStack(spacing: NudgeSpace.s) { chips() }.padding(.leading, NudgeSpace.xs)
     }
 
     @ViewBuilder
@@ -39,8 +55,9 @@ public struct MakeChips: View {
                 Text(title).font(NudgeFont.body(15, .semibold, relativeTo: .subheadline))
             }
             .foregroundStyle(NudgeColor.ink)
-            .padding(.horizontal, 14)
-            .frame(height: 36)
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            // 36 tall at the usual text size; taller as the words grow.
+            .frame(minHeight: 36)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -54,7 +71,8 @@ public struct MakeChips: View {
     }
 }
 
-/// The chips on Today's sky and on the soft page, for the gallery and the snapshot test.
+/// The chips on Today's sky and on the soft page, then at a large text size, wrapped, for the gallery and the snapshot
+/// test.
 public struct MakeChipsStates: View {
     public init() {}
 
@@ -62,6 +80,8 @@ public struct MakeChipsStates: View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
             MakeChips(onSoftPage: false, onPromise: {}, onReminder: {}, onNote: {})
             MakeChips(onSoftPage: true, onPromise: {}, onReminder: {}, onNote: {})
+            MakeChips(onSoftPage: true, onPromise: {}, onReminder: {}, onNote: {})
+                .dynamicTypeSize(.accessibility3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
