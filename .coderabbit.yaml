@@ -1,4 +1,6 @@
-# CodeRabbit: a second reviewer from a different AI company, on every PR (free on public repos).
+# CodeRabbit: a second reviewer from a different AI company, only on PRs we ask it to review
+# ("@coderabbitai review"), because the free open-source plan allows about one review every
+# 30 to 40 minutes. Claude reviews every PR (.github/workflows/claude-code-review.yml).
 # Reference: https://docs.coderabbit.ai/reference/configuration
 language: en-US
 tone_instructions: "Write for a founder who doesn't read code: plain words first, with a concrete example of what would go wrong, then the technical detail."
@@ -8,7 +10,8 @@ reviews:
   # Its summary goes in its own comment, so the PR description stays the plain-language one written for review.
   high_level_summary_in_walkthrough: true
   auto_review:
-    enabled: true
+    # Off: it reviews only when asked, so its few free reviews go to the riskiest PRs.
+    enabled: false
     drafts: false
     # Review stacked PRs too, whose base is another PR's branch rather than main.
     base_branches:
