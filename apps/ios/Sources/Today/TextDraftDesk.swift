@@ -85,6 +85,30 @@ import Observation
         return left == 0 ? "No changes left" : left == 1 ? "1 change left" : "\(left) changes left"
     }
 
+    /// Show up now opening: the bubble's saved draft when it's for this friend, with its changes left and Undo (read back,
+    /// so closing the app loses nothing and uses no draft); else Nudge's first draft.
+    func open() async {
+        problem = nil
+        status = .writing("Writing a draft…")
+        let found = await Saving.send("Saved draft", pause: pause, clock: clock) { [api, id] in
+            await Self.saved(api, id: id)
+        }
+        guard case .saved(let saved) = found else {
+            // Not read: a first draft now would replace the saved one and use a draft. Opening it again tries again.
+            problem = "Couldn't get your draft. Close this and open it again, or write your own."
+            status = .idle
+            return
+        }
+        guard let words = saved.text, saved.friendId?.lowercased() == friendId.lowercased() else {
+            return await start()
+        }
+        given = words
+        text = words
+        left = saved.draftsLeft
+        // Which change it was isn't kept: Undo says "Changed it".
+        status = saved.undo.map { .changed(Change.words("").done, actionId: $0) } ?? .idle
+    }
+
     /// Nudge's first draft. With none (Nudge down, or today's 40 used), the bubble stays empty to type in.
     func start() async {
         status = .writing("Writing a draft…")
@@ -184,6 +208,30 @@ import Observation
                 return .saved(Drafted(text: drafted.text, draftsLeft: drafted.draftsLeft))
             case .badRequest: return .refused("bad_request")
             case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// The bubble's saved draft, whom it's for, the drafts left, and the change Undo can give back (`actionId`, or nil).
+    struct Saved: Sendable, Equatable {
+        let text: String?
+        let friendId: String?
+        let draftsLeft: Int
+        let undo: String?
+    }
+
+    /// GET /bubbles/:id/draft: the saved draft, read back. No AI call, nothing used.
+    nonisolated static func saved(_ api: Client, id: String) async -> Saving.Answer<Saved> {
+        do {
+            switch try await api.savedDraft(path: .init(id: id)) {
+            case .ok(let ok):
+                let found = try ok.body.json
+                return .saved(
+                    Saved(text: found.text, friendId: found.friendId, draftsLeft: found.draftsLeft, undo: found.undo))
+            case .conflict: return .refused("not_open")
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)

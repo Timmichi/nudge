@@ -29,12 +29,19 @@ export type DraftAnswer =
   | { status: "not_found" | "bad_request" }
   | { status: "not_open" | "no_drafts_left" | "draft_replaced" | "daily_limit" | "nudge_unavailable" };
 export type UndoAnswer = Drafted | { status: "not_found" | "not_open" | "nothing_to_undo" };
+// The saved draft as Show up now finds it: its words and whom it's for (null when there is none), the drafts left, and
+// the actionId Undo can give back now (null when the draft is a first draft or its change was given back).
+export type SavedDraft =
+  | { status: "saved"; text: string | null; friendId: string | null; draftsLeft: number; undo: string | null }
+  | { status: "not_found" | "not_open" };
 
 export interface DraftStore {
   // A draft for one of your open Text bubbles. `user` is your account as it really is (the caps count real days).
   draft(user: AiUser, now: Date, id: string, request: DraftRequest): Promise<DraftAnswer>;
   // Undo of the change `actionId`: the words from before it, and the change given back.
   undoDraft(userId: string, id: string, actionId: string): Promise<UndoAnswer>;
+  // The saved draft, read back when Show up now opens, so closing the app loses nothing and uses no draft.
+  readDraft(userId: string, id: string): Promise<SavedDraft>;
 }
 
 // Drafts used on this bubble: the requests that got one, a request tried again counted once, and none given back.
@@ -46,10 +53,11 @@ async function used(db: Db, bubbleId: string): Promise<number> {
   );
   return found.rows[0]?.n ?? 0;
 }
+const left = async (db: Db, bubbleId: string): Promise<number> => Math.max(0, DRAFTS - (await used(db, bubbleId)));
 const answer = async (db: Db, bubbleId: string, text: string): Promise<Drafted> => ({
   status: "drafted",
   text,
-  draftsLeft: Math.max(0, DRAFTS - (await used(db, bubbleId))),
+  draftsLeft: await left(db, bubbleId),
 });
 
 // The bubble's saved draft: its words, whom it's for, the request that made it (with when the call whose words were
@@ -153,6 +161,20 @@ export function draftStore(pool: pg.Pool, ai: Ai | null): DraftStore {
         );
         return answer(db, bubble.id, drafted.text);
       });
+    },
+
+    async readDraft(userId, id) {
+      const bubble = await readBubble(pool, userId, id);
+      if (bubble === null) return { status: "not_found" };
+      if (!isOpen(bubble)) return { status: "not_open" };
+      const draftsLeft = await left(pool, id);
+      const draft = await saved(pool, id);
+      // A draft that no longer fits the bubble (changed from Text, or its friend taken off it) is no draft, as a resend
+      // of it is draft_replaced.
+      const fits = bubble.countsAs === "text" && bubble.rows.some((r) => r.friend !== null && r.friend.id === draft.friendId);
+      if (!fits) return { status: "saved", text: null, friendId: null, draftsLeft, undo: null };
+      const undo = draft.before !== null && !draft.givenBack ? draft.actionId : null;
+      return { status: "saved", text: draft.text, friendId: draft.friendId, draftsLeft, undo };
     },
 
     // One step back only: when the bubble's draft is that change. The first time, the words before it come back and

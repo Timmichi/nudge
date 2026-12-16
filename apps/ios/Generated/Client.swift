@@ -3826,6 +3826,136 @@ internal struct Client: APIProtocol {
             }
         )
     }
+    /// A Text bubble's saved draft, read back when Show up now opens
+    ///
+    /// The saved draft and whom it's for (both null when there is none), the drafts left, and undo: the actionId Undo can give back now (the saved draft is a change not given back yet), else null. No AI call, nothing used. 409 not_open once it's done or deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/bubbles/{id}/draft`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/get(savedDraft)`.
+    internal func savedDraft(_ input: Operations.savedDraft.Input) async throws -> Operations.savedDraft.Output {
+        try await client.send(
+            input: input,
+            forOperation: Operations.savedDraft.id,
+            serializer: { input in
+                let path = try converter.renderedPath(
+                    template: "/v1/bubbles/{}/draft",
+                    parameters: [
+                        input.path.id
+                    ]
+                )
+                var request: HTTPTypes.HTTPRequest = .init(
+                    soar_path: path,
+                    method: .get
+                )
+                suppressMutabilityWarning(&request)
+                converter.setAcceptHeader(
+                    in: &request.headerFields,
+                    contentTypes: input.headers.accept
+                )
+                return (request, nil)
+            },
+            deserializer: { response, responseBody in
+                switch response.status.code {
+                case 200:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.savedDraft.Output.Ok.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.savedDraft.Output.Ok.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .ok(.init(body: body))
+                case 401:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.savedDraft.Output.Unauthorized.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.savedDraft.Output.Unauthorized.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .unauthorized(.init(body: body))
+                case 404:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.savedDraft.Output.NotFound.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.savedDraft.Output.NotFound.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .notFound(.init(body: body))
+                case 409:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.savedDraft.Output.Conflict.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.savedDraft.Output.Conflict.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .conflict(.init(body: body))
+                default:
+                    return .undocumented(
+                        statusCode: response.status.code,
+                        .init(
+                            headerFields: response.headerFields,
+                            body: responseBody
+                        )
+                    )
+                }
+            }
+        )
+    }
     /// A text message from Nudge for a Text bubble's friend
     ///
     /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.

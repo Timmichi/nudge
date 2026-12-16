@@ -95,9 +95,9 @@ struct ShowUpSheet: View {
                             api: store.api, bubble: id, friend: friend.id, clock: store.clock,
                             retryPause: store.retryPause)
                     store.drafts[key] = desk
-                    // A first draft that never came (the sheet closed too soon, or Nudge was down) is asked again
-                    // while the bubble is still empty; never over words you typed.
-                    if desk.leftWords == nil, !desk.isWriting, desk.text.isEmpty { await desk.start() }
+                    // The saved draft, or a first draft, once per desk; asked again while nothing came (the sheet
+                    // closed too soon, or Nudge was down) and the bubble is empty, never over words you typed.
+                    if desk.leftWords == nil, !desk.isWriting, desk.text.isEmpty { await desk.open() }
                 }
             }
         } footer: {

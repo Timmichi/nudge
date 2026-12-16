@@ -193,6 +193,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/bubbles/{id}/reroll`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/reroll/post(rerollNudge)`.
     func rerollNudge(_ input: Operations.rerollNudge.Input) async throws -> Operations.rerollNudge.Output
+    /// A Text bubble's saved draft, read back when Show up now opens
+    ///
+    /// The saved draft and whom it's for (both null when there is none), the drafts left, and undo: the actionId Undo can give back now (the saved draft is a change not given back yet), else null. No AI call, nothing used. 409 not_open once it's done or deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/bubbles/{id}/draft`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/get(savedDraft)`.
+    func savedDraft(_ input: Operations.savedDraft.Input) async throws -> Operations.savedDraft.Output
     /// A text message from Nudge for a Text bubble's friend
     ///
     /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.
@@ -722,6 +729,21 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// A Text bubble's saved draft, read back when Show up now opens
+    ///
+    /// The saved draft and whom it's for (both null when there is none), the drafts left, and undo: the actionId Undo can give back now (the saved draft is a change not given back yet), else null. No AI call, nothing used. 409 not_open once it's done or deleted.
+    ///
+    /// - Remark: HTTP `GET /v1/bubbles/{id}/draft`.
+    /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/get(savedDraft)`.
+    internal func savedDraft(
+        path: Operations.savedDraft.Input.Path,
+        headers: Operations.savedDraft.Input.Headers = .init()
+    ) async throws -> Operations.savedDraft.Output {
+        try await savedDraft(Operations.savedDraft.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// A text message from Nudge for a Text bubble's friend
