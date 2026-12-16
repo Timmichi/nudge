@@ -59,9 +59,13 @@ public struct TypedFieldRow: View {
             text: Binding {
                 text
             } set: {
-                // One line: Return runs the next step instead of adding a line.
-                text = $0.replacingOccurrences(of: "\n", with: "")
-                if $0.contains("\n") { onReturn() }
+                // One line: Return runs the next step instead of adding a line. Words pasted on several lines keep
+                // their first, and aren't a Return (from /code-review on #507).
+                if $0 == text + "\n" {
+                    onReturn()
+                } else {
+                    text = String($0.prefix { $0 != "\n" })
+                }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
@@ -92,7 +96,10 @@ public struct TypedFieldRowStates: View {
     @State private var day = "fri"
     @State private var time = ""
     @State private var nonsense = "xyz"
-    @FocusState private var typing: Bool
+    /// One keyboard each, so a tap gives that row the keyboard.
+    @FocusState private var dayTyping: Bool
+    @FocusState private var timeTyping: Bool
+    @FocusState private var nonsenseTyping: Bool
     let fields: Bool
 
     /// - Parameter fields: off for the snapshot test, which can't draw a text field.
@@ -102,15 +109,15 @@ public struct TypedFieldRowStates: View {
         VStack(spacing: NudgeSpace.m) {
             TypedFieldRow(
                 systemImage: "calendar", text: $day, prompt: "Type a day", label: "Day", answer: "Fri 27",
-                typing: $typing
+                typing: $dayTyping
             ) {}.drawn(fields)
             TypedFieldRow(
                 systemImage: "clock", text: $time, prompt: "Type a time", label: "Time", answer: "No time",
-                typing: $typing
+                typing: $timeTyping
             ) {}.drawn(fields)
             TypedFieldRow(
                 systemImage: "calendar", text: $nonsense, prompt: "Type a day", label: "Day", answer: nil,
-                typing: $typing
+                typing: $nonsenseTyping
             ) {}.drawn(fields)
         }
     }
