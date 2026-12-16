@@ -1,0 +1,51 @@
+name: Claude Code Review
+
+# Reviews each pull request once when it's ready (not on every push), and again when the
+# "claude-review" label is added. Spec-only and test-only changes are skipped.
+on:
+  pull_request:
+    types: [opened, ready_for_review, labeled]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "specs/**"
+      - "apps/ios/Tests/**"
+      - "apps/ios/UITests/**"
+      - "apps/api/**/*.test.ts"
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You did not write this code. Review this pull request for bugs that can happen to the
+            app's users (the founder and a few testers): wrong behaviour, crashes, data loss,
+            security (injection, auth, data exposure), and breaks of the rules in CLAUDE.md and
+            nudge-rebuild-spec.md. Check each finding against the code before you post it.
+            Skip style and naming. Post each finding as an inline comment on its line, saying
+            what goes wrong and when. If you find nothing, post one short comment saying so.
+          claude_args: |
+            --max-turns 30
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"
