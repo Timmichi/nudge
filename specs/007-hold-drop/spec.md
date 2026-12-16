@@ -94,7 +94,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
 - The tables and the API above are approved (E's changes on 2026-12-15).
 - **E** (2026-12-15, board "Exploring · Text draft, Change it"): "New draft" becomes **Change it**. Under the draft,
   three quick changes, **Warmer · Shorter · More casual**, and a field to say anything else, typed or by tap-to-talk
-  (tap the mic, say it, tap again; never on by itself, as in the action bar). Still 4 drafts in all (B): the first
+  (tap the mic, say it, ✓ to finish, ✕ to throw it away; never on by itself: the action bar's mic, `specs/010-nudge-agent`; typing until F9 builds it). Still 4 drafts in all (B): the first
   plus 3 changes, shown as "3 changes left". A change rewrites the words in the bubble, your hand edits included;
   while it writes, the old words fade under "Making it warmer…" and can't be edited, and Open Messages waits, so
   nothing typed meanwhile can be lost. "Made it warmer · Undo"
@@ -122,7 +122,7 @@ nudge comes with F8's nudges from notes (as F5 already says); until then they ar
   words; done from welcome back covers only the friends picked; at
   the cap no call is made; Show up now's done equals Did it (stars, rhythm renewed, Kept your word).
 - On your iPhone: each of the seven sheets from a promise and from a nudge; a real text opened with a draft;
-  Warmer, then Undo, then your own words by voice, then no changes left; a real
+  Warmer, then Undo, then your own words typed, then no changes left (by voice: F9's check); a real
   call started; directions opened; welcome back after leaving the app; Anything to remember; Remind
   me instead says Soon and is missing on a rhythm nudge; a Show up now started at 1 AM asks nothing at 4 AM
   (screenshots).

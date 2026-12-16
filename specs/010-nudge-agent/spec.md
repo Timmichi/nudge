@@ -66,6 +66,7 @@ decision, with their own tests).
   a plan for Noah."). No human name, no personality, never asks how you feel.
 - **Speaking** (Q29, decided 2026-12-14): **tap** the mic to start, ✓ to finish, ✕ to throw it away; there is no
   hold-to-talk anywhere. The box becomes a listening bar (✕, a waveform, a timer, ✓), with no words while talking.
+  The same mic is in the Text draft's Change it field (F6); checking it there by voice is part of F9's check.
   - Apple's speech-to-text on the phone (SpeechAnalyzer: free, the audio never leaves the phone). It is a system
     framework, not an AI service, so "never call an AI model from the phone" still holds.
   - Up to 2 minutes; the timer stops it there, never on a pause.
