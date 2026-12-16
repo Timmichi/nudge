@@ -192,6 +192,7 @@ public struct DayStrip: View {
         VStack(spacing: 6) {
             HStack(spacing: 5) {
                 Text("Today").font(NudgeFont.body(13, .bold, relativeTo: .footnote)).foregroundStyle(NudgeColor.ink)
+                    .lineLimit(1).fixedSize()
                 if total > 0 { count(on: false) }
             }
             StackedFaces(faces: todayFaces, limit: 3, dimOpen: true)
@@ -210,6 +211,10 @@ public struct DayStrip: View {
         }
         .font(NudgeFont.body(13, .bold, relativeTo: .footnote))
         .foregroundStyle(all ? NudgeColor.sage : on ? NudgeColor.nightCount : NudgeColor.ink)
+        // Always one line: on today's pill the check beside it squeezed "4 / 4" onto two (Tim, 2026-12-15). The pill
+        // grows to fit it instead.
+        .lineLimit(1)
+        .fixedSize()
         .animation(.snappy, value: done)
     }
 

@@ -45,16 +45,46 @@ struct DayStripTests {
         #expect(Set(heights).count == 1, "Heights on Today, Wed, Thu and Sat: \(heights)")
     }
 
+    /// Tim, 2026-12-15: on another day, today's pill wrapped "✓ 4 / 4" onto two lines once everything was answered,
+    /// pushing its photo down. Its count stays on one line, at the default and the largest standard text size. Break:
+    /// the check beside the count squeezing it, so "4 /" and "4" sit on two lines.
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+    func todaysPillKeepsItsCountOnOneLine(text: DynamicTypeSize) throws {
+        let pill = try #require(todayPill(done: 4, text: text))
+        // The count is the only green in the strip (all answered): the rows it covers. One line of it covers 0.15 of
+        // the strip's height at either text size (both grow together); two lines cover 0.35.
+        let rows = try #require(pill.greenRows(), "No green count drawn")
+        let share = Double(rows.count) / Double(pill.height)
+        #expect(share < 0.25, "The count covers \(share) of the strip's height")
+    }
+
+    /// The strip with Wed picked, so today shows as its pill: Jeun on today, `done` of 4 answered.
+    private func todayPill(done: Int, text: DynamicTypeSize) -> Pixels? {
+        render(
+            DayStrip(
+                todayFaces: [StripFace(name: "Jeun", count: 2)], done: done, total: 4,
+                days: [StripDay(id: "wed", name: "Wed", faces: [])], selected: 1, onSelect: { _ in }
+            )
+            .dynamicTypeSize(text))
+    }
+
     /// The strip on its own, Sat picked or Today, drawn in a window as on a phone.
     private func pixels(faces: [StripFace], picked: Bool) -> Pixels? {
-        let strip = DayStrip(
-            todayFaces: [], done: 0, total: 0, days: [StripDay(id: "sat", name: "Sat", faces: faces)],
-            selected: picked ? 1 : 0
-        )
-        .frame(width: 400)
-        // Dark: the picked day's tinted Liquid Glass (light mode) draws nothing when rendered from the layers, as this
-        // test does; dark mode draws the same words and photos on the chips' own recipe.
-        .environment(\.colorScheme, .dark)
+        render(
+            DayStrip(
+                todayFaces: [], done: 0, total: 0, days: [StripDay(id: "sat", name: "Sat", faces: faces)],
+                selected: picked ? 1 : 0
+            ))
+    }
+
+    /// A strip drawn in a window as on a phone, 400 pt wide.
+    private func render(_ view: some View) -> Pixels? {
+        let strip =
+            view
+            .frame(width: 400)
+            // Dark: the picked day's tinted Liquid Glass (light mode) draws nothing when rendered from the layers, as
+            // this test does; dark mode draws the same words and photos on the chips' own recipe.
+            .environment(\.colorScheme, .dark)
         let host = UIHostingController(rootView: strip)
         // No safe area: the window's would push the strip down and cut its bottom off.
         host.safeAreaRegions = []
@@ -100,6 +130,24 @@ private struct Pixels {
         }
         guard drawn else { return nil }
         self.bytes = bytes
+    }
+
+    /// The rows, top down, with a clearly green pixel (the all-answered count) anywhere in them; nil when there's none.
+    func greenRows() -> ClosedRange<Int>? {
+        var first: Int?
+        var last = 0
+        for row in 0..<height {
+            let green = (0..<width).contains { column in
+                let pixel = (row * width + column) * 4
+                let (red, green, blue) = (Int(bytes[pixel]), Int(bytes[pixel + 1]), Int(bytes[pixel + 2]))
+                return green > red + 40 && green > blue + 20
+            }
+            if green {
+                first = first ?? row
+                last = row
+            }
+        }
+        return first.map { $0...last }
     }
 
     /// The share of pixels, between two shares of the height (top down), that clearly differ from another image's:
