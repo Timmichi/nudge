@@ -34,7 +34,7 @@ public struct CountsAsChips: View {
 }
 
 /// Lays chips out left to right, starting a new line when the next one doesn't fit.
-private struct ChipFlow: Layout {
+struct ChipFlow: Layout {
     let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
