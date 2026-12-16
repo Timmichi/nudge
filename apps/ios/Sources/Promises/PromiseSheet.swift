@@ -142,8 +142,7 @@ struct PromiseSheet: View {
 
     /// The board's promise sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G): the
     /// words as the title, then the day, time and Counts as in one card; swiped up, Details and Place, and who's on it.
-    /// A new promise keeps who and What in their boxes at the top ("Remove the name"), and its full height, until its
-    /// own look (I5).
+    /// A new promise is the same glass with What in its box at the top ("Remove the name") in place of the title.
     private var card: some View {
         NudgeSheet(
             eyebrow: eyebrow, eyebrowEnd: promise.map { "· \(dayWords($0.day))" },
@@ -152,7 +151,6 @@ struct PromiseSheet: View {
             editableTitle: promise == nil ? nil : $draft.text, titlePrompt: "What will you do?"
         ) {
             if promise == nil {
-                who
                 WhatField(text: $draft.text, names: friends.map { Self.firstName($0.shortName) })
             }
             if !renewing.isEmpty {
@@ -210,7 +208,7 @@ struct PromiseSheet: View {
                     NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
                 }
             }
-            if promise != nil { who }
+            who
         } footer: {
             footer
         }

@@ -37,7 +37,8 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         XCTAssertLessThanOrEqual(what.frame.maxY, keyboard.frame.minY, "What should stay above the keyboard")
 
         // Dragging the fields down puts the keyboard away; the buttons are where they were.
-        dragDown(from: app.staticTexts["Only you see this. Nobody on it is told."], in: app)
+        // From the day's row: the lock line is below the fold now (New promise fits, I5).
+        dragDown(from: app.buttons["promise-day"], in: app)
         XCTAssertTrue(waitUntil { !keyboard.exists }, "Dragging the fields down should put the keyboard away")
         sleep(1)
         assertSame(promise.frame, start, "Promise it should be where it was once the keyboard is gone")
@@ -111,10 +112,16 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         let app = try launchWithJeun()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
+        // Details is below the fold (New promise fits, I5): swipe the sheet up from its grabber first.
+        let what = app.textFields["What will you do?"]
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 50))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
         // Details: the first "Optional" field below its label (Place, further down, is one too). It takes several
         // lines; iOS 26 shows it as a text field, earlier versions as a text view.
         let label = app.staticTexts["Details"]
-        XCTAssertTrue(label.waitForExistence(timeout: 5), "Make a promise should open the card, with Details")
+        XCTAssertTrue(label.waitForExistence(timeout: 5), "Swiping the card up should show Details")
         let kinds = [XCUIElement.ElementType.textField, .textView].map(\.rawValue)
         let fields = app.descendants(matching: .any).matching(
             NSPredicate(format: "placeholderValue == 'Optional' AND elementType IN %@", kinds))
@@ -170,9 +177,12 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: end)
     }
 
+    /// Within 3 points, as for every fitted sheet (`testAFittedSheetsButtonsStayPut`): New promise fits now (I5), and a
+    /// fitted sheet floats a little smaller than the screen; iOS lifts it to full height for the keyboard, drawn at
+    /// full size, which moves and grows its buttons by about 2 points.
     private func assertSame(_ frame: CGRect, _ start: CGRect, _ message: String) {
-        XCTAssertEqual(frame.minY, start.minY, accuracy: 1, message)
-        XCTAssertEqual(frame.height, start.height, accuracy: 1, message)
+        XCTAssertEqual(frame.minY, start.minY, accuracy: 3, message)
+        XCTAssertEqual(frame.height, start.height, accuracy: 3, message)
     }
 
     private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {

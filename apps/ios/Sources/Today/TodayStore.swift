@@ -548,17 +548,10 @@ enum TodaySheet {
     /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
     case promiseDay(String)
 
-    /// How tall: a new promise's card needs the whole height; a promise's own sheet (its title and card, the rest a
-    /// swipe up away; frame Sheet/details · promise), a question, Pick a new day's seven days (full height once
-    /// "Another date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge),
-    /// are as tall as what's on them.
-    var height: NudgeSheetHeight {
-        switch self {
-        case .card(.new): .full
-        case .card(.edit), .addTime, .nudge, .promiseDay, .showUp, .cantMakeIt, .stillWant, .stillWantNudge, .newDay:
-            .fit
-        }
-    }
+    /// How tall: every sheet on Today is as tall as what's on it; a promise's, new or not, keeps the rest a swipe up
+    /// away (frames Sheet/details · promise and Sheet/new-promise), Pick a new day fits its seven days (full height
+    /// once "Another date…" shows the month), and a nudge's fields and four answers (frame Sheet/details · rhythm nudge).
+    var height: NudgeSheetHeight { .fit }
 
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
