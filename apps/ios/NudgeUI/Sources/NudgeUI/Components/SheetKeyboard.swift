@@ -1,0 +1,116 @@
+import SwiftUI
+import UIKit
+
+/// How a sheet's keyboard goes away (Tim, 2026-12-16, edit in place): a drag down on the fields, a tap anywhere outside
+/// a field, or the icon on `KeyboardStrip`. There's no Done word: nothing on a sheet waits for one.
+enum SheetKeyboard {
+    static func putAway() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+/// A thin strip along the keyboard's top edge, in the keyboard's own colour, with the hide-keyboard icon at its right:
+/// how a field of several lines (Details), where Return only adds a line, lets the buttons under the keyboard be reached.
+struct KeyboardStrip: View {
+    var body: some View {
+        HStack {
+            Spacer()
+            Button(action: SheetKeyboard.putAway) {
+                Image(systemName: "keyboard.chevron.compact.down")
+                    .font(NudgeFont.body(17, .regular, relativeTo: .body))
+                    .foregroundStyle(NudgeColor.ink)
+                    // A full 44 to tap, drawn no taller than the strip.
+                    .frame(width: 44, height: 40)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Hide keyboard")
+            .accessibilityIdentifier("keyboard-strip-hide")
+        }
+        // The icon's right edge near the sheet's content edge, clear of the screen's rounded corner.
+        .padding(.horizontal, NudgeSpace.m)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
+    }
+}
+
+/// Puts the keyboard away on a drag down or a tap outside a text field anywhere in the sheet's window, without taking
+/// either from what's under the finger: the tap still presses the row it lands on, and the drag still scrolls.
+struct KeyboardAwayGestures: UIViewRepresentable {
+    /// A drag that put the keyboard away is still under the finger (true), or has let go (false): until then the sheet
+    /// stays open, so the rest of that drag can't close it.
+    let keyboardUp: Bool
+    let dragging: (Bool) -> Void
+
+    func makeUIView(context: Context) -> Catcher { Catcher() }
+    func updateUIView(_ view: Catcher, context: Context) {
+        view.keyboardUp = keyboardUp
+        view.dragging = dragging
+    }
+
+    final class Catcher: UIView, UIGestureRecognizerDelegate {
+        var keyboardUp = false
+        var dragging: (Bool) -> Void = { _ in }
+        /// This drag put the keyboard away.
+        private var putItAway = false
+        private lazy var tap: UITapGestureRecognizer = {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+            tap.cancelsTouchesInView = false
+            tap.delaysTouchesEnded = false
+            tap.delegate = self
+            return tap
+        }()
+        private lazy var drag: UIPanGestureRecognizer = {
+            let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+            drag.cancelsTouchesInView = false
+            drag.delaysTouchesEnded = false
+            drag.delegate = self
+            return drag
+        }()
+
+        // On the window, so a tap on the sheet's glass, its words or its buttons counts, not only on this view.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            for recognizer in [tap, drag] {
+                recognizer.view?.removeGestureRecognizer(recognizer)
+                window?.addGestureRecognizer(recognizer)
+            }
+        }
+
+        @objc private func tapped() { SheetKeyboard.putAway() }
+
+        /// Down by a thumb's width, more down than sideways.
+        @objc private func dragged(_ drag: UIPanGestureRecognizer) {
+            switch drag.state {
+            case .changed:
+                let moved = drag.translation(in: drag.view)
+                guard keyboardUp, !putItAway, moved.y > 44, moved.y > abs(moved.x) else { return }
+                putItAway = true
+                dragging(true)
+                SheetKeyboard.putAway()
+            case .ended, .cancelled, .failed:
+                guard putItAway else { return }
+                putItAway = false
+                dragging(false)
+            default:
+                break
+            }
+        }
+
+        /// A tap in a text field types there instead.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard recognizer === tap else { return true }
+            var view = touch.view
+            while let shown = view {
+                if shown is UITextField || shown is UITextView { return false }
+                view = shown.superview
+            }
+            return true
+        }
+
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool { true }
+    }
+}

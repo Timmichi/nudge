@@ -20,7 +20,7 @@ final class TextDraftJourneyTests: XCTestCase {
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         what.tap()
         what.typeText("Wish him luck before Thursday")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["keyboard-strip-hide"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Counts as'")).firstMatch.tap()
         app.buttons["Text"].firstMatch.tap()
         app.buttons["Promise it"].tap()
@@ -49,7 +49,7 @@ final class TextDraftJourneyTests: XCTestCase {
         XCTAssertTrue(waitUntil { words.isEnabled }, "The draft should be editable once Nudge is done")
         words.tap()
         words.typeText(" See you!")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["keyboard-strip-hide"].tap()
         let grabber = app.buttons["Sheet Grabber"].firstMatch.coordinate(
             withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grabber.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))

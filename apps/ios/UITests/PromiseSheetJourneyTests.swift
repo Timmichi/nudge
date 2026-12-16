@@ -36,7 +36,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
 
         what.tap()
         what.typeText("Basketball")
-        app.buttons["keyboard-done"].tap()
+        app.buttons["keyboard-strip-hide"].tap()
         app.buttons["Promise it"].tap()
         // The tab at the bottom (the day strip has a "Today" too).
         let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex.filter(\.isHittable)
@@ -97,7 +97,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         what.tap()
         what.typeText("Basketball")
-        app.buttons["keyboard-done"].tap()
+        app.buttons["keyboard-strip-hide"].tap()
         sleep(1)
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 80))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))

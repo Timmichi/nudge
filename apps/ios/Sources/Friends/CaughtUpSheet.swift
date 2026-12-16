@@ -53,7 +53,7 @@ struct CaughtUpSheet: View {
             .disabled(kind == nil)
             NudgeButton("Cancel", kind: .quiet, action: close).disabled(isSaving)
         }
-        .interactiveDismissDisabled(isSaving)
+        .nudgeSheetStaysOpen(isSaving)
         // After midnight "Yesterday" is another day: work the week out again, keeping a choice still in it.
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) {
             _ in

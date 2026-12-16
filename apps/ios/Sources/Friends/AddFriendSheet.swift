@@ -65,7 +65,7 @@ struct AddFriendSheet: View {
                 nameStep
             }
         }
-        .interactiveDismissDisabled(isAdding)
+        .nudgeSheetStaysOpen(isAdding)
     }
 
     private var nameStep: some View {

@@ -213,7 +213,7 @@ struct PromiseSheet: View {
             footer
         }
         .disabled(saving)
-        .interactiveDismissDisabled(saving || changed)
+        .nudgeSheetStaysOpen(saving || changed)
     }
 
     /// "New promise", or "Promise · Sam" before the day ("· Sat 28"), which always shows whole.

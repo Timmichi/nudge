@@ -105,10 +105,10 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].isHittable, "Cancel should be tappable once the keyboard is gone")
     }
 
-    /// Done on the keyboard (Tim, 2026-12-15). Break: no Done on a sheet's keyboard, so in Details, where Return only
-    /// adds a line, the keyboard can't be put away without a drag and "Promise it" stays under it.
+    /// The strip on the keyboard (Tim, 2026-12-16). Break: no way but a drag to put the keyboard away from Details,
+    /// where Return only adds a line, so "Promise it" stays under it.
     @MainActor
-    func testDoneOnTheKeyboardShowsTheButtons() throws {
+    func testTheKeyboardStripShowsTheButtons() throws {
         let app = try launchWithJeun()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
@@ -135,12 +135,47 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping Details should bring the keyboard up")
         details.typeText("Bring the ball\n")
         XCTAssertTrue(keyboard.exists, "Return in Details adds a line; the keyboard stays")
-        let done = app.buttons["keyboard-done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5), "The keyboard should have Done on its top edge")
-        attachScreenshot(named: "keyboard-done")
-        done.tap()
-        XCTAssertTrue(waitUntil { !keyboard.exists }, "Done should put the keyboard away")
+        let hide = app.buttons["keyboard-strip-hide"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "The keyboard should have the strip on its top edge")
+        attachScreenshot(named: "keyboard-strip")
+        hide.tap()
+        XCTAssertTrue(waitUntil { !keyboard.exists }, "The strip's icon should put the keyboard away")
         XCTAssertTrue(app.buttons["Promise it"].isHittable, "Promise it should be tappable once the keyboard is gone")
+    }
+
+    /// Edit in place (Tim, 2026-12-16): "Dragging down to close out the keyboard is a cool method, but then … it
+    /// condenses everything." Break: a tap outside a field leaving the keyboard up, the strip's icon missing, or the
+    /// sheet shrinking back under what was just typed once the keyboard goes, any of the three ways.
+    @MainActor
+    func testTheKeyboardGoesThreeWaysAndTheSheetKeepsItsHeight() throws {
+        let app = try launchWithJeun()
+        app.buttons["Jeun"].press(forDuration: 1)
+        app.buttons["Make a promise"].tap()
+        let what = app.textFields["What will you do?"]
+        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        sleep(1)
+        let keyboard = app.keyboards.firstMatch
+        let eyebrow = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'New promise'")).firstMatch
+        var top: CGFloat?
+        let ways: [(String, () -> Void)] = [
+            ("a tap outside", { eyebrow.tap() }),
+            ("the strip", { app.buttons["keyboard-strip-hide"].tap() }),
+            ("a drag", { self.dragDown(from: app.buttons["promise-day"], in: app) }),
+        ]
+        for (way, putAway) in ways {
+            what.tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping What should bring the keyboard up")
+            sleep(1)
+            // Where the sheet's top is while typing: iOS opens it to full height for the keyboard.
+            if top == nil { top = eyebrow.frame.minY }
+            putAway()
+            XCTAssertTrue(waitUntil { !keyboard.exists }, "\(way) should put the keyboard away")
+            sleep(1)
+            attachScreenshot(named: "keyboard-gone-\(way)")
+            XCTAssertEqual(
+                eyebrow.frame.minY, try XCTUnwrap(top), accuracy: 3, "The sheet should keep its height after \(way)")
+            XCTAssertTrue(app.buttons["Promise it"].isHittable, "Promise it should show after \(way)")
+        }
     }
 
     /// Signs in fresh and adds Jeun, landing on Friends with Jeun in the list.
