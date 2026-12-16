@@ -10,9 +10,9 @@ import SwiftUI
 /// by accident while typing), and never move into the fields. The fields still scroll clear of the keyboard, so the one
 /// being typed in stays in view, and dragging them down puts the keyboard away.
 ///
-/// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone and keeps that height
-/// while it's open; `more` shows below it once the sheet is swiped up, and what opens in the content (the time wheel)
-/// scrolls rather than growing the sheet.
+/// A sheet with `more` (a promise's sheet, Tim 2026-12-15) opens as tall as its content alone; `more` shows below it
+/// once the sheet is swiped up (or straight away when the content already fills the screen). What opens in the content
+/// with `shownWholeInSheet()` (the time wheel) scrolls into view rather than growing the sheet.
 public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let eyebrow: String?
     let eyebrowEnd: String?
@@ -34,6 +34,11 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     @State private var footerHeight: CGFloat = 0
     /// How tall the words at the top and the content are, without `more`.
     @State private var contentHeight: CGFloat = 0
+    /// How tall what's open with `shownWholeInSheet()` is: the sheet doesn't grow for it.
+    @State private var heldHeight: CGFloat = 0
+    /// How tall the sheet is on screen, and whether it's shorter than its content asked for (the screen's too short).
+    @State private var shownHeight: CGFloat = 0
+    @State private var cutShort = false
     /// The tallest this sheet has been. A fitted sheet grows when something is added (an error line, "Earlier?"'s
     /// days) but never shrinks while it's open. It grows upward from its bottom edge, so its buttons stay put.
     @State private var tallest: CGFloat = 0
@@ -45,8 +50,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     private var keyboardOverButtons: Bool { keyboardTop < footerTop + footerHeight }
     @Environment(\.nudgeSheetFit) private var fit
     @Environment(\.nudgeSheetExpanded) private var expanded
-    /// `more` shows: swiped up to full height, or anywhere but a fitted sheet (a preview).
-    private var moreShown: Bool { expanded?.wrappedValue ?? true }
+    /// `more` shows: swiped up to full height; a sheet the screen can't open as tall as its content, which no swipe
+    /// would open further; or anywhere but a fitted sheet (a preview).
+    private var moreShown: Bool { expanded?.wrappedValue ?? true || cutShort }
 
     /// - Parameters:
     ///   - eyebrow: the small line at the top ("PROMISE · NOAH · SAT 28"), in ink soft like every label. Always one
@@ -88,7 +94,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             // The fields scroll clear of the keyboard as before; with it down, they keep room for the buttons too.
             ScrollViewReader { scroller in
                 ScrollView {
-                    fields.environment(\.nudgeSheetScroller, scroller)
+                    fields.environment(\.nudgeSheetScroller, scroller).environment(\.nudgeSheetHeld, $heldHeight)
                 }
                 // While the keyboard is up the fields always drag, even when they fit above it, so dragging them down
                 // takes the keyboard with the finger and uncovers the buttons, rather than moving the sheet.
@@ -131,14 +137,27 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardTop = .infinity
         }
+        // While the keyboard is up a drag on the fields scrolls them and puts it away, as on every sheet; otherwise a
+        // swipe up on a sheet with `more` opens it.
+        .onChange(of: keyboardTop == .infinity, initial: true) { _, keyboardAway in
+            fit?.wrappedValue.swipeOpens = folds && keyboardAway
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            shownHeight = $0
+        }
+        // Once the sheet has settled: while it rises it's shorter than it will be.
+        .task(id: shownHeight) {
+            guard folds, tallest > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            cutShort = shownHeight + 2 < tallest
+        }
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
             let height = fittedHeight
             guard height > tallest, footerHeight > 0, folds ? contentHeight > 0 : fieldsHeight > 0 else { return }
-            // With `more`, the height it opened at stays (frame "G · Change the time": the content scrolls).
-            guard !folds || tallest == 0 else { return }
             tallest = height
-            fit?.wrappedValue = SheetFit(height: height, folds: folds)
+            fit?.wrappedValue.height = height
         }
     }
 
@@ -146,7 +165,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     private var fittedHeight: CGFloat {
         let fields =
             folds ? NudgeSheetSpace.top + contentHeight + NudgeSheetSpace.toButtons - NudgeSpace.s : fieldsHeight
-        return fields + footerHeight
+        return fields - heldHeight + footerHeight
     }
 
     /// The words at the top and the sheet's own content, then `more`, with the gap down to the buttons.
@@ -266,24 +285,29 @@ private struct SheetTitleField: View {
     let prompt: String
 
     var body: some View {
-        TextField(
-            "Title",
-            text: Binding {
-                text
-            } set: {
-                guard $0.contains("\n") else {
-                    text = $0
-                    return
-                }
-                text = $0.replacingOccurrences(of: "\n", with: "")
-                UIApplication.shared.sendAction(
-                    #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            },
-            prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
-        )
-        .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-        .submitLabel(.done)
-        .accessibilityIdentifier("sheet-title")
+        VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+            TextField(
+                "Title",
+                text: Binding {
+                    text
+                } set: {
+                    // At most What's 40 characters, as the server checks them.
+                    text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
+                    guard $0.contains("\n") else { return }
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                },
+                prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
+            )
+            .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+            .submitLabel(.done)
+            .accessibilityIdentifier("sheet-title")
+            // "9 left" from 30 characters on, as on What.
+            if let counter = WhatField.counter(for: text) {
+                Text(counter).font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                    .accessibilityLabel("\(max(0, WhatField.limit - text.count)) characters left")
+            }
+        }
     }
 }
 
@@ -325,21 +349,31 @@ extension View {
 
 private struct ShownWholeInSheet: ViewModifier {
     @Environment(\.nudgeSheetScroller) private var scroller
+    @Environment(\.nudgeSheetHeld) private var held
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        content.id(id).task {
-            // Once it's laid out, so the scroll knows where it ends.
-            try? await Task.sleep(for: .milliseconds(50))
-            withAnimation(NudgeMotion.settle) { scroller?.scrollTo(id, anchor: .bottom) }
-        }
+        content.id(id)
+            // In the same layout pass as the content's own height, so the sheet never grows for it.
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                held?.wrappedValue = $0
+            }
+            .onDisappear { held?.wrappedValue = 0 }
+            .task {
+                // Once it's laid out, so the scroll knows where it ends.
+                try? await Task.sleep(for: .milliseconds(50))
+                withAnimation(NudgeMotion.settle) { scroller?.scrollTo(id, anchor: .bottom) }
+            }
     }
 }
 
-/// How tall a fitted sheet's content is, and whether more is below the fold.
+/// How tall a fitted sheet's content is, and whether a swipe up on it opens it to full height (more is below its fold
+/// and the keyboard is away).
 struct SheetFit: Equatable {
     var height: CGFloat = 0
-    var folds = false
+    var swipeOpens = false
 }
 
 extension EnvironmentValues {
@@ -347,6 +381,8 @@ extension EnvironmentValues {
     @Entry var nudgeSheetFit: Binding<SheetFit>?
     /// Scrolls a sheet's fields, for `shownWholeInSheet()`.
     @Entry var nudgeSheetScroller: ScrollViewProxy?
+    /// Where `shownWholeInSheet()` writes how tall it is.
+    @Entry var nudgeSheetHeld: Binding<CGFloat>?
     /// Set to true to open a fitted sheet to full height, for something that needs the room and would otherwise
     /// make the sheet grow under the finger (Pick a new day's month calendar). Nil in a sheet that's already full.
     @Entry public var nudgeSheetExpanded: Binding<Bool>?
@@ -448,7 +484,7 @@ private struct SheetHeight<Sheet: View>: View {
                 }
             )
             // A swipe up on a sheet with more below its fold opens it to full height; on any other, the fields scroll.
-            .presentationContentInteraction(content.folds ? .resizes : .scrolls)
+            .presentationContentInteraction(content.swipeOpens ? .resizes : .scrolls)
     }
 
     private var fitted: PresentationDetent {
