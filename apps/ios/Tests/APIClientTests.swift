@@ -22,7 +22,8 @@ final class StubTransport: ClientTransport, @unchecked Sendable {
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
     ) async throws -> (HTTPResponse, HTTPBody?) {
         requests.append(request)
-        if let body { bodies.append(try await String(collecting: body, upTo: 10_000)) }
+        // Room for the chat's longest message: 2,000 characters and 10 turns of 2,000.
+        if let body { bodies.append(try await String(collecting: body, upTo: 100_000)) }
         var response = HTTPResponse(status: status)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
