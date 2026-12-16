@@ -31,6 +31,8 @@ public struct ComponentsGallery: View {
                 SettlePill("3 to settle · closes 8:40 PM") {}
                 Text("Text draft").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 TextDraftStates()
+                Text("Stars sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                StarsSheetStates()
                 Text("Promise card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 PromiseCardStates()
                 Text("Field group").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -114,6 +116,9 @@ extension ComponentsGallery {
         let face: (String) -> StripFace = { StripFace(name: $0) }
         return VStack(spacing: NudgeSpace.l) {
             TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 45).padding(.horizontal, -NudgeSpace.page)
+            // Within 100 of the week's limit the stars chip shows the week.
+            TodayHeader(date: "Tue, Nov 24", streak: 41, stars: 1210, week: (770, 800)).padding(
+                .horizontal, -NudgeSpace.page)
             DayStrip(
                 todayFaces: [
                     StripFace(name: "Sam", count: 2), face("Noah"), face("Priya Shah"), face("Leo"),

@@ -4,6 +4,8 @@ import SwiftUI
 public struct Chip: View {
     let icon: AnyView
     let text: String?
+    /// Quieter words after the number (" / 800").
+    let after: String?
     let label: String
     let action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -18,14 +20,20 @@ public struct Chip: View {
     ) {
         self.icon = AnyView(Image(systemName: systemImage).foregroundStyle(tint))
         self.text = text
+        self.after = nil
         self.label = label
         self.action = action
     }
 
     /// A chip with drawn art for its icon (the streak's flame, the stars' star).
-    public init(text: String? = nil, label: String, action: (() -> Void)? = nil, @ViewBuilder icon: () -> some View) {
+    /// - Parameter after: quieter, smaller words after the number, such as the week's limit in "770 / 800".
+    public init(
+        text: String? = nil, after: String? = nil, label: String, action: (() -> Void)? = nil,
+        @ViewBuilder icon: () -> some View
+    ) {
         self.icon = AnyView(icon())
         self.text = text
+        self.after = after
         self.label = label
         self.action = action
     }
@@ -43,7 +51,11 @@ public struct Chip: View {
             icon.accessibilityHidden(true)
             // A number rolls to its new value (the stars counting up as they land).
             if let text {
-                Text(text).foregroundStyle(NudgeColor.ink).lineLimit(1).contentTransition(.numericText())
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(text).foregroundStyle(NudgeColor.ink).contentTransition(.numericText())
+                    if let after { Text(after).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft) }
+                }
+                .lineLimit(1)
             }
         }
         .font(NudgeFont.chip)
