@@ -62,14 +62,13 @@ struct TextDraftPart: View {
     }
 }
 
-/// Text's buttons: Messages with the draft (it waits while Nudge writes, so nothing typed meanwhile is lost), and,
-/// until welcome back asks how it went (task I5), "We texted" to finish it here.
+/// Text's button: Messages with the draft (it waits while Nudge writes, so nothing typed meanwhile is lost). Welcome
+/// back asks whether you sent it once you're back (frame `Show up · Text`).
 struct TextDraftButtons: View {
     let desk: TextDraftDesk
     let friend: TodayBoard.Friend
-    let done: String
-    let finish: () -> Void
-    @Environment(\.openURL) private var openURL
+    /// Opens Messages with this link.
+    let open: (URL) -> Void
 
     var body: some View {
         let empty = desk.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -77,7 +76,6 @@ struct TextDraftButtons: View {
             Task { await openMessages() }
         }
         .disabled(desk.isWriting || empty)
-        NudgeButton(done, systemImage: "checkmark", kind: .soft, action: finish)
     }
 
     /// Messages, to their number from Contacts when there's one (a mobile first), else with nobody picked yet.
@@ -87,7 +85,9 @@ struct TextDraftButtons: View {
             let found = await Task.detached { ContactNumbers.lookUp(contact) }.value
             if case .numbers(let numbers) = found { number = Self.textable(numbers)?.digits }
         }
-        if let link = TextDraftDesk.messagesLink(to: number, body: desk.text) { openURL(link) }
+        if let link = TextDraftDesk.messagesLink(to: number, body: desk.text) {
+            open(link)
+        }
     }
 
     /// The number a text goes to: a mobile or iPhone one first, else the first.
