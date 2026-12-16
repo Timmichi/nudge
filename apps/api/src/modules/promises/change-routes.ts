@@ -32,7 +32,11 @@ const PromiseIt = z.object({
   details: Details.optional(),
   countsAs: z.enum(countsAsKinds).optional(),
   place: Place.optional(),
+  // The app's id for this tap: a resend with it answers the same changeId (or, once undone, the nudge as it is).
+  actionId: z.uuid().optional(),
 });
+// The promise, as before, plus changeId for Undo: left out for a promise made before Undo could take it back.
+const PromisedShape = BubbleShape.and(z.object({ changeId: z.string().optional() }));
 // changeId: a move, for Undo; left out when the day didn't change.
 const ChangedShape = z.object({ bubble: BubbleShape, changeId: z.string().optional() });
 const Conflict = z.object({ error: z.enum(["locked_on_its_day", "not_open"]) });
@@ -100,20 +104,28 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
           summary: "Promise a nudge: it becomes the promise, with a day",
           description:
             "The nudge itself becomes the promise (it isn't copied), its day first set, each friend promised today. " +
-            "Already a promise: answered as it is. 400 past_day for a day before today; 400 past_due_day for a rhythm " +
-            "nudge's day after its due day (overdue: after today plus 7); 409 not_open when it was already answered.",
+            "Answers changeId, for Undo (POST /v1/bubbles/:id/undo gives back the same nudge for about 10 s, unless it " +
+            "was edited or a catch-up with a friend on it renewed their rhythm since). A resend with the same actionId " +
+            "answers the same changeId, or once undone the nudge as it is; actionId is optional (the server makes one). " +
+            "Already a promise: answered as it is, with its changeId unless that was undone (Undo still answers 409 too_late once 10 s or an edit has passed). 400 past_day for a " +
+            "day before today; 400 past_due_day for a rhythm nudge's day after its due day (overdue: after today plus " +
+            "7); 409 not_open when it was already answered.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: PromiseIt,
-          response: { 200: BubbleShape, 400: PromiseRefused, 401: Unauthorized, 404: NotFound, 409: NotOpen },
+          response: { 200: PromisedShape, 400: PromiseRefused, 401: Unauthorized, 404: NotFound, 409: NotOpen },
         },
       },
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayFor(account, clock());
-        const result = await bubbles.promise(request.userId, now.date, request.params.id, request.body);
-        if (result.status === "promised") return present(result.bubble, now);
+        const moment = clock();
+        const now = todayFor(account, moment);
+        const result = await bubbles.promise(request.userId, now.date, moment, request.params.id, request.body);
+        if (result.status === "promised") {
+          const bubble = present(result.bubble, now);
+          return result.changeId === null ? bubble : { ...bubble, changeId: result.changeId };
+        }
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status === "past_day" || result.status === "past_due_day") return reply.code(400).send({ error: result.status });
         if (result.status === "bad_place") return reply.code(400).send({ error: "bad_request" });

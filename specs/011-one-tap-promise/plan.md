@@ -18,12 +18,11 @@ one tap", the rhythm nudge's day row, Remind me instead, the details sheet, the 
    card; swipe up for details and who's on it.
 4. While you change anything on a sheet, Save and Cancel take the buttons' place.
 
-## API (`apps/api`): one change, for Tim's OK first
+## API (`apps/api`): one change (OK'd by Tim, 2026-12-15)
 
 Promising a nudge already works with the defaults: `POST /v1/bubbles/:id/promise` with only `day` keeps the nudge's
 words, details and kind (`promises/change.ts` `promise`). Undo doesn't: that route writes no `bubble_changes` row and
-answers no `changeId`, so `POST /v1/bubbles/:id/undo` has nothing to take back. Proposed (S1, built only after
-Tim's OK):
+answers no `changeId`, so `POST /v1/bubbles/:id/undo` has nothing to take back. S1, OK'd by Tim on 2026-12-15:
 
 - **Migration** (the next free number after F7's): `bubble_changes_kind` gains `promised`, replaced NOT VALID then
   validated as `0012` does.
