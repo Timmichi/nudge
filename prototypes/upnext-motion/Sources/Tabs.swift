@@ -25,7 +25,7 @@ enum AppTab: CaseIterable {
 }
 
 /// Each page draws its own background: Today its sky and bubbles, the others plain white. Today stays mounted
-/// (hidden, not rebuilt) so its board keeps its state; the pages swap in one frame, as in the app. The chrome (the
+/// (hidden, not rebuilt) so its board keeps its state; the pages crossfade on the chrome's spring, as in the app. The chrome (the
 /// bottom group, the drawer) lives here, above the pages, so it never restarts on a tab change.
 struct RootView: View {
     let resetTuning: () -> Void
@@ -57,6 +57,16 @@ struct RootView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chrome.pageWidth = $0 }
         .environment(chrome)
         .sensoryFeedback(.selection, trigger: chrome.tab)
+        .task {
+            // For the recordings only: launched with `-demoTabs YES`, the tabs step on their own.
+            guard UserDefaults.standard.bool(forKey: "demoTabs") else { return }
+            let steps: [AppTab] = [.friends, .comingUp, .today]
+            try? await Task.sleep(for: .seconds(1.5))
+            for step in steps + steps {
+                withAnimation(chromeAnimation(reduceMotion)) { chrome.select(step) }
+                try? await Task.sleep(for: .seconds(1.6))
+            }
+        }
     }
 
     private var page: some View {
@@ -64,8 +74,11 @@ struct RootView: View {
             UpNextView(resetTuning: resetTuning)
                 .opacity(chrome.tab == .today ? 1 : 0)
                 .allowsHitTesting(chrome.tab == .today)
-            if chrome.tab != .today {
-                ListPage(tab: chrome.tab)
+            // As in the app (spec 009): every page stays mounted and crossfades on the chrome's spring.
+            ForEach([AppTab.comingUp, .friends, .notes], id: \.self) { page in
+                ListPage(tab: page)
+                    .opacity(chrome.tab == page ? 1 : 0)
+                    .allowsHitTesting(chrome.tab == page)
             }
         }
         .ignoresSafeArea(.keyboard)
@@ -78,6 +91,17 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { BottomChrome() }
+        // For the recordings only: which option this is, in large type.
+        .overlay {
+            if UserDefaults.standard.bool(forKey: "demoTabs") {
+                Text(chrome.titleRolls ? "A\nline + title roll" : "B\nline rolls only")
+                    .font(.system(size: 34, weight: .heavy)).multilineTextAlignment(.center)
+                    .foregroundStyle(.white).padding(.horizontal, 22).padding(.vertical, 14)
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Color.black.opacity(0.75)))
+                    .offset(y: 120)
+                    .allowsHitTesting(false)
+            }
+        }
         // Swipe in from the left edge to pull the drawer open.
         .overlay(alignment: .leading) {
             if !chrome.drawerOpen && chrome.input == nil {
@@ -141,6 +165,8 @@ struct ListPage: View {
                 }
             }
             .padding(.horizontal, 22)
+            // The big title where Today's sits, so on a tab change it rolls (A) or fades (B) in one place.
+            .padding(.top, -10)
         }
         .contentMargins(.bottom, 150, for: .scrollContent)
         .scrollEdgeEffectStyle(.soft, for: .top)
@@ -149,9 +175,8 @@ struct ListPage: View {
         .safeAreaBar(edge: .top) { header }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
             scrolled = y
-            condense(at: y)
+            if chrome.tab == tab { condense(at: y) }
         }
-        .onDisappear { chrome.condensed = false }
         .background(PageBackground().ignoresSafeArea())
     }
 
@@ -181,9 +206,12 @@ struct ListPage: View {
         HStack(spacing: 10) {
             MenuButton()
             ZStack(alignment: .leading) {
-                Text(eyebrow).eyebrowStyle()
+                // Every header says the tab showing's small line, the hidden pages' and Today's too, so on a tab
+                // change the page fading out and the page fading in show one line rolling (A and B).
+                Text(chrome.shownLine).eyebrowStyle()
                     .opacity(1 - min(collapse * 2, 1))
-                Text(tab.title)
+                Text(title)
+                    .contentTransition(chrome.titleRolls && !reduceMotion ? .numericText() : .opacity)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .opacity(fadeIn)
@@ -191,10 +219,10 @@ struct ListPage: View {
             }
             Spacer(minLength: 4)
         }
-        .frame(height: 44)
+        // Today's top row exactly (height 46, 4 pt up), so on a tab change the small line rolls in one place.
+        .frame(height: 46)
         .padding(.horizontal, 22)
-        // The status bar's own blank strip sits above the bar, so the top needs less than the bottom to look even.
-        .padding(.top, 2)
+        .padding(.top, -4)
         .padding(.bottom, 12)
         .background { frost }
     }
@@ -219,8 +247,12 @@ struct ListPage: View {
     /// The bar's one-line title arrives over the last part of the collapse.
     private var fadeIn: CGFloat { min(max((collapse - 0.55) / 0.45, 0), 1) }
 
+    /// A: the tab showing's title, rolling to the next one's on a tab change. B: this page's own, fading with it.
+    private var title: String { chrome.titleRolls ? chrome.shownTitle : tab.title }
+
     private var bigTitle: some View {
-        Text(tab.title)
+        Text(title)
+            .contentTransition(chrome.titleRolls && !reduceMotion ? .numericText() : .opacity)
             .font(.system(size: 32, weight: .bold, design: .rounded))
             .foregroundStyle(Palette.ink)
             .scaleEffect(reduceMotion ? 1 : 1 - 0.45 * collapse, anchor: .leading)
@@ -230,11 +262,12 @@ struct ListPage: View {
             .padding(.bottom, 10)
     }
 
-    private var eyebrow: String {
+    /// A list's small line, in the app's words.
+    static func line(for tab: AppTab) -> String {
         switch tab {
-        case .friends: "\(Self.people.count) FRIENDS"
-        case .comingUp: "\(Self.days.flatMap(\.items).filter(\.promise).count) PROMISES AHEAD"
-        default: "\(Self.noteLines.count) NOTES"
+        case .friends: "\(people.count) FRIENDS · 2 NEED YOU"
+        case .comingUp: "\(days.flatMap(\.items).filter(\.promise).count) PROMISES AHEAD"
+        default: "\(noteLines.count) NOTES"
         }
     }
 

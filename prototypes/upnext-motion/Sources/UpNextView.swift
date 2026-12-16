@@ -53,6 +53,8 @@ struct UpNextView: View {
     /// The founder's real week. Today's board shows the bubbles of the day picked in the strip.
     @State private var week = Bubble.week
     @State private var selectedDay = 0
+    /// The header said Today's own words when it last drew: a tab change rolls them, a day change keeps the fade.
+    @State private var drewOwnWords = true
     @Environment(ChromeModel.self) private var chrome
     /// Today's reminders live in the chrome, so the bell's sheet and this board share them.
     private var reminders: [Reminder] {
@@ -244,15 +246,19 @@ struct UpNextView: View {
         ZStack {
             Backdrop()
             VStack(spacing: 10) {
-                Header(dateLine: dateLine, dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.eyebrow,
-                       title: selectedDay == 0 ? "Today" : Week.short3[selectedDay],
+                // While hidden, Today's header says the list's words, so it rolls over to them as it fades out and back
+                // as it fades in (the small line in A and B, the title in A only).
+                Header(dateLine: chrome.tab == .today ? dateLine : chrome.shownLine,
+                       dateColor: selectedDay == 0 && todayLeft > 0 && (t.evening || t.late) ? Palette.maroon : Palette.eyebrow,
+                       title: chrome.tab == .today || !chrome.titleRolls ? ownTitle : chrome.shownTitle,
                        stars: stars, flameKick: false, evening: (t.evening || t.late) && hasRiskyOpen,
                        reduceMotion: reduceMotion, flickerScale: t.flickerScale, flickerAngle: t.flickerAngle,
                        streakBurst: streakBurst, starBoostAt: starBoostAt, t: t,
                        onStarChip: { starChip = $0 },
                        onWeek: { showWeek = true },
                        onHold: !toSettle.isEmpty,
-                       faces: facesAbove ? faceGroups : nil)
+                       faces: facesAbove ? faceGroups : nil,
+                       rollsTitle: chrome.titleRolls && (chrome.tab != .today || !drewOwnWords))
                 DayStrip(counts: Week.dates.indices.map { d in week.filter { $0.day == d }.count },
                          selected: selectedDay,
                          todayGroups: faceGroups,
@@ -317,6 +323,9 @@ struct UpNextView: View {
         }
         .onChange(of: staged, initial: true) { _, now in chrome.staged = now }
         .onChange(of: selectedDay, initial: true) { _, d in chrome.trayDay = d }
+        .onChange(of: chrome.tab == .today) { _, shown in drewOwnWords = shown }
+        .onChange(of: dateLine, initial: true) { _, line in chrome.todayLine = line }
+        .onChange(of: ownTitle, initial: true) { _, title in chrome.todayTitle = title }
         .onAppear {
             chrome.trayActions = TrayActions(complete: completeReminder, delete: deleteReminder,
                                              threshold: { Haptics.shared.overDrop(t); sound { Sound.shared.overDrop() } })
@@ -913,16 +922,10 @@ struct UpNextView: View {
 
     // MARK: The week (layout B)
 
-    private var dateLine: String {
-        guard selectedDay == 0 else { return "\(Week.short[selectedDay]) · PLANNED" }
-        // The count lives on today's pill now; the line keeps the date, and the time left in the evening.
-        if t.dayProgress == 0 {
-            if todayLeft == 0 { return "\(Week.short[0]) · ALL CLEAR" }
-            return "\(Week.short[0]) · \(todayLeft) LEFT \((t.evening || t.late) ? "TONIGHT" : "TODAY")"
-        }
-        if todayLeft > 0 && (t.evening || t.late) { return "\(Week.short[0]) · \(t.late ? "3" : "6") H LEFT" }
-        return Week.short[0]
-    }
+    private var ownTitle: String { selectedDay == 0 ? "Today" : Week.short3[selectedDay] }
+
+    /// As in the app: the date alone on every day (2026-12-15, for the tab-change try).
+    private var dateLine: String { Week.short[selectedDay] }
 
     /// The faces sit in the line above the title (instead of the date) on today.
     private var facesAbove: Bool { t.showFaces && selectedDay == 0 && !faceGroups.isEmpty }

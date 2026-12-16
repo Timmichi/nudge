@@ -51,6 +51,8 @@ struct Header: View {
     var onHold = false
     /// Today's friends to clear, shown small before the count in place of the date (the strip has the date).
     var faces: [FaceGroup]? = nil
+    /// A tab change (A): the title rolls to the next tab's instead of fading.
+    var rollsTitle = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -101,7 +103,7 @@ struct Header: View {
                         .font(.system(size: 32, weight: .bold, design: .rounded))
                         .lineLimit(1)
                         .foregroundStyle(Palette.ink)
-                        .contentTransition(.opacity)
+                        .contentTransition(rollsTitle && !reduceMotion ? .numericText() : .opacity)
                     Image(systemName: "chevron.down")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Palette.inkSoft)

@@ -33,6 +33,17 @@ struct TrayActions {
     var newPromise = false
     @ObservationIgnored var trayActions = TrayActions()
     var pageWidth: CGFloat = 402
+    /// The tab change to try (Tim, 2026-12-15). A: the small line and the big title both roll to the next tab's,
+    /// Today included. B: only the small line rolls; the big title crossfades with its page. Launch with
+    /// `-tabRoll B` to start on B.
+    var titleRolls = UserDefaults.standard.string(forKey: "tabRoll") != "B"
+    /// What Today's header says, so the list headers can say it while Today shows and roll from it.
+    var todayLine = ""
+    var todayTitle = "Today"
+
+    /// The small line and the big title every header shows on a tab change: the tab showing's.
+    var shownLine: String { tab == .today ? todayLine : ListPage.line(for: tab) }
+    var shownTitle: String { tab == .today ? todayTitle : tab.title }
 
 
     var trayReminders: [Reminder] { Reminder.sorted(reminders.filter { $0.day == trayDay }) }
@@ -285,6 +296,20 @@ struct Drawer: View {
                     .glassEffect(.regular, in: Capsule())
                 }
                 .padding(.top, 16)
+
+                // Prototype only: which tab change to try.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("TAB CHANGE TO TRY").font(.system(size: 12, weight: .bold)).kerning(1.2)
+                        .foregroundStyle(Palette.inkSoft)
+                    Picker("Tab change", selection: Binding(get: { chrome.titleRolls }, set: { chrome.titleRolls = $0 })) {
+                        Text("A · line + title").tag(true)
+                        Text("B · line only").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    Text(chrome.titleRolls ? "The small line and the big title roll." : "Only the small line rolls; the title fades.")
+                        .font(.system(size: 13)).foregroundStyle(Palette.inkSoft)
+                }
+                .padding(.top, 22)
 
                 VStack(spacing: 2) {
                     row("person.badge.plus", "Invite a friend", soon: true) {}
