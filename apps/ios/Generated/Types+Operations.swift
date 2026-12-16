@@ -12662,7 +12662,7 @@ internal enum Operations {
     }
     /// A text message from Nudge for a Text bubble's friend
     ///
-    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.
+    /// Nudge's AI writes a short message to the friend picked, for you to edit and send from Messages; the latest is kept on the bubble. With change (warmer, shorter, casual, or your words, up to 140 characters) and current (the words in the bubble now, up to 500), it rewrites current as asked; phone numbers and emails in current are kept. 4 drafts per bubble (the first and 3 changes), counted in draftsLeft. Waits at most 15 seconds. Text bubbles only. 409 not_open once it's done or deleted, no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend with the same actionId answers its own words with no new call, even at the limit, while they're the bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared. 409 no_consent before Allow on Nudge's consent sheet, with no call: the app shows the sheet.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/draft`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/draft/post(draftText)`.
@@ -13043,6 +13043,7 @@ internal enum Operations {
                     internal struct jsonPayload: Codable, Hashable, Sendable {
                         /// - Remark: Generated from `#/paths/v1/bubbles/{id}/draft/POST/responses/409/content/json/error`.
                         internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case no_consent = "no_consent"
                             case not_open = "not_open"
                             case no_drafts_left = "no_drafts_left"
                             case draft_replaced = "draft_replaced"
@@ -24333,7 +24334,7 @@ internal enum Operations {
     }
     /// Allow or Not now on the consent sheet
     ///
-    /// Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. (Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)
+    /// Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. GET /v1/me shows it.
     ///
     /// - Remark: HTTP `POST /v1/agent/consent`.
     /// - Remark: Generated from `#/paths//v1/agent/consent/post(agentConsent)`.
