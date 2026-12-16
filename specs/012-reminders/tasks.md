@@ -1,0 +1,52 @@
+# 012 Reminders (F11 and F11a): tasks
+
+Status: DRAFT (2026-12-16). One visible behaviour per task, one small PR each. **F** marks a step only Tim can do.
+Server (S) and iOS (I) run as two tracks; I1 to I3 need no server, and the screens start on fakes of the new answers.
+
+- [ ] **0. F: answer `spec.md`'s questions A to H and the small calls, and OK the tables and routes in `plan.md`.**
+  Then the answers go into the main spec's F11 and F5 in one spec PR before S1.
+
+Server
+- [ ] **S1. The tables** (`reminders`, `reminder_pings`, `devices`, the `users` columns, `check_in_days.warned_at`).
+  Shows: the schema test (triggers, indexes, CHECKs); a second reminder for one promise refused.
+- [ ] **S2. The rules** (`rules/reminders.ts`, `GET /reminders/default-pings`). Shows: fast-check for a promise's
+  three defaults, the 9 AM fallback, a 12:30 AM promise, a ping on a daylight-saving night, the tray carrying over,
+  Coming up's day and a move's shift, in UTC−10 and UTC+14.
+- [ ] **S3. Reminder routes** (make, change, done and Undo, delete, restore, Delete now). Shows: B gets 404 on each
+  of A's; a resend makes one reminder; a ping in the past refused; no WHAT refused.
+- [ ] **S4. Promises and their reminders** (`POST /bubbles` default, `PATCH` move or keep, done, call-off and its
+  Undo, `make-reminder`, `fromBubbleId` answering a nudge). Shows: each with its pings read back.
+- [ ] **S5. Today and Coming up carry reminders** (after I5 is on TestFlight, section 9). Shows: the tray answer, a
+  promise's bell fields, reminder items in Coming up.
+- [ ] **S6. Pings by APNs** (`POST /devices`, the each-minute job). Shows, with a fake APNs and clock: a due ping
+  sent once; a crash between send and mark sends it again with the same `collapse-id`; two runs at once send it
+  once; done, deleted, switched-off and called-off never ping; over an hour late isn't sent; a 410 token deleted.
+- [ ] **S7. Nudge's three notifications and Settings** (`PATCH /me`, `opened_at`). Shows: the review once at its
+  time with tomorrow's promises, none with nothing tomorrow; 6 PM only with something open; the check-in warning
+  an hour before `closes_at`, once; the first two quiet after 72 hours without an open, back after one.
+
+iOS
+- [ ] **I1. NudgeUI: the reminder card** (F11a frames; For with face or Just me; "+ Add another time"; the line "A
+  reminder pings you. No stars, no streak."; Save reminder and Cancel, or "Make it a promise instead" for 010's chat).
+  Own PR, every state, Tim's OK.
+- [ ] **I2. NudgeUI: the tray and its rows** (tick, the day mark, +, empty, the menu's "Make it a promise"), and the
+  reminders button's count. Own PR, Tim's OK.
+- [ ] **I3. NudgeUI: the bell on `Bubble` and the Remind me row** on the promise card (on, off, two pings, "Notifications
+  are off"). Own PR, Tim's OK.
+- [ ] **I4. Making and changing reminders by hand** (＋ Reminder, the tray's +, a friend's page, Coming up), the tray
+  on Today, tick and Undo, delete and Recently deleted. Shows: screenshots by the frames.
+- [ ] **I5. Coming up's reminders**: the Reminders chip, search, a reminder row opening its card; reads
+  `type: "reminder"` and skips types it doesn't know. Shows: screenshots.
+- [ ] **I6. A promise's reminder**: the row on every promise card, "Move your reminder too?", "Keep your reminder for
+  Sat 9 AM?", Make it a reminder instead, Remind me instead, and Remind me in the check-in, after a call-off and after
+  a rhythm renewal. Shows: a video of each sheet.
+- [ ] **I7. Notifications on the phone**: the capability, the token, iOS's question at the first save that pings,
+  taps opening the tray, tomorrow or the check-in, and Settings › Notifications linked from iOS Settings. Shows: a
+  screenshot of each.
+
+- [ ] **8. F: the setup in `plan.md`** (the APNs key into Railway, Push Notifications on the app id).
+- [ ] **9. F: on your iPhone** (Nudge Staging against staging, after S6 and 8): make a reminder for two minutes from
+  now and lock the phone; it pings once. Make "Dinner with Noah" for tonight, see the bell, move it and Move it too;
+  call it off and see no ping. Tick a reminder and Undo. Get the 8 PM review and the 6 PM one (set their times a
+  minute ahead in Settings › Notifications). Screenshots.
+- [ ] **10. Close F11:** tick `spec.md`'s criteria, each with its test or your check.
