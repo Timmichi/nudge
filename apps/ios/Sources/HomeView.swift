@@ -162,7 +162,7 @@ struct HomeView: View {
                     } set: {
                         if !$0 { today.sheet = nil }
                     },
-                    height: today.sheet?.height ?? sheetHeight
+                    height: today.sheet?.height ?? sheetHeight, id: today.sheet?.id
                 ) {
                     if let sheet = today.sheet {
                         TodaySheetView(sheet: sheet, store: today, photos: photos, friends: friends).id(sheet.id)

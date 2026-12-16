@@ -34,6 +34,7 @@ struct PromiseSheet: View {
     @State private var friends: [PromiseItem.Friend]
     @State private var pickingDay = false
     @State private var pickingFriends = false
+    @Environment(\.nudgeSheetExpanded) private var expanded
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
     @State private var comingUp: [String: [PromiseItem]] = [:]
     @State private var pickedDay: String
@@ -94,11 +95,12 @@ struct PromiseSheet: View {
         guard let promise else { return nil }
         return store.board?.days.lazy.flatMap(\.open).first { $0.id == promise.id }?.promise
     }
-    /// Keeping it renews a friend's rhythm: a promise that covers it (until a day past the due day is picked).
-    private var renewsRhythm: Bool {
-        // Only while a friend it renews is still on it.
-        let renewing = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
-        return !renewing.isEmpty && moveWarning(for: draft.day) == nil
+    /// The friends whose rhythm keeping it renews ("Sam"): those still on it, while it covers their rhythm (until a
+    /// day past the due day is picked).
+    private var renewing: [String] {
+        let ids = (onToday ?? promise)?.renewsRhythmFor.filter { draft.friendIds.contains($0) } ?? []
+        guard moveWarning(for: draft.day) == nil else { return [] }
+        return friends.filter { ids.contains($0.id) }.map(\.shortName)
     }
 
     /// The move warning for `day`, about the friends still on it.
@@ -133,39 +135,55 @@ struct PromiseSheet: View {
             }
         }
         .task { comingUp = await PromiseCalls.comingUp(store.api) }
+        // Pick a day and Who is it with? open the sheet to full height first, so going there and back never changes its
+        // height under the buttons (a fitted sheet never shrinks while it's open).
+        .onChange(of: pickingDay || pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
     }
 
+    /// The board's promise sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G): the
+    /// words as the title, then the day, time and Counts as in one card; swiped up, Details and Place, and who's on it.
+    /// A new promise keeps who and What in their boxes at the top ("Remove the name"), and its full height, until its
+    /// own look (I5).
     private var card: some View {
-        NudgeSheet(eyebrow: eyebrow, eyebrowEnd: promise.map { "· \(dayWords($0.day))" }) {
-            who
-            WhatField(text: $draft.text, names: friends.map { Self.firstName($0.shortName) })
-            NudgeField("Details") {
-                TextField("Details", text: $draft.details, prompt: Text("Optional"), axis: .vertical)
+        NudgeSheet(
+            eyebrow: eyebrow, eyebrowEnd: promise.map { "· \(dayWords($0.day))" },
+            // A promise's own sheet keeps its maroon.
+            eyebrowTint: promise == nil ? NudgeColor.inkSoft : NudgeColor.maroon,
+            editableTitle: promise == nil ? nil : $draft.text, titlePrompt: "What will you do?"
+        ) {
+            if promise == nil {
+                who
+                WhatField(text: $draft.text, names: friends.map { Self.firstName($0.shortName) })
             }
-            Button {
-                pickedDay = draft.day
-                pickingDay = true
-            } label: {
-                FieldRow(
-                    systemImage: "calendar", value: dayWords(draft.day),
-                    trailing: onItsDay ? .locked : .link(promise == nil ? "Change" : "Move"))
-            }
-            .buttonStyle(.plain)
-            .disabled(onItsDay)
-            .accessibilityIdentifier("promise-day")
-            if renewsRhythm {
-                Label("Renews rhythm", systemImage: "arrow.triangle.2.circlepath").font(NudgeFont.rowStatus)
-                    .foregroundStyle(NudgeColor.blueText)
+            if !renewing.isEmpty {
+                Label(
+                    "Renews your rhythm with \(PromiseItem.joined(renewing))",
+                    systemImage: "arrow.triangle.2.circlepath"
+                )
+                .font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.blueText)
             }
             if let promise, promise.keptYourWord, draft.day != promise.day {
                 // Spec F4: the move sheet says it before you confirm.
                 Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
                     .foregroundStyle(NudgeColor.inkSoft)
             }
-            time
-            if !friends.isEmpty { countsAs }
-            if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
-                NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
+            FieldGroup {
+                Button {
+                    // VoiceOver can still activate it.
+                    guard !onItsDay else { return }
+                    pickedDay = draft.day
+                    pickingDay = true
+                } label: {
+                    FieldRow(
+                        systemImage: "calendar", value: dayWords(draft.day),
+                        trailing: onItsDay ? .locked : .link(promise == nil ? "Change" : "Move"))
+                }
+                .buttonStyle(.plain)
+                // Not `.disabled`, which would grey the day out: the row says it's locked (frame E).
+                .allowsHitTesting(!onItsDay)
+                .accessibilityIdentifier("promise-day")
+                time
+                if !friends.isEmpty { countsAs }
             }
             if let match {
                 AlreadyOnDay(
@@ -183,6 +201,16 @@ struct PromiseSheet: View {
             if let problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
+        } more: {
+            FieldGroup {
+                NudgeField("Details") {
+                    TextField("Details", text: $draft.details, prompt: Text("Optional"), axis: .vertical)
+                }
+                if [.help, .meetUp].contains(draft.countsAs) && !friends.isEmpty {
+                    NudgeField("Place") { TextField("Place", text: $draft.place, prompt: Text("Optional")) }
+                }
+            }
+            if promise != nil { who }
         } footer: {
             footer
         }
@@ -209,14 +237,14 @@ struct PromiseSheet: View {
         } else {
             HStack(spacing: NudgeSpace.s) {
                 PersonChip(people(friends), size: .card)
-                AddFriendButton { pickingFriends = true }
+                AddFriendButton(showsLabel: true) { pickingFriends = true }
             }
             Label("Only you see this. Nobody on it is told.", systemImage: "lock").font(NudgeFont.rowStatus)
                 .foregroundStyle(NudgeColor.inkSoft)
         }
     }
 
-    /// An optional time: tap to set it on a wheel; "Remove the time" takes it off.
+    /// An optional time: tap to set it on a wheel, open under its row; Done closes it, "Remove the time" takes it off.
     @ViewBuilder private var time: some View {
         // Opening the wheel changes nothing until it's turned.
         Button {
@@ -224,18 +252,22 @@ struct PromiseSheet: View {
         } label: {
             FieldRow(
                 systemImage: "clock", value: draft.time.map(PromiseItem.clock) ?? "Add a time",
-                trailing: .link(draft.time == nil ? "Optional" : "Change"))
+                trailing: timeShown ? .done : .link(draft.time == nil ? "Optional" : "Change"))
         }
         .buttonStyle(.plain)
         if timeShown {
-            DatePicker("Time", selection: timeBinding, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
-            if draft.time != nil {
-                NudgeButton("Remove the time", kind: .quiet) {
-                    draft.time = nil
-                    timeShown = false
+            // The sheet keeps its height and scrolls the wheel into view (frame G).
+            VStack(spacing: 0) {
+                DatePicker("Time", selection: timeBinding, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
+                if draft.time != nil {
+                    NudgeButton("Remove the time", kind: .quiet) {
+                        draft.time = nil
+                        timeShown = false
+                    }
                 }
             }
+            .shownWholeInSheet()
         }
     }
 
@@ -256,14 +288,17 @@ struct PromiseSheet: View {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
                 .disabled(!hasWords)
             NudgeButton("Cancel", kind: .quiet, action: close)
-        } else if changed {
+        } else if changed || timeShown {
+            // While anything is being changed, Save and Cancel take the answers' place, so Already showed up is never
+            // under the thumb (frame G; spec, the details sheet).
             NudgeButton("Save", systemImage: "checkmark", isLoading: saving) { Task { await save() } }
-                .disabled(!hasWords)
-            NudgeButton("Cancel, keep it as it was", kind: .quiet) {
+                .disabled(!hasWords || !changed)
+            NudgeButton("Cancel", kind: .setAside) {
                 draft = original
                 // The friends picked go back too, or the next save would add them.
                 if let promise { friends = promise.friends }
                 problem = nil
+                timeShown = false
             }
         } else if let promise {
             NudgeButton("Already showed up", systemImage: "checkmark") {

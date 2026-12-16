@@ -151,11 +151,14 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
             keyboardTop = .infinity
         }
         // While the keyboard is up a drag on the fields scrolls them and puts it away, as on every sheet; otherwise a
-        // swipe up on a sheet with `more` opens it. Typing opens it too: iOS would lift it above the keyboard, buttons
-        // and all, so it opens to full height first, where the keyboard covers them where they are.
-        .onChange(of: keyboardTop == .infinity, initial: true) { _, keyboardAway in
-            fit?.wrappedValue.swipeOpens = folds && keyboardAway
-            if folds && !keyboardAway { expanded?.wrappedValue = true }
+        // swipe up on a sheet with `more` opens it.
+        .onChange(of: keyboardOverButtons, initial: true) { _, keyboardUp in
+            fit?.wrappedValue.swipeOpens = folds && !keyboardUp
+        }
+        // Typing opens it too, and keeps it open even if it's dragged down: iOS would lift a short sheet above the
+        // keyboard, buttons and all, where a tap meant for a key presses them.
+        .onChange(of: folds && keyboardOverButtons && expanded?.wrappedValue == false, initial: true) { _, lifted in
+            if lifted { expanded?.wrappedValue = true }
         }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
@@ -165,7 +168,8 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         // Once the sheet has settled: while it rises it's shorter than it will be.
         .task(id: shownHeight) {
             guard folds, tallest > 0, (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
-            cutShort = shownHeight + 2 < tallest
+            // Not while the keyboard is up, which takes its room from the sheet.
+            cutShort = !keyboardOverButtons && shownHeight + 2 < tallest
         }
         .onChange(of: fittedHeight, initial: true) {
             // Read now: the measurements can land after the change that called this.
@@ -439,12 +443,14 @@ public struct NudgeField<Value: View>: View {
 
 extension View {
     /// Presents `sheet` as Nudge's glass, floating sheet: as tall as what's on it (`.fit`), or at full height for a
-    /// sheet that lists or picks (`.full`), so its buttons never sit over the answers.
+    /// sheet that lists or picks (`.full`), so its buttons never sit over the answers. A new `id` is a new sheet in
+    /// the same place (Today's one presentation for all its sheets): it opens at its own height again.
     public func nudgeSheet<Sheet: View>(
-        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, @ViewBuilder sheet: @escaping () -> Sheet
+        isPresented: Binding<Bool>, height: NudgeSheetHeight = .fit, id: AnyHashable? = nil,
+        @ViewBuilder sheet: @escaping () -> Sheet
     ) -> some View {
         self.sheet(isPresented: isPresented) {
-            SheetHeight(height: height, sheet: sheet())
+            SheetHeight(height: height, id: id, sheet: sheet())
                 // A sheet opened from a row of a FieldGroup draws its own fields' boxes.
                 .environment(\.inFieldGroup, false)
                 .presentationDragIndicator(.visible)
@@ -476,6 +482,7 @@ private struct SheetBackground: ViewModifier {
 /// measured, half height.
 private struct SheetHeight<Sheet: View>: View {
     let height: NudgeSheetHeight
+    let id: AnyHashable?
     let sheet: Sheet
     @State private var content = SheetFit()
     /// Swiped up to full height: it stays there, whatever its content does.
@@ -496,6 +503,7 @@ private struct SheetHeight<Sheet: View>: View {
             )
             // A swipe up on a sheet with more below its fold opens it to full height; on any other, the fields scroll.
             .presentationContentInteraction(content.swipeOpens ? .resizes : .scrolls)
+            .onChange(of: id) { expanded = false }
     }
 
     private var fitted: PresentationDetent {

@@ -16,7 +16,7 @@ Status: DECIDED (2026-12-15). One visible change per PR. **F** marks a step only
 - [ ] **I2. The rhythm nudge's day row** and Not today as a quiet line; a drop opens just the row; the old card's
   from-a-nudge mode removed. Shows: tests for the days (due Fri, due today, overdue); screenshots by the frame.
 - [ ] **I3. Undo on the promised pill** (after S1). Shows: promise, Undo, the nudge is back with its rerolls.
-- [ ] **I4. The promise's sheet in glass**, as tall as its content, swipe up for the rest, the grouped card, Save
+- [x] **I4. The promise's sheet in glass**, as tall as its content, swipe up for the rest, the grouped card, Save
   and Cancel while editing. Shows: screenshots by `Sheet/details · promise`, `· swiped up` and `· editing`.
 - [ ] **I5. New promise (+)** in the same look. Shows: a screenshot.
 - [ ] **6. F: on your iPhone:** promise a today nudge in one tap and Undo it; promise another and add a time from
