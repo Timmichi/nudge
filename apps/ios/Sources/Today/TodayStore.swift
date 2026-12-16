@@ -310,14 +310,18 @@ import SwiftUI
     func promise(_ nudge: TodayBoard.Item, on day: String, today: String) async {
         guard promising.insert(nudge.id).inserted else { return }
         defer { promising.remove(nudge.id) }
-        // Promised with its words as saved: a change from its sheet still out goes first.
-        if let edits = inPlace[nudge.id] { await edits.settle() }
+        // A change from its sheet still out goes first; the promise takes the words as the sheet shows them, saved or
+        // not (one that couldn't be saved isn't lost).
+        let edits = inPlace[nudge.id]
+        if let edits { await edits.settle() }
         let nudge = board?.item(nudge.id) ?? nudge
+        let words = edits?.shown
         // A nudge from an earlier day still on Today is promised for today: the server refuses a day gone by.
         let day = max(day, today)
         let fields = PromiseCalls.Fields(
-            text: nudge.title, details: nudge.nudge?.details ?? "", countsAs: nudge.editableCountsAs, day: day,
-            time: nil, place: "", friendIds: nudge.friends.map(\.id))
+            text: words?.text ?? nudge.title, details: words?.details ?? nudge.nudge?.details ?? "",
+            countsAs: words?.countsAs ?? nudge.editableCountsAs, day: day, time: nil, place: "",
+            friendIds: nudge.friends.map(\.id))
         // Only a rhythm nudge's pill says so; any other offers Add a time, even one that also renews a rhythm.
         let renews = nudge.kind == .rhythm
         let actionId = UUID().uuidString
@@ -330,6 +334,8 @@ import SwiftUI
             // Today's list says).
             var made = answer.promise
             made.renewsRhythmFor = nudge.renewsRhythmFor
+            // The nudge's changes went into the promise: its own sheet starts afresh.
+            self?.dropEdits(of: nudge.id)
             self?.promised = made
             // Undo gives back the same nudge (specs/011-one-tap-promise, I3), while the server still would.
             self?.show(
@@ -489,7 +495,8 @@ import SwiftUI
         show(.couldntSaveChange(edits.shown.text))
     }
 
-    /// A roll replaces the words: a sheet's change waiting to be tried again would put the old ones back.
+    /// A roll, or a promise made from the nudge, takes its words from here: a sheet's change waiting to be tried again
+    /// would put the old ones back.
     func dropEdits(of id: String) {
         inPlace[id] = nil
         retries.removeAll { $0.bubble == id && $0.words != nil }

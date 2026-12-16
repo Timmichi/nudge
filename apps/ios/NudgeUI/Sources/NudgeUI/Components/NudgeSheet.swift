@@ -337,14 +337,13 @@ private struct SheetTitleField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
-            // The field stays in place under the words, hidden, so a tap on them can give it the keyboard.
+            // The field stays in place under the words, hidden, so a tap on them can give it the keyboard. While it
+            // has it the buttons wait, as the pencil does: a tap on the dice would first put the keyboard away,
+            // which moves them and closes their menu before it opens.
             ZStack(alignment: .topLeading) {
-                HStack(spacing: NudgeSpace.s) {
-                    field
-                    if typing, let buttons { buttons }
-                }
-                .opacity(typing ? 1 : 0)
-                .accessibilityHidden(!typing)
+                field
+                    .opacity(typing ? 1 : 0)
+                    .accessibilityHidden(!typing)
                 if !typing {
                     TitleWithButtons(text, prompt: prompt, edit: { typing = true }) {
                         PencilButton { typing = true }

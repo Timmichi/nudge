@@ -37,6 +37,10 @@ import Testing
 
         func undo(_ changeId: String) async -> InPlaceEdits.Outcome {
             undone.append(changeId)
+            if holdNext {
+                holdNext = false
+                await withCheckedContinuation { held = $0 }
+            }
             return answers.isEmpty ? .failed : answers.removeFirst()
         }
 
@@ -158,6 +162,21 @@ import Testing
         #expect(server.changes == [["details": "Bring the ball"], ["details": "Bring the ball", "time": "18:00"]])
     }
 
+    // Code review, 2026-12-16: a change the server says no to goes back to what it has. Break: the refused day staying
+    // on screen and going out again with every later change, so Details never saves either.
+    @Test func aRefusedChangeGoesBackAndTheNextSavesWithoutIt() async throws {
+        let server = Server([.refused("past_due_day"), .saved(changeId: nil)])
+        let edits = edits(server)
+        with(edits) { $0.day = "2026-12-20" }
+        await quietHalfSecond()
+        await until { edits.refusal != nil }
+        #expect(edits.shown.day == "2026-12-08")
+        with(edits) { $0.details = "Bring the ball" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        #expect(server.changes == [["day": "2026-12-20"], ["details": "Bring the ball"]])
+    }
+
     // Break: Undo doing nothing, or offering Undo again for the Undo.
     @Test func undoPutsBackWhatYouHadBefore() async {
         let server = Server([.saved(changeId: nil), .saved(changeId: nil)])
@@ -191,5 +210,27 @@ import Testing
         edits.undo()
         await until { server.changes.count == 3 }
         #expect(server.undone == ["move-1", "move-2"] && server.changes.last == ["day": "2026-12-08"])
+    }
+
+    // Code review, 2026-12-16: a change saved while the server's Undo of a move is out stays saved. Break: Undo's
+    // answer putting the old Counts as back as saved, so the change goes again (here, as the sheet closes).
+    @Test func aChangeSavedWhileUndoIsOutStaysSaved() async {
+        let server = Server([.saved(changeId: "move-1"), .saved(changeId: nil), .saved(changeId: nil)])
+        let edits = edits(server)
+        with(edits) { $0.day = "2026-12-10" }
+        await quietHalfSecond()
+        await until { edits.line == .saved }
+        server.holdNext = true
+        edits.undo()
+        await until { server.isHolding }
+        with(edits) { $0.countsAs = .call }
+        await quietHalfSecond()
+        await until { edits.saved.countsAs == .call }
+        server.release()
+        await until { edits.shown.day == "2026-12-08" }
+        edits.close()
+        await quietHalfSecond()
+        #expect(server.changes == [["day": "2026-12-10"], ["countsAs": "call"]])
+        #expect(edits.saved.countsAs == .call && edits.saved.day == "2026-12-08")
     }
 }

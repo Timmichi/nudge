@@ -122,7 +122,11 @@ struct PromiseSheet: View {
     private var friends: [PromiseItem.Friend] {
         draft.friendIds.compactMap { id in known.first { $0.id == id } }
     }
-    private var onItsDay: Bool { promise?.day == today }
+    /// The promise as the server now has it: Today's copy, read again after each save, else the one it opened with.
+    private var current: PromiseItem? { onToday ?? promise }
+    /// Its day as saved: a move saved in place counts at once, even past Today's 7 days.
+    private var day: String? { edits?.saved.day ?? current?.day }
+    private var onItsDay: Bool { day == today }
     /// This promise as Today last read it (its next 7 days), which carries the rhythm fields: opened from Coming up,
     /// the card's own copy doesn't.
     private var onToday: PromiseItem? {
@@ -186,14 +190,14 @@ struct PromiseSheet: View {
     /// with "Remove the name" under it when it names who it's with.
     private var card: some View {
         NudgeSheet(
-            eyebrow: eyebrow, eyebrowEnd: promise.map { "· \(dayWords($0.day))" },
+            eyebrow: eyebrow, eyebrowEnd: promise == nil ? nil : "· \(dayWords(draft.day))",
             // A promise's own sheet keeps its maroon.
             eyebrowTint: promise == nil ? NudgeColor.inkSoft : NudgeColor.maroon,
             editableTitle: fields.text, titlePrompt: "What will you do?",
             titleNames: promise == nil ? friends.map { Self.firstName($0.shortName) } : [], saveLine: saveLine
         ) {
             if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
-            if let promise, promise.keptYourWord, draft.day != promise.day {
+            if let current, current.keptYourWord, draft.day != day {
                 // Spec F4: the move sheet says it before you confirm.
                 Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
                     .foregroundStyle(NudgeColor.inkSoft)
@@ -330,7 +334,7 @@ struct PromiseSheet: View {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
                 .disabled(!hasWords)
             NudgeButton("Cancel", kind: .quiet, action: close)
-        } else if let promise {
+        } else if let promise = current {
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 close()
                 Task { await store.keep(promise) }
@@ -349,7 +353,7 @@ struct PromiseSheet: View {
                     store.startCallOff(promise, today: today)
                 }
             }
-            if promise.day > today {
+            if let day, day > today {
                 HStack(spacing: NudgeSpace.xl) {
                     // Until F11 it only says reminders are coming (spec F4, board h option 1).
                     NudgeButton("Make it a reminder instead · Soon", kind: .quiet) {
@@ -374,7 +378,7 @@ struct PromiseSheet: View {
                 MoveWarningLine(warning: warning)
             }
             // Spec F4: said before a day is picked, as the move saves once it is.
-            if promise?.keptYourWord == true {
+            if current?.keptYourWord == true {
                 Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
                     .foregroundStyle(NudgeColor.inkSoft)
             }

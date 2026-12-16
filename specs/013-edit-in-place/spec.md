@@ -9,14 +9,16 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 1. **No Save, Cancel or Done** on a promise's sheet or a nudge's sheet. The sheet's own buttons (Already showed up, Did
    it, Show up now, Promise, Skip…) stay the whole time.
 2. **The words are a big title with a round glass pencil** after the last word. Tap either to change them in place. On
-   a rhythm nudge the dice ("New idea · 3") sit after the pencil. The nudge sheet's WHAT box goes, so both sheets match.
+   a rhythm nudge the dice ("New idea · 3") sit after the pencil; while the words are typed, the pencil and the dice
+   wait. The nudge sheet's WHAT box goes, so both sheets match.
 3. **Changes save by themselves, in the background.** Words when the keyboard goes; a choice (day, time, Counts as,
    place, who) half a second after the last pick; anything left when the sheet closes. Nothing greys out or waits.
 4. **"Saved · Undo"** shows quietly at the right of the sheet's top line for 6 s. Undo puts back what you had before
    your last run of changes. A moved day is taken back by the server's own Undo while it still can, so the Kept your
    word bonus comes back too.
 5. **If a save fails**, the line says "Couldn't save · Try again" and keeps your words; a tap tries again. Closed by
-   then, Today's pill says "Couldn't save your change" with Try again.
+   then, Today's pill says "Couldn't save your change" with Try again. **If Nudge says no** to a change (a day after
+   the due day), it goes back to what Nudge has, the sheet says why, and the next change saves without it.
 6. **The keyboard goes three ways:** a drag down, a tap outside a field, or the hide-keyboard icon on a strip on its
    top edge. The sheet keeps its height when it goes.
 7. **New promise (＋ Promise)** keeps Promise it and Cancel, and saves nothing before Promise it. It gets the same title,
