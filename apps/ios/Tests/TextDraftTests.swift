@@ -108,6 +108,36 @@ import Testing
         #expect(TextDraftButtons.textable(numbers)?.digits == "415 555 0199")
     }
 
+    // Break: Show up now asking a new first draft over the saved one (using one of the 4 and losing the words), or
+    // Undo lost after closing the app (spec E: "finds the saved draft ... no new first draft").
+    @Test func theSavedDraftOpensWithItsChangesLeftAndUndo() async throws {
+        let warmer = "6f1a2b3c-0000-4000-8000-000000000001"
+        let (desk, transport) = desk([
+            (.ok, #"{"text":"Hey Sam, miss you!","friendId":"f1","draftsLeft":2,"undo":"\#(warmer)"}"#),
+            Self.drafted("Hey Sam!", left: 3),
+        ])
+        await desk.open()
+        #expect(desk.text == "Hey Sam, miss you!")
+        #expect(desk.leftWords == "2 changes left")
+        #expect(desk.status == .changed("Changed it", actionId: warmer))
+        await desk.undo()
+        #expect(transport.count == 2)
+        #expect(try transport.body(1)["actionId"] as? String == warmer)
+    }
+
+    // Break: another friend's saved draft shown for this one ("for another friend, or none, the app asks a first
+    // draft").
+    @Test func anotherFriendsSavedDraftAsksAFirstDraft() async throws {
+        let (desk, transport) = desk([
+            (.ok, #"{"text":"Hey Priya!","friendId":"f2","draftsLeft":3,"undo":null}"#),
+            Self.drafted("Hey Sam!", left: 2),
+        ])
+        await desk.open()
+        #expect(desk.text == "Hey Sam!")
+        #expect(desk.leftWords == "2 changes left")
+        #expect(try transport.body(1)["change"] == nil)
+    }
+
     // Break: Undo on its way leaving the chips live, so a change sent meanwhile is overwritten by Undo's answer.
     @Test func whileUndoIsOnItsWayNothingElseIsAsked() async {
         let (desk, transport) = desk([
