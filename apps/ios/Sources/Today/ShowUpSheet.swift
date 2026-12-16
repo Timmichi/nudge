@@ -111,8 +111,8 @@ struct ShowUpSheet: View {
             let name = friend.shortName
             let contact = linked?.friend == friend.id ? linked?.contact : friend.contactId
             let found = contact.flatMap { contact in lookup?.contact == contact ? lookup?.found : nil }
-            if contact == nil || found == .gone {
-                // Not linked yet, or the linked contact was deleted from Contacts.
+            if contact == nil || found == .gone || found == .failed {
+                // Not linked yet, the linked contact was deleted from Contacts, or it couldn't be read.
                 NudgeButton("Pick \(name)'s contact", systemImage: "person.crop.circle.badge.plus", isLoading: linking)
                 {
                     Task { await link(friend) }
@@ -130,6 +130,11 @@ struct ShowUpSheet: View {
                         // Picking their contact meanwhile already answered for it (with the picker's numbers).
                         if lookup?.contact != contact { lookup = (contact, found) }
                     }
+            case .failed?:
+                // Contacts couldn't be read (not deleted): reading again may work; picking it again is above.
+                Text("Couldn't read \(name)'s contact just now.").font(NudgeFont.textStrong)
+                    .foregroundStyle(NudgeColor.danger)
+                NudgeButton("Try again", systemImage: "arrow.clockwise") { lookup = nil }
             case .notAllowed?:
                 // Contacts not allowed, or this one not shared with Nudge: Settings is where that changes.
                 NudgeButton("Allow Contacts to call \(name)", systemImage: "person.crop.circle.badge.questionmark") {
@@ -186,7 +191,7 @@ struct ShowUpSheet: View {
         var found = await Self.read(contact.id)
         // With "only these contacts", one picked but not shared can't be read again: the picker's own copy has its
         // numbers for this call.
-        if found == .notAllowed, !contact.numbers.isEmpty { found = .numbers(contact.numbers) }
+        found = ContactNumbers.afterPicking(found, pickerNumbers: contact.numbers)
         // Its numbers first, so the sheet never reads this contact a second time over them.
         lookup = (contact.id, found)
         // Kept until Today shows it; none when Today already read it while this was saving (and no earlier pick held).
@@ -214,15 +219,11 @@ struct ShowUpSheet: View {
     /// says so.
     private func dial(_ number: ContactNumbers.Number, _ way: ContactNumbers.Way) {
         problem = nil
-        let refused =
-            way == .phone
-            ? "Your phone won't call \(number.digits) from Nudge. Dial it in the Phone app."
-            : "FaceTime can't call \(number.digits). Use Call instead."
         guard let link = ContactNumbers.callLink(number.digits, way) else {
-            problem = refused
+            problem = ContactNumbers.noLink(number.digits, way)
             return
         }
-        openURL(link) { accepted in if !accepted { problem = refused } }
+        openURL(link) { accepted in if !accepted { problem = ContactNumbers.refused(number.digits, way) } }
     }
 
     private static func read(_ contact: String) async -> ContactNumbers.Lookup {
