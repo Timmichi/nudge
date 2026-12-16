@@ -16,6 +16,7 @@ import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
+import { createAgent, tellEnabled } from "./modules/agent/agent.js";
 import { forgetOldWords } from "./modules/ai/calls.js";
 import { createNudgeMaker } from "./modules/nudges/night.js";
 import { pretendDays } from "./modules/nudges/pretend-days.js";
@@ -57,14 +58,16 @@ const databaseReady = databaseReadiness(pool, migrationsDir, (error) => {
 // Filled in once the job queue has started, below; until then /health/ready reports jobs_not_running.
 const queue: { jobs?: Jobs } = {};
 const allowTestUsers = testSignInAllowed(process.env);
+const friends = createFriendStore(pool);
 const app = buildApp(
   {
     auth: { supabaseUrl, allowTestUsers },
     users: createUserStore(pool, { pretendDays: stagingRoutes }),
-    friends: createFriendStore(pool),
+    friends,
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
+    agent: createAgent(pool, ai, tellEnabled(process.env), friends),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null

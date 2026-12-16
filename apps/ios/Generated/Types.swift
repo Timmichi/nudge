@@ -380,6 +380,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/debug/start-over`.
     /// - Remark: Generated from `#/paths//v1/debug/start-over/post(startOver)`.
     func startOver(_ input: Operations.startOver.Input) async throws -> Operations.startOver.Output
+    /// Send a message to Nudge from the chat
+    ///
+    /// Nudge proposes cards, 3 ideas or feedback to send; nothing is saved until you tap. A resent actionId answers what it answered, with no second call. Over 2,000 characters is 400; over 5 a minute is 429 too_many; 503 nudge_unavailable when Nudge couldn't be reached (Try again).
+    ///
+    /// - Remark: HTTP `POST /v1/agent/messages`.
+    /// - Remark: Generated from `#/paths//v1/agent/messages/post(tellNudge)`.
+    func tellNudge(_ input: Operations.tellNudge.Input) async throws -> Operations.tellNudge.Output
 }
 
 /// Convenience overloads for operation inputs.
@@ -1166,6 +1173,21 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//v1/debug/start-over/post(startOver)`.
     internal func startOver(headers: Operations.startOver.Input.Headers = .init()) async throws -> Operations.startOver.Output {
         try await startOver(Operations.startOver.Input(headers: headers))
+    }
+    /// Send a message to Nudge from the chat
+    ///
+    /// Nudge proposes cards, 3 ideas or feedback to send; nothing is saved until you tap. A resent actionId answers what it answered, with no second call. Over 2,000 characters is 400; over 5 a minute is 429 too_many; 503 nudge_unavailable when Nudge couldn't be reached (Try again).
+    ///
+    /// - Remark: HTTP `POST /v1/agent/messages`.
+    /// - Remark: Generated from `#/paths//v1/agent/messages/post(tellNudge)`.
+    internal func tellNudge(
+        headers: Operations.tellNudge.Input.Headers = .init(),
+        body: Operations.tellNudge.Input.Body
+    ) async throws -> Operations.tellNudge.Output {
+        try await tellNudge(Operations.tellNudge.Input(
+            headers: headers,
+            body: body
+        ))
     }
 }
 

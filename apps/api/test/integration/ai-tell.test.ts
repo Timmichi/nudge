@@ -59,6 +59,7 @@ function fakeAnthropic(answer: Message, screen: Message = message({ harmful: fal
 
 const ask = (text: string, about: TellAsk["about"] = null): TellAsk => ({
   text,
+  spoken: false,
   friends: [
     { id: NOAH, shortName: "Noah" },
     { id: randomUUID(), shortName: "Sam" },

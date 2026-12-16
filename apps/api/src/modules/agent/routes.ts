@@ -1,0 +1,113 @@
+import rateLimit from "@fastify/rate-limit";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { countsAsKinds } from "../../rules/stars.js";
+import { Unauthorized } from "../auth/plugin.js";
+import { NotFound } from "../promises/routes.js";
+import type { Card } from "../ai/tell-cards.js";
+import type { Agent, AgentAnswer } from "./agent.js";
+
+// The most characters in a message (decision 9), as a person counts them: about 2 minutes of talking.
+export const MESSAGE_MAX = 2000;
+// Messages a minute per account on /v1/agent/* (decision 9).
+export const MESSAGES_A_MINUTE = 5;
+
+const Text = z.string().refine((s) => !s.includes("\u0000"));
+const Message = z.object({
+  actionId: z.uuid(),
+  text: Text.trim().refine((s) => s.length > 0 && Array.from(s).length <= MESSAGE_MAX),
+  spoken: z.boolean(),
+  pinnedId: z.uuid().optional(),
+  turns: z.array(z.object({ from: z.enum(["you", "nudge"]), text: Text.max(MESSAGE_MAX) })).max(10),
+});
+
+const Ping = z.object({ day: z.string(), time: z.string() });
+// One card, as the app's card for it: fields left out when they don't apply to its kind or are empty.
+const CardShape = z.object({
+  kind: z.enum(["promise", "reminder", "note"]),
+  what: z.string().optional(),
+  details: z.string().optional(),
+  line: z.string().optional(),
+  day: z.string().optional(),
+  time: z.string().optional(),
+  happensOn: z.string().optional(),
+  countsAs: z.enum(countsAsKinds).optional(),
+  friendIds: z.array(z.string()).describe("A promise's friends, or a reminder's or note's one friend"),
+  unknownNames: z.array(z.string()).describe('Names that aren\'t exactly one of your friends: "Who is Lily?"'),
+  pings: z.array(Ping).optional(),
+  needed: z.array(z.string()).optional(),
+});
+const AnswerShape = z
+  .object({
+    outcome: z
+      .enum(["answered", "off_topic", "cannot_help", "crisis", "paused", "daily_limit", "no_consent"])
+      .describe(
+        "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis " +
+          "screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).",
+      ),
+    line: z.string().optional(),
+    answer: z
+      .object({
+        kind: z.enum(["cards", "ideas", "feedback"]),
+        cards: z.array(CardShape).optional(),
+        offerNote: z.boolean().optional(),
+        ideas: z.array(z.object({ text: z.string(), details: z.string(), countsAs: z.enum(countsAsKinds) })).optional(),
+        words: z.string().optional(),
+      })
+      .optional(),
+  })
+  .meta({ id: "AgentAnswer" });
+const Unavailable = z.object({ error: z.literal("nudge_unavailable") });
+
+// A card for the app: nulls left out (the Swift client reads a missing field as nil).
+function cardShape(card: Card): z.infer<typeof CardShape> {
+  const shown = Object.fromEntries(Object.entries(card).filter(([, value]) => value !== null)) as Record<string, unknown>;
+  const { friendId, friendIds, ...rest } = shown;
+  const ids = Array.isArray(friendIds) ? (friendIds as string[]) : typeof friendId === "string" ? [friendId] : [];
+  return { ...(rest as Omit<z.infer<typeof CardShape>, "friendIds">), friendIds: ids };
+}
+
+// The answer for the app; the route answers not_found (404) and nudge_unavailable (503) itself.
+function present(answer: AgentAnswer): z.infer<typeof AnswerShape> {
+  if (answer.outcome === "not_found" || answer.outcome === "nudge_unavailable") throw new Error("Not a 200 answer.");
+  if (answer.outcome !== "answered") return { outcome: answer.outcome };
+  const told = answer.answer;
+  const shown = told.kind === "cards" ? { ...told, cards: told.cards.map(cardShape) } : told;
+  return { outcome: "answered", line: answer.line, answer: shown };
+}
+
+// The chat's route (specs/010-nudge-agent, plan.md "Proposed routes"), 5 messages a minute per account.
+export function agentRoutes(agent: Agent, clock: () => Date) {
+  return async (app: FastifyInstance): Promise<void> => {
+    await app.register(rateLimit, {
+      max: MESSAGES_A_MINUTE,
+      timeWindow: "1 minute",
+      hook: "preHandler",
+      keyGenerator: (request) => request.userId,
+    });
+    const routes = app.withTypeProvider<ZodTypeProvider>();
+    routes.post(
+      "/v1/agent/messages",
+      {
+        schema: {
+          operationId: "tellNudge",
+          summary: "Send a message to Nudge from the chat",
+          description:
+            "Nudge proposes cards, 3 ideas or feedback to send; nothing is saved until you tap. A resent actionId " +
+            "answers what it answered, with no second call. Over 2,000 characters is 400; over 5 a minute is 429 " +
+            "too_many; 503 nudge_unavailable when Nudge couldn't be reached (Try again).",
+          security: [{ bearerAuth: [] }],
+          body: Message,
+          response: { 200: AnswerShape, 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound, 503: Unavailable },
+        },
+      },
+      async (request, reply) => {
+        const answer = await agent.message(request.userId, clock(), request.body);
+        if (answer.outcome === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (answer.outcome === "nudge_unavailable") return reply.code(503).send({ error: "nudge_unavailable" });
+        return present(answer);
+      },
+    );
+  };
+}

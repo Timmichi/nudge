@@ -361,6 +361,172 @@
           "done"
         ]
       },
+      "AgentAnswerInput": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "off_topic",
+              "cannot_help",
+              "crisis",
+              "paused",
+              "daily_limit",
+              "no_consent"
+            ],
+            "description": "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet)."
+          },
+          "line": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cards",
+                  "ideas",
+                  "feedback"
+                ]
+              },
+              "cards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "promise",
+                        "reminder",
+                        "note"
+                      ]
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "day": {
+                      "type": "string"
+                    },
+                    "time": {
+                      "type": "string"
+                    },
+                    "happensOn": {
+                      "type": "string"
+                    },
+                    "countsAs": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "call",
+                        "think_of_them",
+                        "play",
+                        "give",
+                        "help",
+                        "meet_up"
+                      ]
+                    },
+                    "friendIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A promise's friends, or a reminder's or note's one friend"
+                    },
+                    "unknownNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Names that aren't exactly one of your friends: \"Who is Lily?\""
+                    },
+                    "pings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "time": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "time"
+                        ]
+                      }
+                    },
+                    "needed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "friendIds",
+                    "unknownNames"
+                  ]
+                }
+              },
+              "offerNote": {
+                "type": "boolean"
+              },
+              "ideas": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "string"
+                    },
+                    "countsAs": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "call",
+                        "think_of_them",
+                        "play",
+                        "give",
+                        "help",
+                        "meet_up"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "details",
+                    "countsAs"
+                  ]
+                }
+              },
+              "words": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
       "Friend": {
         "type": "object",
         "properties": {
@@ -707,6 +873,172 @@
           "promiseId",
           "on",
           "done"
+        ]
+      },
+      "AgentAnswer": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "off_topic",
+              "cannot_help",
+              "crisis",
+              "paused",
+              "daily_limit",
+              "no_consent"
+            ],
+            "description": "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet)."
+          },
+          "line": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cards",
+                  "ideas",
+                  "feedback"
+                ]
+              },
+              "cards": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "promise",
+                        "reminder",
+                        "note"
+                      ]
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "string"
+                    },
+                    "line": {
+                      "type": "string"
+                    },
+                    "day": {
+                      "type": "string"
+                    },
+                    "time": {
+                      "type": "string"
+                    },
+                    "happensOn": {
+                      "type": "string"
+                    },
+                    "countsAs": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "call",
+                        "think_of_them",
+                        "play",
+                        "give",
+                        "help",
+                        "meet_up"
+                      ]
+                    },
+                    "friendIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "A promise's friends, or a reminder's or note's one friend"
+                    },
+                    "unknownNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Names that aren't exactly one of your friends: \"Who is Lily?\""
+                    },
+                    "pings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "time": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "time"
+                        ]
+                      }
+                    },
+                    "needed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "friendIds",
+                    "unknownNames"
+                  ]
+                }
+              },
+              "offerNote": {
+                "type": "boolean"
+              },
+              "ideas": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "details": {
+                      "type": "string"
+                    },
+                    "countsAs": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "call",
+                        "think_of_them",
+                        "play",
+                        "give",
+                        "help",
+                        "meet_up"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "details",
+                    "countsAs"
+                  ]
+                }
+              },
+              "words": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       }
     }
@@ -9073,6 +9405,172 @@
                       "type": "string",
                       "enum": [
                         "shares_bubbles"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agent/messages": {
+      "post": {
+        "operationId": "tellNudge",
+        "summary": "Send a message to Nudge from the chat",
+        "description": "Nudge proposes cards, 3 ideas or feedback to send; nothing is saved until you tap. A resent actionId answers what it answered, with no second call. Over 2,000 characters is 400; over 5 a minute is 429 too_many; 503 nudge_unavailable when Nudge couldn't be reached (Try again).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "spoken": {
+                    "type": "boolean"
+                  },
+                  "pinnedId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "turns": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "enum": [
+                            "you",
+                            "nudge"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 2000
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "text"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "text",
+                  "spoken",
+                  "turns"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "bad_request"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "unauthorized"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "nudge_unavailable"
                       ]
                     }
                   },

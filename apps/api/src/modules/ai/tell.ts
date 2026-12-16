@@ -14,8 +14,9 @@ import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from
 import { checkedCards, type Card, type Idea } from "./tell-cards.js";
 
 export interface TellAsk {
-  // Your message, 1 to 2,000 characters (the route checks).
+  // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
   text: string;
+  spoken: boolean;
   // Your friends' short names, for matching "Noah" (decision 11): never surnames, contact details or ids.
   friends: { id: string; shortName: string }[];
   // Your Nudge day, your local time (HH:MM) and your time zone, for "Fri 7" and "tomorrow".
@@ -136,6 +137,7 @@ function tellRequest(ask: TellAsk, masked: string[]): MessageCreateParamsNonStre
     ...(ask.pinned === null ? {} : { pinned }),
     ...(ask.about === null ? {} : { about: aboutSent(ask.about) }),
     message,
+    spoken: ask.spoken,
   };
   const content = [{ type: "text" as const, text: JSON.stringify(sent) }];
   if (ask.about !== null && notes.length > 0) {

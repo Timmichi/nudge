@@ -15,6 +15,7 @@ import { createNudgeMaker } from "../../src/modules/nudges/night.js";
 import { pretendDays } from "../../src/modules/nudges/pretend-days.js";
 import { checkInStore } from "../../src/modules/checkin/store.js";
 import type { Ai } from "../../src/modules/ai/nudges.js";
+import { createAgent } from "../../src/modules/agent/agent.js";
 
 // Two-account test support (spec F1): the real app and the real database, with sign-in tokens made here instead of
 // by Supabase. Every route that reads or changes someone's data gets an "account B can't touch A's" test.
@@ -121,6 +122,8 @@ export async function testAccounts(
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
     reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
+    // On, with Anthropic faked by `ai` (or none: the agent is off).
+    agent: createAgent(pool, ai, true, createFriendStore(pool)),
     now: () => clock.now ?? new Date(),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,
