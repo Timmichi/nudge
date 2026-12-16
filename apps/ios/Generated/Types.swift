@@ -153,7 +153,7 @@ internal protocol APIProtocol: Sendable {
     func friendCancelled(_ input: Operations.friendCancelled.Input) async throws -> Operations.friendCancelled.Output
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.
@@ -722,7 +722,7 @@ extension APIProtocol {
     }
     /// Pick a new day: a new promise that makes this broken or cancelled one up
     ///
-    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
+    /// For the friends whose part was missed, cancelled by them or called off and isn't made up yet (each part once), with the same words, details, kind and place; it counts as moved, so no Kept your word bonus. Kept within 7 days, the pip comes back (F7). With friendIds, only those friends' parts; 400 not_missed when one of them isn't such a part. The same id again: the promise already made (200). 400 past_day; 409 nothing_to_make_up, id_taken.
     ///
     /// - Remark: HTTP `POST /v1/bubbles/{id}/new-day`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/new-day/post(pickNewDay)`.

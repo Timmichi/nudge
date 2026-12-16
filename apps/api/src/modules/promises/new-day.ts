@@ -7,7 +7,7 @@ import { addRows, reread } from "./store.js";
 export type MadeUp =
   | { status: "new" | "again"; bubble: YourBubble }
   | { status: "not_found" }
-  | { status: "past_day" }
+  | { status: "past_day" | "not_missed" }
   | { status: "nothing_to_make_up" | "id_taken" };
 
 export interface NewDayStore {
@@ -15,13 +15,22 @@ export interface NewDayStore {
   // (missed, cancelled by them, or called off) and isn't made up yet, with the same words, details, kind and place.
   // Each friend's part is made up once, so Sam's and later Priya's make-ups can both point at it. It counts as moved,
   // so no Kept your word bonus. Again with the same id: the promise already made. `now` is the moment (its first move),
-  // on Next day's clock, so its 7 days count from the day it was picked there (main spec F4 "Making it up").
-  newDay(userId: string, today: string, now: Date, id: string, made: { id: string; day: string; time: string | null }): Promise<MadeUp>;
+  // on Next day's clock, so its 7 days count from the day it was picked there (main spec F4 "Making it up"). With
+  // `friendIds`, only those friends' parts, each one that didn't happen and isn't made up yet (else not_missed); null
+  // makes up every such part.
+  newDay(
+    userId: string,
+    today: string,
+    now: Date,
+    id: string,
+    made: { id: string; day: string; time: string | null },
+    friendIds: string[] | null,
+  ): Promise<MadeUp>;
 }
 
 export function newDayStore(pool: pg.Pool): NewDayStore {
   return {
-    newDay(userId, today, now, id, made) {
+    newDay(userId, today, now, id, made, friendIds) {
       return inTransaction(pool, async (db) => {
         const broken = await lockYours(db, userId, id);
         if (broken === null) return { status: "not_found" };
@@ -38,7 +47,10 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
             (r.state === "missed" || r.state === "cancelled" || (r.state === "friend_cancelled" && r.doneOn === null)) &&
             !madeUp.includes(r.friend?.id ?? ""),
         );
-        if (broken.kind !== "promise" || missed.length === 0) return { status: "nothing_to_make_up" };
+        if (broken.kind !== "promise") return { status: "nothing_to_make_up" };
+        const missedFriends = missed.flatMap((r) => (r.friend === null ? [] : [r.friend.id]));
+        if (friendIds !== null && !friendIds.every((f) => missedFriends.includes(f))) return { status: "not_missed" };
+        if (missed.length === 0) return { status: "nothing_to_make_up" };
         if (made.day < today) return { status: "past_day" };
         const inserted = await db.query(
           `insert into bubbles (id, kind, text, details, counts_as, day, time, place, first_day, promised_counts_as,
@@ -48,7 +60,7 @@ export function newDayStore(pool: pg.Pool): NewDayStore {
           [made.id, made.day, made.time, now, broken.id],
         );
         if (inserted.rowCount === 0) return { status: "id_taken" };
-        await addRows(db, userId, made.id, missed.flatMap((r) => (r.friend === null ? [] : [r.friend.id])), today);
+        await addRows(db, userId, made.id, friendIds === null ? missedFriends : [...new Set(friendIds)], today);
         return { status: "new", bubble: await reread(db, userId, made.id) };
       });
     },
