@@ -72,16 +72,7 @@ public struct WhatField: View {
                     if fitted != typed { text = fitted }
                 }
             if Self.namesFound(in: text, names: names) {
-                Button {
-                    text = Self.removingNames(names, from: text)
-                } label: {
-                    Label("Remove the name", systemImage: "xmark.circle")
-                        .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
-                        // Drawn as a line of words; the tap area is the full 44.
-                        .frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, -NudgeSpace.s)
+                RemoveTheName { text = Self.removingNames(names, from: text) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -135,6 +126,22 @@ public struct WhatField: View {
             NSRegularExpression.escapedPattern(for: String($0))
         }
         return words.isEmpty ? nil : #"\b"# + words.joined(separator: #"\s+"#) + #"\b"#
+    }
+}
+
+/// "Remove the name", under What or a sheet's title when the words name a friend already on the chip.
+struct RemoveTheName: View {
+    let remove: () -> Void
+
+    var body: some View {
+        Button(action: remove) {
+            Label("Remove the name", systemImage: "xmark.circle")
+                .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                // Drawn as a line of words; the tap area is the full 44.
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -NudgeSpace.s)
     }
 }
 
