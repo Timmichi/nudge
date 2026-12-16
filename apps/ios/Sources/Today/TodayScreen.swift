@@ -227,12 +227,11 @@ struct TodayPill: View {
     var body: some View {
         let undo = pill.undo.map { change -> () -> Void in { Task { await store.undo(change) } } }
         switch pill.kind {
-        case .done(let kind, let words, let stars, let bonus):
+        case .done(let kind, let words, let stars, let bonus, let noStars):
             DoneToast(
                 kind.map { .friend($0, words) } ?? .yourself(words), stars: stars > 0 ? stars : nil,
-                // Until F7's limits, no stars means a promise to yourself with the same words was paid
-                // today.
-                noStarsBecause: stars == 0 && kind == nil ? "Stars already earned for this today" : nil,
+                // The server's reason; a promise to yourself with no reason sent was paid for the same words today.
+                noStarsBecause: noStars ?? (stars == 0 && kind == nil ? "No more stars for this today" : nil),
                 keptYourWord: bonus > 0 ? bonus : nil, undo: undo ?? {})
         case .note(let title, let detail):
             Toast(title, detail: detail, undo: undo)

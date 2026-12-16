@@ -29,7 +29,8 @@ Server
   a day nobody came back to settles after 7 days, a day with nothing waiting settles at 3 AM, a rhythm running out costs
   its pip then, `settled_by` recorded; the provisional streak in the done answer.
 - [ ] **7. Today, stars and streak reads** (`/today` fields, `GET /stars`, `GET /streak`, `POST /streak/seen`). Shows:
-  `wentUp` and `lost` once each, then gone after `seen`.
+  `wentUp` and `lost` once each, then gone after `seen`; a bubble that would add nothing has `stars` 0 and shows no number
+  (never "★ 0"; the bubble part shipped early, 2026-12-15).
 
 iOS
 - [ ] **8. The check-in sheet and the "to settle" pill** (frames `Sheet/check-in · …`, `Toast · to settle`). Shows:
@@ -39,6 +40,7 @@ iOS
 - [ ] **10. The streak going up full screen, milestones and the lost sheet** (in the motion prototype first; `Streak/lost`). Shows: the
   prototype video for the founder, then the app's.
 - [ ] **11. The streak and stars sheets**, with "Full week ★" (`Sheet/streak`, `Sheet/stars`, `Celebrate/done · stars full`).
+  The stars sheet lists the kinds' values and the week against 800, with no worked examples (Tim, 2026-12-15).
   Also the stars chip's "770 / 800" from 700, "· week's stars full" on the pill that reaches it, and a friend's
   bubbles taking their new number right after a done.
 - [ ] **12. Pips from the server everywhere they show** (the friend page, the hold stage, the check-in's lines). Shows: screenshots.

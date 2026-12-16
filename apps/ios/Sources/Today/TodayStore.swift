@@ -11,8 +11,9 @@ import SwiftUI
     /// The pill under the day strip (the toast; board "Exploring · F4 promises", d).
     struct Pill: Identifiable, Equatable {
         enum Kind: Equatable {
-            /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words.
-            case done(CountsAs?, String, stars: Int, keptYourWord: Int)
+            /// The done pill: for friends, the kind and their names; for yourself (`kind` nil), its words. `noStars` is
+            /// the second line saying why nothing was added ("Already got stars for Noah today").
+            case done(CountsAs?, String, stars: Int, keptYourWord: Int, noStars: String? = nil)
             /// What you changed: "Called off" over "Basketball with Sam".
             case note(String, detail: String?)
             /// "Reminders are coming soon", until F11.
@@ -195,9 +196,12 @@ import SwiftUI
             guard let self else { return }
             let done: Pill.Kind =
                 promise.isForYourself
-                ? .done(nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord)
+                ? .done(
+                    nil, promise.text, stars: kept.stars, keptYourWord: kept.keptYourWord,
+                    noStars: Self.noStars(kept.noneBecause, names: ""))
                 : .done(
-                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord)
+                    promise.countsAs, PromiseItem.joined(names), stars: kept.stars, keptYourWord: kept.keptYourWord,
+                    noStars: Self.noStars(kept.noneBecause, names: PromiseItem.joined(names)))
             // Only the newest save's total counts: answers can arrive out of order.
             let newest = move == self.starMoves
             if newest { self.starTotal = kept.starTotal }
@@ -411,6 +415,18 @@ import SwiftUI
     /// Moves the header's stars, when the total is known.
     private func moveStars(by stars: Int) {
         if stars != 0, let total = starTotal { starTotal = max(0, total + stars) }
+    }
+
+    /// The done pill's second line when nothing was added, from the server's reason; the app never explains the math
+    /// beyond this (Tim, 2026-12-15).
+    static func noStars(_ because: String?, names: String) -> String? {
+        switch because {
+        case "friend_today": "Already got stars for \(names) today"
+        // The server sends this for the 30-a-day cap and for the same words twice: words true for both.
+        case "yourself_today": "No more stars for this today"
+        case "week_full": "Full week of stars"
+        default: nil
+        }
     }
 
     /// The server's reason, in words.
