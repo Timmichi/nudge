@@ -26,6 +26,7 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     let titleNames: [String]
     let titleButtons: AnyView?
     let saveLine: SheetSaveLine?
+    let back: SheetBack?
     let message: String?
     let content: Content
     let more: More
@@ -59,6 +60,9 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     @Environment(\.nudgeSheetStaysOpen) private var staysOpen
     /// A drag that put the keyboard away is still under the finger: the sheet stays open until it lets go.
     @State private var draggingKeyboardAway = false
+    /// How far a swipe from the left edge has pulled a page with Back to the right.
+    @State private var backDrag: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The keyboard covers some of the buttons.
     private var keyboardOverButtons: Bool { keyboardTop < footerTop + footerHeight }
     @Environment(\.nudgeSheetFit) private var fit
@@ -84,6 +88,8 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     ///     them out (spec F4, What).
     ///   - titleButtons: after the pencil, the same height (a rhythm nudge's dice).
     ///   - saveLine: "Saved · Undo" or "Couldn't save · Try again", quietly at the right of the eyebrow's line.
+    ///   - back: a page opened inside the sheet (the Day page): Back, named after the page under it, in place of the
+    ///     eyebrow, and a swipe from the left edge goes back too (2026-12-16).
     ///   - message: the words under the title, in ink soft.
     ///   - content: fields and rows, under the title and words.
     ///   - more: what swiping up shows (a promise's details and who's on it); the sheet opens without it.
@@ -92,12 +98,13 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
         eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
         title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
         titleNames: [String] = [], titleButtons: AnyView? = nil, saveLine: SheetSaveLine? = nil,
-        message: String? = nil,
+        back: SheetBack? = nil, message: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder more: () -> More, @ViewBuilder footer: () -> Footer
     ) {
         self.titleNames = titleNames
         self.titleButtons = titleButtons
         self.saveLine = saveLine
+        self.back = back
         self.eyebrow = eyebrow
         self.eyebrowEnd = eyebrowEnd
         self.eyebrowTint = eyebrowTint
@@ -150,6 +157,25 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                     .background { if fieldsBottom > footerTop + NudgeSheetSpace.toButtons { SheetFooterBacking() } }
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        // A page with Back follows a swipe from the left edge, and goes back past a third of the way or on a flick.
+        .offset(x: backDrag)
+        .overlay(alignment: .leading) {
+            if let back {
+                Color.clear.frame(width: NudgeSheetSpace.backSwipeEdge).contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                            .onChanged { backDrag = reduceMotion ? 0 : max(0, $0.translation.width) }
+                            .onEnded { drag in
+                                if drag.translation.width > 100 || drag.predictedEndTranslation.width > 200 {
+                                    back.go()
+                                } else {
+                                    withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { backDrag = 0 }
+                                }
+                            }
+                    )
+                    .accessibilityHidden(true)
+            }
         }
         // A drag down or a tap outside a field puts the keyboard away, wherever on the sheet it lands.
         .background { KeyboardAwayGestures(keyboardUp: keyboardTop.isFinite) { draggingKeyboardAway = $0 } }
@@ -250,22 +276,26 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     /// The eyebrow, the title and the words under it.
     @ViewBuilder private var top: some View {
         let hasTitle = title != nil || editableTitle != nil
-        if eyebrow != nil || hasTitle || message != nil {
+        if eyebrow != nil || back != nil || hasTitle || message != nil {
             VStack(alignment: .leading, spacing: 0) {
-                if eyebrow != nil || eyebrowEnd != nil {
+                if eyebrow != nil || eyebrowEnd != nil || back != nil {
                     HStack(spacing: NudgeSpace.s) {
-                        SheetEyebrow(words: eyebrow, end: eyebrowEnd, tint: eyebrowTint)
+                        if let back {
+                            SheetBackLink(back: back)
+                        } else {
+                            SheetEyebrow(words: eyebrow, end: eyebrowEnd, tint: eyebrowTint)
+                        }
                         if let saveLine { SaveLineView(line: saveLine).transition(.opacity) }
                     }
                     .animation(NudgeMotion.settle, value: saveLine)
                 }
                 if let editableTitle {
                     SheetTitleField(text: editableTitle, prompt: titlePrompt, names: titleNames, buttons: titleButtons)
-                        .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
+                        .padding(.top, eyebrow == nil && back == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
                 } else if let title {
                     Text(title).font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, eyebrow == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
+                        .padding(.top, eyebrow == nil && back == nil ? 0 : NudgeSheetSpace.eyebrowToTitle)
                         .accessibilityAddTraits(.isHeader)
                 }
                 if let message {
@@ -303,13 +333,13 @@ extension NudgeSheet where More == EmptyView {
         eyebrow: String? = nil, eyebrowEnd: String? = nil, eyebrowTint: Color = NudgeColor.inkSoft,
         title: String? = nil, editableTitle: Binding<String>? = nil, titlePrompt: String = "",
         titleNames: [String] = [], titleButtons: AnyView? = nil, saveLine: SheetSaveLine? = nil,
-        message: String? = nil,
+        back: SheetBack? = nil, message: String? = nil,
         @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
     ) {
         self.init(
             eyebrow: eyebrow, eyebrowEnd: eyebrowEnd, eyebrowTint: eyebrowTint, title: title,
             editableTitle: editableTitle, titlePrompt: titlePrompt, titleNames: titleNames, titleButtons: titleButtons,
-            saveLine: saveLine, message: message, content: content, more: { EmptyView() }, footer: footer)
+            saveLine: saveLine, back: back, message: message, content: content, more: { EmptyView() }, footer: footer)
     }
 }
 
@@ -420,6 +450,72 @@ private struct SaveLineView: View {
         .frame(minHeight: 44).contentShape(Rectangle())
         .fixedSize()
         .frame(height: 0)
+    }
+}
+
+/// Back on a page inside a sheet: where it goes, by the name of the page under it ("‹ Basketball with Sam").
+public struct SheetBack {
+    /// The page it goes back to, as its words say it.
+    public let title: String
+    public let go: () -> Void
+
+    public init(_ title: String, go: @escaping () -> Void) {
+        self.title = title
+        self.go = go
+    }
+}
+
+/// "‹ Basketball with Sam" in the eyebrow's place: a control, in ink soft at medium weight, one line. It takes the
+/// eyebrow's height, so the title under it sits where it does on every sheet.
+struct SheetBackLink: View {
+    let back: SheetBack
+
+    var body: some View {
+        Button(action: back.go) {
+            HStack(spacing: NudgeSpace.xs) {
+                Image(systemName: "chevron.left").font(NudgeFont.link.weight(.semibold))
+                Text(back.title).lineLimit(1).truncationMode(.tail)
+            }
+            .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel("Back to \(back.title)")
+        .accessibilityIdentifier("sheet-back")
+    }
+}
+
+/// Back as a page inside a sheet shows it, with a short and a long name, for previews and the snapshot test.
+public struct SheetBackStates: View {
+    public init() {}
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.xl) {
+            ForEach(["Basketball with Sam", "Help Noah move the big boxes before the truck comes"], id: \.self) {
+                name in
+                VStack(alignment: .leading, spacing: NudgeSheetSpace.eyebrowToTitle) {
+                    SheetBackLink(back: SheetBack(name) {})
+                    Text("Which day?").font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
+                }
+            }
+        }
+    }
+}
+
+#Preview("Sheet back") { SheetBackStates().padding(NudgeSheetSpace.side).background(NudgeColor.background) }
+
+extension AnyTransition {
+    /// A page opening inside a sheet (the Day page, 2026-12-16): in from the right edge, and back out to it. With
+    /// Reduce Motion, a fade.
+    public static func sheetPage(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .trailing)
+    }
+
+    /// The page under it: a short way left as it fades, and back, as iOS's own pages do.
+    public static func sheetPageUnder(reduceMotion: Bool) -> AnyTransition {
+        reduceMotion ? .opacity : .offset(x: -120).combined(with: .opacity)
     }
 }
 
@@ -657,6 +753,39 @@ private struct SheetHeight<Sheet: View>: View {
                 NudgeField("Details") { Text("Optional") }
             } footer: {
                 NudgeButton("Did it", systemImage: "checkmark") {}
+            }
+        }
+}
+
+#Preview("Sheet · a page inside it") {
+    @Previewable @State var shown = true
+    @Previewable @State var onPage = false
+    let reduceMotion = false
+    NudgeColor.sky.ignoresSafeArea()
+        .nudgeSheet(isPresented: $shown) {
+            ZStack {
+                if onPage {
+                    NudgeSheet(
+                        title: "Which day?",
+                        back: SheetBack("Basketball with Sam") {
+                            withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { onPage = false }
+                        }
+                    ) {
+                        NudgeField("Day") { Text("Sun 29") }
+                    } footer: {
+                        NudgeButton("Move to Sun", systemImage: "calendar") {}
+                    }
+                    .transition(.sheetPage(reduceMotion: reduceMotion))
+                } else {
+                    NudgeSheet(eyebrow: "Promise · Sam", eyebrowEnd: "· Fri 27", eyebrowTint: NudgeColor.maroon) {
+                        Button("Fri 27 · Move") {
+                            withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { onPage = true }
+                        }
+                    } footer: {
+                        NudgeButton("Already showed up", systemImage: "checkmark") {}
+                    }
+                    .transition(.sheetPageUnder(reduceMotion: reduceMotion))
+                }
             }
         }
 }

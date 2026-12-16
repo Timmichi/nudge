@@ -149,6 +149,14 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(NudgeMarkStills(), named: "nudge-mark", .light)
     }
 
+    /// Back on a page inside a sheet (the Day page, 2026-12-16): "‹ Basketball with Sam" where the eyebrow goes.
+    /// Break: Back taking more than the eyebrow's height (the title moving down), wrapping to two lines, or turning
+    /// maroon or blue instead of ink soft.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func sheetBack(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(SheetBackStates(), named: "sheet-back-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(

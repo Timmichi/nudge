@@ -32,6 +32,8 @@ public enum NudgeSheetSpace {
     public static let between: CGFloat = 16
     /// Inside a field, between its edge and its label and value.
     public static let insideField: CGFloat = 16
+    /// How far in from a page's left edge a swipe back starts (a page inside a sheet, 2026-12-16).
+    public static let backSwipeEdge: CGFloat = 20
     /// The last thing above the buttons to the first button.
     public static let toButtons: CGFloat = 28
     /// Between buttons, stacked or side by side.
@@ -76,6 +78,11 @@ public enum NudgeMotion {
     public static let bonusDelay: Duration = .milliseconds(1500)
     /// Finger travel that scrolls past one bubble.
     public static let travelPerBubble: CGFloat = 55
+    /// A page sliding in or back inside a sheet (the Day page, 2026-12-16), with the sheet growing in the same motion:
+    /// close to iOS's own push. A plain fade with Reduce Motion.
+    public static func page(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.9)
+    }
     /// A gentle default for things appearing and settling.
     public static let settle = Animation.smooth(duration: 0.3)
     /// The pill under the day strip springs in and eases out (the motion prototype's).
