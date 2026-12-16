@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { atStake, dayResult, flameOf, monthRing, nextMilestone, streakOf, wentUp, type DayResult, type Settled } from "./streak.js";
+import { atStake, dayResult, flameOf, isMilestone, monthRing, nextMilestone, stateOf, streakOf, wentUp, type DayResult, type Settled } from "./streak.js";
 import { addDays } from "./today.js";
 
 // Every expected answer is the spec's (nudge-rebuild-spec F7 "The streak counts…", "Never miss twice"; specs/008-stars-
@@ -83,6 +83,74 @@ describe("never miss twice", () => {
         expect(later.best).toBeGreaterThanOrEqual(streakOf(run(...before)).best);
       }),
     );
+  });
+
+  // "A quiet day isn't a miss, so missed, quiet, missed is not two in a row." Break: a quiet day between two misses
+  // counted as nothing, so the second miss ends the streak.
+  it("never ends on a miss after a quiet day that followed a miss (property)", () => {
+    fc.assert(
+      fc.property(results, fc.integer({ min: 1, max: 3 }), (before, quiet) => {
+        if (before.at(-1) === "missed") return;
+        const once = streakOf(run(...before, "missed"));
+        const twice = streakOf(run(...before, "missed", ...Array<DayResult>(quiet).fill("quiet"), "missed"));
+        expect(twice.days).toBe(once.days);
+      }),
+    );
+  });
+
+  // "The day after a miss is the day to win it back." Break: at risk shown without a miss, or not cleared by a win.
+  it("is at risk only right after a miss, and one showed-up day clears it (property)", () => {
+    fc.assert(
+      fc.property(results, (before) => {
+        const then = streakOf(run(...before));
+        expect(then.atRisk).toBe(then.days > 0 && before.at(-1) === "missed");
+        const won = streakOf(run(...before, "showed_up"));
+        expect(won.atRisk).toBe(false);
+        expect(won.days).toBe(then.days + 1);
+      }),
+    );
+  });
+});
+
+describe("the chip (properties)", () => {
+  // Break: a miss this month keeping the ring, or another month's days deciding it.
+  it("rings this month exactly when it has a settled day and no miss (property)", () => {
+    fc.assert(
+      fc.property(results, fc.integer({ min: 0, max: 59 }), (days, after) => {
+        const settled = run(...days);
+        const today = addDays(start, Math.min(after, days.length));
+        const month = settled.filter((s) => s.day.slice(0, 7) === today.slice(0, 7) && s.day < today);
+        expect(monthRing(month, today)).toBe(month.length > 0 && month.every((s) => s.result !== "missed"));
+      }),
+    );
+  });
+
+  // Break: a milestone skipped on a jump of several days, or a later one named next.
+  it("names a milestone on the way up exactly when one lies between, and the next is the first above (property)", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 1200 }), fc.integer({ min: 0, max: 40 }), (from, by) => {
+        const up = wentUp(from, from + by);
+        if (by === 0) {
+          expect(up).toBeNull();
+          return;
+        }
+        const passed = Array.from({ length: by }, (_, i) => from + 1 + i).filter(isMilestone);
+        expect(up).toEqual({ from, to: from + by, milestone: passed.at(-1) ?? null });
+        const next = nextMilestone(from);
+        expect(next).toBeGreaterThan(from);
+        expect(isMilestone(next)).toBe(true);
+        for (let d = from + 1; d < next; d += 1) expect(isMilestone(d)).toBe(false);
+      }),
+    );
+  });
+
+  // The header chip's state. Break: on hold hidden behind at risk, or a 0 streak shown as going.
+  it("is on hold while a day waits, none at 0, at risk after a miss, going otherwise", () => {
+    expect(stateOf(streakOf(run("showed_up", "missed")), true)).toBe("on_hold");
+    expect(stateOf(streakOf(run("showed_up", "missed")), false)).toBe("at_risk");
+    expect(stateOf(streakOf(run("showed_up")), false)).toBe("going");
+    expect(stateOf(streakOf(run("missed")), false)).toBe("none");
+    expect(stateOf(streakOf([]), true)).toBe("on_hold");
   });
 });
 
