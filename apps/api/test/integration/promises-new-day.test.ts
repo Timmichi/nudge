@@ -107,13 +107,14 @@ describe("POST /v1/bubbles/:id/new-day", () => {
   });
 
   // The check-in's Pick a new day is per friend (specs/008, OK'd 2026-12-16): Priya on Monday, Sam on Tuesday. Break:
-  // friendIds ignored, so the first call makes up both and the second is refused.
+  // friendIds ignored, so the first call makes up both and the second is refused; or Sam's id in capitals not matched.
   it("makes up only the friends picked, each on its own day", async () => {
     await breakIt(a, basketball);
     const withPriya = await newDay(a, basketball, { id: randomUUID(), day: "2026-12-14", friendIds: [priya] });
     expect(withPriya.statusCode).toBe(201);
     expect(withPriya.json<{ friends: { id: string }[] }>().friends.map((f) => f.id)).toEqual([priya]);
-    const withSam = await newDay(a, basketball, { id: randomUUID(), day: "2026-12-15", friendIds: [sam] });
+    // An id in capitals is the same friend (as done and call-off read it).
+    const withSam = await newDay(a, basketball, { id: randomUUID(), day: "2026-12-15", friendIds: [sam.toUpperCase()] });
     expect(withSam.statusCode).toBe(201);
     expect(withSam.json<{ friends: { id: string }[] }>().friends.map((f) => f.id)).toEqual([sam]);
     expect((await newDay(a, basketball, { id: randomUUID(), day: "2026-12-16" })).json()).toEqual({ error: "nothing_to_make_up" });

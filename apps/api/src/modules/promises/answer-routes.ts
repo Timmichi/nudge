@@ -74,7 +74,7 @@ const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
 // friendIds: only those friends' parts (the check-in's Pick a new day is per friend); left out, every part.
-const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional(), friendIds: z.array(z.uuid()).min(1).optional() });
+const NewDay = z.object({ id: z.uuid(), day: z.iso.date(), time: Clock.optional(), friendIds: z.array(z.uuid().toLowerCase()).min(1).optional() });
 const NewDayRefused = z.object({ error: z.enum(["bad_request", "past_day", "not_missed"]) });
 const NoNewDay = z.object({ error: z.enum(["nothing_to_make_up", "id_taken"]) });
 const TooLate = z.object({ error: z.literal("too_late") });
