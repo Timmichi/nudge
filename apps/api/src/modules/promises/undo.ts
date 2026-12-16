@@ -52,13 +52,15 @@ async function recatchUp(db: Db, userId: string, friendIds: string[]): Promise<v
 // written, once the promise was edited since (even back to how it was) or a catch-up with a friend on it renewed
 // their rhythm since.
 async function unpromise(db: Db, userId: string, bubble: YourBubble, old: Before, updatedAt: string | null): Promise<boolean> {
+  // A change row without the nudge as it was can't give it back.
+  if (old.nudge === undefined) return false;
   const now = await db.query<{ updated_at: string }>("select updated_at::text from bubbles where id = $1", [bubble.id]);
   if (now.rows[0]?.updated_at !== updatedAt) return false;
   if ((await friendRhythms(db, userId, bubble)) !== old.friends) return false;
   const sets = PROMISED_COLUMNS.map((column) => `${column} = r.${column}`).join(", ");
   await db.query(`update bubbles b set ${sets} from jsonb_populate_record(null::bubbles, $2::jsonb) r where b.id = $1`, [
     bubble.id,
-    old.nudge ?? {},
+    old.nudge,
   ]);
   for (const [friendId, promisedOn] of Object.entries(old.promisedOn ?? {})) {
     await db.query(

@@ -154,11 +154,13 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         // The first move is when the bonus goes; moving back to its first day doesn't bring it back.
         if (moves) Object.assign(fields, { day: changes.day, moved_at: bubble.movedAt ?? now });
         await writeBubble(db, bubble.id, fields);
-        if (changes.friendIds !== undefined) {
+        if (changes.friendIds !== undefined && after !== null) {
           await setFriends(db, userId, bubble, changes.friendIds, today);
-          // Who's on it is an edit too: the bubble's last-changed time moves, so a one-tap promise's Undo sees it
-          // even when the same friends come back later (specs/011-one-tap-promise).
-          await db.query("update bubbles set updated_at = clock_timestamp() where id = $1", [bubble.id]);
+          // Who's on it changing is an edit too: the bubble's last-changed time moves (the trigger sets it to now()), so
+          // a one-tap promise's Undo sees it even when the same friends come back later (specs/011-one-tap-promise).
+          const before = new Set(bubble.rows.map((r) => r.friend?.id ?? ""));
+          const same = after.length === before.size && after.every((friendId) => before.has(friendId));
+          if (!same) await db.query("update bubbles set updated_at = now() where id = $1", [bubble.id]);
         }
         const changed = await reread(db, userId, bubble.id);
         if (!moves) return { status: "changed", bubble: changed, changeId: null };
@@ -193,7 +195,8 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           if (known.kind !== "promised" || known.bubbleId !== id.toLowerCase()) return { status: "not_found" };
           const again = await lockYours(db, userId, known.bubbleId);
           if (again === null) return { status: "not_found" };
-          return { status: "promised", bubble: again, changeId: again.kind === "promise" ? known.id : null };
+          // Undone, then promised again by another tap: that promise isn't this tap's.
+          return { status: "promised", bubble: again, changeId: again.kind === "promise" && !known.undone ? known.id : null };
         }
         const bubble = await lockYours(db, userId, id);
         if (bubble === null) return { status: "not_found" };
@@ -339,14 +342,14 @@ export async function knownAction(
   db: Db,
   userId: string,
   actionId: string,
-): Promise<{ id: string; bubbleId: string; kind: string } | null> {
+): Promise<{ id: string; bubbleId: string; kind: string; undone: boolean } | null> {
   if (!isBubbleId(actionId)) return null;
-  const found = await db.query<{ id: string; bubble_id: string; kind: string }>(
-    "select id, bubble_id, kind from bubble_changes where user_id = $1 and action_id = $2",
+  const found = await db.query<{ id: string; bubble_id: string; kind: string; undone: boolean }>(
+    "select id, bubble_id, kind, undone_at is not null as undone from bubble_changes where user_id = $1 and action_id = $2",
     [userId, actionId],
   );
   const row = found.rows[0];
-  return row === undefined ? null : { id: row.id, bubbleId: row.bubble_id, kind: row.kind };
+  return row === undefined ? null : { id: row.id, bubbleId: row.bubble_id, kind: row.kind, undone: row.undone };
 }
 
 // The id of a row just inserted with `returning id`.

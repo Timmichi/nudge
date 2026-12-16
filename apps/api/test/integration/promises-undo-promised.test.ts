@@ -137,6 +137,27 @@ describe("Undo a one-tap promise", () => {
     expect((await undo(id, changeId)).statusCode).toBe(409);
   });
 
+  // Sending the same friends again changes nothing (/code-review on #393). Break: Undo refused after a save that
+  // left who's on it as it was.
+  it("still undoes after a save with the same friends", async () => {
+    const id = await nudge();
+    const { changeId } = (await promise(id)).json<{ changeId: string }>();
+    expect((await request(a, "PATCH", `/v1/bubbles/${id}`, { friendIds: [sam] })).statusCode).toBe(200);
+    expect([(await undo(id, changeId)).statusCode, (await saved(id))?.kind]).toEqual([200, "nudge"]);
+  });
+
+  // Tap A undone, then tap B promises it again; A's late resend isn't B's promise (/code-review on #393). Break: A's
+  // changeId answered, whose Undo says undone while B's promise stands.
+  it("answers an undone tap's resend with no changeId once another tap promised it again", async () => {
+    const id = await nudge();
+    const { changeId } = (await promise(id, { actionId: tap })).json<{ changeId: string }>();
+    expect((await undo(id, changeId)).statusCode).toBe(200);
+    expect((await promise(id, { actionId: randomUUID() })).json()).toMatchObject({ kind: "promise" });
+    const resent = await promise(id, { actionId: tap });
+    expect([resent.statusCode, resent.json<{ kind: string }>().kind]).toEqual([200, "promise"]);
+    expect(resent.json<{ changeId?: string }>().changeId).toBeUndefined();
+  });
+
   // A catch-up with Sam since renewed the rhythm. Break: Undo bringing back a rhythm nudge that's no longer due.
   it("is too late after a catch-up with its friend", async () => {
     const id = await nudge();
