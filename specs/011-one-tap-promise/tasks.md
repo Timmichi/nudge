@@ -20,5 +20,5 @@ Status: DECIDED (2026-12-15). One visible change per PR. **F** marks a step only
   and Cancel while editing. Shows: screenshots by `Sheet/details · promise`, `· swiped up` and `· editing`.
 - [x] **I5. New promise (+)** in the same look. Shows: a screenshot.
 - [ ] **6. F: on your iPhone:** promise a today nudge in one tap and Undo it; promise another and add a time from
-  the pill; promise a rhythm nudge for tomorrow; open a promise and swipe it up; edit its details and see Save and
-  Cancel.
+  the pill; promise a rhythm nudge for tomorrow; open a promise and swipe it up; edit its details (saved in
+  place since `specs/013-edit-in-place`).
