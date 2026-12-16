@@ -53,6 +53,8 @@ public struct ComponentsGallery: View {
                 ReminderTrayStates()
                 Text("Reminder card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ReminderCardStates()
+                Text("Face picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                FacePickerStates()
                 Text("Field group").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 FieldGroupStates()
                 Text("Back on a page in a sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
