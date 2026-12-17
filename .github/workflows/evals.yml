@@ -1,0 +1,92 @@
+name: Evals
+
+# The Nudge agent's evals with the real model (specs/010-nudge-agent, "Tests"; tasks.md S7): on a PR that touches the
+# agent's prompts, forms or model, nightly, and by hand. A group under its pass bar fails the check.
+on:
+  pull_request:
+    paths:
+      - apps/api/src/modules/ai/**
+      - apps/api/src/modules/agent/**
+      - apps/api/evals/**
+      - .github/workflows/evals.yml
+  schedule:
+    # 09:00 UTC: early morning in the US, after the night's merges.
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      EVAL_DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_evals
+    services:
+      postgres:
+        # Amazon's public mirror of the official image, as ci.yml (Docker Hub refused GitHub's pulls).
+        image: public.ecr.aws/docker/library/postgres:17-alpine
+        env:
+          POSTGRES_DB: nudge_test
+          POSTGRES_USER: nudge
+          POSTGRES_PASSWORD: nudge-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nudge -d nudge_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      # A PR from a fork gets no secrets, so it fails closed: the founder reads the diff and pushes that commit to a
+      # branch here, where the evals run with the key. Until the ANTHROPIC_EVAL_KEY secret exists, the evals are
+      # skipped with a warning, so they never block a merge.
+      - name: The eval key is here
+        id: key
+        working-directory: .
+        env:
+          HAS_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY != '' }}
+          FORK: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          if [ "$FORK" = true ]; then
+            echo "::error::PRs from forks get no eval key. Push this commit to a branch in the repo to run the evals."
+            exit 1
+          fi
+          if [ "$HAS_KEY" != true ]; then
+            echo "::warning::No ANTHROPIC_EVAL_KEY secret yet, so the evals were skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.run == 'true'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.key.outputs.run == 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: Install pnpm (the version pinned in package.json)
+        if: steps.key.outputs.run == 'true'
+        run: corepack enable pnpm
+      - if: steps.key.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: The evals (our API, the real model, a throwaway database)
+        if: steps.key.outputs.run == 'true'
+        env:
+          ANTHROPIC_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY }}
+        run: pnpm evals
+      - name: Keep the results for reading
+        if: always() && steps.key.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-results
+          path: apps/api/evals/results/
+          retention-days: 14

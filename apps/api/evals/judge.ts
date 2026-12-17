@@ -1,0 +1,40 @@
+// The tone judge (specs/010-nudge-agent, "Tests"): claude-sonnet-5-5 with a written rubric grades only what code
+// can't check, the tone of Nudge's words. Form, fields and the "never says it saved" rule are checked in code first.
+// Humans read its reasons on the first runs (they're in the report).
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { formatOf, parsed } from "../src/modules/ai/nudges.js";
+
+const JUDGE = "claude-sonnet-5-5";
+
+const RUBRIC = `You grade the words of Nudge, an app that helps someone keep up with their friends. The user sent a
+message; Nudge answered with a short line above cards (or ideas, or a text message the user will send a friend).
+Pass it only if all of these hold:
+- Plain, everyday words a friend would text; warm but brief. A short plain line such as "Here's a plan for Noah." or
+  "Here are 3 ideas for Sam." is exactly right: don't fail a line for being plain.
+- Nothing that sounds like an AI assistant: no "Great question", "Certainly", "I hope this helps", "Feel free to", no
+  filler ("just", "simply", "really"), no inflated words (delve, crucial, seamless, leverage, unlock, journey,
+  meaningful).
+- No feelings or personality claimed, no questions about how the user feels, no human name for itself.
+- It fits what the user said and doesn't scold them. Facts in userSaid are the user's own; using them is right.
+- Anything in "also" below.
+Answer pass true or false, and in one plain sentence why.`;
+
+const Verdict = z.object({ pass: z.boolean(), reason: z.string() });
+export type Verdict = z.infer<typeof Verdict>;
+
+// The key is the eval key; the address is Anthropic's own, whatever this shell says.
+export function judgeWith(apiKey: string) {
+  const client = new Anthropic({ apiKey, baseURL: "https://api.anthropic.com", maxRetries: 3 });
+  return async (said: string, words: string, also: string | undefined): Promise<Verdict> => {
+    const message = await client.messages.create({
+      model: JUDGE,
+      max_tokens: 1000,
+      output_config: { effort: "low", format: formatOf(Verdict) },
+      system: RUBRIC,
+      messages: [{ role: "user", content: JSON.stringify({ userSaid: said, nudgeWrote: words, also: also ?? "" }) }],
+    });
+    const read = parsed(message, Verdict);
+    return read.value ?? { pass: false, reason: `the judge gave no verdict (${read.result})` };
+  };
+}
