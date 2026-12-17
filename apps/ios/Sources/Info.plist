@@ -39,6 +39,10 @@
 	<string>Nudge fills in a friend's name and birthday from Contacts and shows their contact photo. Photos stay on your phone.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Nudge Staging connects to the Nudge server running on your Mac.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nudge listens only after you tap the mic, and turns what you say into words on your phone. The sound never leaves your phone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Nudge turns what you say into words on your phone, after you tap the mic.</string>
 	<key>NudgeAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
 	<key>NudgeRelease</key>

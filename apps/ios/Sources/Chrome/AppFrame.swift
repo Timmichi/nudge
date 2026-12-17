@@ -6,19 +6,21 @@ extension View {
     /// the box is open (tap it to close), a tap outside the reminders tray or search putting it away, and the drawer
     /// under the page. Only on the tabs themselves, not on a pushed
     /// page (a friend's, Settings), so the edge swipe never fights the back swipe.
+    /// - Parameter speaking: the mic's listening; nil in the samples, where the mic does nothing.
     func appFrame(
-        chrome: ChromeState, remindersLeft: Int?, onPromise: @escaping () -> Void,
+        chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, onPromise: @escaping () -> Void,
         onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
-                chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend, onSoon: onSoon,
-                drawer: drawer()))
+                chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend,
+                onSoon: onSoon, drawer: drawer()))
     }
 }
 
 private struct AppFrame: ViewModifier {
     @Bindable var chrome: ChromeState
+    let speaking: Speaking?
     let remindersLeft: Int?
     let onPromise: () -> Void
     let onSend: (String) -> Void
@@ -39,7 +41,8 @@ private struct AppFrame: ViewModifier {
             .overlay { outside }
             .overlay(alignment: .bottom) {
                 BottomChrome(
-                    chrome: chrome, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend, onSoon: onSoon)
+                    chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise,
+                    onSend: onSend, onSoon: onSoon)
             }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)
