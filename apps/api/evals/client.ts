@@ -116,7 +116,7 @@ export class Account {
   // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards).
   async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
-    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.map(openCard) }) };
+    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(0, 5).map(openCard) }) };
     let sent = await this.call("POST", "/v1/agent/messages", body);
     if (sent.status === 503) {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
@@ -160,15 +160,17 @@ export class Account {
   }
 }
 
-// An open card as the request carries it, with the ref it was shown under.
-function openCard(card: Card) {
+// An open card as the request carries it, with the ref it was shown under: promises and reminders only, at most 5
+// (tellNudge's `cards`, apps/api/src/modules/agent/routes.ts on chat-refs).
+function openCard(card: Card & { kind: "promise" | "reminder" }) {
   return {
     ref: card.ref,
     kind: card.kind,
-    what: (card.kind === "note" ? card.line : card.what) ?? "",
+    what: card.what ?? "",
     details: card.details,
-    day: card.kind === "reminder" ? card.happensOn : card.day,
+    day: card.day,
     time: card.time,
+    happensOn: card.happensOn,
     countsAs: card.countsAs,
     friendIds: card.friendIds,
     pings: card.pings ?? [],
