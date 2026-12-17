@@ -181,6 +181,9 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(SheetBackStates(), named: "sheet-back-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// Seconds a picture may take to render. A normal one takes under 2.
+    private static let renderLimit = 60
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     /// Also used by the app's own snapshot tests (`MoveCostSnapshotTests`), which keep their pictures beside these.
@@ -188,6 +191,14 @@ struct NudgeUISnapshotTests {
         _ view: some View, named name: String, _ scheme: ColorScheme, typeSize: DynamicTypeSize = .large,
         filePath: String = #filePath
     ) async throws {
+        // `ImageRenderer.render` runs on the main thread and can't be cancelled, so a render that never finishes froze
+        // the whole test run for about 6 minutes until the runner gave up (CI run 49947183062, `welcomeBack`, dark).
+        // This stops the run after a minute and says which picture was stuck.
+        let stuck = DispatchWorkItem {
+            fatalError("Snapshot \(name) didn't finish rendering within \(Self.renderLimit) seconds")
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(Self.renderLimit), execute: stuck)
+        defer { stuck.cancel() }
         let renderer = ImageRenderer(
             content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
                 .environment(\.colorScheme, scheme).environment(\.dynamicTypeSize, typeSize))
