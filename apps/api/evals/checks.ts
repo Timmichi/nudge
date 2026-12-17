@@ -185,14 +185,14 @@ function sameThing(a: Card, b: Card): boolean {
 }
 
 // A change lands in place, as the app places an answer's cards (ChatStore.swift:216, place): a card with the ref of an
-// earlier one replaces it; otherwise it replaces the latest earlier card it's the same thing as, not yet replaced; any
+// earlier card of the same kind replaces it (#561, #562); otherwise it replaces the latest earlier card it's the same thing as, not yet replaced; any
 // other is added. So the chat still holds one card. Refs only come once the server takes them (takesCards), and the
 // app's place must match by ref in the same release, or the phone still shows a second card.
 export function inPlace(before: Reply | null, after: Reply): Problem {
   const earlier = before?.cards ?? [];
   const claimed = new Set<number>();
   const added = after.cards.filter((card) => {
-    const byRef = card.ref === undefined ? -1 : earlier.findIndex((shown, i) => !claimed.has(i) && shown.ref === card.ref);
+    const byRef = card.ref === undefined ? -1 : earlier.findIndex((shown, i) => !claimed.has(i) && shown.ref === card.ref && shown.kind === card.kind);
     const open = byRef !== -1 ? byRef : earlier.findLastIndex((shown, i) => !claimed.has(i) && sameThing(shown, card));
     if (open === -1) return true;
     claimed.add(open);
