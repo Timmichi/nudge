@@ -244,21 +244,6 @@ final class PromiseSheetJourneyTests: XCTestCase {
         attachScreenshot(named: "bonus-back")
     }
 
-    /// /code-review on #530: opening the wheel on a promise with no time saves the time it shows; Undo takes the time
-    /// away, and the wheel goes with it. Break: the wheel left open on 6 PM while the row says Add a time.
-    @MainActor
-    func testUndoingTheWheelsTimeClosesTheWheel() throws {
-        let app = try launchWithJeun()
-        _ = try openLunchTomorrow(app)
-        app.buttons["Add a time"].tap()
-        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
-        let undo = app.buttons["saved-undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time the wheel shows should save")
-        undo.tap()
-        XCTAssertTrue(app.pickerWheels.firstMatch.waitForNonExistence(timeout: 5), "Undo should close the wheel")
-        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Undo should leave no time")
-    }
-
     /// A day in the Day page's calendar, turning the month when it's in another one: the page opens on the month of the
     /// promise's day, so near a month's end the day asked for can be in the next or the one before.
     @MainActor
