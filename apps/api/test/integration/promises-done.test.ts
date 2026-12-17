@@ -72,12 +72,25 @@ describe("POST /v1/bubbles/:id/done", () => {
     expect(await caughtUp(a, priya)).toBeNull();
   });
 
-  // Spec F4: done early counts on the day it was done, bonus included.
-  it("keeps it early, counted that day", async () => {
+  // Spec F4: done early counts on the day it was done, with no Kept your word bonus: that's only for its day (Tim,
+  // 2026-12-16). Break: the bonus paid for a day before its first day.
+  it("keeps it early, counted that day, without the bonus", async () => {
     const basketball = await madeThursday({ friendIds: [sam] });
     accounts.clock.now = at("2026-12-11");
-    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 }, bubble: { friends: [{ doneOn: "2026-12-11" }] } });
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 }, bubble: { friends: [{ doneOn: "2026-12-11" }] } });
     expect(await caughtUp(a, sam)).toBe("2026-12-11");
+  });
+
+  // Tim, 2026-12-16: the bonus is still on offer the day before, for keeping it on its day. Break: the card losing
+  // the bonus as soon as it can't be earned today.
+  it("still offers the bonus before its day, for keeping it on its day", async () => {
+    const basketball = await madeThursday({ friendIds: [sam] });
+    accounts.clock.now = at("2026-12-11");
+    const ahead = (await call(a, "GET", "/v1/coming-up")).json<{ days: { items: { promise: { id: string } }[] }[] }>();
+    const card = ahead.days.flatMap((d) => d.items).find((i) => i.promise.id === basketball);
+    expect(card?.promise).toMatchObject({ keptYourWord: true, bonusStars: 40 });
+    accounts.clock.now = at("2026-12-12");
+    expect((await done(a, basketball)).json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 } });
   });
 
   // Promised Meet up, did a Text on its day: 10 + 5. Made on its day: no bonus.
