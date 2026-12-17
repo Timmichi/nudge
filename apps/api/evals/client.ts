@@ -102,8 +102,14 @@ export class Account {
 
   // One message from the chat. A 503 (Nudge couldn't be reached) is the outside world, not an answer: it waits and
   // asks once more with the same actionId, as Try again does.
-  async tell(text: string, turns: Turn[], spoken = false): Promise<Reply> {
-    const body = { actionId: randomUUID(), text, spoken, turns };
+  // Words said into the mic, as the box gets them after ✓: POST /v1/agent/tidy (Speaking.finish).
+  async tidy(text: string): Promise<string> {
+    return (await this.must("POST", "/v1/agent/tidy", { text })).text as string;
+  }
+
+  async tell(text: string, turns: Turn[]): Promise<Reply> {
+    // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
+    const body = { actionId: randomUUID(), text, spoken: false, turns };
     let sent = await this.call("POST", "/v1/agent/messages", body);
     if (sent.status === 503) {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
