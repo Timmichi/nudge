@@ -100,7 +100,7 @@ describe("tell", () => {
     expect(told).toEqual({
       outcome: "answered",
       // Lily isn't a friend and Sam is two of them, so Nudge asks who they are.
-      line: "Who are Lily and Sam?",
+      line: "Who is Lily, and which Sam do you mean?",
       answer: {
         kind: "cards",
         offerNote: false,
@@ -161,14 +161,25 @@ describe("tell", () => {
     );
     const asked = [{ from: "nudge" as const, text: 'Who is Lily?\npromise: "Lunch with Lily", with Lily' }];
     expect((await said("Moved lunch to 7 PM.", cardsOf(lunch), asked)).line).toBe("Here's the updated plan.");
+    // A new card with Lily asks again (from /code-review): the question was about the lunch.
+    expect((await said("Movie too.", cardsOf({ ...lunch, what: "Movie with Lily" }), asked)).line).toBe("Who is Lily?");
     const call = { ...dinner, what: "Call Noah", friends: ["Noah"], day: null, time: null, pings: [], needed: ["day"], countsAs: "call" };
     expect((await said("Made a call card.", cardsOf(call))).line).toBe("Which day do you want to call Noah?");
     const before = [{ from: "nudge" as const, text: 'Here\'s a plan for Noah.\npromise: "Dinner with Noah", with Noah, on 2031-07-18' }];
     expect((await said("Added Sam.", cardsOf({ ...dinner, friends: ["Noah"] }), before)).line).toBe("Here's the updated plan.");
+    // The app's own rule for the same card (ProposedCard.isSameThing): any case, and a friend in common.
+    const lower = [{ from: "nudge" as const, text: 'Here\'s a plan for Noah.\npromise: "dinner with noah", with Noah, on 2031-07-18' }];
+    expect((await said("Moved it.", cardsOf({ ...dinner, friends: ["Noah"] }), lower)).line).toBe("Here's the updated plan.");
+    const otherFriend = [{ from: "nudge" as const, text: 'Here\'s a plan for Ana.\npromise: "Dinner with Noah", with Ana, on 2031-07-18' }];
+    expect((await said("Dinner.", cardsOf({ ...dinner, friends: ["Noah"] }), otherFriend)).line).toBe("Here's a plan for Noah.");
     const reminder = { kind: "reminder", what: "Call Noah", details: "", friend: "Noah", happensOn: null, pings: [{ day: "2031-07-18", time: "18:00" }], needed: [] };
     expect((await said("Reminder set for Friday at 6 PM.", cardsOf(reminder))).line).toBe("Here's a reminder for Noah.");
     expect((await said("Noted both.", cardsOf({ kind: "note", line: "Noah starts at Acme", friend: "Noah" }, reminder))).line).toBe(
       "Here's a note and a reminder for Noah.",
+    );
+    // With several cards, what one still needs is asked (from /code-review).
+    expect((await said("Both.", cardsOf(call, { kind: "note", line: "Noah starts at Acme", friend: "Noah" }))).line).toBe(
+      "Which day do you want to call Noah?",
     );
     expect((await said("I've sent that to the team.", { kind: "feedback", words: "Add dark mode" })).line).toBe(
       "Want to send that as feedback?",

@@ -174,27 +174,54 @@ const joined = (names: string[]): string =>
 // The line, or a shorter one when names make it run past Nudge's 100 characters.
 const fit = (line: string, shorter: string): string => (length(line) <= LINE_MAX ? line : shorter);
 
-// The question for names on the cards that aren't your friends, or could be two (spec, "The AI calls"): "Who is
-// Lily?"; null for none.
-// "Which Sam do you mean?" when the name is the first name of two friends, otherwise "Who is Lily?" (spec 010, "The
-// AI calls"). Names keep the user's spelling, with a capital.
+// The people on a card as the app writes them in a turn: friends by name, then names that are none of them.
+const peopleOn = (card: Card, friends: TellAsk["friends"]): string[] => [
+  ...("friendIds" in card ? card.friendIds : card.friendId === null ? [] : [card.friendId]).map(
+    (id) => friends.find((f) => f.id === id)?.shortName ?? "",
+  ),
+  ...card.unknownNames,
+];
+
+// Whether a turn from Nudge showed this card, by the app's own rule for "the same thing" (ProposedCard.isSameThing):
+// the same kind and what in any case, and a person in common or nobody on either. The turn's line reads
+// `promise: "Dinner with Noah", with Noah, on …` (ChatWords.turn). A turn doesn't say if the card was saved since.
+function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean {
+  const head = `${card.kind}: "${card.kind === "note" ? card.line : card.what}"`.toLowerCase();
+  const people = peopleOn(card, friends).map((n) => n.toLowerCase());
+  return text.split("\n").some((line) => {
+    if (!line.toLowerCase().startsWith(head)) return false;
+    const rest = line.slice(head.length);
+    if (!rest.startsWith(", with ")) return people.length === 0;
+    const withList = rest.slice(", with ".length).split(/, (?:on|happens|counts as|pings|details) /)[0] ?? "";
+    return withList.split(/, | and /).some((name) => people.includes(name.toLowerCase()));
+  });
+}
+
+const shownBefore = (card: Card, { turns, friends }: TellAsk): boolean =>
+  turns.some((turn) => turn.from === "nudge" && showed(turn.text, card, friends));
+
+// The question for names on the cards that aren't your friends (spec 010, "The AI calls"): "Who is Lily?", "Which
+// Sam do you mean?" for the first name of two friends, or both ("Who is Lily, and which Sam do you mean?"); null for
+// none. Names keep the user's spelling, with a capital.
+const ASK_FALLBACK = "Who is it with?";
 function question(cards: Card[], friends: TellAsk["friends"]): string | null {
   const unknown: string[] = [];
   for (const name of cards.flatMap((card) => card.unknownNames)) {
     const said = name.charAt(0).toUpperCase() + name.slice(1);
     if (!unknown.some((u) => u.toLowerCase() === said.toLowerCase())) unknown.push(said);
   }
-  const [first] = unknown;
-  if (first === undefined) return null;
-  const same = friends.filter((f) => f.shortName.split(" ")[0]?.toLowerCase() === first.toLowerCase());
-  if (unknown.length === 1 && same.length > 1) return fit(`Which ${first} do you mean?`, "Who is it with?");
-  return fit(unknown.length === 1 ? `Who is ${first}?` : `Who are ${joined(unknown)}?`, "Who is it with?");
+  if (unknown.length === 0) return null;
+  const twice = (name: string) => friends.filter((f) => f.shortName.split(" ")[0]?.toLowerCase() === name.toLowerCase()).length > 1;
+  const who = unknown.filter((n) => !twice(n));
+  const which = unknown.filter(twice);
+  const whichLine = which.length === 0 ? "" : `which ${joined(which)} do you mean?`;
+  if (who.length === 0) return fit(whichLine.charAt(0).toUpperCase() + whichLine.slice(1), ASK_FALLBACK);
+  const whoLine = who.length === 1 ? `Who is ${who[0] ?? ""}` : `Who are ${joined(who)}`;
+  return fit(whichLine === "" ? `${whoLine}?` : `${whoLine}, and ${whichLine}`, ASK_FALLBACK);
 }
 
-// One card's line: what it needs ("Which day do you want to call Noah?", spec item 6), or what it is and who it's for.
-function cardLine(card: Card, { friends, turns }: TellAsk): string {
-  const ids = "friendIds" in card ? card.friendIds : card.friendId === null ? [] : [card.friendId];
-  const names = joined(ids.map((id) => friends.find((f) => f.id === id)?.shortName ?? "").filter((n) => n !== ""));
+// What a card still needs before it can be saved, as a question (spec item 6), or null.
+function need(card: Card, { friends }: TellAsk): string | null {
   if (card.kind === "promise" && card.day === null) {
     // The what starts with a verb ("Call Noah"), lowercased to follow "to"; a friend's name keeps its capital.
     const first = card.what.split(" ")[0] ?? "";
@@ -202,11 +229,20 @@ function cardLine(card: Card, { friends, turns }: TellAsk): string {
     return what === "" ? "Which day do you want to do it?" : fit(`Which day do you want to ${what}?`, "Which day do you want to do it?");
   }
   if (card.kind === "reminder" && card.pings.length === 0) return "When do you want the reminder?";
+  return null;
+}
+
+// One card's line: what it needs ("Which day do you want to call Noah?"), that it changed a card the chat shows, or
+// what it is and who it's for.
+function cardLine(card: Card, ask: TellAsk): string {
+  const needed = need(card, ask);
+  if (needed !== null) return needed;
   // A change to a card already in the chat ("add Sam"): the app changes that card in place and says what changed.
-  const shown = `${card.kind}: ${JSON.stringify(card.kind === "note" ? card.line : card.what)}`;
-  if (turns.some((turn) => turn.from === "nudge" && turn.text.includes(shown))) {
+  if (shownBefore(card, ask)) {
     return { promise: "Here's the updated plan.", reminder: "Here's the updated reminder.", note: "Here's the updated note." }[card.kind];
   }
+  const ids = "friendIds" in card ? card.friendIds : card.friendId === null ? [] : [card.friendId];
+  const names = joined(ids.map((id) => ask.friends.find((f) => f.id === id)?.shortName ?? "").filter((n) => n !== ""));
   const plain = { promise: "Here's a plan", reminder: "Here's a reminder", note: "Here's a note" }[card.kind];
   const about = card.kind === "note" ? "about" : "for";
   return names === "" ? `${plain}.` : fit(`${plain} ${about} ${names}.`, `${plain}.`);
@@ -214,17 +250,25 @@ function cardLine(card: Card, { friends, turns }: TellAsk): string {
 
 // Nudge's line, written here from the answer and never by the model: nothing is saved until you tap, and the model's
 // own lines said "Added a promise…" while nothing was (Tim, 2026-12-16). A name that isn't one of your friends is
-// asked about once: a question the chat already asked isn't asked again on every message.
+// asked about once per card: not again while the same card comes back, but again for a new one.
 function lineFor(answer: TellAnswer, ask: TellAsk): string {
   if (answer.kind === "ideas") return ask.about === null ? "Here are 3 ideas." : fit(`Here are 3 ideas for ${ask.about.shortName}.`, "Here are 3 ideas.");
   if (answer.kind === "feedback") return "Want to send that as feedback?";
   const { cards } = answer;
-  const asked = question(cards, ask.friends);
-  if (asked !== null && !ask.turns.some((turn) => turn.from === "nudge" && turn.text.startsWith(asked))) return asked;
+  const unsure = cards.filter((c) => c.unknownNames.length > 0);
+  const asked = question(unsure, ask.friends);
+  const askedBefore =
+    asked !== ASK_FALLBACK &&
+    ask.turns.some((turn) => turn.from === "nudge" && turn.text.startsWith(asked ?? "") && unsure.every((c) => showed(turn.text, c, ask.friends)));
+  if (asked !== null && !askedBefore) return asked;
   const [card, second] = cards;
   if (card === undefined) return "";
   if (second === undefined) return cardLine(card, ask);
-  // "Here's a plan and a note for Noah.", "Here are 3 things for Noah and Sam."
+  // Several cards: the first thing one of them still needs, else "updated" when they're all changes, else what they
+  // are ("Here's a plan and a note for Noah.", "Here are 3 things for Noah and Sam.").
+  const needed = cards.map((c) => need(c, ask)).find((q) => q !== null);
+  if (needed !== undefined) return needed;
+  if (cards.every((c) => shownBefore(c, ask))) return "Here are the changes.";
   const ids = [...new Set(cards.flatMap((c) => ("friendIds" in c ? c.friendIds : c.friendId === null ? [] : [c.friendId])))];
   const names = joined(ids.map((id) => ask.friends.find((f) => f.id === id)?.shortName ?? "").filter((n) => n !== ""));
   const one = { promise: "a plan", reminder: "a reminder", note: "a note" };
