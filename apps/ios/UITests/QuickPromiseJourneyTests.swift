@@ -220,6 +220,35 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 3), "Remove the time should leave no time")
     }
 
+    /// Spec 8 (Tim, 2026-12-16: "Hey, this sounds like X ... Do you want to change it to a give?"): words that sound
+    /// like another kind than Counts as says get a quiet line under the card, and one tap switches it. Break: no line
+    /// for "Give him a gift" counting as Meet up, or the kind switched by itself.
+    @MainActor
+    func testCountsAsNoticesTheWords() throws {
+        let app = try launchWithJeun()
+        tab(app, "Today")
+        app.buttons["New promise"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "It should open with the keyboard up")
+        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 5))
+        app.typeText("jeu")
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
+        app.typeText("Give him a gift")
+        app.buttons["keyboard-strip-hide"].tap()
+        let countsAs = { (kind: String) in
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Counts as' AND label CONTAINS %@", kind))
+                .firstMatch
+        }
+        let line = app.buttons["sounds-like"]
+        XCTAssertTrue(line.waitForExistence(timeout: 3), "Gift words counting as Meet up should get the line")
+        XCTAssertEqual(line.label, "Sounds like a gift · Count it as Give")
+        XCTAssertTrue(countsAs("Meet up").exists, "Nothing should switch by itself")
+        attachScreenshot(named: "sounds-like")
+        line.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 3), "The line should go once switched")
+        XCTAssertTrue(countsAs("Give").waitForExistence(timeout: 3), "One tap should make it count as Give")
+    }
+
     /// The title's field holds nothing: XCUITest reads an empty field as its prompt.
     private func titleIsEmpty(_ app: XCUIApplication, prompt: String) -> Bool {
         let words = app.descendants(matching: .any)["sheet-title-field"].value as? String ?? ""

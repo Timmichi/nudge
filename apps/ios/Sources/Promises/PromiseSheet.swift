@@ -45,6 +45,8 @@ struct PromiseSheet: View {
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
     @State private var comingUp: [String: [PromiseItem]] = [:]
     @State private var timeShown = false
+    /// A kind was picked by hand (or from "Sounds like…"): the guess under the card stops.
+    @State private var kindChosen = false
     /// Promise it is out.
     @State private var saving = false
     /// Why Promise it didn't go through, shown on the card.
@@ -263,6 +265,12 @@ struct PromiseSheet: View {
                 }
                 if !friends.isEmpty { countsAs }
             }
+            if let kind = soundsLike {
+                SoundsLikeLine(kind: kind) {
+                    draft.countsAs = kind
+                    kindChosen = true
+                }
+            }
             if let match {
                 AlreadyOnDay(
                     day: LocalDay.words(match.day, .dateTime.weekday(.abbreviated)),
@@ -387,11 +395,23 @@ struct PromiseSheet: View {
         }
     }
 
+    /// The kind the words sound like, when it isn't the one Counts as says (spec 014, point 8): shown under the card
+    /// until a kind is picked by hand. Never switched by itself.
+    private var soundsLike: CountsAs? {
+        guard !friends.isEmpty, !kindChosen, let kind = KindWords.guess(draft.text), kind != draft.countsAs else {
+            return nil
+        }
+        return kind
+    }
+
     /// Counts as, changed right on the card (board g, option 3): the seven kinds, words only, no stars (F7).
     private var countsAs: some View {
         Menu {
             ForEach(CountsAs.allCases, id: \.self) { kind in
-                Button(kind.title, systemImage: kind.systemImage) { draft.countsAs = kind }
+                Button(kind.title, systemImage: kind.systemImage) {
+                    draft.countsAs = kind
+                    kindChosen = true
+                }
             }
         } label: {
             FieldRow(systemImage: draft.countsAs.systemImage, label: "Counts as", value: draft.countsAs.title)
