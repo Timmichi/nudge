@@ -125,6 +125,23 @@ describe("POST /v1/agent/messages", () => {
     expect(sent.length).toBe(calls);
   });
 
+  // Tim, 2026-12-16: until Allow, no message reaches the model. Through the real consent route (5 calls, the agent
+  // routes' limit a minute): before Allow, and after Not now that follows an earlier Allow, the next message stops
+  // with no AI call, a resend of the stopped one too. Break: Not now saved as consent given, or the gate skipped for a
+  // resent action id.
+  it("sends nothing to the AI before Allow or after Not now", async () => {
+    const c = await signedUp("America/New_York");
+    const calls = sent.length;
+    const consent = (allow: boolean) => call(c, "POST", "/v1/agent/consent", { allow });
+    const actionId = randomUUID();
+    expect((await tell(c, { actionId, text: "Hhjk" })).json()).toEqual({ outcome: "no_consent" });
+    expect((await consent(true)).statusCode).toBe(204);
+    expect((await consent(false)).statusCode).toBe(204);
+    expect((await tell(c, { actionId, text: "Hhjk" })).json()).toEqual({ outcome: "no_consent" });
+    expect((await tell(c, { text: "J" })).json()).toEqual({ outcome: "no_consent" });
+    expect(sent.length).toBe(calls);
+  });
+
   // Decision 9: a message is at most 2,000 characters, and 5 a minute. Break: a longer message sent to the AI, or no
   // rate limit (the 6th answered).
   it("refuses over 2,000 characters and a 6th message in a minute", async () => {
