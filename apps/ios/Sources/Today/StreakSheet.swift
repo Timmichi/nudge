@@ -44,6 +44,25 @@ struct StreakRead: Sendable {
     /// "1 day", "41 days".
     static func days(_ count: Int) -> String { count == 1 ? "1 day" : "\(count) days" }
 
+    /// The line under the streak's number ("41 day streak"). Not "in a row": one missed day leaves a streak going.
+    /// The total of days showed up is its own tile.
+    static let caption = "day streak"
+
+    /// The month's missed days, beside its name; nil for none.
+    static func missed(_ count: Int) -> String? {
+        count == 0 ? nil : "You missed \(days(count))"
+    }
+
+    /// The tiles under the rule, label and value: the longest streak, every day you showed up (streak or not), and
+    /// the next streak length that gets a bigger moment.
+    var tiles: [(label: String, value: String)] {
+        [
+            ("Best streak", Self.days(best)),
+            ("In all", Self.days(daysShowedUp)),
+            ("Next milestone", Self.days(nextMilestone)),
+        ]
+    }
+
     /// The month `today` is in, a cell per day, with the gap before the 1st for a week starting on `firstWeekday`
     /// (1 is Sunday, as in `Calendar`).
     static func grid(
@@ -83,27 +102,23 @@ struct StreakSheet: View {
     var body: some View {
         NudgeSheet {
             if let read {
-                SheetCount(
-                    "\(read.days)", caption: "days you showed up",
-                    label: "\(read.days) day streak"
-                ) {
+                SheetCount("\(read.days)", caption: StreakRead.caption, label: "\(read.days) \(StreakRead.caption)") {
                     StreakFlame(days: read.days, size: 44)
                 }
                 month(read)
                 RuleCard(
                     "Never miss twice",
-                    words: "A missed day adds nothing. Two missed days in a row start it over. Quiet days, with "
-                        + "everything answered and nothing done, change nothing.", systemImage: "flame")
-                StatTiles([
-                    .init("Best", StreakRead.days(read.best)),
-                    .init("Showed up", StreakRead.days(read.daysShowedUp)),
-                    .init(
-                        "Next milestone",
-                        "\(read.nextMilestone) · in \(StreakRead.days(max(read.nextMilestone - read.days, 0)))"),
-                ])
+                    words: "A day adds 1 when you do something for a friend and answer everything else for your "
+                        + "friends. If you leave something for a friend unanswered or break a promise to one, the day "
+                        + "is missed and adds nothing. Miss 2 days in a row and your streak starts over. A day when "
+                        + "you answer everything but do nothing for anyone doesn’t count either way.",
+                    systemImage: "flame")
+                StatTiles(read.tiles.map { .init($0.label, $0.value) })
             } else if failed {
-                Text("Couldn't reach Nudge.").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
-                    .frame(maxWidth: .infinity)
+                Text("Couldn’t load your streak. Close this and try again.").font(NudgeFont.textStrong).foregroundStyle(
+                    NudgeColor.ink
+                )
+                .frame(maxWidth: .infinity)
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -125,7 +140,7 @@ struct StreakSheet: View {
         let weekdays = (0..<7).map { symbols[(calendar.firstWeekday - 1 + $0) % 7] }
         return StreakMonth(
             name: LocalDay.words(today, .dateTime.month(.wide)),
-            missed: missed == 0 ? nil : missed == 1 ? "1 missed day" : "\(missed) missed days",
+            missed: StreakRead.missed(missed),
             weekdays: weekdays, leading: grid.leading, days: grid.days)
     }
 }
