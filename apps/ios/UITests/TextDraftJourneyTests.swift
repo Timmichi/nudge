@@ -37,6 +37,11 @@ final class TextDraftJourneyTests: XCTestCase {
         let showUp = app.buttons["Show up now"]
         XCTAssertTrue(showUp.waitForExistence(timeout: 5), "The promise's sheet should have Show up now")
         showUp.tap()
+        // Before Allow, a Text draft asks first with the chat's consent sheet (spec 010, decision 8; #512). Break: the
+        // draft asked for with no consent, or Allow not going back to the draft.
+        let allow = app.buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "Text should ask with the consent sheet before Allow")
+        allow.tap()
 
         XCTAssertTrue(
             app.staticTexts["Your text to Noah · tap to edit"].waitForExistence(timeout: 10),
