@@ -194,6 +194,26 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(SheetBackStates(), named: "sheet-back-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The streak sheet (frames `Sheet/streak` and `Sheet/streak · missed day`) with a missed day open: one reason, and
+    /// three (Tim, 2026-12-16), with the flame held still (it moves). The day's card sits under the month's days, inside
+    /// the month's card. Break: the card hanging over the days or past the month's edge again (it was an overlay, drawn
+    /// over the next week and under the month's border), a reason dropped or run into the one before, or the open day
+    /// losing its ink.
+    @Test(arguments: [ColorScheme.light, .dark], [StreakSheetStates.Part.oneReason, .threeReasons])
+    func streakSheet(_ scheme: ColorScheme, _ part: StreakSheetStates.Part) async throws {
+        try await assertSnapshot(
+            StreakSheetStates(part).environment(\.tabShown, false),
+            named: "streak-sheet-\(part)-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// The month and the tiles at the largest text size: the days stop growing at xxLarge so seven fit across, the
+    /// card wraps, and the tiles stack. Break: anything cut off or drawn over something else. (The rule only wraps; the
+    /// whole sheet at this size is over the 200 KB picture limit.)
+    @Test func streakSheetLargestText() async throws {
+        try await assertSnapshot(
+            StreakSheetStates(.monthAndTiles), named: "streak-sheet-largest-text", .light, typeSize: .accessibility5)
+    }
+
     /// Seconds a picture may take to render. A normal one takes under 2.
     private static let renderLimit = 60
 

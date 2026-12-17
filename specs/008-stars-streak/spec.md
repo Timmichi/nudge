@@ -81,7 +81,7 @@ day. "Settled by" is the product-market-fit report's "check-in answered or close
 
 **`settled_days`** (new): user, day, result (`showed_up`, `quiet` or `missed`), left open (for a
 missed day: the titles of what was left or broke, copied, as `strike` would have held them; for the streak sheet's
-"Tue · missed · 'Bring Noah some soup' wasn't answered"), settled at. Unique per user and day. Append-only. The streak,
+missed-day card, a line each: "Bring Noah some soup" / "You didn't answer it."), settled at. Unique per user and day. Append-only. The streak,
 the best streak, days showed up, the at-risk flame and the month ring are all computed from it.
 
 **`users`** gains `streak_seen` (the streak the app last showed, so the number ticks up on the next open),

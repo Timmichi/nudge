@@ -10,8 +10,8 @@ struct StreakRead: Sendable {
     let nextMilestone: Int
     /// Each settled day of the month ("2026-12-08"); a day with none isn't settled yet.
     let month: [String: StreakDay.Result]
-    /// Why each missed day was missed ("‘Bring Noah some soup’ wasn’t answered.").
-    let why: [String: String]
+    /// Everything that made each missed day one, a line each.
+    let left: [String: [StreakDay.Left]]
 
     /// The month `today` is in ("2026-12-15" reads 2026-12), so the rows always match the month drawn, even when the
     /// server's day has moved on (open across 3 AM on the 1st). nil when the read failed.
@@ -20,25 +20,25 @@ struct StreakRead: Sendable {
             case .ok(let ok) = output, case .json(let body) = ok.body
         else { return nil }
         var month: [String: StreakDay.Result] = [:]
-        var why: [String: String] = [:]
+        var left: [String: [StreakDay.Left]] = [:]
         for row in body.month {
             switch row.result {
             case .showed_up: month[row.day] = .showedUp
             case .quiet: month[row.day] = .quiet
             case .missed:
                 month[row.day] = .missed
-                why[row.day] = Self.why(row.leftOpen.map { ($0.title, $0.how == .broken) })
+                left[row.day] = row.leftOpen.map { Self.left($0.title, broken: $0.how == .broken) }
             }
         }
         return StreakRead(
             days: body.days, best: body.best, daysShowedUp: body.daysShowedUp, nextMilestone: body.nextMilestone,
-            month: month, why: why)
+            month: month, left: left)
     }
 
-    /// A missed day's why, each thing left in the main spec's words: "‘Bring Noah some soup’ wasn’t answered.",
-    /// "Broke Basketball with Sam."
-    static func why(_ left: [(title: String, broken: Bool)]) -> String {
-        left.map { $0.broken ? "Broke \($0.title)." : "‘\($0.title)’ wasn’t answered." }.joined(separator: " ")
+    /// One thing that made a day a missed one: its title, over what happened to it. A promise that broke (a No in
+    /// the check-in, or called off as broken) wasn't kept; anything else was left with no answer when its day closed.
+    static func left(_ title: String, broken: Bool) -> StreakDay.Left {
+        .init(title, broken ? "You didn’t keep this promise." : "You didn’t answer it.")
     }
 
     /// "1 day", "41 days".
@@ -46,7 +46,9 @@ struct StreakRead: Sendable {
 
     /// The month `today` is in, a cell per day, with the gap before the 1st for a week starting on `firstWeekday`
     /// (1 is Sunday, as in `Calendar`).
-    static func grid(today: String, firstWeekday: Int, month: [String: StreakDay.Result], why: [String: String])
+    static func grid(
+        today: String, firstWeekday: Int, month: [String: StreakDay.Result], left: [String: [StreakDay.Left]]
+    )
         -> (leading: Int, days: [StreakDay])
     {
         var calendar = Calendar(identifier: .gregorian)
@@ -61,15 +63,16 @@ struct StreakRead: Sendable {
             let day = String(today.prefix(8)) + String(format: "%02d", number)
             return StreakDay(
                 id: day, number: number, result: month[day] ?? .notSettled, isToday: day == today,
-                date: LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day()), why: why[day])
+                date: LocalDay.words(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day()),
+                left: left[day] ?? [])
         }
         return (leading, days)
     }
 }
 
 /// The streak sheet (frame `Sheet/streak`; tap the streak chip): the streak, this month's days (a flame on each day
-/// that added one, a dot on a quiet day, the date alone on a missed one, which says why when tapped), never miss twice,
-/// and the best, days showed up and next milestone.
+/// that added one, a dot on a quiet day, the date alone on a missed one, which lists what made it one when tapped),
+/// never miss twice, and the best, days showed up and next milestone.
 struct StreakSheet: View {
     let api: Client
     /// Today's date from the server ("2026-12-15"): the month shown, and the day ringed.
@@ -116,7 +119,7 @@ struct StreakSheet: View {
     private func month(_ read: StreakRead) -> some View {
         let calendar = Calendar.current
         let grid = StreakRead.grid(
-            today: today, firstWeekday: calendar.firstWeekday, month: read.month, why: read.why)
+            today: today, firstWeekday: calendar.firstWeekday, month: read.month, left: read.left)
         let missed = read.month.values.filter { $0 == .missed }.count
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
         let weekdays = (0..<7).map { symbols[(calendar.firstWeekday - 1 + $0) % 7] }

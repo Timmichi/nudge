@@ -34,6 +34,7 @@ public struct ComponentsGallery: View {
                 TextDraftStates()
                 Text("Streak sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StreakSheetStates()
+                StreakSheetStates(.threeReasons)
                 Text("Stars sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 StarsSheetStates()
                 Text("Welcome back").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
