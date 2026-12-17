@@ -1,16 +1,18 @@
 // The cards in Nudge's answer (specs/010-nudge-agent, "The AI calls"), checked before the app sees them: every length
-// limit, dates the server checks (a promise's day is today or later; a reminder pings in the future), and names
+// limit, days from the user's own words (rules/day-words.ts; a promise's day is today or later, a reminder pings in
+// the future, a ping with no time gets the hand-made card's default), and names
 // matched to your friends (rules/friend-names.ts). A name that isn't one of yours, or could be two of them, comes back
 // in unknownNames, so the card asks "Who is Lily?". Any card that fails throws the whole answer away.
-import { z } from "zod";
-import { allToCome, type Ping } from "../../rules/reminders.js";
+import { dayFor, pingBefore, pingDayFor } from "../../rules/day-words.js";
+import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { friendFor, spelledAs } from "../../rules/friend-names.js";
 import { TITLE_MAX, titleFits } from "../../rules/title.js";
 
+// A day is the user's words for it ("next Friday", "the day before") or a date; a ping's time may be left out.
 interface PingForm {
   day: string;
-  time: string;
+  time: string | null;
 }
 // A card as Nudge wrote it, names and all.
 export type CardForm =
@@ -38,8 +40,8 @@ export type CardForm =
 
 // A card as the app gets it: friends by id.
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends"> & { friendIds: string[]; unknownNames: string[] })
-  | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend"> & { friendId: string | null; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings"> & { pings: Ping[]; friendIds: string[]; unknownNames: string[] })
+  | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
   | { kind: "note"; line: string; friendId: string | null; unknownNames: string[] };
 
 export interface Idea {
@@ -57,8 +59,23 @@ const FRIENDS_MAX = 5;
 const PINGS_MAX = 20;
 
 const length = (text: string): number => Array.from(text).length;
-const isDate = (day: string): boolean => z.iso.date().safeParse(day).success;
-const isTime = (time: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+// A time as HH:MM from what the model wrote ("19:00", "7pm", "7:30 pm", "noon"); null for words that aren't a time
+// ("morning"), so the card keeps no time instead of the whole answer being thrown away. Never a made-up time.
+export function timeOf(said: string | null): string | null {
+  if (said === null) return null;
+  const words = said.trim().toLowerCase();
+  if (words === "noon") return "12:00";
+  const found = /^(\d{1,2})(?::([0-5]\d))?\s*(am|pm)?$/.exec(words);
+  if (found?.[1] === undefined) return null;
+  let hours = Number(found[1]);
+  const minutes = found[2] ?? "00";
+  if (found[3] === undefined && found[2] === undefined) return null;
+  if (found[3] !== undefined) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (found[3] === "pm" ? 12 : 0);
+  }
+  return hours > 23 ? null : `${String(hours).padStart(2, "0")}:${minutes}`;
+}
 
 interface Context {
   friends: { id: string; shortName: string }[];
@@ -98,7 +115,36 @@ function withoutNames<T extends { friends?: string[]; friend?: string | null }>(
   return rest as Omit<T, "friends" | "friend">;
 }
 
-const pingsRead = (pings: PingForm[]): pings is Ping[] => pings.every((p) => isDate(p.day) && isTime(p.time));
+// The pings from the model's words: each day read (pingDayFor, counted from the card's day when it says "the day
+// before"), and a ping with no time set as a hand-made reminder's is (9 AM that day, or an hour from now once that has
+// passed; Tim's answer 6 of 2026-12-17). A day it can't read is left off; a made-up time throws the card away (null).
+function pingsFrom(pings: PingForm[], card: { day: string | null; time: string | null }, context: Context, now: Date): Ping[] | null {
+  const cardDay = card.day;
+  const read: Ping[] = [];
+  for (const ping of pings) {
+    const time = timeOf(ping.time);
+    // "an hour before" the plan's own time, whatever time the model wrote. The plan's own day with no time ("that
+    // day", "Friday") is the default Remind me of a promise made by hand, an hour before its time
+    // (rules/reminders.ts); "the morning of" keeps 9 AM.
+    const plain =
+      time === null &&
+      card.day !== null &&
+      !/morning/i.test(ping.day) &&
+      pingDayFor(ping.day, context.today, card.day) === card.day;
+    const before = pingBefore(plain ? "an hour before" : ping.day, card.day, card.time);
+    if (before !== null) {
+      read.push(before);
+      continue;
+    }
+    const day = pingDayFor(ping.day, context.today, cardDay);
+    // A day already past is left off; only today's passed 9 AM becomes an hour from now, as by hand (from /code-review).
+    if (day === null || day < context.today) continue;
+    const [byHand] = defaultReminderPings(context.timeZone, now, { day });
+    if (time !== null) read.push({ day, time });
+    else if (byHand !== undefined) read.push(byHand);
+  }
+  return read;
+}
 
 function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date): Card | null {
   if (card.kind === "note") {
@@ -112,23 +158,35 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const what = put(spelled(card.what, card.kind === "promise" ? TITLE_MAX : REMINDER_WHAT_MAX));
   const details = put(spelled(card.details, DETAILS_MAX));
-  if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsRead(card.pings)) return null;
+  if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX) return null;
+  // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
+  // Words it can't read leave the day empty, so the card asks which day.
+  const cardDay = card.kind === "promise" ? card.day : card.happensOn;
+  const day = cardDay === null ? null : dayFor(cardDay, context.today);
+  // Pings counted from the card's day only when that day is still to come.
+  const time = card.kind === "promise" ? timeOf(card.time) : null;
+  const read = pingsFrom(card.pings, { day: day !== null && day >= context.today ? day : null, time }, context, now);
+  if (read === null) return null;
   // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
   // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
   // /code-review). Only pings to come reach the app, so the save never refuses one.
-  const pings = card.pings.filter((p) => allToCome(context.timeZone, [p], now));
+  const pings = read.filter((p) => allToCome(context.timeZone, [p], now));
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
     // A promise's What is a bubble's title, 40 at most, as when you type a promise (Tim, 2026-12-16).
     if (needed.has("what") ? length(what) > TITLE_MAX : !titleFits(what)) return null;
-    if (card.day === null ? !needed.has("day") : !isDate(card.day) || card.day < context.today) return null;
-    if ((card.time !== null && !isTime(card.time)) || card.friends.length > FRIENDS_MAX) return null;
-    return { ...withoutNames(card), what, details, pings, friendIds: ids, unknownNames: unknown };
+    if (card.day !== null && day === null) needed.add("day");
+    if (day === null ? !needed.has("day") : day < context.today) return null;
+    if (card.friends.length > FRIENDS_MAX) return null;
+    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
   }
   if (length(what) > REMINDER_WHAT_MAX || (length(what) < 1 && !card.needed.includes("what"))) return null;
-  if (card.happensOn !== null && !isDate(card.happensOn)) return null;
-  // A day already past ("in December" read as Dec 1 on Dec 17) is dropped: the reminder keeps its pings to come.
-  const happensOn = card.happensOn !== null && card.happensOn >= context.today ? card.happensOn : null;
+  // A day already past ("in December" read as Dec 1 on Dec 17), or words it can't read, is dropped: the reminder keeps
+  // its pings to come.
+  const happensOn = day !== null && day >= context.today ? day : null;
+  // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) pings at 9 AM that day, as a
+  // reminder made by hand (Tim's answer 6, 2026-12-17).
+  if (card.pings.length === 0 && happensOn !== null) pings.push(...defaultReminderPings(context.timeZone, now, { day: happensOn }));
   const needed = pings.length === 0 && card.pings.length > 0 && !card.needed.includes("pings") ? [...card.needed, "pings" as const] : card.needed;
   // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
   if (happensOn !== null && pings.length === 0 && !needed.includes("pings")) return null;

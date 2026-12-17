@@ -268,11 +268,18 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   in another order starting the same ("June" for Jeun), two letters off in names of 6 letters or more, and in a
   3-letter name only a letter left out ("Jon" for John). So Ben is never Ken, Kevin never Ken, Lily never Lisa.
   Exactly one closest friend takes the card, spelled as you saved them ("Go to the gym with Jeun"; Tim, 2026-12-16).
-  Otherwise the name becomes "Who is Lily?" with Needed, or "Which Sam do you mean?" when it's the first name of two
-  friends, or both ("Who is Lily, and which Sam do you mean?"). A question is asked once per card, not on every
+  Otherwise the name becomes "Who is Lily?" with Needed, or "Which Sam do you mean, Sam K. or Sam L.?" when it's the
+  first name of two friends, or both ("Who is Lily, and which Sam do you mean?"). A question is asked once per card, not on every
   message.
-- The weekday names of today and the next 6 days go with each message, so "Friday" is this Friday (Tim's card was
-  for Friday Dec 25 when he meant Dec 18).
+- Days come from the user's own words, read by the server (`rules/day-words.ts`), never worked out by the model (Tim's
+  card was for Friday Dec 25 when he meant Dec 18). Tim's answers of 2026-12-17 (evals.md): "Friday" and "this Friday"
+  are the nearest one and "next Friday" the one after (9 days away on a Wednesday); "tonight" and "tomorrow night" are
+  that day with no time; "this weekend" is Saturday; a day with no time stays without one. A reminder with a day and
+  no time pings as one made by hand (9 AM that day). Words the server can't read leave the day empty, and the card asks
+  which day.
+- The chat can change a card's day, time, friends, title, details, counts as and reminder; the place stays by hand for
+  now. It never calls off or deletes: asked to, it answers "You can call it off from the promise itself.", with no
+  card.
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 

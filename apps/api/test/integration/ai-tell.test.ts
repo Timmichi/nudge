@@ -63,8 +63,9 @@ const ask = (text: string, about: TellAsk["about"] = null): TellAsk => ({
   spoken: false,
   friends: [
     { id: NOAH, shortName: "Noah" },
-    { id: randomUUID(), shortName: "Sam" },
-    { id: randomUUID(), shortName: "Sam" },
+    // Two friends called Sam get their last initial (shortNameOf).
+    { id: randomUUID(), shortName: "Sam K." },
+    { id: randomUUID(), shortName: "Sam L." },
   ],
   today: "2031-07-16",
   date: "2031-07-16",
@@ -124,12 +125,12 @@ describe("tell", () => {
   // Tim, 2026-12-16, on staging: "Can you make a promise to go to the gym with June on Friday?" (his friend is Jeun).
   // Nudge said "Added a promise to go to the gym with June on Friday." while nothing was saved, and its card was for a
   // stranger called June, on the wrong Friday. Now Nudge writes its own line (it only proposes, decision 1), June is
-  // taken as Jeun and spelled so, and the request lists the week's days by name, so "Friday" is a date the model reads
-  // instead of works out. Break: the model's claim shown, June left unmatched, or no week sent.
+  // taken as Jeun and spelled so, and the model copies "Friday" for code to read (rules/day-words.ts). Break: the
+  // model's claim shown, June left unmatched, or "Friday" read as the week after.
   it("never claims it saved anything, and takes June for Jeun", async () => {
     const user = await newUser();
     const JEUN = randomUUID();
-    const gym = { ...dinner, what: "Go to the gym with June", details: "", time: null, friends: ["June"], pings: [] };
+    const gym = { ...dinner, what: "Go to the gym with June", details: "", day: "Friday", time: null, friends: ["June"], pings: [] };
     const tim = fakeAnthropic(
       message({ line: "Added a promise to go to the gym with June on Friday.", answer: { kind: "cards", cards: [gym], offerNote: false } }),
     );
@@ -139,10 +140,40 @@ describe("tell", () => {
       line: "Here's a plan for Jeun.",
       answer: { kind: "cards", cards: [{ what: "Go to the gym with Jeun", day: "2031-07-18", friendIds: [JEUN], unknownNames: [] }] },
     });
-    const content = tim.sent.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS)?.messages[0]?.content;
-    const first = Array.isArray(content) ? content[0] : undefined;
-    const sent = JSON.parse(first?.type === "text" ? first.text : "{}") as { week?: unknown[] };
-    expect(sent.week).toContainEqual({ day: "2031-07-18", weekday: "Friday" });
+  });
+
+  // Tim's answers of 2026-12-17 (evals.md, questions 2, 4 and 6): "next Friday" on a Wednesday is 9 days away,
+  // "tonight" has no time, and a reminder with a day and no time pings at 9 AM, as one made by hand, whatever the model
+  // would have picked; words code can't read ask which day. Break: the model's date or time used, or the card lost.
+  it("reads the user's day words in code, and sets a reminder's time as by hand", async () => {
+    const user = await newUser();
+    const next = { ...dinner, day: "next Friday", time: null, pings: [{ day: "the day before", time: null }] };
+    const tonight = { ...dinner, what: "Call Noah", day: "tonight", time: null, pings: [] };
+    const sometime = { ...dinner, what: "See Noah", day: "sometime", time: null, pings: [], needed: [] };
+    const sunday = { kind: "reminder", what: "Send Sam the photos", details: "", friend: null, happensOn: null, pings: [{ day: "Sunday", time: null }], needed: [] };
+    const answer = await tell(fakeAnthropic(message(cards(next, tonight, sometime, sunday))).ai, pool, user, ask("…"), randomUUID(), NOW);
+    expect(answer).toMatchObject({
+      answer: {
+        cards: [
+          { day: "2031-07-25", time: null, pings: [{ day: "2031-07-24", time: "09:00" }] },
+          { day: "2031-07-16", time: null },
+          { day: null, needed: ["day"] },
+          { pings: [{ day: "2031-07-20", time: "09:00" }] },
+        ],
+      },
+    });
+  });
+
+  // Tim's answer 8 (2026-12-17): the chat never calls off or deletes; it says where to, with no card. Break: a card
+  // shown, or "can't help".
+  it("says where to call a promise off", async () => {
+    const user = await newUser();
+    const anthropic = fakeAnthropic(message({ answer: { kind: "call_off" } }));
+    expect(await tell(anthropic.ai, pool, user, ask("cancel dinner with Noah"), randomUUID(), NOW)).toEqual({
+      outcome: "answered",
+      line: "You can call it off from the promise itself.",
+      answer: { kind: "cards", cards: [], offerNote: false },
+    });
   });
 
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:
@@ -157,7 +188,7 @@ describe("tell", () => {
     const cardsOf = (...list: object[]) => ({ kind: "cards", cards: list, offerNote: false });
     expect((await said("Here's lunch with Lily.", cardsOf(lunch))).line).toBe("Who is Lily?");
     expect((await said("Dinner with Sam.", cardsOf({ ...dinner, what: "Dinner with Sam", friends: ["sam"] }))).line).toBe(
-      "Which Sam do you mean?",
+      "Which Sam do you mean, Sam K. or Sam L.?",
     );
     const asked = [{ from: "nudge" as const, text: 'Who is Lily?\npromise: "Lunch with Lily", with Lily' }];
     expect((await said("Moved lunch to 7 PM.", cardsOf(lunch), asked)).line).toBe("Here's the updated plan.");
