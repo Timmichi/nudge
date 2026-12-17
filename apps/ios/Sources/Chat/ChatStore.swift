@@ -244,6 +244,13 @@ import Observation
                 // never left alone with its card out of sight (Tim on staging, 2026-12-16).
                 items.append(items.remove(at: open))
                 earlier -= 1
+                // Its earlier line, left with no card under it, goes too: the new line says it again (from
+                // /code-review).
+                let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
+                if open > 0, case .nudge(_, true, _) = items[open - 1].body, !nextIsCard {
+                    items.remove(at: open - 1)
+                    earlier -= 1
+                }
                 continue
             }
             matched += 1

@@ -309,7 +309,8 @@ import Testing
 
     /// Asking again for the same thing (Tim on staging, 2026-12-16: "gym with June on Friday", twice) brings the same
     /// card down under Nudge's new line, so the line never stands alone with its card out of sight. Still one card.
-    /// Break: the card left further up and only the line shown, or a second copy added.
+    /// Break: the card left further up and only the line shown, a second copy added, or the first answer's line left
+    /// alone where the card was.
     @Test func theSameCardAgainMovesUnderTheNewLine() async throws {
         let (store, _) = store([
             Self.dinner(on: "2026-12-18"), Self.outcome("cannot_help"), Self.dinner(on: "2026-12-18"),
@@ -327,6 +328,11 @@ import Testing
             return
         }
         #expect(card.what == "Dinner with Noah")
+        // The first answer's line went with its card: no line is left alone up the chat (from /code-review).
+        let lines = store.items.filter {
+            if case .nudge("Here's a plan for Noah.", true, _) = $0.body { true } else { false }
+        }
+        #expect(lines.count == 1)
     }
 
     /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from
