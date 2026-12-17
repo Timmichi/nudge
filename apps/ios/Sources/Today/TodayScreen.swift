@@ -227,6 +227,8 @@ extension TodayView {
         self.pips = board.days.flatMap(\.open).reduce(into: [:]) { all, item in
             if let friend = item.friends.first, let count = pips(friend.id) { all[item.id] = count }
         }
+        self.bonusOnOffer = Set(
+            board.days.dropFirst().flatMap(\.open).filter { $0.promise?.keptYourWord == true }.map(\.id))
         self.week = week
         self.onStars = onStars
         self.onStreak = onStreak

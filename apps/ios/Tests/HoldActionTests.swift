@@ -36,6 +36,13 @@ struct HoldActionTests {
         #expect(HoldAction.actions(for: rhythm, laterDay: true).isEmpty)
         #expect(HoldAction.callOff.letGo(laterDay: true) == "Let go: call it off")
         #expect(HoldAction.callOff.letGo() == "Let go: call it off · counts as broken")
+        // Tim, 2026-12-16: done early, the bonus ends, said while it's on offer; on its day it's earned. Break: the
+        // words missing early, or showing on its day.
+        #expect(
+            HoldAction.showedUp.letGo(laterDay: true, endsBonus: true)
+                == "Let go: already showed up · ends the Kept your word bonus")
+        #expect(HoldAction.showedUp.letGo(laterDay: true) == "Let go: already showed up")
+        #expect(HoldAction.showedUp.letGo(endsBonus: true) == "Let go: already showed up")
     }
 
     /// Breaks if Show up now stays open on what it can't show up for (from CodeRabbit): a nudge moved to tomorrow (Not

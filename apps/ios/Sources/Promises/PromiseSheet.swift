@@ -400,6 +400,11 @@ struct PromiseSheet: View {
                 .keyboardShortcut(.return, modifiers: .command)
             NudgeButton("Cancel", kind: .quiet, action: close)
         } else if let promise = current {
+            // Before its day, while the bonus is on offer: keeping it now ends it, said first, never asked (Tim,
+            // 2026-12-16).
+            if let line = saved.flatMap({ MoveCost.earlyKeep($0, today: today) }) {
+                EarlyKeepLine(line: line)
+            }
             NudgeButton("Already showed up", systemImage: "checkmark") {
                 close()
                 Task { await store.keep(promise) }
@@ -570,18 +575,21 @@ struct PromiseSheet: View {
 
     /// What moving this promise to `picked` costs; nil for a new promise, which has nothing to lose.
     private func cost(of picked: String) -> MoveCost? {
+        saved.flatMap { MoveCost.of($0, picked: picked, today: today) }
+    }
+
+    /// This promise as the server has it, for what a move or an early keep costs; nil for a new promise.
+    private var saved: MoveCost.Promise? {
         guard let promise else { return nil }
         // The day the server has: a move still in edit in place's half second hasn't cost anything yet, so picking the
         // day it had again costs nothing either.
-        let saved = edits?.saved.day ?? draft.day
-        return MoveCost.of(
-            MoveCost.Promise(
-                day: saved,
-                // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
-                bonusOnOffer: MoveCost.bonusOnOffer(
-                    saved: saved, readings: [onComingUp, current, promise].compactMap { $0 }),
-                bonusStars: bonusStars),
-            picked: picked, today: today)
+        let day = edits?.saved.day ?? draft.day
+        return MoveCost.Promise(
+            day: day,
+            // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
+            bonusOnOffer: MoveCost.bonusOnOffer(
+                saved: day, readings: [onComingUp, current, promise].compactMap { $0 }),
+            bonusStars: bonusStars)
     }
 
     /// This promise in Coming up's answer, when it's after today.

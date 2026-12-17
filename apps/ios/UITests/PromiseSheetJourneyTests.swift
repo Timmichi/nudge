@@ -180,6 +180,12 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let day = try openLunchTomorrow(app)
         let before = day.label
         let later = Calendar.current.date(byAdding: .day, value: 3, to: .now) ?? .now
+        // Tim, 2026-12-16: the bonus is only for its day, and the sheet says so before. Break: no line, or one that
+        // asks first.
+        let early = app.descendants(matching: .any)["early-keep"]
+        XCTAssertTrue(early.exists, "Before its day the sheet should say doing it now ends the bonus")
+        XCTAssertTrue(early.label.contains("Doing it today ends the Kept your word bonus"), early.label)
+        attachScreenshot(named: "early-keep")
 
         day.tap()
         var laterDay = calendarDay(app, later)

@@ -25,6 +25,11 @@ struct MoveCost: Equatable {
         let bonusOnOffer: Bool
         /// The bonus's stars, when there's one number to say (one person on it); nil leaves the number out.
         let bonusStars: Int?
+
+        /// "the Kept your word bonus (+40 ★)".
+        var bonus: String {
+            bonusStars.map { "the Kept your word bonus (+\($0) ★)" } ?? "the Kept your word bonus"
+        }
     }
 
     /// Whether the bonus is on offer with the server's day `saved`: only on its first day, and only if a reading taken
@@ -37,7 +42,7 @@ struct MoveCost: Equatable {
     /// nil when moving `promise` to `picked` costs nothing (or isn't a move).
     static func of(_ promise: Promise, picked: String, today: String) -> MoveCost? {
         guard picked != promise.day else { return nil }
-        let bonus = promise.bonusStars.map { "the Kept your word bonus (+\($0) ★)" } ?? "the Kept your word bonus"
+        let bonus = promise.bonus
         let to = words(picked, today: today)
         if picked == today {
             return MoveCost(
@@ -49,6 +54,13 @@ struct MoveCost: Equatable {
         }
         guard promise.bonusOnOffer else { return nil }
         return MoveCost(kind: .endsBonus, line: "Moving it to \(to) ends \(bonus).", button: "Move to \(to)")
+    }
+
+    /// Doing it before its day ends the bonus, which is only for keeping it on its day (Tim, 2026-12-16): said above the
+    /// sheet's buttons while it's on offer; nil on its day, or with no bonus to lose.
+    static func earlyKeep(_ promise: Promise, today: String) -> String? {
+        guard promise.day > today, promise.bonusOnOffer else { return nil }
+        return "Doing it today ends \(promise.bonus)."
     }
 
     /// "today", "tomorrow", "Sun" within the week, "Sun Dec 27" after.
@@ -83,5 +95,21 @@ struct MoveCostLine: View {
         case .endsBonus: "star"
         case .locks: "lock"
         }
+    }
+}
+
+/// Above a promise's buttons before its day: doing it now ends the bonus. Quiet, as it asks nothing.
+struct EarlyKeepLine: View {
+    let line: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+            Image(systemName: "star").accessibilityHidden(true)
+            Text(line).font(NudgeFont.text).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(NudgeColor.inkSoft)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("early-keep")
     }
 }
