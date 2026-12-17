@@ -45,6 +45,8 @@ public struct ComponentsGallery: View {
                 TitleWithButtonsStates()
                 Text("Make chips").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 MakeChipsStates()
+                Text("Reminders tray").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ReminderTrayStates()
                 Text("Reminder card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 ReminderCardStates()
                 Text("Field group").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
@@ -163,7 +165,10 @@ extension ComponentsGallery {
                     StripDay(id: "fri", name: "Fri", faces: []),
                 ], selected: 1
             ).padding(.horizontal, -NudgeSpace.page)
-            ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
+            ReminderTray(count: 2, add: {}, onClose: {}) {
+                ReminderRow(what: "Pick up Sam's jersey", detail: "For Sam", when: "6 PM", person: .sam, tick: {})
+                ReminderRow(what: "Gym", detail: "Just me", when: "7 PM", person: nil, tick: {})
+            }
             HStack(spacing: NudgeChrome.gap) {
                 ActionBar()
                 RemindersButton(left: 2) {}

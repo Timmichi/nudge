@@ -286,31 +286,79 @@ private struct DayGlass<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// Today's reminders tray (spec 009, F11): it rises from the reminders button beside the action bar and folds back
-/// into it, with the chevron or a drag down on its top. The folded peek above the action bar is retired. Until F11 it
-/// holds only its title and one quiet line.
-public struct ReminderTray: View {
+/// Today's reminders tray (spec 009, F11; frame "ReminderTray · open", 2026-12-14): it rises from the reminders
+/// button beside the action bar and folds back into it, with the chevron or a drag down on its top. A bell and
+/// "Reminders · 3", the hint, today's `ReminderRow`s soonest first, then "Add reminder". With none, "Reminders" and
+/// one quiet line. With iOS's notifications off for Nudge, "Notifications are off · Turn on" (spec F11, decision 7).
+public struct ReminderTray<Rows: View>: View {
     let title: String
-    let detail: String
+    let detail: String?
+    let notificationsOff: Bool
+    let turnOn: () -> Void
+    let add: (() -> Void)?
     let onClose: () -> Void
+    let rows: Rows?
 
     /// - Parameters:
-    ///   - title: "Reminders · 2", or "No reminders today".
-    ///   - detail: one quiet line under it ("Reminders are coming soon").
-    public init(title: String, detail: String, onClose: @escaping () -> Void) {
-        self.title = title
-        self.detail = detail
+    ///   - count: how many rows it shows, ticked ones included until they leave; 0 shows the empty tray.
+    ///   - add: "Add reminder" was tapped: open the reminder card.
+    ///   - turnOn: "Turn on" was tapped: open iOS Settings.
+    public init(
+        count: Int, notificationsOff: Bool = false, turnOn: @escaping () -> Void = {}, add: @escaping () -> Void,
+        onClose: @escaping () -> Void, @ViewBuilder rows: () -> Rows
+    ) {
+        self.title = count > 0 ? "Reminders · \(count)" : "Reminders"
+        self.detail = count > 0 ? nil : "Nothing to remember today."
+        self.notificationsOff = notificationsOff
+        self.turnOn = turnOn
+        self.add = add
         self.onClose = onClose
+        self.rows = count > 0 ? rows() : nil
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            top
+            if let detail { Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft) }
+            if notificationsOff { NotificationsOffLine(turnOn: turnOn) }
+            if let rows {
+                Text("Swipe right to complete · left to delete · tap for details")
+                    .font(NudgeFont.body(12, .regular, relativeTo: .caption)).foregroundStyle(NudgeColor.inkSoft)
+                // The rows scroll when there are more than the space above the action bar holds.
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: NudgeSpace.s) { rows }
+                    ScrollView { VStack(spacing: NudgeSpace.s) { rows } }
+                }
+            }
+            if let add {
+                Button(action: add) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "plus").font(NudgeFont.body(12, .heavy, relativeTo: .caption))
+                            .foregroundStyle(NudgeColor.onFill)
+                            .frame(width: 22, height: 22).background(NudgeColor.maroonFill, in: Circle())
+                        Text("Add reminder").font(NudgeFont.body(14, .bold, relativeTo: .subheadline))
+                            .foregroundStyle(NudgeColor.ink)
+                    }
+                    .padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
+    }
+
+    /// The grabber, the bell, the title and the chevron. A drag down here folds the tray back into the button; only
+    /// here, so the rows keep their own swipes.
+    private var top: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
             Capsule().fill(NudgeColor.inkSoft.opacity(0.35)).frame(width: 36, height: 5)
                 .frame(maxWidth: .infinity).frame(height: NudgeSpace.s)
                 .accessibilityHidden(true)
-            HStack(spacing: 10) {
-                Image(systemName: "checklist").font(NudgeFont.label).accessibilityHidden(true)
-                Text(title).font(NudgeFont.label).accessibilityAddTraits(.isHeader)
+            HStack(spacing: NudgeSpace.s) {
+                Image(systemName: "bell").font(NudgeFont.label).accessibilityHidden(true)
+                Text(title).font(NudgeFont.body(15, .bold, relativeTo: .subheadline)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "chevron.down").font(NudgeFont.caption.weight(.heavy))
@@ -321,19 +369,46 @@ public struct ReminderTray: View {
                 .accessibilityLabel("Close reminders")
             }
             .foregroundStyle(NudgeColor.ink)
-            Text(detail).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
-                .padding(.bottom, NudgeSpace.s)
         }
-        .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.s)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        // A drag down on the tray folds it back into the button.
         .gesture(
             DragGesture(minimumDistance: 10).onEnded { swipe in
                 if swipe.translation.height > 30 { onClose() }
             }
         )
-        .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: NudgeRadius.card), onSoftPage: false, interactive: false)
+    }
+}
+
+extension ReminderTray where Rows == EmptyView {
+    /// Only its title and one quiet line ("Reminders are coming soon"), until the app has reminders to show.
+    public init(title: String, detail: String, onClose: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.notificationsOff = false
+        self.turnOn = {}
+        self.add = nil
+        self.onClose = onClose
+        self.rows = nil
+    }
+}
+
+/// "Notifications are off · Turn on", one quiet line in the tray and a promise's Remind me row (spec F11, decision 7).
+public struct NotificationsOffLine: View {
+    let turnOn: () -> Void
+
+    /// - Parameter turnOn: open iOS Settings.
+    public init(turnOn: @escaping () -> Void) { self.turnOn = turnOn }
+
+    public var body: some View {
+        Button(action: turnOn) {
+            Text("\(Image(systemName: "bell.slash")) Notifications are off · \(Text("Turn on").underline())")
+                .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -NudgeSpace.s)
+        .accessibilityLabel("Notifications are off")
+        .accessibilityHint("Turn on in Settings")
     }
 }
 
@@ -398,7 +473,10 @@ public struct ReminderTray: View {
 #Preview("The tray, dark") {
     VStack(spacing: NudgeChrome.gap) {
         Spacer()
-        ReminderTray(title: "Reminders · 2", detail: "Pick up Sam's jersey · Gym at 6 PM") {}
+        ReminderTray(count: 2, add: {}, onClose: {}) {
+            ReminderRow(what: "Pick up Sam's jersey", detail: "For Sam", when: "6 PM", person: .sam, tick: {})
+            ReminderRow(what: "Gym", detail: "Just me", when: "7 PM", person: nil, tick: {})
+        }
         HStack(spacing: NudgeChrome.gap) {
             ActionBar()
             RemindersButton(left: 2, open: true) {}

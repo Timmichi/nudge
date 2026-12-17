@@ -109,6 +109,15 @@ struct NudgeUISnapshotTests {
             ReminderCardStates(.twoPings), named: "reminder-card-largest-text", .light, typeSize: .accessibility3)
     }
 
+    /// Today's reminders tray and its rows (spec F11a; frame "ReminderTray · open"): a friend's face, Just me with none,
+    /// "Sun" for another day, a ticked row, and the empty tray with notifications off. Break: Just me getting a face,
+    /// the time moving off the right, the ticked row losing its sage tick, or the + losing its maroon.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func reminderTray(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ReminderTrayStates(), named: "reminder-tray-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
