@@ -37,12 +37,13 @@ struct PromiseSheet: View {
     @State private var known: [PromiseItem.Friend]
     /// A text field has the keyboard: the words wait for it to go before they're saved.
     @State private var typing = false
+    /// The Day page shows, slid in over the card (2026-12-16).
     @State private var pickingDay = false
     @State private var pickingFriends = false
     @Environment(\.nudgeSheetExpanded) private var expanded
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Every promise after today (GET /coming-up), for the day picker and "Already on Tue".
     @State private var comingUp: [String: [PromiseItem]] = [:]
-    @State private var pickedDay: String
     @State private var timeShown = false
     /// Promise it is out.
     @State private var saving = false
@@ -88,7 +89,6 @@ struct PromiseSheet: View {
         original = fields
         _newDraft = State(initialValue: fields)
         _known = State(initialValue: people)
-        _pickedDay = State(initialValue: fields.day)
     }
 
     private var promise: PromiseItem? {
@@ -150,9 +150,9 @@ struct PromiseSheet: View {
     private var hasWords: Bool { !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        Group {
+        ZStack {
             if pickingDay {
-                dayPage
+                dayPage.transition(.sheetPage(reduceMotion: reduceMotion))
             } else if pickingFriends {
                 FriendPicker(
                     friends: friendList, photos: photos, chosen: friends,
@@ -171,17 +171,23 @@ struct PromiseSheet: View {
                     pickingFriends = false
                 }
             } else {
-                card
+                card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
             }
         }
-        .task { comingUp = await PromiseCalls.comingUp(store.api) }
+        // Read again after each saved move too, so a promise past Today's 7 days has a fresh copy: back on its first
+        // day, the copy says the bonus is on offer again, and the next move away warns.
+        .task(id: edits?.saved.day) {
+            let read = await PromiseCalls.comingUp(store.api)
+            // A failed read answers empty: it never replaces one already read, nor does a read a newer move replaced.
+            if !Task.isCancelled, !read.isEmpty || comingUp.isEmpty { comingUp = read }
+        }
         .onKeyboard { up in
             typing = up
             edits?.typing = up
         }
-        // Pick a day and Who is it with? open the sheet to full height first, so going there and back never changes its
-        // height under the buttons (a fitted sheet never shrinks while it's open).
-        .onChange(of: pickingDay || pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
+        // Who is it with? opens the sheet to full height first, so going there and back never changes its height under
+        // the buttons (a fitted sheet never shrinks while it's open). The Day page does it in its own motion.
+        .onChange(of: pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
     }
 
     /// The board's promise sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G): the
@@ -197,17 +203,11 @@ struct PromiseSheet: View {
             titleNames: promise == nil ? friends.map { Self.firstName($0.shortName) } : [], saveLine: saveLine
         ) {
             if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
-            if let current, current.keptYourWord, draft.day != day {
-                // Spec F4: the move sheet says it before you confirm.
-                Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
-                    .foregroundStyle(NudgeColor.inkSoft)
-            }
             FieldGroup {
                 Button {
                     // VoiceOver can still activate it.
                     guard !onItsDay else { return }
-                    pickedDay = draft.day
-                    pickingDay = true
+                    openDayPage()
                 } label: {
                     FieldRow(
                         systemImage: "calendar", value: dayWords(draft.day),
@@ -370,26 +370,53 @@ struct PromiseSheet: View {
         }
     }
 
-    /// The day picker, in place of the card.
+    /// The Day page (specs/013-edit-in-place, "Moving the day", 2026-12-16), slid in over the card.
     private var dayPage: some View {
-        NudgeSheet(eyebrow: "Pick a day · \(hasWords ? draft.text : "your promise")") {
-            DayPicker(selection: $pickedDay, today: today, plans: plans)
-            if let warning = moveWarning(for: pickedDay) {
-                MoveWarningLine(warning: warning)
-            }
-            // Spec F4: said before a day is picked, as the move saves once it is.
-            if current?.keptYourWord == true {
-                Text("Moving it means no Kept your word bonus.").font(NudgeFont.rowStatus)
-                    .foregroundStyle(NudgeColor.inkSoft)
-            }
-        } footer: {
-            NudgeButton("Pick \(LocalDay.words(pickedDay, .dateTime.weekday(.abbreviated).month(.abbreviated).day()))")
-            {
-                draft.day = pickedDay
-                pickingDay = false
-            }
-            NudgeButton("Cancel", kind: .quiet) { pickingDay = false }
+        DayPage(
+            day: fields.day, today: today, plans: plans, back: hasWords ? draft.text : "New promise",
+            saveLine: saveLine, isNew: promise == nil, cost: cost(of:), warning: moveWarning(for:)
+        ) {
+            withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { pickingDay = false }
         }
+    }
+
+    /// Slides the Day page in, growing the sheet to full height in the same motion, so it never opens squeezed into
+    /// the short sheet and then jumps (what made it abrupt before, 2026-12-16).
+    private func openDayPage() {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
+            expanded?.wrappedValue = true
+            pickingDay = true
+        }
+    }
+
+    /// What moving this promise to `picked` costs; nil for a new promise, which has nothing to lose.
+    private func cost(of picked: String) -> MoveCost? {
+        guard let promise else { return nil }
+        // The day the server has: a move still in edit in place's half second hasn't cost anything yet, so picking the
+        // day it had again costs nothing either.
+        let saved = edits?.saved.day ?? draft.day
+        return MoveCost.of(
+            MoveCost.Promise(
+                day: saved,
+                // Coming up's and Today's copies (read again after each save) and the one the sheet opened with.
+                bonusOnOffer: MoveCost.bonusOnOffer(
+                    saved: saved, readings: [onComingUp, current, promise].compactMap { $0 }),
+                bonusStars: bonusStars),
+            picked: picked, today: today)
+    }
+
+    /// This promise in Coming up's answer, when it's after today.
+    private var onComingUp: PromiseItem? {
+        guard let promise else { return nil }
+        return comingUp.values.lazy.flatMap { $0 }.first { $0.id == promise.id }
+    }
+
+    /// The bonus's stars, from Coming up's answer, with one person on it: the server's number is per friend, so with
+    /// several the line leaves it out rather than add them up.
+    private var bonusStars: Int? {
+        guard friends.count <= 1 else { return nil }
+        let stars = onComingUp?.bonusStars
+        return stars.flatMap { $0 > 0 ? $0 : nil }
     }
 
     /// What's already on each day: this week's from Today (there even when Coming up can't be read), the rest from
