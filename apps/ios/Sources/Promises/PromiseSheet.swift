@@ -396,8 +396,10 @@ struct PromiseSheet: View {
     }
 
     /// The kind the words sound like, when it isn't the one Counts as says (spec 014, point 8): shown under the card
-    /// until a kind is picked by hand. Never switched by itself.
+    /// until a kind is picked by hand. Never switched by itself. On a made promise, only once its words change here:
+    /// its kind may have been picked by hand before.
     private var soundsLike: CountsAs? {
+        if case .edit = mode, draft.text == original.text { return nil }
         guard !friends.isEmpty, !kindChosen, let kind = KindWords.guess(draft.text), kind != draft.countsAs else {
             return nil
         }

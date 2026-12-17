@@ -43,7 +43,8 @@ why: `docs/history.md`, 2026-12-16.
    ("Give him a christmas gift" counting as Meet up), a quiet line under the card says "Sounds like a gift · Count it
    as Give", and one tap switches it. It never switches by itself, and stops once you pick a kind yourself. The guess
    is a short list of words on the phone ("gift", "call", "text", "dinner", "basketball"), never an AI call; words
-   that point two ways ("Call Sam about dinner") guess nothing. On a promise's own sheet too.
+   that point two ways ("Call Sam about dinner") guess nothing. On a promise that's already made, only once its words
+   are changed there, as its kind may have been picked by hand before.
 
 Nothing is saved before Promise it, as before. A day past a friend's due day still shows the rhythm warning on the
 card once it's picked.

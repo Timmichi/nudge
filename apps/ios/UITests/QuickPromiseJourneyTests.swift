@@ -222,7 +222,8 @@ final class QuickPromiseJourneyTests: XCTestCase {
 
     /// Spec 8 (Tim, 2026-12-16: "Hey, this sounds like X ... Do you want to change it to a give?"): words that sound
     /// like another kind than Counts as says get a quiet line under the card, and one tap switches it. Break: no line
-    /// for "Give him a gift" counting as Meet up, or the kind switched by itself.
+    /// for "Give him a gift" counting as Meet up, the kind switched by itself, or the line back on the made promise
+    /// whose kind was picked by hand (/code-review: a sheet opened again forgot the hand pick).
     @MainActor
     func testCountsAsNoticesTheWords() throws {
         let app = try launchWithJeun()
@@ -247,6 +248,20 @@ final class QuickPromiseJourneyTests: XCTestCase {
         line.tap()
         XCTAssertTrue(line.waitForNonExistence(timeout: 3), "The line should go once switched")
         XCTAssertTrue(countsAs("Give").waitForExistence(timeout: 3), "One tap should make it count as Give")
+
+        // Meet up picked by hand: the line stays away, here and on the made promise's own sheet.
+        countsAs("Give").tap()
+        app.buttons["Meet up"].tap()
+        XCTAssertTrue(countsAs("Meet up").waitForExistence(timeout: 3), "The menu should make it count as Meet up")
+        XCTAssertFalse(line.exists, "A kind picked by hand should stop the line")
+        app.buttons["Promise it"].tap()
+        XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it and close")
+        let bubble = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Give him a gift'")).firstMatch
+        XCTAssertTrue(bubble.waitForExistence(timeout: 10), "The promise should be on Today")
+        bubble.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["title-words"].waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertFalse(line.exists, "The made promise's sheet shouldn't offer a kind already picked")
     }
 
     /// The title's field holds nothing: XCUITest reads an empty field as its prompt.
