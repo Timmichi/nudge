@@ -45,7 +45,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         app.buttons["Promise it"].tap()
         XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
         // The tab at the bottom (the day strip has a "Today" too).
-        let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex.filter(\.isHittable)
+        let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex
         try XCTUnwrap(tabs.max { $0.frame.minY < $1.frame.minY }, "The Today tab should show").tap()
         let bubble = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Basketball'")).firstMatch
         XCTAssertTrue(bubble.waitForExistence(timeout: 10), "The promise should be on Today")
@@ -300,7 +300,7 @@ final class PromiseSheetJourneyTests: XCTestCase {
         app.buttons["Promise it"].tap()
         XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
 
-        let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex.filter(\.isHittable)
+        let tabs = app.buttons.matching(identifier: "Today").allElementsBoundByIndex
         try XCTUnwrap(tabs.max { $0.frame.minY < $1.frame.minY }, "The Today tab should show").tap()
         let short = tomorrow.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "en_US")))
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(short), ")).firstMatch
