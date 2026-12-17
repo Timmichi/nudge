@@ -21,7 +21,8 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    locks it) says so first and waits for "Move to Sat" (2026-12-16,
    `specs/013-edit-in-place`, "Moving the day"). On its day the day is locked; everything else can change (the "Counts as · Meet up · Change" row), and you can add a person but not
    swap one.
-4. **Keep it**, on its day or early: stars once, the bonus if earned, counted on the day you did it.
+4. **Keep it**, on its day or early: stars once, counted on the day you did it. The bonus only on its day: before it,
+   the sheet says "Doing it today ends the Kept your word bonus (+40 ★)." while it's on offer (Tim, 2026-12-16).
 5. **Call it off** before its day (no cost), or **"I can't make it"** on its day (counts as broken; Keep the promise,
    then "Sam cancelled" with Sam's face and "No penalty", then Call it off with "Counts as broken": bordered options
    with a second line, 2026-12-14). Both are quiet buttons, like Skip: setting a promise aside is never maroon (2026-12-13). Then "Still want to…?": Pick a new day, Remind me, Skip. After "Sam cancelled":
@@ -129,14 +130,14 @@ reads hide a deleted friend's rows. **`users.stars_from_wiped`** (integer, 0): s
 Undo puts a row back as it was. Done and call-off change all your open rows, or only `friendIds` when sent.
 
 - **Kept your word** (`src/rules/promises.ts`, no database): a row earns it when its `promised_on` is before
-  `first_day`, `moved_at` is empty and `done_on` is on or before `first_day`. `moved_at` is empty while the promise
+  `first_day`, `moved_at` is empty and `done_on` is `first_day` (Tim, 2026-12-16: done early earns no bonus). `moved_at` is empty while the promise
   is on its first day: never moved, or moved back to it (Tim, 2026-12-16); a make-up's never is. The bonus is half the stars of
   the smaller of `promised_counts_as` and what it counts as when done, which earns the kind's stars (promised Meet
   up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
 - **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
   a promise to yourself 10; the bonus always whole). They show on the bubble and in the done pill only, never while
   choosing (counts as, "We caught up", sheets, menus; F7), apart from the Day page's bonus line (2026-12-16, OK'd
-  by Tim). "I went
+  by Tim) and the sheet's line before its day. "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
   spaces) on the same day pay once (Undo on the paid one gives the next one kept its own award, bonus only if it earned one). Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
@@ -214,7 +215,7 @@ clearing is `remove: [...]` (#126). Zod schemas make the OpenAPI, which makes th
 ## Acceptance criteria
 
 - Two accounts: B can't read, change, keep, undo, delete, restore or name A's promises or friends (404, per route).
-- The rules, each a test written from this spec: the bonus (made ahead, moved, moved back, kept early, made on the
+- The rules, each a test written from this spec: the bonus (made ahead, moved, moved back, kept early (none), made on the
   day, a friend added on the day, Pick a new day, counts as changed on its day), what is locked on its day, call-off
   before and on its day, "I went anyway", Undo within and after 10 s, deleting and restoring, in time zones ahead of
   and behind UTC.
