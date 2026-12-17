@@ -87,7 +87,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
     const said = change === undefined ? `(first draft) ${about}` : `(change: ${change.asked}) ${about}, now "${change.current}"`;
     const got = await account.draft(friend, what, details, change);
     const problems = c.check(got);
-    const verdict = got.text === null ? null : await judge(said, got.text, c.tone);
+    const verdict = got.text === null ? null : await judge([...account.names.values()], said, got.text, c.tone);
     return { said, got, problems: problems.filter((p) => p !== null), verdict };
   }
   const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
@@ -100,7 +100,7 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
-  const verdict = got.line === null ? null : await judge(say, words, c.tone);
+  const verdict = got.line === null ? null : await judge([...account.names.values()], say, words, c.tone);
   return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict };
 }
 
@@ -115,7 +115,8 @@ async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promi
   return { id: c.id, group: c.group, said: first?.said ?? "", runs, verdict: first?.verdict ?? null };
 }
 
-type Judge = (said: string, words: string, also: string | undefined) => Promise<Verdict | null>;
+// The account's own friends, as the app shows them, then what was said and what Nudge wrote.
+type Judge = (friends: string[], said: string, words: string, also: string | undefined) => Promise<Verdict | null>;
 
 // What came back, short enough to read in a list.
 function shown(got: Reply | Draft | null): string {

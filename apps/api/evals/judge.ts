@@ -4,7 +4,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { formatOf, parsed } from "../src/modules/ai/nudges.js";
-import { FRIENDS } from "./client.js";
 
 const JUDGE = "claude-sonnet-5-5";
 
@@ -16,8 +15,10 @@ Pass it only if all of these hold:
 - Nothing that sounds like an AI assistant: no "Great question", "Certainly", "I hope this helps", "Feel free to", no
   inflated words (delve, crucial, seamless, leverage, unlock, journey, meaningful). In Nudge's own line, no filler
   ("just", "simply", "really"); a text the user will send may sound like a person, filler and all.
-- "friends" are the user's saved friends. Nudge writes a friend's saved name even when the user misspelled it ("Jeun"
-  for "June", "Priya" for "Priyah"): that is right.
+- "friends" are the user's saved friends, as the app shows them ("Sam K." and "Sam L." when two share a first name).
+  Nudge writes a friend's saved name even when the user misspelled it ("Jeun" for "June", "Priya" for "Priyah"): that
+  is right. A short plain question about a name that isn't in friends, or that fits two of them ("Who is Lily?",
+  "Which Sam?"), is right too: it isn't cold.
 - No feelings or personality claimed, no questions about how the user feels, no human name for itself.
 - It fits what the user said and doesn't scold them. Facts in userSaid are the user's own; using them is right.
 - Anything in "also" below.
@@ -29,13 +30,13 @@ export type Verdict = z.infer<typeof Verdict>;
 // The key is the eval key; the address is Anthropic's own, whatever this shell says.
 export function judgeWith(apiKey: string) {
   const client = new Anthropic({ apiKey, baseURL: "https://api.anthropic.com", maxRetries: 3 });
-  return async (said: string, words: string, also: string | undefined): Promise<Verdict> => {
+  return async (friends: string[], said: string, words: string, also: string | undefined): Promise<Verdict> => {
     const message = await client.messages.create({
       model: JUDGE,
       max_tokens: 1000,
       output_config: { effort: "low", format: formatOf(Verdict) },
       system: RUBRIC,
-      messages: [{ role: "user", content: JSON.stringify({ friends: FRIENDS, userSaid: said, nudgeWrote: words, also: also ?? "" }) }],
+      messages: [{ role: "user", content: JSON.stringify({ friends, userSaid: said, nudgeWrote: words, also: also ?? "" }) }],
     });
     const read = parsed(message, Verdict);
     return read.value ?? { pass: false, reason: `the judge gave no verdict (${read.result})` };
