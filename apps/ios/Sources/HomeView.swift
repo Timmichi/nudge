@@ -114,8 +114,8 @@ struct HomeView: View {
                     // (Deleted, Moved to Sat · Undo, Couldn't save · Try again), and the bottom's "coming soon" over an
                     // empty or failed Today (from CodeRabbit). It fades with its tab and never slides in again.
                     .overlay(alignment: .top) {
-                        if let pill = today.pill, !(pill.onToday && boardDrawsPill) {
-                            let here = pill.onToday == (chrome.tab == .today)
+                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
+                            let here = pill.tab == chrome.tab
                             TodayPill(pill: pill, store: today).id(pill.id)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
                                 .opacity(here ? 1 : 0).allowsHitTesting(here).accessibilityHidden(!here)
@@ -123,6 +123,7 @@ struct HomeView: View {
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
+                    .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
                         chrome: chrome, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
