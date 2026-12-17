@@ -45,6 +45,14 @@ struct NudgeUISnapshotTests {
             FacePickerStates(scrolls: false), named: "face-picker-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// A new promise's day and time picks on the keyboard's edge (`specs/014-quick-promise`, board frame 6): who's on
+    /// each day, the lit one maroon. Break: the faces, the "+2" or the dot lost, or the lit chip not maroon.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func quickPicks(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            QuickPicksStates(scrolls: false), named: "quick-picks-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Welcome back and Anything to remember (frames `Show up · C · welcome back` and `Sheet/welcome-back · anything to
     /// remember`). Break: "We talked" losing its maroon or its place as the one main button, the two answers that save
     /// nothing turning maroon or stacking, the face leaving the question, or the green "You talked with Noah" going.
