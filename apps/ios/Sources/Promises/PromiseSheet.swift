@@ -266,10 +266,16 @@ struct PromiseSheet: View {
                 if !friends.isEmpty { countsAs }
             }
             if let kind = soundsLike {
-                SoundsLikeLine(kind: kind) {
+                // "Sounds like a gift · Count it as Give": NudgeUI's quiet link, one tap switches the kind.
+                NudgeButton(
+                    "\(KindWords.soundsLike(kind)) · Count it as \(kind.title)", systemImage: kind.systemImage,
+                    kind: .quiet
+                ) {
                     draft.countsAs = kind
                     kindChosen = true
                 }
+                .accessibilityIdentifier("sounds-like")
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let match {
                 AlreadyOnDay(

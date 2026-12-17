@@ -1,5 +1,4 @@
 import NudgeUI
-import SwiftUI
 
 /// What a promise's words sound like it counts as ("Give him a christmas gift" sounds like Give), for the quiet line
 /// under Counts as (`specs/014-quick-promise`, point 8; Tim, 2026-12-16). A short list of words on the phone, never an
@@ -49,22 +48,4 @@ enum KindWords {
         ]
         return Dictionary(uniqueKeysWithValues: lists.flatMap { kind, words in words.map { ($0, kind) } })
     }()
-}
-
-/// "Sounds like a gift · Count it as Give", under the card's Counts as row: one tap switches the kind.
-struct SoundsLikeLine: View {
-    let kind: CountsAs
-    let take: () -> Void
-
-    var body: some View {
-        Button(action: take) {
-            Label("\(KindWords.soundsLike(kind)) · Count it as \(kind.title)", systemImage: kind.systemImage)
-                .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
-                // Drawn as a line of words; the tap area is the full 44.
-                .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("sounds-like")
-        .padding(.vertical, -NudgeSpace.s)
-    }
 }
