@@ -176,8 +176,8 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
 - **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
-- **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again after
-  3 AM, or make it by hand." The words go back in the box; nothing is saved (Tim, 2026-12-16).
+- **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again later,
+  or make it by hand." (The cause may be today's limit, the month's, or Nudge switched off.) The words go back in the box; nothing is saved (Tim, 2026-12-16).
 - **Not now:** "Nudge needs your OK before it reads messages. Your words are still here." The words go back in the box.
 - **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
   each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,

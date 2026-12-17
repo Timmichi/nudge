@@ -65,7 +65,8 @@ struct ChatSheet: View {
             NudgeMark(size: 18)
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
             Spacer(minLength: 0)
-            if !store.items.isEmpty {
+            // Hidden while the consent card waits: a new chat would drop your waiting message (from /code-review).
+            if !store.items.isEmpty, store.waitingOnConsent == nil {
                 Button("New chat") {
                     store.newChat()
                     suggestions = ChatWords.suggestions(friends: friendNames)
@@ -164,7 +165,10 @@ struct ChatSheet: View {
     /// While Nudge answers, the words wait in the box.
     private func send() {
         let text = store.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !store.busy else { return }
+        guard !text.isEmpty else { return }
+        // The words stay in the box; the chat says what it's waiting for (from /code-review).
+        if store.waitingOnConsent != nil { return store.askToAnswerFirst() }
+        guard !store.busy else { return }
         guard ChatCalls.length(text) <= ChatCalls.longest else {
             store.say(ChatWords.tooLong(ChatCalls.length(text)))
             return

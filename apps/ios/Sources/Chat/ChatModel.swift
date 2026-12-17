@@ -91,7 +91,8 @@ enum ChatWords {
         "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
     static let needsYourOK = "Nudge needs your OK before it reads messages. Your words are still here."
     static let cantAnswerNow =
-        "Nudge can't answer right now. Your words are still here. Try again after 3 AM, or make it by hand."
+        "Nudge can't answer right now. Your words are still here. Try again later, or make it by hand."
+    static let answerFirst = "Tap Allow or Not now first. Your words are still here."
     static let unreachable = "Couldn't reach Nudge · Try again"
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
