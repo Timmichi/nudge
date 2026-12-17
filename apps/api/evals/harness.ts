@@ -3,7 +3,7 @@
 // so a case checks the prompt, the answer checks and the cards together, as the app gets them.
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -96,6 +96,16 @@ export interface RunningApi {
 // Starts src/server.ts as `pnpm dev` does (test sign-in allowed, APP_ENV=local), with only the settings named here:
 // nothing else from this shell (no Sentry, no other Anthropic address) reaches it. The model's key goes to the API as
 // ANTHROPIC_API_KEY, the name the server reads, and nowhere else. Its log goes to `logPath`.
+// Whether this server's chat takes the open cards with refs: `cards` in tellNudge's request (openapi.json). Until it
+// does, follow-ups send turns alone and the app's word match decides which card a change lands on.
+export function takesCards(): boolean {
+  const spec = JSON.parse(readFileSync(`${apiDir}openapi.json`, "utf8")) as {
+    paths: Record<string, { post?: { requestBody?: { content: Record<string, { schema: { properties?: object } }> } } }>;
+  };
+  const request = spec.paths["/v1/agent/messages"]?.post?.requestBody?.content["application/json"]?.schema;
+  return request?.properties !== undefined && "cards" in request.properties;
+}
+
 export async function startApi(options: {
   port: number;
   databaseUrl: string;

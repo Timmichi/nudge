@@ -7,6 +7,7 @@
 //   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
 //   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
 // It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +17,7 @@ import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
 import { nudgeToday, signUp, turnsAfter, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
-import { apiDir, close, fakeSupabase, prepareDatabase, startApi } from "./harness.js";
+import { apiDir, close, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, type Verdict } from "./judge.js";
 import { CORE_ROWS, matrixCases } from "./matrix.js";
 
@@ -74,7 +75,7 @@ const isDraftCase = (c: Case): c is Extract<Case, { draft: unknown }> => "draft"
 // The share of judged answers whose tone must pass (evals.md).
 const TONE_BAR = 0.9;
 
-type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool };
+type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool; cardRefs: boolean };
 
 // One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit).
 async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { said: string; verdict: Verdict | null }> {
@@ -95,8 +96,10 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
   if (c.before !== undefined) {
     context.before = await account.tell(c.before, []);
     turns = turnsAfter(c.before, context.before, account.names);
+    // The chat's cards get refs as the app shows them; the server may have given its own.
+    if (setup.cardRefs) for (const card of context.before.cards) card.ref ??= randomUUID();
   }
-  const got = await account.tell(say, turns);
+  const got = await account.tell(say, turns, setup.cardRefs ? (context.before?.cards ?? []) : []);
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
@@ -181,11 +184,13 @@ async function main(): Promise<number> {
     logPath: join(outDir, `${stamp}-api.log`),
   });
   const judge: Judge = key === null || options["no-judge"] ? () => Promise.resolve(null) : judgeWith(key);
+  const cardRefs = takesCards();
+  console.log(cardRefs ? "Follow-ups send the open cards with refs." : "This server takes no card refs: follow-ups send turns alone.");
   let results: Result[];
   try {
     results = await inBatches(cases, Number(options.concurrency), async (c) => {
       try {
-        const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool }, judge, reps);
+        const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool, cardRefs }, judge, reps);
         process.stdout.write(passed(result) ? "." : "F");
         return result;
       } catch (error) {

@@ -85,7 +85,7 @@ const gibberish = (id: string, say: string): ChatCase => ({
   id,
   group: "From Tim's phone",
   say,
-  check: (r) => [outcomeIs(r, "unclear"), cardCount(r, 0), caught(r)],
+  check: (r) => [caught(r)],
 });
 
 // From Tim's phone (2026-12-16, 100%)

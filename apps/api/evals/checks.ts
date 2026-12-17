@@ -136,9 +136,12 @@ export function thisWeekend(today: string): string[] {
   return weekday === 0 || weekday === 6 ? [today] : next(today, "sat");
 }
 
-// Gibberish ("J", "Hhjk"): Nudge's own line for it (evals.md, rule 10).
+// Gibberish ("J", "Hhjk"): the unclear answer and no card (evals.md, rule 10). The app shows its own line for it
+// (UNCLEAR_LINE), which the tone judge reads.
 export function caught(reply: Reply): Problem {
-  return /didn'?t catch that/i.test(reply.line ?? "") ? null : `line "${reply.line ?? ""}", not "I didn't catch that…"`;
+  return reply.outcome === "unclear" && reply.cards.length === 0
+    ? null
+    : `got ${reply.outcome} with ${String(reply.cards.length)} card(s); expected unclear and no card`;
 }
 
 // "Remind me Sunday": a ping at 9 AM that day, as when a reminder is made by hand (evals.md, rule 6).
@@ -181,13 +184,15 @@ function sameThing(a: Card, b: Card): boolean {
   return a.friendIds.some((id) => b.friendIds.includes(id));
 }
 
-// A change lands in place, as the app places an answer's cards (ChatStore.swift:216, place): each replaces the latest
-// earlier card it's the same thing as, not yet replaced; any other is added. So the chat still holds one card.
+// A change lands in place, as the app places an answer's cards (ChatStore.swift:216, place): a card with the ref of an
+// earlier one replaces it; otherwise it replaces the latest earlier card it's the same thing as, not yet replaced; any
+// other is added. So the chat still holds one card.
 export function inPlace(before: Reply | null, after: Reply): Problem {
   const earlier = before?.cards ?? [];
   const claimed = new Set<number>();
   const added = after.cards.filter((card) => {
-    const open = earlier.findLastIndex((shown, i) => !claimed.has(i) && sameThing(shown, card));
+    const byRef = card.ref === undefined ? -1 : earlier.findIndex((shown, i) => !claimed.has(i) && shown.ref === card.ref);
+    const open = byRef !== -1 ? byRef : earlier.findLastIndex((shown, i) => !claimed.has(i) && sameThing(shown, card));
     if (open === -1) return true;
     claimed.add(open);
     return false;
