@@ -68,8 +68,9 @@ export function streakRoutes(checkIns: CheckInStore, users: UserStore, clock: ()
         schema: {
           operationId: "getStreak",
           summary: "Your streak, best, days showed up, the next milestone, and a month's settled days",
-          description: "month is YYYY-MM, this month when left out. A quiet day has its own row; a day with no row isn't settled: " +
-            "today (days already counts it once it's cleared), a day still waiting in the check-in, or before you joined.",
+          description: "month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, " +
+            "provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day " +
+            "still waiting in the check-in, or before you joined.",
           security: [{ bearerAuth: [] }],
           querystring: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() }),
           response: { 200: StreakSheet, 400: BadRequest, 401: Unauthorized, 404: NotFound },

@@ -23,7 +23,7 @@ export interface StreakSheet {
   best: number;
   daysShowedUp: number;
   nextMilestone: number;
-  // The month's settled days; on a missed day, what was left or broke ("'Bring Noah some soup' wasn't answered").
+  // The month's settled days, and today once it counts; on a missed day, what was left or broke.
   month: { day: string; result: "showed_up" | "quiet" | "missed"; leftOpen: { title: string; how: "unanswered" | "broken" }[] }[];
 }
 
@@ -64,13 +64,22 @@ export function streakReads(pool: pg.Pool): StreakReads {
     streak: (person, now, month) =>
       inTransaction(pool, async (db) => {
         await lock(db, person.id);
-        const { streak } = await streakNow(db, person, now);
+        const { streak, today, todayCounts } = await streakNow(db, person, now);
         const days = await db.query<StreakSheet["month"][number]>(
           `select day::text as day, result, left_open as "leftOpen" from settled_days
            where user_id = $1 and to_char(day, 'YYYY-MM') = $2 order by day`,
           [person.id, month],
         );
-        return { days: streak.days, best: streak.best, daysShowedUp: streak.daysShowedUp, nextMilestone: nextMilestone(streak.days), month: days.rows };
+        // Today isn't settled, but once it counts the streak and days showed up include it, so the month draws its
+        // flame too: the numbers and the flames agree (provisional, as the streak is: an Undo takes both back).
+        const counted = todayCounts && today.slice(0, 7) === month ? [{ day: today, result: "showed_up" as const, leftOpen: [] }] : [];
+        return {
+          days: streak.days,
+          best: streak.best,
+          daysShowedUp: streak.daysShowedUp,
+          nextMilestone: nextMilestone(streak.days),
+          month: [...days.rows, ...counted],
+        };
       }),
     cleared: (person, now) =>
       inTransaction(pool, async (db) => {

@@ -6684,7 +6684,7 @@ internal struct Client: APIProtocol {
     }
     /// Your streak, best, days showed up, the next milestone, and a month's settled days
     ///
-    /// month is YYYY-MM, this month when left out. A quiet day has its own row; a day with no row isn't settled: today (days already counts it once it's cleared), a day still waiting in the check-in, or before you joined.
+    /// month is YYYY-MM, this month when left out. A quiet day has its own row; so has today once it counts (showed_up, provisional like days: an Undo takes it back). A day with no row isn't settled or doesn't count yet: today, a day still waiting in the check-in, or before you joined.
     ///
     /// - Remark: HTTP `GET /v1/streak`.
     /// - Remark: Generated from `#/paths//v1/streak/get(getStreak)`.

@@ -69,6 +69,24 @@ describe("GET /v1/streak", () => {
     expect((await call(a, "GET", "/v1/streak?month=2026-11")).json()).toMatchObject({ days: 1, month: [] });
     expect((await call(a, "GET", "/v1/streak?month=2026-13")).statusCode).toBe(400);
   });
+
+  // The sheet's numbers and its month tell one story (Tim, 2026-12-16: "Showed up 2 days" beside one flame). Thursday
+  // isn't settled, but it's cleared with something done for Sam, so the streak and days showed up already count it
+  // (spec "Before 3 AM"); its flame is in the month too, until an Undo takes it back. Break: today counted in the
+  // numbers but missing from the month, or drawn before it counts.
+  it("has today in the month as showed up once it counts, as the numbers do", async () => {
+    const thursday = { day: "2026-12-10", result: "showed_up", leftOpen: [] };
+    expect((await call(a, "GET", "/v1/streak")).json()).toEqual({
+      days: 1,
+      best: 1,
+      daysShowedUp: 1,
+      nextMilestone: 3,
+      month: [thursday],
+    });
+    expect((await call(a, "GET", "/v1/streak?month=2026-11")).json()).toMatchObject({ daysShowedUp: 1, month: [] });
+    await promise(a, "2026-12-10", [sam]); // something open again: today doesn't count yet
+    expect((await call(a, "GET", "/v1/streak")).json()).toMatchObject({ days: 0, daysShowedUp: 0, month: [] });
+  });
 });
 
 describe("POST /v1/streak/seen", () => {
