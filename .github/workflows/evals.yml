@@ -24,7 +24,8 @@ concurrency:
 jobs:
   evals:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The tuning set 3 times (pass^3, specs/010-nudge-agent/evals.md) is about 550 runs of a case.
+    timeout-minutes: 75
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       EVAL_DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_evals
@@ -78,15 +79,27 @@ jobs:
         run: corepack enable pnpm
       - if: steps.key.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
-      - name: The evals (our API, the real model, a throwaway database)
+      - name: The evals, tuning set, each case 3 times (our API, the real model, a throwaway database)
         if: steps.key.outputs.run == 'true'
         env:
           ANTHROPIC_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY }}
-        run: pnpm evals
+        run: pnpm evals --reps 3 --concurrency 4
+      # The held-out phrasings stay out of this public repo: they come from the EVAL_HOLDOUT secret, when it exists.
+      - name: The evals, held-out set, each case 3 times
+        if: always() && steps.key.outputs.run == 'true'
+        env:
+          ANTHROPIC_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_KEY }}
+          EVAL_HOLDOUT: ${{ secrets.EVAL_HOLDOUT }}
+        run: |
+          if [ -z "$EVAL_HOLDOUT" ]; then echo "::warning::No EVAL_HOLDOUT secret yet, so the held-out set was skipped."; exit 0; fi
+          pnpm evals --set holdout --reps 3 --concurrency 4
       - name: Keep the results for reading
         if: always() && steps.key.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: eval-results
-          path: apps/api/evals/results/
+          # Not the held-out results: their words stay out of this public repo (evals.md).
+          path: |
+            apps/api/evals/results/
+            !apps/api/evals/results/*-holdout.json
           retention-days: 14
