@@ -59,6 +59,13 @@ import Observation
     private(set) var problem: String?
     /// The words as Nudge last gave them: different words are your edit.
     private var given = ""
+    /// Nudge's AI isn't allowed yet (409 no_consent, spec 010 decision 8): the consent sheet shows, and the draft or
+    /// change it stopped waits for Allow. Not now leaves the bubble to type in.
+    private(set) var waitingOnConsent: Change??
+    /// Allow is on its way.
+    private(set) var allowing = false
+    /// Not now was tapped: the bubble is yours to type in.
+    private(set) var declined = false
 
     private let api: Client
     private let id: String
@@ -112,7 +119,11 @@ import Observation
     /// Nudge's first draft. With none (Nudge down, or today's 40 used), the bubble stays empty to type in.
     func start() async {
         status = .writing("Writing a draft…")
-        if case .saved(let drafted) = await send(change: nil) { show(drafted) }
+        switch await send(change: nil) {
+        case .saved(let drafted): show(drafted)
+        case .refused("no_consent"): waitingOnConsent = .some(nil)
+        default: break
+        }
         status = .idle
     }
 
@@ -142,6 +153,9 @@ import Observation
         case .refused("daily_limit"):
             problem = "Nudge can change it again after 3 AM. You can still edit it yourself."
             status = .idle
+        case .refused("no_consent"):
+            waitingOnConsent = change
+            status = .idle
         default:
             problem = "Couldn't change it · Try again"
             status = .idle
@@ -167,6 +181,30 @@ import Observation
             problem = "Couldn't undo · Try again"
             status = before
         }
+    }
+
+    /// Allow on the consent sheet: saved, then the draft or change it stopped is asked again.
+    func allow() async {
+        guard let waiting = waitingOnConsent, !allowing else { return }
+        allowing = true
+        let answer = await Saving.send("Consent", pause: pause, clock: clock) { [api] in
+            await ChatCalls.consent(api, allow: true)
+        }
+        allowing = false
+        waitingOnConsent = nil
+        guard case .saved = answer else {
+            problem = "Couldn't reach Nudge · Try again"
+            return
+        }
+        if let change = waiting { await self.change(change) } else { await start() }
+    }
+
+    /// Not now: Nudge's AI stays off, and the bubble stays yours to type in, with no error.
+    func notNow() async {
+        guard waitingOnConsent != nil else { return }
+        waitingOnConsent = nil
+        declined = true
+        _ = await ChatCalls.consent(api, allow: false)
     }
 
     /// The words changed: by hand, Undo goes (it would throw your typing away).

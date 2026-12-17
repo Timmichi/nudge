@@ -23,6 +23,54 @@ import Testing
         (.ok, #"{"text":"\#(text)","draftsLeft":\#(left)}"#)
     }
 
+    private static let noConsent: (HTTPResponse.Status, String) = (.conflict, #"{"error":"no_consent"}"#)
+    private static let consentSaved: (HTTPResponse.Status, String) = (.noContent, "")
+
+    // Spec 010, decision 8 and "What Allow covers": before Allow, a draft asks with the consent sheet; Allow saves it
+    // and writes the draft. Break: no_consent read as a failure, leaving an empty bubble and no way to Allow.
+    @Test func aFirstDraftBeforeAllowAsksThenAllowWritesIt() async throws {
+        let (desk, transport) = desk([Self.noConsent, Self.consentSaved, Self.drafted("Hey Sam!", left: 3)])
+        await desk.start()
+        try #require(desk.waitingOnConsent != nil)
+        await desk.allow()
+        #expect(desk.waitingOnConsent == nil)
+        #expect(try transport.body(1)["allow"] as? Bool == true)
+        #expect(desk.text == "Hey Sam!")
+        #expect(desk.leftWords == "3 changes left")
+    }
+
+    // Break: a change stopped by no_consent lost after Allow, or shown as "Couldn't change it" for good.
+    @Test func aChangeBeforeAllowIsMadeAfterAllow() async throws {
+        let (desk, transport) = desk([
+            Self.drafted("Hey Sam!", left: 3), Self.noConsent, Self.consentSaved,
+            Self.drafted("Sam!! Miss you", left: 2),
+        ])
+        await desk.start()
+        await desk.change(.warmer)
+        #expect(desk.problem == nil)
+        try #require(desk.waitingOnConsent != nil)
+        await desk.allow()
+        #expect(try transport.body(3)["change"] as? String == "warmer")
+        #expect(desk.text == "Sam!! Miss you")
+        guard case .changed("Made it warmer", _) = desk.status else {
+            Issue.record("expected Made it warmer · Undo, got \(desk.status)")
+            return
+        }
+    }
+
+    // Spec 010, decision 8: Not now keeps Nudge's AI off and closes the sheet; the bubble is yours to type in, with no
+    // error. Break: Not now not sent, the sheet staying, or an error line under the bubble.
+    @Test func notNowLeavesTheBubbleToTypeIn() async throws {
+        let (desk, transport) = desk([Self.noConsent, Self.consentSaved])
+        await desk.start()
+        try #require(desk.waitingOnConsent != nil)
+        await desk.notNow()
+        #expect(desk.waitingOnConsent == nil)
+        #expect(try transport.body(1)["allow"] as? Bool == false)
+        #expect(desk.problem == nil)
+        #expect(desk.status == .idle)
+    }
+
     // Break: Undo still showing after you edit the words by hand, so a tap on it throws your typing away (E: "it goes
     // away once you edit the words by hand").
     @Test func undoGoesAwayOnceYouEditTheWords() async {
