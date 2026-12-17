@@ -25,6 +25,8 @@ final class TextDraftJourneyTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Counts as'")).firstMatch.tap()
         app.buttons["Text"].firstMatch.tap()
         app.buttons["Promise it"].tap()
+        // The tab is found once the sheet has gone: found while it closes, the Today buttons change under the tap.
+        XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it and close")
 
         // Today (the tab bar's) → the promise → Show up now.
         let todayTab = app.buttons.matching(NSPredicate(format: "label == 'Today'")).allElementsBoundByIndex.last
