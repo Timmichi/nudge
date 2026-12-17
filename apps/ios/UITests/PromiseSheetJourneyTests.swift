@@ -69,7 +69,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let start = shown.frame
 
         // Edit in place (Tim, 2026-12-16): turning the time saves it by itself, "Saved · Undo" on the top line, and
-        // the answers stay where they are, under the wheel; Undo puts it back.
+        // the answers stay where they are, under the wheel; Undo puts it back to the 6 PM the wheel opened on, which
+        // was itself saved (spec 014, point 5: the wheel's time is the promise's time).
         app.buttons["Add a time"].tap()
         let wheel = app.pickerWheels.firstMatch
         XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
@@ -87,7 +88,11 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(picked.exists, "The time row should say the time picked")
         undo.tap()
         XCTAssertTrue(waitUntil { !picked.exists }, "Undo should put the time back")
-        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Undo should leave no time")
+        let opened = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '6 PM'")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "Undo should go back to the time the wheel opened on")
+        // Done on the time row closes the wheel, so the swipe below has the card's own height.
+        opened.tap()
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5), "Done should close the wheel")
 
         // Frame F: a swipe up shows Details and who's on it.
         let grabber = app.coordinate(withNormalizedOffset: .zero)
@@ -234,6 +239,21 @@ final class PromiseSheetJourneyTests: XCTestCase {
         laterDay.tap()
         XCTAssertTrue(cost.waitForExistence(timeout: 5), "Back on its first day, moving away should warn again")
         attachScreenshot(named: "bonus-back")
+    }
+
+    /// /code-review on #530: opening the wheel on a promise with no time saves the time it shows; Undo takes the time
+    /// away, and the wheel goes with it. Break: the wheel left open on 6 PM while the row says Add a time.
+    @MainActor
+    func testUndoingTheWheelsTimeClosesTheWheel() throws {
+        let app = try launchWithJeun()
+        _ = try openLunchTomorrow(app)
+        app.buttons["Add a time"].tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        let undo = app.buttons["saved-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time the wheel shows should save")
+        undo.tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForNonExistence(timeout: 5), "Undo should close the wheel")
+        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Undo should leave no time")
     }
 
     /// A day in the Day page's calendar, turning the month when it's in another one: the page opens on the month of the

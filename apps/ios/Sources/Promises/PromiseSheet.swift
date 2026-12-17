@@ -381,6 +381,9 @@ struct PromiseSheet: View {
             }
             .shownWholeInSheet()
             .onAppear { if draft.time == nil { draft.time = Self.wheelStart } }
+            // Undo took the time away: the wheel goes with it, so it never shows a time the promise hasn't got
+            // (/code-review on #530).
+            .onChange(of: draft.time) { _, now in if now == nil { timeShown = false } }
         }
     }
 
