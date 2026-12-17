@@ -95,6 +95,15 @@ import Testing
         #expect(offTopic.actionId == nil)
     }
 
+    /// Words Nudge can't read ("Hhjk") get "I didn't catch that…" and no card (Tim's answer 10, 2026-12-17). Break: the
+    /// unclear answer shown as can't help, or not decoded at all.
+    @Test func wordsNudgeCantReadSayItDidntCatchThat() async throws {
+        let (store, _) = store([Self.outcome("unclear")])
+        await store.send("Hhjk")
+        #expect(store.items.last?.body == .nudge(line: ChatWords.unclear, fromAI: false, turn: nil))
+        #expect(cards(store).isEmpty)
+    }
+
     /// "make it Sunday" changed the card, so a Report on it is about the second message's answer. Break: the card
     /// keeping the first message's id after the change.
     @Test func aChangedCardTakesTheNewMessagesId() async throws {

@@ -10,7 +10,7 @@ enum ChatCalls {
         /// "What should I do with Noah?": three ideas, each shown as a promise card waiting for its day.
         case ideas(line: String, [ProposedCard])
         case feedback(line: String, words: String)
-        case offTopic, cannotHelp, crisis, paused, dailyLimit, noConsent
+        case offTopic, cannotHelp, unclear, crisis, paused, dailyLimit, noConsent
     }
 
     /// One earlier turn of the open chat, oldest first.
@@ -57,6 +57,7 @@ enum ChatCalls {
         switch body.outcome {
         case .off_topic: return .offTopic
         case .cannot_help: return .cannotHelp
+        case .unclear: return .unclear
         case .crisis: return .crisis
         case .paused: return .paused
         case .daily_limit: return .dailyLimit

@@ -370,12 +370,13 @@
               "answered",
               "off_topic",
               "cannot_help",
+              "unclear",
               "crisis",
               "paused",
               "daily_limit",
               "no_consent"
             ],
-            "description": "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet)."
+            "description": "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, \"J\"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet)."
           },
           "line": {
             "type": "string"
@@ -884,12 +885,13 @@
               "answered",
               "off_topic",
               "cannot_help",
+              "unclear",
               "crisis",
               "paused",
               "daily_limit",
               "no_consent"
             ],
-            "description": "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet)."
+            "description": "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, \"J\"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet)."
           },
           "line": {
             "type": "string"
