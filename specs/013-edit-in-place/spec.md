@@ -27,6 +27,38 @@ and the sheet frame); why: `docs/history.md`, 2026-12-16.
 8. **A nudge's sheet says "↻ Renews your rhythm with Noah"** under its title when doing it renews that friend's rhythm,
    as a promise's sheet does: a nudge for a friend whose rhythm is in its window, and the rhythm nudge itself.
 
+## Moving the day (Tim, 2026-12-16)
+
+Status: OK'd by Tim on his iPhone, 2026-12-16 ("Other than that, I think it looks fine."), with two changes: no
+quick-pick days above the calendar, and moving back to the first day brings the bonus back (`specs/005-promises`).
+Board "Exploring · moving a promise's day (concept, 2026-12-16)".
+
+Why: with edit in place, a tapped day saved at once, so the Kept your word bonus, or the chance to move it again,
+was gone before you knew. And the calendar jumped open.
+
+1. **The Day page.** Tapping the Day row slides a Day page in from the right, inside the same sheet, while the sheet
+   grows to full height in the same motion. On top: Back, named after the promise ("‹ Basketball with Sam"), and the
+   title "Which day?". Then the month calendar with what's on each day (no quick-pick days above it: Tim found them
+   redundant next to the calendar), and at the bottom what the day picked costs, with its button. Back, or a swipe from the left edge, slides it
+   out and changes nothing.
+2. **A day that costs something waits for its maroon button.** Nothing saves until it's tapped; then the page slides
+   back and the move saves like any change, with "Saved · Undo".
+   - The bonus is still on offer and another day is picked: "Moving it to Sun ends the Kept your word bonus
+     (+40 ★)." and "Move to Sun".
+   - Today is picked: "On its day a promise is locked. You can't move it again: you keep it or say you can't make
+     it." and "Move to today". With the bonus still on offer, one line: "Moving it to today ends the Kept your word
+     bonus (+40 ★) and locks its day: you can't move it again."
+   - A day past a friend's due day: the rhythm warning, as before, and "Move to Sat".
+3. **A day that costs nothing** (the bonus is already gone, and it isn't today) moves at once: the page slides back
+   and it saves as before. Its first day again is one of these: moving back brings the bonus back.
+4. **The stars** in the line are the server's own (`bonusStars`, per friend, from Coming up's answer), shown only
+   with one person on the promise (you, or one friend); otherwise the line leaves the number out. This is the one
+   place a sheet shows stars (spec F7: never while choosing), OK'd by Tim.
+5. **A new promise** gets the same Day page with no costs: a tap picks the day and slides back, except a day past a
+   friend's due day, which shows the rhythm warning and "Choose Sat".
+6. Days read "today", "tomorrow", "Sun" within the week, "Sun Dec 27" after. "Moving it means no Kept your word
+   bonus." on the card and on the old Pick a day goes.
+
 ## Example
 
 Open "Basketball with Sam", tap the pencil, type "Basketball at the park", tap outside. The keyboard goes, the title
@@ -41,6 +73,9 @@ line says "Couldn't save · Try again"; your words stay; a tap sends them.
 - Type → swipe the sheet away → it saves after closing; if it can't, Today's pill says so with Try again.
 
 ## Later
+
+- Who's on it (the friend picker) still swaps in without the Day page's slide; it gets it if Tim likes the motion.
+- With several friends on a promise the bonus line has no number; a total would need Today's daily limits per friend.
 
 - A title changed on another device while the sheet is open shows only once the sheet is opened again.
 - A save sent as an answer button is tapped can arrive after the answer and be refused ("It was already answered");

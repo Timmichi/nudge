@@ -17,8 +17,9 @@ Why each rule was chosen: `docs/history.md`, decision log, 2026-12-07.
    for a run' on Tue. Add Sam to it?"; yes adds Sam to that promise.
 2. **Promise a nudge** in one tap, from its sheet or a drop (2026-12-15, `specs/011-one-tap-promise`): the nudge becomes
    the promise, it isn't copied; a rhythm nudge picks its day on its own sheet.
-3. **Move or edit it** before its day, freely ("Moved to Sat · no Kept your word bonus"). On its day the day is
-   locked; everything else can change (the "Counts as · Meet up · Change" row), and you can add a person but not
+3. **Move or edit it** before its day, freely. A move that ends the Kept your word bonus or moves it to today (which
+   locks it) says so first and waits for "Move to Sat" (2026-12-16,
+   `specs/013-edit-in-place`, "Moving the day"). On its day the day is locked; everything else can change (the "Counts as · Meet up · Change" row), and you can add a person but not
    swap one.
 4. **Keep it**, on its day or early: stars once, the bonus if earned, counted on the day you did it.
 5. **Call it off** before its day (no cost), or **"I can't make it"** on its day (counts as broken; Keep the promise,
@@ -133,7 +134,8 @@ Undo puts a row back as it was. Done and call-off change all your open rows, or 
   up, did a Text: 10 + 5). A person added on its day earns no bonus for their part.
 - **Stars** are per friend: each of your rows earns its kind's stars (Text 10, think of them 20, call, play and give 40, help and meet up 80;
   a promise to yourself 10; the bonus always whole). They show on the bubble and in the done pill only, never while
-  choosing (counts as, "We caught up", sheets, menus; F7). "I went
+  choosing (counts as, "We caught up", sheets, menus; F7), apart from the Day page's bonus line (2026-12-16, OK'd
+  by Tim). "I went
   anyway" earns as if for Sam, bonus included. Promises to yourself with the same words (ignoring capitals and extra
   spaces) on the same day pay once (Undo on the paid one gives the next one kept its own award, bonus only if it earned one). Until F7 there are no limits and no star records: the total is the sum of your rows'
   `stars_earned` (done and "went anyway", deleted ones included) plus `users.stars_from_wiped`, which a wipe (Delete now or
