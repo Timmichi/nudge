@@ -46,6 +46,59 @@ import Testing
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
+    private func feedback(_ store: ChatStore) -> [(id: UUID, words: String, sent: Bool)] {
+        store.items.compactMap {
+            if case .feedback(let words, let sent) = $0.body { ($0.id, words, sent) } else { nil }
+        }
+    }
+
+    private static let feedbackAnswer = FakeServer.Answer.json(
+        .ok,
+        """
+        {"outcome":"answered","line":"Want to send that as feedback?",
+        "answer":{"kind":"feedback","words":"The calendar is confusing"}}
+        """)
+
+    /// "The calendar is confusing" (spec 010, item 10): Nudge's line, then a card with your words to send. Break: the
+    /// "comes in the next update" line again, or the card without your words.
+    @Test func feedbackShowsACardWithYourWords() async throws {
+        let (store, _) = store([Self.feedbackAnswer])
+        await store.send("The calendar is confusing")
+
+        let card = try #require(feedback(store).first)
+        #expect(card.words == "The calendar is confusing")
+        #expect(!card.sent)
+        #expect(
+            store.items.contains {
+                $0.body
+                    == .nudge(
+                        line: "Want to send that as feedback?", fromAI: true, turn: "Want to send that as feedback?")
+            })
+    }
+
+    /// The card's words are yours to change before sending, and a change outlives closing the app (spec 010, "One
+    /// running chat"). Break: the edit not kept, so the mail goes with Nudge's words.
+    @Test func feedbackYouChangedOutlivesTheApp() async throws {
+        let (store, _) = store([Self.feedbackAnswer])
+        await store.send("The calendar is confusing")
+        let card = try #require(feedback(store).first)
+        store.editFeedback(card.id, words: "The calendar is confusing on Sundays")
+
+        let (reopened, _) = self.store([])
+        #expect(feedback(reopened).first?.words == "The calendar is confusing on Sundays")
+    }
+
+    /// After Send in the mail sheet the card shrinks to one line, like a saved card. Break: the card stays, so it
+    /// looks unsent and gets sent twice.
+    @Test func sentFeedbackIsMarkedSent() async throws {
+        let (store, _) = store([Self.feedbackAnswer])
+        await store.send("The calendar is confusing")
+        let card = try #require(feedback(store).first)
+        store.feedbackSent(card.id)
+
+        #expect(feedback(store).first?.sent == true)
+    }
+
     /// I5's example: "make it Sunday" changes the same card, says so under your words, and Undo brings Friday back.
     /// The second message carries the first and the card as turns, so Nudge knows what "it" is. Break: a new card for
     /// the change, the card not sent back, or Undo leaving Sunday.

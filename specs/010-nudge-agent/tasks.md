@@ -25,8 +25,8 @@ can do. Server (S) and iOS (I) run as two tracks once F6 is merged; I1 to I4 don
 - [ ] **I4. Speaking** (SpeechAnalyzer, tap and ✓, 2 minutes). Shows: a recording on an iPhone, cut at 2:00.
 - [ ] **I5. The chat, end to end.** Shows: "Dinner with Noah Fri 7, remind me at 6" → Promise it → on Today;
   "make it Sunday" changes the same card; Undo brings Friday back; closing and reopening keeps the chat.
-- [ ] **I7. Too long, Save as a note, feedback, Report.** Shows: a 2,340-character paste saved whole; the mail
-  sheet filled in to support@trynudge.so.
+- [ ] **I7. Too long, feedback, Report.** Shows: a 2,340-character paste kept whole in the box with Send greyed out;
+  the mail sheet filled in to support@trynudge.so. Save as a note waits for the Notes tab (F8; Tim, 2026-12-16).
 - [ ] **8. F: the setup steps in `plan.md`.** I'll give the clicks.
 - [ ] **9. F: on your iPhone,** talk to Nudge for a day; then the pre-launch attack scan.
 - [ ] **10. Close F9:** tick `spec.md`'s criteria, each with its test or your check.

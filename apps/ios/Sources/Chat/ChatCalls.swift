@@ -145,7 +145,7 @@ enum ChatCalls {
 }
 
 extension ChatWords {
-    /// "Too long for Nudge · 2,340 / 2,000" (Tim, 2026-12-16). Save as a note beside it comes with task I7.
+    /// "Too long for Nudge · 2,340 / 2,000" (Tim, 2026-12-16). Save as a note beside it comes with the Notes tab (F8).
     static func tooLong(_ count: Int) -> String {
         "Too long for Nudge · \(count.formatted()) / \(ChatCalls.longest.formatted()). Shorten it, then send it again."
     }

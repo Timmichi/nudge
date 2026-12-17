@@ -48,7 +48,8 @@ tap. Nothing is saved, sent or changed until you tap.
     can rotate too ("Tell Nudge anything…", "Try: remind me to call Mom Sunday"). A fixed list in code, no AI call
    .
 12. **Long talking becomes a note.** When a message is long and reads like a note, Nudge offers **Save as a note**
-    beside its cards.
+    beside its cards. Comes with the Notes tab (F8): until you can see your notes, a saved one would be lost to you
+    (Tim, 2026-12-16).
 
 **What it won't do.** Anything else: essays, homework, code, trivia, advice, chit-chat, questions about itself.
 You get Nudge's fixed line (below), never the model's own words. It also never changes or deletes something already
@@ -132,7 +133,8 @@ way past, and each has a test.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
    all of it goes in the box, Send greys out, and the line reads "Too long for Nudge ·
-   2,340 / 2,000. Shorten it, or save it as a note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
+   2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8) it becomes "Shorten it, or save it as a
+   note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
    shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
    line breaks and sentence ends (each line ≤ 500, the note store's limit; a longer sentence is split at the last
    space before 500, or at 500 if there is none, so every character is kept). A new endpoint,
@@ -175,7 +177,8 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   or self-harm, you're not alone. In the US, call or text **988** (Suicide & Crisis Lifeline). If someone is in
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
-- **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
+- **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8): "Shorten
+  it, or save it as a note." and **Save as a note**.
 - **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again later,
   or make it by hand." (The cause may be today's limit, the month's, or Nudge switched off.) The words go back in the box; nothing is saved (Tim, 2026-12-16).
 - **Not now:** "Nudge needs your OK before it reads messages. Your words are still here." The words go back in the box.
@@ -255,7 +258,7 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 
 ## Not in F9
 
-- Notes' page (F8); the evening and 6 PM notifications (F11); regular promises (F12).
+- Notes' page (F8), and with it Save as a note (too long, and Nudge's offer beside its cards); the evening and 6 PM notifications (F11); regular promises (F12).
 - The agent changing or deleting saved things, or acting without a tap.
 
 ## Later

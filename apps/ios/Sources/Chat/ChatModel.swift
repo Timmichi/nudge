@@ -77,6 +77,8 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         case card(ProposedCard, saved: String?)
         /// Suggestion chips (a new chat, or under the off-topic line).
         case suggestions([String])
+        /// Feedback about the app Nudge offers to send (spec 010, item 10): your words, editable, until you send it.
+        case feedback(words: String, sent: Bool)
     }
 
     var id = UUID()
@@ -97,7 +99,7 @@ enum ChatWords {
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
     static let changedSince = "That card changed again since. Undo its newest change first."
-    static let feedbackSoon = "Sending feedback from the chat comes in the next update."
+    static let noMail = "Mail isn't set up on this phone. Write to support@trynudge.so."
 
     /// The three a new chat offers, different each time, with your friends' names where it can (spec 010, item 11).
     static func suggestions(friends: [String]) -> [String] {
