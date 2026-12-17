@@ -69,13 +69,17 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let start = shown.frame
 
         // Edit in place (Tim, 2026-12-16): turning the time saves it by itself, "Saved · Undo" on the top line, and
-        // the answers stay where they are, under the wheel; Undo puts it back.
+        // the answers stay where they are, under the wheel; Undo puts it back to the 6 PM the wheel opened on, which
+        // was itself saved (spec 014, point 5: the wheel's time is the promise's time).
         app.buttons["Add a time"].tap()
         let wheel = app.pickerWheels.firstMatch
         XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
         XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
-        wheel.adjust(toPickerWheelValue: "7")
         let undo = app.buttons["saved-undo"]
+        // Opening the wheel saves its 6 PM as a change of its own; a turn before that save is back joins it, and
+        // Undo would then take both.
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Opening the wheel should save 6 PM, with Undo")
+        wheel.adjust(toPickerWheelValue: "7")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
         sleep(1)
         attachScreenshot(named: "time-saved")
@@ -87,7 +91,11 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(picked.exists, "The time row should say the time picked")
         undo.tap()
         XCTAssertTrue(waitUntil { !picked.exists }, "Undo should put the time back")
-        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 5), "Undo should leave no time")
+        let opened = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '6 PM'")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "Undo should go back to the time the wheel opened on")
+        // Done on the time row closes the wheel, so the swipe below has the card's own height.
+        opened.tap()
+        XCTAssertTrue(wheel.waitForNonExistence(timeout: 5), "Done should close the wheel")
 
         // Frame F: a swipe up shows Details and who's on it.
         let grabber = app.coordinate(withNormalizedOffset: .zero)

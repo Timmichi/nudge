@@ -359,7 +359,8 @@ struct PromiseSheet: View {
     /// An optional time: tap to set it on a wheel, open under its row; Done closes it, "Remove the time" takes it off.
     /// Each turn of the wheel is a change; the last one is saved once the wheel stops.
     @ViewBuilder private var time: some View {
-        // Opening the wheel changes nothing until it's turned.
+        // What the wheel shows is the time: opened with none, it sets the one it shows at once, and Remove the time is
+        // how to have none (Tim, 2026-12-16: "If it's set at 6 pm, it's actually not set at 6 pm").
         Button {
             timeShown.toggle()
         } label: {
@@ -373,14 +374,16 @@ struct PromiseSheet: View {
             VStack(spacing: 0) {
                 DatePicker("Time", selection: timeBinding, displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
-                if draft.time != nil {
-                    NudgeButton("Remove the time", kind: .quiet) {
-                        draft.time = nil
-                        timeShown = false
-                    }
+                NudgeButton("Remove the time", kind: .quiet) {
+                    draft.time = nil
+                    timeShown = false
                 }
             }
             .shownWholeInSheet()
+            .onAppear { if draft.time == nil { draft.time = Self.wheelStart } }
+            // Undo took the time away: the wheel goes with it, so it never shows a time the promise hasn't got
+            // (/code-review on #530).
+            .onChange(of: draft.time) { _, now in if now == nil { timeShown = false } }
         }
     }
 
@@ -711,9 +714,12 @@ struct PromiseSheet: View {
         shortName.split(separator: " ").first.map(String.init) ?? shortName
     }
 
+    /// The time the wheel opens on when there's none yet: 6 PM.
+    private static let wheelStart = "18:00"
+
     private var timeBinding: Binding<Date> {
         Binding {
-            var parts = (draft.time ?? "18:00").split(separator: ":").compactMap { Int($0) }
+            var parts = (draft.time ?? Self.wheelStart).split(separator: ":").compactMap { Int($0) }
             if parts.count != 2 { parts = [18, 0] }
             return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: .now) ?? .now
         } set: { date in

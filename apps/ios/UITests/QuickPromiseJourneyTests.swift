@@ -198,6 +198,28 @@ final class QuickPromiseJourneyTests: XCTestCase {
         button?.tap()
     }
 
+    /// Spec 5, Time (Tim, 2026-12-16: "If it's set at 6 pm, it's actually not set at 6 pm"): the wheel's time is the
+    /// promise's time. Opened with none, it sets the time it shows at once; Remove the time takes it off. Break: the row
+    /// still saying "Add a time" while the wheel shows 6 PM.
+    @MainActor
+    func testTheWheelSetsTheTimeItShows() throws {
+        let app = try launchWithJeun()
+        tab(app, "Today")
+        app.buttons["New promise"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "It should open with the keyboard up")
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Stars for you. The streak is for friends."].waitForExistence(timeout: 3))
+        app.typeText("Gym")
+        app.buttons["keyboard-strip-hide"].tap()
+        app.buttons["Add a time"].tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        let sixPM = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '6 PM'")).firstMatch
+        XCTAssertTrue(sixPM.waitForExistence(timeout: 3), "The wheel shows 6 PM, so the time should be 6 PM")
+        attachScreenshot(named: "wheel-sets-6pm")
+        app.buttons["Remove the time"].tap()
+        XCTAssertTrue(app.buttons["Add a time"].waitForExistence(timeout: 3), "Remove the time should leave no time")
+    }
+
     /// The title's field holds nothing: XCUITest reads an empty field as its prompt.
     private func titleIsEmpty(_ app: XCUIApplication, prompt: String) -> Bool {
         let words = app.descendants(matching: .any)["sheet-title-field"].value as? String ?? ""
