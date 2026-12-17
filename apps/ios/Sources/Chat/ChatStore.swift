@@ -220,10 +220,11 @@ import Observation
 
     /// Each card changes the open card from before this answer that it's the same thing as, in place; any other is
     /// added. The first change gets the line under your words, for its Undo. A new or changed card takes the message's
-    /// `actionId`, for Report. Answers how many matched.
+    /// `actionId`, for Report. The same card again, unchanged, moves down under this answer's line. Answers how many
+    /// changed in place.
     private func place(_ cards: [ProposedCard], you: UUID, actionId: String) -> Int {
         // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
-        let earlier = items.count
+        var earlier = items.count
         var matched = 0
         // Each earlier card answers to one card of this answer at most.
         var claimed: Set<UUID> = []
@@ -236,10 +237,23 @@ import Observation
                 items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
                 continue
             }
-            matched += 1
             claimed.insert(items[open].id)
             let changed = parts(changedFrom: before, to: card)
-            guard !changed.isEmpty else { continue }
+            guard !changed.isEmpty else {
+                // Nothing to change: the card comes down to sit under the new line, as a new one would, so the line is
+                // never left alone with its card out of sight (Tim on staging, 2026-12-16).
+                items.append(items.remove(at: open))
+                earlier -= 1
+                // Its earlier line, left with no card under it, goes too: the new line says it again (from
+                // /code-review).
+                let nextIsCard = open < earlier && { if case .card = items[open].body { true } else { false } }()
+                if open > 0, case .nudge(_, true, _) = items[open - 1].body, !nextIsCard {
+                    items.remove(at: open - 1)
+                    earlier -= 1
+                }
+                continue
+            }
+            matched += 1
             let id = items[open].id
             let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
