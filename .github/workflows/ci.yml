@@ -93,7 +93,8 @@ jobs:
       DATABASE_URL: postgresql://nudge:nudge-ci-only@localhost:5432/nudge_test
     services:
       postgres:
-        image: postgres:17-alpine
+        # Amazon's public mirror of the official image: Docker Hub refused pulls from GitHub's machines (429, 2026-12-16).
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_DB: nudge_test
           POSTGRES_USER: nudge
@@ -136,7 +137,43 @@ jobs:
         working-directory: .
         run: ops/backup/test-restore-to-staging.sh
 
+  ios-needed:
+    # Says whether a pull request touches anything the iOS job checks. The iOS machines are the scarce ones (a run
+    # can wait 25 minutes for one), so a PR that changes only docs, specs or the API server doesn't ask for one.
+    # Every push to main runs the iOS job, because publishing needs it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.files.outputs.run }}
+    steps:
+      - name: Does this change touch anything the iOS job checks?
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          SKIPPABLE: '^(docs/|specs/|ops/|apps/api/(prisma|src|test)/|[^/]+\.md$|\.github/(pull_request_template\.md|workflows/(size|claude-code-review|secrets|deploy-staging|promote)\.yml)$)'
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Files that never change what the iOS job builds or checks. Anything else, including a new kind of file,
+          # runs it. apps/api/openapi.json is not on this list: the Swift client is generated from it.
+          # Renamed files list both names, so a file moved out of an iOS folder still counts.
+          # If GitHub's API fails, run the job: a skipped check counts as passed, so a failure here must never skip it.
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)') || files=""
+          other=$(echo "$files" | grep -vE "$SKIPPABLE" || true)
+          echo "Files that need the iOS job:"; echo "${other:-none}"
+          # An empty file list is odd, so it runs the job too.
+          if [ -n "$other" ] || [ -z "$files" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+
   ios:
+    needs: ios-needed
+    # Skipped, which counts as passed for the required check, when a PR touches nothing iOS-related.
+    # If the question itself failed, it runs: a skip must come only from a clear "no".
+    if: ${{ !cancelled() && (needs.ios-needed.result != 'success' || needs.ios-needed.outputs.run == 'true' || github.event_name != 'pull_request') }}
     # GitHub's hosted image with Xcode 27 (a preview label; free on a public repo). Never a self-hosted runner.
     runs-on: xcode-27
     timeout-minutes: 45
@@ -162,6 +199,12 @@ jobs:
             !${{ runner.temp }}/dd/Index.noindex
           key: ios-build-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/Package.resolved') }}
           restore-keys: ios-build-${{ steps.xcode.outputs.version }}-
+      - name: Reuse the compiled client generator (a build of its packages takes about 90 seconds)
+        # The generator and its packages are pinned in tools/openapi-generator, so the key changes only when they do.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/openapi-generator/.build
+          key: openapi-generator-${{ steps.xcode.outputs.version }}-${{ hashFiles('tools/openapi-generator/Package.swift', 'tools/openapi-generator/Package.resolved') }}
       - name: The generated Swift client matches openapi.json
         run: |
           scripts/gen-swift-client.sh

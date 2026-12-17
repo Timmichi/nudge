@@ -12,7 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 container="nudge-agent-role-test-$$"
 failures=0
 
-docker run --rm -d --name "$container" -e POSTGRES_PASSWORD=throwaway-superuser postgres:17-alpine >/dev/null
+docker run --rm -d --name "$container" -e POSTGRES_PASSWORD=throwaway-superuser public.ecr.aws/docker/library/postgres:17-alpine >/dev/null
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 # Over TCP: while the image initialises, a temporary server listens on the socket only, then restarts.
 for attempt in $(seq 1 120); do
