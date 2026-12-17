@@ -10,6 +10,10 @@ struct ChatSheet: View {
     let speaking: Speaking
     /// Your friends' first names, for the suggestions.
     let friendNames: [String]
+    /// Opened from the action bar: the box gets the keyboard, as the bare box would.
+    var startTyping = false
+    /// The keyboard is given once per opening: onAppear runs again when the crisis screen over the chat closes.
+    @State private var gaveKeyboard = false
     /// "＋ Promise" in the box: the chat closes and the promise card opens.
     let onPromise: () -> Void
     let close: () -> Void
@@ -64,6 +68,10 @@ struct ChatSheet: View {
         .onAppear {
             store.startFreshIfNewDay()
             suggestions = ChatWords.suggestions(friends: friendNames)
+            if startTyping && !gaveKeyboard {
+                gaveKeyboard = true
+                typing = true
+            }
         }
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }

@@ -18,6 +18,9 @@ struct BottomChrome: View {
     let onSend: (String) -> Void
     /// What isn't built yet says so (talking until F9's I4, reminders until F11).
     let onSoon: (String) -> Void
+    /// Tapping the action bar: opens today's chat and answers true when it has anything in it (spec 010, "One running
+    /// chat"); false opens the box.
+    var reopenChat: () -> Bool = { false }
     @Namespace private var glass
     @FocusState private var typing: Bool
     /// The page's height with nothing docked, and the room above the keyboard last time it was up: the box grows to
@@ -81,6 +84,11 @@ struct BottomChrome: View {
 
     private var searchPrompt: String {
         chrome.tab == .comingUp ? "Search coming up" : "Search friends"
+    }
+
+    /// The action bar's pill or orb: today's chat where you left it, or the box when there's none.
+    private func tapBar() {
+        if !reopenChat() { openBox() }
     }
 
     private func openBox() {
@@ -157,7 +165,7 @@ struct BottomChrome: View {
             VStack(alignment: .leading, spacing: NudgeChrome.gap) {
                 makeChips
                 HStack(spacing: NudgeChrome.gap) {
-                    ActionBar(onType: openBox, onSpeak: speak)
+                    ActionBar(onType: tapBar, onSpeak: speak)
                         .glassEffectID("entry", in: glass)
                     RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
                         withAnimation(motion) { chrome.trayOpen.toggle() }
@@ -182,7 +190,7 @@ struct BottomChrome: View {
                     .glassEffectID("tabs", in: glass)
             }
             Spacer(minLength: 0)
-            ActionOrb(action: openBox).glassEffectID("entry", in: glass)
+            ActionOrb(action: tapBar).glassEffectID("entry", in: glass)
             SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
         }
     }

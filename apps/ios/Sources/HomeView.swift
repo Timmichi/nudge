@@ -27,6 +27,8 @@ struct HomeView: View {
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
     @State private var chat: ChatStore
     @State private var chatShown = false
+    /// The chat opened from the action bar: its box gets the keyboard. Opened by a send, it doesn't.
+    @State private var chatTyping = false
     /// Talking to Nudge (spec 010, "Speaking"): one microphone, for the chat's box and Today's.
     @State private var speaking: Speaking
     /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
@@ -134,7 +136,13 @@ struct HomeView: View {
                             chatShown = true
                             Task { await chat.send(text) }
                         },
-                        onSoon: { today.show(.note($0, detail: nil)) }
+                        onSoon: { today.show(.note($0, detail: nil)) },
+                        reopenChat: {
+                            guard chat.reopens() else { return false }
+                            chatTyping = true
+                            chatShown = true
+                            return true
+                        }
                     ) {
                         Drawer(
                             name: "You", initials: nil, streak: today.board?.streak ?? 0, stars: today.starTotal ?? 0,
@@ -216,6 +224,7 @@ struct HomeView: View {
                 .nudgeSheet(isPresented: $chatShown, height: .full) {
                     ChatSheet(
                         store: chat, speaking: speaking, friendNames: friends.all.map(\.firstName),
+                        startTyping: chatTyping,
                         onPromise: {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)
@@ -225,6 +234,9 @@ struct HomeView: View {
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
                 .onChange(of: chat.crisisShown) { _, shown in if shown { chatShown = true } }
+                // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
+                // /code-review: it rose over the consent card).
+                .onChange(of: chatShown) { _, shown in if !shown { chatTyping = false } }
                 // The first real send asks once, in the chat (spec 010, decision 8), so it opens for it too.
                 .onChange(of: chat.waitingOnConsent != nil) { _, waiting in if waiting { chatShown = true } }
                 // The chat names your friends, words days by the server's today, and a saved card shows on Today,
