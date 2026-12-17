@@ -72,6 +72,8 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
     @Environment(\.nudgeSheetFit) private var fit
     @Environment(\.nudgeSheetExpanded) private var expanded
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// What the keyboard strip shows in place of its hide icon (`keyboardStrip(_:content:)`).
+    @Environment(\.keyboardStripContent) private var stripContent
     /// `more` shows: swiped up to full height; a sheet the screen can't open as tall as its content, which no swipe
     /// would open further; with VoiceOver, below the fold where it scrolls to it, so it needs no swipe; or anywhere
     /// but a fitted sheet (a preview).
@@ -133,9 +135,10 @@ public struct NudgeSheet<Content: View, More: View, Footer: View>: View {
                 }
                 // Scrolled, the fields go under the clear strip at the top, never under the grabber (frame G).
                 .padding(.top, NudgeSheetSpace.top)
-                // The strip with the hide-keyboard icon, on the keyboard's top edge while it's up.
+                // The strip with the hide-keyboard icon, or what the sheet shows there, on the keyboard's top edge while
+                // it's up.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if keyboardTop.isFinite { KeyboardStrip() }
+                    if keyboardTop.isFinite { KeyboardStrip(content: stripContent) }
                 }
                 .task(id: heldHeight > 0) {
                     // Once it's laid out, so the scroll knows where the content starts.

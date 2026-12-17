@@ -46,6 +46,9 @@ public struct QuickPicks: View {
                 ScrollViewReader { scroller in
                     ScrollView(.horizontal) { row }
                         .scrollIndicators(.hidden)
+                        // The chips fade out at the strip's ends instead of being cut, so a row that runs on reads as
+                        // one to scroll (Tim, 2026-12-16: "M…" cut at the screen's edge).
+                        .mask(fadedEnds)
                         .onChange(of: lit, initial: true) { _, lit in
                             guard let lit else { return }
                             withAnimation(reduceMotion ? nil : NudgeMotion.settle) {
@@ -57,7 +60,8 @@ public struct QuickPicks: View {
                 row
             }
         }
-        .frame(height: 44)
+        // Room above and below the chips, as Reminders' strip has, so they never touch its edges (Tim, 2026-12-16).
+        .padding(.vertical, NudgeSpace.s)
         // The strip sits on the keyboard's edge: one line, so past this size the words stop growing.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -66,7 +70,18 @@ public struct QuickPicks: View {
         HStack(spacing: NudgeSpace.s) {
             ForEach(picks) { pick in chip(pick).id(pick.id) }
         }
-        .padding(.horizontal, NudgeSpace.m)
+        // The first and last chips start clear of the faded ends.
+        .padding(.horizontal, NudgeSpace.l)
+    }
+
+    private var fadedEnds: some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: NudgeSpace.l)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: NudgeSpace.l)
+        }
     }
 
     fileprivate func scrolling(_ scrolls: Bool) -> QuickPicks {
