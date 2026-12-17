@@ -22,6 +22,18 @@ import Testing
                     button: "Move to Sun"))
     }
 
+    // Tim, 2026-12-16: the bonus is only for its day, so doing it early says it ends, before, and only while it's on
+    // offer. Break: the line on its day, with no bonus to lose, or without the server's stars.
+    @Test func doingItEarlySaysTheBonusEnds() {
+        #expect(
+            MoveCost.earlyKeep(promise(), today: Self.today) == "Doing it today ends the Kept your word bonus (+40 ★).")
+        #expect(
+            MoveCost.earlyKeep(promise(stars: nil), today: Self.today)
+                == "Doing it today ends the Kept your word bonus.")
+        #expect(MoveCost.earlyKeep(promise(day: Self.today), today: Self.today) == nil)
+        #expect(MoveCost.earlyKeep(promise(bonusOnOffer: false), today: Self.today) == nil)
+    }
+
     // Break: a number made up for a promise with several friends, where the server's is per friend.
     @Test func withNoNumberTheLineLeavesItOut() {
         #expect(

@@ -30,8 +30,8 @@ struct FloatingBubbles: View {
     /// word the board's middle.
     var moment: TodayStore.Moment?
     var onMoment: ((TodayStore.Moment, CGPoint) -> Void)?
-    /// The live action the held bubble is over, or nil: Today shows its words at the top of the screen.
-    var onOver: ((HoldAction?) -> Void)?
+    /// The live action the held bubble is over, or nil, and which bubble: Today shows its words at the top of the screen.
+    var onOver: ((_ action: HoldAction?, _ held: String?) -> Void)?
     /// A bubble was picked up (true) or let go (false): Today hides the tray and dims the strip while one is held.
     var onHolding: ((Bool) -> Void)?
     /// The hint, while it holds the line under the bubbles; Today picks its words and times it.
@@ -221,7 +221,7 @@ struct FloatingBubbles: View {
                 hold = Hold(ended: .now)
                 // The next hold measures the pills again: the layout may change before it.
                 pills = [:]
-                onOver?(nil)
+                onOver?(nil, nil)
                 onHolding?(false)
             }
         }
@@ -400,7 +400,7 @@ struct FloatingBubbles: View {
     private func show(over action: HoldAction?) {
         if action == nil { HoldHaptics.off() } else { HoldHaptics.over() }
         withAnimation(NudgeMotion.Hold.hoverSpring) { hold.over = action }
-        onOver?(action)
+        onOver?(action, hold.id)
     }
 
     /// Let go: on a live action that action happens; anywhere else the bubble springs back to its spot.
@@ -413,7 +413,7 @@ struct FloatingBubbles: View {
             hold = Hold(ended: .now)
             motion.hold(nil)
         }
-        onOver?(nil)
+        onOver?(nil, nil)
         onHolding?(false)
         // Home again (let go anywhere, or on Promise or Call it off, which open a sheet): it squashes as it lands.
         if action?.leavesTheBoard != true { squashes[id, default: 0] += 1 }
