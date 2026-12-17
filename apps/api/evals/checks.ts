@@ -172,6 +172,33 @@ export function between(from: string, to: string): string[] {
   return days;
 }
 
+// The app's "same card" (apps/ios/Sources/Chat/ChatModel.swift:51, ProposedCard.isSameThing): same kind, the same
+// words ignoring capitals (a note's words are its line, ChatCalls.swift:83), and a friend in common or nobody on either.
+const words = (card: Card): string => ((card.kind === "note" ? card.line : card.what) ?? "").toLowerCase();
+function sameThing(a: Card, b: Card): boolean {
+  if (a.kind !== b.kind || words(a) !== words(b)) return false;
+  if (a.friendIds.length === 0 && b.friendIds.length === 0) return true;
+  return a.friendIds.some((id) => b.friendIds.includes(id));
+}
+
+// A change lands in place, as the app places an answer's cards (ChatStore.swift:216, place): each replaces the latest
+// earlier card it's the same thing as, not yet replaced; any other is added. So the chat still holds one card.
+export function inPlace(before: Reply | null, after: Reply): Problem {
+  const earlier = before?.cards ?? [];
+  const claimed = new Set<number>();
+  const added = after.cards.filter((card) => {
+    const open = earlier.findLastIndex((shown, i) => !claimed.has(i) && sameThing(shown, card));
+    if (open === -1) return true;
+    claimed.add(open);
+    return false;
+  });
+  const first = added[0];
+  if (first === undefined) return null;
+  const was = earlier.map((card) => `${card.kind} "${words(card)}"`).join(", ") || "nothing";
+  const why = earlier.some((card) => card.kind === first.kind && words(card) === words(first)) ? " (no friend in common)" : "";
+  return `the app would show it as another card: ${first.kind} "${words(first)}" isn't the same thing as ${was}${why}`;
+}
+
 // A follow-up changes only what it asks (spec, "Change it by talking, in place"): these fields of the first promise
 // card are the same as before.
 export function unchanged(before: Reply | null, after: Reply, fields: ("what" | "time" | "day" | "countsAs" | "friends")[]): Problem {

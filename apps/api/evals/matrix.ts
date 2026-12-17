@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ChatCase, Context } from "./cases.js";
-import { addDays, cardCount, caught, hasCard, next, nextWeeks, outcomeIs, remindsOn, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
+import { addDays, cardCount, caught, hasCard, inPlace, next, nextWeeks, outcomeIs, remindsOn, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
 import type { NewFriend, Reply } from "./client.js";
 
 type Style = "plain" | "short" | "typo" | "spoken" | "lowercase" | "date" | "two";
@@ -44,6 +44,7 @@ const changed = (r: Reply, c: Context, want: Wanted, kept: Parameters<typeof unc
   cardCount(r, 1),
   hasCard(r, "promise", want),
   unchanged(c.before, r, kept),
+  inPlace(c.before, r),
 ];
 const dinner = "Dinner with Noah Friday at 7";
 
