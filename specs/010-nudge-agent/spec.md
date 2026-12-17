@@ -68,13 +68,14 @@ decision, with their own tests).
   a plan for Noah."). No human name, no personality, never asks how you feel.
 - **Speaking** (Q29, decided 2026-12-14): **tap** the mic to start, ✓ to finish, ✕ to throw it away; there is no
   hold-to-talk anywhere. The box becomes a listening bar (✕, a waveform, a timer, ✓), with no words while talking.
-  The same mic is in the Text draft's Change it field (F6); checking it there by voice is part of F9's check.
+  The same mic in the Text draft's Change it field (F6) waits (Later): it changes the approved Text draft piece.
   - Apple's speech-to-text on the phone (SpeechAnalyzer: free, the audio never leaves the phone). It is a system
     framework, not an AI service, so "never call an AI model from the phone" still holds.
   - Up to 2 minutes; the timer stops it there, never on a pause.
   - After ✓ your raw words show at once; Nudge's tidied version (fillers and false starts gone, "Tuesday, no,
     Wednesday" becomes "Wednesday", friends' names spelled from your list) replaces them about a second later.
     Tidying is the only AI call (one call). Offline or over the limit, your raw words go in, marked "not tidied".
+    Before Allow they go in as heard, with no mark: Nudge asks for its OK when you send them (decision 8).
     Phone numbers and emails in your words are swapped for markers ("[email 1]") before tidying and put back
     after; if a marker comes back missing, your raw words stay. Tidied words only fill the box: they are checked
     like any message when you send them.
@@ -123,7 +124,8 @@ way past, and each has a test.
 7. **No persona.** The prompt forbids a human name, feelings, or questions about how you feel; the evals check it.
    This keeps Nudge a productivity tool, outside California's and New York's AI-companion laws.
 8. **Consent and labels.** A one-time consent sheet (copy below), shown the first time you actually send something
-   to Nudge: a typed message sent, ✓ after speaking, or the first Text draft (Show up now on a Text bubble). Opening the chat, tapping a suggestion chip or a card, or
+   to Nudge: words sent from the box, typed or spoken (✓ only puts spoken words in the box; Tim, 2026-12-16), or the
+   first Text draft (Show up now on a Text bubble). Opening the chat, tapping a suggestion chip or a card, or
    tapping an Ask Nudge pill never shows it (Tim, 2026-12-16); the question is a card in the
    chat, which stays open; "Not now" keeps everything working by hand, sends nothing and saves nothing, and your
    words go back in the box (Tim, 2026-12-16). The chat never saves a note by itself; only a note card's Save does. An "AI" tag on Nudge's lines and on each proposed
@@ -133,8 +135,8 @@ way past, and each has a test.
    field, where press and hold already moves the cursor; the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
-   the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
-   all of it goes in the box, Send greys out, and the line reads "Too long for Nudge ·
+   the server rejects more. Pasted or spoken text is never cut:
+   all of it goes in the box, and Send gives the line "Too long for Nudge ·
    2,340 / 2,000. Shorten it, then send it again." With the Notes tab (F8) it becomes "Shorten it, or save it as a
    note." with **Save as a note** (no AI call): first the gate's crisis word list (decision 5) runs on the text, and a match
    shows the crisis screen and saves nothing; otherwise the whole text goes into today's note, split into lines at
@@ -192,7 +194,7 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
 
 **What Allow covers** (Tim, 2026-12-16: "Yeah, this is all fine."): the chat, tidying speech and Text drafts. Before
 Allow, the chat and the draft call answer `no_consent` with no AI call, so the app shows the consent sheet the first
-time; tidying gives your words back as they were. The nightly nudge ideas don't check it.
+time; tidying gives your words back as they were, with no "not tidied" mark. The nightly nudge ideas don't check it.
 
 ## The AI calls
 
@@ -265,6 +267,10 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 
 ## Later
 
+- A counter near the limit ("1,850 / 2,000") and a greyed-out Send over it: both change the approved ActionBox piece,
+  so they wait for its own PR and Tim's OK. Until then Send gives the Too long line.
+- The mic in the Text draft's Change it field: Tim approved the Text draft with "no mic in the field until F9", so it
+  changes that piece and waits for its own PR and his OK.
 - Report on a Text draft, somewhere other than press and hold (that moves the cursor in its words).
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
