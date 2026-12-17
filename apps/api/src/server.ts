@@ -73,6 +73,7 @@ const app = buildApp(
       friends,
       users,
     }),
+    draftsOn: jobEnabled(process.env, "draft"),
     now: () => new Date(),
     deletion:
       supabaseSecretKey === null

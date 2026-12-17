@@ -31,7 +31,7 @@ included, through `POST /v1/bubbles`.
   words with `tidied: false` (Tim OK'd the flag 2026-12-16).
 - **`POST /v1/agent/consent`**: `allow` (true / false) → 204; Allow covers the chat, tidying and Text drafts; the
   nightly nudge ideas don't check it (Tim 2026-12-16); `GET /v1/me` gains `agentConsent` and `agentPausedUntil`.
-- **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside every change (the bubble's words are always yours), and the crisis outcome. Before Allow it answers 409 `no_consent` with no call (Tim 2026-12-16; #477, merged with the app's consent sheet).
+- **`POST /v1/bubbles/:id/draft`** (F6): gains the `screen` beside every change (the bubble's words are always yours), and the crisis outcome. Before Allow it answers 409 `no_consent` with no call (Tim 2026-12-16).
 - **`POST /v1/notes/today/lines/batch`**: `lines` (each `actionId`, `text` 1 to 500, `friendIds`), all-or-nothing;
   runs the crisis word list first. F6's one-line route is unchanged.
 - **Reminders and devices:** `specs/012-reminders/plan.md`.

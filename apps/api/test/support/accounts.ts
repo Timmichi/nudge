@@ -107,7 +107,11 @@ export interface TestAccounts {
 // the hand-written list). ai: Anthropic, faked, for rerolls; without it a reroll is as with no key.
 export async function testAccounts(
   pool: pg.Pool,
-  { stagingRoutes = false, ai = null }: { stagingRoutes?: boolean; ai?: Ai | null } = {},
+  {
+    stagingRoutes = false,
+    ai = null,
+    draftsOn = true,
+  }: { stagingRoutes?: boolean; ai?: Ai | null; draftsOn?: boolean } = {},
 ): Promise<TestAccounts> {
   const { publicKey, privateKey } = await generateKeyPair("ES256");
   const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "test-key", alg: "ES256" }] });
@@ -128,6 +132,7 @@ export async function testAccounts(
       friends: createFriendStore(pool),
       users: createUserStore(pool, { pretendDays: stagingRoutes }),
     }),
+    draftsOn,
     now: () => clock.now ?? new Date(),
     deletion: {
       deleteSignIn: supabase.deleteSignIn,

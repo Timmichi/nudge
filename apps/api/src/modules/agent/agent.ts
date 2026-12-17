@@ -98,7 +98,7 @@ async function pinnedBubble(pool: pg.Pool, userId: string, id: string): Promise<
 
 // The off switches (specs/010-nudge-agent, "Off switches"; Railway variables, no deploy needed): AGENT_ENABLED=false
 // turns all of it off, and AGENT_JOBS, when set, lists the jobs left on (tell, ideas, draft, tidy).
-export function jobEnabled(env: Record<string, string | undefined>, job: "tell" | "tidy"): boolean {
+export function jobEnabled(env: Record<string, string | undefined>, job: "tell" | "tidy" | "draft"): boolean {
   const jobs = env.AGENT_JOBS?.split(",").map((name) => name.trim());
   return env.AGENT_ENABLED !== "false" && (jobs === undefined || jobs.includes(job));
 }

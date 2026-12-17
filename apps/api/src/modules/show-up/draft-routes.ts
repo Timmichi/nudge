@@ -38,11 +38,12 @@ const NotOpen = z.object({ error: z.literal("not_open") });
 const BadRequest = z.object({ error: z.literal("bad_request") });
 const CantUndo = z.object({ error: z.enum(["not_open", "nothing_to_undo"]) });
 const CantDraft = z.object({
-  error: z.enum(["not_open", "no_drafts_left", "draft_replaced", "daily_limit", "nudge_unavailable"]),
+  error: z.enum(["no_consent", "not_open", "no_drafts_left", "draft_replaced", "daily_limit", "nudge_unavailable"]),
 });
 
 // Show up now's Text draft (specs/007-hold-drop, "The API"). Needs your account; anyone else's bubble is 404.
-export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => Date) {
+// `on`: Nudge's off switches allow drafts (specs/010-nudge-agent, "Off switches").
+export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => Date, on: boolean) {
   return (app: FastifyInstance): void => {
     app.withTypeProvider<ZodTypeProvider>().post(
       "/v1/bubbles/:id/draft",
@@ -59,7 +60,9 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
             "no_drafts_left, daily_limit at your 40 calls today (back at 3 AM), nudge_unavailable when Nudge can't " +
             "write one now (a first draft: show an empty bubble to type in; a change: keep the words). A resend " +
             "with the same actionId answers its own words with no new call, even at the limit, while they're the " +
-            "bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared.",
+            "bubble's draft; draft_replaced after a newer draft, its Undo, or when the draft was cleared. 409 " +
+            "no_consent before Allow on Nudge's consent sheet, with no call: the app shows the sheet. " +
+            "nudge_unavailable too, with no call, while Nudge is switched off or paused for you.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
           body: Draft,
@@ -69,6 +72,12 @@ export function draftRoutes(drafts: DraftStore, users: UserStore, clock: () => D
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
+        // Allow covers drafts, as it covers the chat (specs/010-nudge-agent, "What Allow covers").
+        if (!account.agentConsent) return reply.code(409).send({ error: "no_consent" });
+        // Nudge switched off, or paused for you until 3 AM (decision 9), as the chat's gate does: no call, and the app
+        // shows your details with no draft (spec 010, "Fallbacks").
+        const paused = account.agentPausedUntil !== null && account.agentPausedUntil > clock();
+        if (!on || paused) return reply.code(409).send({ error: "nudge_unavailable" });
         // The caps count real days, never Next day's pretend ones.
         const user = { id: account.id, timeZone: account.timeZone };
         const { actionId, friendId, change, current } = request.body;

@@ -143,8 +143,10 @@ export function agentRoutes(agent: Agent, users: UserStore, clock: () => Date) {
         schema: {
           operationId: "agentConsent",
           summary: "Allow or Not now on the consent sheet",
-          description: "Allow lets the chat and tidying of speech call Nudge's AI; until then they answer no_consent. GET /v1/me shows it. " +
-            "(Whether it also covers the nightly nudge ideas and text drafts is open in the spec; they don't check it yet.)",
+          description:
+            "Allow lets the chat, tidying of speech and Text drafts call Nudge's AI; until then the chat and drafts " +
+            "answer no_consent and tidying gives your words as they were. The nightly nudge ideas don't wait for it. " +
+            "GET /v1/me shows it.",
           security: [{ bearerAuth: [] }],
           body: Consent,
           response: { 204: z.null(), 400: z.object({ error: z.literal("bad_request") }), 401: Unauthorized, 404: NotFound },
