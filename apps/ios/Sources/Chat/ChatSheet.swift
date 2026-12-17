@@ -16,6 +16,10 @@ struct ChatSheet: View {
     /// The card whose day is being picked, and the day picked so far.
     @State private var pickingDay: UUID?
     @State private var pickedDay = ""
+    /// The mail open in iOS's mail sheet, and the feedback card it's for.
+    @State private var mail: SupportMail?
+    @State private var mailFor: UUID?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,6 +57,13 @@ struct ChatSheet: View {
             suggestions = ChatWords.suggestions(friends: friendNames)
         }
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+        .sheet(item: $mail) { mail in
+            MailSheet(mail: mail) { sent in
+                if sent, let id = mailFor { store.feedbackSent(id) }
+                self.mail = nil
+            }
+            .ignoresSafeArea()
+        }
         .nudgeSheet(
             isPresented: Binding {
                 pickingDay != nil
@@ -104,6 +115,10 @@ struct ChatSheet: View {
             cardView(card, id: item.id)
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
+        case .feedback(_, true):
+            ChatCardSaved("Feedback sent")
+        case .feedback(let words, false):
+            feedbackCard(words, id: item.id)
         }
     }
 
@@ -144,6 +159,40 @@ struct ChatSheet: View {
             if let problem = store.problems[id] {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
+        }
+    }
+
+    /// Feedback about the app (spec 010, item 10): your words, yours to change, and Send feedback opens iOS's mail sheet
+    /// filled in. Nothing goes until you tap Send there.
+    private func feedbackCard(_ words: String, id: UUID) -> some View {
+        ChatCard(eyebrow: "Feedback for Nudge") {
+            NudgeField("Your words") {
+                TextField(
+                    "Your words",
+                    text: Binding {
+                        words
+                    } set: {
+                        store.editFeedback(id, words: $0)
+                    }, axis: .vertical)
+            }
+        } footer: {
+            NudgeButton("Send feedback", systemImage: "paperplane") { open(.feedback(words), for: id) }
+                .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    /// iOS's mail sheet; without Apple's Mail set up, another mail app through a mailto: link; with neither, where to
+    /// write.
+    private func open(_ mail: SupportMail, for id: UUID?) {
+        if MailSheet.canSend {
+            mailFor = id
+            self.mail = mail
+        } else if let link = mail.link {
+            openURL(link) { opened in
+                if !opened { store.say(ChatWords.noMail) }
+            }
+        } else {
+            store.say(ChatWords.noMail)
         }
     }
 

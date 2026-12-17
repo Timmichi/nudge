@@ -179,10 +179,10 @@ import Observation
                 let firstNew = items.count - (cards.count - changes)
                 items.insert(ChatItem(body: .nudge(line: line, fromAI: true, turn: turn)), at: firstNew)
             }
-        case .feedback(let line, _):
+        case .feedback(let line, let words):
             answered(you)
             items.append(ChatItem(body: .nudge(line: line, fromAI: true, turn: line)))
-            say(ChatWords.feedbackSoon)
+            items.append(ChatItem(body: .feedback(words: words, sent: false)))
         case .offTopic:
             say(ChatWords.offTopic)
             items.append(ChatItem(body: .suggestions(Array(ChatWords.suggestions(friends: []).prefix(2)))))
@@ -285,6 +285,24 @@ import Observation
         }
         draft = draft.isEmpty ? text : text + "\n" + draft
         say(why)
+        keep()
+    }
+
+    // MARK: Feedback
+
+    /// Your words on a feedback card, changed before sending.
+    func editFeedback(_ id: UUID, words: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .feedback(_, false) = items[index].body
+        else { return }
+        items[index].body = .feedback(words: words, sent: false)
+        keep()
+    }
+
+    /// The mail sheet's Send: the card shrinks to one line.
+    func feedbackSent(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }), case .feedback(let words, false) = items[index].body
+        else { return }
+        items[index].body = .feedback(words: words, sent: true)
         keep()
     }
 

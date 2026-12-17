@@ -73,12 +73,7 @@ struct SettingsView: View {
     }
 
     /// "Nudge 1.0 (87)": the version and build, so a bug report says which build it came from.
-    private static var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "Nudge \(short) (\(build))"
-    }
+    private static var version: String { SupportMail.appVersion }
 }
 
 /// The delete sheet (frame `Settings/delete-account`, spec F1 flow 4): type `delete`, then confirm with Apple. Deleted:
