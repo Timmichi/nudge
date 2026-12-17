@@ -170,19 +170,21 @@ import Observation
         switch answer {
         case .cards(let line, let cards, _), .ideas(let line, let cards):
             answered(you)
-            let changes = place(cards, you: you)
+            let changes = place(cards, you: you, actionId: message.actionId)
             let turn = ([line] + cards.map { ChatWords.turn($0, name: name) }).joined(separator: "\n")
             if changes == cards.count {
-                items.append(ChatItem(body: .nudge(line: line, fromAI: true, turn: turn)))
+                items.append(ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn)))
             } else {
                 // The line goes above the new cards it introduces.
                 let firstNew = items.count - (cards.count - changes)
-                items.insert(ChatItem(body: .nudge(line: line, fromAI: true, turn: turn)), at: firstNew)
+                items.insert(
+                    ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: turn)),
+                    at: firstNew)
             }
         case .feedback(let line, let words):
             answered(you)
-            items.append(ChatItem(body: .nudge(line: line, fromAI: true, turn: line)))
-            items.append(ChatItem(body: .feedback(words: words, sent: false)))
+            items.append(ChatItem(actionId: message.actionId, body: .nudge(line: line, fromAI: true, turn: line)))
+            items.append(ChatItem(actionId: message.actionId, body: .feedback(words: words, sent: false)))
         case .offTopic:
             say(ChatWords.offTopic)
             items.append(ChatItem(body: .suggestions(Array(ChatWords.suggestions(friends: []).prefix(2)))))
@@ -208,8 +210,9 @@ import Observation
     func say(_ line: String) { items.append(ChatItem(body: .nudge(line: line, fromAI: false, turn: nil))) }
 
     /// Each card changes the open card from before this answer that it's the same thing as, in place; any other is
-    /// added. The first change gets the line under your words, for its Undo. Answers how many matched.
-    private func place(_ cards: [ProposedCard], you: UUID) -> Int {
+    /// added. The first change gets the line under your words, for its Undo. A new or changed card takes the message's
+    /// `actionId`, for Report. Answers how many matched.
+    private func place(_ cards: [ProposedCard], you: UUID, actionId: String) -> Int {
         // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
         let earlier = items.count
         var matched = 0
@@ -221,7 +224,7 @@ import Observation
                 return shown.isSameThing(as: card)
             }
             guard let open, case .card(let before, _) = items[open].body else {
-                items.append(ChatItem(body: .card(card, saved: nil)))
+                items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
                 continue
             }
             matched += 1
@@ -229,15 +232,18 @@ import Observation
             let changed = parts(changedFrom: before, to: card)
             guard !changed.isEmpty else { continue }
             let id = items[open].id
+            let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
+            items[open].actionId = actionId
             light(id, changed)
             if let index = items.firstIndex(where: { $0.id == you }),
                 case .you(let text, let answered, nil) = items[index].body
             {
                 let words = ChatWords.change(from: before, to: card, today: today(), name: name)
                 items[index].body = .you(
-                    text: text, answered: answered, change: .init(words: words, cardId: id, before: before, after: card)
-                )
+                    text: text, answered: answered,
+                    change: .init(
+                        words: words, cardId: id, before: before, after: card, beforeActionId: beforeActionId))
             }
         }
         return matched
@@ -379,6 +385,7 @@ import Observation
         // A later message (or a day picked by hand) changed it again: undoing this one would drop that change unseen.
         guard now == change.after else { return say(ChatWords.changedSince) }
         items[card].body = .card(change.before, saved: nil)
+        items[card].actionId = change.beforeActionId
         light(change.cardId, parts(changedFrom: now, to: change.before))
         change.undone = true
         items[index].body = .you(text: text, answered: answered, change: change)

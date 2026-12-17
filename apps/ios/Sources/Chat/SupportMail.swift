@@ -14,6 +14,13 @@ struct SupportMail: Equatable, Identifiable {
         SupportMail(subject: "Feedback about Nudge", body: "\(words)\n\n\(version)")
     }
 
+    /// Report on something Nudge's AI wrote (spec 010, decision 8): its words and the id the server logged it by.
+    static func report(_ words: String, id: String, version: String = appVersion) -> SupportMail {
+        SupportMail(
+            subject: "Report: something Nudge wrote",
+            body: "What Nudge wrote:\n\(words)\n\nIts id: \(id)\n\(version)\n\nWhat was wrong with it (optional):\n")
+    }
+
     /// "Nudge 1.0 (87)": the version and build, so a mail says which build it came from.
     static var appVersion: String { version(Bundle.main.infoDictionary ?? [:]) }
 
