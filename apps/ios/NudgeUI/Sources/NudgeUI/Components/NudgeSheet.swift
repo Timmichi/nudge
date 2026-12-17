@@ -376,6 +376,9 @@ private struct SheetTitleField: View {
     /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
     /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
     @State private var shown = ""
+    /// The words as the sheet has them now, for a reset that runs a frame later: `text` inside it would be the binding
+    /// as it was, and a Return that picks a face swaps the binding (/code-review on #529).
+    @State private var words = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -446,7 +449,7 @@ private struct SheetTitleField: View {
                 typed(new)
                 // The field shows what was typed, then the words a moment later, so a Return the sheet ran or a
                 // 41st character doesn't stay in it.
-                if new != text { Task { await SheetKeyboard.afterAFrame { shown = text } } }
+                if new != text { Task { await SheetKeyboard.afterAFrame { shown = words } } }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
@@ -461,9 +464,10 @@ private struct SheetTitleField: View {
         // field is still running (a face picked, so the title holds What): set at once, iOS drops it and the field
         // keeps the name typed to search (Tim, 2026-12-16, "Jeun").
         .onChange(of: text, initial: true) { _, now in
+            words = now
             guard now != shown else { return }
             if shown.contains("\n") {
-                Task { await SheetKeyboard.afterAFrame { if text != shown { shown = text } } }
+                Task { await SheetKeyboard.afterAFrame { shown = words } }
             } else {
                 shown = now
             }
