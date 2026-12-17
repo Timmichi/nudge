@@ -80,6 +80,19 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ChatLinesStates(), named: "chat-lines-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"): Today's sky under frosted
+    /// white, with Nudge's words in ink and a change line in ink soft on it. Break: the chat back on plain white or the
+    /// soft page, the sky gone from behind it, or the white thinned so ink soft drops under 4.5:1. Dark mode draws
+    /// nothing here (the sheet's own glass), so it has no picture.
+    @Test func chatPage() async throws {
+        let lines = VStack(alignment: .leading, spacing: NudgeSpace.m) {
+            Text("Here's a plan for Noah.").foregroundStyle(NudgeColor.ink)
+            Text("Moved to Sunday · Undo").foregroundStyle(NudgeColor.inkSoft)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(NudgeSpace.l)
+        try await assertSnapshot(lines.frame(height: 200).background { NudgeChatPage() }, named: "chat-page", .light)
+    }
+
     /// The chat's promise cards (frames `Tell/review`, `Tell/one-thing`; spec 010, items 1 and 5): one with its words
     /// and day lit after a change, one waiting on its day with Promise it off. Break: the AI tag leaving a card, a
     /// needed part losing "Needed", or the lit rows losing their wash. (The wash's rounded corners on What are under the

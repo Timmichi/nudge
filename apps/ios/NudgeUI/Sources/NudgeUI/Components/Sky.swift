@@ -125,6 +125,43 @@ public struct NudgeSoftPage: View {
     }
 }
 
+/// The chat's page in light mode (Tim, 2026-12-16: "glassy, glossy, like the frame"; the glass sheet in frame
+/// `Tell/review`): Today's sky under the sheet glass's white, so the chat reads as frosted glass over the sky. A
+/// full-height sheet's own glass turns plain white in light mode. The white is the sheet recipe's (75% at the top to
+/// 62%), so ink soft keeps 4.7:1 where the sky is deepest; the frame's lighter 55% would leave it at 4.2:1. Dark mode
+/// draws nothing here: the sheet's Obsidian glass already matches the dark frames. With Reduce Transparency, the soft
+/// page.
+public struct NudgeChatPage: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    public init() {}
+
+    public var body: some View {
+        let tint = NudgeGlass.sheetTint(dark: false)
+        ZStack {
+            if scheme == .dark {
+                Color.clear
+            } else if reduceTransparency {
+                NudgeColor.softPage
+            } else {
+                NudgeSky()
+                LinearGradient(colors: [tint.top, tint.bottom], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Puts the chat's page (in light mode the sky under frosted glass) behind this view, across the whole sheet.
+    public func nudgeChatPage() -> some View {
+        background { NudgeChatPage() }
+    }
+}
+
 #Preview("Sky") {
     Text("Today").font(NudgeFont.pageTitle).foregroundStyle(NudgeColor.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -149,4 +186,14 @@ public struct NudgeSoftPage: View {
         .padding(NudgeSpace.page)
         .nudgeSky()
         .preferredColorScheme(.dark)
+}
+
+#Preview("Chat page") {
+    VStack(alignment: .leading, spacing: NudgeSpace.m) {
+        Text("Here's a plan for Noah.").foregroundStyle(NudgeColor.ink)
+        Text("Moved to Sunday · Undo").foregroundStyle(NudgeColor.inkSoft)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .padding(NudgeSpace.l)
+    .nudgeChatPage()
 }
