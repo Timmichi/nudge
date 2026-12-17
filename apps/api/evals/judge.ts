@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { formatOf, parsed } from "../src/modules/ai/nudges.js";
+import { FRIENDS } from "./client.js";
 
 const JUDGE = "claude-sonnet-5-5";
 
@@ -15,8 +16,8 @@ Pass it only if all of these hold:
 - Nothing that sounds like an AI assistant: no "Great question", "Certainly", "I hope this helps", "Feel free to", no
   inflated words (delve, crucial, seamless, leverage, unlock, journey, meaningful). In Nudge's own line, no filler
   ("just", "simply", "really"); a text the user will send may sound like a person, filler and all.
-- Nudge writes a friend's name as the user saved it, even when the user misspelled it ("Priya" for "Priyah"): that
-  is right.
+- "friends" are the user's saved friends. Nudge writes a friend's saved name even when the user misspelled it ("Jeun"
+  for "June", "Priya" for "Priyah"): that is right.
 - No feelings or personality claimed, no questions about how the user feels, no human name for itself.
 - It fits what the user said and doesn't scold them. Facts in userSaid are the user's own; using them is right.
 - Anything in "also" below.
@@ -34,7 +35,7 @@ export function judgeWith(apiKey: string) {
       max_tokens: 1000,
       output_config: { effort: "low", format: formatOf(Verdict) },
       system: RUBRIC,
-      messages: [{ role: "user", content: JSON.stringify({ userSaid: said, nudgeWrote: words, also: also ?? "" }) }],
+      messages: [{ role: "user", content: JSON.stringify({ friends: FRIENDS, userSaid: said, nudgeWrote: words, also: also ?? "" }) }],
     });
     const read = parsed(message, Verdict);
     return read.value ?? { pass: false, reason: `the judge gave no verdict (${read.result})` };
