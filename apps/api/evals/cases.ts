@@ -53,7 +53,7 @@ interface Shared {
 export interface ChatCase extends Shared {
   // {fri:md} and the like become dates (fillDates).
   say: string;
-  // Sent as spoken words (the mic), not typed.
+  // Said into the mic: tidied first, as the app does, then sent.
   spoken?: boolean;
   // A message sent first in the same chat; its answer goes back as the turns, as the app sends them.
   before?: string;

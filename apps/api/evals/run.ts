@@ -62,8 +62,10 @@ interface Result {
   verdict: Verdict | null;
 }
 
-// pass^k: a case passes only when every run passes its checks in code. Tone is scored on its own (evals.md).
-const passed = (r: Result): boolean => r.runs.every((run) => run.problems.length === 0);
+// pass^k: a case passes only when every run passes its checks in code. For the spec's groups a tone fail fails the
+// case too (their bars count tone); evals.md's rows count tone only in the 90% tone total.
+const passed = (r: Result): boolean =>
+  r.runs.length > 0 && r.runs.every((run) => run.problems.length === 0) && (CORE_ROWS.has(r.group) || r.verdict?.pass !== false);
 // Passed some runs and failed others: the same words got different answers.
 const mixed = (r: Result): boolean => r.runs.some((run) => run.problems.length === 0) && r.runs.some((run) => run.problems.length > 0);
 
@@ -88,13 +90,13 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
     const verdict = got.text === null ? null : await judge(said, got.text, c.tone);
     return { said, got, problems: problems.filter((p) => p !== null), verdict };
   }
-  const say = fillDates(c.say, context.today);
+  const say = c.spoken === true ? await account.tidy(fillDates(c.say, context.today)) : fillDates(c.say, context.today);
   let turns: ReturnType<typeof turnsAfter> = [];
   if (c.before !== undefined) {
     context.before = await account.tell(c.before, []);
     turns = turnsAfter(c.before, context.before, account.names);
   }
-  const got = await account.tell(say, turns, c.spoken);
+  const got = await account.tell(say, turns);
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
@@ -151,6 +153,7 @@ async function main(): Promise<number> {
   const only = options.only?.split(",").map((id) => id.trim());
   if (options.set !== "tune" && options.set !== "holdout") throw new Error("--set is tune or holdout.");
   const reps = Number(options.reps);
+  if (!Number.isInteger(reps) || reps < 1) throw new Error("--reps is a whole number, 1 or more.");
   // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
   const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
   const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
@@ -202,12 +205,13 @@ async function main(): Promise<number> {
   const heldOut = options.set === "holdout";
   const saved = join(outDir, `${stamp}${heldOut ? "-holdout" : ""}.json`);
   writeFileSync(saved, JSON.stringify(results, null, 2));
-  return report(heldOut ? results.map((r) => ({ ...r, said: "(held out)", runs: r.runs.map((run) => ({ ...run, got: null })) })) : results, saved, heldOut ? 0.95 : 1);
+  return report(results, saved, heldOut);
 }
 
 // The pass rate per group against its bar, evals.md's rows one by one with their total against `coreBar`, then every
 // failure: what was said, what came back on the first failing run, and why.
-function report(results: Result[], saved: string, coreBar: number): number {
+function report(results: Result[], saved: string, heldOut: boolean): number {
+  const coreBar = heldOut ? 0.95 : 1;
   let missed = 0;
   const line = (name: string, inGroup: Result[], bar: number | null) => {
     const ok = inGroup.filter(passed).length;
@@ -243,7 +247,10 @@ function report(results: Result[], saved: string, coreBar: number): number {
   for (const r of failed) {
     const run = r.runs.find((x) => x.problems.length > 0) ?? r.runs[0];
     const tally = r.runs.length > 1 ? ` passed ${String(r.runs.filter((x) => x.problems.length === 0).length)} of ${String(r.runs.length)} runs` : "";
-    console.log(`\n✗ ${r.id} (${r.group})${tally}\n    said: ${r.said}\n    got:  ${shown(run?.got ?? null)}`);
+    console.log(`\n✗ ${r.id} (${r.group})${tally}`);
+    // Held out: only the id. The words, the answer and the reasons all echo the held-out wording, and CI's log is public.
+    if (heldOut) continue;
+    console.log(`    said: ${r.said}\n    got:  ${shown(run?.got ?? null)}`);
     for (const problem of run?.problems ?? []) console.log(`    why:  ${problem}`);
     if (r.verdict?.pass === false) console.log(`    tone: ${r.verdict.reason}`);
   }

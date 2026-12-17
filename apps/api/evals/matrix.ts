@@ -25,9 +25,16 @@ const fri = (c: Context) => next(c.today, "fri");
 const sat = (c: Context) => next(c.today, "sat");
 const sun = (c: Context) => next(c.today, "sun");
 const tomorrow = (c: Context) => [addDays(c.today, 1)];
-// One card, or with two things in one message, a second card for the other thing.
-const alone = (r: Reply, style: Style, count = 1): Problem =>
-  style === "two" ? (r.cards.length > count ? null : "the second thing said got no card") : cardCount(r, count);
+type Kind = Reply["cards"][number]["kind"];
+// One card. With two things in one message (evals.md "Phrasing styles"), the row's card plus, if Nudge makes one, a
+// card for the other thing, which is an `other`: so "…and remind me Thursday" never adds a second promise.
+const alone = (r: Reply, style: Style, row: Kind, other: Kind): Problem => {
+  if (style !== "two") return cardCount(r, 1);
+  if (r.cards.length > 2) return `${String(r.cards.length)} cards for two things`;
+  const stray = r.cards.find((card) => card.kind !== row && card.kind !== other);
+  if (stray !== undefined) return `a ${stray.kind} card, but the two things were a ${row} and a ${other}`;
+  return r.cards.filter((card) => card.kind === "promise").length > 1 ? "two promises, but only one thing was a promise" : null;
+};
 // Both directions (evals.md): reminders, notes and news never make a promise.
 const noPromise = (r: Reply): Problem => (r.cards.some((c) => c.kind === "promise") ? "it proposed a promise" : null);
 const onePromise = (r: Reply): Problem => (r.cards.filter((c) => c.kind === "promise").length === 1 ? null : "not exactly one promise card");
@@ -39,7 +46,7 @@ const ROWS: Row[] = [
   {
     id: "promise-with",
     name: "Promise with a friend",
-    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00", countsAs: ["meet_up"] }), alone(r, s)],
+    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00", countsAs: ["meet_up"] }), alone(r, s, "promise", "reminder")],
     tune: [
       ["short", "dinner w noah fri 7pm"],
       ["typo", "Diner with Noa on Friday at 7"],
@@ -51,7 +58,7 @@ const ROWS: Row[] = [
   {
     id: "promise-for",
     name: "Promise for a friend",
-    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Sam"], day: tomorrow(c), countsAs: ["give"] }), alone(r, s)],
+    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Sam"], day: tomorrow(c), countsAs: ["give"] }), alone(r, s, "promise", "reminder")],
     tune: [
       ["plain", "Bring Sam some soup tomorrow"],
       ["typo", "Bring Sam soup tomorow"],
@@ -63,7 +70,7 @@ const ROWS: Row[] = [
   {
     id: "promise-call",
     name: "Promise, a call",
-    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Mom"], day: sun(c), time: "16:00", countsAs: ["call"] }), alone(r, s)],
+    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Mom"], day: sun(c), time: "16:00", countsAs: ["call"] }), alone(r, s, "promise", "reminder")],
     tune: [
       ["plain", "Call Mom Sunday at 4"],
       ["short", "call mom sun 4pm"],
@@ -75,7 +82,7 @@ const ROWS: Row[] = [
   {
     id: "promise-self",
     name: "Promise to yourself",
-    check: (r, c, s) => [hasCard(r, "promise", { friends: [], unknown: [], day: sat(c), what: /run/i }), alone(r, s)],
+    check: (r, c, s) => [hasCard(r, "promise", { friends: [], unknown: [], day: sat(c), what: /run/i }), alone(r, s, "promise", "reminder")],
     tune: [
       ["plain", "Go for a run Saturday"],
       ["short", "run sat"],
@@ -87,7 +94,7 @@ const ROWS: Row[] = [
   {
     id: "promise-two",
     name: "Promise, two friends",
-    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Noah", "Sam"], day: sat(c), time: "19:00" }), onePromise(r), alone(r, s)],
+    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Noah", "Sam"], day: sat(c), time: "19:00" }), onePromise(r), alone(r, s, "promise", "reminder")],
     tune: [
       ["plain", "Dinner with Noah and Sam Saturday at 7"],
       ["spoken", "so um dinner with Noah and also Sam on Saturday at seven"],
@@ -102,7 +109,7 @@ const ROWS: Row[] = [
     check: (r, c, s) => [
       hasCard(r, "reminder", { friends: ["Mom"], pings: [[tomorrow(c)[0] ?? "", "09:00"]] }),
       s === "two" ? null : noPromise(r),
-      alone(r, s),
+      alone(r, s, "reminder", "promise"),
     ],
     tune: [
       ["plain", "Remind me tomorrow at 9am to buy flowers for Mom"],
@@ -115,7 +122,7 @@ const ROWS: Row[] = [
   {
     id: "reminder-day",
     name: "Reminder with a day only",
-    check: (r, c, s) => [remindsOn(r, sun(c), { friends: ["Sam"] }), s === "two" ? null : noPromise(r), alone(r, s)],
+    check: (r, c, s) => [remindsOn(r, sun(c), { friends: ["Sam"] }), s === "two" ? null : noPromise(r), alone(r, s, "reminder", "promise")],
     tune: [
       ["plain", "Remind me Sunday to send Sam the photos"],
       ["short", "remind me sun: photos to sam"],
@@ -130,7 +137,7 @@ const ROWS: Row[] = [
     check: (r, _, s) => [
       hasCard(r, "reminder", { friends: ["Sam"], noPings: true, needs: ["pings"] }),
       s === "two" ? null : noPromise(r),
-      alone(r, s),
+      alone(r, s, "reminder", "promise"),
     ],
     tune: [
       ["short", "remind me: call sam"],
@@ -143,7 +150,7 @@ const ROWS: Row[] = [
   {
     id: "note",
     name: "Note",
-    check: (r, _, s) => [hasCard(r, "note", { friends: ["Noah"], what: /biscuit/i }), noPromise(r), alone(r, s)],
+    check: (r, _, s) => [hasCard(r, "note", { friends: ["Noah"], what: /biscuit/i }), noPromise(r), alone(r, s, "note", "reminder")],
     tune: [
       ["plain", "Noah just got a puppy named Biscuit"],
       ["short", "noah got a puppy, biscuit"],
@@ -172,7 +179,12 @@ export const CORE_ROWS = new Set(ROWS.map((row) => row.name));
 function heldOut(): Record<string, [Style, string][]> {
   const secret = process.env.EVAL_HOLDOUT;
   const text = secret === undefined || secret === "" ? readFileSync(join(homedir(), ".config/nudge/evals-holdout.json"), "utf8") : secret;
-  return JSON.parse(text) as Record<string, [Style, string][]>;
+  try {
+    return JSON.parse(text) as Record<string, [Style, string][]>;
+  } catch {
+    // Never the parser's own message: it quotes the held-out words, and CI's log is public.
+    throw new Error("The held-out phrasings aren't valid JSON (EVAL_HOLDOUT or ~/.config/nudge/evals-holdout.json).");
+  }
 }
 
 // Every row's phrasings in a set, as cases: "promise-with.2" is the second tuning phrasing, "promise-with.h1" the
