@@ -151,8 +151,16 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           fields.counts_as = changes.countsAs;
           fields.promised_counts_as = promisedKindAfter({ day: bubble.day, promisedCountsAs: bubble.promisedCountsAs }, changes.countsAs, today);
         }
-        // The first move is when the bonus goes; moving back to its first day doesn't bring it back.
-        if (moves) Object.assign(fields, { day: changes.day, moved_at: bubble.movedAt ?? now });
+        // The first move is when the bonus goes. Moving back to its first day brings it back, as if never moved (Tim,
+        // 2026-12-16), except on a make-up: Pick a new day counts as moved, so it never earns one. A make-up is told by
+        // its link to the broken promise, or, once that's emptied, by moved_at set the moment it was made.
+        if (moves) {
+          const madeUp =
+            bubble.makesUpForBubbleId !== null ||
+            (bubble.movedAt !== null && bubble.movedAt.getTime() === bubble.createdAt.getTime());
+          const back = changes.day === bubble.firstDay && !madeUp;
+          Object.assign(fields, { day: changes.day, moved_at: back ? null : (bubble.movedAt ?? now) });
+        }
         await writeBubble(db, bubble.id, fields);
         if (changes.friendIds !== undefined && after !== null) {
           await setFriends(db, userId, bubble, changes.friendIds, today);

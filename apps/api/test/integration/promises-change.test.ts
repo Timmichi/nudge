@@ -6,7 +6,7 @@ import { promiseHelpers, type Signed } from "../support/promises.js";
 
 // PATCH /v1/bubbles/:id and POST /v1/bubbles/:id/promise (specs/005-promises, "Editing", "The API"). Expected answers
 // come from the spec: before its day anything changes; on its day not the day and nobody taken off; a move ends the
-// bonus, even moved back; the promised kind follows changes only before its day.
+// bonus until it's moved back to its first day (Tim, 2026-12-16); the promised kind follows changes only before its day.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 let accounts: TestAccounts;
 const { call, signedUp, friend, make } = promiseHelpers(() => accounts);
@@ -36,19 +36,63 @@ afterAll(async () => {
 });
 
 describe("PATCH /v1/bubbles/:id", () => {
-  // Break: moving back bringing the bonus back, the first day changing, no changeId, or a resend making a second move.
-  it("moves it before its day, ending the bonus for good", async () => {
+  // Break: the bonus staying on offer after a move, not coming back on its first day again, the first day changing, no
+  // changeId, or a resend making a second move.
+  it("moves it before its day, ending the bonus until it's back on its first day", async () => {
     const actionId = randomUUID();
     expect((await patch(a, basketball, { day: "2026-12-13" })).statusCode).toBe(400);
     const moved = await patch(a, basketball, { day: "2026-12-13", actionId });
     expect(moved.json()).toMatchObject({ bubble: { day: "2026-12-13", firstDay: "2026-12-12", keptYourWord: false } });
     const back = await patch(a, basketball, { day: "2026-12-12", actionId: randomUUID() });
-    expect(back.json()).toMatchObject({ bubble: { day: "2026-12-12", keptYourWord: false } });
+    expect(back.json()).toMatchObject({ bubble: { day: "2026-12-12", firstDay: "2026-12-12", keptYourWord: true } });
     // The first move resent: nothing new (the day stays where the second move put it), the same change.
     const resent = await patch(a, basketball, { day: "2026-12-13", actionId });
     expect(resent.json()).toMatchObject({ bubble: { day: "2026-12-12" }, changeId: moved.json<{ changeId: string }>().changeId });
     // An edit that sends the same day isn't a move: no Undo offered for it.
     expect((await patch(a, basketball, { day: "2026-12-12", text: "Hoops" })).json()).not.toHaveProperty("changeId");
+  });
+
+  // Tim, 2026-12-16: "if the original day wasn't changed, even if you move it back, it should still count as keeping
+  // your word". Break: moved away and back, kept on its day, paying no bonus; or a promise kept while still moved away
+  // (on the day after) paying one.
+  it("pays the bonus when it's kept on its first day after moving back", async () => {
+    await patch(a, basketball, { day: "2026-12-13", actionId: randomUUID() });
+    await patch(a, basketball, { day: "2026-12-12", actionId: randomUUID() });
+    accounts.clock.now = saturday;
+    const kept = await call(a, "POST", `/v1/bubbles/${basketball}/done`, { actionId: randomUUID() });
+    expect(kept.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 40 } });
+
+    accounts.clock.now = thursday;
+    const run = (await make(a, { text: "Run", day: "2026-12-12", friendIds: [sam] })).json<{ id: string }>().id;
+    await patch(a, run, { day: "2026-12-13", actionId: randomUUID() });
+    accounts.clock.now = new Date("2026-12-13T09:00:00Z");
+    const late = await call(a, "POST", `/v1/bubbles/${run}/done`, { actionId: randomUUID() });
+    expect(late.json()).toMatchObject({ stars: { kind: 80, keptYourWord: 0 } });
+  });
+
+  // Break: a make-up (Pick a new day counts as moved: no bonus) earning one by being moved away and back to its day,
+  // also once its link to the broken promise is gone (the original deleted for good empties it).
+  it("never gives a make-up the bonus, moved back or not", async () => {
+    await pool.query("update bubble_members set state = 'missed' where bubble_id = $1", [basketball]);
+    accounts.clock.now = saturday;
+    const id = randomUUID();
+    await call(a, "POST", `/v1/bubbles/${basketball}/new-day`, { id, day: "2026-12-14" });
+    await patch(a, id, { day: "2026-12-15", actionId: randomUUID() });
+    const back = await patch(a, id, { day: "2026-12-14", actionId: randomUUID() });
+    expect(back.json()).toMatchObject({ bubble: { day: "2026-12-14", firstDay: "2026-12-14", keptYourWord: false } });
+    await pool.query("update bubbles set makes_up_for_bubble_id = null where id = $1", [id]);
+    await patch(a, id, { day: "2026-12-15", actionId: randomUUID() });
+    const unlinked = await patch(a, id, { day: "2026-12-14", actionId: randomUUID() });
+    expect(unlinked.json()).toMatchObject({ bubble: { day: "2026-12-14", makesUpForBubbleId: null, keptYourWord: false } });
+  });
+
+  // Break: Undo of the move back leaving the bonus on offer though the promise is on the later day again.
+  it("takes the bonus away again when the move back is undone", async () => {
+    await patch(a, basketball, { day: "2026-12-13", actionId: randomUUID() });
+    const back = await patch(a, basketball, { day: "2026-12-12", actionId: randomUUID() });
+    const changeId = back.json<{ changeId: string }>().changeId;
+    const undone = await call(a, "POST", `/v1/bubbles/${basketball}/undo`, { changeId });
+    expect(undone.json()).toMatchObject({ day: "2026-12-13", keptYourWord: false });
   });
 
   // Break: a move saved on the bubble but Today's strip or Coming up still reading the old day (or both days).

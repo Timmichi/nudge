@@ -9,8 +9,8 @@ export type { Stars };
 export interface PromiseFacts {
   // Its day as first set; null for a nudge or "We caught up", which never earn the bonus.
   firstDay: string | null;
-  // It was moved at least once (moving back doesn't bring the bonus back). Pick a new day sets moved_at when it makes
-  // the promise, so it counts as moved.
+  // It's off its first day, or it's a make-up: a move sets moved_at, moving back to its first day clears it (Tim,
+  // 2026-12-16), and Pick a new day sets it when it makes the promise, so a make-up always counts as moved.
   moved: boolean;
   // What it counted as when promised, and what it counts as now (or when done).
   promisedCountsAs: CountsAs | null;
@@ -39,12 +39,12 @@ export function bonusStars(p: PromiseFacts): number {
   return Math.min(promised, kindStars(p)) / 2;
 }
 
-// Promised before its day as first set and never moved: the bonus is there to earn (or was earned).
+// Promised before its day as first set and on it (never moved, or moved back): the bonus is there to earn, or was.
 const madeAhead = (p: PromiseFacts, row: Row): boolean =>
   p.firstDay !== null && !p.moved && row.promisedOn !== null && row.promisedOn < p.firstDay;
 
-// Kept your word, for one row: made ahead, never moved, and done on or before its day as first set. A friend added on
-// its day was promised that day, so their part earns no bonus.
+// Kept your word, for one row: made ahead, on its first day (never moved, or moved back), and done on or before it. A
+// friend added on its day was promised that day, so their part earns no bonus.
 export const keptYourWord = (p: PromiseFacts, row: Row): boolean =>
   madeAhead(p, row) && row.doneOn !== null && p.firstDay !== null && row.doneOn <= p.firstDay;
 
