@@ -125,6 +125,22 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(ReminderTrayStates(.lateRow), named: "reminder-row-still-need-it", .light)
     }
 
+    /// A promise's bell (spec F11, Q33; no frame): the bubble's small line with it and without. Break: the bell
+    /// going from a promise with Remind me on, showing with it off, or taking the line's place.
+    @Test func promiseBell() async throws {
+        try await assertSnapshot(RemindMeStates(.bell), named: "remind-me-bell", .light)
+    }
+
+    /// A promise card's Remind me row (spec F4, Q33; frame `Sheet/regular · remind me`), with the switch drawn (the
+    /// renderer can't draw iOS's). Break: the pings showing while it's off; the pills losing their maroon; "+ Add
+    /// another time" turning maroon; "Notifications are off" going.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func remindMeRow(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            RemindMeStates(.rows).toggleStyle(DrawnSwitch()), named: "remind-me-\(scheme == .dark ? "dark" : "light")",
+            scheme)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
@@ -209,5 +225,20 @@ struct NudgeUISnapshotTests {
             return true
         }
         return drawn ? (width, height, bytes) : nil
+    }
+}
+
+/// iOS's switch, drawn: the renderer leaves a blank box for the real one. Only the snapshots use it.
+private struct DrawnSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            Capsule().fill(configuration.isOn ? NudgeColor.maroonFill : NudgeColor.line)
+                .frame(width: 51, height: 31)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(.white).frame(width: 27, height: 27).padding(2)
+                }
+        }
     }
 }

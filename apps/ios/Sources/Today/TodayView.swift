@@ -554,7 +554,7 @@ private struct BoardClip: Shape {
                 bubbles: [
                     Bubble(
                         id: "basketball", kind: .promise, eyebrow: "Promise · 6 PM", title: "Basketball", stars: 40,
-                        people: [.init(name: "Sam"), .init(name: "Priya Shah")]),
+                        people: [.init(name: "Sam"), .init(name: "Priya Shah")], reminds: true),
                     Bubble(
                         id: "run", kind: .promise, eyebrow: "Promise", title: "Go for a run", stars: 10, person: nil),
                     Bubble(
