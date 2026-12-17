@@ -8,6 +8,8 @@ import SwiftUI
 /// keyboard; the rest stays at the bottom.
 struct BottomChrome: View {
     @Bindable var chrome: ChromeState
+    /// The mic's listening; nil in the samples, where the mic does nothing.
+    let speaking: Speaking?
     /// The reminders button's number; nil hides it (until F11).
     let remindersLeft: Int?
     /// "＋ Promise": the new-promise card.
@@ -155,7 +157,7 @@ struct BottomChrome: View {
             VStack(alignment: .leading, spacing: NudgeChrome.gap) {
                 makeChips
                 HStack(spacing: NudgeChrome.gap) {
-                    ActionBar(onType: openBox, onSpeak: { soon("Talking to Nudge is coming soon") })
+                    ActionBar(onType: openBox, onSpeak: speak)
                         .glassEffectID("entry", in: glass)
                     RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
                         withAnimation(motion) { chrome.trayOpen.toggle() }
@@ -188,16 +190,36 @@ struct BottomChrome: View {
     private var box: some View {
         VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
             makeChips
-            ActionBox(
-                text: $chrome.draft, listening: false, onSoftPage: !onToday, typing: $typing,
-                onSpeak: { soon("Talking to Nudge is coming soon") },
-                onSend: send,
-                tallest: (aboveKeyboard ?? page).map { $0 / 2 }
-            )
-            .glassEffectID("entry", in: glass)
-            // The keyboard comes up with the box. Focus set as it opens can land before the field exists, so it's set
-            // again once the box is on screen.
-            .onAppear { typing = true }
+            if let speaking, speaking.listening {
+                ListeningBar(
+                    levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: !onToday,
+                    cancel: { Task { await speaking.cancel() } }, finish: { Task { await speaking.finish() } }
+                )
+                .glassEffectID("entry", in: glass)
+            } else {
+                ActionBox(
+                    text: $chrome.draft, listening: false, onSoftPage: !onToday, typing: $typing, onSpeak: speak,
+                    onSend: send, tallest: (aboveKeyboard ?? page).map { $0 / 2 }
+                )
+                .glassEffectID("entry", in: glass)
+                // The keyboard comes up with the box, and again after ✓ to change or send the words. Focus set as it
+                // opens can land before the field exists, so it's set again once the box is on screen.
+                .onAppear { typing = true }
+            }
+        }
+        // Putting the box away while talking throws the recording away.
+        .onDisappear { if let speaking, speaking.listening { Task { await speaking.cancel() } } }
+    }
+
+    /// The mic, on the action bar or in the box (spec 010, "Speaking"): the keyboard goes, and the box opens as the
+    /// listening bar once the microphone is on. After ✓ the words go in the box.
+    private func speak() {
+        guard let speaking else { return }
+        typing = false
+        let into = Speaking.Box(get: { chrome.draft }, set: { chrome.draft = $0 }, say: onSoon)
+        Task {
+            await speaking.start(into: into)
+            if speaking.listening { openBox() }
         }
     }
 

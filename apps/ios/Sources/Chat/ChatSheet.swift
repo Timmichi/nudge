@@ -6,6 +6,8 @@ import SwiftUI
 /// when you send from the action bar. Nothing is saved until a card's button is tapped.
 struct ChatSheet: View {
     @Bindable var store: ChatStore
+    /// Talking to Nudge: the listening bar takes the box's place.
+    let speaking: Speaking
     /// Your friends' first names, for the suggestions.
     let friendNames: [String]
     /// "＋ Promise" in the box: the chat closes and the promise card opens.
@@ -43,14 +45,22 @@ struct ChatSheet: View {
                 MakeChips(
                     onSoftPage: true, onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") })
-                ActionBox(
-                    text: $store.draft, listening: false, onSoftPage: true, typing: $typing,
-                    onSpeak: { store.say("Talking to Nudge is coming soon") }, onSend: send, tallest: 160)
+                if speaking.listening {
+                    ListeningBar(
+                        levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
+                        cancel: { Task { await speaking.cancel() } }, finish: { Task { await speaking.finish() } })
+                } else {
+                    ActionBox(
+                        text: $store.draft, listening: false, onSoftPage: true, typing: $typing, onSpeak: speak,
+                        onSend: send, tallest: 160)
+                }
             }
             .padding(NudgeChrome.keyboardInset)
         }
         // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
         .nudgeChatPage()
+        // Closing the chat while talking throws the recording away.
+        .onDisappear { if speaking.listening { Task { await speaking.cancel() } } }
         .onAppear {
             store.startFreshIfNewDay()
             suggestions = ChatWords.suggestions(friends: friendNames)
@@ -192,6 +202,16 @@ struct ChatSheet: View {
             }
         }
         .padding(NudgeSheetSpace.side)
+    }
+
+    /// The mic (spec 010, "Speaking"): the keyboard goes and the listening bar takes the box's place; after ✓ the words
+    /// go in the box, to change or send.
+    private func speak() {
+        typing = false
+        Task {
+            await speaking.start(
+                into: Speaking.Box(get: { store.draft }, set: { store.draft = $0 }, say: { store.say($0) }))
+        }
     }
 
     /// A suggestion fills the box (spec 010, item 11); nothing is sent until Send.

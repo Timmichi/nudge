@@ -27,6 +27,8 @@ struct HomeView: View {
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
     @State private var chat: ChatStore
     @State private var chatShown = false
+    /// Talking to Nudge (spec 010, "Speaking"): one microphone, for the chat's box and Today's.
+    @State private var speaking: Speaking
     /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
     @State private var sheetHeight = NudgeSheetHeight.fit
     @State private var photos = ContactPhotos()
@@ -57,6 +59,7 @@ struct HomeView: View {
         _comingUp = State(initialValue: ComingUpStore(api: api))
         _recentlyDeleted = State(initialValue: RecentlyDeletedStore(api: api))
         _chat = State(initialValue: ChatStore(api: api, account: account))
+        _speaking = State(initialValue: Speaking(api: api, listener: SpeechListener()))
     }
 
     var body: some View {
@@ -125,7 +128,7 @@ struct HomeView: View {
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
-                        chrome: chrome, remindersLeft: nil,
+                        chrome: chrome, speaking: speaking, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onSend: { text in
                             chatShown = true
@@ -212,7 +215,7 @@ struct HomeView: View {
                 }
                 .nudgeSheet(isPresented: $chatShown, height: .full) {
                     ChatSheet(
-                        store: chat, friendNames: friends.all.map(\.firstName),
+                        store: chat, speaking: speaking, friendNames: friends.all.map(\.firstName),
                         onPromise: {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)
