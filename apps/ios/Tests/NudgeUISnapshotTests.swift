@@ -224,13 +224,17 @@ struct NudgeUISnapshotTests {
         _ view: some View, named name: String, _ scheme: ColorScheme, typeSize: DynamicTypeSize = .large,
         filePath: String = #filePath
     ) async throws {
-        // `ImageRenderer.render` runs on the main thread and can't be cancelled, so a render that never finishes froze
-        // the whole test run for about 6 minutes until the runner gave up (CI run 49947183062, `welcomeBack`, dark).
-        // This stops the run after a minute and says which picture was stuck.
-        let stuck = DispatchWorkItem {
-            fatalError("Snapshot \(name) didn't finish rendering within \(Self.renderLimit) seconds")
+        // `ImageRenderer.render` runs on the main thread and can't be cancelled, so a render that never finished would
+        // freeze the whole test run. This stops the run after a minute and says which picture was stuck. (The freezes
+        // seen on CI so far, `welcomeBack` and `reminderCard`, were the runner shutting the simulator down, not a
+        // render: see "Remove the simulators the tests don't use" in .github/workflows/ci.yml.)
+        // `@Sendable`, so it doesn't belong to the main actor: inside this `@MainActor` suite it otherwise did, and
+        // running it here tripped Swift's "not on the main thread" check before it could say which picture it was.
+        let limit = Self.renderLimit
+        let stuck = DispatchWorkItem { @Sendable in
+            fatalError("Snapshot \(name) didn't finish rendering within \(limit) seconds")
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(Self.renderLimit), execute: stuck)
+        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(limit), execute: stuck)
         defer { stuck.cancel() }
         let renderer = ImageRenderer(
             content: view.frame(width: 354).padding(NudgeSheetSpace.side).background(NudgeColor.background)
