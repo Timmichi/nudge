@@ -131,6 +131,33 @@ import Testing
         #expect(replaced.body == .card(cards(store)[0].0, saved: nil))
     }
 
+    /// Ideas are open cards too, so after two rounds of 3 the dinner card is the oldest of 7: it still goes with the
+    /// next message (from /code-review). Break: only the latest 5 sent, so "call it brunch" adds a second card.
+    @Test func theCardBeingChangedStillGoesAfterIdeas() async throws {
+        // Each round's own titles: the same titles would change the first round's cards in place.
+        let ideas = { (round: String) in
+            FakeServer.Answer.json(
+                .ok,
+                """
+                {"outcome":"answered","line":"Here are 3 ideas.","answer":{"kind":"ideas","ideas":[
+                {"text":"Send Sam a photo \(round)","details":"One from the trip.","countsAs":"text"},
+                {"text":"Call Sam \(round)","details":"Ask about the move.","countsAs":"call"},
+                {"text":"Bring Sam lunch \(round)","details":"On a work day.","countsAs":"give"}]}}
+                """)
+        }
+        let (store, server) = store([
+            Self.dinner(on: "2026-12-18"), ideas("1"), ideas("2"), Self.outcome("off_topic"),
+        ])
+        await store.send("Dinner with Noah Friday at 7")
+        let dinner = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        await store.send("Ideas for Sam")
+        await store.send("More ideas for Sam")
+        await store.send("call the dinner brunch")
+        let sentCards = try #require(try sent(server, 3)["cards"] as? [[String: Any]])
+        #expect(sentCards.count == 7)
+        #expect(sentCards.first?["ref"] as? String == dinner.id.uuidString)
+    }
+
     /// "make it Sunday" changed the card, so a Report on it is about the second message's answer. Break: the card
     /// keeping the first message's id after the change.
     @Test func aChangedCardTakesTheNewMessagesId() async throws {

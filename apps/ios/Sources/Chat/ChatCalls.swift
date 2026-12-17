@@ -36,9 +36,9 @@ enum ChatCalls {
         let card: ProposedCard
     }
 
-    /// The most open cards sent (the latest), and the route's limits on each, so a card edited by hand never makes
-    /// the message a 400.
-    static let openCardsSent = 5
+    /// The most open cards sent (the latest; 10, so a chat's 3 ideas don't push out the card being changed), and the
+    /// route's limits on each, so a card edited by hand never makes the message a 400.
+    static let openCardsSent = 10
     private typealias SentCard = Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload
 
     private static func sentCard(_ open: OpenCard) -> SentCard {

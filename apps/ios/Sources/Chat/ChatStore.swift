@@ -247,8 +247,9 @@ import Observation
                 guard !claimed.contains(item.id), case .card(let shown, nil) = item.body else { return nil }
                 return shown
             }
+            // The same kind only: a promise made a reminder is a new card, as by matching (from /code-review).
             let named = answered.ref.flatMap { ref in
-                items[..<earlier].lastIndex { item in item.id.uuidString == ref && unclaimed(item) != nil }
+                items[..<earlier].lastIndex { item in item.id.uuidString == ref && unclaimed(item)?.kind == card.kind }
             }
             let open = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
             guard let open, case .card(let before, _) = items[open].body else {
