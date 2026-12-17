@@ -13,31 +13,46 @@ public struct StreakDay: Identifiable, Sendable {
         case notSettled
     }
 
+    /// One thing that made a day a missed one: its title, and what happened to it ("You said it didn't happen").
+    public struct Left: Sendable, Hashable {
+        public let title: String
+        public let what: String
+
+        public init(_ title: String, _ what: String) {
+            self.title = title
+            self.what = what
+        }
+    }
+
     /// "2026-11-17".
     public let id: String
     /// The date in the month: 17.
     public let number: Int
     public let result: Result
     public let isToday: Bool
-    /// On a missed day: its date in words ("Tue, Nov 17"), for the line a tap shows.
+    /// On a missed day: its date in words ("Tue, Nov 17"), for the card a tap shows.
     public let date: String
-    /// On a missed day: what was left, in words ("'Bring Noah some soup' wasn't answered").
-    public let why: String?
+    /// On a missed day: everything that made it one, a line each.
+    public let left: [Left]
 
-    public init(id: String, number: Int, result: Result, isToday: Bool = false, date: String = "", why: String? = nil) {
+    public init(
+        id: String, number: Int, result: Result, isToday: Bool = false, date: String = "", left: [Left] = []
+    ) {
         self.id = id
         self.number = number
         self.result = result
         self.isToday = isToday
         self.date = date
-        self.why = why
+        self.left = left
     }
 }
 
 /// The streak sheet's month (frames `Sheet/streak` and `Sheet/streak · missed day`): the month's name and how many days
 /// were missed, then the days under their weekdays: a flame on each day that added one, a small dot on a quiet day, the
-/// date alone on a missed one, and today ringed. Tapping a missed day says why, in a dark card over the next week; this
-/// is the only place a nudge nobody answered ever shows (Q35 f). The screen gives the words and the days.
+/// date alone on a missed one, and today ringed. Tapping a missed day fills it in and opens a dark card under the days
+/// with everything that made it a missed day, one line each; this is the only place a nudge nobody answered ever shows
+/// (Q35 f). The card is part of the month, so the month grows to hold it at any text size. The screen gives the words
+/// and the days.
 public struct StreakMonth: View {
     let name: String
     let missed: String?
@@ -52,7 +67,7 @@ public struct StreakMonth: View {
     ///   - weekdays: the seven column heads, in the phone's order ("S", "M", …).
     ///   - leading: empty places before the 1st, so it sits under its weekday.
     ///   - days: every day of the month, in order.
-    ///   - showing: a missed day whose why shows from the start (for previews).
+    ///   - showing: a missed day whose card shows from the start (for previews).
     public init(
         name: String, missed: String?, weekdays: [String], leading: Int, days: [StreakDay], showing: String? = nil
     ) {
@@ -75,6 +90,21 @@ public struct StreakMonth: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.s) {
+            grid
+            if let day = days.first(where: { $0.id == picked }), !day.left.isEmpty {
+                MissedDayCard(date: day.date, left: day.left)
+                    .onTapGesture { picked = nil }
+                    .transition(.opacity)
+            }
+        }
+        .padding(14)
+        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
+        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
+        .animation(NudgeMotion.settle, value: picked)
+    }
+
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: NudgeSpace.s) {
             HStack {
                 Text(name).eyebrow(.section).foregroundStyle(NudgeColor.inkSoft).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: NudgeSpace.s)
@@ -86,8 +116,7 @@ public struct StreakMonth: View {
                 }
             }
             .accessibilityHidden(true)
-            ForEach(Array(weeks.enumerated()), id: \.offset) { index, week in
-                let last = index == weeks.count - 1
+            ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
                 HStack(spacing: NudgeSpace.xs) {
                     ForEach(Array(week.enumerated()), id: \.offset) { _, day in
                         Group {
@@ -96,22 +125,10 @@ public struct StreakMonth: View {
                         .frame(maxWidth: .infinity).frame(height: 30)
                     }
                 }
-                // The why of a missed day this week hangs over the next week, as the frame draws it; in the last week,
-                // over the week before, so it stays inside the month.
-                .overlay(alignment: last ? .bottom : .top) {
-                    if let day = week.compactMap(\.self).first(where: { $0.id == picked }), let why = day.why {
-                        MissedDayCard(date: day.date, why: why).offset(y: last ? -36 : 36)
-                            .onTapGesture { picked = nil }
-                            .transition(.opacity)
-                    }
-                }
-                .zIndex(week.contains { $0?.id == picked } ? 1 : 0)
             }
         }
-        .padding(14)
-        .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.row))
-        .overlay(RoundedRectangle(cornerRadius: NudgeRadius.row).strokeBorder(NudgeColor.line))
-        .animation(NudgeMotion.settle, value: picked)
+        // Past this, seven days no longer fit across the phone (as the day picker's month); the card below still grows.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     @ViewBuilder private func cell(_ day: StreakDay) -> some View {
@@ -128,15 +145,21 @@ public struct StreakMonth: View {
                 .frame(width: 26, height: 26)
                 .accessibilityElement().accessibilityLabel("\(day.number), quiet day")
         case .missed:
+            let open = picked == day.id
             Button {
-                picked = picked == day.id ? nil : day.id
+                picked = open ? nil : day.id
             } label: {
-                Text("\(day.number)").font(NudgeFont.caption).foregroundStyle(NudgeColor.inkSoft)
+                // The day whose card is open is filled with the card's ink, so the two read as one.
+                Text("\(day.number)").font(NudgeFont.caption)
+                    .foregroundStyle(open ? NudgeColor.onFill : NudgeColor.inkSoft)
+                    .frame(width: 26, height: 26)
+                    .background { if open { Circle().fill(NudgeColor.toast) } }
                     .frame(width: 30, height: 30).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(day.number), missed")
-            .accessibilityHint(day.why ?? "")
+            .accessibilityHint(day.left.map { "\($0.title). \($0.what)." }.joined(separator: " "))
+            .accessibilityAddTraits(open ? .isSelected : [])
         case .notSettled:
             Text("\(day.number)")
                 .font(day.isToday ? NudgeFont.label : NudgeFont.caption)
@@ -148,27 +171,34 @@ public struct StreakMonth: View {
     }
 }
 
-/// Why a day was missed (frame `Sheet/streak · missed day`): its date over what was left, on ink.
+/// Why a day was missed (frame `Sheet/streak · missed day`), under the month's days: its date, then each thing that made
+/// it a missed day, its title over what happened to it, on ink.
 private struct MissedDayCard: View {
     let date: String
-    let why: String
+    let left: [StreakDay.Left]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: NudgeSpace.m) {
             Text("\(date) · missed").eyebrow(.section).foregroundStyle(NudgeColor.gold)
-            Text(why).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.onFill)
+            // By place: two things can have the same words (two promises both called "Call Mom").
+            ForEach(Array(left.enumerated()), id: \.offset) { _, thing in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(thing.title).font(NudgeFont.textStrong)
+                    Text(thing.what).font(NudgeFont.rowStatus)
+                }
+                .foregroundStyle(NudgeColor.onFill)
                 .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.m)
         .background(NudgeColor.toast, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-        .shadow(color: NudgeColor.softShadow, radius: 8, y: 6)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A row of small numbers under a sheet's main one (the streak sheet's Best, Showed up and Next milestone): each a
-/// quiet label over its value.
+/// A row of small numbers under a sheet's main one (the streak sheet's streak, total and next milestone): each a quiet
+/// label over its value. When they don't fit side by side (large text), they stack, each on as many lines as it needs.
 public struct StatTiles: View {
     public struct Tile: Sendable {
         let label: String
@@ -184,20 +214,25 @@ public struct StatTiles: View {
     public init(_ tiles: [Tile]) { self.tiles = tiles }
 
     public var body: some View {
-        HStack(spacing: NudgeSpace.s) {
-            ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tile.label).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
-                    Text(tile.value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
-                        .minimumScaleFactor(0.8)
-                }
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(NudgeSpace.m)
-                .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
-                .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
-                .accessibilityElement(children: .combine)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NudgeSpace.s) { tileViews(lines: 1) }
+            VStack(spacing: NudgeSpace.s) { tileViews(lines: nil) }
+        }
+    }
+
+    private func tileViews(lines: Int?) -> some View {
+        ForEach(Array(tiles.enumerated()), id: \.offset) { _, tile in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tile.label).font(NudgeFont.pillDetail).foregroundStyle(NudgeColor.inkSoft)
+                Text(tile.value).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink)
             }
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(NudgeSpace.m)
+            .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
+            .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.line))
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -231,40 +266,93 @@ public struct RuleCard: View {
     }
 }
 
-/// The streak sheet's parts in their states, for previews and the gallery: a month with every kind of day (tap the
-/// 17th), and the tiles.
-struct StreakSheetStates: View {
-    var body: some View {
-        VStack(spacing: NudgeSpace.m) {
-            SheetCount("41", caption: "days you showed up", label: "41 days you showed up") {
-                StreakFlame(days: 41, size: 44)
+/// The streak sheet's parts in their states, for previews, the gallery and the snapshot tests: the whole sheet with a
+/// missed day open (one thing made it one), and a month whose missed day had three.
+public struct StreakSheetStates: View {
+    public enum Part: Sendable {
+        /// The count, a month with every kind of day and the 17th open, never miss twice, and the tiles.
+        case oneReason
+        /// The month alone, with the 8th open: a promise you didn't keep and two things you didn't answer.
+        case threeReasons
+        /// The month with the 17th open, and the tiles: the parts whose layout changes at large text sizes.
+        case monthAndTiles
+    }
+
+    let part: Part
+
+    public init(_ part: Part = .oneReason) { self.part = part }
+
+    static let rule =
+        "Each day you do something for a friend adds 1 to your streak. A day you leave something unanswered or break "
+        + "a promise is a missed day: it adds nothing. Miss 2 days in a row and your streak starts over. A day with "
+        + "nothing due and nothing done doesn’t count either way."
+
+    public var body: some View {
+        switch part {
+        case .oneReason:
+            VStack(spacing: NudgeSpace.m) {
+                SheetCount("41", caption: "days in a row", label: "41 days in a row") {
+                    StreakFlame(days: 41, size: 44)
+                }
+                november
+                RuleCard("Never miss twice", words: Self.rule, systemImage: "flame")
+                tiles
             }
+        case .threeReasons:
             StreakMonth(
-                name: "November", missed: "1 missed day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 0,
-                days: (1...30).map { day in
+                name: "December", missed: "You missed 1 day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
+                days: (1...31).map { day in
                     StreakDay(
-                        id: "2026-11-\(day)", number: day,
-                        result: day == 17 ? .missed : day == 9 ? .quiet : day < 26 ? .showedUp : .notSettled,
-                        isToday: day == 26, date: "Tue, Nov 17",
-                        why: day == 17 ? "‘Bring Noah some soup’ wasn’t answered." : nil)
-                })
-            RuleCard(
-                "Never miss twice",
-                words: "A missed day adds nothing. Two missed days in a row start it over. Quiet days, with everything "
-                    + "answered and nothing done, change nothing.", systemImage: "flame")
-            StatTiles([
-                .init("Best", "41 days"), .init("Showed up", "212 days"), .init("Next milestone", "50 · in 9 days"),
-            ])
+                        id: "2026-12-\(day)", number: day,
+                        result: day == 8 ? .missed : day == 6 ? .quiet : day < 15 ? .showedUp : .notSettled,
+                        isToday: day == 15, date: "Tue, Dec 8",
+                        left: day == 8
+                            ? [
+                                .init("Basketball", "You didn’t keep this promise."),
+                                .init("Text Sam about Friday", "You didn’t answer it."),
+                                .init("Call Mom", "You didn’t answer it."),
+                            ] : [])
+                }, showing: "2026-12-8")
+        case .monthAndTiles:
+            VStack(spacing: NudgeSpace.m) {
+                november
+                tiles
+            }
         }
+    }
+
+    private var november: some View {
+        StreakMonth(
+            name: "November", missed: "You missed 1 day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 0,
+            days: (1...30).map { day in
+                StreakDay(
+                    id: "2026-11-\(day)", number: day,
+                    result: day == 17 ? .missed : day == 9 ? .quiet : day < 26 ? .showedUp : .notSettled,
+                    isToday: day == 26, date: "Tue, Nov 17",
+                    left: day == 17 ? [.init("Bring Noah some soup", "You didn’t answer it.")] : [])
+            }, showing: "2026-11-17")
+    }
+
+    private var tiles: some View {
+        StatTiles([.init("Best streak", "41 days"), .init("In all", "212 days"), .init("Next milestone", "50 days")])
     }
 }
 
-#Preview("Streak sheet parts") {
+#Preview("Streak sheet, one reason") {
     ScrollView { StreakSheetStates().padding(NudgeSpace.l) }.background(NudgeColor.sky)
 }
 
-#Preview("Streak sheet parts, dark") {
+#Preview("Streak sheet, dark") {
     ScrollView { StreakSheetStates().padding(NudgeSpace.l) }.background(NudgeColor.sky).preferredColorScheme(.dark)
+}
+
+#Preview("A missed day with three reasons") {
+    ScrollView { StreakSheetStates(.threeReasons).padding(NudgeSpace.l) }.background(NudgeColor.sky)
+}
+
+#Preview("Largest text") {
+    ScrollView { StreakSheetStates().padding(NudgeSpace.l) }.background(NudgeColor.sky)
+        .dynamicTypeSize(.accessibility5)
 }
 
 #Preview("A month just started") {
@@ -277,24 +365,12 @@ struct StreakSheetStates: View {
 
 #Preview("A missed day in the last week, tapped") {
     StreakMonth(
-        name: "December", missed: "1 missed day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
+        name: "December", missed: "You missed 1 day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 2,
         days: (1...31).map {
             StreakDay(
                 id: "d\($0)", number: $0, result: $0 == 29 ? .missed : .showedUp, date: "Tue, Dec 29",
-                why: "Broke Basketball with Sam.")
+                left: [.init("Basketball with Sam", "You didn’t keep this promise.")])
         }, showing: "d29"
-    )
-    .padding(NudgeSpace.l).background(NudgeColor.sky)
-}
-
-#Preview("A missed day, tapped") {
-    StreakMonth(
-        name: "November", missed: "1 missed day", weekdays: ["S", "M", "T", "W", "T", "F", "S"], leading: 0,
-        days: (1...30).map {
-            StreakDay(
-                id: "d\($0)", number: $0, result: $0 == 17 ? .missed : $0 < 26 ? .showedUp : .notSettled,
-                isToday: $0 == 26, date: "Tue, Nov 17", why: "‘Bring Noah some soup’ wasn’t answered.")
-        }, showing: "d17"
     )
     .padding(NudgeSpace.l).background(NudgeColor.sky)
 }
