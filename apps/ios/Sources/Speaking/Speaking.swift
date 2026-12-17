@@ -7,12 +7,17 @@ import Observation
 /// After ✓ your raw words go in the box at once, and the server's tidied words replace them a moment later. Tidying is
 /// the only AI call, and only the server makes it.
 @MainActor @Observable final class Speaking {
-    /// Talking now: the listening bar shows in place of the box.
-    private(set) var listening = false
+    /// Where you're talking now, if anywhere: that box shows the listening bar in its place.
+    private(set) var listeningIn: Place?
+    var listening: Bool { listeningIn != nil }
     /// How loud you've been lately, oldest first, for the waveform.
     private(set) var levels: [CGFloat] = []
     /// How long you've talked.
     private(set) var elapsed: Duration = .zero
+
+    /// The two boxes with a mic. One microphone serves both, so each shows and stops only its own recording (from
+    /// /code-review: the chat opening by itself showed Today's).
+    enum Place: Sendable { case today, chat }
 
     /// Where the words go and what to say when something's wrong: the chat's box, or Today's docked box.
     struct Box {
@@ -25,7 +30,11 @@ import Observation
     private let listener: any Listening
     private let clock: any Clock<Duration>
     private var box: Box?
-    /// Starting or finishing: the microphone is busy, so another tap waits.
+    /// The microphone is starting (asking permission, or downloading the speech model) for this box.
+    private var startingIn: Place?
+    /// A call, Siri or the app leaving the screen took the microphone while it was starting (from the Claude review).
+    private var interruptedWhileStarting = false
+    /// Starting, finishing or cancelling: the microphone is busy, so another tap waits.
     private var turning = false
     /// Bumped whenever listening stops, so the timer of an earlier recording never finishes a later one.
     private var session = 0
@@ -36,21 +45,38 @@ import Observation
         self.clock = clock
     }
 
-    /// The mic: starts listening, with the words to go into `box` after ✓.
-    func start(into box: Box) async {
-        guard !listening, !turning else { return }
+    /// The mic in `place`: starts listening, with the words to go into `box` after ✓.
+    func start(in place: Place, into box: Box) async {
+        guard listeningIn == nil, startingIn == nil, !turning else { return }
+        startingIn = place
+        interruptedWhileStarting = false
+        let mine = session
         turning = true
         defer { turning = false }
         do {
-            try await listener.start { [weak self] level in self?.heard(level) }
+            try await listener.start { [weak self] level in
+                self?.heard(level)
+            } interrupted: { [weak self] in
+                self?.interrupted()
+            }
         } catch {
+            if session == mine { startingIn = nil }
             box.say((error as? ListeningProblem)?.words ?? SpeakingWords.couldntListen)
             return
+        }
+        // The box went away while the microphone was starting: it never records with nothing on screen (from
+        // /code-review).
+        guard session == mine else { return await listener.cancel() }
+        startingIn = nil
+        // Nothing was recorded yet, so there are no words to keep: it's a start that didn't work.
+        if interruptedWhileStarting {
+            box.say(SpeakingWords.couldntListen)
+            return await listener.cancel()
         }
         self.box = box
         levels = []
         elapsed = .zero
-        listening = true
+        listeningIn = place
         session += 1
         tick(session)
     }
@@ -68,23 +94,42 @@ import Observation
         let raw = typed.isEmpty ? heard : typed + " " + heard
         box.set(raw)
         guard case .saved(let tidy) = await SpeakingCalls.tidy(api, heard), tidy.tidied else {
-            return box.say(SpeakingWords.notTidied)
+            // Before Allow nothing is tidied, and that's no news: Nudge asks for its OK when the words are sent, as
+            // for typed words (spec 010, decision 8).
+            if await SpeakingCalls.allowed(api) != false { box.say(SpeakingWords.notTidied) }
+            return
         }
         guard box.get() == raw else { return }
         box.set(typed.isEmpty ? tidy.text : typed + " " + tidy.text)
     }
 
-    /// ✕: the recording is thrown away and nothing goes in the box.
-    func cancel() async {
-        guard listening else { return }
+    /// ✕, or `place`'s box going away: the recording is thrown away and nothing goes in the box. A start still on its
+    /// way stops too. Another box's recording is left alone.
+    func cancel(in place: Place? = nil) async {
+        if let startingIn, place == nil || place == startingIn {
+            self.startingIn = nil
+            session += 1
+            return
+        }
+        guard let listeningIn, place == nil || place == listeningIn else { return }
         stop()
         turning = true
         await listener.cancel()
         turning = false
     }
 
+    /// A call, Siri or the app leaving the screen: a recording finishes with the words so far, and a start still on
+    /// its way is remembered for when it returns.
+    private func interrupted() {
+        if listening {
+            Task { await finish() }
+        } else if startingIn != nil {
+            interruptedWhileStarting = true
+        }
+    }
+
     private func stop() {
-        listening = false
+        listeningIn = nil
         session += 1
     }
 
@@ -108,8 +153,11 @@ import Observation
 
 /// The microphone and the speech-to-text behind it. `SpeechListener` is Apple's, on the phone; tests use a fake.
 @MainActor protocol Listening: AnyObject {
-    /// Starts listening; `level` gets how loud it is (0 to 1) as you talk. Throws a `ListeningProblem` it can explain.
-    func start(level: @escaping @MainActor (CGFloat) -> Void) async throws
+    /// Starts listening; `level` gets how loud it is (0 to 1) as you talk, and `interrupted` is called if something
+    /// else takes the microphone (a call, Siri, the app going to the background). Throws a `ListeningProblem` it can
+    /// explain.
+    func start(level: @escaping @MainActor (CGFloat) -> Void, interrupted: @escaping @MainActor () -> Void)
+        async throws
     /// Stops, and answers every word heard.
     func finish() async -> String
     /// Stops and forgets what was heard.
@@ -149,5 +197,11 @@ enum SpeakingCalls {
             case .undocumented(let status, _): return Saving.undocumented(status)
             }
         } catch { return Saving.thrown(error) }
+    }
+
+    /// GET /v1/me: whether Allow was ever tapped; nil when it couldn't be read.
+    static func allowed(_ api: Client) async -> Bool? {
+        guard case .ok(let ok) = try? await api.getMe(), let me = try? ok.body.json else { return nil }
+        return me.agentConsent
     }
 }

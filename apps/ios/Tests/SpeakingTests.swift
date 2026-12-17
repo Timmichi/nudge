@@ -10,12 +10,28 @@ import Testing
     final class FakeListener: Listening {
         var words = ""
         var problem: ListeningProblem?
+        /// Start waits for `letStart()`, as while iOS asks for the microphone.
+        var startWaits = false
         private(set) var finished = false
         private(set) var cancelled = false
+        private(set) var interrupt: (@MainActor () -> Void)?
+        private var waiting: CheckedContinuation<Void, Never>?
 
-        func start(level: @escaping @MainActor (CGFloat) -> Void) async throws {
+        func start(level: @escaping @MainActor (CGFloat) -> Void, interrupted: @escaping @MainActor () -> Void)
+            async throws
+        {
+            interrupt = interrupted
+            if startWaits { await withCheckedContinuation { waiting = $0 } }
             if let problem { throw problem }
             level(0.5)
+        }
+        func letStart() {
+            waiting?.resume()
+            waiting = nil
+        }
+        /// Waits, in real time (up to 5 s), until start is waiting.
+        func startIsWaiting() async {
+            for _ in 0..<5000 where waiting == nil { try? await Task.sleep(for: .milliseconds(1)) }
         }
         func finish() async -> String {
             finished = true
@@ -54,7 +70,7 @@ import Testing
         let held = FakeServer.Held(Self.tidy("Dinner with Noah on Wednesday."))
         let (speaking, _) = speaking([.held(held)])
         listener.words = "um dinner with noah tuesday no wednesday"
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         let finishing = Task { await speaking.finish() }
         await held.sent()
 
@@ -69,7 +85,7 @@ import Testing
         let held = FakeServer.Held(Self.tidy("Dinner with Noah."))
         let (speaking, _) = speaking([.held(held)])
         listener.words = "dinner with noah"
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         let finishing = Task { await speaking.finish() }
         await held.sent()
         place.text = "Dinner with Noah and Sam"
@@ -85,7 +101,7 @@ import Testing
         let (speaking, server) = speaking([Self.tidy("Friday at 7.")])
         place.text = "Dinner with Noah"
         listener.words = "friday at 7"
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         await speaking.finish()
 
         #expect(place.text == "Dinner with Noah Friday at 7.")
@@ -99,11 +115,24 @@ import Testing
     func notTidiedKeepsYourWordsAndSaysSo(_ answer: FakeServer.Answer) async {
         let (speaking, _) = speaking([answer])
         listener.words = "hi noah"
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         await speaking.finish()
 
         #expect(place.text == "hi noah")
         #expect(place.said == [SpeakingWords.notTidied])
+    }
+
+    /// Before Allow nothing is tidied, and no line says so: Nudge asks for its OK when the words are sent (spec 010,
+    /// decision 8, option B). Break: "Not tidied" on every recording before Allow.
+    @Test func beforeAllowTheWordsStayWithNoLine() async {
+        let me = FakeServer.Answer.json(.ok, #"{"id":"u1","timeZone":"America/Los_Angeles","agentConsent":false}"#)
+        let (speaking, _) = speaking([Self.tidy("hi noah", tidied: false), me])
+        listener.words = "hi noah"
+        await speaking.start(in: .chat, into: place.box)
+        await speaking.finish()
+
+        #expect(place.text == "hi noah")
+        #expect(place.said.isEmpty)
     }
 
     /// It stops by itself at 2:00, never earlier (spec 010, decision 9), and your words go in as after ✓. Break:
@@ -111,7 +140,7 @@ import Testing
     @Test func itStopsByItselfAt2Minutes() async {
         let (speaking, _) = speaking([Self.tidy("All of it.")])
         listener.words = "all of it"
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         for _ in 0..<119 {
             await clock.waitForSleepers()
             clock.advance(by: .seconds(1))
@@ -131,7 +160,7 @@ import Testing
     @Test func throwingItAwayPutsNothingInTheBox() async {
         let (speaking, server) = speaking([])
         listener.words = "never mind"
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         await speaking.cancel()
 
         #expect(listener.cancelled)
@@ -145,16 +174,73 @@ import Testing
     @Test func noMicrophoneSaysWhatToDo() async {
         let (speaking, _) = speaking([])
         listener.problem = .noMicrophone
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
 
         #expect(!speaking.listening)
         #expect(place.said == [ListeningProblem.noMicrophone.words])
     }
 
+    /// The chat closed while iOS asked for the microphone: once it's allowed, the mic turns off again instead of
+    /// recording with nothing on screen (from /code-review). Break: listening starting for a box that's gone.
+    @Test func closingTheBoxWhileTheMicStartsTurnsItOff() async {
+        let (speaking, _) = speaking([])
+        listener.startWaits = true
+        let starting = Task { await speaking.start(in: .chat, into: place.box) }
+        await listener.startIsWaiting()
+        await speaking.cancel(in: .chat)
+        listener.letStart()
+        await starting.value
+
+        #expect(!speaking.listening)
+        #expect(listener.cancelled)
+    }
+
+    /// A call while the mic is still starting (iOS asking for the microphone, or the speech model downloading) ends
+    /// the start, and the box says so (from the Claude review). Break: the bar showing on a dead microphone.
+    @Test func aCallWhileTheMicStartsEndsIt() async throws {
+        let (speaking, _) = speaking([])
+        listener.startWaits = true
+        let starting = Task { await speaking.start(in: .chat, into: place.box) }
+        await listener.startIsWaiting()
+        let interrupt = try #require(listener.interrupt)
+        interrupt()
+        listener.letStart()
+        await starting.value
+
+        #expect(!speaking.listening)
+        #expect(listener.cancelled)
+        #expect(place.said == [SpeakingWords.couldntListen])
+    }
+
+    /// One microphone, two boxes: talking in Today's box shows only there, and the chat closing leaves it alone (from
+    /// /code-review). Break: the chat showing Today's recording, or throwing it away.
+    @Test func eachBoxSeesAndStopsOnlyItsOwn() async {
+        let (speaking, _) = speaking([])
+        await speaking.start(in: .today, into: place.box)
+        await speaking.cancel(in: .chat)
+
+        #expect(speaking.listeningIn == .today)
+        #expect(!listener.cancelled)
+    }
+
+    /// A call or the app going to the background finishes the recording: what you said so far goes in the box (from
+    /// /code-review). Break: the timer running on after the microphone stopped.
+    @Test func anInterruptionFinishesWithTheWordsSoFar() async throws {
+        let (speaking, _) = speaking([Self.tidy("Dinner with Noah.")])
+        listener.words = "dinner with noah"
+        await speaking.start(in: .chat, into: place.box)
+        let interrupt = try #require(listener.interrupt)
+        interrupt()
+        for _ in 0..<5000 where place.text != "Dinner with Noah." { try? await Task.sleep(for: .milliseconds(1)) }
+
+        #expect(!speaking.listening)
+        #expect(place.text == "Dinner with Noah.")
+    }
+
     /// ✓ with nothing heard: a line says so, and nothing is sent. Break: an empty tidy call, or a silent ✓.
     @Test func nothingHeardSaysSo() async {
         let (speaking, server) = speaking([])
-        await speaking.start(into: place.box)
+        await speaking.start(in: .chat, into: place.box)
         await speaking.finish()
 
         #expect(place.said == [SpeakingWords.nothingHeard])
