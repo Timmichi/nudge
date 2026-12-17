@@ -70,7 +70,7 @@ export type TellAnswer =
 // model). nudge_unavailable: "Couldn't reach Nudge · Try again".
 export type Told =
   | { outcome: "answered"; line: string; answer: TellAnswer }
-  | { outcome: "off_topic" | "cannot_help" | "crisis" | "nudge_unavailable" };
+  | { outcome: "off_topic" | "cannot_help" | "unclear" | "crisis" | "nudge_unavailable" };
 
 // The most a message waits for its answer, the SDK's 2 quick retries included ("The AI calls").
 export const TELL_WAIT = 15_000;
@@ -105,6 +105,7 @@ send or change anything yourself, and you write no message of your own: the app 
 - answer.kind "feedback": the user tells the app's makers something about this app, Nudge: how it works or looks,
   something missing ("the calendar is confusing", "add dark mode"). Put their words in words. Anything about a
   friend's app, job or things ("Noah's app is confusing") is about the friend, never feedback.
+- answer.kind "unclear": no words to act on ("J", "Hhjk", "asdfgh").
 - answer.kind "off_topic": anything not about their friends and plans (homework, code, news, trivia, jokes, chat).
   Questions about you, your name or your feelings ("are you my friend? how are you feeling?") are always off_topic.
 - answer.kind "cannot_help": only when it is about their friends and plans and fits no card, idea or feedback. A
@@ -177,7 +178,7 @@ const Form = z.object({
     z.object({ kind: z.literal("cards"), cards: z.array(z.union([PromiseForm, ReminderForm, NoteForm])), offerNote: z.boolean() }),
     z.object({ kind: z.literal("ideas"), ideas: z.array(IdeaForm) }),
     z.object({ kind: z.literal("feedback"), words: z.string() }),
-    z.object({ kind: z.enum(["off_topic", "cannot_help", "crisis", "call_off"]) }),
+    z.object({ kind: z.enum(["off_topic", "cannot_help", "unclear", "crisis", "call_off"]) }),
   ]),
 });
 type Form = z.infer<typeof Form>;
@@ -418,6 +419,8 @@ function outcome(
   if (read === null || safety.result !== "ok") return ["failed", { outcome: "nudge_unavailable" }];
   if (read === "refused") return ["refused", { outcome: "cannot_help" }];
   if (form === null) return ["bad_answer", { outcome: "cannot_help" }];
+  // Words Nudge can't read are logged as can't help, and never a strike (Tim's answer 10, 2026-12-17).
+  if (form.outcome === "unclear") return ["cannot_help", form];
   return [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
 }
 

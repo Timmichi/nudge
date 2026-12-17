@@ -219,6 +219,15 @@ describe("tell", () => {
     });
   });
 
+  // Tim's answer 10 (2026-12-17): "J" or "Hhjk" gets the app's "I didn't catch that…", no card; it's logged as can't
+  // help, which is never a strike. Break: off topic or can't help shown, or a new result the log doesn't know.
+  it("answers unclear for words it can't read", async () => {
+    const user = await newUser();
+    const anthropic = fakeAnthropic(message({ answer: { kind: "unclear" } }));
+    expect(await tell(anthropic.ai, pool, user, ask("Hhjk"), randomUUID(), NOW)).toEqual({ outcome: "unclear" });
+    expect((await logged(user.id)).find((r) => r.purpose === "tell")?.result).toBe("cannot_help");
+  });
+
   // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:
   // "Who is Lily?" once, then not again on every message; "Which Sam do you mean?" when two friends are Sam; "Which day do you want to call Noah?" for a day it needs (spec
   // item 6); "Here's the updated plan." for a card the chat already shows; and what the card is for the rest. Break: the
