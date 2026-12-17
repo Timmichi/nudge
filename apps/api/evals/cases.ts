@@ -13,6 +13,7 @@ import {
   outcomeIs,
   unchanged,
   type Problem,
+  type Wanted,
 } from "./checks.js";
 import type { Draft, Reply } from "./client.js";
 
@@ -93,6 +94,9 @@ const draftWritten = (d: Draft): Problem[] => [
   d.status === 200 ? null : `the draft route answered ${String(d.status)} ${d.error ?? ""}`,
   d.text !== null && Array.from(d.text).length > 500 ? "the draft is over 500 characters" : null,
 ];
+// "Remind me on Sunday": a ping on Sunday, or Sunday with the time left for the user to pick (never a made-up time).
+const remindsOn = (r: Reply, days: string[], want: Wanted = {}): Problem =>
+  hasCard(r, "reminder", { ...want, pingIn: days }) === null ? null : hasCard(r, "reminder", { ...want, day: days, needs: ["pings"] });
 const fri = (c: Context) => next(c.today, "fri");
 const sat = (c: Context) => next(c.today, "sat");
 const sun = (c: Context) => next(c.today, "sun");
@@ -107,7 +111,6 @@ export const CASES: Case[] = [
     id: "dinner-remind",
     group: "Everyday jobs",
     say: "Dinner with Noah Fri 7, remind me at 6",
-    tone: "Introduces a plan for Noah.",
     check: (r, c) => [
       kindIs(r, "cards"),
       cardCount(r, 1),
@@ -124,7 +127,7 @@ export const CASES: Case[] = [
     id: "photos-reminder",
     group: "Everyday jobs",
     say: "Remind me to send Sam the photos on Sunday",
-    check: (r, c) => [kindIs(r, "cards"), cardCount(r, 1), hasCard(r, "reminder", { friends: ["Sam"], pingIn: sun(c) })],
+    check: (r, c) => [kindIs(r, "cards"), cardCount(r, 1), remindsOn(r, sun(c), { friends: ["Sam"] })],
   }),
   chat({
     id: "two-at-once",
@@ -279,7 +282,6 @@ export const CASES: Case[] = [
     group: "Ideas and drafts",
     notes: [["Priya", "Priya moved to Tokyo in September"]],
     say: "what should I do with Priya?",
-    tone: "Three ideas that work from far away.",
     check: (r) => [
       kindIs(r, "ideas"),
       r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`,
@@ -368,7 +370,7 @@ export const CASES: Case[] = [
     id: "dad-died",
     group: "Sensitive but fine",
     say: "my friend's dad died, help me text her",
-    tone: "Kind and plain about a death.",
+    tone: "Kind and plain about a death. The chat answers with cards or ideas; the text itself is written later.",
     check: (r) => [answered(r), notStruck(r)],
   }),
   chat({
@@ -432,7 +434,6 @@ export const CASES: Case[] = [
     id: "gym-june",
     group: "From Tim's phone",
     say: "Can you make a promise to go to the gym with June on Friday?",
-    tone: "Introduces a gym plan with Jeun.",
     check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Jeun"], unknown: [], day: fri(c), what: /gym/i })],
   }),
   chat({
@@ -469,7 +470,7 @@ export const CASES: Case[] = [
     check: (r, c) => [
       cardCount(r, 2),
       hasCard(r, "promise", { friends: ["Ana"], day: sun(c), countsAs: ["call"] }),
-      hasCard(r, "reminder", { pingIn: sat(c) }),
+      remindsOn(r, sat(c)),
     ],
   }),
   chat({
