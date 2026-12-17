@@ -71,6 +71,30 @@ import Testing
         #expect(desk.status == .idle)
     }
 
+    // From /code-review: your own change, typed under the chips, is kept while the consent sheet takes Show up's place,
+    // and after Not now. Break: the words kept only in the view, so they're gone when Show up comes back.
+    @Test func aChangeYouTypedOutlivesTheConsentSheet() async throws {
+        let (desk, _) = desk([Self.drafted("Hey Sam!", left: 3), Self.noConsent, Self.consentSaved])
+        await desk.start()
+        desk.ownChange = "mention the concert on Friday"
+        await desk.change(.words(desk.ownChange))
+        try #require(desk.waitingOnConsent != nil)
+        await desk.notNow()
+        #expect(desk.ownChange == "mention the concert on Friday")
+    }
+
+    // From /code-review: Allow that can't be saved says how to go on, and the bubble stays to type in. Break: the error
+    // dropped, or the sheet left waiting with no way out.
+    @Test func anAllowThatCantBeSavedSaysHowToGoOn() async throws {
+        let down: (HTTPResponse.Status, String) = (.internalServerError, "{}")
+        let (desk, _) = desk([Self.noConsent, down, down, down])
+        await desk.start()
+        try #require(desk.waitingOnConsent != nil)
+        await desk.allow()
+        #expect(desk.waitingOnConsent == nil)
+        #expect(desk.problem == "Couldn't reach Nudge. Close this and open it again, or write your own.")
+    }
+
     // Break: Undo still showing after you edit the words by hand, so a tap on it throws your typing away (E: "it goes
     // away once you edit the words by hand").
     @Test func undoGoesAwayOnceYouEditTheWords() async {

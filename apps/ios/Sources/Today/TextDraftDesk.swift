@@ -52,6 +52,8 @@ import Observation
 
     /// The words in the bubble: Nudge's, as you've edited them.
     var text = ""
+    /// Your own change as typed under the chips, kept here so it outlives Show up giving way to the consent sheet.
+    var ownChange = ""
     /// Changes left, once the server has said.
     private(set) var left: Int?
     private(set) var status = Status.idle
@@ -64,8 +66,6 @@ import Observation
     private(set) var waitingOnConsent: Change??
     /// Allow is on its way.
     private(set) var allowing = false
-    /// Not now was tapped: the bubble is yours to type in.
-    private(set) var declined = false
 
     private let api: Client
     private let id: String
@@ -147,6 +147,7 @@ import Observation
         case .saved(let drafted):
             show(drafted)
             status = .changed(change.done, actionId: actionId)
+            if case .words = change { ownChange = "" }
         case .refused("no_drafts_left"):
             left = 0
             status = .idle
@@ -193,7 +194,11 @@ import Observation
         allowing = false
         waitingOnConsent = nil
         guard case .saved = answer else {
-            problem = "Couldn't reach Nudge · Try again"
+            // A change is tried again from its chip; a first draft by opening Show up again.
+            problem =
+                waiting == nil
+                ? "Couldn't reach Nudge. Close this and open it again, or write your own."
+                : "Couldn't reach Nudge · Try again"
             return
         }
         if let change = waiting { await self.change(change) } else { await start() }
@@ -203,7 +208,6 @@ import Observation
     func notNow() async {
         guard waitingOnConsent != nil else { return }
         waitingOnConsent = nil
-        declined = true
         _ = await ChatCalls.consent(api, allow: false)
     }
 
