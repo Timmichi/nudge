@@ -27,20 +27,34 @@ function edits(a: string, b: string): number {
 
 const plain = (name: string): string => name.trim().toLowerCase();
 
-// How far a name is from a friend's: 0 for the same name, 1 for the start of it ("Pri" for Priya), otherwise the edits
-// to their short name or its first word ("Sam" for "Sam K."); null when it's too far to be a slip. Short names allow
-// fewer slips: from 4 letters on, 2 ("June" for Jeun); at 3, one letter added or missing ("Jon" for John) but never
-// changed ("Ben" isn't Ken); under 3, none.
+const sorted = (word: string): string => Array.from(word).sort().join("");
+
+// The slips allowed between what you wrote and a name, by the shorter of the two: from 6 letters, 2; from 4, 1
+// ("Priyah" for Priya), or 2 when it's the same letters in another order, starting the same ("June" for Jeun, Tim's
+// case); at 3, only a letter you left out ("Jon" for John), never one changed or added ("Ben" isn't Ken, "Dana" isn't
+// Ana); under 3, none. Two letters off a short name is often someone else (Kevin isn't Ken, Lily isn't Lisa, Isla isn't
+// Lisa; from /code-review).
+function slipsFrom(said: string, word: string): number | null {
+  const found = edits(said, word);
+  const shorter = Math.min(Array.from(said).length, Array.from(word).length);
+  if (shorter >= 6) return found <= 2 ? found : null;
+  const reordered = found === 2 && said[0] === word[0] && sorted(said) === sorted(word);
+  if (shorter >= 4) return found <= 1 || reordered ? found : null;
+  if (shorter === 3) return found === 1 && Array.from(said).length < Array.from(word).length ? found : null;
+  return null;
+}
+
+// How far a name is from a friend's, closest first: 0 for their whole name, 0.1 for their first name ("Sam" for "Sam
+// K.", so a friend saved as just "Sam" wins over "Sam K."; from /code-review), 0.5 for the start of it ("Pri" for
+// Priya), otherwise the slips to either (slipsFrom); null when it's too far to be a slip.
 function distance(said: string, friend: string): number | null {
   const name = plain(friend);
   const first = name.split(" ")[0] ?? name;
-  if (said === name || said === first) return 0;
-  const letters = Array.from(said).length;
-  if (letters < 3) return null;
-  if (first.startsWith(said)) return 1;
-  const found = Math.min(edits(said, name), edits(said, first));
-  if (letters > 3) return found <= 2 ? found : null;
-  return found === 1 && Array.from(first).length !== letters ? found : null;
+  if (said === name) return 0;
+  if (said === first) return 0.1;
+  if (Array.from(said).length >= 3 && first.startsWith(said)) return 0.5;
+  const found = [slipsFrom(said, name), slipsFrom(said, first)].filter((n) => n !== null);
+  return found.length === 0 ? null : Math.min(...found);
 }
 
 // The friend a name means: the one friend with that name, or else the one friend closest to it. Two friends with the
@@ -58,10 +72,12 @@ export function friendFor(name: string, friends: NamedFriend[]): NamedFriend | n
 }
 
 // The words with a name you wrote swapped for the friend it found, whole words only: "Go to the gym with June" becomes
-// "Go to the gym with Jeun", so the card and the saved promise spell your friend's name the way you saved it.
+// "Go to the gym with Jeun", so the card and the saved promise spell your friend's name the way you saved it. Only the
+// first time it's written: "June" later in the words may be the month (from /code-review).
 export function spelledAs(text: string, said: string, friend: NamedFriend): string {
   const name = said.trim();
   if (name === "" || plain(name) === plain(friend.shortName)) return text;
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "giu"), friend.shortName);
+  // A function, so a "$" in the saved name is kept as written.
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu"), () => friend.shortName);
 }

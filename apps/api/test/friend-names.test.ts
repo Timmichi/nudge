@@ -18,6 +18,11 @@ describe("friendFor", () => {
   it("finds no one for a name too far from every friend", () => {
     expect(["Lily", "Max", "Al", "Ben", ""].map((n) => named(n))).toEqual([null, null, null, null, null]);
     expect(named("Jon", [{ id: "j", shortName: "John" }])).toBe("John");
+    // Someone else, two letters off a short name (from /code-review): Kevin and Karen aren't Ken, Dana isn't Ana, Lily
+    // isn't Lisa, Jonah isn't Noah.
+    expect(["Kevin", "Karen", "Dana", "Jonah"].map((n) => named(n))).toEqual([null, null, null, null]);
+    expect(named("Lily", [{ id: "l", shortName: "Lisa" }])).toBeNull();
+    expect(named("Isla", [{ id: "l", shortName: "Lisa" }])).toBeNull();
   });
 
   // Two Sams can't be told apart, and a name equally close to two friends asks too. Break: the first one picked.
@@ -28,6 +33,8 @@ describe("friendFor", () => {
     // The closest wins: "Sam" is exactly Sam, and the first word of "Ana K." is Ana.
     expect(named("Sam", [{ id: "a", shortName: "Sam" }, { id: "b", shortName: "Pam" }])).toBe("Sam");
     expect(named("ana", [{ id: "a", shortName: "Ana K." }, { id: "b", shortName: "Anna" }])).toBe("Ana K.");
+    // A friend saved as just "Sam" is Sam, over "Sam K." (from /code-review).
+    expect(named("Sam", [{ id: "a", shortName: "Sam K." }, { id: "b", shortName: "Sam" }])).toBe("Sam");
   });
 });
 
@@ -37,5 +44,8 @@ describe("spelledAs", () => {
     const jeun = { id: "1", shortName: "Jeun" };
     expect(spelledAs("Go to the gym with June", "June", jeun)).toBe("Go to the gym with Jeun");
     expect(spelledAs("June's Junebug party", "june", jeun)).toBe("Jeun's Junebug party");
+    // Only the first time: the second "June" may be the month. A "$" in a saved name is kept (from /code-review).
+    expect(spelledAs("Gym with June on June 5", "June", jeun)).toBe("Gym with Jeun on June 5");
+    expect(spelledAs("Call Kesy", "Kesy", { id: "2", shortName: "Ke$$y" })).toBe("Call Ke$$y");
   });
 });

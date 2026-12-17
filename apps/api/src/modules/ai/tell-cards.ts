@@ -81,7 +81,13 @@ function matched(names: string[], friends: Context["friends"]) {
       spell.push((text) => spelledAs(text, name, friend));
     }
   }
-  return { ids, unknown, spelled: (text: string) => spell.reduce((words, swap) => swap(words), text) };
+  // Up to max letters: a longer saved name ("Pri" to "Priya") never pushes a card over its limit; the model's own
+  // spelling stays instead (from /code-review).
+  const spelled = (text: string, max: number): string => {
+    const swapped = spell.reduce((words, swap) => swap(words), text);
+    return length(swapped) <= max ? swapped : text;
+  };
+  return { ids, unknown, spelled };
 }
 
 // The card as Nudge wrote it, without the names it was given: the app gets friends by id.
@@ -98,13 +104,15 @@ const pingsFit = (pings: PingForm[], context: Context, now: Date): pings is Ping
 function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date): Card | null {
   if (card.kind === "note") {
     const { ids, unknown, spelled } = matched(card.friend === null ? [] : [card.friend], context.friends);
-    const line = spelled(put(card.line));
+    // Spelled before put: a name in an email address you wrote ("june@x.com") stays as you wrote it, and the log's
+    // masking still finds it (from /code-review).
+    const line = put(spelled(card.line, NOTE_LINE_MAX));
     if (length(line) < 1 || length(line) > NOTE_LINE_MAX) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
   const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
-  const what = spelled(put(card.what));
-  const details = spelled(put(card.details));
+  const what = put(spelled(card.what, card.kind === "promise" ? TITLE_MAX : REMINDER_WHAT_MAX));
+  const details = put(spelled(card.details, DETAILS_MAX));
   if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsFit(card.pings, context, now)) return null;
   if (card.kind === "promise") {
     const needed = new Set(card.needed);

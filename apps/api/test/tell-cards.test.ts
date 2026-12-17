@@ -58,6 +58,16 @@ describe("checkedCards", () => {
     const gym = { ...promise, what: "Go to the gym with June", details: "June's gym", friends: ["June", " "] };
     const [card] = checkedCards([gym], { ...context, friends }, same, NOW) ?? [];
     expect(card).toMatchObject({ what: "Go to the gym with Jeun", details: "Jeun's gym", friendIds: [JEUN], unknownNames: [] });
+    // An email address you wrote keeps its spelling: the name is swapped before the address is put back, so the log's
+    // masking still finds it. A longer saved name that would go over 40 keeps the model's spelling (from /code-review).
+    const email = { ...gym, what: "Email Jeun", details: "Write to [email 1]" };
+    const putBack = (text: string) => text.replace("[email 1]", "june@x.com");
+    const [mailed] = checkedCards([email], { ...context, friends }, putBack, NOW) ?? [];
+    expect(mailed).toMatchObject({ details: "Write to june@x.com" });
+    const priya = [{ id: JEUN, shortName: "Priya" }];
+    const full = { ...promise, what: `Call Pri ${"x".repeat(31)}`, friends: ["Pri"] };
+    const [long] = checkedCards([full], { ...context, friends: priya }, same, NOW) ?? [];
+    expect(long).toMatchObject({ what: full.what, friendIds: [JEUN] });
   });
 
   // Decision 9: 1 to 5 cards; a promise's What ≤ 40 as when you type a promise (Tim, 2026-12-16), a reminder's ≤ 140,
