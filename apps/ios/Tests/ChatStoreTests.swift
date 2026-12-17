@@ -307,6 +307,28 @@ import Testing
         #expect(store.items.last?.body == .nudge(line: ChatWords.changedSince, fromAI: false, turn: nil))
     }
 
+    /// Asking again for the same thing (Tim on staging, 2026-12-16: "gym with June on Friday", twice) brings the same
+    /// card down under Nudge's new line, so the line never stands alone with its card out of sight. Still one card.
+    /// Break: the card left further up and only the line shown, or a second copy added.
+    @Test func theSameCardAgainMovesUnderTheNewLine() async throws {
+        let (store, _) = store([
+            Self.dinner(on: "2026-12-18"), Self.outcome("cannot_help"), Self.dinner(on: "2026-12-18"),
+        ])
+        await store.send("Dinner with Noah Fri 7")
+        await store.send("hmm")
+        await store.send("Dinner with Noah Fri 7")
+
+        #expect(cards(store).count == 1)
+        let lastTwo = store.items.suffix(2).map(\.body)
+        guard case .nudge("Here's a plan for Noah.", true, _)? = lastTwo.first,
+            case .card(let card, nil)? = lastTwo.last
+        else {
+            Issue.record("the card isn't under the new line")
+            return
+        }
+        #expect(card.what == "Dinner with Noah")
+    }
+
     /// Two cards for Noah in one answer are two cards. Break: the second card overwriting the first (from
     /// /code-review).
     @Test func twoCardsForOneFriendInOneAnswerStayTwo() async {
