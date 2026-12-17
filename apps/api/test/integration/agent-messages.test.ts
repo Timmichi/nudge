@@ -72,7 +72,8 @@ describe("POST /v1/agent/messages", () => {
     const card = { kind: "promise", what: "Dinner with Noah", details: "Call 415 555 0132", friendIds: [noah], unknownNames: [] };
     expect(first.json()).toMatchObject({
       outcome: "answered",
-      line: "Dinner with Noah tonight at 7 PM.",
+      // Nudge writes the line, never the model (Tim, 2026-12-16: the model's said "Added…" while nothing was saved).
+      line: "Here's a plan for Noah.",
       answer: { kind: "cards", cards: [card] },
     });
     const calls = sent.length;

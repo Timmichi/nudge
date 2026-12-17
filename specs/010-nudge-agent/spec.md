@@ -65,7 +65,12 @@ decision, with their own tests).
   rainbow droplets (preview `nudge-shots/logo/round6-cooking.mp4`). With Reduce Motion, a slow fade instead. The
   mark and the animation are a NudgeUI change: their own PR with previews, approved before anything uses them.
 - **Voice:** one short, warm line before the cards, with the friend's name, no emoji, at most 100 characters ("Here's
-  a plan for Noah."). No human name, no personality, never asks how you feel.
+  a plan for Noah."). No human name, no personality, never asks how you feel. The server writes this line from the
+  answer, never the model, so it can't say something was done when nothing was saved (Tim, 2026-12-16: "Added a
+  promise…" with no card): "Here's a plan for Noah.", "Here's a note and a reminder for Noah.", "Here are 3 ideas for
+  Sam.", "Here's the updated plan." for a card the chat already shows, "Which day do you want to call Noah?" for a
+  missing day, "When do you want the reminder?", "Who is Lily?", "Which Sam do you mean?" and "Want to send that as
+  feedback?".
 - **Speaking** (Q29, decided 2026-12-14): **tap** the mic to start, ✓ to finish, ✕ to throw it away; there is no
   hold-to-talk anywhere. The box becomes a listening bar (✕, a waveform, a timer, ✓), with no words while talking.
   The same mic in the Text draft's Change it field (F6) waits (Later): it changes the approved Text draft piece.
@@ -203,7 +208,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 | Purpose | When | Answer form |
 |---|---|---|
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ line, answer }`, answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; plus `offerNote` when the message reads like a note), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; plus `offerNote` when the message reads like a note), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |
@@ -216,7 +221,10 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   in another order starting the same ("June" for Jeun), two letters off in names of 6 letters or more, and in a
   3-letter name only a letter left out ("Jon" for John). So Ben is never Ken, Kevin never Ken, Lily never Lisa.
   Exactly one closest friend takes the card, spelled as you saved them ("Go to the gym with Jeun"; Tim, 2026-12-16).
-  Otherwise the name becomes "Who is Lily?" with Needed.
+  Otherwise the name becomes "Who is Lily?" with Needed, or "Which Sam do you mean?" when it's the first name of two
+  friends. A question is asked once, not on every message.
+- The weekday names of today and the next 6 days go with each message, so "Friday" is this Friday (Tim's card was
+  for Friday Dec 25 when he meant Dec 18).
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 

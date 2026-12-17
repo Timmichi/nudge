@@ -88,7 +88,8 @@ const dinner = {
 const cards = (...list: unknown[]) => ({ line: "Here's dinner with Noah on Fri Jul 18.", answer: { kind: "cards", cards: list, offerNote: false } });
 
 describe("tell", () => {
-  // Spec: cards come back with your friends matched ("Who is Lily?" for a name that isn't one, or is two of them), your
+  // Spec: cards come back with your friends matched ("Who is Lily?" for a name that isn't one, or is two of them, as the
+  // line too), your
   // phone number put back, and both calls logged by the message's actionId with its words. Break: names passed through
   // as text, a number lost, or the safety check not run beside it.
   it("answers cards with your friends matched and your details put back", async () => {
@@ -98,7 +99,8 @@ describe("tell", () => {
     const told = await tell(anthropic.ai, pool, user, ask("Dinner with Noah Fri 7, remind me at 6, call 415 555 0132"), actionId, NOW);
     expect(told).toEqual({
       outcome: "answered",
-      line: "Here's dinner with Noah on Fri Jul 18.",
+      // Lily isn't a friend and Sam is two of them, so Nudge asks who they are.
+      line: "Who are Lily and Sam?",
       answer: {
         kind: "cards",
         offerNote: false,
@@ -117,6 +119,60 @@ describe("tell", () => {
     expect(rows[1]?.input_text).toBe("Dinner with Noah Fri 7, remind me at 6, call [phone 1]");
     // Kept words are masked both ways (decision 10): the answer's number is a marker too.
     expect([rows[1]?.output_text?.includes("[phone 1]"), rows[1]?.output_text?.includes("555")]).toEqual([true, false]);
+  });
+
+  // Tim, 2026-12-16, on staging: "Can you make a promise to go to the gym with June on Friday?" (his friend is Jeun).
+  // Nudge said "Added a promise to go to the gym with June on Friday." while nothing was saved, and its card was for a
+  // stranger called June, on the wrong Friday. Now Nudge writes its own line (it only proposes, decision 1), June is
+  // taken as Jeun and spelled so, and the request lists the week's days by name, so "Friday" is a date the model reads
+  // instead of works out. Break: the model's claim shown, June left unmatched, or no week sent.
+  it("never claims it saved anything, and takes June for Jeun", async () => {
+    const user = await newUser();
+    const JEUN = randomUUID();
+    const gym = { ...dinner, what: "Go to the gym with June", details: "", time: null, friends: ["June"], pings: [] };
+    const tim = fakeAnthropic(
+      message({ line: "Added a promise to go to the gym with June on Friday.", answer: { kind: "cards", cards: [gym], offerNote: false } }),
+    );
+    const text = "Can you make a promise to go to the gym with June on Friday?";
+    expect(await tell(tim.ai, pool, user, { ...ask(text), friends: [{ id: JEUN, shortName: "Jeun" }] }, randomUUID(), NOW)).toMatchObject({
+      outcome: "answered",
+      line: "Here's a plan for Jeun.",
+      answer: { kind: "cards", cards: [{ what: "Go to the gym with Jeun", day: "2031-07-18", friendIds: [JEUN], unknownNames: [] }] },
+    });
+    const content = tim.sent.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS)?.messages[0]?.content;
+    const first = Array.isArray(content) ? content[0] : undefined;
+    const sent = JSON.parse(first?.type === "text" ? first.text : "{}") as { week?: unknown[] };
+    expect(sent.week).toContainEqual({ day: "2031-07-18", weekday: "Friday" });
+  });
+
+  // Nudge writes the line from the answer (spec, "How it looks and sounds"), never the model, whatever the model says:
+  // "Who is Lily?" once, then not again on every message; "Which Sam do you mean?" when two friends are Sam; "Which day do you want to call Noah?" for a day it needs (spec
+  // item 6); "Here's the updated plan." for a card the chat already shows; and what the card is for the rest. Break: the
+  // model's line shown, or "Who is Lily?" over every answer.
+  it("writes Nudge's line itself, and asks about a stranger once", async () => {
+    const user = await newUser();
+    const lunch = { ...dinner, what: "Lunch with Lily", friends: ["Lily", "lily", ""] };
+    const said = async (line: string, answer: object, turns: TellAsk["turns"] = []) =>
+      (await tell(fakeAnthropic(message({ line, answer })).ai, pool, user, { ...ask("Lunch with Lily"), turns }, randomUUID(), NOW)) as { line?: string };
+    const cardsOf = (...list: object[]) => ({ kind: "cards", cards: list, offerNote: false });
+    expect((await said("Here's lunch with Lily.", cardsOf(lunch))).line).toBe("Who is Lily?");
+    expect((await said("Dinner with Sam.", cardsOf({ ...dinner, what: "Dinner with Sam", friends: ["sam"] }))).line).toBe(
+      "Which Sam do you mean?",
+    );
+    const asked = [{ from: "nudge" as const, text: 'Who is Lily?\npromise: "Lunch with Lily", with Lily' }];
+    expect((await said("Moved lunch to 7 PM.", cardsOf(lunch), asked)).line).toBe("Here's the updated plan.");
+    const call = { ...dinner, what: "Call Noah", friends: ["Noah"], day: null, time: null, pings: [], needed: ["day"], countsAs: "call" };
+    expect((await said("Made a call card.", cardsOf(call))).line).toBe("Which day do you want to call Noah?");
+    const before = [{ from: "nudge" as const, text: 'Here\'s a plan for Noah.\npromise: "Dinner with Noah", with Noah, on 2031-07-18' }];
+    expect((await said("Added Sam.", cardsOf({ ...dinner, friends: ["Noah"] }), before)).line).toBe("Here's the updated plan.");
+    const reminder = { kind: "reminder", what: "Call Noah", details: "", friend: "Noah", happensOn: null, pings: [{ day: "2031-07-18", time: "18:00" }], needed: [] };
+    expect((await said("Reminder set for Friday at 6 PM.", cardsOf(reminder))).line).toBe("Here's a reminder for Noah.");
+    expect((await said("Noted both.", cardsOf({ kind: "note", line: "Noah starts at Acme", friend: "Noah" }, reminder))).line).toBe(
+      "Here's a note and a reminder for Noah.",
+    );
+    expect((await said("I've sent that to the team.", { kind: "feedback", words: "Add dark mode" })).line).toBe(
+      "Want to send that as feedback?",
+    );
   });
 
   // Spec, "When Anthropic says no" and decision 9's limits: a refusal, a wrong form or a 141-character What is never
