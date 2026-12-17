@@ -82,6 +82,9 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
     }
 
     var id = UUID()
+    /// For Nudge's own lines and cards, the message they answered (or last changed them): the id the server logged the
+    /// AI call by, so a Report can be found. Nil for your words and the app's fixed lines.
+    var actionId: String?
     var body: Body
 }
 
@@ -99,7 +102,6 @@ enum ChatWords {
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
     static let changedSince = "That card changed again since. Undo its newest change first."
-    static let noMail = "Mail isn't set up on this phone. Write to support@trynudge.so."
 
     /// The three a new chat offers, different each time, with your friends' names where it can (spec 010, item 11).
     static func suggestions(friends: [String]) -> [String] {

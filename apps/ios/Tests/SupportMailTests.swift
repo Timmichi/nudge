@@ -24,4 +24,13 @@ struct SupportMailTests {
             parts.queryItems?.first { $0.name == "body" }?.value == "Dates & times #2 = confusing?\n\nNudge 1.0 (87)")
         #expect(parts.queryItems?.first { $0.name == "subject" }?.value == "Feedback about Nudge")
     }
+
+    /// Break: the id left out, so the founder can't find the AI call behind the report, or Nudge's words left out.
+    @Test func aReportHasNudgesWordsAndTheId() {
+        let mail = SupportMail.report("Here's a plan for Noah.", id: "7d1c", version: "Nudge 1.0 (87)")
+        #expect(mail.subject == "Report: something Nudge wrote")
+        #expect(mail.body.contains("Here's a plan for Noah."))
+        #expect(mail.body.contains("Its id: 7d1c"))
+        #expect(mail.body.contains("Nudge 1.0 (87)"))
+    }
 }

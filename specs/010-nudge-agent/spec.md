@@ -128,7 +128,9 @@ way past, and each has a test.
    chat, which stays open; "Not now" keeps everything working by hand, sends nothing and saves nothing, and your
    words go back in the box (Tim, 2026-12-16). The chat never saves a note by itself; only a note card's Save does. An "AI" tag on Nudge's lines and on each proposed
    card, idea and draft. **Report** on every AI item opens Mail to the support address with the item's id and words
-   filled in (the same in-app mail sheet as feedback); the founder reads reports within a few days. The support email
+   filled in (the same in-app mail sheet as feedback): press and hold one of Nudge's lines or cards, then Report. The
+   id is the message's `actionId`, which `ai_calls` keeps. A Text draft's Report waits (Later): its words are a text
+   field, where press and hold already moves the cursor; the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
 9. **Limits.** Message ≤ 2,000 characters, about 2 minutes of talking (Tim raised it from 1,000 on 2026-12-14);
    the server rejects more. Near the limit a counter shows ("1,850 / 2,000"). Pasted or spoken text is never cut:
@@ -263,6 +265,7 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
 
 ## Later
 
+- Report on a Text draft, somewhere other than press and hold (that moves the cursor in its words).
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
 - A paid tier with more AI (Q18).
