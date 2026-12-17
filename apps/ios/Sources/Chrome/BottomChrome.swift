@@ -190,7 +190,7 @@ struct BottomChrome: View {
     private var box: some View {
         VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
             makeChips
-            if let speaking, speaking.listening {
+            if let speaking, speaking.listeningIn == .today {
                 ListeningBar(
                     levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: !onToday,
                     cancel: { Task { await speaking.cancel() } }, finish: { Task { await speaking.finish() } }
@@ -207,8 +207,8 @@ struct BottomChrome: View {
                 .onAppear { typing = true }
             }
         }
-        // Putting the box away while talking throws the recording away.
-        .onDisappear { if let speaking, speaking.listening { Task { await speaking.cancel() } } }
+        // Putting the box away while talking, or while the mic starts, throws the recording away.
+        .onDisappear { if let speaking { Task { await speaking.cancel(in: .today) } } }
     }
 
     /// The mic, on the action bar or in the box (spec 010, "Speaking"): the keyboard goes, and the box opens as the
@@ -218,8 +218,8 @@ struct BottomChrome: View {
         typing = false
         let into = Speaking.Box(get: { chrome.draft }, set: { chrome.draft = $0 }, say: onSoon)
         Task {
-            await speaking.start(into: into)
-            if speaking.listening { openBox() }
+            await speaking.start(in: .today, into: into)
+            if speaking.listeningIn == .today { openBox() }
         }
     }
 

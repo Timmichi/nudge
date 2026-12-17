@@ -1,5 +1,6 @@
 import AVFoundation
 import Speech
+import UIKit
 
 /// Apple's speech-to-text on the phone (spec 010, "Speaking": SpeechAnalyzer, free, the audio never leaves the phone).
 /// It's a system framework, not an AI service, so "never call an AI model from the phone" still holds. The first time
@@ -9,8 +10,12 @@ import Speech
     private var analyzer: SpeechAnalyzer?
     private var input: AsyncStream<AnalyzerInput>.Continuation?
     private var collecting: Task<String, Never>?
+    /// A call, Siri or the app going to the background: something else has the microphone.
+    private var watching: [any NSObjectProtocol] = []
 
-    func start(level: @escaping @MainActor (CGFloat) -> Void) async throws {
+    func start(level: @escaping @MainActor (CGFloat) -> Void, interrupted: @escaping @MainActor () -> Void)
+        async throws
+    {
         guard await AVAudioApplication.requestRecordPermission() else { throw ListeningProblem.noMicrophone }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) else {
             throw ListeningProblem.language
@@ -22,20 +27,31 @@ import Speech
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
             throw ListeningProblem.language
         }
+        // Anything that fails from here on leaves nothing running: no microphone, no audio session, no analyzer
+        // (from /code-review).
+        do {
+            try await listen(with: transcriber, in: format, level: level)
+        } catch {
+            await cancel()
+            throw error
+        }
+        watch(interrupted)
+    }
 
+    private func listen(
+        with transcriber: SpeechTranscriber, in format: AVAudioFormat, level: @escaping @MainActor (CGFloat) -> Void
+    ) async throws {
+        // .record silences other sound while you talk; .duckOthers isn't allowed with it (from /code-review).
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+        try session.setCategory(.record, mode: .measurement)
         try session.setActive(true, options: .notifyOthersOnDeactivation)
 
         let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
         let engine = AVAudioEngine()
-        let heard = engine.inputNode.outputFormat(forBus: 0)
-        guard let converter = AVAudioConverter(from: heard, to: format) else { throw ListeningProblem.language }
-        engine.inputNode.installTap(
-            onBus: 0, bufferSize: 4096, format: heard,
-            block: Self.tap(Converter(converter, to: format), input: input, level: level))
-
         let analyzer = SpeechAnalyzer(modules: [transcriber])
+        self.engine = engine
+        self.analyzer = analyzer
+        self.input = input
         collecting = Task {
             var words: [String] = []
             do {
@@ -43,12 +59,33 @@ import Speech
             } catch {}
             return words.joined(separator: " ")
         }
+
+        let heard = engine.inputNode.outputFormat(forBus: 0)
+        guard let converter = AVAudioConverter(from: heard, to: format) else { throw ListeningProblem.language }
+        engine.inputNode.installTap(
+            onBus: 0, bufferSize: 4096, format: heard,
+            block: Self.tap(Converter(converter, to: format), input: input, level: level))
         try await analyzer.start(inputSequence: stream)
         engine.prepare()
         try engine.start()
-        self.engine = engine
-        self.analyzer = analyzer
-        self.input = input
+    }
+
+    /// Calls `interrupted` once when a call or Siri takes the microphone, or the app goes to the background.
+    private func watch(_ interrupted: @escaping @MainActor () -> Void) {
+        let center = NotificationCenter.default
+        let began = center.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { note in
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
+            MainActor.assumeIsolated { interrupted() }
+        }
+        let away = center.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { interrupted() }
+        }
+        watching = [began, away]
     }
 
     func finish() async -> String {
@@ -67,6 +104,8 @@ import Speech
     }
 
     private func stopMicrophone() {
+        for observer in watching { NotificationCenter.default.removeObserver(observer) }
+        watching = []
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
         input?.finish()

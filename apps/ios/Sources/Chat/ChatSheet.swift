@@ -45,7 +45,7 @@ struct ChatSheet: View {
                 MakeChips(
                     onSoftPage: true, onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
                     onNote: { store.say("Notes are coming soon") })
-                if speaking.listening {
+                if speaking.listeningIn == .chat {
                     ListeningBar(
                         levels: speaking.levels, elapsed: speaking.elapsed, onSoftPage: true,
                         cancel: { Task { await speaking.cancel() } }, finish: { Task { await speaking.finish() } })
@@ -59,8 +59,8 @@ struct ChatSheet: View {
         }
         // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
         .nudgeChatPage()
-        // Closing the chat while talking throws the recording away.
-        .onDisappear { if speaking.listening { Task { await speaking.cancel() } } }
+        // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
+        .onDisappear { Task { await speaking.cancel(in: .chat) } }
         .onAppear {
             store.startFreshIfNewDay()
             suggestions = ChatWords.suggestions(friends: friendNames)
@@ -210,7 +210,7 @@ struct ChatSheet: View {
         typing = false
         Task {
             await speaking.start(
-                into: Speaking.Box(get: { store.draft }, set: { store.draft = $0 }, say: { store.say($0) }))
+                in: .chat, into: Speaking.Box(get: { store.draft }, set: { store.draft = $0 }, say: { store.say($0) }))
         }
     }
 
