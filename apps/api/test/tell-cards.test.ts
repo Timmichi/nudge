@@ -49,6 +49,17 @@ describe("checkedCards", () => {
     expect(check({ ...note, friend: "Lily" })).toEqual([{ kind: "note", line: note.line, friendId: null, unknownNames: ["Lily"] }]);
   });
 
+  // Tim, 2026-12-16: "Can you make a promise to go to the gym with June on Friday?" with one friend, Jeun, gave a card
+  // for a stranger called June. A small slip in a name is that friend (rules/friend-names.ts), and the card's words
+  // spell the name as saved; a blank name is no one. Break: "June" left unmatched, or left in the title.
+  it("takes a slip in a name as that friend, spelled as saved", () => {
+    const JEUN = "6f1c1b7e-0000-4000-8000-000000000004";
+    const friends = [{ id: JEUN, shortName: "Jeun" }, { id: NOAH, shortName: "Noah" }];
+    const gym = { ...promise, what: "Go to the gym with June", details: "June's gym", friends: ["June", " "] };
+    const [card] = checkedCards([gym], { ...context, friends }, same, NOW) ?? [];
+    expect(card).toMatchObject({ what: "Go to the gym with Jeun", details: "Jeun's gym", friendIds: [JEUN], unknownNames: [] });
+  });
+
   // Decision 9: 1 to 5 cards; a promise's What ≤ 40 as when you type a promise (Tim, 2026-12-16), a reminder's ≤ 140,
   // Details ≤ 500, a note's line ≤ 280; and what the save routes refuse, so a card shown can always be saved. Over →
   // the whole answer is thrown away. Break: a limit off by one, a promise held to the reminder's 140, one card over
