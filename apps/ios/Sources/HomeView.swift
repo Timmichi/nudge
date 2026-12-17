@@ -27,6 +27,8 @@ struct HomeView: View {
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
     @State private var chat: ChatStore
     @State private var chatShown = false
+    /// The chat opened from the action bar: its box gets the keyboard. Opened by a send, it doesn't.
+    @State private var chatTyping = false
     /// Talking to Nudge (spec 010, "Speaking"): one microphone, for the chat's box and Today's.
     @State private var speaking: Speaking
     /// The open sheet's height, kept while it closes so it doesn't change size on the way out.
@@ -131,10 +133,17 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onSend: { text in
+                            chatTyping = false
                             chatShown = true
                             Task { await chat.send(text) }
                         },
-                        onSoon: { today.show(.note($0, detail: nil)) }
+                        onSoon: { today.show(.note($0, detail: nil)) },
+                        reopenChat: {
+                            guard chat.reopens() else { return false }
+                            chatTyping = true
+                            chatShown = true
+                            return true
+                        }
                     ) {
                         Drawer(
                             name: "You", initials: nil, streak: today.board?.streak ?? 0, stars: today.starTotal ?? 0,
@@ -216,6 +225,7 @@ struct HomeView: View {
                 .nudgeSheet(isPresented: $chatShown, height: .full) {
                     ChatSheet(
                         store: chat, speaking: speaking, friendNames: friends.all.map(\.firstName),
+                        startTyping: chatTyping,
                         onPromise: {
                             chatShown = false
                             today.newPromise(onToday: chrome.tab == .today)

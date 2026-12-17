@@ -6,15 +6,18 @@ extension View {
     /// the box is open (tap it to close), a tap outside the reminders tray or search putting it away, and the drawer
     /// under the page. Only on the tabs themselves, not on a pushed
     /// page (a friend's, Settings), so the edge swipe never fights the back swipe.
-    /// - Parameter speaking: the mic's listening; nil in the samples, where the mic does nothing.
+    /// - Parameters:
+    ///   - speaking: the mic's listening; nil in the samples, where the mic does nothing.
+    ///   - reopenChat: tapping the action bar opens today's chat instead of the box when it answers true.
     func appFrame(
         chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, onPromise: @escaping () -> Void,
-        onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void, @ViewBuilder drawer: () -> Drawer
+        onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void,
+        reopenChat: @escaping () -> Bool = { false }, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
                 chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise, onSend: onSend,
-                onSoon: onSoon, drawer: drawer()))
+                onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
     }
 }
 
@@ -25,6 +28,7 @@ private struct AppFrame: ViewModifier {
     let onPromise: () -> Void
     let onSend: (String) -> Void
     let onSoon: (String) -> Void
+    let reopenChat: () -> Bool
     let drawer: Drawer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -42,7 +46,7 @@ private struct AppFrame: ViewModifier {
             .overlay(alignment: .bottom) {
                 BottomChrome(
                     chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise,
-                    onSend: onSend, onSoon: onSoon)
+                    onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
             }
             .environment(chrome)
             .nudgeDrawer(isOpen: $chrome.drawerOpen, edgeSwipe: !chrome.boxOpen && !chrome.searchOpen && !chrome.staged)

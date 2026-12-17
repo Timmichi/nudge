@@ -106,6 +106,14 @@ import Observation
         if day != ChatDay.of(now()) { newChat() }
     }
 
+    /// Tapping the action bar opens today's chat where you left it when it has anything in it, and the bare box when
+    /// it doesn't (spec 010, "One running chat"; Tim, 2026-12-16: "when I try to open it, it just opens the text
+    /// bubble"). Past 3 AM it starts fresh first.
+    func reopens() -> Bool {
+        startFreshIfNewDay()
+        return !items.isEmpty
+    }
+
     // MARK: Sending
 
     /// The open chat as the next message sends it back: only what Nudge answered, and its answers. A message Nudge
