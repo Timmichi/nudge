@@ -55,7 +55,8 @@ struct PromiseSheet: View {
     /// follows a made one gets a new action id once what's sent changes.
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
-    /// A new promise's Who (specs/014-quick-promise): who's picked, and the name typed while choosing.
+    /// A new promise's Who (specs/014-quick-promise): who's picked, and the name typed while choosing. Words typed for
+    /// What stay in the draft while the last face is off, hidden behind the name filter, and show again on a pick.
     @State private var whoPick: WhoPick
     @State private var whoTyped = ""
     /// The title has the keyboard: a new promise's Return walks Who, What, Day and Time.
@@ -292,7 +293,10 @@ struct PromiseSheet: View {
         } footer: {
             footer
         }
-        .modifier(WalkedByReturn(on: promise == nil, typing: $titleTyping, action: titleReturn))
+        .modifier(
+            WalkedByReturn(
+                on: promise == nil, typing: $titleTyping, findsNames: whoPick.choosing, action: titleReturn)
+        )
         // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
         .keyboardStrip(step != nil) { picks }
         .disabled(saving)
@@ -395,7 +399,8 @@ struct PromiseSheet: View {
     @ViewBuilder private var footer: some View {
         if promise == nil {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
-                .disabled(!hasWords)
+                // Nobody picked is the Who step again: it waits for Me or a friend, even with words kept for What.
+                .disabled(!hasWords || whoPick.choosing)
                 // A hardware keyboard: Command-Return (spec 014, point 6).
                 .keyboardShortcut(.return, modifiers: .command)
             NudgeButton("Cancel", kind: .quiet, action: close)
@@ -754,9 +759,14 @@ extension View {
 private struct WalkedByReturn: ViewModifier {
     let on: Bool
     let typing: Binding<Bool>
+    let findsNames: Bool
     let action: () -> Void
 
     func body(content: Content) -> some View {
-        if on { content.sheetTitleReturn(.next, typing: typing, action: action) } else { content }
+        if on {
+            content.sheetTitleReturn(.next, typing: typing, findsNames: findsNames, action: action)
+        } else {
+            content
+        }
     }
 }

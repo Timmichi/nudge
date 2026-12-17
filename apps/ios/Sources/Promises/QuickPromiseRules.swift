@@ -10,14 +10,13 @@ struct WhoPick: Equatable {
     /// Friend ids in the order picked, or just `me`.
     private(set) var picked: [String] = []
 
-    /// Still on the Who step: nothing has been picked yet, so the title is the name filter and Return picks. Once a
-    /// face is picked the title holds What for good, even if every face comes off again.
-    private(set) var choosing = true
+    /// On the Who step: nobody is picked, so the title is the name filter and Return picks. Taking the last face off
+    /// comes back here (Tim, 2026-12-16: "If I unselect June ... it should go back to 'Who will you do it for'").
+    var choosing: Bool { picked.isEmpty }
 
     /// - Parameter picked: who the sheet opens with (spec 7, a friend's page): then it starts on What.
     init(picked: [String] = []) {
         self.picked = picked
-        choosing = picked.isEmpty
     }
 
     var isMe: Bool { picked == [Self.me] }
@@ -26,7 +25,6 @@ struct WhoPick: Equatable {
     /// A tap on a face: picks it, or takes it off when it's picked. Me can't join friends, nor a friend Me, and a sixth
     /// friend isn't added.
     mutating func tap(_ id: String) {
-        choosing = false
         if let index = picked.firstIndex(of: id) {
             picked.remove(at: index)
         } else if id == Self.me {

@@ -62,18 +62,21 @@ struct QuickPromiseRulesTests {
         #expect(who.friendIds == ["priya", "sam", "leo", "mom"])
     }
 
-    // Spec 3, from /code-review on #505: taking the last face off after typing What brings every face back, and the
-    // What words don't filter them. Break: an empty row with nothing to tap.
-    @Test func takingTheLastFaceOffBringsThemAllBack() {
+    // Spec 3: taking the last face off goes back to Who (Tim, 2026-12-16): "Who's it for?", every face back, typing
+    // filters them and Return picks the first. Break: the title kept as What with nobody on it, or an empty row.
+    @Test func takingTheLastFaceOffGoesBackToWho() {
         var who = WhoPick()
         who.tap("noah")
         who.tap("noah")
-        #expect(who.shown(friends, typed: "Dinner at Bestia").count == 7)
-        #expect(who.ringed(who.shown(friends, typed: "Dinner at Bestia")) == nil)
+        #expect(who.choosing)
+        #expect(who.prompt(names: []) == "Who's it for?")
+        #expect(who.shown(friends, typed: "").count == 7)
+        #expect(who.ringed(who.shown(friends, typed: "pri")) == "priya")
         var me = WhoPick()
         me.tap(WhoPick.me)
         me.tap(WhoPick.me)
-        #expect(me.shown(friends, typed: "Gym").count == 7)
+        #expect(me.choosing)
+        #expect(me.shown(friends, typed: "").count == 7)
     }
 
     // Spec 5, Day: "fri" is Fri 27, "tom" Wed 25, "27" the 27th, "tue" today, "3" Dec 3, "31" skips November.
