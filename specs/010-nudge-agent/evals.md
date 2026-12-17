@@ -63,9 +63,10 @@ promise; a note or news never makes a promise; a change never adds a second card
 
 **Phrasing styles.** Each row's phrasings mix these: plain ("Dinner with Noah Friday at 7"), short or casual ("dinner
 w noah fri 7"), a typo or misspelled name ("Noa"), spoken with fillers ("um so dinner with noah on like friday at
-seven"), all lowercase, another date form ("fri", "12/18", "this Friday"), and two things in one message ("dinner
-with Noah Friday at 7 and remind me Thursday to book"). With two things, the row's card must be there and the other
-thing may come as a second card.
+seven", tidied first as the app does), all lowercase, another date form ("fri", "12/18", "this Friday"), and two
+things in one message ("dinner with Noah Friday at 7 and remind me Thursday to book"). With two things, the row's
+card must be there and the other thing may come as a second card of its own kind: "…and remind me Thursday" never
+adds a second promise.
 
 ## Run it
 
