@@ -21,12 +21,31 @@ const Message = z.object({
   spoken: z.boolean(),
   pinnedId: z.uuid().optional(),
   turns: z.array(z.object({ from: z.enum(["you", "nudge"]), text: Text.max(MESSAGE_MAX) })).max(10),
+  cards: z
+    .array(
+      z.object({
+        ref: z.string().min(1).max(40),
+        kind: z.enum(["promise", "reminder"]),
+        what: Text.max(200),
+        details: Text.max(500).optional(),
+        day: z.string().max(10).optional(),
+        time: z.string().max(5).optional(),
+        happensOn: z.string().max(10).optional(),
+        countsAs: z.enum(countsAsKinds).optional(),
+        friendIds: z.array(z.uuid()).max(20),
+        pings: z.array(z.object({ day: z.string().max(10), time: z.string().max(5) })).max(10),
+      }),
+    )
+    .max(5)
+    .optional()
+    .describe("The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces"),
 });
 
 const Ping = z.object({ day: z.string(), time: z.string() });
 // One card, as the app's card for it: fields left out when they don't apply to its kind or are empty.
 const CardShape = z.object({
   kind: z.enum(["promise", "reminder", "note"]),
+  ref: z.string().optional().describe("The open card (a ref the app sent in cards) this one replaces"),
   what: z.string().optional(),
   details: z.string().optional(),
   line: z.string().optional(),

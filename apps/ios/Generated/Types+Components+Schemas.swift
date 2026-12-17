@@ -510,6 +510,10 @@ extension Components {
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/kind`.
                     internal var kind: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.kindPayload
+                    /// The open card (a ref the app sent in cards) this one replaces
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/ref`.
+                    internal var ref: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/what`.
                     internal var what: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/details`.
@@ -575,6 +579,7 @@ extension Components {
                     ///
                     /// - Parameters:
                     ///   - kind:
+                    ///   - ref: The open card (a ref the app sent in cards) this one replaces
                     ///   - what:
                     ///   - details:
                     ///   - line:
@@ -588,6 +593,7 @@ extension Components {
                     ///   - needed:
                     internal init(
                         kind: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.kindPayload,
+                        ref: Swift.String? = nil,
                         what: Swift.String? = nil,
                         details: Swift.String? = nil,
                         line: Swift.String? = nil,
@@ -601,6 +607,7 @@ extension Components {
                         needed: [Swift.String]? = nil
                     ) {
                         self.kind = kind
+                        self.ref = ref
                         self.what = what
                         self.details = details
                         self.line = line
@@ -615,6 +622,7 @@ extension Components {
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case kind
+                        case ref
                         case what
                         case details
                         case line
@@ -1237,6 +1245,10 @@ extension Components {
                     }
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/kind`.
                     internal var kind: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.kindPayload
+                    /// The open card (a ref the app sent in cards) this one replaces
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/ref`.
+                    internal var ref: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/what`.
                     internal var what: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/details`.
@@ -1302,6 +1314,7 @@ extension Components {
                     ///
                     /// - Parameters:
                     ///   - kind:
+                    ///   - ref: The open card (a ref the app sent in cards) this one replaces
                     ///   - what:
                     ///   - details:
                     ///   - line:
@@ -1315,6 +1328,7 @@ extension Components {
                     ///   - needed:
                     internal init(
                         kind: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.kindPayload,
+                        ref: Swift.String? = nil,
                         what: Swift.String? = nil,
                         details: Swift.String? = nil,
                         line: Swift.String? = nil,
@@ -1328,6 +1342,7 @@ extension Components {
                         needed: [Swift.String]? = nil
                     ) {
                         self.kind = kind
+                        self.ref = ref
                         self.what = what
                         self.details = details
                         self.line = line
@@ -1342,6 +1357,7 @@ extension Components {
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case kind
+                        case ref
                         case what
                         case details
                         case line

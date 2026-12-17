@@ -73,10 +73,12 @@ const ask = (text: string, about: TellAsk["about"] = null): TellAsk => ({
   timeZone: "America/New_York",
   pinned: null,
   turns: [],
+  cards: [],
   about,
 });
 const dinner = {
   kind: "promise",
+  ref: null,
   what: "Dinner with Noah",
   details: "Call [phone 1] to book",
   day: "2031-07-18",
@@ -106,7 +108,7 @@ describe("tell", () => {
         kind: "cards",
         offerNote: false,
         cards: [
-          { ...dinner, details: "Call 415 555 0132 to book", friends: undefined, friendIds: [NOAH], unknownNames: ["Lily", "Sam"] },
+          { ...dinner, ref: undefined, details: "Call 415 555 0132 to book", friends: undefined, friendIds: [NOAH], unknownNames: ["Lily", "Sam"] },
           { kind: "note", line: "Noah starts at Acme Mon", friendId: NOAH, unknownNames: [] },
         ].map((c) => JSON.parse(JSON.stringify(c)) as unknown),
       },
@@ -150,7 +152,7 @@ describe("tell", () => {
     const next = { ...dinner, day: "next Friday", time: null, pings: [{ day: "the day before", time: null }] };
     const tonight = { ...dinner, what: "Call Noah", day: "tonight", time: null, pings: [] };
     const sometime = { ...dinner, what: "See Noah", day: "sometime", time: null, pings: [], needed: [] };
-    const sunday = { kind: "reminder", what: "Send Sam the photos", details: "", friend: null, happensOn: null, pings: [{ day: "Sunday", time: null }], needed: [] };
+    const sunday = { kind: "reminder", ref: null, what: "Send Sam the photos", details: "", friend: null, happensOn: null, pings: [{ day: "Sunday", time: null }], needed: [] };
     const answer = await tell(fakeAnthropic(message(cards(next, tonight, sometime, sunday))).ai, pool, user, ask("…"), randomUUID(), NOW);
     expect(answer).toMatchObject({
       answer: {
@@ -161,6 +163,41 @@ describe("tell", () => {
           { pings: [{ day: "2031-07-20", time: "09:00" }] },
         ],
       },
+    });
+  });
+
+  // A change names the open card it replaces by the ref the app sent (Tim, 2026-12-17), so a new title or one friend
+  // fewer still lands on that card. What the model reads is names, never ids. Break: a ref passed back that the app
+  // never sent, one ref on two cards, or the line not seeing a renamed card as a change.
+  it("names the open card a change replaces by its ref", async () => {
+    const user = await newUser();
+    const open = {
+      ref: "card-1",
+      kind: "promise" as const,
+      what: "Dinner with Noah",
+      details: "Call [phone 1]",
+      day: "2031-07-18",
+      time: "19:00",
+      countsAs: "meet_up" as const,
+      friendIds: [NOAH, randomUUID()],
+      pings: [{ day: "2031-07-18", time: "18:00" }],
+    };
+    const brunch = { ...dinner, ref: "card-1", what: "Brunch with Noah", details: "", friends: ["Noah"] };
+    const anthropic = fakeAnthropic(message(cards(brunch, { ...brunch, what: "Brunch with Noah again" }, { ...dinner, ref: "card-9", friends: ["Noah"] })));
+    const told = await tell(anthropic.ai, pool, user, { ...ask("call it brunch"), cards: [open] }, randomUUID(), NOW);
+
+    const sent = JSON.parse((anthropic.sent[0]?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards: unknown[] };
+    expect(sent.cards).toEqual([
+      { ref: "card-1", kind: "promise", what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-07-18", time: "19:00", countsAs: "meet_up", friends: ["Noah"], pings: open.pings },
+    ]);
+    expect(told).toMatchObject({ outcome: "answered", line: "Here are 3 things for Noah." });
+    const shown = (told as { answer: { cards: { ref?: string }[] } }).answer.cards;
+    expect(shown.map((c) => c.ref)).toEqual(["card-1", undefined, undefined]);
+
+    const one = fakeAnthropic(message(cards(brunch)));
+    expect(await tell(one.ai, pool, user, { ...ask("call it brunch"), cards: [open] }, randomUUID(), NOW)).toMatchObject({
+      line: "Here's the updated plan.",
+      answer: { cards: [{ ref: "card-1", what: "Brunch with Noah" }] },
     });
   });
 
@@ -203,7 +240,7 @@ describe("tell", () => {
     expect((await said("Moved it.", cardsOf({ ...dinner, friends: ["Noah"] }), lower)).line).toBe("Here's the updated plan.");
     const otherFriend = [{ from: "nudge" as const, text: 'Here\'s a plan for Ana.\npromise: "Dinner with Noah", with Ana, on 2031-07-18' }];
     expect((await said("Dinner.", cardsOf({ ...dinner, friends: ["Noah"] }), otherFriend)).line).toBe("Here's a plan for Noah.");
-    const reminder = { kind: "reminder", what: "Call Noah", details: "", friend: "Noah", happensOn: null, pings: [{ day: "2031-07-18", time: "18:00" }], needed: [] };
+    const reminder = { kind: "reminder", ref: null, what: "Call Noah", details: "", friend: "Noah", happensOn: null, pings: [{ day: "2031-07-18", time: "18:00" }], needed: [] };
     expect((await said("Reminder set for Friday at 6 PM.", cardsOf(reminder))).line).toBe("Here's a reminder for Noah.");
     expect((await said("Noted both.", cardsOf({ kind: "note", line: "Noah starts at Acme", friend: "Noah" }, reminder))).line).toBe(
       "Here's a note and a reminder for Noah.",
@@ -220,7 +257,7 @@ describe("tell", () => {
   // Spec, "When Anthropic says no" and decision 9's limits: a refusal, a wrong form or a 141-character What is never
   // shown; you see "can't help". Break: any of them passed to the app.
   it("throws away a refusal, a wrong form or a 141-character What as cannot_help", async () => {
-    const tooLong = { kind: "reminder", what: "x".repeat(141), details: "", friend: null, happensOn: null, pings: [], needed: [] };
+    const tooLong = { kind: "reminder", ref: null, what: "x".repeat(141), details: "", friend: null, happensOn: null, pings: [], needed: [] };
     for (const [reply, result] of [
       [message("", "refusal"), "refused"],
       [message({ line: "Done", answer: { kind: "cards" } }), "bad_answer"],

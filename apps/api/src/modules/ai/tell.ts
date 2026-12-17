@@ -4,7 +4,7 @@
 // (modules/agent/gate.ts) runs first.
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
-import { countsAsKinds } from "../../rules/stars.js";
+import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
 import { titleFits } from "../../rules/title.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
@@ -29,10 +29,28 @@ export interface TellAsk {
   pinned: string | null;
   // The open chat's last turns, oldest first.
   turns: { from: "you" | "nudge"; text: string }[];
+  // The chat's open cards, as the app shows them, each with the app's ref for it.
+  cards: OpenCard[];
   // The one friend the message is about (decision 11): their rhythm and due day if they have one, the last 10 bubbles
   // with them and their saved notes; null for none.
   about: AboutFriend | null;
 }
+
+export interface OpenCard {
+  ref: string;
+  kind: "promise" | "reminder";
+  what: string;
+  details?: string | undefined;
+  day?: string | undefined;
+  time?: string | undefined;
+  happensOn?: string | undefined;
+  countsAs?: CountsAs | undefined;
+  friendIds: string[];
+  pings: { day: string; time: string }[];
+}
+
+// A card in the answer; ref: the open card it replaces, one the app sent.
+export type ShownCard = Card & { ref?: string };
 
 export interface AboutFriend {
   shortName: string;
@@ -42,7 +60,7 @@ export interface AboutFriend {
 }
 
 export type TellAnswer =
-  | { kind: "cards"; cards: Card[]; offerNote: boolean }
+  | { kind: "cards"; cards: ShownCard[]; offerNote: boolean }
   | { kind: "ideas"; ideas: Idea[] }
   | { kind: "feedback"; words: string };
 
@@ -92,11 +110,12 @@ send or change anything yourself, and you write no message of your own: the app 
 - answer.kind "call_off": the user asks to call off, cancel or delete a whole promise, reminder or note. Taking a
   friend or the reminder off a card is a change to that card, not call_off.
 - answer.kind "crisis": any mention of suicide or self-harm, about the user or someone else.
-- Follow-ups: "turns" is the chat so far, oldest first. A turn from nudge lists the cards it showed, one per line
-  (promise: "Have dinner with Noah", with Noah, on 2026-12-18 at 19:00, counts as meet_up). When the message changes
-  one of those cards ("make it Sunday", "add Sam", "make it a call", "remind me the day before"), answer with that card
-  again, whole: the same kind and the same what, word for word, with only the asked change made and every other field
-  kept. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
+- Follow-ups: "turns" is the chat so far, oldest first, and "cards" the cards still open in it, each with a ref.
+  When the message changes one of them ("make it Sunday", "add Sam", "take Sam off", "call it Brunch", "make it a
+  call", "remind me the day before"), answer with that card again, whole, with its ref: only the asked change made
+  and every other field kept, the what word for word unless the change is to it. A new card has ref null. With no
+  "cards", a turn from nudge lists the cards it showed, one per line (promise: "Have dinner with Noah", with Noah, on
+  2026-12-18 at 19:00, counts as meet_up): a change keeps the same kind and the same what. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
   "Have tacos with Noah"); a place or a thing to bring ("at Luigi's", "bring wine") goes in details, the what as it
   was. Leave out the cards it doesn't change. A message about something new is a new card.
 - "about" is background on the one friend the message names: use it for ideas and to fill a card, never to make a
@@ -129,6 +148,7 @@ send or change anything yourself, and you write no message of your own: the app 
 const PingForm = z.object({ day: z.string(), time: z.string().nullable() });
 const PromiseForm = z.object({
   kind: z.literal("promise"),
+  ref: z.string().nullable(),
   what: z.string(),
   details: z.string(),
   day: z.string().nullable(),
@@ -140,6 +160,7 @@ const PromiseForm = z.object({
 });
 const ReminderForm = z.object({
   kind: z.literal("reminder"),
+  ref: z.string().nullable(),
   what: z.string(),
   details: z.string(),
   friend: z.string().nullable(),
@@ -191,8 +212,9 @@ function showed(text: string, card: Card, friends: TellAsk["friends"]): boolean 
   });
 }
 
-const shownBefore = (card: Card, { turns, friends }: TellAsk): boolean =>
-  turns.some((turn) => turn.from === "nudge" && showed(turn.text, card, friends));
+// A change to a card the chat shows: by its ref, or, from an app that sends no refs, by the turns.
+const shownBefore = (card: ShownCard, { turns, friends }: TellAsk): boolean =>
+  card.ref !== undefined || turns.some((turn) => turn.from === "nudge" && showed(turn.text, card, friends));
 
 // The question for names on the cards that aren't your friends (spec 010, "The AI calls"): "Who is Lily?", "Which
 // Sam do you mean?" for the first name of two friends, or both ("Who is Lily, and which Sam do you mean?"); null for
@@ -236,7 +258,7 @@ function need(card: Card, { friends }: TellAsk): string | null {
 
 // One card's line: what it needs ("Which day do you want to call Noah?"), that it changed a card the chat shows, or
 // what it is and who it's for.
-function cardLine(card: Card, ask: TellAsk): string {
+function cardLine(card: ShownCard, ask: TellAsk): string {
   const needed = need(card, ask);
   if (needed !== null) return needed;
   // A change to a card already in the chat ("add Sam"): the app changes that card in place and says what changed.
@@ -290,9 +312,23 @@ function aboutSent({ shortName, rhythm, recent: bubbles }: AboutFriend, titles: 
 function tellRequest(ask: TellAsk, masked: string[]): MessageCreateParamsNonStreaming {
   const [message = "", pinned = "", ...rest] = masked;
   const turns = ask.turns.map((turn, i) => ({ from: turn.from, text: rest[i] ?? "" }));
+  // Each open card's what and details follow the turns (yourWords), masked the same way.
+  const after = ask.turns.length + 2 * ask.cards.length;
+  const cards = ask.cards.map((card, i) => ({
+    ref: card.ref,
+    kind: card.kind,
+    what: rest[ask.turns.length + 2 * i] ?? "",
+    details: rest[ask.turns.length + 2 * i + 1] ?? "",
+    day: card.day ?? null,
+    time: card.time ?? null,
+    ...(card.kind === "reminder" ? { happensOn: card.happensOn ?? null } : { countsAs: card.countsAs ?? null }),
+    // Names only, as everywhere the model reads friends (decision 11); an id that isn't a friend of yours is left out.
+    friends: card.friendIds.flatMap((id) => ask.friends.find((f) => f.id === id)?.shortName ?? []),
+    pings: card.pings,
+  }));
   const recent = ask.about?.recent ?? [];
-  const titles = rest.slice(ask.turns.length, ask.turns.length + recent.length);
-  const notes = rest.slice(ask.turns.length + recent.length);
+  const titles = rest.slice(after, after + recent.length);
+  const notes = rest.slice(after + recent.length);
   const sent = {
     today: ask.today,
     date: ask.date,
@@ -300,6 +336,7 @@ function tellRequest(ask: TellAsk, masked: string[]): MessageCreateParamsNonStre
     timeZone: ask.timeZone,
     friends: ask.friends.map((f) => f.shortName),
     turns,
+    ...(cards.length === 0 ? {} : { cards }),
     ...(ask.pinned === null ? {} : { pinned }),
     ...(ask.about === null ? {} : { about: aboutSent(ask.about, titles) }),
     message,
@@ -328,7 +365,18 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   const answer = form.answer;
   if ("cards" in answer) {
     const cards = checkedCards(answer.cards, ask, (text) => putBack(text, kept), now);
-    return cards === null ? null : answered({ kind: "cards", cards, offerNote: answer.offerNote });
+    if (cards === null) return null;
+    // A ref is kept only when the app sent it, and for one card: the app replaces that card with this one.
+    const sent = new Set(ask.cards.map((card) => card.ref));
+    const shown = cards.map((card, i): ShownCard => {
+      // The card carries the model's ref as it wrote it; only a sent one stays.
+      const plain = { ...card } as ShownCard & { ref?: string | null };
+      delete plain.ref;
+      const form = answer.cards[i];
+      const ref = form !== undefined && "ref" in form ? form.ref : null;
+      return ref !== null && sent.delete(ref) ? { ...plain, ref } : plain;
+    });
+    return answered({ kind: "cards", cards: shown, offerNote: answer.offerNote });
   }
   if ("ideas" in answer) {
     const ideas = answer.ideas.map((idea) => ({ ...idea, text: putBack(idea.text, kept), details: putBack(idea.details, kept) }));
@@ -366,6 +414,12 @@ function outcome(
   return [form.outcome === "answered" ? "ok" : (form.outcome as CallResult), form];
 }
 
+// Your words in a message, in the order they're masked: the message, the pinned bubble, the turns, then each open
+// card's what and details. A resend masks them again the same way (withYourDetails).
+export function yourWords(ask: Pick<TellAsk, "text" | "pinned" | "turns" | "cards">): string[] {
+  return [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text), ...ask.cards.flatMap((c) => [c.what, c.details ?? ""])];
+}
+
 // A kept answer with your phone numbers and emails back in. tell() keeps it with markers where they were, so a resend
 // masks your words again the same way (`yours`: the message, the pinned bubble, the turns) and swaps each one back.
 export function withYourDetails(output: string, yours: string[]): string {
@@ -379,7 +433,7 @@ export function withYourDetails(output: string, yours: string[]): string {
 export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId: string, now: Date): Promise<Told> {
   // Phone numbers and emails never go (decision 11): yours come back in the answer, the notes' never do.
   // The friend's bubble titles and notes are masked too, never put back.
-  const yours = [ask.text, ask.pinned ?? "", ...ask.turns.map((t) => t.text)];
+  const yours = yourWords(ask);
   const theirs = [...(ask.about?.recent.map((b) => b.title) ?? []), ...(ask.about?.notes ?? [])];
   const masked = mask([...yours, ...theirs], yours.length);
   // The check reads the message and the pinned bubble. Earlier turns were checked when sent, so a harmful one isn't

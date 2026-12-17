@@ -23620,6 +23620,125 @@ internal enum Operations {
                     internal typealias turnsPayload = [Operations.tellNudge.Input.Body.jsonPayload.turnsPayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/turns`.
                     internal var turns: Operations.tellNudge.Input.Body.jsonPayload.turnsPayload
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload`.
+                    internal struct cardsPayloadPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/ref`.
+                        internal var ref: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/kind`.
+                        internal enum kindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case promise = "promise"
+                            case reminder = "reminder"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/kind`.
+                        internal var kind: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.kindPayload
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/what`.
+                        internal var what: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/details`.
+                        internal var details: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/day`.
+                        internal var day: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/time`.
+                        internal var time: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/happensOn`.
+                        internal var happensOn: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/countsAs`.
+                        internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case text = "text"
+                            case call = "call"
+                            case think_of_them = "think_of_them"
+                            case play = "play"
+                            case give = "give"
+                            case help = "help"
+                            case meet_up = "meet_up"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/countsAs`.
+                        internal var countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload?
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/friendIds`.
+                        internal var friendIds: [Swift.String]
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pingsPayload`.
+                        internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pingsPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pingsPayload/time`.
+                            internal var time: Swift.String
+                            /// Creates a new `pingsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - time:
+                            internal init(
+                                day: Swift.String,
+                                time: Swift.String
+                            ) {
+                                self.day = day
+                                self.time = time
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case time
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pings`.
+                        internal typealias pingsPayload = [Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pings`.
+                        internal var pings: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayload
+                        /// Creates a new `cardsPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - ref:
+                        ///   - kind:
+                        ///   - what:
+                        ///   - details:
+                        ///   - day:
+                        ///   - time:
+                        ///   - happensOn:
+                        ///   - countsAs:
+                        ///   - friendIds:
+                        ///   - pings:
+                        internal init(
+                            ref: Swift.String,
+                            kind: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.kindPayload,
+                            what: Swift.String,
+                            details: Swift.String? = nil,
+                            day: Swift.String? = nil,
+                            time: Swift.String? = nil,
+                            happensOn: Swift.String? = nil,
+                            countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload? = nil,
+                            friendIds: [Swift.String],
+                            pings: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayload
+                        ) {
+                            self.ref = ref
+                            self.kind = kind
+                            self.what = what
+                            self.details = details
+                            self.day = day
+                            self.time = time
+                            self.happensOn = happensOn
+                            self.countsAs = countsAs
+                            self.friendIds = friendIds
+                            self.pings = pings
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case ref
+                            case kind
+                            case what
+                            case details
+                            case day
+                            case time
+                            case happensOn
+                            case countsAs
+                            case friendIds
+                            case pings
+                        }
+                    }
+                    /// The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cards`.
+                    internal typealias cardsPayload = [Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload]
+                    /// The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces
+                    ///
+                    /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cards`.
+                    internal var cards: Operations.tellNudge.Input.Body.jsonPayload.cardsPayload?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -23628,18 +23747,21 @@ internal enum Operations {
                     ///   - spoken:
                     ///   - pinnedId:
                     ///   - turns:
+                    ///   - cards: The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces
                     internal init(
                         actionId: Swift.String,
                         text: Swift.String,
                         spoken: Swift.Bool,
                         pinnedId: Swift.String? = nil,
-                        turns: Operations.tellNudge.Input.Body.jsonPayload.turnsPayload
+                        turns: Operations.tellNudge.Input.Body.jsonPayload.turnsPayload,
+                        cards: Operations.tellNudge.Input.Body.jsonPayload.cardsPayload? = nil
                     ) {
                         self.actionId = actionId
                         self.text = text
                         self.spoken = spoken
                         self.pinnedId = pinnedId
                         self.turns = turns
+                        self.cards = cards
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
@@ -23647,6 +23769,7 @@ internal enum Operations {
                         case spoken
                         case pinnedId
                         case turns
+                        case cards
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/content/application\/json`.
