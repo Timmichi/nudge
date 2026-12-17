@@ -107,6 +107,20 @@ import Testing
         #expect(card.actionId == secondId)
     }
 
+    /// Undo puts the card back as the first answer left it, so a Report on it is about that answer again (from
+    /// /code-review). Break: the undone message's id staying on the card it no longer matches.
+    @Test func undoPutsBackTheEarlierId() async throws {
+        let (store, server) = store([Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-20", line: "Moved it.")])
+        await store.send("Dinner with Noah Fri 7")
+        await store.send("make it Sunday")
+        let firstId = try #require(try sent(server, 0)["actionId"] as? String)
+        let you = try #require(store.items.last { if case .you = $0.body { true } else { false } })
+        store.undo(you.id)
+
+        let card = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        #expect(card.actionId == firstId)
+    }
+
     /// The card's words are yours to change before sending, and a change outlives closing the app (spec 010, "One
     /// running chat"). Break: the edit not kept, so the mail goes with Nudge's words.
     @Test func feedbackYouChangedOutlivesTheApp() async throws {

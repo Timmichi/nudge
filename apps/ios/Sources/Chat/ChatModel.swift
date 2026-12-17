@@ -64,6 +64,8 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         let before: ProposedCard
         /// The card as this message left it: Undo only puts it back while it's still so.
         let after: ProposedCard
+        /// The card's `actionId` before this message, which Undo puts back with the card, for Report.
+        var beforeActionId: String?
         var undone = false
     }
 

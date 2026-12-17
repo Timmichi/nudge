@@ -7,11 +7,18 @@ extension View {
         modifier(SupportMailModifier(mail: mail, sent: sent))
     }
 
-    /// Report on something Nudge's AI wrote (spec 010, decision 8): pressing and holding it offers Report, which opens
-    /// iOS's mail sheet to the support address with its words and the id the server logged it by. Nothing without an
-    /// id: the app's own lines aren't the AI's.
-    @ViewBuilder func reportable(_ words: String, id: String?) -> some View {
-        if let id { modifier(Reportable(words: words, id: id)) } else { self }
+    /// Report on something Nudge's AI wrote (spec 010, decision 8): pressing and holding it offers Report, which hands
+    /// `report` a mail to the support address with its words and the id the server logged it by. The mail sheet itself
+    /// belongs to the screen, not the row: a row that scrolls away would close it with your words (from /code-review).
+    /// Nothing without an id: the app's own lines aren't the AI's.
+    @ViewBuilder func reportable(_ words: String, id: String?, report: @escaping (SupportMail) -> Void) -> some View {
+        if let id {
+            contextMenu {
+                Button("Report", systemImage: "flag") { report(.report(words, id: id)) }
+            }
+        } else {
+            self
+        }
     }
 }
 
@@ -50,19 +57,5 @@ private struct SupportMailModifier: ViewModifier {
             } message: {
                 Text("Write to \(SupportMail.address).")
             }
-    }
-}
-
-private struct Reportable: ViewModifier {
-    let words: String
-    let id: String
-    @State private var mail: SupportMail?
-
-    func body(content: Content) -> some View {
-        content
-            .contextMenu {
-                Button("Report", systemImage: "flag") { mail = .report(words, id: id) }
-            }
-            .supportMail($mail)
     }
 }

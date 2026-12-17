@@ -16,7 +16,7 @@ struct ChatSheet: View {
     /// The card whose day is being picked, and the day picked so far.
     @State private var pickingDay: UUID?
     @State private var pickedDay = ""
-    /// The mail open in iOS's mail sheet, and the feedback card it's for.
+    /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
 
@@ -100,12 +100,13 @@ struct ChatSheet: View {
                     NudgeSaid(line, fromAI: false)
                 }.buttonStyle(.plain)
             } else {
-                NudgeSaid(line, fromAI: fromAI).reportable(line, id: fromAI ? item.actionId : nil)
+                NudgeSaid(line, fromAI: fromAI).reportable(line, id: fromAI ? item.actionId : nil, report: report)
             }
         case .card(let card, let saved?):
-            ChatCardSaved(saved).reportable(ChatWords.turn(card, name: store.name), id: item.actionId)
+            ChatCardSaved(saved).reportable(ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .card(let card, nil):
-            cardView(card, id: item.id).reportable(ChatWords.turn(card, name: store.name), id: item.actionId)
+            cardView(card, id: item.id).reportable(
+                ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
         case .feedback(_, true):
@@ -175,6 +176,11 @@ struct ChatSheet: View {
             }
             .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
+    }
+
+    private func report(_ mail: SupportMail) {
+        mailFor = nil
+        self.mail = mail
     }
 
     private var dayPicker: some View {

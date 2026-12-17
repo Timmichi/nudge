@@ -232,6 +232,7 @@ import Observation
             let changed = parts(changedFrom: before, to: card)
             guard !changed.isEmpty else { continue }
             let id = items[open].id
+            let beforeActionId = items[open].actionId
             items[open].body = .card(card, saved: nil)
             items[open].actionId = actionId
             light(id, changed)
@@ -240,8 +241,9 @@ import Observation
             {
                 let words = ChatWords.change(from: before, to: card, today: today(), name: name)
                 items[index].body = .you(
-                    text: text, answered: answered, change: .init(words: words, cardId: id, before: before, after: card)
-                )
+                    text: text, answered: answered,
+                    change: .init(
+                        words: words, cardId: id, before: before, after: card, beforeActionId: beforeActionId))
             }
         }
         return matched
@@ -383,6 +385,7 @@ import Observation
         // A later message (or a day picked by hand) changed it again: undoing this one would drop that change unseen.
         guard now == change.after else { return say(ChatWords.changedSince) }
         items[card].body = .card(change.before, saved: nil)
+        items[card].actionId = change.beforeActionId
         light(change.cardId, parts(changedFrom: now, to: change.before))
         change.undone = true
         items[index].body = .you(text: text, answered: answered, change: change)
