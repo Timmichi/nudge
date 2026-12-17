@@ -32,6 +32,8 @@ import Observation
     private var box: Box?
     /// The microphone is starting (asking permission, or downloading the speech model) for this box.
     private var startingIn: Place?
+    /// A call, Siri or the app leaving the screen took the microphone while it was starting (from the Claude review).
+    private var interruptedWhileStarting = false
     /// Starting, finishing or cancelling: the microphone is busy, so another tap waits.
     private var turning = false
     /// Bumped whenever listening stops, so the timer of an earlier recording never finishes a later one.
@@ -47,6 +49,7 @@ import Observation
     func start(in place: Place, into box: Box) async {
         guard listeningIn == nil, startingIn == nil, !turning else { return }
         startingIn = place
+        interruptedWhileStarting = false
         let mine = session
         turning = true
         defer { turning = false }
@@ -54,7 +57,7 @@ import Observation
             try await listener.start { [weak self] level in
                 self?.heard(level)
             } interrupted: { [weak self] in
-                Task { await self?.finish() }
+                self?.interrupted()
             }
         } catch {
             if session == mine { startingIn = nil }
@@ -65,6 +68,11 @@ import Observation
         // /code-review).
         guard session == mine else { return await listener.cancel() }
         startingIn = nil
+        // Nothing was recorded yet, so there are no words to keep: it's a start that didn't work.
+        if interruptedWhileStarting {
+            box.say(SpeakingWords.couldntListen)
+            return await listener.cancel()
+        }
         self.box = box
         levels = []
         elapsed = .zero
@@ -108,6 +116,16 @@ import Observation
         turning = true
         await listener.cancel()
         turning = false
+    }
+
+    /// A call, Siri or the app leaving the screen: a recording finishes with the words so far, and a start still on
+    /// its way is remembered for when it returns.
+    private func interrupted() {
+        if listening {
+            Task { await finish() }
+        } else if startingIn != nil {
+            interruptedWhileStarting = true
+        }
     }
 
     private func stop() {

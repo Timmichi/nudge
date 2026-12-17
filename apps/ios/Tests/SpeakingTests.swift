@@ -20,9 +20,9 @@ import Testing
         func start(level: @escaping @MainActor (CGFloat) -> Void, interrupted: @escaping @MainActor () -> Void)
             async throws
         {
+            interrupt = interrupted
             if startWaits { await withCheckedContinuation { waiting = $0 } }
             if let problem { throw problem }
-            interrupt = interrupted
             level(0.5)
         }
         func letStart() {
@@ -193,6 +193,23 @@ import Testing
 
         #expect(!speaking.listening)
         #expect(listener.cancelled)
+    }
+
+    /// A call while the mic is still starting (iOS asking for the microphone, or the speech model downloading) ends
+    /// the start, and the box says so (from the Claude review). Break: the bar showing on a dead microphone.
+    @Test func aCallWhileTheMicStartsEndsIt() async throws {
+        let (speaking, _) = speaking([])
+        listener.startWaits = true
+        let starting = Task { await speaking.start(in: .chat, into: place.box) }
+        await listener.startIsWaiting()
+        let interrupt = try #require(listener.interrupt)
+        interrupt()
+        listener.letStart()
+        await starting.value
+
+        #expect(!speaking.listening)
+        #expect(listener.cancelled)
+        #expect(place.said == [SpeakingWords.couldntListen])
     }
 
     /// One microphone, two boxes: talking in Today's box shows only there, and the chat closing leaves it alone (from
