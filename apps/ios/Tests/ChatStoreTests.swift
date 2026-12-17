@@ -369,7 +369,8 @@ import Testing
 
     /// Tapping the action bar reopens today's chat where you left it (spec 010, "One running chat"; Tim, 2026-12-16:
     /// "when I try to open it, it just opens the text bubble"). With nothing in it today, after New chat, or after
-    /// 3 AM, it's the bare box. Break: the bar always opening the bare box, or a cleared or yesterday's chat reopened.
+    /// 3 AM, it's the bare box; words waiting in the chat's box reopen it. Break: the bar always opening the bare box,
+    /// a cleared or yesterday's chat reopened, or waiting words hidden behind the bare box (from /code-review).
     @Test func theActionBarReopensTodaysChat() async {
         let now = Now()
         let server = FakeServer([Self.dinner(on: "2026-12-18"), Self.dinner(on: "2026-12-18")])
@@ -377,6 +378,9 @@ import Testing
             api: APIClient.make(config: config, transport: server, accessToken: { realToken }), defaults: defaults,
             now: { now.date }, clock: ManualClock())
         #expect(!store.reopens())
+        store.draft = "Dinner with"
+        #expect(store.reopens())
+        store.draft = ""
         await store.send("Dinner with Noah Fri 7")
         #expect(store.reopens())
         store.newChat()

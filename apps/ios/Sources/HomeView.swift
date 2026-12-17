@@ -133,7 +133,6 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onSend: { text in
-                            chatTyping = false
                             chatShown = true
                             Task { await chat.send(text) }
                         },
@@ -235,6 +234,9 @@ struct HomeView: View {
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
                 .onChange(of: chat.crisisShown) { _, shown in if shown { chatShown = true } }
+                // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
+                // /code-review: it rose over the consent card).
+                .onChange(of: chatShown) { _, shown in if !shown { chatTyping = false } }
                 // The first real send asks once, in the chat (spec 010, decision 8), so it opens for it too.
                 .onChange(of: chat.waitingOnConsent != nil) { _, waiting in if waiting { chatShown = true } }
                 // The chat names your friends, words days by the server's today, and a saved card shows on Today,

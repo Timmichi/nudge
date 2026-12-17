@@ -34,7 +34,9 @@ final class ChatReopenJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The chat's box should be ready to type")
         attachScreenshot(named: "chat-reopened")
 
-        // New chat clears it: the bar is back to the bare box.
+        // New chat and an empty box clear it: the bar is back to the bare box. (Words left in the chat's box would
+        // reopen it, so they go first.)
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
         app.buttons["New chat"].tap()
         app.buttons["Done"].tap()
         bar.tap()

@@ -111,7 +111,8 @@ import Observation
     /// bubble"). Past 3 AM it starts fresh first.
     func reopens() -> Bool {
         startFreshIfNewDay()
-        return !items.isEmpty
+        // Words put back in the box ("Your words are still here.") count too, so the bar never hides them.
+        return !items.isEmpty || !draft.isEmpty
     }
 
     // MARK: Sending
