@@ -186,6 +186,19 @@ jobs:
           xcodebuild -version | grep -q '^Xcode 27' || { echo "::error::This runner has no Xcode 27"; exit 1; }
           # e.g. "Xcode-27.2-Build-version-27B52": builds made by another Xcode are never reused.
           echo "version=$(xcodebuild -version | paste -sd ' ' - | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - name: Remove the simulators the tests don't use (tvOS, watchOS, visionOS) before one starts
+        # This runner has two copies of some of them. About 10 minutes after the first simulator command, the Mac
+        # unmounts the spare copy, and that shuts down the running iPhone simulator: the tests stopped mid-picture
+        # and the job sat for 5 minutes, then failed (runs 49947183062, 49957591712 and 49996929935). With them gone
+        # before anything starts, there's nothing left to unmount.
+        run: |
+          xcrun simctl runtime list -j \
+            | jq -r '.[] | select(.platformIdentifier != "com.apple.platform.iphonesimulator") | "\(.identifier) \(.runtimeIdentifier)"' \
+            | while read -r id name; do
+                echo "Removing $name"
+                xcrun simctl runtime delete "$id"
+              done
+          xcrun simctl runtime list
       - name: Reuse an earlier run's build folder (mostly the compiled packages)
         # Saved once per key: the Xcode version and the pinned packages. A run with a new key starts from the
         # closest earlier folder for the same Xcode, and Xcode rebuilds only what changed. Another Xcode never
