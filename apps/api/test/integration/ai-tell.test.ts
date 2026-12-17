@@ -180,24 +180,26 @@ describe("tell", () => {
       time: "19:00",
       countsAs: "meet_up" as const,
       friendIds: [NOAH, randomUUID()],
+      unknownNames: ["Lily"],
       pings: [{ day: "2031-07-18", time: "18:00" }],
     };
-    const brunch = { ...dinner, ref: "card-1", what: "Brunch with Noah", details: "", friends: ["Noah"] };
-    const anthropic = fakeAnthropic(message(cards(brunch, { ...brunch, what: "Brunch with Noah again" }, { ...dinner, ref: "card-9", friends: ["Noah"] })));
+    // The model names the card by its place in the list, "1".
+    const brunch = { ...dinner, ref: "1", what: "Brunch with Noah", details: "", friends: ["Noah", "Lily"] };
+    const anthropic = fakeAnthropic(message(cards(brunch, { ...brunch, what: "Brunch with Noah again" }, { ...dinner, ref: "9", friends: ["Noah"] })));
     const told = await tell(anthropic.ai, pool, user, { ...ask("call it brunch"), cards: [open] }, randomUUID(), NOW);
 
     const sent = JSON.parse((anthropic.sent[0]?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards: unknown[] };
     expect(sent.cards).toEqual([
-      { ref: "card-1", kind: "promise", what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-07-18", time: "19:00", countsAs: "meet_up", friends: ["Noah"], pings: open.pings },
+      { ref: "1", kind: "promise", what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-07-18", time: "19:00", countsAs: "meet_up", friends: ["Noah", "Lily"], pings: open.pings },
     ]);
-    expect(told).toMatchObject({ outcome: "answered", line: "Here are 3 things for Noah." });
+    expect(told).toMatchObject({ outcome: "answered", line: "Who is Lily?" });
     const shown = (told as { answer: { cards: { ref?: string }[] } }).answer.cards;
     expect(shown.map((c) => c.ref)).toEqual(["card-1", undefined, undefined]);
 
     const one = fakeAnthropic(message(cards(brunch)));
     expect(await tell(one.ai, pool, user, { ...ask("call it brunch"), cards: [open] }, randomUUID(), NOW)).toMatchObject({
-      line: "Here's the updated plan.",
-      answer: { cards: [{ ref: "card-1", what: "Brunch with Noah" }] },
+      line: "Who is Lily?",
+      answer: { cards: [{ ref: "card-1", what: "Brunch with Noah", unknownNames: ["Lily"] }] },
     });
   });
 

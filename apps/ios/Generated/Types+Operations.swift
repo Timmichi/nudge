@@ -23655,6 +23655,8 @@ internal enum Operations {
                         internal var countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload?
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/friendIds`.
                         internal var friendIds: [Swift.String]
+                        /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/unknownNames`.
+                        internal var unknownNames: [Swift.String]?
                         /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pingsPayload`.
                         internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/v1/agent/messages/POST/requestBody/json/cardsPayload/pingsPayload/day`.
@@ -23694,6 +23696,7 @@ internal enum Operations {
                         ///   - happensOn:
                         ///   - countsAs:
                         ///   - friendIds:
+                        ///   - unknownNames:
                         ///   - pings:
                         internal init(
                             ref: Swift.String,
@@ -23705,6 +23708,7 @@ internal enum Operations {
                             happensOn: Swift.String? = nil,
                             countsAs: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.countsAsPayload? = nil,
                             friendIds: [Swift.String],
+                            unknownNames: [Swift.String]? = nil,
                             pings: Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload.pingsPayload
                         ) {
                             self.ref = ref
@@ -23716,6 +23720,7 @@ internal enum Operations {
                             self.happensOn = happensOn
                             self.countsAs = countsAs
                             self.friendIds = friendIds
+                            self.unknownNames = unknownNames
                             self.pings = pings
                         }
                         internal enum CodingKeys: String, CodingKey {
@@ -23728,6 +23733,7 @@ internal enum Operations {
                             case happensOn
                             case countsAs
                             case friendIds
+                            case unknownNames
                             case pings
                         }
                     }

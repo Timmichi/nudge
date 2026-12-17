@@ -26,14 +26,17 @@ const Message = z.object({
       z.object({
         ref: z.string().min(1).max(40),
         kind: z.enum(["promise", "reminder"]),
-        what: Text.max(200),
-        details: Text.max(500).optional(),
+        // Counted as people count characters, as Nudge's answers are (an emoji is one).
+        what: Text.refine((s) => Array.from(s).length <= 200),
+        details: Text.refine((s) => Array.from(s).length <= 500).optional(),
         day: z.string().max(10).optional(),
         time: z.string().max(5).optional(),
         happensOn: z.string().max(10).optional(),
         countsAs: z.enum(countsAsKinds).optional(),
         friendIds: z.array(z.uuid()).max(20),
-        pings: z.array(z.object({ day: z.string().max(10), time: z.string().max(5) })).max(10),
+        unknownNames: z.array(Text.max(100)).max(20).optional(),
+        // As many as an answered card may have (tell-cards.ts PINGS_MAX).
+        pings: z.array(z.object({ day: z.string().max(10), time: z.string().max(5) })).max(20),
       }),
     )
     .max(5)
