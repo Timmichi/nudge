@@ -4,6 +4,33 @@ import XCTest
 /// "Nudge Journeys" scheme, like the other journeys. The simulator needs its on-screen keyboard (I/O › Keyboard ›
 /// Connect Hardware Keyboard off), since the box is measured against it.
 final class ActionBoxJourneyTests: XCTestCase {
+    /// Tim, 2026-12-16 ("This looks better for sure"; `specs/014-quick-promise`): on Today, ＋ Promise, ＋ Reminder
+    /// and ＋ Note sit above the action bar without opening the box. (Sample Today's ＋ Promise opens nothing; the new
+    /// promise card has its own journey.) Break: the chips only inside the box again, drawn under the bar, or leaving the
+    /// reminders tray open behind what they open.
+    @MainActor
+    func testTodayShowsTheMakeChipsAboveTheBar() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-today", "-today.heldOnce", "YES", "-today.pagedOnce", "YES", "-appearance", "light"]
+        app.launch()
+        let bar = app.buttons["Tell Nudge anything"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let promise = app.buttons["New promise"]
+        XCTAssertTrue(promise.isHittable, "＋ Promise should show on Today with the box closed")
+        XCTAssertTrue(app.buttons["New reminder"].isHittable, "＋ Reminder should show on Today")
+        XCTAssertTrue(app.buttons["New note"].isHittable, "＋ Note should show on Today")
+        XCTAssertLessThan(promise.frame.maxY, bar.frame.minY, "The chips should sit above the action bar")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "The chips show without the keyboard")
+        attachScreenshot(named: "today-chips")
+
+        // A chip closes the reminders tray (from /code-review on #501): what it opens never shows over the tray.
+        app.buttons["Reminders"].firstMatch.tap()
+        let tray = app.staticTexts["No reminders today"]
+        XCTAssertTrue(tray.waitForExistence(timeout: 5), "The reminders button should open the tray")
+        app.buttons["New note"].tap()
+        XCTAssertTrue(tray.waitForNonExistence(timeout: 5), "A chip should close the reminders tray")
+    }
+
     /// Tim, 2026-12-15: "The text bubble should be bigger, like a normal text bubble size… it should expand once we get
     /// to the halfway point." Empty, the box is two lines tall; long words grow it up to half the room above the
     /// keyboard, then it scrolls, with send still in its corner.
