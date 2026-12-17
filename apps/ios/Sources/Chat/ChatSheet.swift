@@ -46,6 +46,8 @@ struct ChatSheet: View {
             }
             .padding(NudgeChrome.keyboardInset)
         }
+        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
+        .nudgeChatPage()
         .onAppear {
             store.startFreshIfNewDay()
             suggestions = ChatWords.suggestions(friends: friendNames)
