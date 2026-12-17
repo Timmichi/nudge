@@ -150,7 +150,7 @@ describe("POST /v1/agent/messages", () => {
   // rate limit (the 6th answered).
   // Card refs (Tim, 2026-12-17): the app sends its open cards, and a change comes back with the ref of the card it
   // replaces. A number only in an open card's details comes back on a resend too. Break: the ref lost on the way out,
-  // a resend showing "[phone 1]", or more than 5 open cards taken.
+  // a resend showing "[phone 1]", or more than 10 open cards taken.
   it("takes the open cards and answers a change with the ref of the card it replaces", async () => {
     const a = await consented();
     const noah = await friend(a, "Noah");
@@ -172,7 +172,9 @@ describe("POST /v1/agent/messages", () => {
     const want = { line: "Here's the updated plan.", answer: { cards: [{ ref: "card-1", details: "Call 415 555 0132", friendIds: [noah] }] } };
     expect(first.json()).toMatchObject(want);
     expect((await tell(a, body)).json()).toMatchObject(want);
-    expect((await tell(a, { text: "make it 8", cards: Array.from({ length: 6 }, (_, i) => ({ ...open, ref: `card-${String(i)}` })) })).statusCode).toBe(400);
+    expect((await tell(a, { text: "make it 8", cards: Array.from({ length: 11 }, (_, i) => ({ ...open, ref: `card-${String(i)}` })) })).statusCode).toBe(400);
+    // 10 open cards are taken: 3 ideas don't push out the card being changed (from /code-review).
+    expect((await tell(a, { text: "make it 8", cards: Array.from({ length: 10 }, (_, i) => ({ ...open, ref: `card-${String(i)}` })) })).statusCode).toBe(200);
     // A reminder Nudge made with 12 pings, and details of 300 emoji (600 UTF-16 units), still go back (from /code-review).
     const pings = Array.from({ length: 12 }, (_, i) => ({ day: "2031-08-16", time: `${String(8 + i).padStart(2, "0")}:00` }));
     const busy = { ...open, details: "🎉".repeat(300), pings };

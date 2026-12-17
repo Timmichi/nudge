@@ -9767,7 +9767,7 @@
                   },
                   "cards": {
                     "description": "The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces",
-                    "maxItems": 5,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "object",

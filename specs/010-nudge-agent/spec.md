@@ -287,7 +287,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
-open chat's turns, and its open cards with their refs, at most 5) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
+open chat's turns, and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
 endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards and
 "Save as a note" work; the Notes tab itself is F8, next.
 

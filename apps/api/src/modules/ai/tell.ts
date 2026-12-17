@@ -369,15 +369,17 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   if ("cards" in answer) {
     const cards = checkedCards(answer.cards, ask, (text) => putBack(text, kept), now);
     if (cards === null) return null;
-    // A ref is kept only when it names a card the app sent, and for one card: the app replaces that card with this one.
-    const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card.ref]));
+    // A ref is kept only when it names a card the app sent, of the same kind, and for one card: the app replaces that
+    // card with this one. A promise made a reminder is a new card (from /code-review).
+    const sent = new Map(ask.cards.map((card, i) => [String(i + 1), card]));
     const shown = cards.map((card, i): ShownCard => {
       // The card carries the model's ref as it wrote it; only a sent one stays.
       const plain = { ...card } as ShownCard & { ref?: string | null };
       delete plain.ref;
       const form = answer.cards[i];
       const said = form !== undefined && "ref" in form ? form.ref : null;
-      const ref = said === null ? undefined : sent.get(said);
+      const open = said === null ? undefined : sent.get(said);
+      const ref = open?.kind === card.kind ? open.ref : undefined;
       if (said !== null) sent.delete(said);
       return ref === undefined ? plain : { ...plain, ref };
     });

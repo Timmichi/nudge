@@ -39,7 +39,8 @@ const Message = z.object({
         pings: z.array(z.object({ day: z.string().max(10), time: z.string().max(5) })).max(20),
       }),
     )
-    .max(5)
+    // 10: a chat's 3 ideas don't push out the card being changed (from /code-review).
+    .max(10)
     .optional()
     .describe("The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces"),
 });

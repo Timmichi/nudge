@@ -186,6 +186,10 @@ describe("tell", () => {
     // The model names the card by its place in the list, "1".
     const brunch = { ...dinner, ref: "1", what: "Brunch with Noah", details: "", friends: ["Noah", "Lily"] };
     const anthropic = fakeAnthropic(message(cards(brunch, { ...brunch, what: "Brunch with Noah again" }, { ...dinner, ref: "9", friends: ["Noah"] })));
+    // A promise answered as a reminder with its ref is a new card: the app never swaps a card's kind in place.
+    const asReminder = { kind: "reminder", ref: "1", what: "Brunch with Noah", details: "", friend: "Noah", happensOn: null, pings: [{ day: "2031-07-17", time: "09:00" }], needed: [] };
+    const kindChanged = await tell(fakeAnthropic(message(cards(asReminder))).ai, pool, user, { ...ask("make it a reminder"), cards: [open] }, randomUUID(), NOW);
+    expect((kindChanged as { answer: { cards: { ref?: string }[] } }).answer.cards[0]?.ref).toBeUndefined();
     const told = await tell(anthropic.ai, pool, user, { ...ask("call it brunch"), cards: [open] }, randomUUID(), NOW);
 
     const sent = JSON.parse((anthropic.sent[0]?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards: unknown[] };
