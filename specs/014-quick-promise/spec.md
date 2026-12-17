@@ -17,9 +17,11 @@ why: `docs/history.md`, 2026-12-16.
    picks it (with nothing typed, that's Me). "Tap a face or type a name. Return picks Me." sits under the faces.
 3. **Me and friends never mix.** Picking Me hides your friends; tapping Me again brings them back. Picking a friend
    hides Me; tap more faces to add them, at most 5 (the server's limit), and tap a picked face to take it off. The
-   eyebrow says who: "NEW PROMISE · JUST ME", "NEW PROMISE · NOAH & PRIYA".
-4. **After a pick, the cursor is on What** in the same title: "What will you do?" (Me) or "What will you do for
-   Noah & Priya?". The faces stay, so another tap adds someone without moving the cursor.
+   eyebrow says who: "NEW PROMISE · JUST ME", "NEW PROMISE · NOAH & PRIYA". Taking the last face off goes back to
+   "Who's it for?": typing narrows the faces again, Return picks, and Promise it waits for a pick. Words already typed
+   for What are kept, hidden while on Who, and come back with the next pick (Tim, 2026-12-16).
+4. **After a pick, the cursor is on What** in the same title, empty: "What will you do?" (Me) or "What will you do for
+   Noah & Priya?". The name typed to find them goes with the pick; it never becomes the promise's words. The faces stay, so another tap adds someone without moving the cursor.
 5. **The keyboard's Return walks the steps:** Who, What, Day, Time. It reads "next", and "done" on Time.
    - **Day:** the Day row becomes a small field and the keyboard stays up. On the keyboard's top edge: Today and the
      next 6 days ("Today", "Tomorrow", then "Thu 26"), then "More days…". Each shows who's already on that day, as

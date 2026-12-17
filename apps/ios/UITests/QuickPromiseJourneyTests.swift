@@ -31,6 +31,8 @@ final class QuickPromiseJourneyTests: XCTestCase {
             "Return should pick Jeun")
         XCTAssertTrue(keyboard.exists, "The keyboard should stay up from Who to What")
         XCTAssertFalse(app.buttons["Me"].exists, "Picking a friend should hide Me")
+        // The name typed to search goes with the pick (Tim, 2026-12-16: "Jeun" stayed as the title).
+        XCTAssertTrue(titleIsEmpty(app, prompt: "What will you do for Jeun?"), "The pick should clear the name typed")
         attachScreenshot(named: "2-what")
 
         app.typeText("Dinner\n")
@@ -57,8 +59,48 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["7 PM"].exists || app.staticTexts["7 PM"].exists, "Time should be 7 PM")
         attachScreenshot(named: "5-ready")
 
+        XCTAssertEqual(
+            app.descendants(matching: .any)["title-words"].label, "Dinner",
+            "The promise's words should be Dinner, without the name")
         app.buttons["Promise it"].tap()
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it and close")
+    }
+
+    /// Spec 3: taking the last face off goes back to Who (Tim, 2026-12-16, "If I unselect June ... it should go back
+    /// to 'Who will you do it for'"): the faces filter by what's typed and Return picks, Promise it waits, and the
+    /// words typed for What come back with the next pick. Break: the sheet staying on What with nobody on it, as if Me
+    /// were picked, or the What words lost.
+    @MainActor
+    func testTakingTheLastFaceOffGoesBackToWho() throws {
+        let app = try launchWithJeun()
+        tab(app, "Today")
+        app.buttons["New promise"].tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "A new promise should open with the keyboard up")
+        XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 5))
+        app.typeText("jeu")
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
+        app.typeText("Dinner")
+
+        app.buttons["Jeun"].tap()
+        XCTAssertTrue(
+            app.staticTexts["Tap a face or type a name. Return picks Me."].waitForExistence(timeout: 3),
+            "With nobody picked the sheet should be back on Who")
+        XCTAssertFalse(app.staticTexts["Stars for you. The streak is for friends."].exists, "Me isn't picked")
+        XCTAssertTrue(titleIsEmpty(app, prompt: "Who's it for?"), "Who should start with nothing typed")
+        XCTAssertFalse(app.buttons["Promise it"].isEnabled, "Promise it should wait for someone to be picked")
+        XCTAssertTrue(keyboard.exists, "Taking a face off should leave the keyboard up")
+        attachScreenshot(named: "back-to-who")
+
+        app.typeText("jeu")
+        XCTAssertTrue(app.staticTexts["Tap a face or type a name. Return picks Jeun."].waitForExistence(timeout: 3))
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Only you see this. Nobody on it is told."].waitForExistence(timeout: 3))
+        XCTAssertEqual(
+            app.descendants(matching: .any)["sheet-title-field"].value as? String, "Dinner",
+            "The words typed for What should come back with the pick")
+        attachScreenshot(named: "words-back")
     }
 
     /// Spec 3 and 4: Me and friends never mix, and a tap on a face leaves the keyboard up. Tapping Me hides the friends;
@@ -154,6 +196,12 @@ final class QuickPromiseJourneyTests: XCTestCase {
             .max { $0.frame.minY < $1.frame.minY }
         XCTAssertNotNil(button, "The tab bar should have \(name)")
         button?.tap()
+    }
+
+    /// The title's field holds nothing: XCUITest reads an empty field as its prompt.
+    private func titleIsEmpty(_ app: XCUIApplication, prompt: String) -> Bool {
+        let words = app.descendants(matching: .any)["sheet-title-field"].value as? String ?? ""
+        return words.isEmpty || words == prompt
     }
 
     private func attachScreenshot(named name: String) {

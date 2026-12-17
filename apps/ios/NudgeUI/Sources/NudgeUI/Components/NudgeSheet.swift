@@ -452,9 +452,22 @@ private struct SheetTitleField: View {
         )
         .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
         .submitLabel(onReturn?.label ?? .done)
+        // A name typed to find someone isn't corrected: autocorrect would change "Jeun" to "Jean", and the word it
+        // holds came back into What after the pick ("jeu" then "Dinner" made "jeuDinner", Tim 2026-12-16).
+        .autocorrectionDisabled(onReturn?.findsNames == true)
         .focused($typing)
         .accessibilityIdentifier("sheet-title-field")
-        .onChange(of: text, initial: true) { _, now in if now != shown { shown = now } }
+        // Words changed from outside: the field shows them. A frame later when the change comes from a Return the
+        // field is still running (a face picked, so the title holds What): set at once, iOS drops it and the field
+        // keeps the name typed to search (Tim, 2026-12-16, "Jeun").
+        .onChange(of: text, initial: true) { _, now in
+            guard now != shown else { return }
+            if shown.contains("\n") {
+                Task { await SheetKeyboard.afterAFrame { if text != shown { shown = text } } }
+            } else {
+                shown = now
+            }
+        }
     }
 }
 

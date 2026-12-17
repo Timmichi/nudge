@@ -193,6 +193,8 @@ public struct SheetTitleReturn {
     /// and reads it. Its own Bool, never made from another field's focus: the title sets it false whenever it loses the
     /// keyboard.
     let typing: Binding<Bool>
+    /// The title is a name filter for now (a new promise's Who): no autocorrect.
+    let findsNames: Bool
     let action: () -> Void
 }
 
@@ -202,10 +204,13 @@ extension EnvironmentValues {
 
 extension View {
     /// Return in this sheet's title says `label` and runs `action`, with the keyboard kept up; `typing` gives the title
-    /// the keyboard and says when it has it. Put it on the `NudgeSheet` itself: every sheet title under it takes it.
+    /// the keyboard and says when it has it; `findsNames` while the title finds a person by name, so it isn't
+    /// autocorrected. Put it on the `NudgeSheet` itself: every sheet title under it takes it.
     public func sheetTitleReturn(
-        _ label: SubmitLabel, typing: Binding<Bool>, action: @escaping () -> Void
+        _ label: SubmitLabel, typing: Binding<Bool>, findsNames: Bool = false, action: @escaping () -> Void
     ) -> some View {
-        environment(\.sheetTitleReturn, SheetTitleReturn(label: label, typing: typing, action: action))
+        environment(
+            \.sheetTitleReturn,
+            SheetTitleReturn(label: label, typing: typing, findsNames: findsNames, action: action))
     }
 }
