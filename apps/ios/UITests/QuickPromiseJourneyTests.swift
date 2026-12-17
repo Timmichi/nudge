@@ -37,7 +37,13 @@ final class QuickPromiseJourneyTests: XCTestCase {
         let day = app.textFields["Day"]
         XCTAssertTrue(day.waitForExistence(timeout: 3), "Return should go from What to Day")
         XCTAssertTrue(keyboard.exists, "The keyboard should stay up from What to Day")
-        XCTAssertTrue(app.buttons["More days…"].exists, "The day picks should be on the keyboard's edge")
+        let more = app.buttons["More days…"]
+        XCTAssertTrue(more.exists, "The day picks should be on the keyboard's edge")
+        // The picks take the strip's place, with room around them (Tim, 2026-12-16: the hide icon sat over "Sun 27",
+        // and the chips touched the strip's edges).
+        XCTAssertFalse(app.buttons["keyboard-strip-hide"].exists, "The hide icon shouldn't sit over the day picks")
+        XCTAssertGreaterThanOrEqual(
+            keyboard.frame.minY - more.frame.maxY, 8, "The day picks should have room between them and the keyboard")
         attachScreenshot(named: "3-day")
 
         app.typeText("tom\n")

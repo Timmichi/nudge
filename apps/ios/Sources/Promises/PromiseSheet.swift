@@ -293,8 +293,8 @@ struct PromiseSheet: View {
             footer
         }
         .modifier(WalkedByReturn(on: promise == nil, typing: $titleTyping, action: titleReturn))
-        // The day and time picks on the keyboard's top edge, while those rows are typed into.
-        .overlay(alignment: .bottom) { picks }
+        // The day and time picks on the keyboard's top edge, in place of its hide icon, while those rows are typed into.
+        .keyboardStrip(step != nil) { picks }
         .disabled(saving)
         // A promise's changes are already saving; a new one's words would be lost.
         .nudgeSheetStaysOpen(promise == nil && (saving || changed))

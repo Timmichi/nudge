@@ -20,7 +20,19 @@ enum SheetKeyboard {
 /// A thin strip along the keyboard's top edge, in the keyboard's own colour, with the hide-keyboard icon at its right:
 /// how a field of several lines (Details), where Return only adds a line, lets the buttons under the keyboard be reached.
 struct KeyboardStrip: View {
+    /// What the sheet shows on the strip in place of the icon (a new promise's day picks); nil for the icon.
+    let content: AnyView?
+
     var body: some View {
+        Group {
+            if let content { content } else { hide }
+        }
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
+    }
+
+    private var hide: some View {
         HStack {
             Spacer()
             Button(action: SheetKeyboard.putAway) {
@@ -37,9 +49,20 @@ struct KeyboardStrip: View {
         }
         // The icon's right edge near the sheet's content edge, clear of the screen's rounded corner.
         .padding(.horizontal, NudgeSpace.m)
-        .frame(maxWidth: .infinity)
-        .background(.bar)
-        .overlay(alignment: .top) { Rectangle().fill(NudgeColor.line).frame(height: 1) }
+    }
+}
+
+extension EnvironmentValues {
+    /// What a sheet's keyboard strip shows in place of its hide icon; nil for the icon.
+    @Entry var keyboardStripContent: AnyView?
+}
+
+extension View {
+    /// Shows `content` on the sheet's keyboard strip, in place of the hide icon, while `shown`: a new promise's day and
+    /// time picks (`specs/014-quick-promise`). The strip grows to fit it, and the fields scroll clear of it. The
+    /// keyboard still goes by a drag or a tap outside.
+    public func keyboardStrip(_ shown: Bool, @ViewBuilder content: () -> some View) -> some View {
+        environment(\.keyboardStripContent, shown ? AnyView(content()) : nil)
     }
 }
 
