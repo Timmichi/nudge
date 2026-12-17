@@ -116,7 +116,7 @@ export class Account {
   // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards).
   async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
-    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(0, 5).map(openCard) }) };
+    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
     let sent = await this.call("POST", "/v1/agent/messages", body);
     if (sent.status === 503) {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
@@ -160,7 +160,7 @@ export class Account {
   }
 }
 
-// An open card as the request carries it, with the ref it was shown under: promises and reminders only, at most 5
+// An open card as the request carries it, with the ref it was shown under: promises and reminders only, the latest 10
 // (tellNudge's `cards`, #561). Names that aren't friends go too, left out when there are none, as the app does (#562).
 function openCard(card: Card & { kind: "promise" | "reminder" }) {
   return {
