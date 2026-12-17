@@ -67,7 +67,7 @@ import Testing
     // Tim's sheet on Thu Dec 24 (2026-12-16): a flame on the 15th, today cleared with something done for a friend,
     // and the 22nd and 23rd missed in a row. The server counts today in the streak and the total and sends its row
     // once it counts. Break: the header calling the streak a total, a tile calling the total a streak, the month
-    // drawing fewer flames than the total, or "1 days".
+    // drawing fewer flames than the total, "1 days", or the streak called "in a row" (one missed day leaves it going).
     @Test func theNumbersAndTheFlamesTellOneStory() async throws {
         let read = try await read(
             #"{"days":1,"best":1,"daysShowedUp":2,"nextMilestone":3,"month":["#
@@ -78,7 +78,7 @@ import Testing
         let grid = StreakRead.grid(today: "2026-12-24", firstWeekday: 1, month: read.month, left: read.left)
         #expect(grid.days.filter { $0.result == .showedUp }.count == read.daysShowedUp)
         #expect(grid.days[23].result == .showedUp && grid.days[23].isToday)
-        #expect(read.inARow == "day in a row")
+        #expect(StreakRead.caption == "day streak")
         #expect(
             read.tiles.map { "\($0.label): \($0.value)" } == [
                 "Best streak: 1 day", "In all: 2 days", "Next milestone: 3 days",
@@ -86,13 +86,5 @@ import Testing
         #expect(StreakRead.missed(2) == "You missed 2 days")
         #expect(StreakRead.missed(1) == "You missed 1 day")
         #expect(StreakRead.missed(0) == nil)
-    }
-
-    // Break: "1 days in a row", or a streak of 0 or 41 called "day".
-    @Test(arguments: [(0, "days in a row"), (1, "day in a row"), (41, "days in a row")])
-    func theStreakSaysDaysInARow(days: Int, words: String) async throws {
-        let read = try await read(
-            #"{"days":\#(days),"best":41,"daysShowedUp":212,"nextMilestone":50,"month":[]}"#)
-        #expect(read.inARow == words)
     }
 }

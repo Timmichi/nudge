@@ -44,8 +44,9 @@ struct StreakRead: Sendable {
     /// "1 day", "41 days".
     static func days(_ count: Int) -> String { count == 1 ? "1 day" : "\(count) days" }
 
-    /// The line under the streak's number: the streak is days in a row; the total is its own tile.
-    var inARow: String { days == 1 ? "day in a row" : "days in a row" }
+    /// The line under the streak's number ("41 day streak"). Not "in a row": one missed day leaves a streak going.
+    /// The total of days showed up is its own tile.
+    static let caption = "day streak"
 
     /// The month's missed days, beside its name; nil for none.
     static func missed(_ count: Int) -> String? {
@@ -101,15 +102,16 @@ struct StreakSheet: View {
     var body: some View {
         NudgeSheet {
             if let read {
-                SheetCount("\(read.days)", caption: read.inARow, label: "\(read.days) \(read.inARow)") {
+                SheetCount("\(read.days)", caption: StreakRead.caption, label: "\(read.days) \(StreakRead.caption)") {
                     StreakFlame(days: read.days, size: 44)
                 }
                 month(read)
                 RuleCard(
                     "Never miss twice",
-                    words: "Each day you do something for a friend adds 1 to your streak. A day you leave something "
-                        + "unanswered or break a promise is a missed day: it adds nothing. Miss 2 days in a row and "
-                        + "your streak starts over. A day with nothing due and nothing done doesn’t count either way.",
+                    words: "A day adds 1 when you do something for a friend and answer everything else for your "
+                        + "friends. If you leave something for a friend unanswered or break a promise to one, the day "
+                        + "is missed and adds nothing. Miss 2 days in a row and your streak starts over. A day when "
+                        + "you answer everything but do nothing for anyone doesn’t count either way.",
                     systemImage: "flame")
                 StatTiles(read.tiles.map { .init($0.label, $0.value) })
             } else if failed {
