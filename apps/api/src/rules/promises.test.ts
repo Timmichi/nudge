@@ -34,10 +34,11 @@ describe("stars", () => {
 });
 
 describe("Kept your word", () => {
-  // Break: any of the four conditions (made ahead, never moved, done by its first day, the smaller kind) dropped.
+  // Break: any of the four conditions (made ahead, on its first day, done on that day, the smaller kind) dropped.
   it.each([
     ["made ahead, kept on its day", basketball, "2026-12-10", firstDay, { kind: 80, keptYourWord: 40 }],
-    ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 80, keptYourWord: 40 }],
+    // Tim, 2026-12-16: only on its day.
+    ["made ahead, kept early", basketball, "2026-12-10", "2026-12-11", { kind: 80, keptYourWord: 0 }],
     ["made on its day, or a friend added on its day (their part)", basketball, firstDay, firstDay, { kind: 80, keptYourWord: 0 }],
     ["moved (or a make-up, from Pick a new day)", { ...basketball, moved: true }, "2026-12-10", firstDay, { kind: 80, keptYourWord: 0 }],
     ["done after its first day", basketball, "2026-12-10", "2026-12-13", { kind: 80, keptYourWord: 0 }],

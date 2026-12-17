@@ -43,12 +43,13 @@ export function bonusStars(p: PromiseFacts): number {
 const madeAhead = (p: PromiseFacts, row: Row): boolean =>
   p.firstDay !== null && !p.moved && row.promisedOn !== null && row.promisedOn < p.firstDay;
 
-// Kept your word, for one row: made ahead, on its first day (never moved, or moved back), and done on or before it. A
-// friend added on its day was promised that day, so their part earns no bonus.
+// Kept your word, for one row: made ahead, on its first day (never moved, or moved back), and done on that day. Done
+// early it earns its normal stars only (Tim, 2026-12-16). A friend added on its day was promised that day, so their
+// part earns no bonus.
 export const keptYourWord = (p: PromiseFacts, row: Row): boolean =>
-  madeAhead(p, row) && row.doneOn !== null && p.firstDay !== null && row.doneOn <= p.firstDay;
+  madeAhead(p, row) && row.doneOn !== null && row.doneOn === p.firstDay;
 
-// Whether keeping it today would still earn the bonus, for the card and the move sheet.
+// Whether keeping it on its day would still earn the bonus, for the card, the move sheet and the early-keep line.
 export const bonusOnOffer = (p: PromiseFacts, row: Row, today: string): boolean =>
   madeAhead(p, row) && row.doneOn === null && p.firstDay !== null && today <= p.firstDay;
 

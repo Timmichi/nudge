@@ -169,7 +169,7 @@ describe("another account", () => {
 describe("a promise made Just you while they were away", () => {
   const madeJustYou = async () => {
     const lunch = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [sam, leo] })).json<{ id: string }>().id;
-    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // 80 + 40 early
+    await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] }); // 80, early, so no bonus
     await remove(a, sam);
     await call(a, "PATCH", `/v1/bubbles/${lunch}`, { friendIds: [] });
     await restore(a, sam);
@@ -181,11 +181,11 @@ describe("a promise made Just you while they were away", () => {
     const lunch = await madeJustYou();
     expect(await promiseNow(a, lunch)).toMatchObject({ stars: 10 });
     const kept = await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() });
-    expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 135 });
+    expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 0 }, starTotal: 90 });
   });
 
   // Same words pay once; Undo on the paid one passes the award on. Break: passing it on at the friend rate, or over
-  // Sam's 120.
+  // Sam's 80.
   it("passes an award on to your own part only", async () => {
     const lunch = await madeJustYou();
     const alone = (await make(a, { text: "Lunch", day: "2026-12-12", friendIds: [] })).json<{ id: string }>().id;
@@ -193,7 +193,7 @@ describe("a promise made Just you while they were away", () => {
     await call(a, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID() }); // the same words: nothing more
     await call(a, "POST", `/v1/bubbles/${alone}/undo`, { changeId: paid.changeId });
     const text = await call(a, "POST", `/v1/friends/${leo}/caught-up`, { id: randomUUID(), countsAs: "text" });
-    expect(text.json()).toMatchObject({ starTotal: 120 + 15 + 10 });
+    expect(text.json()).toMatchObject({ starTotal: 80 + 10 + 10 });
   });
 });
 

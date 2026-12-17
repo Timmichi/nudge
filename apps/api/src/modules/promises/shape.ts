@@ -43,8 +43,8 @@ export const BubbleShape = z
     place: z.string().nullable(),
     // A promise's day as first set; null for a nudge.
     firstDay: z.string().nullable(),
-    // Keeping it now would still earn the Kept your word bonus (once it's done, the done answer says what it earned),
-    // of bonusStars per friend (on Today, what it would still add, as stars); 0 on a nudge.
+    // Keeping it on its day would still earn the Kept your word bonus, of bonusStars per friend (on Today, what it would
+    // still add, as stars); 0 on a nudge. Done early it earns none; once it's done, the done answer says what it earned.
     keptYourWord: z.boolean(),
     bonusStars: z.int(),
     // The broken or friend-cancelled promise this one makes up for (Pick a new day), or null.

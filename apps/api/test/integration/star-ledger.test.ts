@@ -59,12 +59,14 @@ describe("the star ledger", () => {
   // leaving its rows behind.
   it("takes a kept promise's kind and bonus as two rows, and Undo takes them back", async () => {
     const coffee = idOf(await make(a, { text: "Coffee", countsAs: "text", day: "2026-12-11", friendIds: [sam] }));
+    // Kept on its day: Kept your word is only for its day (Tim, 2026-12-16).
+    accounts.clock.now = new Date("2026-12-11T09:00:00Z");
     const kept = await keep(a, coffee);
     expect(kept.json()).toMatchObject({ stars: { kind: 10, keptYourWord: 5 }, starTotal: 15 });
     expect(await ledger(a)).toEqual({
       rows: [
-        { friend: sam, bubble: coffee, reason: "kept_your_word", amount: 5, kind: "text", day: "2026-12-10" },
-        { friend: sam, bubble: coffee, reason: "kind", amount: 10, kind: "text", day: "2026-12-10" },
+        { friend: sam, bubble: coffee, reason: "kept_your_word", amount: 5, kind: "text", day: "2026-12-11" },
+        { friend: sam, bubble: coffee, reason: "kind", amount: 10, kind: "text", day: "2026-12-11" },
       ],
       ledger: 15,
       counter: 15,
@@ -106,7 +108,8 @@ describe("the star ledger", () => {
     const again = idOf(await make(a, { text: "go for a run", countsAs: "play", day: "2026-12-10", friendIds: [] }));
     const paid = await keep(a, run);
     await keep(a, again);
-    expect((await ledger(a)).ledger).toBe(15);
+    // Run kept a day early: its 10, no bonus (Tim, 2026-12-16); the same words again pay nothing.
+    expect((await ledger(a)).ledger).toBe(10);
     await undo(a, run, changeOf(paid));
     // The second was made on its day, so its own award is 10, no bonus.
     expect(await ledger(a)).toEqual({
@@ -126,15 +129,14 @@ describe("the star ledger", () => {
     await caughtUp(a, priya);
     await call(a, "DELETE", `/v1/friends/${priya}`);
     expect((await call(a, "DELETE", `/v1/recently-deleted/friends/${priya}`)).statusCode).toBe(204);
-    // Sam's part of Lunch (80 and its bonus 40) and the call with Priya (40), all still in the ledger.
+    // Sam's part of Lunch (80, kept early so no bonus) and the call with Priya (40), all still in the ledger.
     expect(await ledger(a)).toEqual({
       rows: [
-        { friend: sam, bubble: null, reason: "kept_your_word", amount: 40, kind: "meet_up", day: "2026-12-10" },
         { friend: sam, bubble: null, reason: "kind", amount: 80, kind: "meet_up", day: "2026-12-10" },
         { friend: priya, bubble: null, reason: "kind", amount: 40, kind: "call", day: "2026-12-10" },
       ],
-      ledger: 160,
-      counter: 160,
+      ledger: 120,
+      counter: 120,
     });
   });
 

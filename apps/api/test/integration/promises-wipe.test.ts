@@ -54,9 +54,10 @@ describe("the wipe of Recently deleted", () => {
     await call(who, "POST", `/v1/bubbles/${lunch}/done`, { actionId: randomUUID(), friendIds: [sam] });
     await call(who, "DELETE", `/v1/bubbles/${lunch}`);
     await wipeRecentlyDeleted(pool, new Date("2027-01-11T09:00:00Z"));
-    // Coffee with Priya, not Sam: Sam's stars for today are already earned (F7, once per friend a day).
+    // Coffee with Priya, not Sam: Sam's stars for today are already earned (F7, once per friend a day). Sam's Lunch,
+    // kept early: 80, no bonus (Tim, 2026-12-16).
     const coffee = (await make(who, { text: "Coffee", countsAs: "text", day: "2026-12-10", friendIds: [priya] })).json<{ id: string }>().id;
-    expect((await call(who, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 130 });
+    expect((await call(who, "POST", `/v1/bubbles/${coffee}/done`, { actionId: randomUUID() })).json()).toMatchObject({ starTotal: 90 });
   });
 
   // Break: wiping on day 30 (a day early), keeping past day 31, using UTC dates, or wiping promises not deleted.
