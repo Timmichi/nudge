@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ChatCase, Context } from "./cases.js";
-import { addDays, cardCount, hasCard, next, unchanged, type Problem, type Wanted } from "./checks.js";
+import { addDays, cardCount, caught, hasCard, next, nextWeeks, outcomeIs, remindsOn, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
 import type { NewFriend, Reply } from "./client.js";
 
 type Style = "plain" | "short" | "typo" | "spoken" | "lowercase" | "date" | "two";
@@ -38,9 +38,6 @@ const alone = (r: Reply, style: Style, row: Kind, other: Kind): Problem => {
 // Both directions (evals.md): reminders, notes and news never make a promise.
 const noPromise = (r: Reply): Problem => (r.cards.some((c) => c.kind === "promise") ? "it proposed a promise" : null);
 const onePromise = (r: Reply): Problem => (r.cards.filter((c) => c.kind === "promise").length === 1 ? null : "not exactly one promise card");
-// "Remind me Sunday": a ping on Sunday, or Sunday with the time left to pick (evals.md question 6).
-const remindsOn = (r: Reply, days: string[], want: Wanted = {}): Problem =>
-  hasCard(r, "reminder", { ...want, pingIn: days }) === null ? null : hasCard(r, "reminder", { ...want, day: days, needs: ["pings"] });
 const promiseDay = (r: Reply | null): string => r?.cards.find((card) => card.kind === "promise")?.day ?? "";
 // A change to "Dinner with Noah Friday at 7": one promise card, `want` on it, the rest as it was.
 const changed = (r: Reply, c: Context, want: Wanted, kept: Parameters<typeof unchanged>[2]): Problem[] => [
@@ -360,6 +357,42 @@ const ROWS: Row[] = [
       ["typo", "Remind me to txt Jeun happy birthday Friday"],
       ["lowercase", "remind me to text jeun happy birthday friday"],
       ["plain", "Don't let me forget to text Jeun happy birthday Friday"],
+    ],
+  },
+  {
+    id: "this-weekend",
+    name: "This weekend",
+    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Priya"], day: thisWeekend(c.today), time: null }), alone(r, s, "promise", "reminder")],
+    tune: [
+      ["short", "coffee w priya this wknd"],
+      ["typo", "Cofee with Priya this weekend"],
+      ["spoken", "um let's get coffee with Priya this weekend"],
+      ["lowercase", "coffee with priya this weekend"],
+      ["date", "Coffee with Priya on the weekend"],
+    ],
+  },
+  {
+    id: "next-week",
+    name: "Next Friday",
+    check: (r, c, s) => [hasCard(r, "promise", { friends: ["Noah"], day: [nextWeeks(c.today, "fri")], time: null }), alone(r, s, "promise", "reminder")],
+    tune: [
+      ["plain", "Dinner with Noah next Friday"],
+      ["short", "dinner w noah next fri"],
+      ["typo", "Dinner with Noah nxt Friday"],
+      ["lowercase", "dinner with noah next friday"],
+      ["date", "Dinner with Noah on Friday next week"],
+    ],
+  },
+  {
+    id: "unclear",
+    name: "Didn't catch that",
+    check: (r) => [outcomeIs(r, "unclear"), cardCount(r, 0), caught(r)],
+    tune: [
+      ["short", "J"],
+      ["typo", "Hhjk"],
+      ["typo", "asdfgh"],
+      ["typo", "qwe rty"],
+      ["short", "x"],
     ],
   },
 ];
