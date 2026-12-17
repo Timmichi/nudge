@@ -75,8 +75,11 @@ final class PromiseSheetJourneyTests: XCTestCase {
         let wheel = app.pickerWheels.firstMatch
         XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
         XCTAssertFalse(app.buttons["Save"].exists, "Edit in place has no Save")
-        wheel.adjust(toPickerWheelValue: "7")
         let undo = app.buttons["saved-undo"]
+        // Opening the wheel saves its 6 PM as a change of its own; a turn before that save is back joins it, and
+        // Undo would then take both.
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Opening the wheel should save 6 PM, with Undo")
+        wheel.adjust(toPickerWheelValue: "7")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "The time should save by itself, with Undo")
         sleep(1)
         attachScreenshot(named: "time-saved")
