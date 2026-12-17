@@ -144,6 +144,7 @@ struct SessionStoreTests {
             fetch: supabase.fetch
         )
         let watchingFailing = Task { await failing.watch() }
+        defer { watchingFailing.cancel() }
         try await waitFor { failing.state != .loading }
         // That launch is over before the next one starts, as when the app is quit. Left running, its client shared the
         // Keychain with the next one and could still be working when the test ended (CI, PR 499: the test run went
@@ -154,6 +155,7 @@ struct SessionStoreTests {
         // The next launch tries again and clears it.
         let next = makeStore(supabase, keychain: keychain, defaults: reinstall)
         let watchingNext = Task { await next.watch() }
+        defer { watchingNext.cancel() }
         try await waitFor { next.state == .signedOut }
         #expect(keychain.isEmpty)
         watchingNext.cancel()
