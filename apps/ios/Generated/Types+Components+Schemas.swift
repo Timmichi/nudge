@@ -471,19 +471,20 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/AgentAnswerInput`.
         internal struct AgentAnswerInput: Codable, Hashable, Sendable {
-            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///
             /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/outcome`.
             internal enum outcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case answered = "answered"
                 case off_topic = "off_topic"
                 case cannot_help = "cannot_help"
+                case unclear = "unclear"
                 case crisis = "crisis"
                 case paused = "paused"
                 case daily_limit = "daily_limit"
                 case no_consent = "no_consent"
             }
-            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///
             /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/outcome`.
             internal var outcome: Components.Schemas.AgentAnswerInput.outcomePayload
@@ -712,7 +713,7 @@ extension Components {
             /// Creates a new `AgentAnswerInput`.
             ///
             /// - Parameters:
-            ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///   - line:
             ///   - answer:
             internal init(
@@ -1197,19 +1198,20 @@ extension Components {
         }
         /// - Remark: Generated from `#/components/schemas/AgentAnswer`.
         internal struct AgentAnswer: Codable, Hashable, Sendable {
-            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///
             /// - Remark: Generated from `#/components/schemas/AgentAnswer/outcome`.
             internal enum outcomePayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case answered = "answered"
                 case off_topic = "off_topic"
                 case cannot_help = "cannot_help"
+                case unclear = "unclear"
                 case crisis = "crisis"
                 case paused = "paused"
                 case daily_limit = "daily_limit"
                 case no_consent = "no_consent"
             }
-            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            /// answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///
             /// - Remark: Generated from `#/components/schemas/AgentAnswer/outcome`.
             internal var outcome: Components.Schemas.AgentAnswer.outcomePayload
@@ -1438,7 +1440,7 @@ extension Components {
             /// Creates a new `AgentAnswer`.
             ///
             /// - Parameters:
-            ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
+            ///   - outcome: answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear (words it can't read, "J"), the crisis screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).
             ///   - line:
             ///   - answer:
             internal init(

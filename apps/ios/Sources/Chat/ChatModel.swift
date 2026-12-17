@@ -94,6 +94,8 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
 enum ChatWords {
     static let offTopic = "I can only help with your friends and plans: promises, reminders, notes, ideas and texts."
     static let cannotHelp = "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder."
+    /// Words Nudge can't read ("J", "Hhjk"; Tim's answer 10, 2026-12-17).
+    static let unclear = "I didn't catch that. Try something like \u{201C}Dinner with Noah Friday at 7\u{201D}."
     static let paused =
         "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
     static let needsYourOK = "Nudge needs your OK before it reads messages. Your words are still here."

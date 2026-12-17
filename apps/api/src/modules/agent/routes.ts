@@ -42,9 +42,10 @@ const CardShape = z.object({
 const AnswerShape = z
   .object({
     outcome: z
-      .enum(["answered", "off_topic", "cannot_help", "crisis", "paused", "daily_limit", "no_consent"])
+      .enum(["answered", "off_topic", "cannot_help", "unclear", "crisis", "paused", "daily_limit", "no_consent"])
       .describe(
-        "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, the crisis " +
+        "answered: line and answer. Otherwise the app shows Nudge's fixed words: off_topic, cannot_help, unclear " +
+          "(words it can't read, \"J\"), the crisis " +
           "screen, paused until 3 AM, daily_limit (saved as a note for now), or no_consent (the consent sheet).",
       ),
     line: z.string().optional(),

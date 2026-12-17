@@ -198,6 +198,7 @@ import Observation
             say(ChatWords.offTopic)
             items.append(ChatItem(body: .suggestions(Array(ChatWords.suggestions(friends: []).prefix(2)))))
         case .cannotHelp: say(ChatWords.cannotHelp)
+        case .unclear: say(ChatWords.unclear)
         case .paused: say(ChatWords.paused)
         case .crisis:
             // No line and no card, and the words aren't kept (spec 010, decision 5).
