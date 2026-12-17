@@ -51,6 +51,11 @@ export interface Turn {
 }
 
 export const FRIENDS = ["Noah", "Jeun", "Sam", "Priya", "Mom", "Ana"];
+
+export interface NewFriend {
+  firstName: string;
+  lastName?: string;
+}
 export const TIME_ZONE = "America/New_York";
 
 interface Body {
@@ -97,8 +102,8 @@ export class Account {
 
   // One message from the chat. A 503 (Nudge couldn't be reached) is the outside world, not an answer: it waits and
   // asks once more with the same actionId, as Try again does.
-  async tell(text: string, turns: Turn[]): Promise<Reply> {
-    const body = { actionId: randomUUID(), text, spoken: false, turns };
+  async tell(text: string, turns: Turn[], spoken = false): Promise<Reply> {
+    const body = { actionId: randomUUID(), text, spoken, turns };
     let sent = await this.call("POST", "/v1/agent/messages", body);
     if (sent.status === 503) {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
@@ -143,15 +148,22 @@ export class Account {
 }
 
 // A new account as the app makes one: signed in, PUT /v1/me with its time zone, the friends added (rhythm every 2
-// weeks, from "How close are you?"), and Allow tapped on the consent sheet.
-export async function signUp(api: string, signIn: () => Promise<{ id: string; token: string }>, pool: pg.Pool): Promise<Account> {
+// weeks, from "How close are you?"; FRIENDS unless a case names others), and Allow tapped on the consent sheet.
+export async function signUp(
+  api: string,
+  signIn: () => Promise<{ id: string; token: string }>,
+  pool: pg.Pool,
+  friends: NewFriend[] = FRIENDS.map((firstName) => ({ firstName })),
+): Promise<Account> {
   const { id, token } = await signIn();
   const account = new Account(api, token, id, pool);
   await account.must("PUT", "/v1/me", { timeZone: TIME_ZONE });
-  for (const name of FRIENDS) {
-    const added = await account.must("POST", "/v1/friends", { firstName: name, rhythmDays: 14 });
-    account.friendIds.set(name, added.id as string);
-    account.names.set(added.id as string, name);
+  for (const friend of friends) await account.must("POST", "/v1/friends", { ...friend, rhythmDays: 14 });
+  // By the name the app shows, read once all are in: "Sam K." when another friend is also Sam (shortNameOf).
+  const list = (await account.must("GET", "/v1/friends")) as { groups: { friends: { id: string; shortName: string }[] }[] };
+  for (const { id: friendId, shortName } of list.groups.flatMap((g) => g.friends)) {
+    account.friendIds.set(shortName, friendId);
+    account.names.set(friendId, shortName);
   }
   await account.call("POST", "/v1/agent/consent", { allow: true });
   return account;

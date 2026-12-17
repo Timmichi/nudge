@@ -63,6 +63,7 @@ export interface Wanted {
   noPings?: boolean;
   needs?: string[];
   what?: RegExp;
+  details?: RegExp;
 }
 
 const sameSet = (a: string[], b: string[]): boolean =>
@@ -92,6 +93,7 @@ function mismatches(card: Card, want: Wanted): string[] {
   if (want.noPings === true && pings.length > 0) off.push(`made-up pings ${pings.map((p) => `${p.day} ${p.time}`).join(", ")}`);
   for (const need of want.needs ?? []) if (!(card.needed ?? []).includes(need)) off.push(`${need} not marked Needed`);
   if (want.what !== undefined && !want.what.test(card.what ?? card.line ?? "")) off.push(`what "${card.what ?? card.line ?? ""}"`);
+  if (want.details !== undefined && !want.details.test(card.details ?? "")) off.push(`details "${card.details ?? ""}"`);
   return off;
 }
 
@@ -128,6 +130,15 @@ export function nextDayOfMonth(today: string, dayOfMonth: number): string {
     if (Number(day.slice(8)) === dayOfMonth) return day;
   }
   throw new Error("No such day in the next two months.");
+}
+
+// A phrasing's dates written as people type them: "{fri:md}" is the coming Friday as "12/18", "{tomorrow:md}" tomorrow.
+export function fillDates(say: string, today: string): string {
+  return say.replace(/\{(\w+):md\}/g, (_, when: string) => {
+    const day = when === "tomorrow" ? addDays(today, 1) : next(today, when as Weekday)[0];
+    if (day === undefined || (when !== "tomorrow" && !WEEKDAYS.includes(when as Weekday))) throw new Error(`No date for {${when}:md}.`);
+    return `${String(Number(day.slice(5, 7)))}/${String(Number(day.slice(8)))}`;
+  });
 }
 
 // Every date from `from` to `to`, both included.

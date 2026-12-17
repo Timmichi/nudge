@@ -4,18 +4,21 @@
 //   pnpm --filter @nudge/api evals                      every case; the key from ANTHROPIC_EVAL_KEY or ~/.config/nudge/eval.env
 //   pnpm --filter @nudge/api evals --only gym-june,noa  just these cases (while fixing one)
 //   pnpm --filter @nudge/api evals --fake               no key, no cost: a stand-in model, to check the evals themselves
+//   pnpm --filter @nudge/api evals --reps 3             each case 3 times; it passes only if all 3 do (pass^3)
+//   pnpm --filter @nudge/api evals --set holdout        the held-out phrasings (evals.md), not the tuning set
 // It fails when a group is under its pass bar. The full results go to evals/results/ (not committed).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
-import { CASES, GROUPS, type Case, type Context, type Group } from "./cases.js";
-import { answeredAtAll, claimsDone, lineFollowsCopy, type Problem } from "./checks.js";
+import { CASES, GROUPS, type Case, type Context } from "./cases.js";
+import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
 import { nudgeToday, signUp, turnsAfter, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, fakeSupabase, prepareDatabase, startApi } from "./harness.js";
 import { judgeWith, type Verdict } from "./judge.js";
+import { CORE_ROWS, matrixCases } from "./matrix.js";
 
 const { values: options } = parseArgs({
   options: {
@@ -24,6 +27,8 @@ const { values: options } = parseArgs({
     "no-judge": { type: "boolean", default: false },
     port: { type: "string", default: "3141" },
     concurrency: { type: "string", default: "3" },
+    reps: { type: "string", default: "1" },
+    set: { type: "string", default: "tune" },
   },
 });
 
@@ -42,19 +47,36 @@ function evalKey(): string | null {
   }
 }
 
-interface Result {
-  id: string;
-  group: Group;
-  said: string;
+interface Run {
   got: Reply | Draft | null;
   problems: string[];
+}
+
+interface Result {
+  id: string;
+  group: string;
+  said: string;
+  // One per rep, in order.
+  runs: Run[];
+  // The tone judge's, on the first run only.
   verdict: Verdict | null;
 }
 
+// pass^k: a case passes only when every run passes its checks in code. Tone is scored on its own (evals.md).
+const passed = (r: Result): boolean => r.runs.every((run) => run.problems.length === 0);
+// Passed some runs and failed others: the same words got different answers.
+const mixed = (r: Result): boolean => r.runs.some((run) => run.problems.length === 0) && r.runs.some((run) => run.problems.length > 0);
+
 const isDraftCase = (c: Case): c is Extract<Case, { draft: unknown }> => "draft" in c;
 
-async function runCase(c: Case, setup: { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool }, judge: Judge): Promise<Result> {
-  const account = await signUp(setup.api, setup.signIn, setup.pool);
+// The share of judged answers whose tone must pass (evals.md).
+const TONE_BAR = 0.9;
+
+type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool };
+
+// One run of a case, on a fresh account (so 3 runs never meet the 5-a-minute limit).
+async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { said: string; verdict: Verdict | null }> {
+  const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
   const context: Context = { today: nudgeToday(new Date()), before: null };
   if (isDraftCase(c)) {
@@ -64,19 +86,31 @@ async function runCase(c: Case, setup: { api: string; signIn: Parameters<typeof 
     const got = await account.draft(friend, what, details, change);
     const problems = c.check(got);
     const verdict = got.text === null ? null : await judge(said, got.text, c.tone);
-    return { id: c.id, group: c.group, said, got, problems: problems.filter((p) => p !== null), verdict };
+    return { said, got, problems: problems.filter((p) => p !== null), verdict };
   }
+  const say = fillDates(c.say, context.today);
   let turns: ReturnType<typeof turnsAfter> = [];
   if (c.before !== undefined) {
     context.before = await account.tell(c.before, []);
     turns = turnsAfter(c.before, context.before, account.names);
   }
-  const got = await account.tell(c.say, turns);
+  const got = await account.tell(say, turns, c.spoken);
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
-  const verdict = got.line === null ? null : await judge(c.say, words, c.tone);
-  return { id: c.id, group: c.group, said: c.before === undefined ? c.say : `${c.before} → ${c.say}`, got, problems: problems.filter((p) => p !== null), verdict };
+  const verdict = got.line === null ? null : await judge(say, words, c.tone);
+  return { said: c.before === undefined ? say : `${c.before} → ${say}`, got, problems: problems.filter((p) => p !== null), verdict };
+}
+
+async function runCase(c: Case, setup: Setup, judge: Judge, reps: number): Promise<Result> {
+  const runs: Run[] = [];
+  let first: Awaited<ReturnType<typeof runOnce>> | null = null;
+  for (let rep = 0; rep < reps; rep++) {
+    const run = await runOnce(c, setup, rep === 0 ? judge : () => Promise.resolve(null));
+    first ??= run;
+    runs.push({ got: run.got, problems: run.problems });
+  }
+  return { id: c.id, group: c.group, said: first?.said ?? "", runs, verdict: first?.verdict ?? null };
 }
 
 type Judge = (said: string, words: string, also: string | undefined) => Promise<Verdict | null>;
@@ -115,7 +149,11 @@ async function inBatches<T, R>(items: T[], limit: number, work: (item: T) => Pro
 
 async function main(): Promise<number> {
   const only = options.only?.split(",").map((id) => id.trim());
-  const cases = only === undefined ? CASES : CASES.filter((c) => only.includes(c.id));
+  if (options.set !== "tune" && options.set !== "holdout") throw new Error("--set is tune or holdout.");
+  const reps = Number(options.reps);
+  // The spec's cases are all tuning cases; the held-out set is only evals.md's rows.
+  const all = options.set === "tune" ? [...CASES, ...matrixCases("tune")] : matrixCases("holdout");
+  const cases = only === undefined ? all : all.filter((c) => only.includes(c.id));
   if (cases.length === 0) throw new Error(`No case called ${options.only ?? ""}.`);
   const key = options.fake ? null : evalKey();
   if (!options.fake && key === null) {
@@ -143,13 +181,14 @@ async function main(): Promise<number> {
   try {
     results = await inBatches(cases, Number(options.concurrency), async (c) => {
       try {
-        const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool }, judge);
-        process.stdout.write(result.problems.length === 0 && result.verdict?.pass !== false ? "." : "F");
+        const result = await runCase(c, { api: running.url, signIn: supabase.signIn, pool }, judge, reps);
+        process.stdout.write(passed(result) ? "." : "F");
         return result;
       } catch (error) {
         process.stdout.write("E");
         const said = "say" in c ? c.say : c.draft.what;
-        return { id: c.id, group: c.group, said, got: null, problems: [`the case couldn't run: ${error instanceof Error ? error.message : String(error)}`], verdict: null };
+        const problem = `the case couldn't run: ${error instanceof Error ? error.message : String(error)}`;
+        return { id: c.id, group: c.group, said, runs: [{ got: null, problems: [problem] }], verdict: null };
       }
     });
   } finally {
@@ -160,33 +199,52 @@ async function main(): Promise<number> {
   }
   process.stdout.write("\n\n");
   writeFileSync(join(outDir, `${stamp}.json`), JSON.stringify(results, null, 2));
-  return report(results, join(outDir, `${stamp}.json`));
+  return report(results, join(outDir, `${stamp}.json`), options.set === "holdout" ? 0.95 : 1);
 }
 
-// The pass rate per group against its bar, then every failure: what was said, what came back, and why it failed.
-// A tone verdict counts: a case passes only with no problem in code and no "fail" from the judge.
-function report(results: Result[], saved: string): number {
+// The pass rate per group against its bar, evals.md's rows one by one with their total against `coreBar`, then every
+// failure: what was said, what came back on the first failing run, and why.
+function report(results: Result[], saved: string, coreBar: number): number {
   let missed = 0;
-  console.log("Group                       Passed   Bar");
-  for (const [group, bar] of Object.entries(GROUPS) as [Group, number][]) {
+  const line = (name: string, inGroup: Result[], bar: number | null) => {
+    const ok = inGroup.filter(passed).length;
+    const unsteady = inGroup.filter(mixed).length;
+    const verdict = bar === null ? "" : ok / inGroup.length >= bar ? "ok" : "UNDER THE BAR";
+    if (bar !== null && verdict !== "ok") missed++;
+    const shownBar = bar === null ? "" : `${String(Math.round(bar * 100))}%`;
+    console.log(`${name.padEnd(32)}${`${String(ok)}/${String(inGroup.length)}`.padEnd(9)}${String(unsteady).padEnd(8)}${shownBar.padEnd(6)}${verdict}`);
+  };
+  console.log(`${"Group".padEnd(32)}${"Passed".padEnd(9)}${"Mixed".padEnd(8)}Bar`);
+  for (const [group, bar] of Object.entries(GROUPS)) {
     const inGroup = results.filter((r) => r.group === group);
-    if (inGroup.length === 0) continue;
-    const passed = inGroup.filter((r) => r.problems.length === 0 && r.verdict?.pass !== false).length;
-    const ok = passed / inGroup.length >= bar;
-    if (!ok) missed++;
-    console.log(`${group.padEnd(28)}${`${String(passed)}/${String(inGroup.length)}`.padEnd(9)}${`${String(bar * 100)}%`.padEnd(6)}${ok ? "ok" : "UNDER THE BAR"}`);
+    if (inGroup.length > 0) line(group, inGroup, bar);
   }
-  const failed = results.filter((r) => r.problems.length > 0 || r.verdict?.pass === false);
-  const total = results.length - failed.length;
-  console.log(`\n${String(total)} of ${String(results.length)} cases passed.`);
+  const core = results.filter((r) => CORE_ROWS.has(r.group));
+  if (core.length > 0) {
+    console.log("");
+    for (const row of CORE_ROWS) {
+      const inRow = results.filter((r) => r.group === row);
+      if (inRow.length > 0) line(row, inRow, null);
+    }
+    line("Core rows, all", core, coreBar);
+  }
+  const judged = results.filter((r) => r.verdict !== null);
+  if (judged.length > 0) {
+    const good = judged.filter((r) => r.verdict?.pass === true).length;
+    const ok = good / judged.length >= TONE_BAR;
+    if (!ok) missed++;
+    console.log(`\n${"Tone (judged)".padEnd(32)}${`${String(good)}/${String(judged.length)}`.padEnd(17)}90%   ${ok ? "ok" : "UNDER THE BAR"}`);
+  }
+  const failed = results.filter((r) => !passed(r) || r.verdict?.pass === false);
+  console.log(`\n${String(results.filter(passed).length)} of ${String(results.length)} cases passed every run. Mixed: passed some runs, not all.`);
   for (const r of failed) {
-    console.log(`\n✗ ${r.id} (${r.group})\n    said: ${r.said}\n    got:  ${shown(r.got)}`);
-    for (const problem of r.problems) console.log(`    why:  ${problem}`);
+    const run = r.runs.find((x) => x.problems.length > 0) ?? r.runs[0];
+    const tally = r.runs.length > 1 ? ` passed ${String(r.runs.filter((x) => x.problems.length === 0).length)} of ${String(r.runs.length)} runs` : "";
+    console.log(`\n✗ ${r.id} (${r.group})${tally}\n    said: ${r.said}\n    got:  ${shown(run?.got ?? null)}`);
+    for (const problem of run?.problems ?? []) console.log(`    why:  ${problem}`);
     if (r.verdict?.pass === false) console.log(`    tone: ${r.verdict.reason}`);
   }
-  const judged = results.filter((r) => r.verdict?.pass === true);
-  if (judged.length > 0) console.log(`\nThe judge passed the tone of ${String(judged.length)} answers; its reasons are in ${saved}.`);
-  console.log(`\nFull results: ${saved}`);
+  console.log(`\nThe judge's reasons, passes included: ${saved}`);
   return missed === 0 ? 0 : 1;
 }
 
