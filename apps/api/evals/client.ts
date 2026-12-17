@@ -161,7 +161,7 @@ export class Account {
 }
 
 // An open card as the request carries it, with the ref it was shown under: promises and reminders only, at most 5
-// (tellNudge's `cards`, apps/api/src/modules/agent/routes.ts on chat-refs).
+// (tellNudge's `cards`, #561). Names that aren't friends go too, left out when there are none, as the app does (#562).
 function openCard(card: Card & { kind: "promise" | "reminder" }) {
   return {
     ref: card.ref,
@@ -173,6 +173,7 @@ function openCard(card: Card & { kind: "promise" | "reminder" }) {
     happensOn: card.happensOn,
     countsAs: card.countsAs,
     friendIds: card.friendIds,
+    ...(card.unknownNames.length === 0 ? {} : { unknownNames: card.unknownNames }),
     pings: card.pings ?? [],
   };
 }
