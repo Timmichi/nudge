@@ -11,7 +11,9 @@ struct NudgeApp: App {
     #if DEBUG
         /// Launched with -gallery, -components or -today: show a gallery or sample screen only.
         private static var isGalleryLaunch: Bool {
-            ["-gallery", "-components", "-today", "-tray", "-settings"].contains { CommandLine.arguments.contains($0) }
+            ["-gallery", "-components", "-today", "-tray", "-mark", "-settings"].contains {
+                CommandLine.arguments.contains($0)
+            }
         }
     #endif
 
@@ -48,7 +50,7 @@ struct NudgeApp: App {
             // -today: Today with sample bubbles (add -empty for the empty Today, -bubbles 3 for only the first 3, -promise
             // for the sample promise sheet over it, -welcome-back or -remember for those sheets, -reminder for the
             // sample reminder card);
-            // -tray: the reminders tray's states on the sky;
+            // -tray: the reminders tray's states on the sky; -mark: Nudge's mark, at rest and cooking;
             // -settings: Settings (add -sheet for the delete sheet).
             if CommandLine.arguments.contains("-gallery") {
                 TokensGallery()
@@ -66,6 +68,8 @@ struct NudgeApp: App {
                     .nudgeSheet(isPresented: .constant(CommandLine.arguments.contains("-reminder"))) {
                         ReminderSheetSample()
                     }
+            } else if CommandLine.arguments.contains("-mark") {
+                NudgeMarkStates().frame(maxWidth: .infinity, maxHeight: .infinity).background(NudgeColor.softPage)
             } else if CommandLine.arguments.contains("-tray") {
                 ReminderTrayStates().padding(.horizontal, NudgeChrome.side).frame(maxHeight: .infinity).nudgeSky()
             } else if CommandLine.arguments.contains("-settings") {

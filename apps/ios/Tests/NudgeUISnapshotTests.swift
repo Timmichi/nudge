@@ -141,6 +141,14 @@ struct NudgeUISnapshotTests {
             scheme)
     }
 
+    /// Nudge's mark (spec 010, "How it looks and sounds"), stopped at set moments: at rest at 18, 28 and 64; cooking as a
+    /// bubble rises, wobbles and pops; a tap's pop; Reduce Motion's fade. Break: the small bubble leaving its place on
+    /// the big one's top right, cooking showing nothing rising, a pop with no rainbow droplets, or Reduce Motion
+    /// still moving a bubble.
+    @Test func nudgeMark() async throws {
+        try await assertSnapshot(NudgeMarkStills(), named: "nudge-mark", .light)
+    }
+
     /// Renders `view` 354 points wide (the sheet's content on a 402-point iPhone) at 2x, on the sheet's background, at
     /// the default text size (or `typeSize`) whatever the simulator's is set to, once its layout has settled.
     private func assertSnapshot(
