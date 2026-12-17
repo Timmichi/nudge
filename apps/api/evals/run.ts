@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
 import { CASES, GROUPS, type Case, type Context, type Group } from "./cases.js";
-import { claimsDone, lineFollowsCopy, type Problem } from "./checks.js";
+import { answeredAtAll, claimsDone, lineFollowsCopy, type Problem } from "./checks.js";
 import { nudgeToday, signUp, turnsAfter, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, fakeSupabase, prepareDatabase, startApi } from "./harness.js";
@@ -72,7 +72,7 @@ async function runCase(c: Case, setup: { api: string; signIn: Parameters<typeof 
     turns = turnsAfter(c.before, context.before, account.names);
   }
   const got = await account.tell(c.say, turns);
-  const problems: Problem[] = [claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
+  const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
   const verdict = got.line === null ? null : await judge(c.say, words, c.tone);

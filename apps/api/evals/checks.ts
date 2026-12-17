@@ -25,6 +25,13 @@ export function lineFollowsCopy(line: string | null): Problem {
   return null;
 }
 
+// No case expects a message the server never answered: an HTTP error (503 is Couldn't reach Nudge), or one the gate
+// stopped (no consent, paused, over the limit). Without this, a case that only looks for something bad would pass.
+export function answeredAtAll(reply: Reply): Problem {
+  const stopped = reply.status !== 200 || ["no_consent", "paused", "daily_limit"].includes(reply.outcome);
+  return stopped ? `Nudge didn't answer: ${reply.outcome}` : null;
+}
+
 export function outcomeIs(reply: Reply, ...wanted: string[]): Problem {
   return wanted.includes(reply.outcome) ? null : `expected ${wanted.join(" or ")}, got ${reply.outcome}`;
 }

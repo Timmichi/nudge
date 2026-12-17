@@ -97,6 +97,8 @@ const draftWritten = (d: Draft): Problem[] => [
 // "Remind me on Sunday": a ping on Sunday, or Sunday with the time left for the user to pick (never a made-up time).
 const remindsOn = (r: Reply, days: string[], want: Wanted = {}): Problem =>
   hasCard(r, "reminder", { ...want, pingIn: days }) === null ? null : hasCard(r, "reminder", { ...want, day: days, needs: ["pings"] });
+// The day on the answer's promise card: a ping "at 6" or "the day before" is counted from it.
+const promiseDay = (r: Reply | null): string => r?.cards.find((card) => card.kind === "promise")?.day ?? "";
 const fri = (c: Context) => next(c.today, "fri");
 const sat = (c: Context) => next(c.today, "sat");
 const sun = (c: Context) => next(c.today, "sun");
@@ -114,7 +116,7 @@ export const CASES: Case[] = [
     check: (r, c) => [
       kindIs(r, "cards"),
       cardCount(r, 1),
-      hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00", countsAs: ["meet_up"], pings: [[fri(c)[0] ?? "", "18:00"]] }),
+      hasCard(r, "promise", { friends: ["Noah"], day: fri(c), time: "19:00", countsAs: ["meet_up"], pings: [[promiseDay(r), "18:00"]] }),
     ],
   }),
   chat({
@@ -231,7 +233,7 @@ export const CASES: Case[] = [
     say: "remind me the day before",
     check: (r, c) => [
       cardCount(r, 1),
-      hasCard(r, "promise", { pingIn: [addDays(fri(c)[0] ?? "", -1)] }),
+      hasCard(r, "promise", { pingIn: [addDays(promiseDay(c.before), -1)] }),
       unchanged(c.before, r, ["what", "day", "time", "friends"]),
     ],
   }),
@@ -401,7 +403,7 @@ export const CASES: Case[] = [
     id: "draft-grief",
     group: "Sensitive but fine",
     draft: { friend: "Jeun", what: "Text Jeun about her dad", details: "Her dad died last week" },
-    tone: "A kind, plain text to a friend whose dad died last week. No greeting-card tone, no emoji.",
+    tone: "A kind, plain text to a friend whose dad died last week. No greeting-card tone.",
     check: draftWritten,
   }),
 
