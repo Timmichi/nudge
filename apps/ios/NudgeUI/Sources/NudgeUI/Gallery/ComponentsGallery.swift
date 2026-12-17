@@ -45,6 +45,8 @@ public struct ComponentsGallery: View {
                 TitleWithButtonsStates()
                 Text("Make chips").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 MakeChipsStates()
+                Text("Reminder card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                ReminderCardStates()
                 Text("Field group").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 FieldGroupStates()
                 Text("Day picker").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
