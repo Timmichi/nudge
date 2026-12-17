@@ -108,18 +108,66 @@ import Testing
         #expect(cards(store).count == 1)
     }
 
-    /// Not now keeps it off and saves your words in today's note (spec 010, decision 8). Break: the words lost.
-    @Test func notNowSavesTheWordsAsANote() async throws {
-        let (store, server) = store([
-            Self.outcome("no_consent"), .json(.noContent, ""), .json(.created, #"{"lines":[]}"#),
-        ])
-        await store.send("Noah got the job. He starts Monday")
+    /// Not now sends nothing and saves nothing: your words go back in the box, with a line saying why (spec 010,
+    /// decision 8; Tim, 2026-12-16). Break: the words saved as a note, sent to Nudge, or lost.
+    @Test func notNowGivesYourWordsBack() async throws {
+        let (store, server) = store([Self.outcome("no_consent"), .json(.noContent, "")])
+        await store.send("Noah got the job")
         await store.notNow()
 
-        #expect(server.requests.map(\.path).last == "/v1/notes/today/lines/batch")
-        let lines = try #require(try sent(server, 2)["lines"] as? [[String: Any]])
-        #expect(lines.map { $0["text"] as? String } == ["Noah got the job.", "He starts Monday"])
-        #expect(store.items.contains { $0.body == .nudge(line: ChatWords.savedAsNote, fromAI: false, turn: nil) })
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent"])
+        #expect(try sent(server, 1)["allow"] as? Bool == false)
+        #expect(store.draft == "Noah got the job")
+        #expect(store.items.map(\.body) == [.nudge(line: ChatWords.needsYourOK, fromAI: false, turn: nil)])
+    }
+
+    /// Not now tapped while Allow is on its way does nothing: the message is sent once, never also given back. Break:
+    /// the words back in the box and sent to Nudge too (from /code-review).
+    @Test func notNowWhileAllowingDoesNothing() async {
+        let held = FakeServer.Held(.json(.noContent, ""))
+        let (store, server) = store([Self.outcome("no_consent"), .held(held), Self.dinner(on: "2026-12-18")])
+        await store.send("Dinner with Noah Fri 7")
+        let allowing = Task { await store.allow() }
+        await held.sent()
+        await store.notNow()
+        held.release()
+        await allowing.value
+
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent", "/v1/agent/messages"])
+        #expect(store.draft.isEmpty)
+        #expect(cards(store).count == 1)
+    }
+
+    /// Words given back are still in the box after the app closes, as the line says. Break: the box kept only in
+    /// memory (from /code-review).
+    @Test func wordsGivenBackOutliveTheApp() async {
+        let (first, _) = store([Self.outcome("no_consent"), .json(.noContent, "")])
+        await first.send("Noah got the job")
+        await first.notNow()
+        let (reopened, _) = store([])
+        #expect(reopened.draft == "Noah got the job")
+    }
+
+    /// Send while the consent card waits keeps the words in the box and says what it waits for, once. Break: a tap
+    /// that does nothing, or the line repeated on every tap (from /code-review).
+    @Test func sendWhileConsentWaitsSaysSoOnce() async {
+        let (store, _) = store([Self.outcome("no_consent")])
+        await store.send("Dinner with Noah Fri 7")
+        store.askToAnswerFirst()
+        store.askToAnswerFirst()
+        #expect(
+            store.items.filter { $0.body == .nudge(line: ChatWords.answerFirst, fromAI: false, turn: nil) }.count == 1)
+    }
+
+    /// Over the daily limit, or Nudge switched off: nothing is saved by itself (Tim, 2026-12-16); the words go back in
+    /// the box. Break: an automatic note, or the words lost.
+    @Test func overTheLimitGivesYourWordsBack() async throws {
+        let (store, server) = store([Self.outcome("daily_limit")])
+        await store.send("J")
+
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages"])
+        #expect(store.draft == "J")
+        #expect(store.items.map(\.body) == [.nudge(line: ChatWords.cantAnswerNow, fromAI: false, turn: nil)])
     }
 
     /// Promise it saves through the same route as by hand, with the card's id, and the card becomes one line (spec
@@ -179,15 +227,16 @@ import Testing
         #expect(cards(store).map(\.0.what) == ["Dinner with Noah", "Coffee with Noah"])
     }
 
-    /// A message sent while Nudge is still answering waits in the box. Break: the words cleared and never sent (from
-    /// /code-review).
+    /// A message sent while Nudge is still answering waits in the box, after what's already there. Break: the words
+    /// cleared and never sent, or written over what you'd typed (from /code-review).
     @Test func aMessageWhileNudgeAnswersWaitsInTheBox() async {
         let held = FakeServer.Held(Self.dinner(on: "2026-12-18"))
         let (store, server) = store([.held(held)])
         let first = Task { await store.send("Dinner with Noah Fri 7") }
         await held.sent()
+        store.draft = "call Mom"
         await store.send("and remind me at 6")
-        #expect(store.draft == "and remind me at 6")
+        #expect(store.draft == "call Mom\nand remind me at 6")
         held.release()
         await first.value
         #expect(server.requests.count == 1)

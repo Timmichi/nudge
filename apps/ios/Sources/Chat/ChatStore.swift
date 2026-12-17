@@ -68,6 +68,8 @@ import Observation
     private struct Kept: Codable {
         let day: String
         let items: [ChatItem]
+        /// The box, so words given back are still there after the app closes (from /code-review).
+        var draft: String?
     }
 
     /// The chat as it was, unless it's from before 3 AM today.
@@ -77,10 +79,13 @@ import Observation
             kept.day == day
         else { return }
         items = kept.items
+        draft = kept.draft ?? ""
     }
 
     private func keep() {
-        if let data = try? JSONEncoder().encode(Kept(day: day, items: items)) { defaults.set(data, forKey: key) }
+        if let data = try? JSONEncoder().encode(Kept(day: day, items: items, draft: draft)) {
+            defaults.set(data, forKey: key)
+        }
     }
 
     /// New chat: starts fresh. Also at sign-out.
@@ -123,7 +128,8 @@ import Observation
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
         guard !busy else {
-            draft = words
+            // After anything already in the box, never over it (from /code-review).
+            draft = draft.isEmpty ? words : draft + "\n" + words
             return
         }
         startFreshIfNewDay()
@@ -186,7 +192,7 @@ import Observation
             // No line and no card, and the words aren't kept (spec 010, decision 5).
             items.removeAll { $0.id == you }
             crisisShown = true
-        case .dailyLimit: await saveAsNote(message.text, you: you)
+        case .dailyLimit: giveBack(message.text, why: ChatWords.cantAnswerNow)
         case .noConsent: waitingOnConsent = message
         }
     }
@@ -256,32 +262,30 @@ import Observation
         await ask(waiting, shown: true)
     }
 
-    /// Not now: Nudge's AI stays off, and your words go into today's note so nothing is lost (spec 010, decision 8).
+    /// Not now: Nudge's AI stays off, and nothing is sent or saved. Your message leaves the chat and goes back in the
+    /// box, ahead of anything typed since, with a line saying why (spec 010, decision 8; Tim, 2026-12-16).
     func notNow() async {
-        guard let waiting = waitingOnConsent else { return }
+        // Not while Allow is on its way: the message would be given back and sent too (from /code-review).
+        guard let waiting = waitingOnConsent, !allowing else { return }
         waitingOnConsent = nil
+        giveBack(waiting.text, why: ChatWords.needsYourOK)
         _ = await ChatCalls.consent(api, allow: false)
-        let you = items.last { if case .you = $0.body { true } else { false } }?.id ?? UUID()
-        await saveAsNote(waiting.text, you: you)
-        keep()
     }
 
-    /// "Saved as a note for now": the whole message in today's note, split into lines the note can hold. A message
-    /// about suicide or self-harm shows the crisis screen and is saved nowhere.
-    private func saveAsNote(_ text: String, you: UUID) async {
-        let lines = NoteLines.split(text).map { (actionId: UUID().uuidString, text: $0, friendIds: [String]()) }
-        let api = api
-        let answer = await Saving.send("chat note", pause: .seconds(1), clock: clock) {
-            await ChatCalls.addLines(api, lines)
+    /// Send tapped while the consent card waits: the words stay in the box, and the chat says so once.
+    func askToAnswerFirst() {
+        let line = ChatItem.Body.nudge(line: ChatWords.answerFirst, fromAI: false, turn: nil)
+        if items.last?.body != line { say(ChatWords.answerFirst) }
+    }
+
+    /// A message Nudge didn't read: out of the chat and back in the box, so nothing is lost and nothing is saved.
+    private func giveBack(_ text: String, why: String) {
+        if let index = items.lastIndex(where: { if case .you(text, false, _) = $0.body { true } else { false } }) {
+            items.remove(at: index)
         }
-        switch answer {
-        case .saved: say(ChatWords.savedAsNote)
-        case .refused("crisis"):
-            items.removeAll { $0.id == you }
-            crisisShown = true
-        case .refused("note_full"): say(ChatWords.noteFull)
-        case .refused, .failed: say(ChatWords.couldntSaveNote)
-        }
+        draft = draft.isEmpty ? text : text + "\n" + draft
+        say(why)
+        keep()
     }
 
     // MARK: Saving a card

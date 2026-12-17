@@ -26,6 +26,7 @@ struct ChatSheet: View {
                         if store.items.isEmpty { SuggestionChips(suggestions, pick: fill) }
                         ForEach(store.items) { item in row(item).id(item.id) }
                         if store.cooking { NudgeCooking().id("cooking") }
+                        if store.waitingOnConsent != nil { consent.id("consent") }
                     }
                     .padding(NudgeSheetSpace.side)
                 }
@@ -33,6 +34,7 @@ struct ChatSheet: View {
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: store.items.count) { scrollToEnd(scroll) }
                 .onChange(of: store.cooking) { scrollToEnd(scroll) }
+                .onChange(of: store.waitingOnConsent == nil) { scrollToEnd(scroll) }
             }
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 MakeChips(
@@ -63,7 +65,8 @@ struct ChatSheet: View {
             NudgeMark(size: 18)
             Text("Nudge").font(NudgeFont.barTitle).foregroundStyle(NudgeColor.ink)
             Spacer(minLength: 0)
-            if !store.items.isEmpty {
+            // Hidden while the consent card waits: a new chat would drop your waiting message (from /code-review).
+            if !store.items.isEmpty, store.waitingOnConsent == nil {
                 Button("New chat") {
                     store.newChat()
                     suggestions = ChatWords.suggestions(friends: friendNames)
@@ -162,7 +165,10 @@ struct ChatSheet: View {
     /// While Nudge answers, the words wait in the box.
     private func send() {
         let text = store.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !store.busy else { return }
+        guard !text.isEmpty else { return }
+        // The words stay in the box; the chat says what it's waiting for (from /code-review).
+        if store.waitingOnConsent != nil { return store.askToAnswerFirst() }
+        guard !store.busy else { return }
         guard ChatCalls.length(text) <= ChatCalls.longest else {
             store.say(ChatWords.tooLong(ChatCalls.length(text)))
             return
@@ -171,10 +177,26 @@ struct ChatSheet: View {
         Task { await store.send(text) }
     }
 
+    /// Before Allow, the consent sheet's words and buttons as a card at the end of the chat, under your message: the
+    /// chat stays open (Tim, 2026-12-16: "something that the user could confirm, instead of just closing the tab out").
+    private var consent: some View {
+        ChatCard(eyebrow: "Let Nudge use AI?", fromAI: false) {
+            Text(AgentConsentSheet.message).font(NudgeFont.text).foregroundStyle(NudgeColor.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+        } footer: {
+            NudgeButton("Allow", systemImage: "checkmark", isLoading: store.allowing) {
+                Task { await store.allow() }
+            }
+            NudgeButton("Not now", kind: .quiet) { Task { await store.notNow() } }.disabled(store.allowing)
+        }
+    }
+
     private func scrollToEnd(_ scroll: ScrollViewProxy) {
         withAnimation(NudgeMotion.settle) {
             if store.cooking {
                 scroll.scrollTo("cooking", anchor: .bottom)
+            } else if store.waitingOnConsent != nil {
+                scroll.scrollTo("consent", anchor: .bottom)
             } else if let last = store.items.last {
                 scroll.scrollTo(last.id, anchor: .bottom)
             }
