@@ -361,14 +361,18 @@ extension NudgeSheet where Content == EmptyView, More == EmptyView {
 }
 
 /// The bubble's words as a sheet's title, changed in place: the words with the pencil after them until tapped, then
-/// the field in their place. They're one line of words, so Return puts the keyboard away rather than adding a line;
-/// the words still wrap when they're long.
+/// the field in their place. They're one line of words, so Return puts the keyboard away rather than adding a line, or
+/// does what the sheet asks with `sheetTitleReturn`; the words still wrap when they're long.
 private struct SheetTitleField: View {
     @Binding var text: String
     let prompt: String
     let names: [String]
     let buttons: AnyView?
     @FocusState private var typing: Bool
+    @Environment(\.sheetTitleReturn) private var onReturn
+    /// What the field shows: what was typed, set back to `text` a moment later whenever the two differ (a Return, a
+    /// 41st character). Without it a Return the sheet ran stayed on screen as a blank line.
+    @State private var shown = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.xs) {
@@ -396,25 +400,58 @@ private struct SheetTitleField: View {
             }
         }
         .animation(NudgeMotion.settle, value: WhatField.namesFound(in: text, names: names))
+        // Kept in step with the sheet's own, when it walks the keyboard: it gives the title the keyboard, and knows when
+        // the title has it.
+        .onChange(of: onReturn?.typing.wrappedValue, initial: true) { _, wanted in
+            guard let wanted, wanted != typing else { return }
+            typing = wanted
+            // Asked while the sheet is still sliding up, the keyboard may not come: the sheet's Bool then says so, so
+            // asking again works (from /code-review on #506).
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if let onReturn, onReturn.typing.wrappedValue != typing { onReturn.typing.wrappedValue = typing }
+            }
+        }
+        .onChange(of: typing) { _, now in
+            if let onReturn, onReturn.typing.wrappedValue != now { onReturn.typing.wrappedValue = now }
+        }
+    }
+
+    /// The field's words changed: at most What's 40 characters, as the server checks them. Return, or words pasted
+    /// on several lines (their first is kept), which only a sheet that walks the keyboard tells apart (from /code-review
+    /// on #506).
+    private func typed(_ new: String) {
+        if !new.contains("\n") {
+            text = WhatField.fitted(new)
+        } else if let onReturn, ReturnKey.pressed(old: text, new: new) {
+            onReturn.action()
+        } else if onReturn != nil {
+            text = WhatField.fitted(ReturnKey.firstLine(new))
+        } else {
+            text = WhatField.fitted(new.replacingOccurrences(of: "\n", with: ""))
+            SheetKeyboard.putAway()
+        }
     }
 
     private var field: some View {
         TextField(
             "Title",
             text: Binding {
-                text
-            } set: {
-                // At most What's 40 characters, as the server checks them.
-                text = WhatField.fitted($0.replacingOccurrences(of: "\n", with: ""))
-                guard $0.contains("\n") else { return }
-                SheetKeyboard.putAway()
+                shown
+            } set: { new in
+                shown = new
+                typed(new)
+                // The field shows what was typed, then the words a moment later, so a Return the sheet ran or a
+                // 41st character doesn't stay in it.
+                if new != text { Task { await SheetKeyboard.afterAFrame { shown = text } } }
             },
             prompt: Text(prompt).foregroundStyle(NudgeColor.quiet), axis: .vertical
         )
         .font(NudgeFont.heading).foregroundStyle(NudgeColor.ink)
-        .submitLabel(.done)
+        .submitLabel(onReturn?.label ?? .done)
         .focused($typing)
         .accessibilityIdentifier("sheet-title-field")
+        .onChange(of: text, initial: true) { _, now in if now != shown { shown = now } }
     }
 }
 

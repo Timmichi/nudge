@@ -7,6 +7,14 @@ enum SheetKeyboard {
     static func putAway() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
+
+    /// Runs `change` once the field has drawn what was typed. Set back in the same frame, the field never sees the
+    /// words change, and keeps showing what wasn't kept (a Return the sheet ran).
+    @MainActor
+    static func afterAFrame(_ change: () -> Void) async {
+        try? await Task.sleep(for: .milliseconds(34))
+        change()
+    }
 }
 
 /// A thin strip along the keyboard's top edge, in the keyboard's own colour, with the hide-keyboard icon at its right:
@@ -98,9 +106,11 @@ struct KeyboardAwayGestures: UIViewRepresentable {
             }
         }
 
-        /// A tap in a text field types there instead.
+        /// A tap in a text field types there instead; a tap on a `keepsKeyboard()` view leaves the keyboard up.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard recognizer === tap else { return true }
+            let point = touch.location(in: nil)
+            if KeyboardKeepers.frames.values.contains(where: { $0.contains(point) }) { return false }
             var view = touch.view
             while let shown = view {
                 if shown is UITextField || shown is UITextView { return false }
@@ -112,5 +122,67 @@ struct KeyboardAwayGestures: UIViewRepresentable {
         func gestureRecognizer(
             _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
         ) -> Bool { true }
+    }
+}
+
+/// Where a tap leaves the keyboard up, in the window's coordinates: the faces and day picks of a new promise, which
+/// pick something while you type (spec 014). Every other tap outside a field puts the keyboard away.
+@MainActor
+enum KeyboardKeepers {
+    static var frames: [UUID: CGRect] = [:]
+}
+
+private struct KeepsKeyboard: ViewModifier {
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                KeyboardKeepers.frames[id] = $0
+            }
+            .onDisappear { KeyboardKeepers.frames[id] = nil }
+    }
+}
+
+extension View {
+    /// A tap here leaves the sheet's keyboard up, so its buttons can pick something while you type.
+    public func keepsKeyboard() -> some View { modifier(KeepsKeyboard()) }
+}
+
+/// Return in a field of one line, which arrives as a new line.
+public enum ReturnKey {
+    /// Return was pressed: the words are the old ones and one new line. A paste with a line break in it isn't a Return.
+    public static func pressed(old: String, new: String) -> Bool { new == old + "\n" }
+
+    /// The words as one line: a paste on several lines keeps its first.
+    public static func firstLine(_ words: String) -> String { String(words.prefix { $0 != "\n" }) }
+}
+
+/// What Return does in a sheet's title, when the sheet walks the keyboard through its fields (a new promise, spec 014:
+/// Who, What, Day, Time). Without it Return puts the keyboard away. The title stays the same field while Return runs
+/// `action`, so the keyboard never drops and comes back up.
+public struct SheetTitleReturn {
+    /// What the Return key says ("next").
+    let label: SubmitLabel
+    /// Whether the title has the keyboard, both ways: the sheet sets it to give the title the keyboard (on opening),
+    /// and reads it. Its own Bool, never made from another field's focus: the title sets it false whenever it loses the
+    /// keyboard.
+    let typing: Binding<Bool>
+    let action: () -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var sheetTitleReturn: SheetTitleReturn?
+}
+
+extension View {
+    /// Return in this sheet's title says `label` and runs `action`, with the keyboard kept up; `typing` gives the title
+    /// the keyboard and says when it has it. Put it on the `NudgeSheet` itself: every sheet title under it takes it.
+    public func sheetTitleReturn(
+        _ label: SubmitLabel, typing: Binding<Bool>, action: @escaping () -> Void
+    ) -> some View {
+        environment(\.sheetTitleReturn, SheetTitleReturn(label: label, typing: typing, action: action))
     }
 }
