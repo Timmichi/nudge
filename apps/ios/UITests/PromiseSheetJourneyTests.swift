@@ -3,8 +3,8 @@ import XCTest
 /// A promise's own sheet (board "Exploring · one-tap promise and the promise sheet", frames E, F and G), through the
 /// real app against `pnpm dev`, run by hand with the "Nudge Journeys" scheme like the other journeys.
 final class PromiseSheetJourneyTests: XCTestCase {
-    /// Break: the sheet, or New promise's, opening at full height with everything on it, the day, time and Counts as
-    /// rows missing from its card, its buttons moving through the Day page, the answers staying under the thumb while the
+    /// Break: the promise's sheet opening at full height with everything on it, New promise opening short or without
+    /// the keyboard on What (spec 014, points 2 and 7), the day, time and Counts as rows missing from its card, its buttons moving through the Day page, the answers staying under the thumb while the
     /// time is changed, or a swipe up not showing the details and who's on it.
     @MainActor
     func testAPromisesSheetOpensShortAndSwipesUpForTheRest() throws {
@@ -12,17 +12,20 @@ final class PromiseSheetJourneyTests: XCTestCase {
         // Tim's steps: Friends → Jeun → Make a promise, "Basketball" today; then Today, and tap the bubble.
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        // New promise's title says "What will you do?" until typed in; tapping it gives its field the keyboard.
+        // With Jeun already on it, New promise opens on What at full height with the keyboard on its title (spec 014,
+        // points 2 and 7); once the keyboard goes, tapping the title gives it back.
         let what = app.descendants(matching: .any)["title-words"]
         let field = app.descendants(matching: .any)["sheet-title-field"]
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet on What")
+        XCTAssertTrue(
+            app.keyboards.firstMatch.waitForExistence(timeout: 5), "New promise should open with the keyboard")
         sleep(1)
         attachScreenshot(named: "new-promise")
-        // New promise is the same glass: What, then the card; Details and who wait for a swipe up.
+        // New promise is the same glass: What, then the card, then Details.
         XCTAssertTrue(app.buttons["promise-day"].isHittable, "New promise's day row should be in the card")
         XCTAssertTrue(app.buttons["Add a time"].isHittable, "New promise's time row should be in the card")
         XCTAssertTrue(app.buttons["Counts as Meet up"].isHittable, "New promise's Counts as should be in the card")
-        XCTAssertFalse(app.staticTexts["Details"].exists, "New promise's Details should wait for a swipe up")
+        XCTAssertTrue(app.staticTexts["Details"].exists, "New promise should open at full height, Details showing")
 
         // The Day page and Back: the sheet is never shorter than the Day page made it.
         app.buttons["promise-day"].tap()
@@ -31,14 +34,13 @@ final class PromiseSheetJourneyTests: XCTestCase {
         sleep(1)
         let pickTop = back.frame
         back.tap()
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Back should go back to New promise")
+        XCTAssertTrue(waitUntil { what.exists || field.exists }, "Back should go back to New promise")
         sleep(1)
         let newTop = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'New promise'")).firstMatch.frame
         // Back's tap area is taller than the eyebrow's line, so their middles are compared.
         XCTAssertLessThanOrEqual(newTop.midY, pickTop.midY + 3, "The sheet shouldn't shrink back after the Day page")
 
-        what.tap()
-        field.typeText("Basketball")
+        typeTitle(app, "Basketball")
         app.buttons["keyboard-strip-hide"].tap()
         app.buttons["Promise it"].tap()
         XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
@@ -134,14 +136,11 @@ final class PromiseSheetJourneyTests: XCTestCase {
         try XCTUnwrap(friendsTabs.max { $0.frame.minY < $1.frame.minY }, "The Friends tab should show").tap()
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
-        what.tap()
-        field.typeText("Basketball")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet on What")
+        typeTitle(app, "Basketball")
         app.buttons["keyboard-strip-hide"].tap()
         sleep(1)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 80))
-            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-        XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 5), "Swiping New promise up shows Details")
+        XCTAssertTrue(app.staticTexts["Details"].exists, "New promise should be at full height, Details showing")
         let openIt = app.buttons["Open it"]
         XCTAssertTrue(openIt.waitForExistence(timeout: 5), "New promise should say Basketball is already on today")
         openIt.tap()
@@ -257,16 +256,18 @@ final class PromiseSheetJourneyTests: XCTestCase {
         app.buttons["Jeun"].press(forDuration: 1)
         app.buttons["Make a promise"].tap()
         let what = app.descendants(matching: .any)["title-words"]
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
+        let field = app.descendants(matching: .any)["sheet-title-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet on What")
         app.buttons["promise-day"].tap()
         let tomorrowCell = calendarDay(app, tomorrow)
         XCTAssertTrue(tomorrowCell.waitForExistence(timeout: 5), "The Day page should show tomorrow")
         // A new promise has nothing to lose: the tap picks it and slides back.
         tomorrowCell.tap()
-        XCTAssertTrue(what.waitForExistence(timeout: 5), "Picking a day should go back to New promise")
+        XCTAssertTrue(waitUntil { what.exists || field.exists }, "Picking a day should go back to New promise")
         sleep(1)
-        what.tap()
-        app.descendants(matching: .any)["sheet-title-field"].typeText("Lunch\n")
+        // Return in What goes on to Day (spec 014), so the keyboard is put away with the strip's button.
+        typeTitle(app, "Lunch")
+        app.buttons["keyboard-strip-hide"].tap()
         app.buttons["Promise it"].tap()
         XCTAssertTrue(waitUntil { !app.buttons["Promise it"].exists }, "Promise it should make it and close")
 
@@ -284,6 +285,14 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertTrue(day.waitForExistence(timeout: 5), "Tapping Lunch should open its sheet")
         sleep(1)
         return day
+    }
+
+    /// Types in New promise's title: tapped first unless the keyboard is already on it (spec 014 puts it there).
+    @MainActor
+    private func typeTitle(_ app: XCUIApplication, _ text: String) {
+        let field = app.descendants(matching: .any)["sheet-title-field"]
+        if !field.exists { app.descendants(matching: .any)["title-words"].tap() }
+        field.typeText(text)
     }
 
     private func waitUntil(timeout: TimeInterval = 5, _ done: () -> Bool) -> Bool {

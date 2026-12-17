@@ -55,6 +55,11 @@ struct PromiseSheet: View {
     /// follows a made one gets a new action id once what's sent changes.
     @State private var newId = UUID().uuidString
     @State private var actionId = UUID().uuidString
+    /// A new promise's Who (specs/014-quick-promise): who's picked, and the name typed while choosing.
+    @State private var whoPick: WhoPick
+    @State private var whoTyped = ""
+    /// The title has the keyboard: a new promise's Return picks who, then goes on to What.
+    @State private var titleTyping = false
 
     /// - Parameter timeShown: opens with the time wheel showing (Add a time, on the promised pill).
     init(
@@ -77,6 +82,7 @@ struct PromiseSheet: View {
         switch mode {
         case .new(let friends, let text, let day):
             people = friends
+            _whoPick = State(initialValue: WhoPick(picked: friends.map(\.id)))
             fields = .init(
                 text: text, details: "", countsAs: .meetUp, day: day.flatMap { $0 > today ? $0 : nil } ?? today,
                 time: nil, place: "",
@@ -84,6 +90,7 @@ struct PromiseSheet: View {
             )
         case .edit(let promise):
             people = promise.friends
+            _whoPick = State(initialValue: WhoPick(picked: [WhoPick.me]))
             fields = .init(promise)
         }
         original = fields
@@ -185,6 +192,17 @@ struct PromiseSheet: View {
             typing = up
             edits?.typing = up
         }
+        // A new promise opens at full height with the keyboard on its title (spec 014), unless who and what are known
+        // already (a friend's page with words), when it's ready for Promise it. Asked for once the sheet is up.
+        .task {
+            guard promise == nil else { return }
+            // As the friend picker does: a list that failed or hasn't come yet would leave only Me.
+            if friendList.all.isEmpty { Task { await friendList.load() } }
+            guard whoPick.choosing || !hasWords else { return }
+            expanded?.wrappedValue = true
+            try? await Task.sleep(for: .milliseconds(450))
+            titleTyping = true
+        }
         // Who is it with? opens the sheet to full height first, so going there and back never changes its height under
         // the buttons (a fitted sheet never shrinks while it's open). The Day page does it in its own motion.
         .onChange(of: pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
@@ -199,24 +217,18 @@ struct PromiseSheet: View {
             eyebrow: eyebrow, eyebrowEnd: promise == nil ? nil : "· \(dayWords(draft.day))",
             // A promise's own sheet keeps its maroon.
             eyebrowTint: promise == nil ? NudgeColor.inkSoft : NudgeColor.maroon,
-            editableTitle: fields.text, titlePrompt: "What will you do?",
-            titleNames: promise == nil ? friends.map { Self.firstName($0.shortName) } : [], saveLine: saveLine
+            editableTitle: promise == nil && whoPick.choosing ? $whoTyped : fields.text,
+            titlePrompt: promise == nil
+                ? whoPick.prompt(names: friends.map { Self.firstName($0.shortName) }) : "What will you do?",
+            titleNames: promise == nil && !whoPick.choosing ? friends.map { Self.firstName($0.shortName) } : [],
+            saveLine: saveLine
         ) {
+            if promise == nil {
+                NewPromiseWho(who: whoPick, typed: whoTyped, people: whoCanBeOnIt, photos: photos, onTap: tapFace)
+            }
             if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
             FieldGroup {
-                Button {
-                    // VoiceOver can still activate it.
-                    guard !onItsDay else { return }
-                    openDayPage()
-                } label: {
-                    FieldRow(
-                        systemImage: "calendar", value: dayWords(draft.day),
-                        trailing: onItsDay ? .locked : .link(promise == nil ? "Change" : "Move"))
-                }
-                .buttonStyle(.plain)
-                // Not `.disabled`, which would grey the day out: the row says it's locked (frame E).
-                .allowsHitTesting(!onItsDay)
-                .accessibilityIdentifier("promise-day")
+                dayRow
                 time
                 if !friends.isEmpty { countsAs }
             }
@@ -245,13 +257,32 @@ struct PromiseSheet: View {
                     NudgeField("Place") { TextField("Place", text: fields.place, prompt: Text("Optional")) }
                 }
             }
-            who
+            // A new promise's who is the faces under its title.
+            if promise != nil { who }
         } footer: {
             footer
         }
+        .modifier(WalkedByReturn(on: promise == nil, typing: $titleTyping, action: titleReturn))
         .disabled(saving)
         // A promise's changes are already saving; a new one's words would be lost.
         .nudgeSheetStaysOpen(promise == nil && (saving || changed))
+    }
+
+    /// The day: tap to open the Day page; on its day, locked.
+    private var dayRow: some View {
+        Button {
+            // VoiceOver can still activate it.
+            guard !onItsDay else { return }
+            openDayPage()
+        } label: {
+            FieldRow(
+                systemImage: "calendar", value: dayWords(draft.day),
+                trailing: onItsDay ? .locked : .link(promise == nil ? "Change" : "Move"))
+        }
+        .buttonStyle(.plain)
+        // Not `.disabled`, which would grey the day out: the row says it's locked (frame E).
+        .allowsHitTesting(!onItsDay)
+        .accessibilityIdentifier("promise-day")
     }
 
     /// "Saved · Undo" or "Couldn't save · Try again" on the top line, for a promise's changes in place.
@@ -265,7 +296,7 @@ struct PromiseSheet: View {
 
     /// "New promise", or "Promise · Sam" before the day ("· Sat 28"), which always shows whole.
     private var eyebrow: String {
-        guard let promise else { return "New promise" }
+        guard let promise else { return whoPick.eyebrow(names: friends.map(\.shortName)) }
         return (["Promise"] + promise.friends.map(\.shortName).prefix(1)).joined(separator: " · ")
     }
 
@@ -367,6 +398,46 @@ struct PromiseSheet: View {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: A new promise's Who (specs/014-quick-promise)
+
+    /// Your friends in the Friends tab's order, after anyone already on it whom the list lacks (opened from a friend's
+    /// page before the list has loaded), so everyone on it has a face to take them off.
+    private var whoCanBeOnIt: [NewPromiseWho.Person] {
+        let listed = friendList.all.map {
+            NewPromiseWho.Person(id: $0.id, name: $0.name, fullName: $0.fullName, contactId: $0.contactId)
+        }
+        let missing = known.filter { friend in
+            whoPick.picked.contains(friend.id) && !listed.contains { $0.id == friend.id }
+        }
+        return missing.map {
+            NewPromiseWho.Person(id: $0.id, name: $0.shortName, fullName: $0.shortName, contactId: $0.contactId)
+        } + listed
+    }
+
+    /// A tap on a face: picks it or takes it off, and the card's friends follow.
+    private func tapFace(_ id: String) {
+        whoPick.tap(id)
+        if let friend = friendList.all.first(where: { $0.id == id }), !known.contains(where: { $0.id == id }) {
+            known.append(.init(id: friend.id, shortName: friend.name, contactId: friend.contactId, state: "open"))
+        }
+        var next = draft
+        next.friendIds = whoPick.friendIds
+        // Just you has no place (it's only for Help and Meet up with someone).
+        if next.friendIds.isEmpty { next.place = "" }
+        draft = next
+        whoTyped = ""
+    }
+
+    /// Return in the title: picks the ringed face while choosing; in What it puts the keyboard away.
+    private func titleReturn() {
+        if whoPick.choosing {
+            let shown = whoPick.shown(whoCanBeOnIt.map { (id: $0.id, name: $0.fullName) }, typed: whoTyped)
+            if let ringed = whoPick.ringed(shown) { tapFace(ringed) }
+        } else {
+            titleTyping = false
         }
     }
 
@@ -560,5 +631,16 @@ extension View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                 up(false)
             }
+    }
+}
+
+/// A new promise's title walks the keyboard with Return (spec 014); every other sheet's Return puts it away.
+private struct WalkedByReturn: ViewModifier {
+    let on: Bool
+    let typing: Binding<Bool>
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if on { content.sheetTitleReturn(.next, typing: typing, action: action) } else { content }
     }
 }

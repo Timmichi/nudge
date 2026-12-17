@@ -19,6 +19,7 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         app.buttons["Make a promise"].tap()
         // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
         let what = app.descendants(matching: .any)["title-words"]
+        putAwayOpeningKeyboard(app)
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         let promise = app.buttons["Promise it"]
@@ -54,16 +55,16 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         attachScreenshot(named: "time-wheel")
         assertSame(promise.frame, start, "Promise it shouldn't move when the time wheel opens")
 
-        // Pick a day and back.
+        // The Day page (it took Pick a day's place in #481) and Back.
         app.buttons["promise-day"].tap()
-        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pick '")).firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 5), "Change should open Pick a day")
-        attachScreenshot(named: "pick-a-day")
-        pick.tap()
-        XCTAssertTrue(promise.waitForExistence(timeout: 5), "Pick should go back to the card")
+        let back = app.buttons["sheet-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Change should open the Day page")
+        attachScreenshot(named: "day-page")
+        back.tap()
+        XCTAssertTrue(promise.waitForExistence(timeout: 5), "Back should go back to the card")
         sleep(1)
-        attachScreenshot(named: "back-from-pick-a-day")
-        assertSame(promise.frame, start, "Promise it should be where it was after Pick a day")
+        attachScreenshot(named: "back-from-day-page")
+        assertSame(promise.frame, start, "Promise it should be where it was after the Day page")
     }
 
     /// A fitted sheet, "We caught up". Break: its buttons moving when "Earlier?"'s days grow the sheet, or riding up
@@ -118,6 +119,7 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         // Details is below the fold (New promise fits, I5): swipe the sheet up from its grabber first.
         // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
         let what = app.descendants(matching: .any)["title-words"]
+        putAwayOpeningKeyboard(app)
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 200, dy: what.frame.minY - 50))
@@ -157,6 +159,7 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         app.buttons["Make a promise"].tap()
         // The title, "What will you do?" until typed in: tapping it gives its field the keyboard.
         let what = app.descendants(matching: .any)["title-words"]
+        putAwayOpeningKeyboard(app)
         XCTAssertTrue(what.waitForExistence(timeout: 5), "Make a promise should open the new promise sheet")
         sleep(1)
         let keyboard = app.keyboards.firstMatch
@@ -237,5 +240,15 @@ final class SheetKeyboardJourneyTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// New promise opens with the keyboard on What when a friend is already on it (spec 014, point 7). This puts it
+    /// away with the strip's button, so the test starts from the sheet at rest.
+    @MainActor
+    private func putAwayOpeningKeyboard(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "New promise should open with the keyboard on What")
+        app.buttons["keyboard-strip-hide"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3), "The strip's button should put the keyboard away")
     }
 }
