@@ -58,8 +58,16 @@ struct PromiseSheet: View {
     /// A new promise's Who (specs/014-quick-promise): who's picked, and the name typed while choosing.
     @State private var whoPick: WhoPick
     @State private var whoTyped = ""
-    /// The title has the keyboard: a new promise's Return picks who, then goes on to What.
+    /// The title has the keyboard: a new promise's Return walks Who, What, Day and Time.
     @State private var titleTyping = false
+    /// The Day or Time row being typed into, while Return walks them, and what's typed there.
+    @State private var step: TypedStep?
+    @State private var dayTyped = ""
+    @State private var timeTyped = ""
+    @FocusState private var dayTyping: Bool
+    @FocusState private var timeTyping: Bool
+
+    private enum TypedStep { case day, time }
 
     /// - Parameter timeShown: opens with the time wheel showing (Add a time, on the promised pill).
     init(
@@ -203,6 +211,8 @@ struct PromiseSheet: View {
             try? await Task.sleep(for: .milliseconds(450))
             titleTyping = true
         }
+        .onChange(of: dayTyping) { _, now in if !now, step == .day { step = nil } }
+        .onChange(of: timeTyping) { _, now in if !now, step == .time { step = nil } }
         // Who is it with? opens the sheet to full height first, so going there and back never changes its height under
         // the buttons (a fitted sheet never shrinks while it's open). The Day page does it in its own motion.
         .onChange(of: pickingFriends) { _, away in if away { expanded?.wrappedValue = true } }
@@ -228,8 +238,28 @@ struct PromiseSheet: View {
             }
             if !renewing.isEmpty { RenewsRhythmLine(names: renewing) }
             FieldGroup {
-                dayRow
-                time
+                if step == .day {
+                    TypedFieldRow(
+                        systemImage: "calendar", text: $dayTyped, prompt: "Type a day", label: "Day",
+                        answer: litDay.map(dayWords), typing: $dayTyping
+                    ) { if let litDay { pickDay(litDay) } }
+                } else {
+                    dayRow
+                }
+                if step == .time {
+                    TypedFieldRow(
+                        systemImage: "clock", text: $timeTyped, prompt: "Type a time", label: "Time",
+                        answer: litTime.map(NewPromisePicks.words), typing: $timeTyping, returnLabel: .done
+                    ) {
+                        // Words that aren't a time keep the row open, as Day does; when every time they can mean
+                        // has passed today, nothing is lit and the time is left empty (spec 014, point 5).
+                        guard !timePicks.isEmpty else { return }
+                        setTime(litTime)
+                        go(nil)
+                    }
+                } else {
+                    time
+                }
                 if !friends.isEmpty { countsAs }
             }
             if let match {
@@ -263,6 +293,8 @@ struct PromiseSheet: View {
             footer
         }
         .modifier(WalkedByReturn(on: promise == nil, typing: $titleTyping, action: titleReturn))
+        // The day and time picks on the keyboard's top edge, while those rows are typed into.
+        .overlay(alignment: .bottom) { picks }
         .disabled(saving)
         // A promise's changes are already saving; a new one's words would be lost.
         .nudgeSheetStaysOpen(promise == nil && (saving || changed))
@@ -364,6 +396,8 @@ struct PromiseSheet: View {
         if promise == nil {
             NudgeButton("Promise it", systemImage: "checkmark", isLoading: saving) { Task { await make() } }
                 .disabled(!hasWords)
+                // A hardware keyboard: Command-Return (spec 014, point 6).
+                .keyboardShortcut(.return, modifiers: .command)
             NudgeButton("Cancel", kind: .quiet, action: close)
         } else if let promise = current {
             NudgeButton("Already showed up", systemImage: "checkmark") {
@@ -401,7 +435,7 @@ struct PromiseSheet: View {
         }
     }
 
-    // MARK: A new promise's Who (specs/014-quick-promise)
+    // MARK: A new promise's keyboard walk (specs/014-quick-promise)
 
     /// Your friends in the Friends tab's order, after anyone already on it whom the list lacks (opened from a friend's
     /// page before the list has loaded), so everyone on it has a face to take them off.
@@ -431,13 +465,87 @@ struct PromiseSheet: View {
         whoTyped = ""
     }
 
-    /// Return in the title: picks the ringed face while choosing; in What it puts the keyboard away.
+    /// Return in the title: picks the ringed face while choosing, then goes from What to Day once there are words.
     private func titleReturn() {
         if whoPick.choosing {
             let shown = whoPick.shown(whoCanBeOnIt.map { (id: $0.id, name: $0.fullName) }, typed: whoTyped)
             if let ringed = whoPick.ringed(shown) { tapFace(ringed) }
+        } else if hasWords {
+            go(.day)
+        }
+    }
+
+    /// Moves the keyboard to the Day or Time row, or puts it away. The row comes first, then its keyboard, so the
+    /// keyboard goes straight from field to field.
+    private func go(_ next: TypedStep?) {
+        step = next
+        switch next {
+        case .day:
+            dayTyped = ""
+            Task { dayTyping = true }
+        case .time:
+            timeTyped = ""
+            Task { timeTyping = true }
+        case nil:
+            dayTyping = false
+            timeTyping = false
+        }
+    }
+
+    /// The day Return takes: the sheet's day with nothing typed, else what's typed ("fri").
+    private var litDay: String? {
+        dayTyped.trimmingCharacters(in: .whitespaces).isEmpty ? draft.day : DayWords.day(dayTyped, today: today)
+    }
+
+    private func pickDay(_ id: String) {
+        guard id != NewPromisePicks.moreDays else {
+            go(nil)
+            openDayPage()
+            return
+        }
+        draft.day = id
+        go(.time)
+    }
+
+    /// With nothing typed, the card's time comes first and Return keeps it, as Day keeps the card's day.
+    private var timePicks: [TimeWords.Pick] {
+        let picks = TimeWords.times(timeTyped)
+        guard timeTyped.trimmingCharacters(in: .whitespaces).isEmpty, let time = draft.time, !picks.contains(.at(time))
+        else { return picks }
+        return [.at(time)] + picks
+    }
+    private var litTime: TimeWords.Pick? {
+        if timeTyped.trimmingCharacters(in: .whitespaces).isEmpty, let time = draft.time { return .at(time) }
+        return TimeWords.lit(timePicks, day: draft.day, today: today, now: NewPromisePicks.now())
+    }
+
+    /// No time, or a time; nothing lit (every time it can mean has passed today) is no time.
+    private func setTime(_ pick: TimeWords.Pick?) {
+        if case .at(let time) = pick { draft.time = time } else { draft.time = nil }
+    }
+
+    private func pickTime(_ id: String) {
+        go(nil)
+        if id == NewPromisePicks.pickATime {
+            timeShown = true
         } else {
-            titleTyping = false
+            setTime(timePicks.first { NewPromisePicks.id($0) == id })
+        }
+    }
+
+    @ViewBuilder private var picks: some View {
+        switch step {
+        case .day:
+            QuickPicks(
+                picks: NewPromisePicks.days(today: today, plans: allPlans, people: people), lit: litDay,
+                onPick: pickDay
+            )
+            .keepsKeyboard()
+        case .time:
+            QuickPicks(picks: NewPromisePicks.times(timePicks), lit: litTime.map(NewPromisePicks.id), onPick: pickTime)
+                .keepsKeyboard()
+        case nil:
+            EmptyView()
         }
     }
 

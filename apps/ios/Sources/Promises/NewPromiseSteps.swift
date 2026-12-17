@@ -55,3 +55,65 @@ struct NewPromiseWho: View {
             ? "Stars for you. The streak is for friends." : "Only you see this. Nobody on it is told."
     }
 }
+
+/// The day and time picks on the keyboard's edge (`specs/014-quick-promise`, point 5).
+enum NewPromisePicks {
+    static let moreDays = "more"
+    static let pickATime = "wheel"
+
+    /// Today and the next 6 days, each with who's already on it, then "More days…".
+    static func days(today: String, plans: [String: [PromiseItem]], people: ([PromiseItem.Friend]) -> [Bubble.Person])
+        -> [QuickPicks.Pick]
+    {
+        DayWords.week(from: today).map { day in
+            let onIt = plans[day] ?? []
+            var friends: [PromiseItem.Friend] = []
+            for friend in onIt.flatMap(\.openFriends) where !friends.contains(where: { $0.id == friend.id }) {
+                friends.append(friend)
+            }
+            let shown = title(day, today: today)
+            // VoiceOver: "Today, Wednesday, December 16, 2 plans".
+            let full = LocalDay.words(day, .dateTime.weekday(.wide).month(.wide).day())
+            let date = shown == "Today" || shown == "Tomorrow" ? "\(shown), \(full)" : full
+            let count = onIt.count == 1 ? "1 plan" : "\(onIt.count) plans"
+            return QuickPicks.Pick(
+                id: day, title: shown, people: people(friends),
+                justYou: friends.isEmpty && !onIt.isEmpty, spoken: onIt.isEmpty ? date : "\(date), \(count)")
+        } + [QuickPicks.Pick(id: moreDays, title: "More days…")]
+    }
+
+    /// "Today", "Tomorrow", then "Thu 26".
+    static func title(_ day: String, today: String) -> String {
+        if day == today { return "Today" }
+        if day == LocalDay.adding(1, to: today) { return "Tomorrow" }
+        return LocalDay.words(day, .dateTime.weekday(.abbreviated).day())
+    }
+
+    /// The times typed words can mean, then "Pick a time…".
+    static func times(_ picks: [TimeWords.Pick]) -> [QuickPicks.Pick] {
+        picks.map { QuickPicks.Pick(id: id($0), title: words($0)) } + [
+            QuickPicks.Pick(id: pickATime, title: "Pick a time…")
+        ]
+    }
+
+    static func id(_ pick: TimeWords.Pick) -> String {
+        switch pick {
+        case .noTime: "none"
+        case .at(let time): time
+        }
+    }
+
+    /// "No time", "7 PM".
+    static func words(_ pick: TimeWords.Pick) -> String {
+        switch pick {
+        case .noTime: "No time"
+        case .at(let time): PromiseItem.clock(time)
+        }
+    }
+
+    /// The phone's time now, as the server writes one ("10:30").
+    static func now() -> String {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+}

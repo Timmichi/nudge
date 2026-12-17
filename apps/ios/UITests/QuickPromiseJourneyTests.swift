@@ -4,12 +4,12 @@ import XCTest
 /// against `pnpm dev`, run by hand with the "Nudge Journeys" scheme like the other journeys. The simulator needs its
 /// on-screen keyboard (I/O › Keyboard › Connect Hardware Keyboard off).
 final class QuickPromiseJourneyTests: XCTestCase {
-    /// Spec 014, points 2 to 4: ＋ Promise on Today opens on "Who's it for?" with the keyboard up; typing "jeu" and
-    /// Return picks Jeun, and the keyboard stays for What; Promise it makes it. Break: the sheet opening without the
-    /// keyboard, Return not taking the ringed face, the keyboard dropping between Who and What, or Me left beside a
-    /// friend.
+    /// The spec's example: ＋ Promise on Today opens on "Who's it for?" with the keyboard up; typing "jeu" and Return
+    /// picks Jeun; "Dinner" and Return goes to Day; "tom" and Return takes tomorrow; "7p" and Return takes 7 PM and puts
+    /// the keyboard away; Promise it makes it. Break: the sheet opening without the keyboard, Return putting the keyboard
+    /// away before Time, a typed day or time not taken, or the friend not on the promise.
     @MainActor
-    func testReturnPicksWhoAndTheKeyboardStaysForWhat() throws {
+    func testReturnWalksWhoWhatDayAndTime() throws {
         let app = try launchWithJeun()
         tab(app, "Today")
         let plus = app.buttons["New promise"]
@@ -33,8 +33,24 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertFalse(app.buttons["Me"].exists, "Picking a friend should hide Me")
         attachScreenshot(named: "2-what")
 
-        app.typeText("Dinner")
-        app.buttons["keyboard-strip-hide"].tap()
+        app.typeText("Dinner\n")
+        let day = app.textFields["Day"]
+        XCTAssertTrue(day.waitForExistence(timeout: 3), "Return should go from What to Day")
+        XCTAssertTrue(keyboard.exists, "The keyboard should stay up from What to Day")
+        XCTAssertTrue(app.buttons["More days…"].exists, "The day picks should be on the keyboard's edge")
+        attachScreenshot(named: "3-day")
+
+        app.typeText("tom\n")
+        let time = app.textFields["Time"]
+        XCTAssertTrue(time.waitForExistence(timeout: 3), "Return should go from Day to Time")
+        XCTAssertTrue(keyboard.exists, "The keyboard should stay up from Day to Time")
+        attachScreenshot(named: "4-time")
+
+        app.typeText("7p\n")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3), "Return on Time should put the keyboard away")
+        XCTAssertTrue(app.buttons["7 PM"].exists || app.staticTexts["7 PM"].exists, "Time should be 7 PM")
+        attachScreenshot(named: "5-ready")
+
         app.buttons["Promise it"].tap()
         XCTAssertTrue(app.buttons["Promise it"].waitForNonExistence(timeout: 10), "Promise it should make it and close")
     }
@@ -55,6 +71,50 @@ final class QuickPromiseJourneyTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.exists, "A tap on a face should leave the keyboard up")
         me.tap()
         XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 3), "Tapping Me again should bring them back")
+    }
+
+    /// Spec 5: a tap on a day pick takes that day and goes on to Time, keyboard up; Return on Time with nothing typed
+    /// keeps a time already on the card, as Day keeps its day. Break: the tap putting the keyboard away, or the walk
+    /// quietly emptying a time set with the wheel, with nothing typed or with a typo (/code-review on the sheet,
+    /// Claude review on #511).
+    @MainActor
+    func testAPickTapKeepsTheKeyboardAndReturnKeepsTheTime() throws {
+        let app = try launchWithJeun()
+        tab(app, "Today")
+        app.buttons["New promise"].tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "A new promise should open with the keyboard up")
+        app.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Stars for you. The streak is for friends."].waitForExistence(timeout: 3))
+        // Return on an empty What does nothing, and leaves no blank line in the title (Claude review on #511).
+        app.typeText("\n")
+        app.typeText("Gym")
+        XCTAssertEqual(
+            app.descendants(matching: .any)["sheet-title-field"].value as? String, "Gym",
+            "Return on an empty What shouldn't leave a line before the words")
+        app.buttons["keyboard-strip-hide"].tap()
+        app.buttons["Add a time"].tap()
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "Add a time should open the wheel")
+        wheel.adjust(toPickerWheelValue: "7")
+        let sevenPM = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '7 PM'")).firstMatch
+        XCTAssertTrue(sevenPM.waitForExistence(timeout: 5), "The wheel should set 7 PM")
+
+        app.descendants(matching: .any)["title-words"].tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "Tapping the title should bring the keyboard up")
+        app.typeText("\n")
+        let tomorrow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow'")).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 3), "Return should go to Day, with its picks")
+        tomorrow.tap()
+        XCTAssertTrue(app.textFields["Time"].waitForExistence(timeout: 3), "Tapping a day should go on to Time")
+        XCTAssertTrue(keyboard.exists, "A tap on a day pick should leave the keyboard up")
+        // Words that aren't a time: Return keeps the row open, as Day does (Claude review on #511).
+        app.typeText("xyz\n")
+        XCTAssertTrue(keyboard.exists, "Return on words that aren't a time should keep the keyboard up")
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        app.typeText("\n")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 3), "Return on Time should put the keyboard away")
+        XCTAssertTrue(sevenPM.waitForExistence(timeout: 3), "Return on Time with nothing typed should keep 7 PM")
     }
 
     @MainActor
