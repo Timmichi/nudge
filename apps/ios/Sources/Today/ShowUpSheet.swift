@@ -25,11 +25,22 @@ struct ShowUpSheet: View {
     @State private var choosing: ContactNumbers.Way?
     /// Picking and saving their contact, so a second pick can't land before the first is saved.
     @State private var linking = false
+    /// The consent sheet was shown in this opening: no first draft is asked again by itself until Show up opens anew,
+    /// so Not now or a failed Allow leaves the bubble to type in (a change you tap asks again).
+    @State private var consentAsked = false
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if let found = store.board?.showUp(id) {
+        if store.board?.showUp(id) != nil, let desk = waitingOnConsent {
+            // Before Allow, a Text draft asks first with the chat's consent sheet (spec 010, decision 8), in this
+            // sheet's place: a sheet over this one would open tall and hide it. Show up comes back after.
+            AgentConsentSheet(
+                allowing: desk.allowing, allow: { Task { await desk.allow() } },
+                notNow: { Task { await desk.notNow() } }
+            )
+            .onAppear { consentAsked = true }
+        } else if let found = store.board?.showUp(id) {
             sheet(ShowUp(item: found.item, answering: found.answering), answering: found.answering)
                 // Back from Settings or Contacts, where access or a number may have changed: read them again.
                 .onChange(of: scenePhase) { _, phase in
@@ -49,6 +60,11 @@ struct ShowUpSheet: View {
             // nudge moved to tomorrow: nothing to show, so it closes rather than stay up empty.
             Color.clear.onAppear { store.sheet = nil }
         }
+    }
+
+    /// This bubble's Text draft waiting on the consent sheet, for whichever friend.
+    private var waitingOnConsent: TextDraftDesk? {
+        store.drafts.first { $0.key.hasPrefix("\(id) ") && $0.value.waitingOnConsent != nil }?.value
     }
 
     private func sheet(_ showUp: ShowUp, answering: PromiseItem) -> some View {
@@ -98,7 +114,7 @@ struct ShowUpSheet: View {
                     store.drafts[key] = desk
                     // The saved draft, or a first draft, once per desk; asked again while nothing came (the sheet
                     // closed too soon, or Nudge was down) and the bubble is empty, never over words you typed.
-                    if desk.leftWords == nil, !desk.isWriting, desk.text.isEmpty { await desk.open() }
+                    if desk.leftWords == nil, !desk.isWriting, desk.text.isEmpty, !consentAsked { await desk.open() }
                 }
             }
         } footer: {

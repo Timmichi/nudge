@@ -52,6 +52,8 @@ import Observation
 
     /// The words in the bubble: Nudge's, as you've edited them.
     var text = ""
+    /// Your own change as typed under the chips, kept here so it outlives Show up giving way to the consent sheet.
+    var ownChange = ""
     /// Changes left, once the server has said.
     private(set) var left: Int?
     private(set) var status = Status.idle
@@ -59,6 +61,11 @@ import Observation
     private(set) var problem: String?
     /// The words as Nudge last gave them: different words are your edit.
     private var given = ""
+    /// Nudge's AI isn't allowed yet (409 no_consent, spec 010 decision 8): the consent sheet shows, and the draft or
+    /// change it stopped waits for Allow. Not now leaves the bubble to type in.
+    private(set) var waitingOnConsent: Change??
+    /// Allow is on its way.
+    private(set) var allowing = false
 
     private let api: Client
     private let id: String
@@ -112,7 +119,11 @@ import Observation
     /// Nudge's first draft. With none (Nudge down, or today's 40 used), the bubble stays empty to type in.
     func start() async {
         status = .writing("Writing a draft…")
-        if case .saved(let drafted) = await send(change: nil) { show(drafted) }
+        switch await send(change: nil) {
+        case .saved(let drafted): show(drafted)
+        case .refused("no_consent"): waitingOnConsent = .some(nil)
+        default: break
+        }
         status = .idle
     }
 
@@ -136,11 +147,15 @@ import Observation
         case .saved(let drafted):
             show(drafted)
             status = .changed(change.done, actionId: actionId)
+            if case .words = change { ownChange = "" }
         case .refused("no_drafts_left"):
             left = 0
             status = .idle
         case .refused("daily_limit"):
             problem = "Nudge can change it again after 3 AM. You can still edit it yourself."
+            status = .idle
+        case .refused("no_consent"):
+            waitingOnConsent = change
             status = .idle
         default:
             problem = "Couldn't change it · Try again"
@@ -167,6 +182,33 @@ import Observation
             problem = "Couldn't undo · Try again"
             status = before
         }
+    }
+
+    /// Allow on the consent sheet: saved, then the draft or change it stopped is asked again.
+    func allow() async {
+        guard let waiting = waitingOnConsent, !allowing else { return }
+        allowing = true
+        let answer = await Saving.send("Consent", pause: pause, clock: clock) { [api] in
+            await ChatCalls.consent(api, allow: true)
+        }
+        allowing = false
+        waitingOnConsent = nil
+        guard case .saved = answer else {
+            // A change is tried again from its chip; a first draft by opening Show up again.
+            problem =
+                waiting == nil
+                ? "Couldn't reach Nudge. Close this and open it again, or write your own."
+                : "Couldn't reach Nudge · Try again"
+            return
+        }
+        if let change = waiting { await self.change(change) } else { await start() }
+    }
+
+    /// Not now: Nudge's AI stays off, and the bubble stays yours to type in, with no error.
+    func notNow() async {
+        guard waitingOnConsent != nil else { return }
+        waitingOnConsent = nil
+        _ = await ChatCalls.consent(api, allow: false)
     }
 
     /// The words changed: by hand, Undo goes (it would throw your typing away).

@@ -6,7 +6,6 @@ import SwiftUI
 struct TextDraftPart: View {
     let desk: TextDraftDesk
     let name: String
-    @State private var words = ""
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -16,14 +15,14 @@ struct TextDraftPart: View {
                 label: "Your text to \(name) · tap to edit", changesLeft: desk.leftWords, text: $desk.text,
                 placeholder: "Write your text", status: status, editing: $editing)
             ChangeIt(
-                chips: Self.chips.map(\.title), asked: asked, words: $words,
+                chips: Self.chips.map(\.title), asked: asked, words: $desk.ownChange,
                 noneLeft: desk.left == 0
                     ? "That's all the changes for this text. Tap it to change the words yourself." : nil,
                 onChip: { title in
                     guard let change = Self.chips.first(where: { $0.title == title })?.change else { return }
                     ask(change)
                 },
-                onSend: { ask(.words(words.trimmingCharacters(in: .whitespacesAndNewlines))) }
+                onSend: { ask(.words(desk.ownChange.trimmingCharacters(in: .whitespacesAndNewlines))) }
             )
             // With an empty bubble there's nothing to change yet: the chips and the field wait.
             .disabled(desk.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -55,10 +54,7 @@ struct TextDraftPart: View {
 
     private func ask(_ change: TextDraftDesk.Change) {
         editing = false
-        Task {
-            await desk.change(change)
-            if case .changed = desk.status, case .words = change { words = "" }
-        }
+        Task { await desk.change(change) }
     }
 }
 

@@ -23,6 +23,78 @@ import Testing
         (.ok, #"{"text":"\#(text)","draftsLeft":\#(left)}"#)
     }
 
+    private static let noConsent: (HTTPResponse.Status, String) = (.conflict, #"{"error":"no_consent"}"#)
+    private static let consentSaved: (HTTPResponse.Status, String) = (.noContent, "")
+
+    // Spec 010, decision 8 and "What Allow covers": before Allow, a draft asks with the consent sheet; Allow saves it
+    // and writes the draft. Break: no_consent read as a failure, leaving an empty bubble and no way to Allow.
+    @Test func aFirstDraftBeforeAllowAsksThenAllowWritesIt() async throws {
+        let (desk, transport) = desk([Self.noConsent, Self.consentSaved, Self.drafted("Hey Sam!", left: 3)])
+        await desk.start()
+        try #require(desk.waitingOnConsent != nil)
+        await desk.allow()
+        #expect(desk.waitingOnConsent == nil)
+        #expect(try transport.body(1)["allow"] as? Bool == true)
+        #expect(desk.text == "Hey Sam!")
+        #expect(desk.leftWords == "3 changes left")
+    }
+
+    // Break: a change stopped by no_consent lost after Allow, or shown as "Couldn't change it" for good.
+    @Test func aChangeBeforeAllowIsMadeAfterAllow() async throws {
+        let (desk, transport) = desk([
+            Self.drafted("Hey Sam!", left: 3), Self.noConsent, Self.consentSaved,
+            Self.drafted("Sam!! Miss you", left: 2),
+        ])
+        await desk.start()
+        await desk.change(.warmer)
+        #expect(desk.problem == nil)
+        try #require(desk.waitingOnConsent != nil)
+        await desk.allow()
+        #expect(try transport.body(3)["change"] as? String == "warmer")
+        #expect(desk.text == "Sam!! Miss you")
+        guard case .changed("Made it warmer", _) = desk.status else {
+            Issue.record("expected Made it warmer · Undo, got \(desk.status)")
+            return
+        }
+    }
+
+    // Spec 010, decision 8: Not now keeps Nudge's AI off and closes the sheet; the bubble is yours to type in, with no
+    // error. Break: Not now not sent, the sheet staying, or an error line under the bubble.
+    @Test func notNowLeavesTheBubbleToTypeIn() async throws {
+        let (desk, transport) = desk([Self.noConsent, Self.consentSaved])
+        await desk.start()
+        try #require(desk.waitingOnConsent != nil)
+        await desk.notNow()
+        #expect(desk.waitingOnConsent == nil)
+        #expect(try transport.body(1)["allow"] as? Bool == false)
+        #expect(desk.problem == nil)
+        #expect(desk.status == .idle)
+    }
+
+    // From /code-review: your own change, typed under the chips, is kept while the consent sheet takes Show up's place,
+    // and after Not now. Break: the words kept only in the view, so they're gone when Show up comes back.
+    @Test func aChangeYouTypedOutlivesTheConsentSheet() async throws {
+        let (desk, _) = desk([Self.drafted("Hey Sam!", left: 3), Self.noConsent, Self.consentSaved])
+        await desk.start()
+        desk.ownChange = "mention the concert on Friday"
+        await desk.change(.words(desk.ownChange))
+        try #require(desk.waitingOnConsent != nil)
+        await desk.notNow()
+        #expect(desk.ownChange == "mention the concert on Friday")
+    }
+
+    // From /code-review: Allow that can't be saved says how to go on, and the bubble stays to type in. Break: the error
+    // dropped, or the sheet left waiting with no way out.
+    @Test func anAllowThatCantBeSavedSaysHowToGoOn() async throws {
+        let down: (HTTPResponse.Status, String) = (.internalServerError, "{}")
+        let (desk, _) = desk([Self.noConsent, down, down, down])
+        await desk.start()
+        try #require(desk.waitingOnConsent != nil)
+        await desk.allow()
+        #expect(desk.waitingOnConsent == nil)
+        #expect(desk.problem == "Couldn't reach Nudge. Close this and open it again, or write your own.")
+    }
+
     // Break: Undo still showing after you edit the words by hand, so a tap on it throws your typing away (E: "it goes
     // away once you edit the words by hand").
     @Test func undoGoesAwayOnceYouEditTheWords() async {
