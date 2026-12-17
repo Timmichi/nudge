@@ -218,20 +218,8 @@ struct HomeView: View {
                 // The crisis screen shows over the chat, so it opens for it even when it was closed while Nudge
                 // answered (from /code-review).
                 .onChange(of: chat.crisisShown) { _, shown in if shown { chatShown = true } }
-                // The first real send asks once (spec 010, decision 8): the chat steps aside for the consent sheet (a
-                // sheet over the chat's sheet can't fit its words), and comes back after Allow or Not now. A swipe
-                // can't skip it.
-                .onChange(of: chat.waitingOnConsent == nil) { _, answered in chatShown = answered }
-                .nudgeSheet(
-                    isPresented: Binding {
-                        chat.waitingOnConsent != nil && !chatShown
-                    } set: { _ in
-                    }
-                ) {
-                    AgentConsentSheet(
-                        allowing: chat.allowing, allow: { Task { await chat.allow() } },
-                        notNow: { Task { await chat.notNow() } })
-                }
+                // The first real send asks once, in the chat (spec 010, decision 8), so it opens for it too.
+                .onChange(of: chat.waitingOnConsent != nil) { _, waiting in if waiting { chatShown = true } }
                 // The chat names your friends, words days by the server's today, and a saved card shows on Today,
                 // Coming up and Friends.
                 .task {

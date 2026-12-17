@@ -89,11 +89,11 @@ enum ChatWords {
     static let cannotHelp = "I can't help with that one. You can still make it by hand with ＋ Promise or ＋ Reminder."
     static let paused =
         "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
-    static let savedAsNote = "Saved as a note for now"
+    static let needsYourOK = "Nudge needs your OK before it reads messages. Your words are still here."
+    static let cantAnswerNow =
+        "Nudge can't answer right now. Your words are still here. Try again after 3 AM, or make it by hand."
     static let unreachable = "Couldn't reach Nudge · Try again"
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
-    static let noteFull = "Today's note is full. Your words weren't saved."
-    static let couldntSaveNote = "Couldn't save it as a note · Send it again"
     static let couldntSave = "Couldn't save · Try again"
     static let changedSince = "That card changed again since. Undo its newest change first."
     static let feedbackSoon = "Sending feedback from the chat comes in the next update."
@@ -165,43 +165,6 @@ enum ChatDay {
         let shifted = calendar.date(byAdding: .hour, value: -3, to: now) ?? now
         let parts = calendar.dateComponents([.year, .month, .day], from: shifted)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-    }
-}
-
-/// Splits words into lines today's note can hold (spec 010, decision 9): at line breaks and sentence ends, each at
-/// most 500 characters; a longer sentence at its last space before 500, or at 500 if there's none. Every character is
-/// kept but the spaces between lines.
-enum NoteLines {
-    static let longest = 500
-
-    static func split(_ text: String) -> [String] {
-        var lines: [String] = []
-        for paragraph in text.split(whereSeparator: \.isNewline) {
-            var sentence = ""
-            for character in paragraph {
-                sentence.append(character)
-                if ".!?".contains(character) {
-                    lines += cut(sentence)
-                    sentence = ""
-                }
-            }
-            lines += cut(sentence)
-        }
-        return lines
-    }
-
-    /// Lengths count as the server counts them, in UTF-16 units (an emoji is two).
-    private static func cut(_ sentence: String) -> [String] {
-        var rest = Substring(sentence.trimmingCharacters(in: .whitespaces))
-        var lines: [String] = []
-        while rest.utf16.count > longest {
-            let head = rest.prefix(utf16: longest)
-            let end = head.lastIndex(of: " ") ?? head.endIndex
-            lines.append(String(rest[..<end]))
-            rest = rest[end...].drop { $0 == " " }
-        }
-        if !rest.isEmpty { lines.append(String(rest)) }
-        return lines
     }
 }
 

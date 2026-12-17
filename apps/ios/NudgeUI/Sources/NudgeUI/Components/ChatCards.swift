@@ -6,14 +6,19 @@ import SwiftUI
 /// `ChatPromiseFields`, a note line's `ChatNoteFields`, and a reminder's the reminder card's own.
 public struct ChatCard<Fields: View, Footer: View>: View {
     let eyebrow: String
+    let fromAI: Bool
     let fields: Fields
     let footer: Footer
 
     /// - Parameters:
     ///   - eyebrow: what it is, then who it's for ("New promise · Noah", "New note line · Sam").
+    ///   - fromAI: false for the app's own card (the consent question): no AI tag.
     ///   - footer: the card's main button ("Promise it", "Add to notes"), and a quiet link under it when there is one.
-    public init(eyebrow: String, @ViewBuilder fields: () -> Fields, @ViewBuilder footer: () -> Footer) {
+    public init(
+        eyebrow: String, fromAI: Bool = true, @ViewBuilder fields: () -> Fields, @ViewBuilder footer: () -> Footer
+    ) {
         self.eyebrow = eyebrow
+        self.fromAI = fromAI
         self.fields = fields()
         self.footer = footer()
     }
@@ -23,7 +28,7 @@ public struct ChatCard<Fields: View, Footer: View>: View {
             HStack(spacing: NudgeSpace.s) {
                 Text(eyebrow).eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).lineLimit(1)
                 Spacer(minLength: 0)
-                AITag()
+                if fromAI { AITag() }
             }
             .accessibilityElement(children: .combine)
             fields

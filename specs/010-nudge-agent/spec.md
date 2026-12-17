@@ -115,16 +115,17 @@ way past, and each has a test.
    shows Nudge's fixed crisis screen: no agent line, no card. The log keeps only `result = 'crisis'`, never the
    words, and a crisis never counts toward the pause in 9. When the gate stops a message before any AI call (over
    the daily limit, paused, "Not now" to consent, agent off), a plain word list in our code (no AI) still looks
-   for suicide and self-harm phrases: a match shows the crisis screen instead of "Saved as a note for now", and
-   the words are not saved.
+   for suicide and self-harm phrases: a match shows the crisis screen instead of giving the words back, and
+   the words are not kept.
 6. **Adults (18+)** in the terms; Apple's age-rating answers honest ("Dating and Relationships": No). No in-app age
    check in v1.
 7. **No persona.** The prompt forbids a human name, feelings, or questions about how you feel; the evals check it.
    This keeps Nudge a productivity tool, outside California's and New York's AI-companion laws.
 8. **Consent and labels.** A one-time consent sheet (copy below), shown the first time you actually send something
    to Nudge: a typed message sent, ✓ after speaking, or the first Text draft (Show up now on a Text bubble, once drafts check it). Opening the chat, tapping a suggestion chip or a card, or
-   tapping an Ask Nudge pill never shows it (Tim, 2026-12-16); "Not now" keeps everything
-   working by hand, and the bar saves your words as a note. An "AI" tag on Nudge's lines and on each proposed
+   tapping an Ask Nudge pill never shows it (Tim, 2026-12-16); the question is a card in the
+   chat, which stays open; "Not now" keeps everything working by hand, sends nothing and saves nothing, and your
+   words go back in the box (Tim, 2026-12-16). The chat never saves a note by itself; only a note card's Save does. An "AI" tag on Nudge's lines and on each proposed
    card, idea and draft. **Report** on every AI item opens Mail to the support address with the item's id and words
    filled in (the same in-app mail sheet as feedback); the founder reads reports within a few days. The support email
    is published in Settings › Help and on the App Store page.
@@ -175,7 +176,9 @@ saves words as a note; ideas fall back to the hand-written list; drafts show you
   danger right now, call **911**. If it's a friend, reach out to them now." Other countries' lines before launch.
 - **Paused:** "Nudge is taking a break until 3 AM. You can still make things by hand with ＋ Promise or ＋ Reminder."
 - **Too long:** "Too long for Nudge · 2,340 / 2,000. Shorten it, or save it as a note." and **Save as a note**.
-- **Over the daily limit / AI unavailable:** "Saved as a note for now" (F9, unchanged).
+- **Over the daily limit / AI unavailable:** "Nudge can't answer right now. Your words are still here. Try again after
+  3 AM, or make it by hand." The words go back in the box; nothing is saved (Tim, 2026-12-16).
+- **Not now:** "Nudge needs your OK before it reads messages. Your words are still here." The words go back in the box.
 - **Consent sheet:** "Nudge uses AI from Anthropic (Claude) to turn what you say into cards, suggest ideas and texts, and
   each night to suggest nudges for your friends. For that we send Anthropic your words, your friends' first names,
   what you've noted about them, and your recent plans with them (what, when, and how they went). Anthropic doesn't
@@ -208,8 +211,8 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
 open chat's turns) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
-endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards,
-"Save as a note" and "Saved as a note for now" work; the Notes tab itself is F8, next.
+endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards and
+"Save as a note" work; the Notes tab itself is F8, next.
 
 ## Tests (evals)
 

@@ -14,28 +14,6 @@ struct ChatTests {
             unknownNames: [], pings: [], needed: [])
     }
 
-    /// Spec 010, decision 9: split at line breaks and sentence ends, each line at most 500, a longer sentence at its
-    /// last space before 500, or at 500 with no space; every character kept but the spaces between lines; 500 as the
-    /// server counts (an emoji is 2). Break: cutting at 500 mid-word when there's a space, dropping what's past 500, or
-    /// a line of emoji the server refuses as too long.
-    @Test func savedAsANoteSplitsWithoutLosingAWord() {
-        let long = String(repeating: "word ", count: 120) + "end."
-        let unbroken = String(repeating: "x", count: 1_200)
-        let lines = NoteLines.split("Noah got the job. He starts Monday!\n\(long)\n\(unbroken)")
-        #expect(lines.prefix(2) == ["Noah got the job.", "He starts Monday!"])
-        #expect(lines.allSatisfy { $0.count <= 500 })
-        // The server counts UTF-16 units: 300 emoji are 600, so 250 fit on a line.
-        #expect(NoteLines.split(String(repeating: "😀", count: 300)).map(\.count) == [250, 50])
-        // The 604-character sentence breaks after a whole word.
-        #expect(lines[2] == String(repeating: "word ", count: 100).trimmingCharacters(in: .whitespaces))
-        #expect(lines[3] == String(repeating: "word ", count: 20) + "end.")
-        #expect(
-            lines.suffix(3) == [
-                String(repeating: "x", count: 500), String(repeating: "x", count: 500),
-                String(repeating: "x", count: 200),
-            ])
-    }
-
     /// "make it Sunday" names Noah's dinner again: the same card. "and call Mom" and "also coffee with Noah" are new
     /// ones, and so is each of three ideas. Break: matching by kind or friend alone, so a new card overwrites another.
     @Test func aChangeFindsTheSameCard() {

@@ -108,18 +108,28 @@ import Testing
         #expect(cards(store).count == 1)
     }
 
-    /// Not now keeps it off and saves your words in today's note (spec 010, decision 8). Break: the words lost.
-    @Test func notNowSavesTheWordsAsANote() async throws {
-        let (store, server) = store([
-            Self.outcome("no_consent"), .json(.noContent, ""), .json(.created, #"{"lines":[]}"#),
-        ])
-        await store.send("Noah got the job. He starts Monday")
+    /// Not now sends nothing and saves nothing: your words go back in the box, with a line saying why (spec 010,
+    /// decision 8; Tim, 2026-12-16). Break: the words saved as a note, sent to Nudge, or lost.
+    @Test func notNowGivesYourWordsBack() async throws {
+        let (store, server) = store([Self.outcome("no_consent"), .json(.noContent, "")])
+        await store.send("Noah got the job")
         await store.notNow()
 
-        #expect(server.requests.map(\.path).last == "/v1/notes/today/lines/batch")
-        let lines = try #require(try sent(server, 2)["lines"] as? [[String: Any]])
-        #expect(lines.map { $0["text"] as? String } == ["Noah got the job.", "He starts Monday"])
-        #expect(store.items.contains { $0.body == .nudge(line: ChatWords.savedAsNote, fromAI: false, turn: nil) })
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages", "/v1/agent/consent"])
+        #expect(try sent(server, 1)["allow"] as? Bool == false)
+        #expect(store.draft == "Noah got the job")
+        #expect(store.items.map(\.body) == [.nudge(line: ChatWords.needsYourOK, fromAI: false, turn: nil)])
+    }
+
+    /// Over the daily limit, or Nudge switched off: nothing is saved by itself (Tim, 2026-12-16); the words go back in
+    /// the box. Break: an automatic note, or the words lost.
+    @Test func overTheLimitGivesYourWordsBack() async throws {
+        let (store, server) = store([Self.outcome("daily_limit")])
+        await store.send("J")
+
+        #expect(server.requests.map(\.path) == ["/v1/agent/messages"])
+        #expect(store.draft == "J")
+        #expect(store.items.map(\.body) == [.nudge(line: ChatWords.cantAnswerNow, fromAI: false, turn: nil)])
     }
 
     /// Promise it saves through the same route as by hand, with the card's id, and the card becomes one line (spec
