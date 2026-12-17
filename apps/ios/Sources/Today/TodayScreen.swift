@@ -158,7 +158,8 @@ struct TodayScreen: View {
     /// The pill under the strip: the done pills, a change with Undo, "Reminders are coming soon", or "Couldn't save ·
     /// Try again", which tries again when tapped. Each pill gets its own id, so a new one starts its ring afresh.
     private var pill: (id: String, view: AnyView)? {
-        if let pill = store.pill { return (pill.id, AnyView(TodayPill(pill: pill, store: store))) }
+        // A pill raised on another tab stays there.
+        if let pill = store.pill, pill.tab == .today { return (pill.id, AnyView(TodayPill(pill: pill, store: store))) }
         guard let settle, settle.words(.now) != nil else { return nil }
         // In the last hour it counts down, so it reads again each minute.
         return (

@@ -109,17 +109,21 @@ struct HomeView: View {
                             ListTabsHeader(chrome: chrome, line: listLine, onMenu: openDrawer) { addFriend("") }
                         }
                     }
-                    // Today's board draws its own pill under the strip. A card opened on Coming up or Friends says
-                    // what happened (Deleted, Moved to Sat · Undo, Couldn't save · Try again) on that tab too, and the
-                    // bottom's "coming soon" shows over an empty or failed Today (from CodeRabbit). Once, either way.
+                    // A pill shows only on the tab it was raised on (Tim, 2026-12-16). Today's board draws Today's
+                    // under its own strip. This draws the rest: what a card opened on Coming up or Friends did
+                    // (Deleted, Moved to Sat · Undo, Couldn't save · Try again), and the bottom's "coming soon" over an
+                    // empty or failed Today (from CodeRabbit). It fades with its tab and never slides in again.
                     .overlay(alignment: .top) {
-                        if !boardShowsPill, let pill = today.pill {
+                        if let pill = today.pill, !(pill.tab == .today && boardDrawsPill) {
+                            let here = pill.tab == chrome.tab
                             TodayPill(pill: pill, store: today).id(pill.id)
                                 .padding(.top, NudgeSpace.xxl * 6).padding(.horizontal, NudgeSpace.l)
+                                .opacity(here ? 1 : 0).allowsHitTesting(here).accessibilityHidden(!here)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
                     .animation(NudgeMotion.settle, value: today.pill?.id)
+                    .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
                         chrome: chrome, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
@@ -385,9 +389,9 @@ struct HomeView: View {
         }
     }
 
-    /// Today's board is showing, and draws the pill under its own strip.
-    private var boardShowsPill: Bool {
-        guard chrome.tab == .today, case .loaded(let board) = today.result else { return false }
+    /// Today has its board, which draws Today's pill under its own strip.
+    private var boardDrawsPill: Bool {
+        guard case .loaded(let board) = today.result else { return false }
         return !board.asksForAFriend
     }
 

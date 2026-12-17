@@ -114,6 +114,43 @@ import Testing
         #expect(await eventually { store.pill == nil })
     }
 
+    // Tim, 2026-12-16: the done pill belongs under Today's strip, where the bubble was done, even when the server
+    // answers after you've gone to Coming up; a card's pill raised on Coming up shows there, not on Friends. Break: a
+    // pill taking whichever tab is showing when the answer lands, so the done pill shows over Coming up.
+    @Test func aDoneAnsweredAfterLeavingTodayStaysOnToday() async throws {
+        let held = FakeServer.Held(Self.kept)
+        let (store, _) = await store(then: [.held(held), Self.today([])])
+        let promise = try basketball(store)
+        let keeping = Task { await store.keep(promise) }
+        await held.sent()
+        store.tab = .comingUp
+        held.release()
+        await keeping.value
+
+        #expect(store.pill?.kind == .done(.meetUp, "Sam", stars: 80, keptYourWord: 40))
+        #expect(store.pill?.tab == .today)
+        store.show(.note("Deleted", detail: nil))
+        #expect(store.pill?.tab == .comingUp)
+    }
+
+    // A save that can't get through says so on the tab you're on, wherever it started, so Try again is in sight (from
+    // the Claude review of #517). Break: "Couldn't save · Try again" kept on Coming up, unseen once you're on Today.
+    @Test func aSaveThatFailsSaysSoOnTheTabShowing() async throws {
+        let (store, _) = await store(then: [.offline, .offline, .offline])
+        let promise = try basketball(store)
+        store.tab = .comingUp
+        let keeping = Task { await store.keep(promise) }
+        await clock.waitForSleepers()
+        store.tab = .today
+        clock.advance(by: .seconds(1))
+        await clock.waitForSleepers()
+        clock.advance(by: .seconds(1))
+        await keeping.value
+
+        #expect(store.pill?.kind == .couldntSave)
+        #expect(store.pill?.tab == .today)
+    }
+
     // Spec F3 "An action that can't be saved" and plan step 13: tried twice more quietly, then the bubble comes back
     // and the pill says "Couldn't save · Try again"; Try again sends the same action id, so the server can't count it
     // twice. Break: no retries, a board left without the bubble, or a new id on Try again.
