@@ -2,10 +2,11 @@ import NudgeUI
 import SwiftUI
 
 /// The Day page inside a promise's sheet (specs/013-edit-in-place, "Moving the day", Tim 2026-12-16): Back named after
-/// the promise, "Which day?", then the month with what's on each day (no quick-pick days: Tim, 2026-12-16). A day
-/// that costs something (or is past a friend's due day) says so at the bottom and waits for its maroon button; any
-/// other day moves at once and, once the tap has shown, slides back to the card, where it saves as every change does.
-/// Back, or a swipe from the left edge, changes nothing.
+/// the promise, "Which day?", then the month with what's on each day (no quick-pick days: Tim, 2026-12-16). A tapped
+/// day only shows what's on it; nothing moves until its maroon button ("Move to Sat", "Choose Sat" on a new promise),
+/// under what the move costs, if anything (Tim, 2026-12-16: "when I click on a different date, it just automatically
+/// confirms, and that's not something that I want to do"). Then the page slides back to the card, where the move saves
+/// as every change does. Back, or a swipe from the left edge, changes nothing.
 struct DayPage: View {
     /// The promise's day as the card shows it.
     @Binding var day: String
@@ -22,10 +23,8 @@ struct DayPage: View {
     /// The rhythm warning for a day; nil when it keeps every rhythm.
     let warning: (String) -> MoveWarning?
     let close: () -> Void
-    /// A day picked that costs something: it waits for its button, unsaved.
+    /// A day tapped other than the promise's own: it waits for its button, unsaved.
     @State private var waiting: String?
-    /// The slide back after a day with no cost; any other tap, or the page going, stops it.
-    @State private var closing: Task<Void, Never>?
 
     var body: some View {
         let shown = waiting ?? day
@@ -48,28 +47,12 @@ struct DayPage: View {
                 }
             }
         }
-        // Back, or the swipe, while a slide back is waiting: the page that opens next stays open.
-        .onDisappear { closing?.cancel() }
     }
 
+    /// A tap selects the day and shows what's on it; the promise's own day again takes the button away.
     private func pick(_ picked: String) {
         guard picked >= today else { return }
-        closing?.cancel()
-        guard picked != day else {
-            waiting = nil
-            return
-        }
-        if cost(picked) != nil || warning(picked) != nil {
-            waiting = picked
-            return
-        }
-        waiting = nil
-        day = picked
-        // The maroon day shows for a moment before the page slides back.
-        closing = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            if !Task.isCancelled { close() }
-        }
+        waiting = picked == day ? nil : picked
     }
 
     /// "Move to Sun", or "Move to today"; on a new promise, "Choose Sun".

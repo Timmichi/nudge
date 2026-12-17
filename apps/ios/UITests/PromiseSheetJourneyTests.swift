@@ -180,8 +180,8 @@ final class PromiseSheetJourneyTests: XCTestCase {
     }
 
     /// Tim, 2026-12-16 (specs/013-edit-in-place, "Moving the day"): a day that ends the Kept your word bonus says so and
-    /// saves nothing until its button is tapped; Back leaves the day as it was; moving back brings the bonus back. Break: a costly day saving as soon as
-    /// it's tapped (edit in place's half second), or Back keeping the day tapped.
+    /// saves nothing until its button is tapped; Back leaves the day as it was; moving back brings the bonus back, and
+    /// waits for its button too. Break: a tapped day saving before its button, or Back keeping the day tapped.
     @MainActor
     func testADayWithACostWaitsForItsButton() throws {
         let app = try launchWithJeun()
@@ -225,15 +225,24 @@ final class PromiseSheetJourneyTests: XCTestCase {
         XCTAssertNotEqual(day.label, before, "The day row should say the new day")
         attachScreenshot(named: "moved-with-the-button")
 
-        // Tim, 2026-12-16: back on its first day the bonus is back. Picking it again is free: it saves at once, and
-        // the later day warns again. Break: moving back waiting for a button, or the bonus staying gone.
+        // Tim, 2026-12-16: back on its first day the bonus is back. Moving back costs nothing but still waits for its
+        // button ("when I click on a different date, it just automatically confirms, and that's not something that I
+        // want to do"); then the later day warns again. Break: a tap on a day with no cost moving it, or the bonus
+        // staying gone.
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
         sleep(7)
         day.tap()
         let firstDay = calendarDay(app, tomorrow)
         XCTAssertTrue(firstDay.waitForExistence(timeout: 5), "The Day page should open again")
         firstDay.tap()
-        XCTAssertTrue(waitUntil(timeout: 10) { day.label == before }, "Its first day again should move it at once")
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "A day with no cost should wait for its button too")
+        XCTAssertFalse(cost.exists, "Moving back to its first day costs nothing")
+        sleep(2)
+        XCTAssertTrue(app.buttons["sheet-back"].exists, "A tapped day shouldn't leave the Day page")
+        XCTAssertFalse(app.buttons["saved-undo"].exists, "A tapped day shouldn't save anything")
+        attachScreenshot(named: "day-move-back")
+        move.tap()
+        XCTAssertTrue(waitUntil(timeout: 10) { day.label == before }, "Its button should move it back")
         XCTAssertTrue(app.buttons["saved-undo"].waitForExistence(timeout: 10), "The move back should save")
         sleep(2)
         day.tap()
@@ -275,9 +284,15 @@ final class PromiseSheetJourneyTests: XCTestCase {
         app.buttons["promise-day"].tap()
         let tomorrowCell = calendarDay(app, tomorrow)
         XCTAssertTrue(tomorrowCell.waitForExistence(timeout: 5), "The Day page should show tomorrow")
-        // A new promise has nothing to lose: the tap picks it and slides back.
+        // A tap only shows the day; Choose picks it and slides back (Tim, 2026-12-16). Break: the tap picking it.
         tomorrowCell.tap()
-        XCTAssertTrue(waitUntil { what.exists || field.exists }, "Picking a day should go back to New promise")
+        let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose '")).firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 5), "A tapped day should wait for Choose")
+        sleep(1)
+        XCTAssertTrue(app.buttons["sheet-back"].exists, "A tapped day shouldn't leave the Day page")
+        attachScreenshot(named: "day-choose")
+        choose.tap()
+        XCTAssertTrue(waitUntil { what.exists || field.exists }, "Choose should go back to New promise")
         sleep(1)
         // Return in What goes on to Day (spec 014), so the keyboard is put away with the strip's button.
         typeTitle(app, "Lunch")
