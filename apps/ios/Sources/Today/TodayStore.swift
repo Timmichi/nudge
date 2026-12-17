@@ -35,6 +35,9 @@ import SwiftUI
         let kind: Kind
         /// What Undo takes back; nil when there's nothing to undo.
         let undo: Undo?
+        /// Raised on Today, so it shows only under Today's strip; else only over the other tabs, where its sheet was
+        /// (Tim, 2026-12-16: a done pill shouldn't follow you to Coming up and Friends).
+        let onToday: Bool
     }
 
     /// A change Undo can take back for 6 s (the server allows 10).
@@ -135,6 +138,9 @@ import SwiftUI
     var onToday = true
     /// Pills shown so far: one that took another's place is a new one, even after it's gone.
     private(set) var pillsShown = 0
+    /// While a save's answer shows its pill: whether that save started on Today, so a done answered after you've
+    /// gone to another tab still shows on Today.
+    private var savedOnToday: Bool?
     /// A roll whose outcome isn't known, so trying the same roll again resends it.
     var pendingRoll: PendingRoll?
     /// The nudge a roll is on its way for: the sheet stays locked until its answer, and no second roll starts.
@@ -289,8 +295,10 @@ import SwiftUI
     }
 
     /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
+    /// It belongs to Today if raised there (or by a save that started there); else to the tab showing.
     func show(_ kind: Pill.Kind, undo: Undo? = nil, shownFor: Duration = NudgeMotion.undoWindow) {
-        let shown = Pill(id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo)
+        let shown = Pill(
+            id: undo?.changeId ?? UUID().uuidString, kind: kind, undo: undo, onToday: savedOnToday ?? onToday)
         pill = shown
         pillsShown += 1
         Task {
@@ -584,6 +592,7 @@ import SwiftUI
         _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
+        let startedOnToday = onToday
         if let hiding {
             let wasOnToday = board?.days.first?.open.contains { $0.id == hiding } == true
             saving.insert(hiding)
@@ -608,7 +617,7 @@ import SwiftUI
             if let hiding { saved.insert(hiding) }
             // A newer answer for the same bubble has gone through: an older one waiting for Try again is stale.
             if let key = bubble ?? hiding { retries.removeAll { $0.bubble == key } }
-            then(value)
+            raising(onToday: startedOnToday) { then(value) }
             await load()
             // Not waited for, so a slow Coming up read never holds back the next save on Try again.
             if let afterSave { Task { await afterSave() } }
@@ -620,7 +629,9 @@ import SwiftUI
             // An answer the phone couldn't read may well have saved: Today, read again, shows which, and Coming up
             // reads again too, where a promise for a later day shows.
             if reason == Saving.unreadable, let afterSave { Task { await afterSave() } }
-            if reason != Saving.unreadable { show(.note("Couldn't save that", detail: Self.why(reason))) }
+            if reason != Saving.unreadable {
+                raising(onToday: startedOnToday) { show(.note("Couldn't save that", detail: Self.why(reason))) }
+            }
             return false
         case .failed:
             moveStars(by: -stars)
@@ -632,9 +643,16 @@ import SwiftUI
                         await self?.save(name, hiding: hiding, bubble: bubble, stars: stars, attempt, then: then)
                     }
                 ))
-            show(.couldntSave)
+            raising(onToday: startedOnToday) { show(.couldntSave) }
             return false
         }
+    }
+
+    /// Runs `raise`, whose pills belong to Today if the save started there, wherever you are when it answers.
+    private func raising(onToday: Bool, _ raise: () -> Void) {
+        savedOnToday = onToday
+        raise()
+        savedOnToday = nil
     }
 
     /// Moves the header's stars, and this week's, when they're known.

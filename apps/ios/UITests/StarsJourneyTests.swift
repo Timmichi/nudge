@@ -74,6 +74,47 @@ final class StarsJourneyTests: XCTestCase {
         attachScreenshot(named: "3-streak-sheet")
     }
 
+    /// Tim, 2026-12-16: after a done, the pill with Undo "keeps showing up on these other pages", sliding in again on
+    /// every tab. The pill belongs under Today's strip (main spec F7), so Coming up shows none, checked about a second
+    /// after the pill shows, well inside Undo's 6 s. (Later checks can't be timed: XCUITest waits for the Undo ring to
+    /// stop turning before it counts, and by then the 6 s are over. TodayStoreTests covers where each pill belongs.)
+    /// Break: the tabs' shared pill drawing Today's pill wherever Today's board isn't showing it.
+    @MainActor
+    func testTheDonePillStaysOnToday() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--reset-session"]
+        app.launch()
+        app.buttons["test-sign-in-button"].tap()
+        addFriend("Noah", app)
+        fillTodayWithSamples(app)
+
+        let birthday = bubble(app, "Wish a happy birthday")
+        XCTAssertTrue(birthday.waitForExistence(timeout: 10), "Today should show the sample bubbles")
+        // The bubbles drift in and settle.
+        sleep(2)
+        birthday.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let didIt = app.buttons["Did it"]
+        XCTAssertTrue(didIt.waitForExistence(timeout: 5), "Tapping the birthday should open its sheet")
+        didIt.tap()
+        let undos = app.buttons.matching(NSPredicate(format: "label == 'Undo'"))
+        XCTAssertTrue(undos.firstMatch.waitForExistence(timeout: 5), "The done pill should show with Undo")
+
+        tab(app, "Coming up")
+        // Today's page stays loaded under the others, unseen and untappable, so only a tappable Undo counts.
+        XCTAssertEqual(
+            undos.allElementsBoundByIndex.filter(\.isHittable).count, 0, "Coming up should show no done pill")
+        attachScreenshot(named: "4-coming-up-after-a-done")
+    }
+
+    /// Taps a tab (the lowest button with its name, in the tab bar).
+    @MainActor
+    private func tab(_ app: XCUIApplication, _ name: String) {
+        let button = app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            .max { $0.frame.minY < $1.frame.minY }
+        XCTAssertNotNil(button, "The tab bar should have \(name)")
+        button?.tap()
+    }
+
     /// One bubble on Today, by words it shows.
     @MainActor
     private func bubble(_ app: XCUIApplication, _ words: String) -> XCUIElement {
