@@ -34,6 +34,10 @@ struct PromiseItem: Equatable, Sendable, Identifiable {
     let friends: [Friend]
     /// The friends whose rhythm keeping it renews ("↻ Renews rhythm"; Today only).
     var renewsRhythmFor: [String] = []
+    /// Its day as first set: moved back to it, a promise that offered the bonus offers it again; nil when not sent.
+    var firstDay: String? = nil
+    /// The Kept your word bonus per friend, the server's own; on Today, what keeping it now would still add.
+    var bonusStars = 0
 
     var isForYourself: Bool { friends.isEmpty }
     /// Friends whose part is still open: the ones it can be kept or called off for.
@@ -74,12 +78,13 @@ extension PromiseItem {
     /// nil for anything but a promise with a day (a nudge, "We caught up").
     init?(
         id: String, isPromise: Bool, text: String, details: String, countsAs: String, day: String?, time: String?,
-        place: String?, keptYourWord: Bool, state: String, friends: [Friend]
+        place: String?, keptYourWord: Bool, state: String, friends: [Friend], firstDay: String? = nil,
+        bonusStars: Int = 0
     ) {
         guard isPromise, let day, let kind = CountsAs(rawValue: countsAs) else { return nil }
         self.init(
             id: id, text: text, details: details, countsAs: kind, day: day, time: time, place: place,
-            keptYourWord: keptYourWord, state: state, friends: friends)
+            keptYourWord: keptYourWord, state: state, friends: friends, firstDay: firstDay, bonusStars: bonusStars)
     }
 
     /// From an answer's `Bubble` (Coming up, a change, a keep).
@@ -90,6 +95,6 @@ extension PromiseItem {
             keptYourWord: bubble.keptYourWord, state: bubble.state.rawValue,
             friends: bubble.friends.map {
                 Friend(id: $0.id, shortName: $0.shortName, contactId: $0.contactId, state: $0.state.rawValue)
-            })
+            }, firstDay: bubble.firstDay, bonusStars: bubble.bonusStars)
     }
 }
