@@ -138,6 +138,9 @@ final class QuickPromiseJourneyTests: XCTestCase {
         close.tap()
         app.buttons["Add Jeun"].tap()
         XCTAssertTrue(app.buttons["Jeun"].waitForExistence(timeout: 10), "Jeun should be in the list")
+        // The add-friend sheet gone first: a tab tapped while it slides away isn't hittable, and the tap's scroll to it
+        // once opened the drawer instead of Today.
+        XCTAssertTrue(app.buttons["Add Jeun"].waitForNonExistence(timeout: 10), "The add-friend sheet should close")
         return app
     }
 
