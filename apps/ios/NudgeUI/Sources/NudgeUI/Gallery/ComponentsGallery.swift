@@ -57,6 +57,8 @@ public struct ComponentsGallery: View {
                 FacePickerStates()
                 Text("Quick picks").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 QuickPicksStates()
+                Text("Typed field row").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                TypedFieldRowStates()
                 Text("Field group").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 FieldGroupStates()
                 Text("Back on a page in a sheet").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
