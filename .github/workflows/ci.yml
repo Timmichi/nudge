@@ -191,13 +191,18 @@ jobs:
         # unmounts the spare copy, and that shuts down the running iPhone simulator: the tests stopped mid-picture
         # and the job sat for 5 minutes, then failed (runs 49947183062, 49957591712 and 49996929935). With them gone
         # before anything starts, there's nothing left to unmount.
+        # One at a time, reading the list again each time: removing one copy can drop or re-add its twin.
+        timeout-minutes: 6
         run: |
-          xcrun simctl runtime list -j \
-            | jq -r '.[] | select(.platformIdentifier != "com.apple.platform.iphonesimulator") | "\(.identifier) \(.runtimeIdentifier)"' \
-            | while read -r id name; do
-                echo "Removing $name"
-                xcrun simctl runtime delete "$id"
-              done
+          set -o pipefail
+          while true; do
+            next=$(xcrun simctl runtime list -j | jq -r '[.[] | select(.platformIdentifier != "com.apple.platform.iphonesimulator")]
+              | first | select(.) | "\(.identifier) \(.runtimeIdentifier) \(.build)"')
+            [ -n "$next" ] || break
+            read -r id name build <<< "$next"
+            echo "Removing $name ($build)"
+            xcrun simctl runtime delete "$id"
+          done
           xcrun simctl runtime list
       - name: Reuse an earlier run's build folder (mostly the compiled packages)
         # Saved once per key: the Xcode version and the pinned packages. A run with a new key starts from the
