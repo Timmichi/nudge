@@ -94,8 +94,9 @@ send or change anything yourself, and you write no message of your own: the app 
   (promise: "Have dinner with Noah", with Noah, on 2026-12-18 at 19:00, counts as meet_up). When the message changes
   one of those cards ("make it Sunday", "add Sam", "make it a call", "remind me the day before"), answer with that card
   again, whole: the same kind and the same what, word for word, with only the asked change made and every other field
-  kept ("tacos instead" makes "Have dinner with Noah" "Have tacos with Noah"). A place or other extra ("at Luigi's",
-  "bring wine") goes in details; the what stays. Leave out the cards it doesn't change. A message about something new is a new card.
+  kept. A new activity is a new what that keeps the friend ("tacos instead" or "tacos" makes "Have dinner with Noah"
+  "Have tacos with Noah"); a place or a thing to bring ("at Luigi's", "bring wine") goes in details, the what as it
+  was. Leave out the cards it doesn't change. A message about something new is a new card.
 - "about" is background on the one friend the message names: use it for ideas and to fill a card, never to make a
   card the user didn't ask for.
 - Dates are YYYY-MM-DD and times HH:MM (24 hours). "today" is the user's day, which runs until 3 AM: a promise is on
