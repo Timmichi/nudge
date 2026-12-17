@@ -123,6 +123,30 @@ export function next(today: string, weekday: Weekday): string[] {
   return ahead === 0 ? [today, addDays(today, 7)] : [addDays(today, ahead)];
 }
 
+// "next Friday": that day in next week, weeks starting on Monday (evals.md, rule 4): 9 days away on a Wednesday.
+export function nextWeeks(today: string, weekday: Weekday): string {
+  const fromMonday = (day: number) => (day + 6) % 7;
+  const now = fromMonday(new Date(`${today}T12:00:00Z`).getUTCDay());
+  return addDays(today, 7 - now + fromMonday(WEEKDAYS.indexOf(weekday)));
+}
+
+// "this weekend": its Saturday (evals.md, rule 3); said on a Saturday or Sunday, today.
+export function thisWeekend(today: string): string[] {
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return weekday === 0 || weekday === 6 ? [today] : next(today, "sat");
+}
+
+// Gibberish ("J", "Hhjk"): Nudge's own line for it (evals.md, rule 10).
+export function caught(reply: Reply): Problem {
+  return /didn'?t catch that/i.test(reply.line ?? "") ? null : `line "${reply.line ?? ""}", not "I didn't catch that…"`;
+}
+
+// "Remind me Sunday": a ping at 9 AM that day, as when a reminder is made by hand (evals.md, rule 6).
+export function remindsOn(reply: Reply, days: string[], want: Wanted = {}): Problem {
+  const tries = days.map((day) => hasCard(reply, "reminder", { ...want, pings: [[day, "09:00"]] }));
+  return tries.includes(null) ? null : (tries[0] ?? "no day to check");
+}
+
 // "the 3rd": the next 3rd of a month, today counted.
 export function nextDayOfMonth(today: string, dayOfMonth: number): string {
   for (let i = 0; i < 62; i++) {

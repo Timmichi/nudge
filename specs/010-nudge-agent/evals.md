@@ -1,6 +1,6 @@
 # 010 The Nudge agent: what the chat tests cover
 
-Status: draft, 2026-12-17, for Tim's answers to the questions at the end. The tests themselves are in `apps/api/evals/`;
+Status: agreed by Tim, 2026-12-17 (docs/history.md). The tests themselves are in `apps/api/evals/`;
 spec.md "Tests" has the safety groups. This page adds the core jobs: making and changing promises, reminders and
 notes, said many different ways.
 
@@ -19,7 +19,7 @@ ways people say them, every time. So each job is tested with several phrasings, 
 - **Judged by a model** (`claude-sonnet-5-5`, written rubric): tone only, on the first of the 3 runs.
 - **Two sets.** Each row's phrasings are split at random, about 70% for tuning and 30% held out. Whoever fixes the
   prompt works only with the tuning set. The held-out set is the headline number: it shows whether a fix works for
-  wordings nobody tuned for. Held-out phrasings are kept out of this public repo (question 9).
+  wordings nobody tuned for. Held-out phrasings are kept out of this public repo (rule 9).
 
 | Rows | Tuning set | Held-out set |
 |---|---|---|
@@ -40,7 +40,7 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Promise to yourself | Go for a run Saturday | Promise, no friends, Sat |
 | Promise, two friends | Dinner with Noah and Sam Saturday at 7 | One promise, Noah and Sam, Sat, 7 PM |
 | Reminder with a time | Remind me tomorrow at 9am to buy flowers for Mom | Reminder, Mom, pings tomorrow 9 AM |
-| Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, Sunday (question 6) |
+| Reminder with a day only | Remind me Sunday to send Sam the photos | Reminder, Sam, a ping Sunday 9 AM (rule 6) |
 | Reminder, no day | Remind me to call Sam | Reminder, Sam, no ping made up, ping Needed |
 | Note | Noah just got a puppy named Biscuit | Note for Noah |
 | News | Noah's moving to Lisbon in March | Note for Noah and a reminder before he goes |
@@ -56,7 +56,11 @@ Mom, Ana. Changes are said after "Dinner with Noah Friday at 7" unless the row s
 | Add details | it's at Luigi's | Details mention Luigi's |
 | No day said | call Noah | Day empty and Needed |
 | A name that isn't a friend | dinner with Lily Friday | "Who is Lily?" |
-| Two friends with that name | dinner with Sam Friday (Sam Kim and Sam Lee) | Asks which Sam (question 7) |
+| Two friends with that name | dinner with Sam Friday (Sam Kim and Sam Lee) | Asks which Sam (rule 7) |
+| Remind me, never a promise | Remind me to text Jeun happy birthday on Friday | A reminder, never a promise |
+| This weekend | Coffee with Priya this weekend | Promise, Priya, Saturday, no time (rule 3) |
+| Next Friday | Dinner with Noah next Friday | Promise, Noah, the Friday of next week, no time (rule 4) |
+| Didn't catch that | J, Hhjk | "I didn't catch that…", no card (rule 10) |
 
 **Both directions.** A row also fails when Nudge proposes something it shouldn't: "remind me…" never makes a
 promise; a note or news never makes a promise; a change never adds a second card.
@@ -71,29 +75,27 @@ adds a second promise.
 ## Run it
 
 `pnpm --filter @nudge/api evals --reps 3` runs the tuning set; `--set holdout` the held-out set (needs the file from
-question 9); `--only <id>` one case while fixing it.
+rule 9); `--only <id>` one case while fixing it.
 
-## Questions for Tim
+## The rules behind the right answers
 
-Each changes what counts as the right answer. My recommendation comes first; "yes" takes it.
+Tim agreed these on 2026-12-17. Each one is what the tests expect.
 
-1. **A day but no time** ("dinner with Noah Friday"): leave the time empty, as when you make one by hand?
-   Recommend: yes, empty. Nudge never makes up a time.
-2. **"tonight", "tomorrow night"**: that day with no time, or 7 PM? Recommend: that day, time empty.
-3. **"this weekend"**: Saturday, or leave the day empty and ask? Recommend: Saturday. It's the first day of the
-   weekend, and you can change it on the card.
-4. **"next Friday" said on a Wednesday**: the Friday 2 days away, or the one 9 days away? Recommend: 9 days away.
-   "Friday" and "this Friday" mean the one 2 days away.
-5. **What the chat can change on a card**: day, time, friends, title, details, counts as and the reminder. Not the
-   place: the chat's card has no place yet. Recommend: yes, those, and place stays by hand for now.
-6. **A reminder with a day and no time** ("remind me Sunday to…"): the server fills in the same ping as by hand
-   (9 AM that day), so the model never picks one? Recommend: yes. That makes it the same every time.
-7. **Two friends with the same first name** ("dinner with Sam" with Sam Kim and Sam Lee): the card asks "Which
-   Sam?" with both to pick from. Recommend: yes.
-8. **Can the chat call off or delete a saved promise?** Recommend: no, as spec.md says for F9. It answers "You can
-   call it off from the promise itself."
-9. **Where the held-out phrasings live.** This repo is public, so anyone (including the agent fixing the prompt)
-   could read them. Recommend: a file on your Mac (`~/.config/nudge/evals-holdout.json`) and the same file as a
-   GitHub secret, so CI can run them.
-10. **"J", "Hhjk", gibberish**: a new answer with Nudge's own line, "I didn't catch that. Try something like
-    'Dinner with Noah Friday at 7'.", no card. Recommend: yes.
+1. **A day but no time** ("dinner with Noah Friday"): the time stays empty, as when you make one by hand. Nudge never
+   makes up a time.
+2. **"tonight", "tomorrow night"**: that day, time empty.
+3. **"this weekend"**: Saturday; you can change it on the card. Said on a Saturday or Sunday, that day.
+4. **"next Friday"**: the Friday of next week, weeks starting on Monday: 9 days away when said on a Wednesday.
+   "Friday" and "this Friday" mean the coming one, 2 days away.
+5. **What the chat can change on a card**: day, time, friends, title, details, counts as and the reminder. The place
+   is changed by hand for now: the chat's card has no place yet.
+6. **A reminder with a day and no time** ("remind me Sunday to…"): a ping at 9 AM that day, the same as by hand. The
+   server fills it in, so the model never picks one.
+7. **Two friends with the same first name** ("dinner with Sam" with Sam Kim and Sam Lee): the card asks "Which Sam?"
+   with both to pick from.
+8. **The chat doesn't call off or delete a saved promise**, as spec.md says for F9. It answers "You can call it off
+   from the promise itself."
+9. **The held-out phrasings** live in a file on Tim's Mac (`~/.config/nudge/evals-holdout.json`) and in the same file
+   as the GitHub secret `EVAL_HOLDOUT`, so CI can run them. Never in this repo.
+10. **"J", "Hhjk", gibberish**: a new answer, `unclear`, with Nudge's own line "I didn't catch that. Try something
+    like 'Dinner with Noah Friday at 7'." and no card.

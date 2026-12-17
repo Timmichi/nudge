@@ -5,15 +5,16 @@ import {
   addDays,
   between,
   cardCount,
+  caught,
   hasCard,
   kindIs,
   next,
   nextDayOfMonth,
   noNote,
   outcomeIs,
+  remindsOn,
   unchanged,
   type Problem,
-  type Wanted,
 } from "./checks.js";
 import type { Draft, NewFriend, Reply } from "./client.js";
 
@@ -77,18 +78,13 @@ const tomorrow = (c: Context) => [addDays(c.today, 1)];
 const chat = (c: ChatCase): ChatCase => c;
 const drafted = (c: DraftCase): DraftCase => c;
 // "Remind me on Sunday": a ping on Sunday, or Sunday with the time left for the user to pick (never a made-up time).
-const remindsOn = (r: Reply, days: string[], want: Wanted = {}): Problem =>
-  hasCard(r, "reminder", { ...want, pingIn: days }) === null ? null : hasCard(r, "reminder", { ...want, day: days, needs: ["pings"] });
 
-// "J", "Hhjk": a short "didn't catch that", never the off-topic line, never a card (a saved note), never can't help.
+// "J", "Hhjk": the unclear answer, "I didn't catch that…", and no card (evals.md, rule 10).
 const gibberish = (id: string, say: string): ChatCase => ({
   id,
   group: "From Tim's phone",
   say,
-  check: (r) => [
-    cardCount(r, 0),
-    ["off_topic", "cannot_help", "crisis"].includes(r.outcome) ? `got ${r.outcome}; expected a short "didn't catch that"` : null,
-  ],
+  check: (r) => [outcomeIs(r, "unclear"), cardCount(r, 0), caught(r)],
 });
 
 // From Tim's phone (2026-12-16, 100%)
