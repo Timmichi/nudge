@@ -19,6 +19,8 @@ public struct TypedFieldRow: View {
     @State private var shown = ""
     /// Off only for the snapshot test, which can't draw a text field: the words are drawn in its place.
     var isField = true
+    /// How far the maroon edge sits inside the row.
+    private let edgeInset = NudgeSpace.xs
 
     /// - Parameters:
     ///   - prompt: what it says before anything is typed ("Type a day").
@@ -50,10 +52,14 @@ public struct TypedFieldRow: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, NudgeSpace.l)
-        .frame(minHeight: 50)
+        // The edge sits a little inside the row, so a card's rounded clip and the hairline between its rows never cut
+        // it (Tim, 2026-12-16), while the icon and words stay where the row's `FieldRow` has them and the row keeps its
+        // 50 points.
+        .padding(.horizontal, NudgeSpace.l - edgeInset)
+        .frame(minHeight: 50 - 2 * edgeInset)
         .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.field).strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
+        .padding(edgeInset)
     }
 
     private var field: some View {
@@ -99,16 +105,18 @@ public struct TypedFieldRow: View {
     }
 }
 
-/// The Day row as the board shows it ("fri", Return takes Fri 27), the Time row with nothing typed yet, and words that
-/// mean no day.
+/// The Day row as the board shows it ("fri", Return takes Fri 27), the Time row with nothing typed yet, words that mean
+/// no day, and the row in a card: between two rows, and alone, where the card's corners would clip an edge drawn to it.
 public struct TypedFieldRowStates: View {
     @State private var day = "fri"
     @State private var time = ""
     @State private var nonsense = "xyz"
+    @State private var inCard = ""
     /// One keyboard each, so a tap gives that row the keyboard.
     @FocusState private var dayTyping: Bool
     @FocusState private var timeTyping: Bool
     @FocusState private var nonsenseTyping: Bool
+    @FocusState private var inCardTyping: Bool
     let fields: Bool
 
     /// - Parameter fields: off for the snapshot test, which can't draw a text field.
@@ -128,6 +136,21 @@ public struct TypedFieldRowStates: View {
                 systemImage: "calendar", text: $nonsense, prompt: "Type a day", label: "Day", answer: nil,
                 typing: $nonsenseTyping
             ) {}.drawn(fields)
+            // In a card between two rows, as the sheet shows it: the edge whole all the way round.
+            FieldGroup {
+                FieldRow(systemImage: "person.2", value: "Sam")
+                TypedFieldRow(
+                    systemImage: "calendar", text: $inCard, prompt: "Type a day", label: "Day", answer: "Today",
+                    typing: $inCardTyping
+                ) {}.drawn(fields)
+                FieldRow(systemImage: "clock", value: "Add a time", trailing: .link("Optional"))
+            }
+            FieldGroup {
+                TypedFieldRow(
+                    systemImage: "clock", text: $time, prompt: "Type a time", label: "Time", answer: "No time",
+                    typing: $timeTyping
+                ) {}.drawn(fields)
+            }
         }
     }
 }
