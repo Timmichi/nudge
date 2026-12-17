@@ -104,6 +104,33 @@ import Testing
         #expect(cards(store).isEmpty)
     }
 
+    /// A change names the open card it replaces by its ref (Tim, 2026-12-17): "call it brunch" renames "Dinner with
+    /// Noah" in place, which matching by title can't find. Break: the open cards not sent, or the renamed card added
+    /// as a second card.
+    @Test func aChangeNamingItsCardReplacesThatCard() async throws {
+        let (store, server) = store([Self.dinner(on: "2026-12-18")])
+        await store.send("Dinner with Noah Friday at 7")
+        let open = try #require(store.items.first { if case .card = $0.body { true } else { false } })
+        server.then(
+            .json(
+                .ok,
+                """
+                {"outcome":"answered","line":"Here's the updated plan.","answer":{"kind":"cards","cards":[{
+                "kind":"promise","ref":"\(open.id.uuidString)","what":"Brunch with Noah","day":"2026-12-18",
+                "time":"19:00","countsAs":"meet_up","friendIds":["n1"],"unknownNames":[],
+                "pings":[{"day":"2026-12-18","time":"18:00"}]}]}}
+                """))
+        await store.send("call it brunch")
+
+        let sentCards = try #require(try sent(server, 1)["cards"] as? [[String: Any]])
+        #expect(sentCards.map { $0["ref"] as? String } == [open.id.uuidString])
+        #expect(sentCards.first?["what"] as? String == "Dinner with Noah")
+        #expect(cards(store).map(\.0.what) == ["Brunch with Noah"])
+        #expect(cards(store).first?.0.ref == nil)
+        let replaced = try #require(store.items.first { $0.id == open.id })
+        #expect(replaced.body == .card(cards(store)[0].0, saved: nil))
+    }
+
     /// "make it Sunday" changed the card, so a Report on it is about the second message's answer. Break: the card
     /// keeping the first message's id after the change.
     @Test func aChangedCardTakesTheNewMessagesId() async throws {

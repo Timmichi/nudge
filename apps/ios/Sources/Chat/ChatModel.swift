@@ -29,6 +29,8 @@ struct ProposedCard: Codable, Equatable, Sendable {
     var pings: [Ping]
     /// What Nudge couldn't tell ("what", "day", "friends", "pings"): the card waits for it.
     var needed: [String]
+    /// In an answer only: the open card this one replaces, as the app sent it (its chat item's id). Never kept.
+    var ref: String? = nil
     /// The id its save sends (a promise's id, or an action id). New whenever the card changes, so a save that got no
     /// answer for the old fields is never taken as the new fields saved (from /code-review).
     var saveId = UUID().uuidString

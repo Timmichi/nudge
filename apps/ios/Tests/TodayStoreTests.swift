@@ -468,6 +468,9 @@ final class FakeServer: ClientTransport, @unchecked Sendable {
     private var queued: [Answer]
     private var sent: [(HTTPRequest, String)] = []
 
+    /// Adds an answer once the test knows it (a card's ref is its chat item's id).
+    func then(_ answer: Answer) { lock.withLock { queued.append(answer) } }
+
     init(_ answers: [Answer]) { self.queued = answers }
 
     var answers: [Answer] {

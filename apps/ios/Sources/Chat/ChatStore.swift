@@ -129,6 +129,15 @@ import Observation
         }
     }
 
+    /// The chat's open promises and reminders, not yet saved, each with its chat item's id as its ref: a change comes
+    /// back naming the card it replaces (Tim, 2026-12-17).
+    var openCards: [ChatCalls.OpenCard] {
+        items.compactMap { item in
+            guard case .card(let card, nil) = item.body, card.kind != .note else { return nil }
+            return .init(ref: item.id.uuidString, card: card)
+        }
+    }
+
     /// Nudge is answering, or the consent sheet waits: a new message waits in the box.
     var busy: Bool { cooking || waitingOnConsent != nil }
 
@@ -154,6 +163,7 @@ import Observation
 
     private func ask(_ message: Waiting, shown: Bool) async {
         let sentTurns = turns
+        let sentCards = openCards
         let mine = shown ? items.lastIndex { if case .you = $0.body { true } else { false } } : nil
         let you = mine.map { items[$0].id } ?? UUID()
         if mine == nil { items.append(ChatItem(id: you, body: .you(text: message.text, answered: false, change: nil))) }
@@ -161,7 +171,8 @@ import Observation
         cooking = true
         let asked = generation
         let answer = await ChatCalls.tell(
-            api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: sentTurns)
+            api, actionId: message.actionId, text: message.text, spoken: message.spoken, turns: sentTurns,
+            cards: sentCards)
         // New chat, or a sign-out, while Nudge answered: the answer belongs to a chat that's gone.
         guard asked == generation else { return }
         cooking = false
@@ -219,21 +230,27 @@ import Observation
     /// One of the app's own lines in the chat (never sent back to Nudge).
     func say(_ line: String) { items.append(ChatItem(body: .nudge(line: line, fromAI: false, turn: nil))) }
 
-    /// Each card changes the open card from before this answer that it's the same thing as, in place; any other is
-    /// added. The first change gets the line under your words, for its Undo. A new or changed card takes the message's
-    /// `actionId`, for Report. The same card again, unchanged, moves down under this answer's line. Answers how many
-    /// changed in place.
+    /// Each card changes the open card from before this answer that it names by ref, or else that it's the same thing
+    /// as (an answer with no ref), in place; any other is added. The first change gets the line under your words, for
+    /// its Undo. A new or changed card takes the message's `actionId`, for Report. The same card again, unchanged,
+    /// moves down under this answer's line. Answers how many matched.
     private func place(_ cards: [ProposedCard], you: UUID, actionId: String) -> Int {
         // Only cards from earlier answers: two cards for Noah in one answer are two cards (from /code-review).
         var earlier = items.count
         var matched = 0
         // Each earlier card answers to one card of this answer at most.
         var claimed: Set<UUID> = []
-        for card in cards {
-            let open = items[..<earlier].lastIndex { item in
-                guard !claimed.contains(item.id), case .card(let shown, nil) = item.body else { return false }
-                return shown.isSameThing(as: card)
+        for answered in cards {
+            var card = answered
+            card.ref = nil
+            let unclaimed = { (item: ChatItem) -> ProposedCard? in
+                guard !claimed.contains(item.id), case .card(let shown, nil) = item.body else { return nil }
+                return shown
             }
+            let named = answered.ref.flatMap { ref in
+                items[..<earlier].lastIndex { item in item.id.uuidString == ref && unclaimed(item) != nil }
+            }
+            let open = named ?? items[..<earlier].lastIndex { unclaimed($0)?.isSameThing(as: card) == true }
             guard let open, case .card(let before, _) = items[open].body else {
                 items.append(ChatItem(actionId: actionId, body: .card(card, saved: nil)))
                 continue
