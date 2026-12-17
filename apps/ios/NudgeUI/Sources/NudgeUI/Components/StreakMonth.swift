@@ -283,15 +283,16 @@ public struct StreakSheetStates: View {
     public init(_ part: Part = .oneReason) { self.part = part }
 
     static let rule =
-        "Each day you do something for a friend adds 1 to your streak. A day you leave something unanswered or break "
-        + "a promise is a missed day: it adds nothing. Miss 2 days in a row and your streak starts over. A day with "
-        + "nothing due and nothing done doesn’t count either way."
+        "A day adds 1 when you do something for a friend and answer everything else for your friends. If you leave "
+        + "something for a friend unanswered or break a promise to one, the day is missed and adds nothing. Miss 2 "
+        + "days in a row and your streak starts over. A day when you answer everything but do nothing for anyone "
+        + "doesn’t count either way."
 
     public var body: some View {
         switch part {
         case .oneReason:
             VStack(spacing: NudgeSpace.m) {
-                SheetCount("41", caption: "days in a row", label: "41 days in a row") {
+                SheetCount("41", caption: "day streak", label: "41 day streak") {
                     StreakFlame(days: 41, size: 44)
                 }
                 november
