@@ -212,9 +212,11 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   A reminder card's are F11a's. A note card is one line and its friend.
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future).
   The model copies names as you wrote them, and the server matches them to your friends: any case, a first name, a
-  start of 3 letters or more ("Pri"), or up to 2 letters off ("June" for Jeun, "Priyah" for Priya; in a 3-letter name
-  only a letter added or left out, so Ben is never Ken). Exactly one closest friend takes the card, spelled as you saved
-  them ("Go to the gym with Jeun"; Tim, 2026-12-16). Otherwise the name becomes "Who is Lily?" with Needed.
+  start of 3 letters or more ("Pri"), or a small slip. A slip is one letter off ("Priyah" for Priya), the same letters
+  in another order starting the same ("June" for Jeun), two letters off in names of 6 letters or more, and in a
+  3-letter name only a letter left out ("Jon" for John). So Ben is never Ken, Kevin never Ken, Lily never Lisa.
+  Exactly one closest friend takes the card, spelled as you saved them ("Go to the gym with Jeun"; Tim, 2026-12-16).
+  Otherwise the name becomes "Who is Lily?" with Needed.
 - `ai_calls` gains purposes `tell`, `tidy`, `screen` (a redraft is F6's `text_draft`); results gain `off_topic`, `cannot_help`, `crisis`,
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 
