@@ -231,11 +231,17 @@ import Testing
     // Break: a second call, refused as not open, whose "Couldn't save" pill hides "Promised for tomorrow".
     @Test func aSecondTapWhileTheFirstIsOnItsWayDoesNothing() async throws {
         let promised = Self.soup(kind: "promise", type: nil)
-        let (store, transport) = await store(then: [.json(.ok, promised), Self.today(promised)])
+        // The first answer is held until the second tap has come, so the two taps overlap however the machine is loaded.
+        // (Started side by side with `async let`, the second could come after the first was done and send a second call;
+        // nothing answers that one, so it retried on the test's clock for ever and froze the whole run.)
+        let held = FakeServer.Held(.json(.ok, promised))
+        let (store, transport) = await store(then: [.held(held), Self.today(promised)])
         let soup = try #require(store.board?.days.first?.open.first)
-        async let first: Void = store.promise(soup, on: "2026-12-15", today: "2026-12-15")
-        async let second: Void = store.promise(soup, on: "2026-12-17", today: "2026-12-15")
-        _ = await (first, second)
+        let first = Task { await store.promise(soup, on: "2026-12-15", today: "2026-12-15") }
+        await held.sent()
+        await store.promise(soup, on: "2026-12-17", today: "2026-12-15")
+        held.release()
+        await first.value
         #expect(transport.requests.filter { $0.path == "/v1/bubbles/n1/promise" }.count == 1)
         #expect(store.pill?.kind == .promised("today", bubbleId: "n1", renewsRhythm: false))
     }
