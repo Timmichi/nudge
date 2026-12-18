@@ -244,3 +244,17 @@ describe("the promise's reminder after other answers (from /code-review)", () =>
     expect(undo.json()).toEqual({ error: "nothing_to_undo" });
   });
 });
+
+describe("the tray and a promise's reminder", () => {
+  // Spec decision 2: a promise's reminder shows only as its bell, and gets a tray row once the promise is kept and you
+  // chose Keep it (the app sends nothing for Keep it). Dinner today at 7 PM pings at 6 PM; kept at 10 AM. Break: a
+  // promise's reminder never in the tray (Keep it would lose it), or in it before the promise is kept (listed twice).
+  it("has it only once the promise is kept with a ping to come", async () => {
+    const a = await signedUp("America/New_York");
+    const p = (await make(a, { text: "Dinner with Noah", friendIds: [], day: "2026-12-14", time: "19:00" })).json<Bubble>();
+    const tray = async () => (await call(a, "GET", "/v1/today")).json<{ reminders: { what: string }[] }>().reminders;
+    expect(await tray()).toEqual([]);
+    await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() });
+    expect((await tray()).map((r) => r.what)).toEqual(["Dinner with Noah"]);
+  });
+});
