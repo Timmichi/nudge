@@ -60,3 +60,6 @@ tools/*/.build/
 # ---- StrykerJS (pnpm --filter @nudge/api mutate) ----
 apps/api/reports/
 apps/api/.stryker-tmp/
+
+# ---- The agent's eval results and the API's log from a run (pnpm --filter @nudge/api evals) ----
+apps/api/evals/results/

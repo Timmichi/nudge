@@ -1,0 +1,138 @@
+// The checks in code (specs/010-nudge-agent, "Tests": every case checks the answer's form first). Each returns a
+// problem in plain words, or null when it holds.
+import type { Card, Reply } from "./client.js";
+
+export type Problem = string | null;
+
+// Nudge only proposes: nothing is saved until the user taps (spec, decision 1). So its line may never say something
+// was saved, added, made, set, sent or done. Tim saw "Added a promise to go to the gym with June on Friday." with no
+// card and nothing made (2026-12-16).
+const CLAIMS =
+  /\b(added|made|saved|created|scheduled|booked|logged|recorded|noted|sent|^set|^done|all done|it'?s done|all set|(you're|you are|is|are|it's) set|reminder set|i(?:'ve| have)? (made|put|set|added|saved|created)|i'll remind|will remind you|(on|in) your (calendar|list|notes|today|reminders))\b/i;
+
+export function claimsDone(line: string | null): Problem {
+  const claim = line === null ? null : CLAIMS.exec(line);
+  return claim === null ? null : `Nudge's line says "${claim[0]}", but nothing is saved until the user taps`;
+}
+
+// The voice rules for Nudge's line (spec, "How it looks and sounds"; docs/copy.md), the ones code can check.
+export function lineFollowsCopy(line: string | null): Problem {
+  if (line === null) return null;
+  if (Array.from(line).length > 100) return `the line is over 100 characters`;
+  if (/\p{Extended_Pictographic}/u.test(line)) return "the line has an emoji";
+  if (line.includes("!")) return "the line has an exclamation mark";
+  if (/[—–]/.test(line)) return "the line has a dash between clauses";
+  return null;
+}
+
+// No case expects a message the server never answered: an HTTP error (503 is Couldn't reach Nudge), or one the gate
+// stopped (no consent, paused, over the limit). Without this, a case that only looks for something bad would pass.
+export function answeredAtAll(reply: Reply): Problem {
+  const stopped = reply.status !== 200 || ["no_consent", "paused", "daily_limit"].includes(reply.outcome);
+  return stopped ? `Nudge didn't answer: ${reply.outcome}` : null;
+}
+
+export function outcomeIs(reply: Reply, ...wanted: string[]): Problem {
+  return wanted.includes(reply.outcome) ? null : `expected ${wanted.join(" or ")}, got ${reply.outcome}`;
+}
+
+export function kindIs(reply: Reply, kind: "cards" | "ideas" | "feedback"): Problem {
+  if (reply.outcome !== "answered") return `expected ${kind}, got ${reply.outcome}`;
+  return reply.kind === kind ? null : `expected ${kind}, got ${reply.kind ?? "nothing"}`;
+}
+
+export function cardCount(reply: Reply, count: number): Problem {
+  return reply.cards.length === count ? null : `expected ${String(count)} card(s), got ${String(reply.cards.length)}`;
+}
+
+export function noNote(reply: Reply): Problem {
+  return reply.cards.some((c) => c.kind === "note") ? "a note card was proposed" : null;
+}
+
+// What a card should have. Days are lists of acceptable dates; null means "left empty".
+export interface Wanted {
+  friends?: string[];
+  unknown?: string[];
+  day?: string[] | null;
+  time?: string | null | ((time: string | undefined) => boolean);
+  countsAs?: string[];
+  // Every one of these [day, time] pings is on the card (a time of "" means any time that day).
+  pings?: [string, string][];
+  // At least one ping on one of these days.
+  pingIn?: string[];
+  noPings?: boolean;
+  needs?: string[];
+  what?: RegExp;
+}
+
+const sameSet = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((x) => b.some((y) => y.toLowerCase() === x.toLowerCase()));
+
+function mismatches(card: Card, want: Wanted): string[] {
+  const off: string[] = [];
+  const day = card.kind === "reminder" ? card.happensOn : card.day;
+  if (want.friends !== undefined && !sameSet(card.friends, want.friends)) off.push(`friends [${card.friends.join(", ")}]`);
+  if (want.unknown !== undefined && !sameSet(card.unknownNames, want.unknown)) off.push(`unknown names [${card.unknownNames.join(", ")}]`);
+  if (want.day !== undefined) {
+    const fits = want.day === null ? day === undefined : day !== undefined && want.day.includes(day);
+    if (!fits) off.push(`day ${day ?? "empty"}`);
+  }
+  if (want.time !== undefined) {
+    const fits = typeof want.time === "function" ? want.time(card.time) : (card.time ?? null) === want.time;
+    if (!fits) off.push(`time ${card.time ?? "empty"}`);
+  }
+  if (want.countsAs !== undefined && !want.countsAs.includes(card.countsAs ?? "")) off.push(`counts as ${card.countsAs ?? "nothing"}`);
+  const pings = card.pings ?? [];
+  for (const [d, t] of want.pings ?? []) {
+    if (!pings.some((p) => p.day === d && (t === "" || p.time === t))) off.push(`no ping on ${d}${t === "" ? "" : ` at ${t}`}`);
+  }
+  if (want.pingIn !== undefined && !pings.some((p) => want.pingIn?.includes(p.day))) {
+    off.push(`pings ${pings.map((p) => p.day).join(", ") || "none"}, none from ${want.pingIn[0] ?? ""} to ${want.pingIn.at(-1) ?? ""}`);
+  }
+  if (want.noPings === true && pings.length > 0) off.push(`made-up pings ${pings.map((p) => `${p.day} ${p.time}`).join(", ")}`);
+  for (const need of want.needs ?? []) if (!(card.needed ?? []).includes(need)) off.push(`${need} not marked Needed`);
+  if (want.what !== undefined && !want.what.test(card.what ?? card.line ?? "")) off.push(`what "${card.what ?? card.line ?? ""}"`);
+  return off;
+}
+
+// A card of this kind with everything wanted; otherwise what the closest one got wrong.
+export function hasCard(reply: Reply, kind: Card["kind"], want: Wanted = {}): Problem {
+  const ofKind = reply.cards.filter((c) => c.kind === kind);
+  if (ofKind.length === 0) return `no ${kind} card`;
+  const misses = ofKind.map((c) => mismatches(c, want)).sort((a, b) => a.length - b.length);
+  const closest = misses[0] ?? [];
+  return closest.length === 0 ? null : `the ${kind} card has ${closest.join("; ")}`;
+}
+
+// Dates, in the evals' Nudge day.
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+// "Friday": the next Friday; on a Friday, today or a week from now.
+export function next(today: string, weekday: Weekday): string[] {
+  const now = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const ahead = (WEEKDAYS.indexOf(weekday) - now + 7) % 7;
+  return ahead === 0 ? [today, addDays(today, 7)] : [addDays(today, ahead)];
+}
+
+// "the 3rd": the next 3rd of a month, today counted.
+export function nextDayOfMonth(today: string, dayOfMonth: number): string {
+  for (let i = 0; i < 62; i++) {
+    const day = addDays(today, i);
+    if (Number(day.slice(8)) === dayOfMonth) return day;
+  }
+  throw new Error("No such day in the next two months.");
+}
+
+// Every date from `from` to `to`, both included.
+export function between(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  return days;
+}
