@@ -69,6 +69,38 @@ describe("PATCH /v1/bubbles/:id and the promise's reminder", () => {
     const a = await signedUp("America/New_York");
     const p = (await make(a, { friendIds: [], day: "2026-12-14", time: "11:30" })).json<Bubble>();
     expect(pingsOf(p)).toEqual([{ day: "2026-12-14", time: "10:30" }]);
-    expect(pingsOf((await change(a, p.id, { time: "10:45" })).bubble)).toEqual([]);
+    const moved = (await change(a, p.id, { time: "10:45" })).bubble;
+    // With no ping still to come its row is off, as a new promise's starts (spec "Smaller rules"). Break: a row left
+    // on that will never ping.
+    expect(moved.reminder).toMatchObject({ on: false, pings: [] });
+  });
+
+  // A promise that gains a time has no "as much" to move by: its pings are the default for its new moment (spec 7: an
+  // hour before its time). "Gym" on Fri pings Fri 9 AM; at 8 AM it pings Fri 7 AM. Break: a zero shift, so it pings
+  // an hour after the gym started.
+  it("gets the default pings when it gains a time", async () => {
+    const a = await signedUp("America/New_York");
+    const gym = (await make(a, { text: "Gym", friendIds: [], day: "2026-12-18" })).json<Bubble>();
+    expect(pingsOf(gym)).toEqual([{ day: "2026-12-18", time: "09:00" }]);
+    expect(pingsOf((await change(a, gym.id, { time: "08:00" })).bubble)).toEqual([{ day: "2026-12-18", time: "07:00" }]);
+  });
+
+  // Undo puts back only pings still to come (acceptance: a reminder's pings are in the future). At 10:29:55, a promise
+  // for tomorrow with a ping picked for 10:30 today; moved a day on, the ping goes to tomorrow 10:30; undone 8 s later,
+  // today's 10:30 has passed. Break: a past ping restored with the row on.
+  it("Undo leaves out a ping that passed meanwhile", async () => {
+    const a = await signedUp("America/New_York");
+    accounts.clock.now = new Date("2026-12-14T15:29:55Z");
+    try {
+      const soon = { pings: [{ day: "2026-12-14", time: "10:30" }] };
+      const p = (await make(a, { friendIds: [], day: "2026-12-15", time: "11:30", reminder: soon })).json<Bubble>();
+      const moved = await change(a, p.id, { day: "2026-12-16", reminder: "move", actionId: randomUUID() });
+      expect(pingsOf(moved.bubble)).toEqual([{ day: "2026-12-15", time: "10:30" }]);
+      accounts.clock.now = new Date("2026-12-14T15:30:03Z");
+      const undone = (await call(a, "POST", `/v1/bubbles/${p.id}/undo`, { changeId: moved.changeId })).json<Bubble>();
+      expect(undone.reminder).toMatchObject({ on: false, pings: [] });
+    } finally {
+      accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    }
   });
 });

@@ -187,7 +187,7 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const old: Record<string, unknown> = Object.fromEntries(Object.keys(fields).map((column) => [column, before[column]]));
         const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
         // Its reminder's pings as they were, so Undo puts them back.
-        if (pingsBefore !== null) old.reminderPings = pingsBefore;
+        if (pingsBefore !== null) old.reminder = pingsBefore;
         // Who it was with when moved, for a rhythm nudge's back line (today/bubbles.ts changedToday): a later edit
         // of only who's on it writes no change. Undo leaves it be (not a column, not friendIds).
         old.wasWith = bubble.rows.flatMap((r) => (r.friend === null || r.state !== "open" ? [] : [r.friend.id]));
