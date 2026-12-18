@@ -100,17 +100,19 @@ export async function sendOwnNotes(pool: pg.Pool, apns: Apns, now: Date): Promis
       if (open !== null) await send(person, stillOpenNote(open), `still-open:${openDay}`);
     }
   }
-  // "Check-in closes at 8:40 PM" (spec 9): each check-in closing within the hour, not settled, not warned yet, marked
-  // before it's sent so it goes once.
+  // "Check-in closes at 8:40 PM" (spec 9): each check-in closing within the hour, not settled, not warned yet. Each is
+  // marked just before its own is sent, so it goes once, and an error for one leaves the rest to the next run.
   const closing = await pool.query<{ id: string; userId: string; timeZone: string; day: string; closesAt: Date }>(
-    `update check_in_days d set warned_at = $1 from users u
-     where u.id = d.user_id and u.check_in_warning_on and d.warned_at is null and d.settled_at is null
+    `select d.id, d.user_id as "userId", u.time_zone as "timeZone", d.day::text as day, d.closes_at as "closesAt"
+     from check_in_days d join users u on u.id = d.user_id
+     where u.check_in_warning_on and d.warned_at is null and d.settled_at is null
        and d.closes_at > $1 and d.closes_at <= $1::timestamptz + interval '1 hour'
-       and exists (select 1 from devices v where v.user_id = u.id)
-     returning d.id, d.user_id as "userId", u.time_zone as "timeZone", d.day::text as day, d.closes_at as "closesAt"`,
+       and exists (select 1 from devices v where v.user_id = u.id)`,
     [now],
   );
   for (const day of closing.rows) {
+    const marked = await pool.query("update check_in_days set warned_at = $2 where id = $1 and warned_at is null", [day.id, now]);
+    if (marked.rowCount !== 1) continue;
     const you = { id: day.userId, timeZone: day.timeZone };
     const rows = (await waitingRows(pool, you, todayFor(you, now).date)).filter((r) => r.day === day.day);
     const left = nonEmpty(perBubble(rows));
