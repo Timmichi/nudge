@@ -71,11 +71,16 @@ public struct NudgeSaid: View {
     /// A link after the line that opens what it offers.
     public struct Offer {
         let words: String
+        let done: Bool
         let action: () -> Void
 
-        /// - Parameter words: what it offers, as a question ("Add a time?").
-        public init(_ words: String, action: @escaping () -> Void) {
+        /// - Parameters:
+        ///   - words: what it offers, as a question ("Add a time?").
+        ///   - done: what it offered is there now: the link goes but keeps its space, so nothing under the line moves
+        ///     (from /code-review).
+        public init(_ words: String, done: Bool = false, action: @escaping () -> Void) {
             self.words = words
+            self.done = done
             self.action = action
         }
     }
@@ -117,7 +122,7 @@ public struct NudgeSaid: View {
         .accessibilityLabel(fromAI ? "Nudge, written by AI: \(line)" : "Nudge: \(line)")
         // The offer is the line's one action: VoiceOver lists it under Actions.
         .accessibilityActions {
-            if let offer { Button(offer.words, action: offer.action) }
+            if let offer, !offer.done { Button(offer.words, action: offer.action) }
         }
     }
 
@@ -133,6 +138,7 @@ public struct NudgeSaid: View {
         if let offer {
             Button(offer.words, action: offer.action).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
                 .buttonStyle(.plain).fixedSize()
+                .opacity(offer.done ? 0 : 1).disabled(offer.done)
         }
     }
 }
