@@ -17,6 +17,7 @@ import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { createDeviceStore } from "./modules/reminders/devices.js";
 import { apns, apnsKeyFrom } from "./modules/reminders/apns.js";
 import { sendPings } from "./modules/reminders/pings.js";
+import { sendOwnNotes } from "./modules/reminders/own-notes.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createAgent, jobEnabled } from "./modules/agent/agent.js";
@@ -167,22 +168,26 @@ queue.jobs = await startJobs(
     }),
   async () => {
     if (push === null) return;
-    // A phone Apple didn't take is tried again in 5 minutes; the first reason is reported, once a run.
+    // A phone Apple didn't take is tried again in 5 minutes; the first reason is reported, once a run. Then Nudge's
+    // own notifications (the evening review, still open).
     let result;
     try {
-      result = await sendPings(pool, push, new Date());
+      const now = new Date();
+      const pings = await sendPings(pool, push, now);
+      const own = await sendOwnNotes(pool, push, now);
+      result = { sent: pings.sent, own: own.sent, failed: [...pings.failed, ...own.failed] };
     } catch (error) {
       // pg-boss keeps a failed job's error to itself: say so here. The next minute's run tries again.
       app.log.error({ err: error }, "sending pings failed");
       reportProblem("sending pings failed", error instanceof Error ? error.message : String(error));
       throw error;
     }
-    const { sent, failed } = result;
-    if (sent > 0) app.log.info({ sent }, "sent reminders' pings");
+    const { sent, own, failed } = result;
+    if (sent > 0 || own > 0) app.log.info({ sent, own }, "sent reminders' pings and Nudge's own notifications");
     const [first] = failed;
     if (first !== undefined) {
-      app.log.warn({ failed: failed.length, first }, "some pings weren't taken by Apple");
-      reportProblem("some pings weren't taken by Apple", `${String(failed.length)} failed, first: ${first}`);
+      app.log.warn({ failed: failed.length, first }, "some notifications weren't taken by Apple");
+      reportProblem("some notifications weren't taken by Apple", `${String(failed.length)} failed, first: ${first}`);
     }
   },
 );

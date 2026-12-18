@@ -31,7 +31,7 @@ export type Environment = "sandbox" | "production";
 export interface Note {
   title: string;
   body: string;
-  open: "tray" | "tomorrow" | "check_in";
+  open: "tray" | "today" | "tomorrow" | "check_in";
 }
 
 // sent: Apple took it. gone: Apple says the token is no longer valid (410, or 400 BadDeviceToken), so the device is

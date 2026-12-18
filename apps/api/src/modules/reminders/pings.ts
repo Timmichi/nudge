@@ -91,22 +91,34 @@ async function dueOf(pool: pg.Pool, ids: string[]): Promise<Due[]> {
 // or when there's no phone to send to; left claimed when every phone failed, so a run 5 minutes on tries again.
 // Answers what failed.
 async function sendOne(pool: pg.Pool, apns: Apns, now: Date, due: Due): Promise<string[]> {
-  const devices = await pool.query<{ token: string; environment: Environment }>(
-    "select token, environment from devices where user_id = $1",
-    [due.userId],
-  );
-  const note = pingNote(due);
-  const failed: string[] = [];
-  let took = false;
-  for (const device of devices.rows) {
-    const sent = await apns.send(device, note, due.id);
-    if (sent.status === "gone") await pool.query("delete from devices where token = $1 and user_id = $2", [device.token, due.userId]);
-    if (sent.status === "failed") failed.push(sent.detail);
-    if (sent.status === "sent") took = true;
-  }
+  const { took, failed } = await toPhones(pool, apns, due.userId, pingNote(due), due.id);
   if (failed.length > 0 && !took) return failed;
   await pool.query("update reminder_pings set sent_at = $2 where id = $1", [due.id, now]);
   return [];
+}
+
+// Sends a note to every phone of `userId`, deleting a token Apple calls gone: whether any phone took it, and why any
+// failed. Nudge's own notifications use it too (own-notes.ts).
+export async function toPhones(
+  pool: pg.Pool,
+  apns: Apns,
+  userId: string,
+  note: Note,
+  collapseId: string,
+): Promise<{ took: boolean; failed: string[] }> {
+  const devices = await pool.query<{ token: string; environment: Environment }>(
+    "select token, environment from devices where user_id = $1",
+    [userId],
+  );
+  const failed: string[] = [];
+  let took = false;
+  for (const device of devices.rows) {
+    const sent = await apns.send(device, note, collapseId);
+    if (sent.status === "gone") await pool.query("delete from devices where token = $1 and user_id = $2", [device.token, userId]);
+    if (sent.status === "failed") failed.push(sent.detail);
+    if (sent.status === "sent") took = true;
+  }
+  return { took, failed };
 }
 
 // One run of the job: every ping due at `now`. Answers how many were sent, and why any phone failed.
