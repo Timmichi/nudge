@@ -168,8 +168,9 @@ queue.jobs = await startJobs(
     }),
   async () => {
     if (push === null) return;
-    // Pings, then Nudge's own notifications (the evening review, still open), each on its own, so one failing never
-    // stops the other (from /code-review). A phone Apple didn't take is reported once a run, with the first reason.
+    // Pings, then Nudge's own notifications (the review, still open, the check-in warning), each on its own, so one
+    // failing never stops the other (from /code-review). A phone Apple didn't take is reported once a run, with the
+    // first reason.
     const now = new Date();
     const run = async (what: string, send: () => Promise<{ sent: number; failed: string[] }>): Promise<Error | null> => {
       let result;

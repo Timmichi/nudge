@@ -2,6 +2,7 @@
 // and no clock. The words follow docs/copy.md: what happened and what to do, a title of a few words.
 import { pingNudgeDay, type Ping } from "./reminders.js";
 import { addDays } from "./today.js";
+import { clockWord, onDay } from "./words.js";
 
 // One thing a notification names: a promise or nudge's title, and the first friend still on it (null: just you).
 export interface Named {
@@ -41,7 +42,7 @@ const andMore = (things: [Named, ...Named[]]): string =>
 export interface OwnNote {
   title: string;
   body: string;
-  open: "today" | "tomorrow";
+  open: "today" | "tomorrow" | "check_in";
 }
 
 // The evening before: tomorrow's promises, while moving or calling one off still won't count against you.
@@ -56,4 +57,11 @@ export const stillOpenNote = (open: [Named, ...Named[]]): OwnNote => ({
   title: `${named(open[0])} is still open`,
   body: open.length > 1 ? `And ${String(open.length - 1)} more · answer by 3 AM` : "Answer by 3 AM",
   open: "today",
+});
+
+// About an hour before a check-in closes (`closesAt` HH:MM on your clock): what's left from that day.
+export const checkInNote = (closesAt: string, day: string, left: [Named, ...Named[]]): OwnNote => ({
+  title: `Check-in closes at ${clockWord(closesAt)}`,
+  body: `${andMore(left)} from ${onDay(day, { weekday: "long" })}`,
+  open: "check_in",
 });
