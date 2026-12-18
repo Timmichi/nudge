@@ -1,5 +1,7 @@
 // Nudge's own notifications (specs/012-reminders, spec 9): when each is due and what it says. Plain values: no database
 // and no clock. The words follow docs/copy.md: what happened and what to do, a title of a few words.
+import { pingNudgeDay, type Ping } from "./reminders.js";
+import { addDays } from "./today.js";
 
 // One thing a notification names: a promise or nudge's title, and the first friend still on it (null: just you).
 export interface Named {
@@ -18,6 +20,15 @@ export function inTheHourAfter(at: string, time: string): boolean {
     return hours * 60 + mins;
   };
   return (minutes(time) - minutes(at) + 24 * 60) % (24 * 60) < 60;
+}
+
+// The Nudge day a notification set for `at` belongs to, when `now` (your clock) is in the hour after it; else null.
+// From the moment it was due, not from now: a review at 2:30 AM is still Monday's at 3:10 AM, after the day changed,
+// so it isn't sent again for Tuesday (from /code-review).
+export function dueDay(at: string, now: Ping): string | null {
+  if (!inTheHourAfter(at, now.time)) return null;
+  const dueOn = now.time >= at ? now.day : addDays(now.day, -1);
+  return pingNudgeDay({ day: dueOn, time: at });
 }
 
 // "Basketball with Sam", or "Basketball" for just you.
