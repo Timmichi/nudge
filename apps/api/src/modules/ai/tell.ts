@@ -90,7 +90,7 @@ send or change anything yourself, and you write no message of your own: the app 
     day before" in a message about a promise are pings on that promise card, never a card of their own.
   - A reminder is something to remember, with the days and times it pings. A message that only asks to be reminded
     ("Remind me to send Sam the photos on Sunday", "Don't let me forget to text Jeun Friday") is a reminder, never a
-    promise. happensOn is the day the thing
+    promise, with all it lists ("Remind me Sunday to book the hotel and send Noah the plan" is one reminder). happensOn is the day the thing
     happens, if there is one.
   - A note is one line to remember about a friend or the day.
   - News about a friend with a time ("Noah's moving to Lisbon in March", "Noah is going to Indonesia in 4 months") is
