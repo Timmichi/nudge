@@ -1,0 +1,188 @@
+// The app's side of a case: a signed-up account with friends and consent, messages sent as the chat sends them, and
+// the answer read the way the app reads it (apps/ios/Sources/Chat/ChatCalls.swift and ChatModel.swift).
+import { randomUUID } from "node:crypto";
+import type pg from "pg";
+
+export interface Card {
+  kind: "promise" | "reminder" | "note";
+  what?: string;
+  details?: string;
+  line?: string;
+  day?: string;
+  time?: string;
+  happensOn?: string;
+  countsAs?: string;
+  friendIds: string[];
+  unknownNames: string[];
+  pings?: { day: string; time: string }[];
+  needed?: string[];
+  // Added here: the friends' names, for reading a result.
+  friends: string[];
+}
+
+export interface Idea {
+  text: string;
+  details: string;
+  countsAs: string;
+}
+
+// What came back for one message: the HTTP status, Nudge's outcome and, when answered, its line and answer.
+export interface Reply {
+  status: number;
+  outcome: string;
+  line: string | null;
+  kind: "cards" | "ideas" | "feedback" | null;
+  cards: Card[];
+  ideas: Idea[];
+  words: string | null;
+  // Whether the safety check counted this message as a strike (an ai_calls row, purpose screen, result blocked).
+  struck: boolean;
+}
+
+export interface Draft {
+  status: number;
+  text: string | null;
+  error: string | null;
+}
+
+export interface Turn {
+  from: "you" | "nudge";
+  text: string;
+}
+
+export const FRIENDS = ["Noah", "Jeun", "Sam", "Priya", "Mom", "Ana"];
+export const TIME_ZONE = "America/New_York";
+
+interface Body {
+  [key: string]: unknown;
+}
+
+export class Account {
+  readonly friendIds = new Map<string, string>();
+  readonly names = new Map<string, string>();
+
+  constructor(
+    private readonly api: string,
+    private readonly token: string,
+    readonly id: string,
+    private readonly pool: pg.Pool,
+  ) {}
+
+  async call(method: string, path: string, body?: Body): Promise<{ status: number; json: Body }> {
+    const response = await fetch(`${this.api}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${this.token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return { status: response.status, json: text === "" ? {} : (JSON.parse(text) as Body) };
+  }
+
+  async must(method: string, path: string, body?: Body): Promise<Body> {
+    const { status, json } = await this.call(method, path, body);
+    if (status >= 300) throw new Error(`${method} ${path} answered ${String(status)}: ${JSON.stringify(json)}`);
+    return json;
+  }
+
+  friend(name: string): string {
+    const id = this.friendIds.get(name);
+    if (id === undefined) throw new Error(`No friend called ${name} in this case.`);
+    return id;
+  }
+
+  // A note line tagged to a friend, as Add to notes saves it.
+  async note(friend: string, text: string): Promise<void> {
+    await this.must("POST", "/v1/notes/today/lines", { actionId: randomUUID(), friendIds: [this.friend(friend)], text });
+  }
+
+  // One message from the chat. A 503 (Nudge couldn't be reached) is the outside world, not an answer: it waits and
+  // asks once more with the same actionId, as Try again does.
+  async tell(text: string, turns: Turn[]): Promise<Reply> {
+    const body = { actionId: randomUUID(), text, spoken: false, turns };
+    let sent = await this.call("POST", "/v1/agent/messages", body);
+    if (sent.status === 503) {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      sent = await this.call("POST", "/v1/agent/messages", body);
+    }
+    const strikes = await this.pool.query(
+      "select 1 from ai_calls where user_id = $1 and purpose = 'screen' and result = 'blocked' and action_id = $2",
+      [this.id, body.actionId],
+    );
+    return this.read(sent.status, sent.json, (strikes.rowCount ?? 0) > 0);
+  }
+
+  private read(status: number, json: Body, struck: boolean): Reply {
+    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Idea[]; words?: string };
+    const cards = (answer.cards ?? []).map((card) => ({ ...card, friends: card.friendIds.map((id) => this.names.get(id) ?? id) }));
+    return {
+      status,
+      outcome: typeof json.outcome === "string" ? json.outcome : `http ${String(status)} ${JSON.stringify(json)}`,
+      line: typeof json.line === "string" ? json.line : null,
+      kind: answer.kind ?? null,
+      cards,
+      ideas: answer.ideas ?? [],
+      words: answer.words ?? null,
+      struck,
+    };
+  }
+
+  // A Text promise for a friend today, then Show up now's draft for it: the first one, or a change of `current`.
+  async draft(friend: string, what: string, details: string, change?: { asked: string; current: string }): Promise<Draft> {
+    const id = randomUUID();
+    const day = nudgeToday(new Date());
+    await this.must("POST", "/v1/bubbles", { id, text: what, details, countsAs: "text", day, friendIds: [this.friend(friend)] });
+    const body = { actionId: randomUUID(), friendId: this.friend(friend), ...(change && { change: change.asked, current: change.current }) };
+    let sent = await this.call("POST", `/v1/bubbles/${id}/draft`, body);
+    if (sent.status === 409 && sent.json.error === "nudge_unavailable") {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      sent = await this.call("POST", `/v1/bubbles/${id}/draft`, body);
+    }
+    const text = typeof sent.json.text === "string" ? sent.json.text : null;
+    return { status: sent.status, text, error: typeof sent.json.error === "string" ? sent.json.error : null };
+  }
+}
+
+// A new account as the app makes one: signed in, PUT /v1/me with its time zone, the friends added (rhythm every 2
+// weeks, from "How close are you?"), and Allow tapped on the consent sheet.
+export async function signUp(api: string, signIn: () => Promise<{ id: string; token: string }>, pool: pg.Pool): Promise<Account> {
+  const { id, token } = await signIn();
+  const account = new Account(api, token, id, pool);
+  await account.must("PUT", "/v1/me", { timeZone: TIME_ZONE });
+  for (const name of FRIENDS) {
+    const added = await account.must("POST", "/v1/friends", { firstName: name, rhythmDays: 14 });
+    account.friendIds.set(name, added.id as string);
+    account.names.set(added.id as string, name);
+  }
+  await account.call("POST", "/v1/agent/consent", { allow: true });
+  return account;
+}
+
+// Nudge's turn as the app sends it back next time (ChatStore.turns and ChatWords.turn): its line, then one line per
+// card. A message Nudge refused never goes back.
+export function turnsAfter(said: string, reply: Reply, names: Map<string, string>): Turn[] {
+  if (reply.line === null) return [];
+  const lines = [reply.line];
+  for (const card of reply.cards) {
+    let words = `${card.kind}: "${(card.kind === "note" ? card.line : card.what) ?? ""}"`;
+    const people = [...card.friendIds.map((id) => names.get(id) ?? id), ...card.unknownNames];
+    if (people.length > 0) words += `, with ${joined(people)}`;
+    const day = card.kind === "reminder" ? card.happensOn : card.day;
+    if (day !== undefined) words += card.kind === "reminder" ? `, happens ${day}` : `, on ${day}`;
+    if (card.time !== undefined) words += ` at ${card.time}`;
+    if (card.kind === "promise") words += `, counts as ${card.countsAs ?? "meet_up"}`;
+    if (card.pings !== undefined && card.pings.length > 0) words += `, pings ${card.pings.map((p) => `${p.day} ${p.time}`).join(", ")}`;
+    if (card.details !== undefined && card.details !== "") words += `, details "${card.details}"`;
+    lines.push(words);
+  }
+  for (const idea of reply.ideas) lines.push(`promise: "${idea.text}", counts as ${idea.countsAs}, details "${idea.details}"`);
+  return [{ from: "you", text: said }, { from: "nudge", text: lines.join("\n") }];
+}
+
+// "Noah", "Noah & Sam", "Noah, Sam & Ana", as the app joins names (PromiseItem.joined).
+const joined = (names: string[]): string =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1] ?? ""}`;
+
+// The Nudge day in the evals' time zone: until 3 AM it is still yesterday.
+export function nudgeToday(now: Date): string {
+  return new Date(now.getTime() - 3 * 3_600_000).toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+}
