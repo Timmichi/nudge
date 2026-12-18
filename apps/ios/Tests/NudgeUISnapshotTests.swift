@@ -163,6 +163,17 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(EditBarStates(), named: "edit-bar-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The trays that pick a chat card's day, time and who (spec 010, "Changing a card by hand"; board frames 7 to 9):
+    /// the bar with × and ✓ over the picker, the maroon edge with rounded top corners, at least the keyboard's height.
+    /// Break: ✓ leaving the bar, the edge losing its maroon, the tray shrinking below the keyboard's height (the chat
+    /// would move), or "Remove the time", the faces' line or "Remove the name" going. The time wheel is iOS's own,
+    /// which isn't drawn off screen: it's in the PR's simulator screenshot.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func pickerTray(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            PickerTrayStates(withDay: false), named: "picker-tray-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.

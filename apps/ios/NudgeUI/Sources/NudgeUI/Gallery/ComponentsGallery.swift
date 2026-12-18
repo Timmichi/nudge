@@ -82,6 +82,8 @@ public struct ComponentsGallery: View {
                 Text("Editing a chat card").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
                     .padding(.top, NudgeSpace.l)
                 EditBarStates()
+                Text("Picker tray").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
+                PickerTrayStates()
                 Text("Crisis screen").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft).padding(.top, NudgeSpace.l)
                 CrisisScreen {}.frame(height: 560)
                 Text("Button").eyebrow(.page).foregroundStyle(NudgeColor.inkSoft)
