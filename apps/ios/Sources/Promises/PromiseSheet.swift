@@ -710,7 +710,10 @@ struct PromiseSheet: View {
             await store.load()
             // A made promise shows in Coming up too.
             if let afterSave = store.afterSave { Task { await afterSave() } }
-            if case .new(_, _, _, let reminder?) = mode { await store.reminderBecamePromise(reminder) }
+            // Ticked only once the promise is surely made; an unreadable answer may not have made it.
+            if case .saved = answer, case .new(_, _, _, let reminder?) = mode {
+                await store.reminderBecamePromise(reminder)
+            }
         case .refused(let reason):
             // This try made nothing, but an earlier unanswered one still may have: keep what it sent.
             problem = InPlaceEdits.why(reason)

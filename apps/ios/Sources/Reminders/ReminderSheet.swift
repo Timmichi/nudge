@@ -112,14 +112,14 @@ struct ReminderSheet: View {
             ReminderFields(
                 what: $draft.what, details: $draft.details, pings: pingWords,
                 happens: draft.happensOn.map(ReminderWords.happens),
-                who: who, changePing: { if !reading { open(.ping($0)) } },
+                who: who, changePing: changePing,
                 addPing: { if !reading { open(.ping(nil)) } },
                 changeHappens: { open(.happens) }, changeWho: { open(.who) })
         } footer: {
             if let problem {
                 Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
             }
-            ReminderCardButtons(place: .sheet, saving: saving, canSave: draft.canSave && !saving) {
+            ReminderCardButtons(place: .sheet, saving: saving, canSave: draft.canSave && !saving && !reading) {
                 Task { await save() }
             } other: {
                 close()
@@ -207,6 +207,13 @@ struct ReminderSheet: View {
         }
     }
 
+    /// A ping row tapped: its page, once the default is read. A sent ping can't change: the server keeps it as it rang.
+    private func changePing(_ index: Int?) {
+        guard !reading else { return }
+        if let index, pings.indices.contains(index), pings[index].sent { return }
+        open(.ping(index))
+    }
+
     /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
     private func open(_ next: Page) {
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
@@ -261,9 +268,12 @@ struct ReminderSheet: View {
         guard draft != opened else { return close() }
         saving = true
         problem = nil
+        var fields = draft
+        // A day given to a No day yet reminder: the default the card shows is what's sent.
+        if fields.pings == nil { fields.pings = defaults }
         let changed = await Saving.send("Change reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
-            [api = store.api, draft] in
-            await ReminderCalls.change(api, reminder, to: draft)
+            [api = store.api, fields] in
+            await ReminderCalls.change(api, reminder, to: fields)
         }
         saving = false
         switch changed {
@@ -272,6 +282,11 @@ struct ReminderSheet: View {
             await store.reminderSaved(reminder, title: "Reminder changed")
         case .refused(Saving.unreadable):
             close()
+            await store.load()
+        case .refused("not_found") where draft.friendId == reminder.friendId:
+            // Not the friend, so the reminder itself: deleted meanwhile, on another phone or with its friend.
+            close()
+            store.show(.note("Couldn't save that", detail: "That reminder was deleted."))
             await store.load()
         case .refused(let reason):
             problem = ReminderCalls.why(reason)
