@@ -56,31 +56,6 @@ extension ReminderItem {
     }
 }
 
-extension ReminderNewDay {
-    /// The day New day moves a reminder to, from `today` (the server's day; spec "Smaller rules"): Tomorrow; This
-    /// weekend, the coming Saturday (on a Saturday or Sunday, the next one); Next week, next Monday; nil for No day yet.
-    func day(from today: String) -> String? {
-        let weekday = Self.weekday(today)
-        switch self {
-        case .tomorrow: return LocalDay.adding(1, to: today)
-        case .thisWeekend: return LocalDay.adding(weekday == 7 ? 7 : 7 - weekday % 7, to: today)
-        case .nextWeek: return LocalDay.adding(weekday == 2 ? 7 : (9 - weekday) % 7, to: today)
-        case .noDayYet: return nil
-        }
-    }
-
-    /// 1 Sunday … 7 Saturday, for a "YYYY-MM-DD".
-    private static func weekday(_ day: String) -> Int {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3,
-            let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-        else { return 1 }
-        return calendar.component(.weekday, from: date)
-    }
-}
-
 extension NudgeDay {
     /// The Nudge day a ping comes on: before 3 AM on the clock it's the day before (the day ends at 3 AM).
     static func of(ping: ReminderItem.Ping) -> String {

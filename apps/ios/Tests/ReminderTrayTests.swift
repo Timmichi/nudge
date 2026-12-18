@@ -10,19 +10,6 @@ import Testing
     private let config = appConfig(apiBaseURL: "https://api.example.com")
     private let clock = ManualClock()
 
-    // Spec "Smaller rules": This weekend is the coming Saturday (on a Saturday or Sunday, the next one); Next week is
-    // next Monday. Break: This weekend on a Saturday giving today, or Next week on a Sunday skipping tomorrow's Monday.
-    @Test func newDaysDates() {
-        #expect(ReminderNewDay.tomorrow.day(from: "2026-12-14") == "2026-12-15")
-        #expect(ReminderNewDay.thisWeekend.day(from: "2026-12-14") == "2026-12-19")
-        #expect(ReminderNewDay.nextWeek.day(from: "2026-12-14") == "2026-12-21")
-        #expect(ReminderNewDay.thisWeekend.day(from: "2026-12-19") == "2026-12-26")
-        #expect(ReminderNewDay.thisWeekend.day(from: "2026-12-20") == "2026-12-26")
-        #expect(ReminderNewDay.nextWeek.day(from: "2026-12-20") == "2026-12-21")
-        #expect(ReminderNewDay.nextWeek.day(from: "2026-12-19") == "2026-12-21")
-        #expect(ReminderNewDay.noDayYet.day(from: "2026-12-14") == nil)
-    }
-
     // Spec 2 and 4: a row shows its time, or its day when that isn't today ("Sun"). Today's time is the next ping still
     // to come; a 1 AM Tuesday ping is Monday's (the day ends at 3 AM). Break: Sam's photos showing "6 PM" though it's
     // Sunday's, or a ping already gone by showing over the one still to come.
@@ -77,21 +64,6 @@ import Testing
         #expect(paths.contains("/v1/reminders/r1/undo"))
         #expect(server.bodies[1] == server.bodies[3])
         #expect(store.board?.reminders.map(\.id) == ["r1"])
-    }
-
-    // Spec 5: New day › This weekend sends the coming Saturday (worked out from Today's day); No day yet sends none.
-    // Break: sending the phone's own date, or "this_weekend" words the route doesn't take.
-    @Test func newDaySendsTheDay() async throws {
-        let late = reminder(day: "2026-12-11", pings: [("2026-12-11", "09:00")], daysLate: 3)
-        let (store, server) = await store(
-            with: [late], then: [Self.answer(done: false), Self.today([]), Self.answer(done: false), Self.today([])])
-        await store.newDay(late, .thisWeekend)
-        #expect(store.pill?.kind == .note("Moved to Sat", detail: "Gym"))
-        await store.newDay(late, .noDayYet)
-        let first = try #require(json(server.bodies[1]))
-        #expect(first["day"] as? String == "2026-12-19")
-        let second = try #require(json(server.bodies[3]))
-        #expect(second["day"] == nil || second["day"] is NSNull)
     }
 
     // Spec 11: a deleted reminder can come back; the pill's Undo restores it. Break: Undo sending the answers' undo,
