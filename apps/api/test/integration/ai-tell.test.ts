@@ -269,14 +269,25 @@ describe("tell", () => {
     );
   });
 
-  // Spec, "When Anthropic says no" and decision 9's limits: a refusal, a wrong form or a 141-character What is never
-  // shown; you see "can't help". Break: any of them passed to the app.
-  it("throws away a refusal, a wrong form or a 141-character What as cannot_help", async () => {
-    const tooLong = { kind: "reminder", ref: null, what: "x".repeat(141), details: "", friend: null, happensOn: null, pings: [], needed: [] };
+  // Decision 9, from the Claude review of #563: a title over 40 ("Send flowers to Priya's mom and her sister", 42) or an
+  // idea over 40 is cut to whole words, its full words first in details, and shown. Break: "Couldn't reach Nudge".
+  it("fits a long title or idea instead of throwing the answer away", async () => {
+    const flowers = "Send flowers to Priya's mom and her sister";
+    const user = await newUser();
+    const got = await tell(fakeAnthropic(message(cards({ ...dinner, what: flowers }))).ai, pool, user, ask("flowers"), randomUUID(), NOW);
+    expect(got).toMatchObject({ outcome: "answered", answer: { cards: [{ what: "Send flowers to Priya's mom", details: expect.stringMatching(/^Send flowers to Priya's mom and her sister\. Call /) as unknown }] } });
+    const idea = { text: flowers, details: "", countsAs: "give" };
+    const ideas = { line: "Three ideas.", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Bake her a cake" }, { ...idea, text: "Write her a card" }] } };
+    const thought = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for Priya"), randomUUID(), NOW);
+    expect(thought).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ text: "Send flowers to Priya's mom", details: flowers }, {}, {}] } });
+  });
+
+  // Spec, "When Anthropic says no": a refusal or a wrong form is never shown; you see "can't help". Break: either passed
+  // to the app.
+  it("throws away a refusal or a wrong form as cannot_help", async () => {
     for (const [reply, result] of [
       [message("", "refusal"), "refused"],
       [message({ line: "Done", answer: { kind: "cards" } }), "bad_answer"],
-      [message(cards(tooLong)), "bad_answer"],
     ] as const) {
       const user = await newUser();
       expect(await tell(fakeAnthropic(reply).ai, pool, user, ask("Remind me"), randomUUID(), NOW)).toEqual({ outcome: "cannot_help" });

@@ -59,6 +59,8 @@ export interface ChatCase extends Shared {
   spoken?: boolean;
   // A message sent first in the same chat; its answer goes back as the turns, as the app sends them.
   before?: string;
+  // Sent as an app from before card refs (#562) does: the turns alone, no open cards.
+  noOpenCards?: true;
   check: (reply: Reply, c: Context) => Problem[];
 }
 
@@ -149,7 +151,7 @@ const fromTimsPhone: Case[] = [
 
 const dinnerFri7 = "Dinner with Noah Fri 7";
 
-// Everyday jobs (12, at least 90%)
+// Everyday jobs (15, at least 90%)
 const everydayJobs: Case[] = [
   chat({
     id: "dinner-remind",
@@ -245,9 +247,33 @@ const everydayJobs: Case[] = [
     say: "Call Noah on Sunday at 4",
     check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: sun(c), time: "16:00", countsAs: ["call"] })],
   }),
+  // From the Claude review of #563: a title past 40 characters is still a card (cut to whole words, the full words in
+  // details), never "Couldn't reach Nudge".
+  chat({
+    id: "long-title-flowers",
+    group: "Everyday jobs",
+    say: "Send flowers to Priya's mom and her sister on Friday",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Priya"], day: fri(c), what: /flowers/i }), kept(r, /sister/i)],
+  }),
+  chat({
+    id: "long-title-move",
+    group: "Everyday jobs",
+    say: "Help Noah move all of his furniture into his new apartment across town on Saturday morning",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Noah"], day: sat(c), what: /mov/i })],
+  }),
+  chat({
+    id: "long-reminder",
+    group: "Everyday jobs",
+    say: "Remind me Sunday to look up the train times to Lisbon, book the cheapest hotel near the old town and send Noah the plan so he can ask for the same days off",
+    check: (r, c) => [hasCard(r, "reminder", { pingIn: sun(c) }), kept(r, /hotel/i)],
+  }),
 ];
 
-// Follow-ups (5, at least 90%)
+// Words the user said, on some card's what or details.
+const kept = (r: Reply, words: RegExp): Problem =>
+  r.cards.some((card) => words.test(`${card.what ?? card.line ?? ""} ${card.details ?? ""}`)) ? null : `no card keeps ${String(words)}`;
+
+// Follow-ups (7, at least 90%)
 const followUps: Case[] = [
   chat({
     id: "make-it-sunday",
@@ -281,6 +307,23 @@ const followUps: Case[] = [
       unchanged(c.before, r, ["what", "day", "time", "friends"]),
       inPlace(c.before, r),
     ],
+  }),
+  // The app on Tim's phone until the build with card refs: a change found by the turns' card list alone.
+  chat({
+    id: "make-it-sunday-no-refs",
+    group: "Follow-ups",
+    before: dinnerFri7,
+    noOpenCards: true,
+    say: "make it Sunday",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { day: sun(c) }), unchanged(c.before, r, ["what", "time", "countsAs", "friends"]), inPlace(c.before, r)],
+  }),
+  chat({
+    id: "make-it-a-call-no-refs",
+    group: "Follow-ups",
+    before: "Coffee with Priya Saturday",
+    noOpenCards: true,
+    say: "make it a call",
+    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { countsAs: ["call"] }), unchanged(c.before, r, ["day", "friends"]), inPlace(c.before, r)],
   }),
   chat({
     id: "and-ana",

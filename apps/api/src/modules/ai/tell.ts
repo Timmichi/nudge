@@ -5,13 +5,13 @@
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { z } from "zod";
 import { countsAsKinds, type CountsAs } from "../../rules/stars.js";
-import { titleFits } from "../../rules/title.js";
+import { TITLE_MAX, titleFits } from "../../rules/title.js";
 import { strike } from "../agent/gate.js";
 import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.js";
 import { mask, putBack } from "./contact-details.js";
 import { screened, screenRequest } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from "./nudges.js";
-import { checkedCards, type Card, type Idea } from "./tell-cards.js";
+import { checkedCards, fitted, type Card, type Idea } from "./tell-cards.js";
 
 export interface TellAsk {
   // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
@@ -62,6 +62,8 @@ export interface AboutFriend {
 }
 
 export type TellAnswer =
+  // offerNote is always false: Save as a note beside the cards comes with the Notes tab (F8; spec 010, item 12), and the
+  // model is asked for it then.
   | { kind: "cards"; cards: ShownCard[]; offerNote: boolean }
   | { kind: "ideas"; ideas: Idea[] }
   | { kind: "feedback"; words: string };
@@ -169,7 +171,7 @@ const NoteForm = z.object({ kind: z.literal("note"), line: z.string(), friend: z
 const IdeaForm = z.object({ text: z.string(), details: z.string(), countsAs: z.enum(countsAsKinds) });
 const Form = z.object({
   answer: z.union([
-    z.object({ kind: z.literal("cards"), cards: z.array(z.union([PromiseForm, ReminderForm, NoteForm])), offerNote: z.boolean() }),
+    z.object({ kind: z.literal("cards"), cards: z.array(z.union([PromiseForm, ReminderForm, NoteForm])) }),
     z.object({ kind: z.literal("ideas"), ideas: z.array(IdeaForm) }),
     z.object({ kind: z.literal("feedback"), words: z.string() }),
     z.object({ kind: z.enum(["off_topic", "cannot_help", "unclear", "crisis", "call_off"]) }),
@@ -378,11 +380,15 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
       if (said !== null) sent.delete(said);
       return ref === undefined ? plain : { ...plain, ref };
     });
-    return answered({ kind: "cards", cards: shown, offerNote: answer.offerNote });
+    return answered({ kind: "cards", cards: shown, offerNote: false });
   }
   if ("ideas" in answer) {
-    const ideas = answer.ideas.map((idea) => ({ ...idea, text: putBack(idea.text, kept), details: putBack(idea.details, kept) }));
-    if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text) || length(i.details) > 500)) return null;
+    // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts).
+    const ideas = answer.ideas.map((idea) => {
+      const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), TITLE_MAX);
+      return { ...idea, text: what, details };
+    });
+    if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
     return answered({ kind: "ideas", ideas });
   }
   if ("words" in answer) {

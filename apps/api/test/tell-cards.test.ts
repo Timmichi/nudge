@@ -70,21 +70,11 @@ describe("checkedCards", () => {
     expect(long).toMatchObject({ what: full.what, friendIds: [JEUN] });
   });
 
-  // Decision 9: 1 to 5 cards; a promise's What ≤ 40 as when you type a promise (Tim, 2026-12-16), a reminder's ≤ 140,
-  // Details ≤ 500, a note's line ≤ 280; and what the save routes refuse, so a card shown can always be saved. Over →
-  // the whole answer is thrown away. Break: a limit off by one, a promise held to the reminder's 140, one card over
-  // passing the rest, or a card the tap can't save.
-  it("throws the answer away when any card is over a limit", () => {
+  // Decision 9: 1 to 5 cards, and what the save routes refuse, so a card shown can always be saved. Over → the whole
+  // answer is thrown away. Break: one card over passing the rest, or a card the tap can't save.
+  it("throws the answer away when any card is one the app can't save", () => {
     expect(check(promise, reminder, note)).not.toBeNull();
-    expect(check({ ...promise, what: "x".repeat(40) })).not.toBeNull();
-    expect(check({ ...reminder, what: "x".repeat(140) })).not.toBeNull();
-    expect(check({ ...note, line: "x".repeat(280) })).not.toBeNull();
     for (const over of [
-      [{ ...promise, what: "x".repeat(41) }],
-      [{ ...promise, what: "x".repeat(41), needed: ["what" as const] }],
-      [promise, { ...reminder, what: "x".repeat(141) }],
-      [{ ...note, line: "x".repeat(281) }],
-      [{ ...reminder, details: "x".repeat(501) }],
       [promise, promise, promise, promise, promise, promise],
       [],
       // What the save routes refuse: 6 friends on a promise, 21 pings.
@@ -93,6 +83,35 @@ describe("checkedCards", () => {
     ]) {
       expect(check(...over)).toBeNull();
     }
+  });
+
+  // Decision 9: a promise's What ≤ 40 as when you type a promise (Tim, 2026-12-16), a reminder's ≤ 140, Details ≤ 500,
+  // a note's line ≤ 280. Over, it's cut at the last whole word that fits, and a What's full words go first in Details,
+  // so a long title is never "Couldn't reach Nudge" (Claude review of #563, 2026-12-17). Break: a limit off by one, the
+  // answer thrown away, a word cut in half, or the user's words lost.
+  it("fits words over a limit to whole words, keeping a What's full words in Details", () => {
+    expect(check({ ...promise, what: "x".repeat(40) })?.[0]).toMatchObject({ what: "x".repeat(40), details: "" });
+    expect(check({ ...reminder, what: "x".repeat(140) })?.[0]).toMatchObject({ what: "x".repeat(140) });
+    expect(check({ ...note, line: "x".repeat(280) })?.[0]).toMatchObject({ line: "x".repeat(280) });
+    const flowers = "Send flowers to Priya's mom and her sister";
+    expect(check({ ...promise, what: flowers, details: "She's in hospital." })?.[0]).toMatchObject({
+      what: "Send flowers to Priya's mom",
+      details: `${flowers}. She's in hospital.`,
+    });
+    expect(check({ ...promise, what: flowers, needed: ["what"] })?.[0]).toMatchObject({ what: "Send flowers to Priya's mom", details: flowers });
+    // One word too long is cut at the limit.
+    expect(check({ ...promise, what: "x".repeat(41) })?.[0]).toMatchObject({ what: "x".repeat(40), details: "x".repeat(41) });
+    const errand = `Pick up ${"the big blue box ".repeat(9)}from the post office`;
+    const [long] = check({ ...reminder, what: errand }) ?? [];
+    expect(long).toMatchObject({ details: errand });
+    const cut = long?.kind === "reminder" ? long.what : "";
+    expect(Array.from(cut).length).toBeLessThanOrEqual(140);
+    expect(Array.from(cut).length).toBeGreaterThan(120);
+    expect(errand.startsWith(`${cut} `)).toBe(true);
+    const [noted] = check({ ...note, line: "word ".repeat(60).trim() }) ?? [];
+    expect(noted).toMatchObject({ line: "word ".repeat(56).trim() });
+    const [detailed] = check({ ...reminder, details: "word ".repeat(101).trim() }) ?? [];
+    expect(detailed).toMatchObject({ details: "word ".repeat(100).trim() });
   });
 
   // Spec: "a promise's day is today or later; a reminder pings in the future", and a field the message didn't give is
