@@ -65,7 +65,7 @@ public enum LocalDay {
 /// Picks a promise's day on a month calendar that shows what's already on each day (board "Exploring · F4 promises",
 /// c, round 2: faces option 1 and maroon option 4, picked 2026-12-07): each day shows two faces, then "+3"; the day
 /// picked is maroon. Under it, what's on that day, three at first, or "Nothing on Sun 20 yet." so the list never
-/// vanishes; "Show all 5" lists them all and folds the month to that week ("Show month" opens it again). Any day from
+/// vanishes (only when plans are given at all); "Show all 5" lists them all and folds the month to that week ("Show month" opens it again). Any day from
 /// today on can be picked, busy or not; earlier days are faded.
 ///
 /// Folded to a week, the days are taller (60 pt) and a sideways swipe shows the week before or after. A chat card's day
@@ -289,7 +289,11 @@ public struct DayPicker: View {
     @ViewBuilder private var list: some View {
         let onDay = plans[selection] ?? []
         let day = LocalDay.words(selection, .dateTime.weekday(.abbreviated).day())
-        if onDay.isEmpty {
+        if plans.isEmpty {
+            // No plans given (a caller that doesn't read them): nothing is said, as a day isn't known to be free
+            // (from /code-review).
+            EmptyView()
+        } else if onDay.isEmpty {
             // Said, not hidden, so the days above don't jump when a quiet day is picked.
             Text("Nothing on \(day) yet.").font(NudgeFont.label).foregroundStyle(NudgeColor.quiet)
         } else {
