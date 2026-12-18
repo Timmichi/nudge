@@ -291,6 +291,13 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/reminders/{id}/undo`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/undo/post(undoReminderAnswer)`.
     func undoReminderAnswer(_ input: Operations.undoReminderAnswer.Input) async throws -> Operations.undoReminderAnswer.Output
+    /// This phone gets your pings
+    ///
+    /// Sent on each open with the phone's APNs token. Saved by token: a phone signed in to another account since gets only this account's pings. 204; 404 before your account is made.
+    ///
+    /// - Remark: HTTP `POST /v1/devices`.
+    /// - Remark: Generated from `#/paths//v1/devices/post(saveDevice)`.
+    func saveDevice(_ input: Operations.saveDevice.Input) async throws -> Operations.saveDevice.Output
     /// Bring a promise back from Recently deleted
     ///
     /// One whose day has passed comes back called off (cancelled), so restoring never breaks a promise. Not deleted: answered as it is.
@@ -1040,6 +1047,21 @@ extension APIProtocol {
     ) async throws -> Operations.undoReminderAnswer.Output {
         try await undoReminderAnswer(Operations.undoReminderAnswer.Input(
             path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// This phone gets your pings
+    ///
+    /// Sent on each open with the phone's APNs token. Saved by token: a phone signed in to another account since gets only this account's pings. 204; 404 before your account is made.
+    ///
+    /// - Remark: HTTP `POST /v1/devices`.
+    /// - Remark: Generated from `#/paths//v1/devices/post(saveDevice)`.
+    internal func saveDevice(
+        headers: Operations.saveDevice.Input.Headers = .init(),
+        body: Operations.saveDevice.Input.Body
+    ) async throws -> Operations.saveDevice.Output {
+        try await saveDevice(Operations.saveDevice.Input(
             headers: headers,
             body: body
         ))

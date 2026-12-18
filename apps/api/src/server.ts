@@ -14,6 +14,7 @@ import { createBubbleStore } from "./modules/today/bubbles.js";
 import { createNoteStore } from "./modules/notes/lines.js";
 import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
+import { createDeviceStore } from "./modules/reminders/devices.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createAgent, jobEnabled } from "./modules/agent/agent.js";
@@ -67,7 +68,7 @@ const app = buildApp(
     friends,
     bubbles: createBubbleStore(pool, ai),
     notes: createNoteStore(pool),
-    reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool) },
+    reminders: { ...createReminderStore(pool), ...createReminderAnswers(pool), ...createDeviceStore(pool) },
     agent: createAgent(pool, ai, {
       on: { tell: jobEnabled(process.env, "tell"), tidy: jobEnabled(process.env, "tidy") },
       friends,
