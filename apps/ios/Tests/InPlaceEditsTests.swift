@@ -70,9 +70,11 @@ import Testing
         }
     }
 
-    /// Half a second with nothing changed: what's waiting goes.
+    /// Half a second with nothing changed: what's waiting goes. It waits for the half-second sleep itself: after a
+    /// save, the 6 s "Saved · Undo" sleep is also waiting, and moving time before the new sleep has started leaves
+    /// that sleep never waking (CI run 50241852936).
     private func quietHalfSecond() async {
-        await clock.waitForSleepers()
+        await clock.waitForSleepers(dueWithin: InPlaceEdits.quiet)
         clock.advance(by: InPlaceEdits.quiet)
         await Task.yield()
     }
