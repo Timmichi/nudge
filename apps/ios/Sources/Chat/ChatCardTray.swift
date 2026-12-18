@@ -58,7 +58,8 @@ struct ChatCardTray: View {
 
     // MARK: The pickers
 
-    /// The day picker, opened on the week of the card's day, with who's already on each day.
+    /// The day picker, opened on the week of the card's day, with who's already on each day. As with the time, what it
+    /// shows is the pick: a card with no day shows today, so ✓ keeps today (from /code-review).
     private var day: some View {
         DayPicker(
             selection: Binding {
@@ -68,7 +69,9 @@ struct ChatCardTray: View {
             }, today: store.today(),
             plans: plans.mapValues { day in
                 day.map { DayPicker.Plan(id: $0.id, people: people($0.openFriends), title: $0.titleWithTime) }
-            }, startsOnWeek: true)
+            }, startsOnWeek: true
+        )
+        .onAppear { if card.day == nil { store.pick(day: store.today()) } }
     }
 
     /// The time wheel, as on the promise sheet: what it shows is the time; "Remove the time" is how to have none.

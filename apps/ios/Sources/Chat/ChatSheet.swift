@@ -63,6 +63,13 @@ struct ChatSheet: View {
                     revealCard = nil
                     withAnimation(NudgeMotion.settle) { scroll.scrollTo(card, anchor: .top) }
                 }
+                // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as
+                // the card needs to stay in sight (spec 010, "No jumping").
+                .onChange(of: heldKeyboard) {
+                    guard let card = revealCard, heldKeyboard != nil else { return }
+                    revealCard = nil
+                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(card) }
+                }
                 // While a part is open, a tap or drag on the chat leaves it: the words are kept, a tray's pick goes
                 // back (spec 010, "Keep or put back").
                 .overlay {
@@ -102,7 +109,11 @@ struct ChatSheet: View {
             }
         }
         .task { plans = await loadPlans() }
-        .onChange(of: store.edit == nil) { _, closed in if closed { heldKeyboard = nil } }
+        .onChange(of: store.edit == nil) { _, closed in
+            guard closed else { return }
+            heldKeyboard = nil
+            revealCard = nil
+        }
         .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
         .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }
     }
@@ -296,6 +307,8 @@ struct ChatSheet: View {
     /// Opens a part of a card to change by hand: the words and Details in the box (the keyboard stays up), the day,
     /// time and who on a tray in the keyboard's place.
     private func startEdit(_ id: UUID, _ part: ChatPromisePart) {
+        // While the mic listens, its bar is the only control: the card waits.
+        guard speaking.listeningIn != .chat else { return }
         let keyboardUp = bottomInset > Self.keyboardFloor
         withAnimation(NudgeMotion.settle) { store.startEditing(id, part) }
         guard let edit = store.edit else { return }
@@ -303,8 +316,11 @@ struct ChatSheet: View {
             if part == .what && !keyboardUp { revealCard = id }
             editing = true
         } else {
-            heldKeyboard = keyboardUp ? bottomInset : nil
+            if !keyboardUp { revealCard = id }
+            heldKeyboard = keyboardUp ? bottomInset : lastKeyboard
             typing = false
+            // A promise saved since the chat opened shows on its day.
+            if part == .day { Task { plans = await loadPlans() } }
             editing = false
         }
     }
