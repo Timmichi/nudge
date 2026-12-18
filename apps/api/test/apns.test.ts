@@ -12,6 +12,7 @@ const publicKey = pair.publicKey.export({ type: "spki", format: "pem" }).toStrin
 const key = { teamId: "TEAM123456", keyId: "KEY1234567", privateKey, topic: "so.trynudge.app.staging" };
 const token = "ab".repeat(32);
 const note = { title: "Sam · Bring the book", body: "The blue one", open: "tray" as const };
+const stalled = "99".repeat(32);
 
 // What Apple's stand-in answers, by token: the status and body to send back.
 const answers = new Map<string, { status: number; body: string }>();
@@ -28,6 +29,8 @@ beforeAll(async () => {
     request.on("data", (chunk: string) => (body += chunk));
     request.on("end", () => {
       seen.push({ headers: request.headers, body });
+      // Apple stalled: no answer at all.
+      if (String(request.headers[":path"]).endsWith(stalled)) return;
       const answer = answers.get(String(request.headers[":path"]).replace("/3/device/", "")) ?? { status: 200, body: "" };
       response.writeHead(answer.status);
       response.end(answer.body);
@@ -92,6 +95,40 @@ describe("apns", () => {
       { status: "gone" },
       { status: "failed", detail: "APNs answered 500 InternalServerError" },
     ]);
+  });
+});
+
+describe("apns when things go wrong (from /code-review)", () => {
+  // Apple stalls one request. Break: the wait running out without an answer (the stream only says "close"), so the run
+  // never ends and every ping behind it waits.
+  it("gives up on a request Apple doesn't answer", async () => {
+    const quick = apns(key, () => now, { sandbox: host, production: host }, 200);
+    const sent = await quick.send({ token: stalled, environment: "sandbox" }, note, "s");
+    quick.close();
+    expect(sent).toEqual({ status: "failed", detail: "APNs didn't answer in 0.2 seconds" });
+  });
+
+  // A key with the right first line and a broken body. Break: the signing outside the send's catch, so the run throws
+  // instead of reporting a failed send.
+  it("fails a send, not the run, with a key it can't read", async () => {
+    const broken = apns({ ...key, privateKey: "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----" }, () => now, {
+      sandbox: host,
+      production: host,
+    });
+    const sent = await broken.send({ token, environment: "sandbox" }, note, "k");
+    broken.close();
+    expect(sent.status).toBe("failed");
+  });
+
+  // Apple refuses over 4 KB (413); details can be 2,000 characters, 1,500 emoji is 6 KB. Break: the body sent whole,
+  // so that reminder never pings.
+  it("cuts a long body to fit Apple's 4 KB", async () => {
+    seen.length = 0;
+    const long = { ...note, body: "🎉".repeat(1500) };
+    expect(await client.send({ token, environment: "sandbox" }, long, "l")).toEqual({ status: "sent" });
+    const sentBody = seen[0]?.body ?? "";
+    const alert = (JSON.parse(sentBody) as { aps: { alert: { body: string } } }).aps.alert;
+    expect([new TextEncoder().encode(sentBody).length <= 4096, alert.body.endsWith("🎉…")]).toEqual([true, true]);
   });
 });
 
