@@ -10,6 +10,7 @@ import type { BubbleStore } from "../today/bubbles.js";
 import { countsAsKinds } from "../../rules/stars.js";
 import { BadRequest, Clock, Details, FriendIds, hasDuplicates, NotFound, Title } from "./routes.js";
 import { BubbleShape, present } from "./shape.js";
+import { ReminderShape } from "../reminders/shape.js";
 
 const BubbleId = z.object({ id: z.string() });
 // What a catch-up renewed (specs/006-nudges).
@@ -70,6 +71,7 @@ const UndoIt = z.object({ changeId: z.string() });
 const CallOff = Answer.extend({ countsAsBroken: z.boolean().optional() });
 const CalledOffShape = z.object({ bubble: BubbleShape, changeId: z.string(), ...ClearedStreak });
 const NotNow = z.object({ error: z.enum(["not_open", "would_break", "in_check_in"]) });
+const MadeReminderShape = z.object({ bubble: BubbleShape, reminder: ReminderShape });
 const SomeoneCancelled = z.object({ friendId: z.string() });
 const NotThem = z.object({ error: z.enum(["not_open", "not_its_day", "no_friend"]) });
 // The new promise's own id (a resend makes one), its day and an optional time.
@@ -173,6 +175,36 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
         if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
         if (result.status !== "called_off") return reply.code(409).send({ error: result.status });
         return { bubble: present(result.bubble, now), changeId: result.changeId, streak: await streakAfter(checkIns, request, account, moment) };
+      },
+    );
+
+    routes.post(
+      "/v1/bubbles/:id/make-reminder",
+      {
+        schema: {
+          operationId: "makeReminderInstead",
+          summary: "Make it a reminder instead: called off before its day, and a reminder for the same day",
+          description:
+            "Before its day only: the promise is called off at no cost, and a reminder for its first friend (or Just " +
+            "me) is made for its day, with its title and details, keeping its pings still to come, or with none 9 AM " +
+            "on its day (specs/012-reminders, spec 8). One transaction. A resend with the same actionId answers what " +
+            "the first made. 409 would_break on its day, in_check_in for an earlier day, not_open when nothing is open.",
+          security: [{ bearerAuth: [] }],
+          params: BubbleId,
+          body: z.object({ actionId: z.uuid() }),
+          response: { 200: MadeReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotNow },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.find(request.userId);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        const moment = clock();
+        const now = todayFor(account, moment);
+        const result = await bubbles.makeReminder(request.userId, now.date, moment, request.params.id, request.body.actionId);
+        if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (result.status === "bad_request") return reply.code(400).send({ error: "bad_request" });
+        if (result.status !== "made") return reply.code(409).send({ error: result.status });
+        return { bubble: present(result.bubble, now), reminder: result.reminder };
       },
     );
 
