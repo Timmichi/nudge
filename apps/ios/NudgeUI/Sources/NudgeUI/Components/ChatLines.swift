@@ -64,23 +64,48 @@ public struct ChangeLine: View {
 /// Nudge's line in the chat, on the left beside its mark ("Here's a plan for Noah."), with the AI tag every line from
 /// the model carries (spec 010, decision 8). Nudge's fixed lines (off topic, can't help, paused) use it too, without the
 /// tag: the app wrote them, not the model.
+///
+/// When its card is missing something worth adding, the app puts one offer after the tag, as a link: "Add a time?"
+/// (spec 010, "Changing a card by hand", "Helpful, not wordy"). The app writes it, not the model.
 public struct NudgeSaid: View {
+    /// A link after the line that opens what it offers.
+    public struct Offer {
+        let words: String
+        let action: () -> Void
+
+        /// - Parameter words: what it offers, as a question ("Add a time?").
+        public init(_ words: String, action: @escaping () -> Void) {
+            self.words = words
+            self.action = action
+        }
+    }
+
     let line: String
     let fromAI: Bool
+    let offer: Offer?
 
-    /// - Parameter fromAI: the model wrote the line: it shows the AI tag.
-    public init(_ line: String, fromAI: Bool = true) {
+    /// - Parameters:
+    ///   - fromAI: the model wrote the line: it shows the AI tag.
+    ///   - offer: the app's one offer after the line; nil for none.
+    public init(_ line: String, fromAI: Bool = true, offer: Offer? = nil) {
         self.line = line
         self.fromAI = fromAI
+        self.offer = offer
     }
 
     public var body: some View {
         HStack(alignment: .top, spacing: NudgeSpace.s) {
             ChatMark()
-            HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
-                Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                if fromAI { AITag() }
+            // The offer follows the line when it fits, else it goes under it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+                    said
+                    offerLink
+                }
+                VStack(alignment: .leading, spacing: NudgeSpace.xs) {
+                    said
+                    offerLink
+                }
             }
             .padding(.horizontal, NudgeSpace.l).padding(.vertical, NudgeSpace.m)
             .background(NudgeColor.paper, in: RoundedRectangle(cornerRadius: NudgeRadius.field))
@@ -90,6 +115,25 @@ public struct NudgeSaid: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(fromAI ? "Nudge, written by AI: \(line)" : "Nudge: \(line)")
+        // The offer is the line's one action: VoiceOver lists it under Actions.
+        .accessibilityActions {
+            if let offer { Button(offer.words, action: offer.action) }
+        }
+    }
+
+    private var said: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NudgeSpace.s) {
+            Text(line).font(NudgeFont.text).foregroundStyle(NudgeColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if fromAI { AITag() }
+        }
+    }
+
+    @ViewBuilder private var offerLink: some View {
+        if let offer {
+            Button(offer.words, action: offer.action).font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
+                .buttonStyle(.plain).fixedSize()
+        }
     }
 }
 
@@ -189,6 +233,8 @@ public struct ChatLinesStates: View {
             }
             YouSaid("Dinner with Noah Fri 7, remind me at 6")
             NudgeSaid("Here's a plan for Noah.")
+            // The card has no time: the app's one offer after the line.
+            NudgeSaid("Here's a plan for Noah.", offer: .init("Add a time?") {})
             YouSaid("make it Sunday", change: ChangeLine("Moved to Sunday") {})
             YouSaid("add Sam", change: ChangeLine("Added Sam", undone: true) {})
             NudgeSaid(

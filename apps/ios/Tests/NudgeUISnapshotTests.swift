@@ -73,8 +73,10 @@ struct NudgeUISnapshotTests {
 
     /// The chat's lines (frames `Tell/review` and `Tell/sent`; spec 010, items 5 and 11): your words in navy on the
     /// right, Nudge's on the left beside its mark with the AI tag, the change line with Undo, the suggestion chips and
-    /// the cooking dots. Break: your words moving left or losing the navy, Nudge's line losing its white bubble or its
-    /// mark, or the chips stopping wrapping. (Small changes, like Undo's colour, are under the 0.1% the check allows.)
+    /// the cooking dots, and Nudge's line with the app's "Add a time?" after it (spec 010, "Changing a card by hand").
+    /// Break: your words moving left or losing the navy, Nudge's line losing its white bubble or its mark, the chips
+    /// stopping wrapping, or the offer leaving the line. (Small changes, like Undo's colour, are under the 0.1% the
+    /// check allows.)
     @Test(arguments: [ColorScheme.light, .dark])
     func chatLines(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(ChatLinesStates(), named: "chat-lines-\(scheme == .dark ? "dark" : "light")", scheme)
