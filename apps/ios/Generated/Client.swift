@@ -4957,7 +4957,7 @@ internal struct Client: APIProtocol {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on; on a reminder made by hand it's 400 bad_request.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
