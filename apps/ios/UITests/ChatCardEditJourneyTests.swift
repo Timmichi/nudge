@@ -4,9 +4,10 @@ import XCTest
 /// Journeys" scheme against `pnpm dev`, like the other journeys. The card comes from `-sample-chat`: the local API has
 /// no AI key.
 final class ChatCardEditJourneyTests: XCTestCase {
-    /// Tap the day, pick another on the tray, ✓; tap the words, add to them, Return; Promise it. Break: a tray pick not
-    /// reaching the card, Return not keeping the words, the card changing height at any step (everything under it
-    /// would jump), or a saved card's rows still being buttons.
+    /// With the keyboard down, tap the day, pick another on the tray, ✓; tap the words, add to them, Return; Promise
+    /// it. Break: a tray pick not reaching the card, the tray covering the card it changes, Return not keeping the
+    /// words, the card changing height at any step (everything under it would jump), or a saved card's rows still
+    /// being buttons.
     @MainActor
     func testChangeTheDayAndTheWordsThenPromiseIt() throws {
         let app = XCUIApplication()
@@ -22,8 +23,23 @@ final class ChatCardEditJourneyTests: XCTestCase {
         XCTAssertTrue(dayRow.waitForExistence(timeout: 5), "The chat should open on the sample card")
         let height = cardHeight(app)
 
+        // With the keyboard down the tray takes its space: the hardest case for keeping the card in sight.
+        // (With the simulator's hardware keyboard it never shows.)
+        if app.keyboards.firstMatch.exists {
+            let chat = app.scrollViews.firstMatch
+            chat.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "A drag should drop the keyboard")
+            // The drag also scrolled the chat up: back to the newest, where the card is.
+            for _ in 0..<5 where !(dayRow.exists && dayRow.isHittable) { chat.swipeUp() }
+        }
         dayRow.tap()
-        XCTAssertTrue(app.staticTexts["Changing the day"].waitForExistence(timeout: 3), "The day tray should open")
+        let trayBar = app.staticTexts["Changing the day"]
+        XCTAssertTrue(trayBar.waitForExistence(timeout: 3), "The day tray should open")
+        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertLessThanOrEqual(
+            app.buttons["Promise it"].firstMatch.frame.maxY, trayBar.frame.minY,
+            "The whole card, Promise it included, should stay in sight above the tray")
         app.buttons[Self.wide(pick)].firstMatch.tap()
         attachScreenshot(named: "1-day-tray")
         app.buttons["Keep it"].firstMatch.tap()
@@ -51,10 +67,14 @@ final class ChatCardEditJourneyTests: XCTestCase {
     /// From the words' top to the Details row's bottom: the card's rows, which keep one height.
     @MainActor
     private func cardHeight(_ app: XCUIApplication) -> CGFloat {
-        let words = app.staticTexts["What"].firstMatch.frame
-        let details = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == 'Add details' OR label == 'No details'")).firstMatch.frame
-        return details.maxY - words.minY
+        detailsRow(app).frame.maxY - app.staticTexts["What"].firstMatch.frame.minY
+    }
+
+    /// The card's last row.
+    @MainActor
+    private func detailsRow(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Add details' OR label == 'No details'")).firstMatch
     }
 
     /// The sample card's day (two days from today) and a day in the same week to move it to.

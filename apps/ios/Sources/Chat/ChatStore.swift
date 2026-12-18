@@ -447,11 +447,19 @@ import Observation
             let card = ProposedCard(
                 kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
                 countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
-            items = [
-                ChatItem(body: .you(text: "Dinner with Noah", answered: true, change: nil)),
-                ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
-                ChatItem(body: .card(card, saved: nil)),
-            ]
+            // Earlier lines first, so the card sits at the bottom of a full chat, as it does after a few messages.
+            let earlier = ["What's on this week?", "Anything for Noah?", "Remind me to water the plants"].flatMap {
+                [
+                    ChatItem(body: .you(text: $0, answered: true, change: nil)),
+                    ChatItem(body: .nudge(line: "Reminders are coming soon", fromAI: false, turn: nil)),
+                ]
+            }
+            items =
+                earlier + [
+                    ChatItem(body: .you(text: "Dinner with Noah", answered: true, change: nil)),
+                    ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
+                    ChatItem(body: .card(card, saved: nil)),
+                ]
         }
     #endif
 
