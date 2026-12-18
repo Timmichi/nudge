@@ -223,7 +223,13 @@ struct HomeView: View {
                 }
                 .nudgeSheet(isPresented: $chatShown, height: .full) {
                     ChatSheet(
-                        store: chat, speaking: speaking, friendNames: friends.all.map(\.firstName),
+                        store: chat, speaking: speaking, friends: friends, photos: photos,
+                        loadPlans: { [api, today] in
+                            // What's on each day, as the promise sheet reads it: Coming up, and Today's own.
+                            var plans = await PromiseCalls.comingUp(api)
+                            for day in today.board?.days ?? [] { plans[day.date] = day.open.compactMap(\.promise) }
+                            return plans
+                        },
                         startTyping: chatTyping,
                         onPromise: {
                             chatShown = false
