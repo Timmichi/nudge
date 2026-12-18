@@ -105,6 +105,17 @@ describe("the tray", () => {
     expect((await today(a)).reminders).toMatchObject([{ what: "Water Mom's plants", daysLate: 5 }]);
   });
 
+  // Smaller rules: deleting a friend takes their reminders with them. One brought back alone while the friend is still
+  // deleted has nobody to show, so it stays out of the tray. Break: the tray not checking the friend.
+  it("leaves out a reminder whose friend is deleted", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = await friend(a, "Sam");
+    const jersey = await remind(a, { friendId: sam, what: "Pick up Sam's jersey", pings: [{ day: "2026-12-14", time: "18:00" }] });
+    expect((await call(a, "DELETE", `/v1/friends/${sam}`)).statusCode).toBe(204);
+    await call(a, "POST", `/v1/reminders/${jersey}/restore`);
+    expect((await today(a)).reminders).toEqual([]);
+  });
+
   // Acceptance: B can't read A's reminders. Break: the tray query missing its user_id.
   it("shows only your own reminders", async () => {
     const a = await signedUp("America/New_York");

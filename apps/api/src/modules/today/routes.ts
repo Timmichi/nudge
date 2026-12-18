@@ -264,6 +264,8 @@ export function todayRoutes(
           // The caps count real days, never Next day's pretend ones.
           bubbles.rerollsPaused({ id: account.id, timeZone: account.timeZone }, moment),
           bubbles.starsToday(request.userId, now.date),
+          // On Today's day, pretend days included, as the board is: on staging, Next day is how a reminder is let go
+          // 3 days late to try "Still need it?" (tasks.md, step 9). Production has no pretend days.
           reminders.tray(request.userId, now.date),
         ]);
         // Done today, "I went anyway" included: a day it was done, and nobody's answer still open.

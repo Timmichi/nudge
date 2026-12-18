@@ -134,9 +134,9 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
     async tray(userId, today) {
       const found = await pool.query<Reminder>(
-        `select ${columns} from reminders r
+        `select ${columns} from reminders r left join friends f on f.id = r.friend_id
          where r.user_id = $1 and r.done_at is null and r.deleted_at is null and r.day is not null
-           and r.promise_id is null`,
+           and r.promise_id is null and (r.friend_id is null or f.deleted_at is null)`,
         [userId],
       );
       return found.rows
