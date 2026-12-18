@@ -7,7 +7,7 @@ import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
 import { forgetStars, repayAfterUndo, weekParts } from "./star-events.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
-import { putPingsBack, type PingsBefore } from "../reminders/promise-reminder.js";
+import { notDoneWithPromise, putPingsBack, type PingsBefore } from "../reminders/promise-reminder.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
@@ -38,6 +38,8 @@ interface After {
   doneOn?: string;
   // A one-tap promise's last-changed time: any edit since, even one changed back, moves it.
   updatedAt?: string | null;
+  // A keep that marked its reminder done (specs/012-reminders).
+  reminderDone?: boolean;
 }
 
 // A friend's last catch-up, worked out again from the done rows left, so Undo never erases a later catch-up.
@@ -130,6 +132,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
         const known = Object.keys(valuesOf(bubble));
         await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
         if (change.old.reminder !== undefined) await putPingsBack(db, userId, now, bubble.id, change.old.reminder);
+        if (change.new.reminderDone === true) await notDoneWithPromise(db, userId, bubble.id, change.created_at);
         if (friendIds !== undefined && bubble.firstDay !== null) {
           await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
           // Each back as they were promised, so the Kept your word bonus comes back with them.

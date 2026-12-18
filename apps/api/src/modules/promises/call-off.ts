@@ -5,6 +5,7 @@ import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
 import { renewRhythms } from "../nudges/renew.js";
+import { silencePromiseReminder } from "../reminders/promise-reminder.js";
 
 export type CalledOff =
   | { status: "called_off"; bubble: YourBubble; changeId: string }
@@ -32,7 +33,8 @@ export interface CallOffStore {
   ): Promise<CalledOff>;
   // "Sam cancelled", on its day: Sam's answer becomes friend_cancelled, at no cost. Already so: answered as it is.
   // Calling off is then nothing more (409 not_open): what follows is "I went anyway" or Pick a new day.
-  friendCancelled(userId: string, today: string, id: string, friendId: string): Promise<FriendCancelled>;
+  // `now` is the moment, for its reminder's pings still to come.
+  friendCancelled(userId: string, today: string, now: Date, id: string, friendId: string): Promise<FriendCancelled>;
 }
 
 export function callOffStore(pool: pg.Pool): CallOffStore {
@@ -69,8 +71,13 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
             [bubble.id, userId, row.friend?.id ?? null, state],
           );
         }
+        // Its reminder's pings go once nothing of it is open, kept here so Undo puts them back (specs/012-reminders).
+        const reminder = await silencePromiseReminder(db, userId, now, bubble.id);
         const after = await reread(db, userId, bubble.id);
-        const old = { rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })) };
+        const old = {
+          rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })),
+          ...(reminder === null ? {} : { reminder }),
+        };
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'cancelled', $3, $4, $5, $6) returning id`,
@@ -80,7 +87,7 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
         return { status: "called_off", bubble: after, changeId: insertedId(change.rows) };
       });
     },
-    friendCancelled(userId, today, id, friendId) {
+    friendCancelled(userId, today, now, id, friendId) {
       return inTransaction(pool, async (db) => {
         // One keep at a time for you, before any row, as keeping takes it: a "Sam cancelled" renews Sam's rhythm.
         await db.query("select pg_advisory_xact_lock(hashtext('keep:' || $1))", [userId]);
@@ -100,6 +107,8 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
           "update bubble_members set state = 'friend_cancelled' where bubble_id = $1 and user_id = $2 and friend_id = $3",
           [bubble.id, userId, row.friend?.id],
         );
+        // With nothing of it left open, its reminder's pings go, as for a call-off (specs/012-reminders).
+        await silencePromiseReminder(db, userId, now, bubble.id);
         return { status: "cancelled", bubble: await reread(db, userId, bubble.id) };
       });
     },

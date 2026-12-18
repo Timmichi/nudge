@@ -101,7 +101,9 @@ async function replacePings(db: Db, userId: string, now: Date, reminder: { id: s
   await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [reminder.id]);
   await addPings(db, reminder.id, toCome);
   await db.query(
-    `update reminders set day = $2, switched_off_at = case when $3 then null else coalesce(switched_off_at, $4) end
+    // It ends the reminder's own Undo (reminders/answers.ts), which would put back what this replaced.
+    `update reminders set day = $2, switched_off_at = case when $3 then null else coalesce(switched_off_at, $4) end,
+       undo = undo || '{"ended": true}'
      where id = $1`,
     [reminder.id, reminderDay(null, [...sent, ...toCome]), on && toCome.length > 0, now],
   );
@@ -133,6 +135,48 @@ export async function movePromiseReminder(
 export async function putPingsBack(db: Db, userId: string, now: Date, promiseId: string, before: PingsBefore): Promise<void> {
   const reminder = await toPing(db, userId, promiseId);
   if (reminder !== null) await replacePings(db, userId, now, reminder, before.pings, before.on);
+}
+
+// Whether every part of yours on a promise is answered (kept, called off, missed): nothing left to remind you of.
+async function settled(db: Db, userId: string, promiseId: string): Promise<boolean> {
+  const open = await db.query("select 1 from bubble_members where bubble_id = $1 and user_id = $2 and state = 'open'", [
+    promiseId,
+    userId,
+  ]);
+  return open.rowCount === 0;
+}
+
+// Kept (plan.md "Changed": done marks it done when no ping is left): once nothing of the promise is open and its
+// reminder has no ping still to come, the reminder is done too. With one to come it stays, and the app asks "Keep your
+// reminder for Sat 9 AM?" (Mark it done is POST /v1/reminders/:id/done). Answers whether it was marked, for Undo.
+export async function doneWithPromise(db: Db, userId: string, now: Date, promiseId: string): Promise<boolean> {
+  const reminder = await toPing(db, userId, promiseId);
+  if (reminder === null || !(await settled(db, userId, promiseId))) return false;
+  const timeZone = await timeZoneOf(db, userId);
+  // Switched off, nothing of it will ping, so it's done too (from the Claude review on #591).
+  if (reminder.on && notSent(reminder.pings).some((ping) => allToCome(timeZone, [ping], now))) return false;
+  // It ends the reminder's own Undo, which would un-tick it.
+  await db.query(`update reminders set done_at = $2, undo = undo || '{"ended": true}' where id = $1`, [reminder.id, now]);
+  return true;
+}
+
+// Undo of the keep that marked it done at `doneAt`: a reminder ticked again or deleted since is left as it is.
+export async function notDoneWithPromise(db: Db, userId: string, promiseId: string, doneAt: Date): Promise<void> {
+  await db.query(
+    "update reminders set done_at = null where promise_id = $1 and user_id = $2 and done_at = $3 and deleted_at is null",
+    [promiseId, userId, doneAt],
+  );
+}
+
+// Called off (plan.md "Changed"): once nothing of the promise is open, its pings not sent yet go, and its row is off.
+// Answers what it replaced, kept in the call-off's change row so Undo puts it back (putPingsBack); null when nothing
+// went.
+export async function silencePromiseReminder(db: Db, userId: string, now: Date, promiseId: string): Promise<PingsBefore | null> {
+  const reminder = await toPing(db, userId, promiseId);
+  const before = reminder === null ? [] : notSent(reminder.pings);
+  if (reminder === null || before.length === 0 || !(await settled(db, userId, promiseId))) return null;
+  await replacePings(db, userId, now, reminder, [], false);
+  return { pings: before, on: reminder.on };
 }
 
 async function timeZoneOf(db: Db, userId: string): Promise<string> {
