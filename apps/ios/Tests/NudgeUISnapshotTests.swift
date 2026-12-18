@@ -106,14 +106,23 @@ struct NudgeUISnapshotTests {
             ChatCardsStates([.promises]), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), the
-    /// chat's note card and saved cards (frame `Tell/news · note and reminder`): a note line with who it's tagged, and
-    /// the one line a card becomes once saved. Break: the waiting day losing "Needed" or its pink, the note losing
-    /// "Goes in today's note", or a saved card growing back to its fields.
+    /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), and
+    /// the chat's note card (frame `Tell/news · note and reminder`): a note line with who it's tagged. Break: the
+    /// waiting day losing "Needed" or its pink, or the note losing "Goes in today's note".
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatCardsStates([.notes]), named: "chat-note-cards-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
+    /// A saved chat card (spec 010, item 1; board frame 11): it keeps its height, the button's row becomes "✓ Promised ·
+    /// …", the Change links go and an empty part says "No time" or "No details"; and sent feedback as one line. Break:
+    /// the saved card shrinking to one line again (everything under it would jump), the button still showing, or a
+    /// Change link left on a saved card.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func chatSavedCards(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(
+            ChatCardsStates([.saved]), named: "chat-saved-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
     /// The listening bar (spec 010, "Speaking"): ✕, the waveform, the time and ✓; before any sound, at 0:42, and in the

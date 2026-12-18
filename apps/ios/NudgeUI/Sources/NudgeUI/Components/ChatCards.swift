@@ -4,21 +4,29 @@ import SwiftUI
 /// what it is and for whom on top ("New promise · Noah") with the AI tag, the card's fields, then its one button. Nothing
 /// is saved until that tap (spec 010, decision 1). The fields are the same as making it by hand: a promise's are
 /// `ChatPromiseFields`, a note line's `ChatNoteFields`, and a reminder's the reminder card's own.
+///
+/// Once saved the card keeps its height: only the button's row turns into the saved line, in the same space ("✓
+/// Promised · Dinner with Noah · Fri 7:00 PM"), so nothing above or below it moves (spec 010, item 1).
 public struct ChatCard<Fields: View, Footer: View>: View {
     let eyebrow: String
     let fromAI: Bool
+    let saved: String?
     let fields: Fields
     let footer: Footer
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
     ///   - eyebrow: what it is, then who it's for ("New promise · Noah", "New note line · Sam").
     ///   - fromAI: false for the app's own card (the consent question): no AI tag.
+    ///   - saved: what it became, once saved ("Promised · Dinner with Noah · Fri 7:00 PM"): it takes the footer's place.
     ///   - footer: the card's main button ("Promise it", "Add to notes"), and a quiet link under it when there is one.
     public init(
-        eyebrow: String, fromAI: Bool = true, @ViewBuilder fields: () -> Fields, @ViewBuilder footer: () -> Footer
+        eyebrow: String, fromAI: Bool = true, saved: String? = nil, @ViewBuilder fields: () -> Fields,
+        @ViewBuilder footer: () -> Footer
     ) {
         self.eyebrow = eyebrow
         self.fromAI = fromAI
+        self.saved = saved
         self.fields = fields()
         self.footer = footer()
     }
@@ -32,8 +40,16 @@ public struct ChatCard<Fields: View, Footer: View>: View {
             }
             .accessibilityElement(children: .combine)
             fields
+            // The footer stays laid out under the saved line, so the card keeps its height.
             VStack(spacing: NudgeSpace.s) { footer }.padding(.top, NudgeSpace.xs)
+                .opacity(saved == nil ? 1 : 0)
+                .allowsHitTesting(saved == nil)
+                .accessibilityHidden(saved != nil)
+                .overlay(alignment: .top) {
+                    if let saved { SavedLine(words: saved).padding(.top, NudgeSpace.xs).transition(.opacity) }
+                }
         }
+        .animation(reduceMotion ? nil : NudgeMotion.settle, value: saved)
         .padding(NudgeSpace.l)
         .background(NudgeColor.field, in: RoundedRectangle(cornerRadius: NudgeRadius.card))
         .overlay(RoundedRectangle(cornerRadius: NudgeRadius.card).strokeBorder(NudgeColor.cardEdge))
@@ -66,6 +82,7 @@ public struct ChatPromiseFields: View {
     let changed: Set<ChatPromisePart>
     let editing: ChatPromisePart?
     let pickCountsAs: ((CountsAs) -> Void)?
+    let saved: Bool
     let tap: (ChatPromisePart) -> Void
 
     /// - Parameters:
@@ -82,11 +99,13 @@ public struct ChatPromiseFields: View {
     ///   - editing: the part being changed at the bottom of the chat, pink until kept or put back.
     ///   - pickCountsAs: Counts as opens iOS's menu, as on the New promise sheet; picking is the change. Nil: its row
     ///     is tapped like the others.
+    ///   - saved: the card is saved: the Change links fade, empty parts say "No time" and "No details", and nothing
+    ///     can be tapped.
     ///   - tap: a row was tapped, to change it by hand.
     public init(
         what: String?, details: String, who: String, whoNeeded: Bool = false, day: String?, time: String?,
         countsAs: CountsAs, reminder: String?, changed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil,
-        pickCountsAs: ((CountsAs) -> Void)? = nil, tap: @escaping (ChatPromisePart) -> Void
+        pickCountsAs: ((CountsAs) -> Void)? = nil, saved: Bool = false, tap: @escaping (ChatPromisePart) -> Void
     ) {
         self.what = what
         self.details = details
@@ -99,6 +118,7 @@ public struct ChatPromiseFields: View {
         self.changed = changed
         self.editing = editing
         self.pickCountsAs = pickCountsAs
+        self.saved = saved
         self.tap = tap
     }
 
@@ -116,32 +136,33 @@ public struct ChatPromiseFields: View {
             FieldGroup {
                 row(.friends) {
                     FieldRow(
-                        systemImage: "person", value: who, trailing: .link(whoNeeded ? "Needed" : "Change"),
+                        systemImage: "person", value: who, trailing: link(whoNeeded ? "Needed" : "Change"),
                         oneLine: true)
                 }
                 row(.day) {
                     FieldRow(
                         systemImage: "calendar", value: day ?? "Which day?",
-                        trailing: .link(day == nil ? "Needed" : "Change"), oneLine: true)
+                        trailing: link(day == nil ? "Needed" : "Change"), oneLine: true)
                 }
                 row(.time) {
                     FieldRow(
-                        systemImage: "clock", value: time ?? "Add a time",
-                        trailing: .link(time == nil ? "Optional" : "Change"),
+                        systemImage: "clock", value: time ?? (saved ? "No time" : "Add a time"),
+                        trailing: link(time == nil ? "Optional" : "Change"),
                         oneLine: true, empty: time == nil)
                 }
                 countsAsRow
                 if let reminder {
                     row(.reminder) {
                         FieldRow(
-                            systemImage: "bell", label: "Remind me", value: reminder, trailing: .link("Change"),
+                            systemImage: "bell", label: "Remind me", value: reminder, trailing: link("Change"),
                             oneLine: true)
                     }
                 }
                 row(.details) {
                     FieldRow(
-                        systemImage: "text.alignleft", value: noDetails ? "Add details" : Self.oneLine(details),
-                        trailing: .link(noDetails ? "Optional" : "Change"), oneLine: true, empty: noDetails)
+                        systemImage: "text.alignleft",
+                        value: noDetails ? (saved ? "No details" : "Add details") : Self.oneLine(details),
+                        trailing: link(noDetails ? "Optional" : "Change"), oneLine: true, empty: noDetails)
                 }
             }
         }
@@ -161,9 +182,9 @@ public struct ChatPromiseFields: View {
 
     @ViewBuilder private var countsAsRow: some View {
         let field = FieldRow(
-            systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title, trailing: .link("Change"),
+            systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title, trailing: link("Change"),
             oneLine: true)
-        if let pickCountsAs {
+        if let pickCountsAs, !saved {
             Menu {
                 ForEach(CountsAs.allCases, id: \.self) { kind in
                     Button {
@@ -185,18 +206,24 @@ public struct ChatPromiseFields: View {
         Text("Needed").font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
     }
 
+    /// What a row says on its right: nothing once the card is saved.
+    private func link(_ words: String) -> FieldRow.Trailing { saved ? .none : .link(words) }
+
     /// Pink while it's being changed, or for a moment after a change.
     private func lit(_ part: ChatPromisePart) -> Bool { editing == part || changed.contains(part) }
 
     private func row(_ part: ChatPromisePart, @ViewBuilder _ content: () -> some View) -> some View {
         Button {
-            tap(part)
+            if !saved { tap(part) }
         } label: {
             // What is a box of its own, so the wash keeps to its rounded corners; the group's rows are clipped by the
             // group.
             content().chatChanged(lit(part), corner: part == .what ? NudgeRadius.field : 0)
         }
         .buttonStyle(.plain)
+        // Not `disabled`, which would fade the saved card's words. VoiceOver can still activate a button that takes no
+        // touches, so the action checks too (from /code-review).
+        .allowsHitTesting(!saved)
         .accessibilityAddTraits(editing == part ? .isSelected : [])
     }
 }
@@ -221,8 +248,25 @@ public struct ChatNoteFields: View {
     }
 }
 
-/// A card once it's saved: it shrinks to one line, with a green check and what it became ("Promised · Dinner with
-/// Noah · Fri 7:00 PM", spec 010, item 1).
+/// The line a card's button becomes once it's saved: a green check and what it became, in the button's place.
+struct SavedLine: View {
+    let words: String
+
+    var body: some View {
+        HStack(spacing: NudgeSpace.s) {
+            Image(systemName: "checkmark.circle.fill").font(NudgeFont.textStrong).foregroundStyle(NudgeColor.doneInk)
+                .accessibilityHidden(true)
+            // Two lines still fit in the button's height.
+            Text(words).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.ink).lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 50)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Feedback once it's sent, as one line with a green check ("Feedback sent", spec 010, item 10). A card Nudge proposed
+/// keeps its height once saved instead (`ChatCard`'s `saved`).
 public struct ChatCardSaved: View {
     let words: String
 
@@ -268,12 +312,12 @@ private struct ChatChanged: ViewModifier {
 
 /// Every state of the chat's cards, for previews, the gallery and the snapshot tests.
 public struct ChatCardsStates: View {
-    /// The promise cards, or the waiting card, the note card and the saved lines: the snapshot takes them apart to keep
+    /// The promise cards; the waiting card and the note card; or the saved ones: the snapshot takes them apart to keep
     /// each picture under the repo's 200 KB.
-    public enum Part: Sendable { case promises, notes }
+    public enum Part: Sendable { case promises, notes, saved }
     let parts: Set<Part>
 
-    public init(_ parts: Set<Part> = [.promises, .notes]) { self.parts = parts }
+    public init(_ parts: Set<Part> = [.promises, .notes, .saved]) { self.parts = parts }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: NudgeSpace.l) {
@@ -313,8 +357,18 @@ public struct ChatCardsStates: View {
                 } footer: {
                     NudgeButton("Add to notes", systemImage: "checkmark") {}
                 }
-                ChatCardSaved("Promised · Dinner with Noah · Fri 7:00 PM")
-                ChatCardSaved("Added to today's note · His 10K is on Dec 6")
+            }
+            if parts.contains(.saved) {
+                // Saved: the card keeps its height; the button's row is the saved line and the links are gone.
+                ChatCard(eyebrow: "New promise · Noah", saved: "Promised · Dinner with Noah · Fri 7:00 PM") {
+                    ChatPromiseFields(
+                        what: "Dinner with Noah", details: "", who: "Noah", day: "Fri, Dec 18", time: "7:00 PM",
+                        countsAs: .meetUp, reminder: nil, saved: true
+                    ) { _ in }
+                } footer: {
+                    NudgeButton("Promise it", systemImage: "checkmark") {}
+                }
+                ChatCardSaved("Feedback sent")
             }
         }
     }
