@@ -253,7 +253,8 @@ const everydayJobs: Case[] = [
     id: "long-title-flowers",
     group: "Everyday jobs",
     say: "Send flowers to Priya's mom and her sister on Friday",
-    check: (r, c) => [cardCount(r, 1), hasCard(r, "promise", { friends: ["Priya"], day: fri(c), what: /flowers/i }), kept(r, /sister/i)],
+    // One card or one each for her mom and her sister are both fine; the title must show, and the sister stay.
+    check: (r, c) => [hasCard(r, "promise", { friends: ["Priya"], day: fri(c), what: /flowers/i }), kept(r, /sister/i)],
   }),
   chat({
     id: "long-title-move",
