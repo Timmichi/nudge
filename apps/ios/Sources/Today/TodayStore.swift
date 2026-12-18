@@ -290,10 +290,14 @@ import SwiftUI
     /// ＋ Promise: a new promise on the day Today's strip shows when Today is the tab showing (Tim, 2026-12-15: "the
     /// app should automatically detect if you're on a different day and default the promise to that day"); else today.
     func newPromise(onToday: Bool) {
+        sheet = .card(.new([], day: startDay(onToday: onToday)))
+    }
+
+    /// The day a new promise or reminder starts on: the one Today's strip shows when Today is the tab showing, else
+    /// nil (today). The empty screen (no friends, nothing open) shows today, whatever day the strip was on before it.
+    func startDay(onToday: Bool) -> String? {
         let days = board?.days.map(\.date) ?? []
-        // The empty screen (no friends, nothing open) shows today, whatever day the strip was on before it.
-        let day = onToday && board?.asksForAFriend == false ? shownDay.flatMap { days.contains($0) ? $0 : nil } : nil
-        sheet = .card(.new([], day: day))
+        return onToday && board?.asksForAFriend == false ? shownDay.flatMap { days.contains($0) ? $0 : nil } : nil
     }
 
     /// Shows a pill, which goes by itself when Undo's 6 s are up, or after `shownFor` (or when another takes its place).
