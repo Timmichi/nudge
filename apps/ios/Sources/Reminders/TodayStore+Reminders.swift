@@ -10,9 +10,32 @@ extension TodayStore {
         sheet = .reminder(friendId: friendId, day: startDay(onToday: onToday))
     }
 
-    /// Made: the pill says so, and Today and Coming up read again so the tray has it.
-    func reminderMade(_ reminder: ReminderItem) async {
-        show(.note("Reminder set", detail: reminder.what))
+    /// "Make it a promise" in a reminder's menu: the promise card with its words, its friend and its day; saving the
+    /// promise marks the reminder done (specs/012-reminders, "Smaller rules").
+    func makePromise(from reminder: ReminderItem, friend: FriendItem?) {
+        let with = friend.map {
+            [PromiseItem.Friend(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open")]
+        }
+        sheet = .card(.new(with ?? [], text: reminder.what, day: reminder.day, from: reminder))
+    }
+
+    /// The promise made from it is saved: the reminder is done, quietly (the promise is what you'll see now).
+    func reminderBecamePromise(_ reminder: ReminderItem) async {
+        let actionId = UUID().uuidString
+        await save("Reminder made a promise", hiding: reminder.id) { [api] in
+            await ReminderCalls.done(api, id: reminder.id, actionId: actionId)
+        } then: { _ in
+        }
+    }
+
+    /// A row tapped in the tray, or Edit in its menu: its card, to change it.
+    func editReminder(_ reminder: ReminderItem) {
+        sheet = .editReminder(reminder)
+    }
+
+    /// Made or changed: the pill says so, and Today and Coming up read again so the tray has it.
+    func reminderSaved(_ reminder: ReminderItem, title: String = "Reminder set") async {
+        show(.note(title, detail: reminder.what))
         await load()
         if let afterSave { Task { await afterSave() } }
     }

@@ -107,6 +107,51 @@ import Testing
         #expect(store.board?.reminders.map(\.id) == ["r1"])
     }
 
+    // Spec 6: tapping a row opens its card to change it, and Save sends only what changed (plan.md: `pings` replaces
+    // the ones not sent yet). Here Sam is taken off (Just me) and the words change; then a ping is added. Break:
+    // sending a sent ping back (the server refuses a past ping), or a cleared friend left out so Sam stays on it.
+    @Test func aChangeSendsOnlyWhatChanged() async throws {
+        let photos = ReminderItem(
+            id: "r1", friendId: "f1", what: "Send Sam the photos", details: "", happensOn: "2026-12-20",
+            day: "2026-12-20",
+            pings: [.init(day: "2026-12-13", time: "09:00", sent: true), .init(day: "2026-12-18", time: "09:00")])
+        let server = FakeServer([Self.answer(done: false), Self.answer(done: false)])
+        let api = APIClient.make(config: config, transport: server, accessToken: { realToken })
+        var draft = ReminderDraft(
+            what: "Send the photos ", details: "", friendId: nil, happensOn: "2026-12-20", pings: photos.pings)
+
+        _ = await ReminderCalls.change(api, photos, to: draft)
+        let first = try #require(json(server.bodies[0]))
+        #expect(first["what"] as? String == "Send the photos")
+        #expect(first["remove"] as? [String] == ["friend"])
+        #expect(first["pings"] == nil && first["happensOn"] == nil && first["details"] == nil)
+
+        draft.pings = photos.pings + [.init(day: "2026-12-19", time: "18:00")]
+        _ = await ReminderCalls.change(api, photos, to: draft)
+        let second = try #require(json(server.bodies[1]))
+        let pings = try #require(second["pings"] as? [[String: String]])
+        #expect(pings == [["day": "2026-12-18", "time": "09:00"], ["day": "2026-12-19", "time": "18:00"]])
+    }
+
+    // Spec "Smaller rules": "Make it a promise" opens the promise card with the reminder's words, friend and day, and
+    // saving the promise marks the reminder done. Break: the card opening blank, or the reminder left in the tray.
+    @Test func makingItAPromiseFillsTheCardAndTicksTheReminder() async throws {
+        let gym = reminder(day: "2026-12-16", pings: [("2026-12-14", "09:00")])
+        let (store, server) = await store(with: [gym], then: [Self.answer(done: true), Self.today([])])
+        let sam = FriendItem(
+            id: "f1", name: "Sam", firstName: "Sam", middleName: nil, lastName: nil, contactId: nil, rhythmDays: nil,
+            birthday: nil, pips: 3, onBreak: nil, status: "")
+        store.makePromise(from: gym, friend: sam)
+        guard case .card(.new(let friends, let text, let day, let from)) = store.sheet else {
+            Issue.record("no promise card")
+            return
+        }
+        #expect(friends.map(\.id) == ["f1"] && text == "Gym" && day == "2026-12-16" && from == gym)
+        await store.reminderBecamePromise(gym)
+        #expect(server.requests.last(where: { $0.method == .post })?.path == "/v1/reminders/r1/done")
+        #expect(store.board?.reminders.isEmpty == true)
+    }
+
     // MARK: Helpers
 
     private func reminder(day: String?, pings: [(String, String)], daysLate: Int? = nil) -> ReminderItem {
