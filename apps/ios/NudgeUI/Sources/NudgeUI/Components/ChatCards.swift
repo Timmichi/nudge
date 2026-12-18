@@ -147,8 +147,12 @@ public struct ChatPromiseFields: View {
         }
     }
 
+    private var noDetails: Bool { !Self.hasDetails(details) }
+
     /// Details that are only spaces or line breaks count as none (from /code-review).
-    private var noDetails: Bool { details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public static func hasDetails(_ details: String) -> Bool {
+        !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     /// Details as their row shows them: on one line, so the row ends in "…" when there's more.
     static func oneLine(_ details: String) -> String {
