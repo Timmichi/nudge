@@ -186,7 +186,9 @@ public struct ChatPromiseFields: View {
         if let countsAs {
             kindRow(countsAs)
         } else {
-            FieldRow(systemImage: "star", label: "Counts as", value: "Just for you", trailing: .none, oneLine: true, empty: true)
+            FieldRow(
+                systemImage: "star", label: "Counts as", value: "Just for you", trailing: .none, oneLine: true,
+                empty: true)
         }
     }
 
