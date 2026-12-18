@@ -111,6 +111,30 @@ async function sendOne(pool: pg.Pool, apns: Apns, now: Date, due: Due): Promise<
   return [];
 }
 
+// Sends one of Nudge's own notifications (own-notes.ts) to every phone of `userId`, deleting a token Apple calls gone:
+// whether any phone took it, and why any failed. Each goes at most once, so unlike a ping nothing is tried again.
+export async function toPhones(
+  pool: pg.Pool,
+  apns: Apns,
+  userId: string,
+  note: Note,
+  collapseId: string,
+): Promise<{ took: boolean; failed: string[] }> {
+  const devices = await pool.query<{ token: string; environment: Environment }>(
+    "select token, environment from devices where user_id = $1",
+    [userId],
+  );
+  const failed: string[] = [];
+  let took = false;
+  for (const device of devices.rows) {
+    const sent = await apns.send(device, note, collapseId);
+    if (sent.status === "gone") await pool.query("delete from devices where token = $1 and user_id = $2", [device.token, userId]);
+    if (sent.status === "failed") failed.push(sent.detail);
+    if (sent.status === "sent") took = true;
+  }
+  return { took, failed };
+}
+
 // One run of the job: every ping due at `now`. Answers how many were sent, and why any phone failed.
 export async function sendPings(pool: pg.Pool, apns: Apns, now: Date): Promise<{ sent: number; failed: string[] }> {
   const ids = await claim(pool, now);
