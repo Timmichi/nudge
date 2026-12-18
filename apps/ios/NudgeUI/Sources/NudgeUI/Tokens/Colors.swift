@@ -19,6 +19,8 @@ public enum NudgeColor {
     public static let cardEdge = Color(light: 0x1C2742, lightAlpha: 0.06, dark: 0xFFFFFF, darkAlpha: 0.10)
     /// A white card's shadow on the soft page; none on Obsidian's black.
     public static let cardShadow = Color(light: 0x000000, lightAlpha: 0.035, dark: 0x000000, darkAlpha: 0)
+    /// Over the page under a page grown from the action bar, as iOS dims under a sheet.
+    public static let underPage = Color(light: 0x000000, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0.4)
     /// Cards, fields and solid buttons.
     public static let paper = Color(light: 0xFFFFFF, dark: 0x1B1D25)
     /// Main text.

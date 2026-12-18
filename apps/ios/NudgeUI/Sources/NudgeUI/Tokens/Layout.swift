@@ -97,6 +97,13 @@ public enum NudgeMotion {
         reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.82)
     }
 
+    /// A page growing out of the action bar's box, pill or orb, and shrinking back into it (the chat; Tim, 2026-12-18):
+    /// a little slower than the frame's spring and with less bounce, since it crosses the whole screen. A plain fade
+    /// with Reduce Motion.
+    public static func grow(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.9)
+    }
+
     /// Today's bubbles' soft physics (spec F3): the motion prototype's numbers, to tune on a phone.
     public enum Bubbles {
         /// How hard a bubble is pulled toward its spot, per second squared, and how much its speed is damped per
