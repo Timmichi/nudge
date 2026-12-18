@@ -390,6 +390,49 @@ internal enum Operations {
                         internal var agentConsent: Swift.Bool
                         /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/agentPausedUntil`.
                         internal var agentPausedUntil: Foundation.Date?
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications`.
+                        internal struct notificationsPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications/reviewOn`.
+                            internal var reviewOn: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications/reviewAt`.
+                            internal var reviewAt: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications/stillOpenOn`.
+                            internal var stillOpenOn: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications/stillOpenAt`.
+                            internal var stillOpenAt: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications/checkInWarningOn`.
+                            internal var checkInWarningOn: Swift.Bool
+                            /// Creates a new `notificationsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - reviewOn:
+                            ///   - reviewAt:
+                            ///   - stillOpenOn:
+                            ///   - stillOpenAt:
+                            ///   - checkInWarningOn:
+                            internal init(
+                                reviewOn: Swift.Bool,
+                                reviewAt: Swift.String,
+                                stillOpenOn: Swift.Bool,
+                                stillOpenAt: Swift.String,
+                                checkInWarningOn: Swift.Bool
+                            ) {
+                                self.reviewOn = reviewOn
+                                self.reviewAt = reviewAt
+                                self.stillOpenOn = stillOpenOn
+                                self.stillOpenAt = stillOpenAt
+                                self.checkInWarningOn = checkInWarningOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case reviewOn
+                                case reviewAt
+                                case stillOpenOn
+                                case stillOpenAt
+                                case checkInWarningOn
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/json/notifications`.
+                        internal var notifications: Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -397,22 +440,26 @@ internal enum Operations {
                         ///   - timeZone:
                         ///   - agentConsent:
                         ///   - agentPausedUntil:
+                        ///   - notifications:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
                             agentConsent: Swift.Bool,
-                            agentPausedUntil: Foundation.Date? = nil
+                            agentPausedUntil: Foundation.Date? = nil,
+                            notifications: Operations.getMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         ) {
                             self.id = id
                             self.timeZone = timeZone
                             self.agentConsent = agentConsent
                             self.agentPausedUntil = agentPausedUntil
+                            self.notifications = notifications
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case timeZone
                             case agentConsent
                             case agentPausedUntil
+                            case notifications
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/GET/responses/200/content/application\/json`.
@@ -634,7 +681,481 @@ internal enum Operations {
             }
         }
     }
+    /// Change your notification settings
+    ///
+    /// Changes only the settings sent. 404 until the first PUT /v1/me makes your account.
+    ///
+    /// - Remark: HTTP `PATCH /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)`.
+    internal enum patchMe {
+        internal static let id: Swift.String = "patchMe"
+        internal struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/v1/me/PATCH/header`.
+            internal struct Headers: Sendable, Hashable {
+                internal var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.patchMe.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                internal init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.patchMe.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            internal var headers: Operations.patchMe.Input.Headers
+            /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody`.
+            internal enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json`.
+                internal struct jsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications`.
+                    internal struct notificationsPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications/reviewOn`.
+                        internal var reviewOn: Swift.Bool?
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications/reviewAt`.
+                        internal var reviewAt: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications/stillOpenOn`.
+                        internal var stillOpenOn: Swift.Bool?
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications/stillOpenAt`.
+                        internal var stillOpenAt: Swift.String?
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications/checkInWarningOn`.
+                        internal var checkInWarningOn: Swift.Bool?
+                        /// Creates a new `notificationsPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - reviewOn:
+                        ///   - reviewAt:
+                        ///   - stillOpenOn:
+                        ///   - stillOpenAt:
+                        ///   - checkInWarningOn:
+                        internal init(
+                            reviewOn: Swift.Bool? = nil,
+                            reviewAt: Swift.String? = nil,
+                            stillOpenOn: Swift.Bool? = nil,
+                            stillOpenAt: Swift.String? = nil,
+                            checkInWarningOn: Swift.Bool? = nil
+                        ) {
+                            self.reviewOn = reviewOn
+                            self.reviewAt = reviewAt
+                            self.stillOpenOn = stillOpenOn
+                            self.stillOpenAt = stillOpenAt
+                            self.checkInWarningOn = checkInWarningOn
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case reviewOn
+                            case reviewAt
+                            case stillOpenOn
+                            case stillOpenAt
+                            case checkInWarningOn
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/json/notifications`.
+                    internal var notifications: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload
+                    /// Creates a new `jsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - notifications:
+                    internal init(notifications: Operations.patchMe.Input.Body.jsonPayload.notificationsPayload) {
+                        self.notifications = notifications
+                    }
+                    internal enum CodingKeys: String, CodingKey {
+                        case notifications
+                    }
+                }
+                /// - Remark: Generated from `#/paths/v1/me/PATCH/requestBody/content/application\/json`.
+                case json(Operations.patchMe.Input.Body.jsonPayload)
+            }
+            internal var body: Operations.patchMe.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            internal init(
+                headers: Operations.patchMe.Input.Headers = .init(),
+                body: Operations.patchMe.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        internal enum Output: Sendable, Hashable {
+            internal struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/id`.
+                        internal var id: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/timeZone`.
+                        internal var timeZone: Swift.String
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/agentConsent`.
+                        internal var agentConsent: Swift.Bool
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/agentPausedUntil`.
+                        internal var agentPausedUntil: Foundation.Date?
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications`.
+                        internal struct notificationsPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications/reviewOn`.
+                            internal var reviewOn: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications/reviewAt`.
+                            internal var reviewAt: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications/stillOpenOn`.
+                            internal var stillOpenOn: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications/stillOpenAt`.
+                            internal var stillOpenAt: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications/checkInWarningOn`.
+                            internal var checkInWarningOn: Swift.Bool
+                            /// Creates a new `notificationsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - reviewOn:
+                            ///   - reviewAt:
+                            ///   - stillOpenOn:
+                            ///   - stillOpenAt:
+                            ///   - checkInWarningOn:
+                            internal init(
+                                reviewOn: Swift.Bool,
+                                reviewAt: Swift.String,
+                                stillOpenOn: Swift.Bool,
+                                stillOpenAt: Swift.String,
+                                checkInWarningOn: Swift.Bool
+                            ) {
+                                self.reviewOn = reviewOn
+                                self.reviewAt = reviewAt
+                                self.stillOpenOn = stillOpenOn
+                                self.stillOpenAt = stillOpenAt
+                                self.checkInWarningOn = checkInWarningOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case reviewOn
+                                case reviewAt
+                                case stillOpenOn
+                                case stillOpenAt
+                                case checkInWarningOn
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/json/notifications`.
+                        internal var notifications: Operations.patchMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - id:
+                        ///   - timeZone:
+                        ///   - agentConsent:
+                        ///   - agentPausedUntil:
+                        ///   - notifications:
+                        internal init(
+                            id: Swift.String,
+                            timeZone: Swift.String,
+                            agentConsent: Swift.Bool,
+                            agentPausedUntil: Foundation.Date? = nil,
+                            notifications: Operations.patchMe.Output.Ok.Body.jsonPayload.notificationsPayload
+                        ) {
+                            self.id = id
+                            self.timeZone = timeZone
+                            self.agentConsent = agentConsent
+                            self.agentPausedUntil = agentPausedUntil
+                            self.notifications = notifications
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case id
+                            case timeZone
+                            case agentConsent
+                            case agentPausedUntil
+                            case notifications
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/200/content/application\/json`.
+                    case json(Operations.patchMe.Output.Ok.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.patchMe.Output.Ok.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.patchMe.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.patchMe.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.patchMe.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            internal var ok: Operations.patchMe.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/400/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/400/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/400/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case bad_time_zone = "bad_time_zone"
+                            case bad_request = "bad_request"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/400/content/json/error`.
+                        internal var error: Operations.patchMe.Output.BadRequest.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.patchMe.Output.BadRequest.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/400/content/application\/json`.
+                    case json(Operations.patchMe.Output.BadRequest.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.patchMe.Output.BadRequest.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.patchMe.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.patchMe.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.patchMe.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            internal var badRequest: Operations.patchMe.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Unauthorized: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/401/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/401/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/401/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case unauthorized = "unauthorized"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/401/content/json/error`.
+                        internal var error: Operations.patchMe.Output.Unauthorized.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.patchMe.Output.Unauthorized.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/401/content/application\/json`.
+                    case json(Operations.patchMe.Output.Unauthorized.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.patchMe.Output.Unauthorized.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.patchMe.Output.Unauthorized.Body
+                /// Creates a new `Unauthorized`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.patchMe.Output.Unauthorized.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Operations.patchMe.Output.Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            internal var unauthorized: Operations.patchMe.Output.Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/404/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/404/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/404/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_found = "not_found"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/404/content/json/error`.
+                        internal var error: Operations.patchMe.Output.NotFound.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.patchMe.Output.NotFound.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/me/PATCH/responses/404/content/application\/json`.
+                    case json(Operations.patchMe.Output.NotFound.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.patchMe.Output.NotFound.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.patchMe.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.patchMe.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.patchMe.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            internal var notFound: Operations.patchMe.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        internal enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            internal init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            internal var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            internal static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Make your account, or update its time zone
+    ///
+    /// Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
@@ -701,6 +1222,49 @@ internal enum Operations {
                         internal var agentConsent: Swift.Bool
                         /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/agentPausedUntil`.
                         internal var agentPausedUntil: Foundation.Date?
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications`.
+                        internal struct notificationsPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications/reviewOn`.
+                            internal var reviewOn: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications/reviewAt`.
+                            internal var reviewAt: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications/stillOpenOn`.
+                            internal var stillOpenOn: Swift.Bool
+                            /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications/stillOpenAt`.
+                            internal var stillOpenAt: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications/checkInWarningOn`.
+                            internal var checkInWarningOn: Swift.Bool
+                            /// Creates a new `notificationsPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - reviewOn:
+                            ///   - reviewAt:
+                            ///   - stillOpenOn:
+                            ///   - stillOpenAt:
+                            ///   - checkInWarningOn:
+                            internal init(
+                                reviewOn: Swift.Bool,
+                                reviewAt: Swift.String,
+                                stillOpenOn: Swift.Bool,
+                                stillOpenAt: Swift.String,
+                                checkInWarningOn: Swift.Bool
+                            ) {
+                                self.reviewOn = reviewOn
+                                self.reviewAt = reviewAt
+                                self.stillOpenOn = stillOpenOn
+                                self.stillOpenAt = stillOpenAt
+                                self.checkInWarningOn = checkInWarningOn
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case reviewOn
+                                case reviewAt
+                                case stillOpenOn
+                                case stillOpenAt
+                                case checkInWarningOn
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/json/notifications`.
+                        internal var notifications: Operations.putMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         /// Creates a new `jsonPayload`.
                         ///
                         /// - Parameters:
@@ -708,22 +1272,26 @@ internal enum Operations {
                         ///   - timeZone:
                         ///   - agentConsent:
                         ///   - agentPausedUntil:
+                        ///   - notifications:
                         internal init(
                             id: Swift.String,
                             timeZone: Swift.String,
                             agentConsent: Swift.Bool,
-                            agentPausedUntil: Foundation.Date? = nil
+                            agentPausedUntil: Foundation.Date? = nil,
+                            notifications: Operations.putMe.Output.Ok.Body.jsonPayload.notificationsPayload
                         ) {
                             self.id = id
                             self.timeZone = timeZone
                             self.agentConsent = agentConsent
                             self.agentPausedUntil = agentPausedUntil
+                            self.notifications = notifications
                         }
                         internal enum CodingKeys: String, CodingKey {
                             case id
                             case timeZone
                             case agentConsent
                             case agentPausedUntil
+                            case notifications
                         }
                     }
                     /// - Remark: Generated from `#/paths/v1/me/PUT/responses/200/content/application\/json`.

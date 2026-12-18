@@ -21,6 +21,10 @@ import { unusedReminders } from "./support/unused-reminders.js";
 import { unusedCheckIns } from "./support/unused-check-ins.js";
 import { testSignInAllowed } from "../src/modules/auth/verify.js";
 
+// Settings › Notifications on a new account (specs/012-reminders, spec 9 and 10): the review at 8 PM, the still-open
+// one at 6 PM, and the check-in warning, all on.
+const notifications = { reviewOn: true, reviewAt: "20:00", stillOpenOn: true, stillOpenAt: "18:00", checkInWarningOn: true };
+
 // Tokens are signed with keys made here and served from a local key set: no network, no real Supabase.
 const supabaseUrl = "https://test-project.supabase.co";
 const issuer = `${supabaseUrl}/auth/v1`;
@@ -76,7 +80,7 @@ describe("GET /v1/me", () => {
   it("answers the signed-in user's id for a valid token", async () => {
     const res = await getMe(`Bearer ${await token()}`);
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ id: userId, timeZone: "Europe/Paris", agentConsent: false });
+    expect(res.json()).toEqual({ id: userId, timeZone: "Europe/Paris", agentConsent: false, notifications });
   });
 
   it.each([
