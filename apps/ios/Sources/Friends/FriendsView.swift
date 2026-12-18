@@ -15,6 +15,7 @@ struct FriendsView: View {
     var onAdd: (String) -> Void = { _ in }
     /// "Make a promise" in a friend's menu (spec F4, "What you can do", 1).
     var onPromise: (FriendItem) -> Void = { _ in }
+    var onReminder: (FriendItem) -> Void = { _ in }
     @State private var order = Order.whoNeedsYou
     @State private var breakShown = false
     @Environment(\.scenePhase) private var scenePhase
@@ -224,6 +225,7 @@ struct FriendsView: View {
             }
             .contextMenu {
                 Button("Make a promise", systemImage: "calendar.badge.plus") { onPromise(friend) }
+                Button("Make a reminder", systemImage: "bell") { onReminder(friend) }
                 Button("We caught up", systemImage: "checkmark") { sheet = .caughtUp(friend) }
                 Button("Change rhythm", systemImage: "arrow.triangle.2.circlepath") { sheet = .rhythm(friend) }
                 Button("Edit", systemImage: "pencil") { sheet = .edit(friend) }

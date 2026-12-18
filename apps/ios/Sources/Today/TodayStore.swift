@@ -717,6 +717,8 @@ enum TodaySheet {
     case addTime(PromiseItem)
     /// A rhythm nudge dropped on Promise: its PROMISE FOR row, by the bubble's id.
     case promiseDay(String)
+    /// The reminder card, new: for a friend or Just me (nil), starting on `day` (nil for today).
+    case reminder(friendId: String?, day: String?)
 
     /// How tall: every sheet on Today is as tall as what's on it; a promise's, new or not, keeps the rest a swipe up
     /// away (frames Sheet/details · promise and Sheet/new-promise), Pick a new day fits its seven days (full height
@@ -726,7 +728,8 @@ enum TodaySheet {
     /// The promise a question after an answer is about; nil for the card.
     var promiseId: String? {
         switch self {
-        case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .stars, .streak:
+        case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .stars, .streak,
+            .reminder:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
@@ -757,6 +760,7 @@ enum TodaySheet {
         case .welcomeBack(let waiting): "welcome-back-\(waiting.bubbleId)"
         case .remember(let ask): "remember-\(ask.bubbleId)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
+        case .reminder: "reminder-new"
         }
     }
 }
