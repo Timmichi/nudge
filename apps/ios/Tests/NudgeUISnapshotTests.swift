@@ -144,6 +144,16 @@ struct NudgeUISnapshotTests {
             LatestPillStates(), named: "latest-pill-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
+    /// The box as a chat card's editor, and the bar on a picker tray (spec 010, "Changing a card by hand"; board frames
+    /// 1 to 3 and 7): the pink bar with the pencil, what's changing and ×, the maroon edge, and ✓ (faded with nothing
+    /// typed). Break: the bar losing its pink or its line, the edge losing its maroon, ✓ turning back into the mic or
+    /// send, or ✓ staying bright with nothing to keep. The words themselves are a text field, which isn't drawn off
+    /// screen: they're in the PR's simulator screenshot.
+    @Test(arguments: [ColorScheme.light, .dark])
+    func editBar(_ scheme: ColorScheme) async throws {
+        try await assertSnapshot(EditBarStates(), named: "edit-bar-\(scheme == .dark ? "dark" : "light")", scheme)
+    }
+
     /// Nudge's crisis screen (spec 010, decision 5): the spec's words with 988 and 911 in bold, and one quiet Close.
     /// Break: a word of the spec's lines changing, the numbers losing their bold, or Close turning maroon or gaining a
     /// second button. The consent sheet is Nudge's glass sheet, which isn't drawn off screen: it's in the PR's screenshot.

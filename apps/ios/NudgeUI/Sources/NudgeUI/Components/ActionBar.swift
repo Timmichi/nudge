@@ -82,7 +82,42 @@ public struct ActionOrb: View {
 /// like a compose box, two lines tall when empty, it grows as the words wrap up to `tallest`, then scrolls (Tim,
 /// 2026-12-15). Its button is the mic while it's empty, send once there are words, and stop while listening, in the
 /// box's bottom-right corner.
+///
+/// While a part of a chat card is being changed (spec 010, "Changing a card by hand") the box is that part's editor:
+/// the `EditBar` on top, white with a maroon edge, one line tall to start, and ✓ in the button's place.
 public struct ActionBox: View {
+    /// The box as the editor of one part of a chat card: its words go on the card, not to Nudge.
+    public struct Editing {
+        let title: String
+        let placeholder: String
+        let returnKeeps: Bool
+        let canKeep: Bool
+        let cancel: () -> Void
+        let keep: () -> Void
+
+        /// - Parameters:
+        ///   - title: "Changing the words", "Changing the details", "Adding details".
+        ///   - placeholder: shown while it's empty ("Anything to remember for it").
+        ///   - returnKeeps: Return keeps it, as ✓ does (the words, one line); otherwise Return adds a line (Details).
+        ///   - canKeep: ✓ can be tapped; faded while there's nothing to keep.
+        ///   - cancel: × in the bar: the part goes back as it was.
+        ///   - keep: ✓, or Return when `returnKeeps`.
+        public init(
+            title: String, placeholder: String, returnKeeps: Bool, canKeep: Bool, cancel: @escaping () -> Void,
+            keep: @escaping () -> Void
+        ) {
+            self.title = title
+            self.placeholder = placeholder
+            self.returnKeeps = returnKeeps
+            self.canKeep = canKeep
+            self.cancel = cancel
+            self.keep = keep
+        }
+    }
+
+    /// The line under the editor's title.
+    public static let editingDetail = "Goes on the card, not to Nudge."
+
     @Binding var text: String
     let listening: Bool
     let onSoftPage: Bool
@@ -90,6 +125,7 @@ public struct ActionBox: View {
     let onSpeak: () -> Void
     let onSend: () -> Void
     let tallest: CGFloat?
+    let editing: Editing?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The reader's text size, on the same curve as the words' `relativeTo: .body`.
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
@@ -104,9 +140,10 @@ public struct ActionBox: View {
     ///   - typing: the field's focus, so the screen can raise and lower the keyboard with the box.
     ///   - onSend: send, or stop while listening.
     ///   - tallest: the most the box grows to: half the room above the keyboard. `nil` until that's known: five lines.
+    ///   - editing: the box is the editor of a part of a chat card; nil for talking to Nudge.
     public init(
         text: Binding<String>, listening: Bool, onSoftPage: Bool, typing: FocusState<Bool>.Binding,
-        onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil
+        onSpeak: @escaping () -> Void, onSend: @escaping () -> Void, tallest: CGFloat? = nil, editing: Editing? = nil
     ) {
         _text = text
         self.listening = listening
@@ -115,6 +152,7 @@ public struct ActionBox: View {
         self.onSpeak = onSpeak
         self.onSend = onSend
         self.tallest = tallest
+        self.editing = editing
     }
 
     /// One line of the box's words: DM Sans 17's own line height, at the reader's text size.
@@ -139,6 +177,10 @@ public struct ActionBox: View {
     private var talks: Bool { !listening && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     public var body: some View {
+        if let editing { editor(editing) } else { box }
+    }
+
+    private var box: some View {
         HStack(alignment: .bottom, spacing: NudgeSpace.s) {
             Group {
                 if listening {
@@ -162,6 +204,43 @@ public struct ActionBox: View {
         }
         .padding(.leading, 18).padding(.trailing, Self.corner)
         .nudgeChromeGlass(in: RoundedRectangle(cornerRadius: 25), onSoftPage: onSoftPage, interactive: false)
+    }
+
+    /// The editor: the bar, then the words and ✓. It grows upward as the words wrap, up to `tallest`, then scrolls.
+    private func editor(_ editing: Editing) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24)
+        return VStack(spacing: 0) {
+            EditBar(title: editing.title, detail: Self.editingDetail, cancel: editing.cancel)
+            HStack(alignment: .bottom, spacing: NudgeSpace.s) {
+                TextField(editing.placeholder, text: editedText(editing), axis: .vertical)
+                    .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
+                    .tint(NudgeColor.maroon)
+                    .lineLimit(1...mostLines)
+                    .submitLabel(editing.returnKeeps ? .done : .return)
+                    .focused(typing)
+                    .frame(minHeight: lineHeight)
+                    .padding(.vertical, 14)
+                KeepButton(enabled: editing.canKeep, action: editing.keep).padding(.bottom, Self.corner)
+            }
+            .padding(.leading, NudgeSpace.l).padding(.trailing, Self.corner)
+        }
+        .clipShape(shape)
+        .background(shape.fill(NudgeColor.paper).shadow(color: NudgeColor.maroon.opacity(0.15), radius: 8, y: 4))
+        .overlay(shape.strokeBorder(NudgeColor.maroon, lineWidth: 1.5))
+    }
+
+    /// The words as typed; on a one-line part Return keeps them instead of adding a line.
+    private func editedText(_ editing: Editing) -> Binding<String> {
+        Binding {
+            text
+        } set: { typed in
+            guard editing.returnKeeps, typed.contains("\n") else {
+                text = typed
+                return
+            }
+            text = typed.replacingOccurrences(of: "\n", with: "")
+            editing.keep()
+        }
     }
 
     private var button: some View {
