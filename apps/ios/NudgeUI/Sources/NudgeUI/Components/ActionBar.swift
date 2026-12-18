@@ -113,6 +113,16 @@ public struct ActionBox: View {
             self.cancel = cancel
             self.keep = keep
         }
+
+        /// What typing `typed` leaves in the editor, and whether it keeps the words. With `returnKeeps` the words are
+        /// one line: a pasted line break is a space, and only Return (the last thing typed) keeps them, and only when
+        /// ✓ would (from /code-review).
+        public static func typed(_ typed: String, returnKeeps: Bool, canKeep: Bool) -> (words: String, keeps: Bool) {
+            guard returnKeeps, typed.contains("\n") else { return (typed, false) }
+            let returned = typed.hasSuffix("\n")
+            let words = (returned ? String(typed.dropLast()) : typed).replacingOccurrences(of: "\n", with: " ")
+            return (words, returned && canKeep)
+        }
     }
 
     /// The line under the editor's title.
@@ -235,15 +245,9 @@ public struct ActionBox: View {
         Binding {
             text
         } set: { typed in
-            guard editing.returnKeeps, typed.contains("\n") else {
-                text = typed
-                return
-            }
-            // The words are one line: a pasted line break is a space, and only Return (the last thing typed) keeps
-            // them, and only when ✓ would (from /code-review).
-            let returned = typed.hasSuffix("\n")
-            text = (returned ? String(typed.dropLast()) : typed).replacingOccurrences(of: "\n", with: " ")
-            if returned, editing.canKeep { editing.keep() }
+            let edited = Editing.typed(typed, returnKeeps: editing.returnKeeps, canKeep: editing.canKeep)
+            text = edited.words
+            if edited.keeps { editing.keep() }
         }
     }
 
