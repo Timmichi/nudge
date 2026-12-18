@@ -24,10 +24,14 @@ import Testing
         + #""status":"Rhythm due Dec 20","nudgesADay":1,"birthdayNudges":true,"deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}],"#
         + #""reminders":[{"id":"r1","friendId":null,"what":"Call the dentist","details":"","happensOn":null,"#
         + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
+        + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"},"#
+        + #"{"id":"r2","friendId":"f1","what":"Ask Sam about the trip","details":"","happensOn":null,"#
+        + #""day":"2026-12-14","pings":[],"promiseId":null,"on":true,"done":false,"#
         + #""deletedAt":"2026-12-08T20:00:00.000Z","wipedOn":"2027-01-07"}]}"#
 
     // Break: a list that hides who a deleted promise was with, or the day it goes for good; or a deleted reminder
     // missing, so it can't be brought back (spec 11: "A deleted reminder waits 30 days in Settings › Recently deleted").
+    // A deleted friend's reminder comes back with them, so it isn't listed alone: restored alone it would show nowhere.
     @Test func listsFriendsPromisesAndRemindersWithTheirWipeDay() async {
         let deleted = store(StubTransport(json: Self.list))
         await deleted.load()
