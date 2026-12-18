@@ -54,7 +54,7 @@ private struct TrayRow: View {
 
     var body: some View {
         ReminderRow(
-            what: reminder.what, detail: friend.map { "For \($0.name)" } ?? "Just me",
+            what: reminder.what, detail: detail,
             when: ReminderWords.when(reminder, today: today),
             person: friend.map {
                 Bubble.Person(name: $0.fullName, shortName: $0.name, photo: photos.photo(for: $0.contactId))
@@ -66,12 +66,20 @@ private struct TrayRow: View {
             }, done: ticked, tick: tick
         )
         .offset(x: offset)
-        .gesture(swipe)
+        // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
+        .simultaneousGesture(swipe)
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
     }
 
+    /// "For Sam", "Just me", or nothing while its friend isn't loaded (never "Just me" for a friend's reminder).
+    private var detail: String? {
+        guard reminder.friendId != nil else { return "Just me" }
+        return friend.map { "For \($0.name)" }
+    }
+
     private func tick() {
-        guard store.tick(reminder, pause: .milliseconds(450)) else { return }
+        // Ticked already: its done is on its way, so a second tap or swipe sends nothing.
+        guard !ticked, store.tick(reminder, pause: .milliseconds(450)) else { return }
         withAnimation(NudgeMotion.settle) { ticked = true }
     }
 
@@ -86,7 +94,7 @@ private struct TrayRow: View {
                 withAnimation(NudgeMotion.settle) { offset = 0 }
                 if width > Self.far {
                     tick()
-                } else if width < -Self.far {
+                } else if width < -Self.far, !ticked {
                     Task { await store.delete(reminder) }
                 }
             }
