@@ -44,6 +44,8 @@ struct TodaySheetView: View {
             }
         case .keepReminder(let reminder, let ping):
             KeepReminderSheet(reminder: reminder, ping: ping, store: store)
+        case .editReminder(let reminder):
+            ReminderSheet(editing: reminder, store: store, photos: photos, friends: friends) { store.sheet = nil }
         }
     }
 }

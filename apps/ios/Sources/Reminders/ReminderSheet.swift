@@ -6,6 +6,7 @@ import SwiftUI
 /// opens on the day ＋ Promise would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks
 /// for the default again until a ping is picked by hand. Each row's picker slides in over the card, as on the promise
 /// card. Saved, the card closes and the pill says so; if it can't be saved it stays as you left it, with the reason.
+/// Opened on a reminder in the tray, the same card changes it: Save reminder sends only what you changed.
 struct ReminderSheet: View {
     let store: TodayStore
     let photos: ContactPhotos
@@ -14,11 +15,13 @@ struct ReminderSheet: View {
     /// The server's today, and the day the card starts on.
     private let today: String
     private let startDay: String
+    /// The reminder this card changes; nil for a new one.
+    private let editing: ReminderItem?
     @State private var draft: ReminderDraft
     /// The server's default pings, shown until a ping is picked by hand; nil until read (or when it can't be).
     @State private var defaults: [ReminderItem.Ping]?
     /// Reading the default: the ping rows wait for it, so a time added now can't drop the one the card shows.
-    @State private var reading = true
+    @State private var reading: Bool
     @State private var page: Page?
     @State private var saving = false
     @State private var problem: String?
@@ -52,8 +55,30 @@ struct ReminderSheet: View {
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         self.today = today
         startDay = day.flatMap { $0 > today ? $0 : nil } ?? today
+        editing = nil
         opened = ReminderDraft(friendId: friendId)
         _draft = State(initialValue: opened)
+        _reading = State(initialValue: true)
+    }
+
+    /// The card on a reminder already made, as it is: its pings stay as they are until you change one.
+    init(
+        editing reminder: ReminderItem, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
+        close: @escaping () -> Void
+    ) {
+        self.store = store
+        self.photos = photos
+        self.friends = friends
+        self.close = close
+        let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
+        self.today = today
+        startDay = reminder.day.flatMap { $0 > today ? $0 : nil } ?? today
+        editing = reminder
+        opened = ReminderDraft(
+            what: reminder.what, details: reminder.details, friendId: reminder.friendId,
+            happensOn: reminder.happensOn, pings: reminder.pings)
+        _draft = State(initialValue: opened)
+        _reading = State(initialValue: false)
     }
 
     /// The pings as the card shows them: picked by hand, or the server's default.
@@ -83,7 +108,7 @@ struct ReminderSheet: View {
 
     private var card: some View {
         let who = self.who
-        return NudgeSheet(eyebrow: who.eyebrow) {
+        return NudgeSheet(eyebrow: editing == nil ? who.eyebrow : eyebrow) {
             ReminderFields(
                 what: $draft.what, details: $draft.details, pings: pingWords,
                 happens: draft.happensOn.map(ReminderWords.happens),
@@ -119,6 +144,12 @@ struct ReminderSheet: View {
         return .friend(
             Bubble.Person(
                 name: friend?.fullName ?? "", shortName: friend?.name, photo: photos.photo(for: friend?.contactId)))
+    }
+
+    /// A reminder already made: "Reminder · Sam", or "Reminder · Just me".
+    private var eyebrow: String {
+        let friend = friends.all.first { $0.id == draft.friendId }
+        return "Reminder · \(draft.friendId == nil ? "Just me" : friend?.name ?? "")"
     }
 
     private var back: String {
@@ -188,8 +219,12 @@ struct ReminderSheet: View {
         withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { page = nil }
     }
 
-    /// Makes the reminder. With the default not yet read, the server picks it (pings left out).
+    /// Makes the reminder, or changes the one it's on. With the default not yet read, the server picks it.
     private func save() async {
+        if let editing {
+            await change(editing)
+            return
+        }
         saving = true
         problem = nil
         var fields = draft
@@ -208,12 +243,36 @@ struct ReminderSheet: View {
         switch made {
         case .saved(let reminder):
             close()
-            await store.reminderMade(reminder)
+            await store.reminderSaved(reminder)
         case .refused(Saving.unreadable):
             // An answer that couldn't be read may well have saved: Today, read again, shows which.
             close()
             await store.load()
             if let afterSave = store.afterSave { Task { await afterSave() } }
+        case .refused(let reason):
+            problem = ReminderCalls.why(reason)
+        case .failed:
+            problem = "Couldn't save · Try again"
+        }
+    }
+
+    /// Sends what you changed (nothing changed, it just closes). Changing it again sends the same again: no id needed.
+    private func change(_ reminder: ReminderItem) async {
+        guard draft != opened else { return close() }
+        saving = true
+        problem = nil
+        let changed = await Saving.send("Change reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
+            [api = store.api, draft] in
+            await ReminderCalls.change(api, reminder, to: draft)
+        }
+        saving = false
+        switch changed {
+        case .saved(let reminder):
+            close()
+            await store.reminderSaved(reminder, title: "Reminder changed")
+        case .refused(Saving.unreadable):
+            close()
+            await store.load()
         case .refused(let reason):
             problem = ReminderCalls.why(reason)
         case .failed:
