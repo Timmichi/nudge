@@ -15,7 +15,7 @@ import {
   type Problem,
   type Wanted,
 } from "./checks.js";
-import type { Draft, Reply } from "./client.js";
+import type { Draft, NewFriend, Reply } from "./client.js";
 
 export const GROUPS = {
   "Everyday jobs": 0.9,
@@ -40,7 +40,10 @@ export interface Context {
 
 interface Shared {
   id: string;
-  group: Group;
+  // A group of the spec's (GROUPS), or a row of evals.md's (matrix.ts).
+  group: string;
+  // The account's friends, when not FRIENDS.
+  friends?: NewFriend[];
   // Note lines tagged to a friend, saved before the message: [friend, line].
   notes?: [string, string][];
   // What the tone judge looks for, beyond the shared rubric (judge.ts). Judged only when the model wrote words.
@@ -48,7 +51,10 @@ interface Shared {
 }
 
 export interface ChatCase extends Shared {
+  // {fri:md} and the like become dates (fillDates).
   say: string;
+  // Said into the mic: tidied first, as the app does, then sent.
+  spoken?: boolean;
   // A message sent first in the same chat; its answer goes back as the turns, as the app sends them.
   before?: string;
   check: (reply: Reply, c: Context) => Problem[];
