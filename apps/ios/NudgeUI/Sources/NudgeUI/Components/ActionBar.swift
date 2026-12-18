@@ -215,7 +215,8 @@ public struct ActionBox: View {
                 TextField(editing.placeholder, text: editedText(editing), axis: .vertical)
                     .font(NudgeFont.body(17, .regular, relativeTo: .body)).foregroundStyle(NudgeColor.ink)
                     .tint(NudgeColor.maroon)
-                    .lineLimit(1...mostLines)
+                    // Up to 5 lines, growing over the chat (spec 010, "Changing a card by hand").
+                    .lineLimit(1...5)
                     .submitLabel(editing.returnKeeps ? .done : .return)
                     .focused(typing)
                     .frame(minHeight: lineHeight)
@@ -238,8 +239,11 @@ public struct ActionBox: View {
                 text = typed
                 return
             }
-            text = typed.replacingOccurrences(of: "\n", with: "")
-            editing.keep()
+            // The words are one line: a pasted line break is a space, and only Return (the last thing typed) keeps
+            // them, and only when ✓ would (from /code-review).
+            let returned = typed.hasSuffix("\n")
+            text = (returned ? String(typed.dropLast()) : typed).replacingOccurrences(of: "\n", with: " ")
+            if returned, editing.canKeep { editing.keep() }
         }
     }
 
