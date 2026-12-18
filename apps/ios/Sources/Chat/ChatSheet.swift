@@ -142,7 +142,7 @@ struct ChatSheet: View {
                 // No Remind me row yet: a promise's reminder comes with spec 012's I6, linked to the promise.
                 ChatPromiseFields(
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
-                    whoNeeded: !card.unknownNames.isEmpty, day: words.day, time: card.time.map(PromiseItem.clock),
+                    whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day, time: card.time.map(PromiseItem.clock),
                     countsAs: card.kindOfPromise, reminder: nil, changed: store.lit[id] ?? []
                 ) { part in
                     if part == .day {
@@ -283,7 +283,9 @@ struct ChatCardWords {
     init(_ card: ProposedCard, name: (String) -> String, today: String) {
         let people = card.friendIds.map(name) + card.unknownNames
         let with = people.isEmpty ? "" : " · \(PromiseItem.joined(people))"
-        who = people.isEmpty ? "Just you" : PromiseItem.joined(people)
+        // Nobody picked by hand: the row asks, as the New promise sheet does (spec 010, "Who").
+        let nobody = card.needed.contains("friends") ? "Who's it for?" : "Just you"
+        who = people.isEmpty ? nobody : PromiseItem.joined(people)
         day = card.day.map { LocalDay.words($0, .dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
         reminder = card.pings.first.map { ping in
             let first = "\(ChatWords.dayWords(ping.day, today: today)) \(PromiseItem.clock(ping.time))"

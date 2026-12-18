@@ -176,6 +176,49 @@ import Testing
         #expect(try card(store).card.time == nil)
     }
 
+    /// Who follows the New promise sheet: taking the last friend off asks "Who's it for?" and Promise it waits; Me
+    /// can't join a friend. Break: a card with nobody on it saved as a promise just for you, or Me and Noah together.
+    @Test func whoFollowsTheSheetsRules() async throws {
+        let (store, _) = await chat()
+        let id = try card(store).id
+        store.startEditing(id, .friends)
+        store.tapFace(WhoPick.me)
+        #expect(try card(store).card.friendIds == ["n1"])
+        store.tapFace("n1")
+        store.keepEdit()
+        let words = ChatCardWords(try card(store).card, name: store.name, today: "2026-12-16")
+        #expect(words.who == "Who's it for?")
+        #expect(try !card(store).card.ready)
+
+        store.startEditing(id, .friends)
+        store.tapFace("s1")
+        store.keepEdit()
+        #expect(try card(store).card.friendIds == ["s1"])
+        #expect(try card(store).card.ready)
+    }
+
+    /// Noah taken off while the words still say "with Noah": "Remove the name" takes it out. Break: the offer missing,
+    /// or the words keeping Noah's name after it.
+    @Test func removeTheNameTakesItOutOfTheWords() async throws {
+        let (store, _) = await chat()
+        store.startEditing(try card(store).id, .friends)
+        store.tapFace("s1")
+        store.tapFace("n1")
+        #expect(store.namesLeftInWords == ["Noah"])
+        store.removeNamesFromWords()
+        #expect(try card(store).card.what == "Dinner")
+        #expect(store.namesLeftInWords.isEmpty)
+    }
+
+    /// Counts as from its menu: picking is the change, and it glows. Break: the pick needing a ✓, or no glow.
+    @Test func countsAsChangesOnThePick() async throws {
+        let (store, _) = await chat()
+        let id = try card(store).id
+        store.pick(countsAs: .call, on: id)
+        #expect(try card(store).card.countsAs == "call")
+        #expect(store.lit[id] == [.countsAs])
+    }
+
     /// While a part is open Promise it waits and nothing goes to Nudge; what you'd half typed is still in the box
     /// after. Break: a save with the half-made change, a message sent mid-change, or the box losing your words.
     @Test func nothingGoesWhileAPartIsOpen() async throws {
@@ -212,5 +255,18 @@ import Testing
         store.undo(you.id)
         #expect(try card(store).card.time == "19:00")
         #expect(store.items.last?.body == .nudge(line: ChatWords.changedByHand, fromAI: false, turn: nil))
+    }
+
+    /// "Add a time?" follows Nudge's line only while its card has no time. Break: the offer on a card that has a
+    /// time, or staying once a time is added.
+    @Test func addATimeIsOfferedOnlyWithoutATime() async throws {
+        let (store, _) = await chat()
+        let line = try #require(store.items.first { if case .nudge(_, true, _) = $0.body { true } else { false } })
+        let id = try card(store).id
+        #expect(store.timeOffer(after: line.id) == id)
+        store.startEditing(id, .time)
+        store.pick(time: "19:00")
+        store.keepEdit()
+        #expect(store.timeOffer(after: line.id) == nil)
     }
 }
