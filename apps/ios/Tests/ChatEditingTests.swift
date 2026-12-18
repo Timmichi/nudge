@@ -77,12 +77,50 @@ import Testing
         #expect(try card(store).card.what == "Dinner with Noah")
     }
 
-    /// The words stop at 40 characters, as when you type a promise. Break: a 41st character on the card.
+    /// The words stop at 40 characters, as when you type a promise, and the box is cut to match. Break: a 41st
+    /// character on the card, or the box still showing 45.
     @Test func wordsStopAt40() async throws {
         let (store, _) = await chat()
         store.startEditing(try card(store).id, .what)
         store.type(String(repeating: "a", count: 45))
         #expect(try card(store).card.what.count == 40)
+        store.fitBox()
+        #expect(store.editWords.count == 40)
+    }
+
+    /// Words typed for a card Nudge needed them for make Promise it ready. Break: "Needed" staying on the words, so
+    /// Promise it never wakes (from /code-review).
+    @Test func typingTheNeededWordsMakesItReady() async throws {
+        let (store, _) = await chat(needed: ["what"])
+        let id = try card(store).id
+        #expect(try !card(store).card.ready)
+        store.startEditing(id, .what)
+        store.type("Dinner at Lucia's")
+        store.keepEdit()
+        #expect(try card(store).card.ready)
+    }
+
+    /// No part opens while Nudge's answer is on its way (here, waiting on the AI's OK), so the answer can't change
+    /// the card under your hands. Break: a tray opening while Nudge answers.
+    @Test func nothingOpensWhileNudgeAnswers() async throws {
+        let (store, _) = await chat(replies: [.json(.ok, #"{"outcome":"no_consent"}"#)])
+        await store.send("make it Sunday")
+        store.startEditing(try card(store).id, .day)
+        #expect(store.editedCard == nil)
+    }
+
+    /// A pick on an open tray that nobody kept isn't saved on the phone: the chat comes back as it was. Break: the
+    /// 6 PM the time wheel sets on opening showing on the card after the app was closed (from /code-review).
+    @Test func anUnkeptPickIsNotSaved() async throws {
+        let (store, _) = await chat()
+        store.startEditing(try card(store).id, .time)
+        store.pick(time: "18:00")
+        store.keep()
+        let reopened = ChatStore(
+            api: APIClient.make(config: config, transport: FakeServer([]), accessToken: { realToken }),
+            defaults: defaults, clock: ManualClock())
+        let shown = reopened.items.compactMap { if case .card(let card, nil) = $0.body { card } else { nil } }
+        #expect(shown.first?.time == nil)
     }
 
     /// A day tapped on the tray shows on the card at once, but a tap on the chat puts it back: only ✓ keeps a tray's

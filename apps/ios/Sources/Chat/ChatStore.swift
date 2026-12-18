@@ -87,7 +87,12 @@ import Observation
     }
 
     func keep() {
-        if let data = try? JSONEncoder().encode(Kept(day: day, items: items, draft: draft)) {
+        // A part still open is kept as it was: a pick nobody kept never outlives the app (from /code-review).
+        var kept = items
+        if let edit, let index = kept.firstIndex(where: { $0.id == edit.cardId }) {
+            kept[index].body = .card(edit.before, saved: nil)
+        }
+        if let data = try? JSONEncoder().encode(Kept(day: day, items: kept, draft: draft)) {
             defaults.set(data, forKey: key)
         }
     }

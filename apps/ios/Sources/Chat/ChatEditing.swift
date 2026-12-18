@@ -15,15 +15,14 @@ extension ChatStore {
         var typed: Bool { part == .what || part == .details }
     }
 
-    /// The most a promise's words can be, as when you type one (spec 010, decision 9).
-    static let longestWhat = 40
-
     /// The card being changed, as it shows now.
     var editedCard: ProposedCard? { edit.flatMap { openPromise($0.cardId) } }
 
     /// Opens `part` of the card `id` to change by hand. Another open part is left first, as a tap outside it would
-    /// leave it. Only a promise Nudge proposed and not saved, and not while it's saving.
+    /// leave it. Only a promise Nudge proposed and not saved, not while it's saving, and not while Nudge is answering
+    /// (its answer could change the same card under your hands).
     func startEditing(_ id: UUID, _ part: ChatPromisePart) {
+        guard !busy else { return }
         if let edit {
             guard edit.cardId != id || edit.part != part else { return }
             leave()
@@ -33,14 +32,22 @@ extension ChatStore {
         editWords = part == .details ? card.details : card.what
     }
 
-    /// Words typed while the words or Details are open: they show on the card as they're typed. The words stop at 40.
+    /// Words typed while the words or Details are open: they show on the card as they're typed. The words stop at 40,
+    /// as when you type a promise (`WhatField.fitted`); the box is cut to match once the change lands (`fitBox`).
     func type(_ words: String) {
         guard let edit, edit.typed else { return }
-        let words = edit.part == .what ? String(words.prefix(Self.longestWhat)) : words
         editWords = words
         change { card in
-            if edit.part == .what { card.what = words } else { card.details = words }
+            if edit.part == .what { card.what = WhatField.fitted(words) } else { card.details = words }
         }
+    }
+
+    /// The box cut to what the card took, after typing past 40 (corrected after the change lands, not in the binding,
+    /// so the field redraws with what's kept).
+    func fitBox() {
+        guard edit?.part == .what else { return }
+        let fitted = WhatField.fitted(editWords)
+        if fitted != editWords { editWords = fitted }
     }
 
     /// A day tapped on the day tray: the card shows it at once; only ✓ keeps it.
@@ -64,6 +71,8 @@ extension ChatStore {
         card.what = card.what.trimmingCharacters(in: .whitespacesAndNewlines)
         card.details = card.details.trimmingCharacters(in: .whitespacesAndNewlines)
         if card.what.isEmpty { card.what = edit.before.what }
+        // Words typed for a card Nudge needed them for: Promise it can wake.
+        if !card.what.isEmpty { card.needed.removeAll { $0 == "what" } }
         if card.day != nil { card.needed.removeAll { $0 == "day" } }
         if card == edit.before {
             replace(edit.cardId, with: card)
