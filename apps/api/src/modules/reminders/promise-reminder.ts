@@ -1,5 +1,5 @@
 // A promise's own reminder (specs/012-reminders, "Every promise reminds you"; plan.md "Changed"): made with the promise,
-// in its transaction, whichever way the promise was made. It shows only as the bell and the Remind me row (decision 2),
+// in its transaction, by POST /v1/bubbles. It shows only as the bell and the Remind me row (decision 2),
 // so it has no friend of its own: the promise names who it's with.
 import { allToCome, defaultPromisePings, reminderDay, type Ping } from "../../rules/reminders.js";
 import { addPings, unique, type Db } from "./store.js";
@@ -33,8 +33,9 @@ export interface PromiseReminder {
   on: boolean;
 }
 
-// The promise's pings: the ones sent, or the default for its day and time. A sent ping not still to come is refused
-// (null). The row starts off with no ping to come (the default has passed, spec "Smaller rules").
+// The promise's pings: the ones sent, or the default for its day and time. With the row on, a sent ping not still to
+// come is refused (null); switched off, such a ping is left out, since it can never come (from the Claude review on
+// #583). The row starts off with no ping to come (the default has passed, spec "Smaller rules").
 export async function promiseReminderOf(
   db: Db,
   userId: string,
@@ -43,8 +44,9 @@ export async function promiseReminderOf(
   choice: ReminderChoice,
 ): Promise<PromiseReminder | null> {
   const timeZone = await timeZoneOf(db, userId);
-  const pings = unique(choice.pings ?? defaultPromisePings(timeZone, now, promise));
-  if (choice.pings !== null && !allToCome(timeZone, pings, now)) return null;
+  const asked = unique(choice.pings ?? defaultPromisePings(timeZone, now, promise));
+  if (choice.on && choice.pings !== null && !allToCome(timeZone, asked, now)) return null;
+  const pings = choice.on ? asked : asked.filter((ping) => allToCome(timeZone, [ping], now));
   return { pings, on: choice.on && pings.length > 0 };
 }
 

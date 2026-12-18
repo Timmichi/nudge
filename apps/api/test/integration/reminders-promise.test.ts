@@ -71,6 +71,18 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
     expect(refused.json()).toEqual({ error: "bad_request" });
   });
 
+  // From the Claude review on #583: switched off, a picked ping that slipped into the past while the card was open
+  // can't cost the promise. Break: the past-ping check applied with the row off (400, the promise lost).
+  it("keeps the promise when the row is off and a picked ping has passed", async () => {
+    const a = await signedUp("America/New_York");
+    const pings = [{ day: "2026-12-14", time: "09:00" }, { day: "2026-12-17", time: "18:00" }];
+    const off = await make(a, { friendIds: [], day: "2026-12-18", reminder: { on: false, pings } });
+    expect([off.statusCode, off.json<Bubble>().reminder]).toEqual([
+      201,
+      expect.objectContaining({ on: false, pings: [{ day: "2026-12-17", time: "18:00", sent: false }] }),
+    ]);
+  });
+
   // A title can be 40 characters of up to 160 code points (rules/title.ts); a reminder's WHAT holds 140 (plan.md).
   // 30 family emoji are 150 code points. Break: the title copied whole, so the database refuses it and the promise
   // isn't saved (500).
