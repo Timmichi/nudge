@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 import pg from "pg";
 import { CASES, GROUPS, type Case, type Context } from "./cases.js";
 import { answeredAtAll, claimsDone, fillDates, lineFollowsCopy, type Problem } from "./checks.js";
-import { nudgeToday, signUp, turnsAfter, type Draft, type Reply } from "./client.js";
+import { signUp, turnsAfter, type Draft, type Reply } from "./client.js";
 import { fakeAnthropic } from "./fake-anthropic.js";
 import { apiDir, close, fakeSupabase, prepareDatabase, startApi, takesCards } from "./harness.js";
 import { judgeWith, type Verdict } from "./judge.js";
@@ -81,7 +81,7 @@ type Setup = { api: string; signIn: Parameters<typeof signUp>[1]; pool: pg.Pool;
 async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { said: string; verdict: Verdict | null }> {
   const account = await signUp(setup.api, setup.signIn, setup.pool, c.friends);
   for (const [friend, line] of c.notes ?? []) await account.note(friend, line);
-  const context: Context = { today: nudgeToday(new Date()), before: null };
+  const context: Context = { today: account.today(), before: null };
   if (isDraftCase(c)) {
     const { friend, what, details, change } = c.draft;
     const about = `a text for ${friend}: "${what}"${details === "" ? "" : `, details "${details}"`}`;

@@ -2,6 +2,7 @@
 // the gate, then what is sent (your friends' short names, the pinned bubble, the chat's turns, and for the one friend
 // the message names, their rhythm, last 10 bubbles and saved notes), then tell (modules/ai/tell.ts).
 import type pg from "pg";
+import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
 import { stretchOf } from "../../rules/rhythm.js";
@@ -144,14 +145,18 @@ export function createAgent(
     const yours = await friends.list(userId, user.timeZone);
     const friend = named(yours, message.text);
     const today = todayFor(user, now).date;
+    // Staging's Next day moves the chat's clock with today, as the check-in's (from /code-review of #592: the model got
+    // the real date beside the pretend today). Production's days_ahead is always 0. Limits and logs keep the real time.
+    const clock = clockFor(user, now);
     const ask = {
       text: message.text,
       spoken: message.spoken,
       friends: yours.map((f) => ({ id: f.id, shortName: f.shortName })),
       today,
-      date: localAt(user.timeZone, now).day,
-      time: localAt(user.timeZone, now).time,
+      date: localAt(user.timeZone, clock).day,
+      time: localAt(user.timeZone, clock).time,
       timeZone: user.timeZone,
+      clock,
       pinned,
       turns: message.turns,
       cards: message.cards ?? [],

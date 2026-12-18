@@ -25,6 +25,9 @@ export interface TellAsk {
   date: string;
   time: string;
   timeZone: string;
+  // The moment those are read from, which the cards' pings are checked against: the real time, or on staging and the
+  // Mac, moved ahead by Next day (agent.ts). Never sent.
+  clock: Date;
   // The card or nudge the message is about, as the app shows it; null for none.
   pinned: string | null;
   // The open chat's last turns, oldest first.
@@ -460,7 +463,7 @@ export async function tell(ai: Ai, db: Db, user: AiUser, ask: TellAsk, actionId:
   if (safety.result === "blocked") await strike(db, user, now);
 
   const read = answer === null ? null : parsed(answer, Form);
-  const form = read?.value == null ? null : checked(read.value, ask, masked.kept, now);
+  const form = read?.value == null ? null : checked(read.value, ask, masked.kept, ask.clock);
   const [result, told] = outcome(answer, read?.result ?? null, form, safety);
 
   // A crisis keeps no words; a failed call keeps no answer, so a retry calls again. Your details are kept masked, as sent.

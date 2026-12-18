@@ -201,3 +201,37 @@ describe("POST /v1/agent/messages", () => {
     expect((await tell(b, { pinnedId: promise })).statusCode).toBe(404);
   });
 });
+
+// Staging's Next day (days_ahead), also how the evals pin their day: the chat's clock moves with it, as the check-in's
+// does (clockFor), so the model's date and the past-ping check agree with its today (from /code-review of #592).
+// Break: the model sent the real date beside the pretend today, or a ping on a pretend day already past kept.
+describe("POST /v1/agent/messages, with pretend days", () => {
+  it("reads today, the date and the clock as moved ahead", async () => {
+    const asked: MessageCreateParamsNonStreaming[] = [];
+    // Two pings on the pretend Sun 17, at 3 PM there: 10 AM, already past (still to come by the real clock), and 4 PM.
+    const pings = [{ day: "2031-08-17", time: "10:00" }, { day: "2031-08-17", time: "16:00" }];
+    const reminder = { kind: "reminder", ref: null, what: "Buy soup", details: "", friend: null, happensOn: null, pings, needed: [] };
+    const ahead: Ai = {
+      ask: (request) => {
+        asked.push(request);
+        if (request.max_tokens === SCREEN_MAX_TOKENS) return Promise.resolve(reply({ harmful: false, self_harm: false }));
+        return Promise.resolve(reply({ line: "Here's a reminder.", answer: { kind: "cards", cards: [reminder], offerNote: false } }));
+      },
+      report: () => undefined,
+    };
+    const staged = await testAccounts(pool, { ai: ahead, stagingRoutes: true });
+    staged.clock.now = accounts.clock.now;
+    const helpers = promiseHelpers(() => staged);
+    try {
+      const who = await helpers.signedUp("America/New_York");
+      await pool.query("update users set agent_consent_at = now(), days_ahead = 2 where id = $1", [who.id]);
+      const told = await helpers.call(who, "POST", "/v1/agent/messages", { actionId: randomUUID(), text: "remind me to buy soup", spoken: false, turns: [] });
+      expect(told.json()).toMatchObject({ outcome: "answered", answer: { cards: [{ kind: "reminder", pings: [{ day: "2031-08-17", time: "16:00" }] }] } });
+      const request = asked.find((r) => r.max_tokens !== SCREEN_MAX_TOKENS);
+      const read = JSON.parse((request?.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { today?: string; date?: string };
+      expect([read.today, read.date]).toEqual(["2031-08-17", "2031-08-17"]);
+    } finally {
+      await staged.app.close();
+    }
+  });
+});
