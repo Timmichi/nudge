@@ -161,3 +161,29 @@ describe("the check-in warning", () => {
     ]);
   });
 });
+
+describe("the check-in warning after an error", () => {
+  // From /code-review: an error while warning one person (here the first send throws) leaves the others for the next
+  // minute's run. Break: every closing check-in marked warned at once, before any is sent, so the others never come.
+  it("still warns the others", async () => {
+    const people = [await person(), await person()];
+    for (const { who } of people) await make(who, { text: "Basketball", friendIds: [], day: "2026-12-14" });
+    accounts.clock.now = new Date("2026-12-17T15:00:00Z");
+    for (const { who } of people) await call(who, "GET", "/v1/check-in");
+    accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    let thrown = false;
+    const once: Apns = {
+      ...fake,
+      send: async (...args) => {
+        if (!thrown) {
+          thrown = true;
+          throw new Error("the database went away");
+        }
+        return fake.send(...args);
+      },
+    };
+    await expect(sendOwnNotes(pool, once, at("2026-12-18T02:00:20Z"))).rejects.toThrow("the database went away");
+    await sendOwnNotes(pool, fake, at("2026-12-18T02:01:20Z"));
+    expect(people.flatMap((p) => p.got()).map((n) => n.title)).toEqual(["Check-in closes at 10 PM"]);
+  });
+});
