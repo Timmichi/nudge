@@ -2,12 +2,13 @@
 // limit, days from the user's own words (rules/day-words.ts; a promise's day is today or later, a reminder pings in
 // the future, a ping with no time gets the hand-made card's default), and names
 // matched to your friends (rules/friend-names.ts). A name that isn't one of yours, or could be two of them, comes back
-// in unknownNames, so the card asks "Who is Lily?". Any card that fails throws the whole answer away.
+// in unknownNames, so the card asks "Who is Lily?". Words over a limit are cut to whole words (fitted). Any card the
+// app couldn't save throws the whole answer away.
 import { dayFor, pingBefore, pingDayFor } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
 import { friendFor, spelledAs } from "../../rules/friend-names.js";
-import { TITLE_MAX, titleFits } from "../../rules/title.js";
+import { titleFits } from "../../rules/title.js";
 
 // A day is the user's words for it ("next Friday", "the day before") or a date; a ping's time may be left out.
 interface PingForm {
@@ -59,6 +60,48 @@ const FRIENDS_MAX = 5;
 const PINGS_MAX = 20;
 
 const length = (text: string): number => Array.from(text).length;
+
+// Small words a cut title shouldn't end on ("Send flowers to Priya's mom and her").
+const TRAILING = new Set(["a", "an", "the", "and", "or", "but", "to", "with", "for", "at", "on", "in", "of", "from", "my", "your", "his", "her", "their", "our", "its", "&"]);
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+// Each limit counted the way its save counts it: a promise's What and an idea as a bubble title (titleFits, 40 as a
+// person counts), a reminder's What and a note's line in UTF-16 units (POST /v1/reminders, and the note store's 500),
+// Details in code points.
+export const fitsTitle = titleFits;
+const fitsReminder = (text: string): boolean => text.length <= REMINDER_WHAT_MAX;
+const fitsNote = (text: string): boolean => text.length <= NOTE_LINE_MAX;
+const fitsDetails = (text: string): boolean => length(text) <= DETAILS_MAX;
+
+// Text that doesn't fit, cut at the last whole word that does, without a small word or a comma at its end; one word
+// that doesn't fit alone is cut between characters, never inside one (an emoji stays whole).
+export function cut(text: string, fits: (text: string) => boolean): string {
+  if (fits(text)) return text;
+  const words = text.split(" ");
+  while (words.length > 1) {
+    words.pop();
+    while (words.length > 1 && TRAILING.has((words.at(-1) ?? "").toLowerCase().replace(/[,;:]$/, ""))) words.pop();
+    const shorter = words.join(" ").replace(/[\s,;:–-]+$/, "");
+    if (shorter !== "" && fits(shorter)) return shorter;
+  }
+  const characters = [...graphemes.segment(text)].map((g) => g.segment);
+  while (characters.length > 0 && !fits(characters.join(""))) characters.pop();
+  return characters.join("");
+}
+
+// Cut with "…" at the end, so you can see words are gone: for a note's line and Details, which keep no copy.
+const shortened = (text: string, fits: (text: string) => boolean): string =>
+  fits(text) ? text : `${cut(text, (t) => fits(`${t}…`))}…`;
+
+// A What that doesn't fit, cut (Decision 9, from the Claude review of #563): its full words go first in Details, so
+// nothing the user said is lost, and Details is then held to its own limit.
+export function fitted(what: string, details: string, fits: (text: string) => boolean): { what: string; details: string } {
+  const short = cut(what, fits);
+  if (short === what) return { what, details: shortened(details, fitsDetails) };
+  const full = details === "" ? what : `${what.replace(/[.!?]+$/, "")}. ${details}`;
+  return { what: short, details: shortened(full, fitsDetails) };
+}
+
 // A time as HH:MM from what the model wrote ("19:00", "7pm", "7:30 pm", "noon"); null for words that aren't a time
 // ("morning"), so the card keeps no time instead of the whole answer being thrown away. Never a made-up time.
 export function timeOf(said: string | null): string | null {
@@ -98,12 +141,9 @@ function matched(names: string[], friends: Context["friends"]) {
       spell.push((text) => spelledAs(text, name, friend));
     }
   }
-  // Up to max letters: a longer saved name ("Pri" to "Priya") never pushes a card over its limit; the model's own
-  // spelling stays instead (from /code-review).
-  const spelled = (text: string, max: number): string => {
-    const swapped = spell.reduce((words, swap) => swap(words), text);
-    return length(swapped) <= max ? swapped : text;
-  };
+  // A longer saved name ("Pri" to "Priya") can take a card over its limit; fitted cuts it after (from /code-review
+  // of #563: before, the model's misspelling stayed).
+  const spelled = (text: string): string => spell.reduce((words, swap) => swap(words), text);
   return { ids, unknown, spelled };
 }
 
@@ -151,14 +191,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     const { ids, unknown, spelled } = matched(card.friend === null ? [] : [card.friend], context.friends);
     // Spelled before put: a name in an email address you wrote ("june@x.com") stays as you wrote it, and the log's
     // masking still finds it (from /code-review).
-    const line = put(spelled(card.line, NOTE_LINE_MAX));
-    if (length(line) < 1 || length(line) > NOTE_LINE_MAX) return null;
+    const line = shortened(put(spelled(card.line)), fitsNote);
+    if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
   const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
-  const what = put(spelled(card.what, card.kind === "promise" ? TITLE_MAX : REMINDER_WHAT_MAX));
-  const details = put(spelled(card.details, DETAILS_MAX));
-  if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX) return null;
+  const { what, details } = fitted(put(spelled(card.what)), put(spelled(card.details)), card.kind === "promise" ? fitsTitle : fitsReminder);
+  if (card.pings.length > PINGS_MAX) return null;
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
   const cardDay = card.kind === "promise" ? card.day : card.happensOn;
@@ -174,13 +213,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
     // A promise's What is a bubble's title, 40 at most, as when you type a promise (Tim, 2026-12-16).
-    if (needed.has("what") ? length(what) > TITLE_MAX : !titleFits(what)) return null;
+    if (!needed.has("what") && !titleFits(what)) return null;
     if (card.day !== null && day === null) needed.add("day");
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
     return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
   }
-  if (length(what) > REMINDER_WHAT_MAX || (length(what) < 1 && !card.needed.includes("what"))) return null;
+  if (length(what) < 1 && !card.needed.includes("what")) return null;
   // A day already past ("in December" read as Dec 1 on Dec 17), or words it can't read, is dropped: the reminder keeps
   // its pings to come.
   const happensOn = day !== null && day >= context.today ? day : null;

@@ -53,7 +53,7 @@ tap. Nothing is saved, sent or changed until you tap.
    .
 12. **Long talking becomes a note.** When a message is long and reads like a note, Nudge offers **Save as a note**
     beside its cards. Comes with the Notes tab (F8): until you can see your notes, a saved one would be lost to you
-    (Tim, 2026-12-16).
+    (Tim, 2026-12-16). Until then `offerNote` is always false and the model isn't asked for it.
 
 **What it won't do.** Anything else: essays, homework, code, trivia, advice, chit-chat, questions about itself.
 You get Nudge's fixed line (below), never the model's own words. It also never changes or deletes something already
@@ -199,7 +199,10 @@ way past, and each has a test.
    in one transaction; a resend answers the lines already saved, so a retry never doubles them. The one-line
    `POST /v1/notes/today/lines` (007) is unchanged. If today's note hasn't room left (20,000 characters a day, F8), the button reads **Copy** instead
    and the line says "Today's note is full."; nothing is ever cut. A promise card's What ≤ 40, as when you type a promise (Tim, 2026-12-16; this said 140), a reminder card's What ≤ 140, Details ≤ 500, a note card's
-   line ≤ 280, a draft ≤ 500 (F6's limit), Nudge's line ≤ 100. Over → the whole answer is thrown away and you see "can't help". 5
+   line ≤ 280, each counted as its save counts it: over, it's cut at the last whole word that fits, and a What's full
+   words go first in Details, so a long title still shows as a card (2026-12-17; an idea's text is held to 40 the same
+   way). A note's line or Details cut this way ends in "…", so you can see words are gone and edit it. A draft ≤ 500 (F6's limit),
+   Nudge's line ≤ 100: over → the whole answer is thrown away and you see "can't help". 5
    messages a minute. Three strikes: after 3 harmful messages in a Nudge day (the safety check's
    `harmful`, decision 3), the agent pauses for you until 3 AM. Cursing, off-topic, "can't help" (a refusal, a wrong
    form, too long) and crisis never count (Tim, 2026-12-16: "pause only for heinous … 3 strikes, and you're out. 5 is
@@ -256,7 +259,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 | Purpose | When | Answer form |
 |---|---|---|
-| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; plus `offerNote` when the message reads like a note), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
+| `tell` | A message in the chat (from the bar or an Ask Nudge pill) | `{ answer }` (Nudge writes the line), answer one of: `cards` (1 to 5, each `promise`, `reminder` or `note` with its fields and any `needed` fields; `offerNote` stays false until Save as a note, item 12), `ideas` (exactly 3, each `text`, `details`, `countsAs`), `feedback` (the words, ≤ 2,000), `off_topic`, `cannot_help`, `crisis` |
 | `draft` | Change it on a Text draft, chips or your own words (F6 owns the draft and its changes) | `{ draft }` or an exit |
 | `tidy` | After ✓ on the mic | `{ text }` (the user's own words, tidied). Its log row keeps the facts only, never the words, sent or not |
 | `screen` | Beside every `tell` and `draft` (not `tidy`: tidied words only fill the box and are screened when sent) | `{ harmful, self_harm }` |

@@ -99,7 +99,8 @@ async function runOnce(c: Case, setup: Setup, judge: Judge): Promise<Run & { sai
     // The chat's cards get refs as the app shows them; the server may have given its own.
     if (setup.cardRefs) for (const card of context.before.cards) card.ref ??= randomUUID();
   }
-  const got = await account.tell(say, turns, setup.cardRefs ? (context.before?.cards ?? []) : []);
+  const open = setup.cardRefs && c.noOpenCards !== true ? (context.before?.cards ?? []) : [];
+  const got = await account.tell(say, turns, open);
   const problems: Problem[] = [answeredAtAll(got), claimsDone(got.line), lineFollowsCopy(got.line), ...c.check(got, context)];
   if (c.before !== undefined && context.before?.outcome !== "answered") problems.push(`the first message, "${c.before}", got ${context.before?.outcome ?? "nothing"}`);
   const words = [got.line, ...got.ideas.map((i) => `${i.text}: ${i.details}`)].filter((w) => w !== null).join("\n");
