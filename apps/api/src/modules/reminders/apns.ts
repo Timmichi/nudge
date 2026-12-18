@@ -76,9 +76,7 @@ export function apns(key: ApnsKey, clock: () => Date = () => new Date(), hosts =
     const open = sessions.get(environment);
     if (open !== undefined && !open.closed && !open.destroyed) return open;
     const made = connect(hosts[environment]);
-    const forget = (): void => {
-      sessions.delete(environment);
-    };
+    const forget = (): boolean => sessions.delete(environment);
     made.on("error", forget);
     made.on("close", forget);
     sessions.set(environment, made);
