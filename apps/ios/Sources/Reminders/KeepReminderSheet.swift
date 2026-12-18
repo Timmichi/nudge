@@ -25,7 +25,8 @@ struct KeepReminderSheet: View {
     /// "6 PM" today, "tomorrow at 9 AM", "Sat 9 AM" in the week ahead, then "Mon Dec 28 at 9 AM".
     static func words(_ ping: ReminderItem.Ping, today: String) -> String {
         let time = PromiseItem.clock(ping.time)
-        if ping.day == today { return time }
+        // A ping before 3 AM belongs to the Nudge day before, as on the tray's row.
+        if NudgeDay.of(ping: ping) == today { return time }
         let day = MoveCost.words(ping.day, today: today)
         return ping.day <= LocalDay.adding(6, to: today) && day != "tomorrow" ? "\(day) \(time)" : "\(day) at \(time)"
     }
