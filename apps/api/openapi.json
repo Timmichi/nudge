@@ -361,6 +361,83 @@
           "done"
         ]
       },
+      "TrayReminderInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "daysLate": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done",
+          "daysLate"
+        ]
+      },
       "AgentAnswerInput": {
         "type": "object",
         "properties": {
@@ -878,6 +955,83 @@
           "promiseId",
           "on",
           "done"
+        ]
+      },
+      "TrayReminder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "friendId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "happensOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "day": {
+            "nullable": true,
+            "type": "string"
+          },
+          "pings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "sent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "day",
+                "time",
+                "sent"
+              ]
+            }
+          },
+          "promiseId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "daysLate": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "friendId",
+          "what",
+          "details",
+          "happensOn",
+          "day",
+          "pings",
+          "promiseId",
+          "on",
+          "done",
+          "daysLate"
         ]
       },
       "AgentAnswer": {
@@ -2862,6 +3016,12 @@
                         "count",
                         "closesAt"
                       ]
+                    },
+                    "reminders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrayReminder"
+                      }
                     }
                   },
                   "required": [

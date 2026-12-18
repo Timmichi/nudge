@@ -4,7 +4,7 @@ import type pg from "pg";
 import { inTransaction } from "../../db.js";
 import { daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
-import { allToCome, defaultReminderPings, reminderDay, type Ping } from "../../rules/reminders.js";
+import { allToCome, daysLate, defaultReminderPings, inTray, reminderDay, type Ping } from "../../rules/reminders.js";
 import { isFriendId } from "../friends/friends.js";
 import { allYourFriends } from "../promises/store.js";
 
@@ -65,7 +65,15 @@ export interface DeletedReminder {
   deletedOn: string;
 }
 
+// A row in Today's reminders tray: the reminder, and from the 3rd day after its day how late it is ("Still need it?").
+export interface TrayReminder extends Reminder {
+  daysLate: number | null;
+}
+
 export interface ReminderStore {
+  // Today's reminders tray on `today` (a Nudge day), soonest first: from its first ping's day until it's ticked or
+  // deleted, never with No day yet. A promise's own reminder shows only as the promise's bell (spec, decision 2).
+  tray(userId: string, today: string): Promise<TrayReminder[]>;
   make(userId: string, timeZone: string, now: Date, reminder: NewReminder): Promise<Made>;
   change(userId: string, timeZone: string, now: Date, id: string, change: ReminderChange): Promise<Changed>;
   // Into Recently deleted; false when it isn't yours. Already deleted: true.
@@ -116,8 +124,27 @@ export async function addPings(db: Db, reminderId: string, pings: Ping[]): Promi
   );
 }
 
+// Soonest first: by its day, then its first ping, then the words, so the order never shuffles between reads.
+const soonest = (a: Reminder, b: Reminder): number => {
+  const key = (r: Reminder) => `${r.day ?? ""} ${r.pings[0]?.day ?? ""} ${r.pings[0]?.time ?? ""} ${r.what} ${r.id}`;
+  return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+};
+
 export function createReminderStore(pool: pg.Pool): ReminderStore {
   return {
+    async tray(userId, today) {
+      const found = await pool.query<Reminder>(
+        `select ${columns} from reminders r
+         where r.user_id = $1 and r.done_at is null and r.deleted_at is null and r.day is not null
+           and r.promise_id is null`,
+        [userId],
+      );
+      return found.rows
+        .filter((r) => inTray(r, today))
+        .sort(soonest)
+        .map((r) => ({ ...r, daysLate: daysLate(r.day, today) }));
+    },
+
     make(userId, timeZone, now, made) {
       return inTransaction(pool, async (db) => {
         const existing = await db.query<{ id: string }>("select id from reminders where user_id = $1 and action_id = $2", [
