@@ -98,8 +98,7 @@ function withoutNames<T extends { friends?: string[]; friend?: string | null }>(
   return rest as Omit<T, "friends" | "friend">;
 }
 
-const pingsFit = (pings: PingForm[], context: Context, now: Date): pings is Ping[] =>
-  pings.every((p) => isDate(p.day) && isTime(p.time)) && allToCome(context.timeZone, pings, now);
+const pingsRead = (pings: PingForm[]): pings is Ping[] => pings.every((p) => isDate(p.day) && isTime(p.time));
 
 function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date): Card | null {
   if (card.kind === "note") {
@@ -113,20 +112,27 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
   const what = put(spelled(card.what, card.kind === "promise" ? TITLE_MAX : REMINDER_WHAT_MAX));
   const details = put(spelled(card.details, DETAILS_MAX));
-  if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsFit(card.pings, context, now)) return null;
+  if (length(details) > DETAILS_MAX || card.pings.length > PINGS_MAX || !pingsRead(card.pings)) return null;
+  // A ping already past ("Remind me Friday" on Friday afternoon is 09:00 today; a week before news that's 3 days off)
+  // is left off, and a reminder left with none asks when, instead of the whole answer being thrown away (from
+  // /code-review). Only pings to come reach the app, so the save never refuses one.
+  const pings = card.pings.filter((p) => allToCome(context.timeZone, [p], now));
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
     // A promise's What is a bubble's title, 40 at most, as when you type a promise (Tim, 2026-12-16).
     if (needed.has("what") ? length(what) > TITLE_MAX : !titleFits(what)) return null;
     if (card.day === null ? !needed.has("day") : !isDate(card.day) || card.day < context.today) return null;
     if ((card.time !== null && !isTime(card.time)) || card.friends.length > FRIENDS_MAX) return null;
-    return { ...withoutNames(card), what, details, friendIds: ids, unknownNames: unknown };
+    return { ...withoutNames(card), what, details, pings, friendIds: ids, unknownNames: unknown };
   }
   if (length(what) > REMINDER_WHAT_MAX || (length(what) < 1 && !card.needed.includes("what"))) return null;
-  if (card.happensOn !== null && (!isDate(card.happensOn) || card.happensOn < context.today)) return null;
+  if (card.happensOn !== null && !isDate(card.happensOn)) return null;
+  // A day already past ("in December" read as Dec 1 on Dec 17) is dropped: the reminder keeps its pings to come.
+  const happensOn = card.happensOn !== null && card.happensOn >= context.today ? card.happensOn : null;
+  const needed = pings.length === 0 && card.pings.length > 0 && !card.needed.includes("pings") ? [...card.needed, "pings" as const] : card.needed;
   // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
-  if (card.happensOn !== null && card.pings.length === 0 && !card.needed.includes("pings")) return null;
-  return { ...withoutNames(card), what, details, friendId: ids[0] ?? null, unknownNames: unknown };
+  if (happensOn !== null && pings.length === 0 && !needed.includes("pings")) return null;
+  return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };
 }
 
 // Every card checked, 1 to 5 of them; null when any fails.

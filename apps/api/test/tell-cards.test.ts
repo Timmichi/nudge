@@ -97,7 +97,9 @@ describe("checkedCards", () => {
   });
 
   // Spec: "a promise's day is today or later; a reminder pings in the future", and a field the message didn't give is
-  // left empty and listed as needed. Break: a past date or a made-up time shown on a card.
+  // left empty and listed as needed. A ping or a reminder's day already past is left off, and a reminder left with no
+  // ping asks when ("Remind me Friday" on Friday afternoon; from /code-review), so one past ping never throws the whole
+  // answer away. Break: a past date or a made-up time shown on a card, or the answer lost for a past ping.
   it("takes days and pings only when they're to come, and an empty day only when it's needed", () => {
     expect(check({ ...promise, day: null, needed: ["day"] })).not.toBeNull();
     expect(check({ ...promise, what: "", needed: ["what"] })).not.toBeNull();
@@ -105,12 +107,17 @@ describe("checkedCards", () => {
       { ...promise, day: "2031-07-15" },
       { ...promise, day: null },
       { ...promise, time: "7pm" },
-      { ...promise, pings: [{ day: "2031-07-16", time: "14:59" }] },
-      { ...reminder, happensOn: "2031-07-15" },
       { ...reminder, pings: [{ day: "2031-07-32", time: "09:00" }] },
     ]) {
       expect(check(bad as CardForm)).toBeNull();
     }
+    const past = { day: "2031-07-16", time: "09:00" };
+    expect(check({ ...promise, pings: [past] })?.[0]).toMatchObject({ pings: [] });
+    expect(check({ ...reminder, happensOn: "2031-07-15", pings: [past] })?.[0]).toMatchObject({
+      happensOn: null,
+      pings: [],
+      needed: ["pings"],
+    });
   });
 });
 
