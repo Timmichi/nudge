@@ -485,6 +485,8 @@ model ReminderPing {
   time       DateTime  @db.Time(0)
   // Taken by a run of the ping job; one claimed over 5 minutes ago and not sent is sent again.
   claimedAt  DateTime? @map("claimed_at") @db.Timestamptz(3)
+  // The device tokens that took it; a run that tries again sends only to the others. Sent once every phone has it.
+  sentTo     String[]  @default([]) @map("sent_to")
   sentAt     DateTime? @map("sent_at") @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)

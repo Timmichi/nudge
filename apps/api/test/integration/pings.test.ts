@@ -232,6 +232,27 @@ describe("sending pings", () => {
     expect((await run(at("2026-12-14T17:05:20Z"))).sent).toBe(1);
   });
 
+  // From the Claude review; Tim, 2026-12-18: each phone gets the ping. An iPhone takes it and Apple answers 503 for the
+  // iPad: 5 minutes on, only the iPad is tried again, and once it takes it the ping is sent. Break: marked sent when
+  // the iPhone took it (the iPad never gets it), or the iPhone sent it twice.
+  it("tries again only the phone that didn't take it", async () => {
+    const a = await signedUp("America/New_York");
+    const iPhone = await phone(a);
+    const iPad = await phone(a);
+    answers.set(iPad, { status: "failed", detail: "APNs answered 503 ServiceUnavailable" });
+    const made = await remind(a, { pings: [{ day: "2026-12-14", time: "11:00" }] });
+    await run(at("2026-12-14T16:00:20Z"));
+    const before = await sentOf(made.id);
+    answers.delete(iPad);
+    await run(at("2026-12-14T16:05:20Z"));
+    await run(at("2026-12-14T16:10:20Z"));
+    expect([before, pushed.map((p) => p.token), await sentOf(made.id)]).toEqual([
+      [{ sent: false }],
+      [iPhone, iPad, iPad],
+      [{ sent: true }],
+    ]);
+  });
+
   // Acceptance: "a device token sends only its owner's pings". A's phone signed in to B since: A's pings go nowhere,
   // B's go to it. Break: devices looked up by anything but the ping's owner.
   it("sends to the phone's owner only", async () => {

@@ -54,24 +54,25 @@ async function dueOf(pool: pg.Pool, ids: string[]): Promise<Due[]> {
   return found.rows;
 }
 
-// Sends to every phone of the ping's owner; a token Apple calls gone is deleted. Marked sent once any phone took it,
-// or when there's no phone to send to; left claimed when every phone failed, so a run 5 minutes on tries again.
-// Answers what failed.
+// Sends to each phone of the ping's owner that hasn't taken it yet, and records each that does; a token Apple calls
+// gone is deleted. Marked sent once every phone left has it (or there's none); while Apple fails for one (503, 429,
+// the network), it stays claimed, so a run 5 minutes on tries that phone again, until it's an hour late. Answers what
+// failed.
 async function sendOne(pool: pg.Pool, apns: Apns, now: Date, due: Due): Promise<string[]> {
   const devices = await pool.query<{ token: string; environment: Environment }>(
-    "select token, environment from devices where user_id = $1",
-    [due.userId],
+    `select d.token, d.environment from devices d join reminder_pings p on p.id = $2
+     where d.user_id = $1 and not (d.token = any(p.sent_to)) order by d.token`,
+    [due.userId, due.id],
   );
   const note = pingNote(due);
   const failed: string[] = [];
-  let took = false;
   for (const device of devices.rows) {
     const sent = await apns.send(device, note, due.id);
+    if (sent.status === "sent") await pool.query("update reminder_pings set sent_to = array_append(sent_to, $2) where id = $1", [due.id, device.token]);
     if (sent.status === "gone") await pool.query("delete from devices where token = $1 and user_id = $2", [device.token, due.userId]);
     if (sent.status === "failed") failed.push(sent.detail);
-    if (sent.status === "sent") took = true;
   }
-  if (failed.length > 0 && !took) return failed;
+  if (failed.length > 0) return failed;
   await pool.query("update reminder_pings set sent_at = $2 where id = $1", [due.id, now]);
   return [];
 }
