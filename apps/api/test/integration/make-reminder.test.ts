@@ -72,4 +72,29 @@ describe("POST /v1/bubbles/:id/make-reminder", () => {
     const made = await pool.query("select count(*)::int as n from reminders where user_id in ($1, $2) and promise_id is null", [a.id, b.id]);
     expect([onItsDay.statusCode, onItsDay.json(), notYours.statusCode, made.rows]).toEqual([409, { error: "would_break" }, 404, [{ n: 0 }]]);
   });
+
+  // "Smaller rules": the reminder is for the promise's first friend still open on it, the one the call-off takes away.
+  // Ava kept her part already; Noah's is open. Break: a reminder for Ava, whose part was never called off.
+  it("is for the first friend whose part was still open", async () => {
+    const a = await signedUp("America/New_York");
+    const ava = await friend(a, "Ava");
+    const noah = await friend(a, "Noah");
+    const dinner = (await make(a, { text: "Dinner", friendIds: [ava, noah], day: "2026-12-18" })).json<{ id: string }>();
+    expect((await call(a, "POST", `/v1/bubbles/${dinner.id}/done`, { actionId: randomUUID(), friendIds: [ava] })).statusCode).toBe(200);
+    const made = (await call(a, "POST", `/v1/bubbles/${dinner.id}/make-reminder`, { actionId: randomUUID() })).json<Made>();
+    expect(made.reminder.friendId).toBe(noah);
+  });
+
+  // As every bubble route: an id that isn't one is 404, and a resend's actionId on another promise is 400, as a
+  // call-off's is. Break: a 500 from Postgres, or 200 pairing the other, still open promise with the reminder.
+  it("answers 404 for a bad id, and 400 for a resend on another promise", async () => {
+    const a = await signedUp("America/New_York");
+    const badId = await call(a, "POST", "/v1/bubbles/abc/make-reminder", { actionId: randomUUID() });
+    const swim = (await make(a, { text: "Swim", friendIds: [], day: "2026-12-16" })).json<{ id: string }>();
+    const run = (await make(a, { text: "Run", friendIds: [], day: "2026-12-17" })).json<{ id: string }>();
+    const actionId = randomUUID();
+    expect((await call(a, "POST", `/v1/bubbles/${swim.id}/make-reminder`, { actionId })).statusCode).toBe(200);
+    const otherPromise = await call(a, "POST", `/v1/bubbles/${run.id}/make-reminder`, { actionId });
+    expect([badId.statusCode, otherPromise.statusCode]).toEqual([404, 400]);
+  });
 });
