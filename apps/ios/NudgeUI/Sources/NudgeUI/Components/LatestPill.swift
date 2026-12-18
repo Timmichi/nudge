@@ -23,6 +23,17 @@ public struct LatestPill: View {
     static func words(_ newCount: Int) -> String { newCount > 0 ? "\(newCount) new" : "Latest" }
 
     public var body: some View {
+        // Not drawn at all while hidden: glass at no opacity can still show its rim (from /code-review).
+        ZStack {
+            if shown {
+                pill.transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
+            }
+        }
+        .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: shown)
+        .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: newCount)
+    }
+
+    private var pill: some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Text(Self.words(newCount)).font(NudgeFont.body(15, .medium, relativeTo: .subheadline))
@@ -37,13 +48,7 @@ public struct LatestPill: View {
         }
         .buttonStyle(.plain)
         .nudgeChromeGlass(in: Capsule(), onSoftPage: true)
-        .opacity(shown ? 1 : 0)
-        .scaleEffect(shown || reduceMotion ? 1 : 0.9)
-        .allowsHitTesting(shown)
-        .accessibilityHidden(!shown)
         .accessibilityLabel(newCount > 0 ? "\(newCount) new, go to the newest" : "Go to the newest")
-        .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: shown)
-        .animation(NudgeMotion.chrome(reduceMotion: reduceMotion), value: newCount)
     }
 }
 
