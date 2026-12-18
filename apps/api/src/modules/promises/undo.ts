@@ -7,6 +7,8 @@ import { inTransaction } from "../../db.js";
 import { allYourFriends, reread } from "./store.js";
 import { forgetStars, repayAfterUndo, weekParts } from "./star-events.js";
 import { restoreRhythms, rhythmChangedSince, type RhythmBefore } from "../nudges/renew.js";
+import { putPingsBack } from "../reminders/promise-reminder.js";
+import type { Ping } from "../../rules/reminders.js";
 
 export type Undone = { status: "undone"; bubble: YourBubble } | { status: "not_found" } | { status: "too_late" };
 
@@ -27,6 +29,8 @@ interface Before extends Record<string, unknown> {
   // A one-tap promise's nudge as it was, by column, and its friends' last catch-up and rhythm due day then.
   nudge?: Record<string, unknown>;
   friends?: string;
+  // A move's reminder pings not sent yet, before Move it too shifted them (specs/012-reminders).
+  reminderPings?: Ping[];
 }
 interface After {
   after?: string;
@@ -126,6 +130,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
         // Only the bubble's own columns are written back (writeBubble takes column names from this code only).
         const known = Object.keys(valuesOf(bubble));
         await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
+        if (change.old.reminderPings !== undefined) await putPingsBack(db, userId, bubble.id, change.old.reminderPings);
         if (friendIds !== undefined && bubble.firstDay !== null) {
           await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
           // Each back as they were promised, so the Kept your word bonus comes back with them.
