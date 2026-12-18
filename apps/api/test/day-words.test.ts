@@ -74,6 +74,10 @@ describe("pingBefore", () => {
   it("counts a ping back from the plan's time", () => {
     expect(pingBefore("an hour before", "2026-12-18", "19:00", ZONE, NOON)).toEqual({ day: "2026-12-18", time: "18:00" });
     expect(pingBefore("30 minutes before", "2026-12-18", "19:00", ZONE, NOON)).toEqual({ day: "2026-12-18", time: "18:30" });
+    // As people type them (evals edit-ping-add.2, "reminder 1h before"). Break: "1h" read as no ping.
+    expect(["1h before", "1hr before", "1 hr before", "60 mins before", "60m before"].map((w) => pingBefore(w, "2026-12-18", "19:00", ZONE, NOON))).toEqual(
+      Array(5).fill({ day: "2026-12-18", time: "18:00" }),
+    );
     expect([pingBefore("an hour before", "2026-12-18", null, ZONE, NOON), pingBefore("the day before", "2026-12-18", "19:00", ZONE, NOON)]).toEqual([
       null,
       null,

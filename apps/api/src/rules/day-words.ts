@@ -104,7 +104,8 @@ export function dayFor(said: string, today: string): string | null {
 // day and time.
 export function pingBefore(said: string, cardDay: string | null, cardTime: string | null, timeZone: string, now: Date): Ping | null {
   const words = said.trim().toLowerCase().replace(/\s+/g, " ");
-  const found = /^(an?|\d{1,3}|[a-z]+) (hour|hr|minute|min)s? before$/.exec(words);
+  // "an hour", "2 hours", and as typed, "1h", "1hr", "30m", "30 mins".
+  const found = /^(an?|\d{1,3}|[a-z]+) ?(hour|hr|h|minute|min|m)s? before$/.exec(words);
   const count = found?.[1] === undefined ? undefined : countOf(found[1]);
   if (found === null || count === undefined || cardDay === null || cardTime === null) return null;
   if (!isDay(cardDay) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(cardTime)) return null;
