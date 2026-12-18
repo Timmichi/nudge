@@ -179,3 +179,68 @@ describe("a Yes in the check-in and the promise's reminder", () => {
     }
   });
 });
+
+describe("the promise's reminder after other answers (from /code-review)", () => {
+  // Spec "Smaller rules" and the acceptance: a reminder of a promise that's over never pings. "Sam cancelled" on its
+  // day ends the dinner (specs/005-promises), so the 6 PM ping goes, as for a call-off. Break: only the call-off route
+  // taking the pings, so it pings for a cancelled dinner.
+  it("'Sam cancelled' on its day takes the pings away", async () => {
+    const a = await signedUp("America/New_York");
+    const sam = (await call(a, "POST", "/v1/friends", { firstName: "Sam", rhythmDays: 14 })).json<{ id: string }>().id;
+    const p = (await make(a, { friendIds: [sam], day: "2026-12-14", time: "19:00" })).json<Bubble>();
+    const cancelled = await call(a, "POST", `/v1/bubbles/${p.id}/friend-cancelled`, { friendId: sam });
+    expect(cancelled.json<Bubble>().reminder).toMatchObject({ on: false, pings: [] });
+  });
+
+  // The check-in answers rows one by one; Ann's Yes before Zoe's No still ends the dinner, and its reminder is done
+  // (plan.md: "done marks it done when no ping is left"). Break: the reminder checked at Ann's Yes, while Zoe's part
+  // was still open, and never again.
+  it("a Yes and a No in one check-in", async () => {
+    const a = await signedUp("America/New_York");
+    const ann = (await call(a, "POST", "/v1/friends", { firstName: "Ann", rhythmDays: 14 })).json<{ id: string }>().id;
+    const zoe = (await call(a, "POST", "/v1/friends", { firstName: "Zoe", rhythmDays: 14 })).json<{ id: string }>().id;
+    const p = (await make(a, { friendIds: [ann, zoe], day: "2026-12-14", time: "19:00" })).json<Bubble>();
+    accounts.clock.now = new Date("2026-12-15T15:00:00Z");
+    try {
+      await call(a, "GET", "/v1/check-in");
+      const answers = [
+        { bubbleId: p.id, friendId: ann, answer: "yes" },
+        { bubbleId: p.id, friendId: zoe, answer: "no" },
+      ];
+      expect((await call(a, "POST", "/v1/check-in", { actionId: randomUUID(), answers })).statusCode).toBe(200);
+      const done = await pool.query("select done_at is not null as done from reminders where promise_id = $1", [p.id]);
+      expect(done.rows).toEqual([{ done: true }]);
+    } finally {
+      accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    }
+  });
+
+  // A keep's Undo un-ticks only what that keep ticked: a reminder deleted since stays as it is. Break: Undo of the keep
+  // clearing done on a reminder the user has acted on since.
+  it("Undo of a keep leaves a reminder deleted since", async () => {
+    const a = await signedUp("America/New_York");
+    const p = (await make(a, { friendIds: [], day: "2026-12-14", time: "10:30" })).json<Bubble & { reminder: { id: string } }>();
+    accounts.clock.now = new Date("2026-12-14T15:45:00Z");
+    try {
+      const kept = (await call(a, "POST", `/v1/bubbles/${p.id}/done`, { actionId: randomUUID() })).json<{ changeId: string }>();
+      await call(a, "DELETE", `/v1/reminders/${p.reminder.id}`);
+      await call(a, "POST", `/v1/bubbles/${p.id}/undo`, { changeId: kept.changeId });
+      const done = await pool.query("select done_at is not null as done from reminders where id = $1", [p.reminder.id]);
+      expect(done.rows).toEqual([{ done: true }]);
+    } finally {
+      accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+    }
+  });
+
+  // The reminder's own Undo (New day, done) ends with a change since (S3, "Undo only with no change since"); a call-off
+  // that takes its pings is one. Break: the reminder's Undo putting back pings for a dinner called off.
+  it("a call-off ends the reminder's own Undo", async () => {
+    const a = await signedUp("America/New_York");
+    const p = (await dinner(a)) as Bubble & { reminder: { id: string } };
+    const actionId = randomUUID();
+    await call(a, "POST", `/v1/reminders/${p.reminder.id}/new-day`, { actionId, day: "2026-12-16" });
+    await call(a, "POST", `/v1/bubbles/${p.id}/call-off`, { actionId: randomUUID() });
+    const undo = await call(a, "POST", `/v1/reminders/${p.reminder.id}/undo`, { actionId });
+    expect(undo.json()).toEqual({ error: "nothing_to_undo" });
+  });
+});

@@ -101,7 +101,9 @@ async function replacePings(db: Db, userId: string, now: Date, reminder: { id: s
   await db.query("delete from reminder_pings where reminder_id = $1 and sent_at is null", [reminder.id]);
   await addPings(db, reminder.id, toCome);
   await db.query(
-    `update reminders set day = $2, switched_off_at = case when $3 then null else coalesce(switched_off_at, $4) end
+    // It ends the reminder's own Undo (reminders/answers.ts), which would put back what this replaced.
+    `update reminders set day = $2, switched_off_at = case when $3 then null else coalesce(switched_off_at, $4) end,
+       undo = undo || '{"ended": true}'
      where id = $1`,
     [reminder.id, reminderDay(null, [...sent, ...toCome]), on && toCome.length > 0, now],
   );
@@ -152,13 +154,17 @@ export async function doneWithPromise(db: Db, userId: string, now: Date, promise
   if (reminder === null || !(await settled(db, userId, promiseId))) return false;
   const timeZone = await timeZoneOf(db, userId);
   if (notSent(reminder.pings).some((ping) => allToCome(timeZone, [ping], now))) return false;
-  await db.query("update reminders set done_at = $2 where id = $1", [reminder.id, now]);
+  // It ends the reminder's own Undo, which would un-tick it.
+  await db.query(`update reminders set done_at = $2, undo = undo || '{"ended": true}' where id = $1`, [reminder.id, now]);
   return true;
 }
 
-// Undo of the keep that marked it done.
-export async function notDoneWithPromise(db: Db, userId: string, promiseId: string): Promise<void> {
-  await db.query("update reminders set done_at = null where promise_id = $1 and user_id = $2", [promiseId, userId]);
+// Undo of the keep that marked it done at `doneAt`: a reminder ticked again or deleted since is left as it is.
+export async function notDoneWithPromise(db: Db, userId: string, promiseId: string, doneAt: Date): Promise<void> {
+  await db.query(
+    "update reminders set done_at = null where promise_id = $1 and user_id = $2 and done_at = $3 and deleted_at is null",
+    [promiseId, userId, doneAt],
+  );
 }
 
 // Called off (plan.md "Changed"): once nothing of the promise is open, its pings not sent yet go, and its row is off.

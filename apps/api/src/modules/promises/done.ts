@@ -93,6 +93,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'done', $3, $4, $5, $6) returning id`,
           [userId, bubble.id, actionId, old, { doneOn: today, caughtUp, stars, renewed, after: fingerprint(after), reminderDone }, now],
+          // reminderDone: its reminder was marked done at the change's own moment, created_at.
         );
         const starTotal = await starTotalOf(db, userId);
         return { status: "done", bubble: after, stars, starTotal, changeId: insertedId(change.rows), ...renewed };

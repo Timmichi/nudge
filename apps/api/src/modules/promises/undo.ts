@@ -132,7 +132,7 @@ export function undoStore(pool: pg.Pool): UndoStore {
         const known = Object.keys(valuesOf(bubble));
         await writeBubble(db, bubble.id, Object.fromEntries(Object.entries(change.old).filter(([column]) => known.includes(column))));
         if (change.old.reminder !== undefined) await putPingsBack(db, userId, now, bubble.id, change.old.reminder);
-        if (change.new.reminderDone === true) await notDoneWithPromise(db, userId, bubble.id);
+        if (change.new.reminderDone === true) await notDoneWithPromise(db, userId, bubble.id, change.created_at);
         if (friendIds !== undefined && bubble.firstDay !== null) {
           await setFriends(db, userId, bubble, friendIds, bubble.firstDay);
           // Each back as they were promised, so the Kept your word bonus comes back with them.

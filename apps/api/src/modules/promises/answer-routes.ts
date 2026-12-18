@@ -196,8 +196,9 @@ export function answerRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
-        const now = todayFor(account, clock());
-        const result = await bubbles.friendCancelled(request.userId, now.date, request.params.id, request.body.friendId);
+        const moment = clock();
+        const now = todayFor(account, moment);
+        const result = await bubbles.friendCancelled(request.userId, now.date, moment, request.params.id, request.body.friendId);
         if (result.status === "not_found") return reply.code(404).send({ error: "not_found" });
         if (result.status !== "cancelled") return reply.code(409).send({ error: result.status });
         return present(result.bubble, now);

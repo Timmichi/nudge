@@ -330,6 +330,8 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
         // stars, rhythms and pips count on each day in turn (specs/008-stars-streak "Settling").
         const paid = new Map<string, Award[]>();
         const days: (DaySettled | Earlier)[] = [];
+        // The promises a Yes kept, whose reminders are done once all answers are in (below).
+        const kept = new Set<string>();
         const apply = async (row: Waiting) => {
           const g = answerOf(row);
           // Read again: an earlier answer may have closed it (a kept promise floats off that friend's rhythm nudge).
@@ -339,8 +341,7 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           const keep = async (on: string) => {
             const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
             paid.set(on, [...(paid.get(on) ?? []), ...awards]);
-            // Its reminder is done too once nothing is left to ping (specs/012-reminders).
-            await doneWithPromise(db, person.id, now, bubble.id);
+            kept.add(bubble.id);
           };
           const answer = (state: string) =>
             db.query(
@@ -381,6 +382,9 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           days.push(...(await settleDueIn(db, person, now, day)));
         }
         days.push(...(await settleDueIn(db, person, now)));
+        // A kept promise's reminder is done too once nothing of it is open and nothing is left to ping
+        // (specs/012-reminders), after every answer, so a No for someone else on it counts whichever came first.
+        for (const id of kept) await doneWithPromise(db, person.id, now, id);
         // A Yes on a day that had already settled (an optional row) pays on that day, whose result stands, as a
         // backdated catch-up's does (main spec F7).
         for (const [day, awards] of paid) {
