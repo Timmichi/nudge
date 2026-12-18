@@ -131,7 +131,7 @@ function pingsFrom(pings: PingForm[], card: { day: string | null; time: string |
       card.day !== null &&
       !/morning/i.test(ping.day) &&
       pingDayFor(ping.day, context.today, card.day) === card.day;
-    const before = pingBefore(plain ? "an hour before" : ping.day, card.day, card.time);
+    const before = pingBefore(plain ? "an hour before" : ping.day, card.day, card.time, context.timeZone, now);
     if (before !== null) {
       read.push(before);
       continue;

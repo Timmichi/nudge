@@ -102,12 +102,10 @@ describe("checkedCards", () => {
   it("takes days and pings only when they're to come, and an empty day only when it's needed", () => {
     expect(check({ ...promise, day: null, needed: ["day"] })).not.toBeNull();
     expect(check({ ...promise, what: "", needed: ["what"] })).not.toBeNull();
-    for (const bad of [
-      { ...promise, day: "2031-07-15" },
-      { ...promise, day: null },
-    ]) {
-      expect(check(bad as CardForm)).toBeNull();
-    }
+    expect(check({ ...promise, day: null })).toBeNull();
+    // A date already past (a wrong year copied) is no day, so the card asks which day instead of the answer being lost
+    // (from /code-review of #564). Break: the past date on the card, or "Couldn't reach Nudge".
+    expect(check({ ...promise, day: "2031-07-15" })?.[0]).toMatchObject({ day: null, needed: expect.arrayContaining(["day"]) as unknown });
     // Times as people write them are read; words that aren't a time leave it empty, never the whole answer lost
     // ("Drop off soup for Sam tomorrow morning", evals). Break: "morning" throwing the answer away, or made up as a time.
     expect(check({ ...promise, time: "7pm" })?.[0]).toMatchObject({ time: "19:00" });
