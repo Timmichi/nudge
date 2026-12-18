@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
+import { todayFor } from "../../rules/day.js";
 import type { UserStore } from "../me/users.js";
 import { Details, NotFound } from "../promises/routes.js";
 import { Ping, ReminderShape } from "./shape.js";
@@ -26,6 +27,8 @@ const NewReminder = z.object({
   happensOn: z.iso.date().optional(),
   // Left out: the default. [] with no happensOn: No day yet.
   pings: Pings.optional(),
+  // "Remind me instead": the just-in-time or birthday nudge it answers, Skipped with it.
+  fromBubbleId: z.uuid().optional(),
 });
 const ChangeReminder = z.object({
   what: What.optional(),
@@ -41,6 +44,9 @@ const ChangeReminder = z.object({
 });
 // past_ping: a ping not in the future; no_ping: WHEN IT HAPPENS with no ping.
 const BadRequest = z.object({ error: z.enum(["bad_request", "past_ping", "no_ping"]) });
+// The nudge it answers can't be Skipped: answered already or not on today's board (not_open), or a rhythm nudge or a
+// promise (not_skippable).
+const NotSkippable = z.object({ error: z.enum(["not_open", "not_skippable"]) });
 
 export const present = (reminder: Reminder): z.infer<typeof ReminderShape> => reminder;
 
@@ -60,27 +66,33 @@ export function reminderRoutes(reminders: ReminderStore, users: UserStore, clock
             "pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn " +
             "is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId " +
             "answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for " +
-            "happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.",
+            "happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId " +
+            "(Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't " +
+            "yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.",
           security: [{ bearerAuth: [] }],
           body: NewReminder,
-          response: { 200: ReminderShape, 201: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+          response: { 200: ReminderShape, 201: ReminderShape, 400: BadRequest, 401: Unauthorized, 404: NotFound, 409: NotSkippable },
         },
       },
       async (request, reply) => {
         const account = await users.find(request.userId);
         if (account === null) return reply.code(404).send({ error: "not_found" });
         const body = request.body;
-        const made = await reminders.make(account.id, account.timeZone, clock(), {
+        const moment = clock();
+        const fromBubble = body.fromBubbleId === undefined ? null : { id: body.fromBubbleId, today: todayFor(account, moment).date };
+        const made = await reminders.make(account.id, account.timeZone, moment, {
           actionId: body.actionId,
           friendId: body.friendId?.toLowerCase() ?? null,
           what: body.what,
           details: body.details ?? "",
           happensOn: body.happensOn ?? null,
           pings: body.pings ?? null,
+          fromBubble,
         });
         if (made.status === "made") return reply.code(201).send(present(made.reminder));
         if (made.status === "resent") return reply.code(200).send(present(made.reminder));
         if (made.status === "not_found") return reply.code(404).send({ error: "not_found" });
+        if (made.status === "not_open" || made.status === "not_skippable") return reply.code(409).send({ error: made.status });
         return reply.code(400).send({ error: made.status });
       },
     );

@@ -7260,7 +7260,7 @@
       "post": {
         "operationId": "makeReminder",
         "summary": "Make a reminder, for a friend or Just me",
-        "description": "pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.",
+        "description": "pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7313,6 +7313,11 @@
                         "time"
                       ]
                     }
+                  },
+                  "fromBubbleId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -7404,6 +7409,28 @@
                       "type": "string",
                       "enum": [
                         "not_found"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "not_open",
+                        "not_skippable"
                       ]
                     }
                   },

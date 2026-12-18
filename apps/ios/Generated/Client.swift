@@ -5098,7 +5098,7 @@ internal struct Client: APIProtocol {
     }
     /// Make a reminder, for a friend or Just me
     ///
-    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
     ///
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
@@ -5243,6 +5243,28 @@ internal struct Client: APIProtocol {
                         preconditionFailure("bestContentType chose an invalid content type.")
                     }
                     return .notFound(.init(body: body))
+                case 409:
+                    let contentType = converter.extractContentTypeIfPresent(in: response.headerFields)
+                    let body: Operations.makeReminder.Output.Conflict.Body
+                    let chosenContentType = try converter.bestContentType(
+                        received: contentType,
+                        options: [
+                            "application/json"
+                        ]
+                    )
+                    switch chosenContentType {
+                    case "application/json":
+                        body = try await converter.getResponseBodyAsJSON(
+                            Operations.makeReminder.Output.Conflict.Body.jsonPayload.self,
+                            from: responseBody,
+                            transforming: { value in
+                                .json(value)
+                            }
+                        )
+                    default:
+                        preconditionFailure("bestContentType chose an invalid content type.")
+                    }
+                    return .conflict(.init(body: body))
                 default:
                     return .undocumented(
                         statusCode: response.status.code,

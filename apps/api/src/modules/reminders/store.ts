@@ -1,6 +1,7 @@
 // Your reminders (specs/012-reminders, plan.md "Routes"): make, change, delete, restore and Delete now. Every query is
 // by your own user_id, so someone else's reminder reads as not found. Pings are worked out by rules/reminders.ts.
 import type pg from "pg";
+import { skipIn } from "../nudges/answers.js";
 import { inTransaction } from "../../db.js";
 import { daySql } from "../../rules/day.js";
 import { wipedOn } from "../../rules/recently-deleted.js";
@@ -41,6 +42,9 @@ export interface NewReminder {
   happensOn: string | null;
   // null: the default.
   pings: Ping[] | null;
+  // "Remind me instead" on a just-in-time or birthday nudge: that nudge, Skipped in the same transaction, and your
+  // Nudge day for the skip; null when it answers nothing.
+  fromBubble: { id: string; today: string } | null;
 }
 
 export interface ReminderChange {
@@ -58,7 +62,12 @@ export interface ReminderChange {
 
 // past_ping: a ping not in the future; no_ping: a day (WHEN IT HAPPENS) but no ping.
 type Refused = { status: "not_found" | "past_ping" | "no_ping" };
-export type Made = { status: "made" | "resent"; reminder: Reminder } | Refused;
+// not_open, not_skippable: the nudge it answers can't be Skipped (answered already, not on today's board, a rhythm
+// nudge or a promise); bad_request: its actionId was used for something else.
+export type Made =
+  | { status: "made" | "resent"; reminder: Reminder }
+  | Refused
+  | { status: "not_open" | "not_skippable" | "bad_request" };
 // not_a_promise: `on` sent for a reminder made by hand, which has no Remind me row.
 export type Changed = { status: "changed"; reminder: Reminder } | Refused | { status: "not_a_promise" };
 
@@ -168,6 +177,10 @@ export function createReminderStore(pool: pg.Pool): ReminderStore {
         const pings = unique(made.pings ?? defaultReminderPings(timeZone, now, { happensOn: made.happensOn ?? undefined }));
         if (pings.length === 0 && made.happensOn !== null) return { status: "no_ping" };
         if (!allToCome(timeZone, pings, now)) return { status: "past_ping" };
+        if (made.fromBubble !== null) {
+          const skipped = await skipIn(db, userId, made.fromBubble.today, now, made.fromBubble.id, made.actionId);
+          if (skipped.status !== "answered") return { status: skipped.status };
+        }
         const inserted = await db.query<{ id: string }>(
           `insert into reminders (user_id, friend_id, what, details, happens_on, day, action_id)
            values ($1, $2, $3, $4, $5, $6, $7)

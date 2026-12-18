@@ -16284,7 +16284,7 @@ internal enum Operations {
     }
     /// Make a reminder, for a friend or Just me
     ///
-    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted.
+    /// pings left out is the default (GET /v1/reminders/default-pings for=reminder); pings [] with no happensOn is No day yet. Its day is happensOn, or with none its last ping's day. A resend with the same actionId answers the reminder already made (200). 400 past_ping for a ping not in the future, no_ping for happensOn with no ping; 404 when the friend isn't yours, or for a resend of one since deleted. fromBubbleId (Remind me instead) Skips that just-in-time or birthday nudge in the same transaction; 404 when it isn't yours, 409 not_open or not_skippable when it can't be Skipped, and then nothing is made.
     ///
     /// - Remark: HTTP `POST /v1/reminders`.
     /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)`.
@@ -16344,6 +16344,8 @@ internal enum Operations {
                     internal typealias pingsPayload = [Operations.makeReminder.Input.Body.jsonPayload.pingsPayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/pings`.
                     internal var pings: Operations.makeReminder.Input.Body.jsonPayload.pingsPayload?
+                    /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/json/fromBubbleId`.
+                    internal var fromBubbleId: Swift.String?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -16353,13 +16355,15 @@ internal enum Operations {
                     ///   - details:
                     ///   - happensOn:
                     ///   - pings:
+                    ///   - fromBubbleId:
                     internal init(
                         actionId: Swift.String,
                         friendId: Swift.String? = nil,
                         what: Swift.String,
                         details: Swift.String? = nil,
                         happensOn: Swift.String? = nil,
-                        pings: Operations.makeReminder.Input.Body.jsonPayload.pingsPayload? = nil
+                        pings: Operations.makeReminder.Input.Body.jsonPayload.pingsPayload? = nil,
+                        fromBubbleId: Swift.String? = nil
                     ) {
                         self.actionId = actionId
                         self.friendId = friendId
@@ -16367,6 +16371,7 @@ internal enum Operations {
                         self.details = details
                         self.happensOn = happensOn
                         self.pings = pings
+                        self.fromBubbleId = fromBubbleId
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case actionId
@@ -16375,6 +16380,7 @@ internal enum Operations {
                         case details
                         case happensOn
                         case pings
+                        case fromBubbleId
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/reminders/POST/requestBody/content/application\/json`.
@@ -16704,6 +16710,77 @@ internal enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            internal struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/v1/reminders/POST/responses/409/content`.
+                internal enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/v1/reminders/POST/responses/409/content/json`.
+                    internal struct jsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/reminders/POST/responses/409/content/json/error`.
+                        internal enum errorPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case not_open = "not_open"
+                            case not_skippable = "not_skippable"
+                        }
+                        /// - Remark: Generated from `#/paths/v1/reminders/POST/responses/409/content/json/error`.
+                        internal var error: Operations.makeReminder.Output.Conflict.Body.jsonPayload.errorPayload
+                        /// Creates a new `jsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - error:
+                        internal init(error: Operations.makeReminder.Output.Conflict.Body.jsonPayload.errorPayload) {
+                            self.error = error
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case error
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/reminders/POST/responses/409/content/application\/json`.
+                    case json(Operations.makeReminder.Output.Conflict.Body.jsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    internal var json: Operations.makeReminder.Output.Conflict.Body.jsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                internal var body: Operations.makeReminder.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                internal init(body: Operations.makeReminder.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// Default Response
+            ///
+            /// - Remark: Generated from `#/paths//v1/reminders/post(makeReminder)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.makeReminder.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            internal var conflict: Operations.makeReminder.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
                             response: self
                         )
                     }
