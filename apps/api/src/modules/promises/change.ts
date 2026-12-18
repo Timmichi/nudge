@@ -8,7 +8,7 @@ import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from ".
 import { placeAllowed, placeFits } from "./routes.js";
 import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
-import { DEFAULT_CHOICE, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
+import { DEFAULT_CHOICE, movePromiseReminder, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
 
 // A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time or place null removes it.
 // (`| undefined`: a field left out of a request reads as undefined.)
@@ -23,6 +23,9 @@ export interface PromiseChanges {
   friendIds?: string[] | undefined;
   // The app's id for this action; a move needs one, and a resend with it changes nothing.
   actionId?: string | undefined;
+  // "Move your reminder too?" when the day or time changes: move (left out too) shifts its pings by as much, keep
+  // leaves them (specs/012-reminders, spec 7).
+  reminder?: "move" | "keep" | undefined;
 }
 
 // What promising a nudge may set: its day, and any of the card's fields (not who's on it); actionId: the app's id
@@ -163,6 +166,12 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           Object.assign(fields, { day: changes.day, moved_at: back ? null : (bubble.movedAt ?? now) });
         }
         await writeBubble(db, bubble.id, fields);
+        const retimed = moves || (changes.time !== undefined && changes.time !== bubble.time);
+        const to = { day: changes.day ?? bubble.day, time: changes.time === undefined ? bubble.time : changes.time };
+        const pingsBefore =
+          retimed && changes.reminder !== "keep"
+            ? await movePromiseReminder(db, userId, now, bubble.id, { day: bubble.day, time: bubble.time }, to)
+            : null;
         if (changes.friendIds !== undefined && after !== null) {
           await setFriends(db, userId, bubble, changes.friendIds, today);
           // Who's on it changing is an edit too: the bubble's last-changed time moves (the trigger sets it to now()), so
@@ -177,6 +186,8 @@ export function changeStore(pool: pg.Pool): ChangeStore {
         const before = valuesOf(bubble);
         const old: Record<string, unknown> = Object.fromEntries(Object.keys(fields).map((column) => [column, before[column]]));
         const done: Record<string, unknown> = { ...fields, after: fingerprint(changed) };
+        // Its reminder's pings as they were, so Undo puts them back.
+        if (pingsBefore !== null) old.reminder = pingsBefore;
         // Who it was with when moved, for a rhythm nudge's back line (today/bubbles.ts changedToday): a later edit
         // of only who's on it writes no change. Undo leaves it be (not a column, not friendIds).
         old.wasWith = bubble.rows.flatMap((r) => (r.friend === null || r.state !== "open" ? [] : [r.friend.id]));

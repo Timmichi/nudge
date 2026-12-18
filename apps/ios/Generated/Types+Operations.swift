@@ -5835,7 +5835,7 @@ internal enum Operations {
     }
     /// Change a promise (words, details, kind, day, time, place, who's on it), or a nudge's words
     ///
-    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. 409 not_open when it isn't open.
+    /// Only the fields sent change; remove clears time or place. Before its day anything changes; on its day (or later) not the day, and nobody can be taken off (409 locked_on_its_day): adding someone is fine. A move answers changeId, for Undo, and ends the Kept your word bonus until it's moved back to its first day (not on a make-up). A place only with help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known actionId changes nothing and answers the same changeId. An open nudge changes only text, details and countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open when it isn't open.
     ///
     /// - Remark: HTTP `PATCH /v1/bubbles/{id}`.
     /// - Remark: Generated from `#/paths//v1/bubbles/{id}/patch(changePromise)`.
@@ -5906,6 +5906,13 @@ internal enum Operations {
                     internal var remove: Operations.changePromise.Input.Body.jsonPayload.removePayload?
                     /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/actionId`.
                     internal var actionId: Swift.String?
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/reminder`.
+                    internal enum reminderPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                        case move = "move"
+                        case keep = "keep"
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/json/reminder`.
+                    internal var reminder: Operations.changePromise.Input.Body.jsonPayload.reminderPayload?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -5918,6 +5925,7 @@ internal enum Operations {
                     ///   - friendIds:
                     ///   - remove:
                     ///   - actionId:
+                    ///   - reminder:
                     internal init(
                         text: Swift.String? = nil,
                         details: Swift.String? = nil,
@@ -5927,7 +5935,8 @@ internal enum Operations {
                         place: Swift.String? = nil,
                         friendIds: [Swift.String]? = nil,
                         remove: Operations.changePromise.Input.Body.jsonPayload.removePayload? = nil,
-                        actionId: Swift.String? = nil
+                        actionId: Swift.String? = nil,
+                        reminder: Operations.changePromise.Input.Body.jsonPayload.reminderPayload? = nil
                     ) {
                         self.text = text
                         self.details = details
@@ -5938,6 +5947,7 @@ internal enum Operations {
                         self.friendIds = friendIds
                         self.remove = remove
                         self.actionId = actionId
+                        self.reminder = reminder
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case text
@@ -5949,6 +5959,7 @@ internal enum Operations {
                         case friendIds
                         case remove
                         case actionId
+                        case reminder
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/{id}/PATCH/requestBody/content/application\/json`.

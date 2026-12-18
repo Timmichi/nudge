@@ -26,6 +26,8 @@ const ChangePromise = z.object({
   remove: z.array(Removable).optional(),
   // The app's id for this action: required with a move; a resend with it changes nothing.
   actionId: z.uuid().optional(),
+  // "Move your reminder too?" when the day or time changes: move (also when left out) or keep.
+  reminder: z.enum(["move", "keep"]).optional(),
 });
 const PromiseIt = z.object({
   day: z.iso.date(),
@@ -65,7 +67,9 @@ export function changeRoutes(bubbles: BubbleStore, users: UserStore, clock: () =
             "day (not on a make-up). A place only with " +
             "help or meet_up; another kind empties it. A move needs actionId (400 without); a resend with a known " +
             "actionId changes nothing and answers the same changeId. An open nudge changes only text, details and " +
-            "countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. 409 not_open " +
+            "countsAs, and stays a nudge in your words (writtenBy you); anything else on a nudge is 400. When the day or " +
+            "time changes, reminder move (or left out) shifts the pings not sent yet by as much (a ping then in the " +
+            "past is dropped; a move's Undo puts them back) and keep leaves them. 409 not_open " +
             "when it isn't open.",
           security: [{ bearerAuth: [] }],
           params: BubbleId,
