@@ -1,0 +1,262 @@
+import SwiftUI
+
+extension View {
+    /// Presents `page` over this view grown out of `source`, the small thing it opens from (the action bar's box, pill
+    /// or orb), and shrinks it back into `source` when it closes (the chat; Tim, 2026-12-18: "a smooth transition
+    /// opening up from the small one to the big one"). Unlike a sheet it lives in the same window as `source`, so a field
+    /// in `source` can hand the keyboard to a field in `page` without the keyboard going down.
+    ///
+    /// The page sits where a full-height sheet would, rounded under the status bar with a grabber; a drag down from its
+    /// top closes it, as a sheet's would. With Reduce Motion it fades in and out in place.
+    /// - Parameters:
+    ///   - source: where it grows from and shrinks into, in global coordinates; read as it opens and as it closes.
+    ///     Empty grows it from the bottom middle.
+    public func nudgeGrowingPage<Page: View>(
+        isPresented: Binding<Bool>, from source: CGRect, @ViewBuilder page: @escaping () -> Page
+    ) -> some View {
+        modifier(GrowingPage(isPresented: isPresented, source: source, page: page))
+    }
+}
+
+extension EnvironmentValues {
+    /// True once a growing page starts shrinking away: its field lets the keyboard go, so the box rides down with it.
+    @Entry public var nudgePageClosing = false
+}
+
+private struct GrowingPage<Page: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let source: CGRect
+    let page: () -> Page
+    /// On screen, also while it shrinks away.
+    @State private var shown = false
+    /// 0 is the source's size, 1 the whole page.
+    @State private var grown: CGFloat = 0
+    /// The source as it was read when the page last opened or started closing.
+    @State private var from = CGRect.zero
+    /// The drag down by the page's top while the finger is on it. Let go short of closing, it springs back; let go to
+    /// close, `released` takes its place without a jump.
+    @GestureState(reset: { drag, transaction in
+        transaction.animation = drag.closes ? nil : NudgeMotion.grow(reduceMotion: false)
+    })
+    private var dragged = Drag()
+    /// How far down the page was when a drag closed it; the page shrinks from there (scaled by `grown`).
+    @State private var released: CGFloat = 0
+    /// Counts closings, so a closing's end only takes the page away if no other opening or closing came after it.
+    @State private var closings = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The page's top strip, the grabber and its header, where a drag down closes it.
+    private static var dragZone: CGFloat { 72 }
+    /// Dragged this far down, or flicked down, it closes on letting go; otherwise it springs back.
+    private static var closesAt: CGFloat { 120 }
+
+    func body(content: Content) -> some View {
+        content
+            // Under the page, VoiceOver reads only the page, as under a sheet.
+            .accessibilityHidden(shown && isPresented)
+            .overlay {
+                // While it shrinks away, taps go through to what's under it.
+                if shown { overlay.allowsHitTesting(isPresented) }
+            }
+            .onChange(of: isPresented, initial: true) { _, open in open ? grow() : shrink() }
+    }
+
+    private var overlay: some View {
+        GeometryReader { proxy in
+            let page = pageRect(proxy)
+            ZStack(alignment: .top) {
+                NudgeColor.underPage.opacity(grown).ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .accessibilityHidden(true)
+                self.page()
+                    .overlay(alignment: .top) { grabber }
+                    .environment(\.nudgePageClosing, !isPresented)
+                    .modifier(
+                        Growing(from: local(from, in: proxy), to: page, grown: grown, fadeOnly: reduceMotion)
+                    )
+                    .offset(y: dragged.down + released * max(0, grown))
+                    // The header's empty space between its title and buttons takes the drag too.
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(drag)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityAction(.escape) { isPresented = false }
+            }
+        }
+        // Grown only once it's on screen at the source's size; set as it's added, it would start full size.
+        .onAppear { withAnimation(motion) { grown = 1 } }
+    }
+
+    /// The whole page in the reader's space: from just under the status bar down to the bottom of the screen, under the
+    /// keyboard.
+    private func pageRect(_ proxy: GeometryProxy) -> CGRect {
+        let insets = proxy.safeAreaInsets
+        return CGRect(
+            x: -insets.leading, y: 0, width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.bottom)
+    }
+
+    /// `rect`, in global coordinates, in the reader's space; an empty one is a point at the bottom middle.
+    private func local(_ rect: CGRect, in proxy: GeometryProxy) -> CGRect {
+        let origin = proxy.frame(in: .global).origin
+        guard !rect.isEmpty else {
+            return CGRect(x: proxy.size.width / 2, y: proxy.size.height, width: 0, height: 0)
+        }
+        return rect.offsetBy(dx: -origin.x, dy: -origin.y)
+    }
+
+    private var grabber: some View {
+        Capsule().fill(NudgeColor.quiet.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 5)
+            .accessibilityHidden(true)
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($dragged) { value, dragged, _ in
+                guard isPresented, value.startLocation.y < Self.dragZone else { return }
+                dragged = Drag(value, closesAt: Self.closesAt)
+            }
+            .onEnded { value in
+                guard isPresented, value.startLocation.y < Self.dragZone else { return }
+                let drag = Drag(value, closesAt: Self.closesAt)
+                guard drag.closes else { return }
+                withTransaction(Transaction(animation: nil)) { released = drag.down }
+                isPresented = false
+            }
+    }
+
+    private var motion: Animation { NudgeMotion.grow(reduceMotion: reduceMotion) }
+
+    private func grow() {
+        from = source
+        closings += 1
+        if shown {
+            // Opened again while shrinking: it grows back from where it is.
+            withAnimation(motion) {
+                grown = 1
+                released = 0
+            }
+        } else {
+            grown = 0
+            released = 0
+            shown = true
+        }
+    }
+
+    private func shrink() {
+        guard shown else { return }
+        from = source
+        closings += 1
+        let closing = closings
+        withAnimation(motion) {
+            grown = 0
+        } completion: {
+            // Opened again, or closed again, before this closing finished: that one decides.
+            if closing == closings { shown = false }
+        }
+    }
+}
+
+/// A drag down by the page's top: how far, and whether letting go now closes the page.
+private struct Drag {
+    var down: CGFloat = 0
+    var closes = false
+}
+
+extension Drag {
+    /// Closes when dragged past `closesAt`, or flicked down hard enough to get twice as far.
+    init(_ value: DragGesture.Value, closesAt: CGFloat) {
+        down = max(0, value.translation.height)
+        closes = value.translation.height > closesAt || value.predictedEndTranslation.height > closesAt * 2
+    }
+}
+
+/// The page as it grows: clipped to the source's rounded shape at 0 and the page's at 1, and seen in full from a
+/// quarter of the way, so it covers what it grows from almost at once. With Reduce Motion only the fade.
+private struct Growing: ViewModifier, @MainActor Animatable {
+    let from: CGRect
+    let to: CGRect
+    var grown: CGFloat
+    let fadeOnly: Bool
+
+    var animatableData: CGFloat {
+        get { grown }
+        set { grown = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            // Drawn past the page's frame, under the status bar's gap and the keyboard.
+            .mask { GrowShape(from: from, to: to, grown: fadeOnly ? 1 : grown) }
+            .opacity(fadeOnly ? grown : min(1, max(0, grown) * 4))
+    }
+}
+
+/// The page's outline: the source's rounded shape at 0, the page's at 1, in between as it grows.
+private struct GrowShape: Shape {
+    let from: CGRect
+    let to: CGRect
+    let grown: CGFloat
+
+    func path(in _: CGRect) -> Path {
+        // A spring's undershoot on the way back never turns the shape inside out.
+        let grown = max(0, grown)
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * grown }
+        let rect = CGRect(
+            x: mix(from.minX, to.minX), y: mix(from.minY, to.minY), width: mix(from.width, to.width),
+            height: mix(from.height, to.height))
+        let radius = mix(min(from.height / 2, NudgeRadius.sheet), NudgeRadius.sheet)
+        return Path(roundedRect: rect, cornerRadius: max(0, radius), style: .continuous)
+    }
+}
+
+#Preview("Growing page · from the pill") {
+    @Previewable @State var open = false
+    @Previewable @State var pill = CGRect.zero
+    NudgeColor.sky.ignoresSafeArea()
+        .overlay(alignment: .bottom) {
+            ActionBar(onType: { open = true }).padding(NudgeChrome.side)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    pill = $0
+                }
+        }
+        .nudgeGrowingPage(isPresented: $open, from: pill) {
+            VStack {
+                HStack {
+                    Text("Nudge").font(NudgeFont.barTitle)
+                    Spacer()
+                    Button("Done") { open = false }.font(NudgeFont.button)
+                }
+                .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
+                Spacer()
+            }
+            .nudgeChatPage()
+        }
+}
+
+#Preview("Growing page · from the orb") {
+    @Previewable @State var open = false
+    @Previewable @State var orb = CGRect.zero
+    NudgeColor.softPage.ignoresSafeArea()
+        .overlay(alignment: .bottomTrailing) {
+            ActionOrb { open = true }.padding(NudgeChrome.side)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    orb = $0
+                }
+        }
+        .nudgeGrowingPage(isPresented: $open, from: orb) {
+            VStack {
+                HStack {
+                    Text("Nudge").font(NudgeFont.barTitle)
+                    Spacer()
+                    Button("Done") { open = false }.font(NudgeFont.button)
+                }
+                .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.l)
+                Spacer()
+            }
+            .nudgeChatPage()
+        }
+}
