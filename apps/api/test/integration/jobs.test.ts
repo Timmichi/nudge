@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { NUDGES_JOB, SETTLE_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
+import { NUDGES_JOB, PINGS_JOB, SETTLE_JOB, startJobs, WIPE_JOB } from "../../src/modules/jobs/boss.js";
 import { assertTestDatabase } from "../support/database.js";
 
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
@@ -15,6 +15,7 @@ describe("the job queue", () => {
     const jobs = await startJobs(
       assertTestDatabase(process.env.DATABASE_URL),
       (error) => errors.push(error),
+      () => Promise.resolve(),
       () => Promise.resolve(),
       () => Promise.resolve(),
       () => Promise.resolve(),
@@ -33,6 +34,13 @@ describe("the job queue", () => {
     // Settling, hourly at :15 UTC (F7: a day settles within the hour after 3 AM). Break: the schedule left out.
     const settle = await client.query("select cron from pgboss.schedule where name = $1", [SETTLE_JOB]);
     expect(settle.rows).toEqual([{ cron: "15 * * * *" }]);
+    // Reminders' pings, each minute (specs/012-reminders plan.md), one run at a time. Break: hourly like the others (a
+    // ping up to an hour late), or two runs alongside.
+    const pings = await client.query(
+      "select s.cron, q.policy, q.retry_limit from pgboss.schedule s join pgboss.queue q on q.name = s.name where s.name = $1",
+      [PINGS_JOB],
+    );
+    expect(pings.rows).toEqual([{ cron: "* * * * *", policy: "singleton", retry_limit: 0 }]);
     // One run at a time and no retry by pg-boss, so a slow night is never run twice alongside. Break: the queue's
     // defaults (15 minutes, then a second run while the first is still asking Claude).
     const queue = await client.query(

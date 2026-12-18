@@ -15,6 +15,8 @@ import { createNoteStore } from "./modules/notes/lines.js";
 import { createReminderStore } from "./modules/reminders/store.js";
 import { createReminderAnswers } from "./modules/reminders/answers.js";
 import { createDeviceStore } from "./modules/reminders/devices.js";
+import { apns, apnsKeyFrom } from "./modules/reminders/apns.js";
+import { sendPings } from "./modules/reminders/pings.js";
 import { wipeRecentlyDeleted } from "./modules/promises/wipe.js";
 import { anthropicFrom } from "./modules/ai/nudges.js";
 import { createAgent, jobEnabled } from "./modules/agent/agent.js";
@@ -103,8 +105,13 @@ const app = buildApp(
 pool.on("error", (error) => {
   app.log.warn({ err: error }, "database connection dropped");
 });
+// Apple's push service, with the APNs key (APNS_KEY_ID, APNS_PRIVATE_KEY, APPLE_TEAM_ID, APPLE_CLIENT_ID); without all
+// of them, pings aren't sent (warned below) and wait in the tray.
+const apnsKey = apnsKeyFrom(process.env);
+const push = apnsKey === null ? null : apns(apnsKey);
 app.addHook("onClose", async () => {
   try {
+    push?.close();
     await queue.jobs?.stop();
     await pool.end();
   } finally {
@@ -158,7 +165,30 @@ queue.jobs = await startJobs(
       app.log.error({ userId, reason, stack: error instanceof Error ? error.stack : undefined }, "settling failed");
       reportProblem("settling one person's days failed", `${reason} (account ${userId})`);
     }),
+  async () => {
+    if (push === null) return;
+    // A phone Apple didn't take is tried again in 5 minutes; the first reason is reported, once a run.
+    let result;
+    try {
+      result = await sendPings(pool, push, new Date());
+    } catch (error) {
+      // pg-boss keeps a failed job's error to itself: say so here. The next minute's run tries again.
+      app.log.error({ err: error }, "sending pings failed");
+      reportProblem("sending pings failed", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+    const { sent, failed } = result;
+    if (sent > 0) app.log.info({ sent }, "sent reminders' pings");
+    const [first] = failed;
+    if (first !== undefined) {
+      app.log.warn({ failed: failed.length, first }, "some pings weren't taken by Apple");
+      reportProblem("some pings weren't taken by Apple", `${String(failed.length)} failed, first: ${first}`);
+    }
+  },
 );
+if (push === null) {
+  app.log.warn("APNs is off: APNS_KEY_ID, APNS_PRIVATE_KEY, APPLE_TEAM_ID or APPLE_CLIENT_ID is missing. Pings aren't sent.");
+}
 if (sentry.on) {
   app.log.info({ environment: sentry.environment, release: sentry.release }, "Sentry is on");
 } else {
