@@ -221,9 +221,11 @@ public struct ChatPromiseFields: View {
             content().chatChanged(lit(part), corner: part == .what ? NudgeRadius.field : 0)
         }
         .buttonStyle(.plain)
-        // Not `disabled`, which would fade the saved card's words. VoiceOver can still activate a button that takes no
-        // touches, so the action checks too (from /code-review).
+        // Not `disabled`, which would fade the saved card's words. VoiceOver and Switch Control can still activate a
+        // button that takes no touches, so the action checks too, and a saved row isn't read as a button (from
+        // /code-review and the Claude review).
         .allowsHitTesting(!saved)
+        .accessibilityRemoveTraits(saved ? .isButton : [])
         .accessibilityAddTraits(editing == part ? .isSelected : [])
     }
 }
