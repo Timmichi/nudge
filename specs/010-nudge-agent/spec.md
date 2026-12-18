@@ -206,7 +206,8 @@ way past, and each has a test.
    words go first in Details, so a long title still shows as a card (2026-12-17; an idea's text is held to 40 the same
    way). A note's line or Details cut this way ends in "…", so you can see words are gone and edit it. A cut never ends inside
    your phone number or email: it goes back to before it, so the log, which masks them whole, never keeps half of
-   one (2026-12-18). A draft ≤ 500 (F6's limit),
+   one (2026-12-18). A title that can't be cut outside them leaves them out, and Details keep them; a title
+   that was only them is empty and the card asks for it. A draft ≤ 500 (F6's limit),
    Nudge's line ≤ 100: over → the whole answer is thrown away and you see "can't help". 5
    messages a minute. Three strikes: after 3 harmful messages in a Nudge day (the safety check's
    `harmful`, decision 3), the agent pauses for you until 3 AM. Cursing, off-topic, "can't help" (a refusal, a wrong

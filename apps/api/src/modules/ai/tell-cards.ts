@@ -113,7 +113,11 @@ export function fitted(
   fits: (text: string) => boolean,
   whole: string[],
 ): { what: string; details: string } {
-  const short = cut(what, fits, whole);
+  const cutWhat = cut(what, fits, whole);
+  // No cut fits outside your details ("jonathan.smithson@big-company-example.com lease renewal", from /code-review of
+  // #589): they leave the title, which Details keep; a title that was only them is empty, and the card asks for it.
+  const without = whole.reduce((words, value) => words.replaceAll(value, " "), what).replace(/\s+/g, " ").trim();
+  const short = cutWhat === "" && without !== what ? cut(without, fits, []) : cutWhat;
   if (short === what) return { what, details: shortened(details, fitsDetails, whole) };
   const full = details === "" ? what : `${what.replace(/[.!?]+$/, "")}. ${details}`;
   return { what: short, details: shortened(full, fitsDetails, whole) };
@@ -231,20 +235,23 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
   if (card.kind === "promise") {
     const needed = new Set(card.needed);
     // A promise's What is a bubble's title, 40 at most, as when you type a promise (Tim, 2026-12-16).
+    if (what === "" && card.what !== "") needed.add("what");
     if (!needed.has("what") && !titleFits(what)) return null;
     if (card.day !== null && day === null) needed.add("day");
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
     return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
   }
-  if (length(what) < 1 && !card.needed.includes("what")) return null;
+  if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
+  // Emptied by the cut (fitted): the card asks for the words.
+  const asked = what === "" && card.what !== "" && !card.needed.includes("what") ? [...card.needed, "what" as const] : card.needed;
   // A day already past ("in December" read as Dec 1 on Dec 17), or words it can't read, is dropped: the reminder keeps
   // its pings to come.
   const happensOn = day !== null && day >= context.today ? day : null;
   // A reminder with a day and no ping ("Remind me Sunday to…", the day put in happensOn) pings at 9 AM that day, as a
   // reminder made by hand (Tim's answer 6, 2026-12-17).
   if (card.pings.length === 0 && happensOn !== null) pings.push(...defaultReminderPings(context.timeZone, now, { day: happensOn }));
-  const needed = pings.length === 0 && card.pings.length > 0 && !card.needed.includes("pings") ? [...card.needed, "pings" as const] : card.needed;
+  const needed = pings.length === 0 && card.pings.length > 0 && !asked.includes("pings") ? [...asked, "pings" as const] : asked;
   // A reminder with WHEN IT HAPPENS pings at least once (POST /v1/reminders, no_ping), unless the card asks for one.
   if (happensOn !== null && pings.length === 0 && !needed.includes("pings")) return null;
   return { ...withoutNames(card), what, details, happensOn, pings, needed, friendId: ids[0] ?? null, unknownNames: unknown };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { putBack } from "../src/modules/ai/contact-details.js";
-import { checkedCards, type CardForm } from "../src/modules/ai/tell-cards.js";
+import { checkedCards, fitsTitle, fitted, type CardForm } from "../src/modules/ai/tell-cards.js";
 
 // Nudge's cards, checked before the app sees them (specs/010-nudge-agent, "The AI calls" and decision 9's limits).
 // Wed Jul 16 2031, 3 PM in New York.
@@ -145,6 +145,19 @@ describe("checkedCards", () => {
     const long = { ...reminder, details: `${"word ".repeat(98)}call [phone 1]` };
     const [cutDetails] = checkedCards([long], context, put, NOW, [number]) ?? [];
     expect(cutDetails?.kind === "reminder" ? cutDetails.details : "").toBe(`${"word ".repeat(98)}call…`);
+    // A title that starts with a long email (from /code-review of #589): no cut fits outside it, so the email leaves the
+    // title and Details keep it; a title that is only the email asks for the words. Break: the answer thrown away.
+    const email = "jonathan.smithson@big-company-example.com";
+    const putEmail = (text: string) => text.replace("[email 1]", email);
+    const lease = { ...promise, what: "[email 1] lease renewal", details: "" };
+    expect(checkedCards([lease], context, putEmail, NOW, [email])?.[0]).toMatchObject({ what: "lease renewal", details: `${email} lease renewal` });
+    const only = { ...promise, what: "[email 1]", details: "" };
+    expect(checkedCards([only], context, putEmail, NOW, [email])?.[0]).toMatchObject({ what: "", details: email, needed: ["what"] });
+    expect(fitted(`${email} lease renewal`, "", fitsTitle, [email])).toEqual({ what: "lease renewal", details: `${email} lease renewal` });
+    const longEmail = `${"x".repeat(150)}@example.com`;
+    const mail = { ...reminder, what: "[email 1]", details: "" };
+    const [asks] = checkedCards([mail], context, (text) => text.replace("[email 1]", longEmail), NOW, [longEmail]) ?? [];
+    expect(asks).toMatchObject({ what: "", details: longEmail, needed: ["what"] });
   });
 
   // Spec: "a promise's day is today or later; a reminder pings in the future", and a field the message didn't give is
