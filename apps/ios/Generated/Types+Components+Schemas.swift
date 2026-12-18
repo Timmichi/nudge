@@ -634,8 +634,6 @@ extension Components {
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/happensOn`.
                     internal var happensOn: Swift.String?
-                    /// A promise's kind; none on a promise for just you
-                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
                     internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case text = "text"
@@ -646,8 +644,6 @@ extension Components {
                         case help = "help"
                         case meet_up = "meet_up"
                     }
-                    /// A promise's kind; none on a promise for just you
-                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswerInput/answer/cardsPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswerInput.answerPayload.cardsPayloadPayload.countsAsPayload?
                     /// A promise's friends, or a reminder's or note's one friend
@@ -698,7 +694,7 @@ extension Components {
                     ///   - day:
                     ///   - time:
                     ///   - happensOn:
-                    ///   - countsAs: A promise's kind; none on a promise for just you
+                    ///   - countsAs:
                     ///   - friendIds: A promise's friends, or a reminder's or note's one friend
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:
@@ -1489,8 +1485,6 @@ extension Components {
                     internal var time: Swift.String?
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/happensOn`.
                     internal var happensOn: Swift.String?
-                    /// A promise's kind; none on a promise for just you
-                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
                     internal enum countsAsPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case text = "text"
@@ -1501,8 +1495,6 @@ extension Components {
                         case help = "help"
                         case meet_up = "meet_up"
                     }
-                    /// A promise's kind; none on a promise for just you
-                    ///
                     /// - Remark: Generated from `#/components/schemas/AgentAnswer/answer/cardsPayload/countsAs`.
                     internal var countsAs: Components.Schemas.AgentAnswer.answerPayload.cardsPayloadPayload.countsAsPayload?
                     /// A promise's friends, or a reminder's or note's one friend
@@ -1553,7 +1545,7 @@ extension Components {
                     ///   - day:
                     ///   - time:
                     ///   - happensOn:
-                    ///   - countsAs: A promise's kind; none on a promise for just you
+                    ///   - countsAs:
                     ///   - friendIds: A promise's friends, or a reminder's or note's one friend
                     ///   - unknownNames: Names that aren't exactly one of your friends: "Who is Lily?"
                     ///   - pings:

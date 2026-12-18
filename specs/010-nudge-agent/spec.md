@@ -277,8 +277,10 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   idea is for the friend the message names ("ideas for Sam") and any friend whose saved name its words write as a
   name ("Send Jeun a photo", "Call Mom", never "Priya's mom"); a new promise card Nudge put nobody on, the same from
   its words. A change keeps the friends Nudge gave ("Sam can't come" never puts Sam back from the title "Dinner with
-  Noah and Sam"), and a reminder or note keeps its own. Nobody named, nobody picked: the promise is for just you, with
-  no Counts as. A name two friends share puts neither on it.
+  Noah and Sam"), as does a ref to an open promise; a reminder made a promise is new. A reminder or note keeps its
+  own. Nobody named, nobody picked: the promise is for just you, and the app shows no Counts as (the kind Nudge chose
+  stays on the card for a friend added later). A name two friends share puts neither on it; a name inside a longer
+  one is the longer one's ("Sam K." isn't Sam).
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future). A
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
   reminder?", so one past ping never costs the whole answer.

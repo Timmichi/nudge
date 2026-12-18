@@ -56,7 +56,7 @@ const CardShape = z.object({
   day: z.string().optional(),
   time: z.string().optional(),
   happensOn: z.string().optional(),
-  countsAs: z.enum(countsAsKinds).optional().describe("A promise's kind; none on a promise for just you"),
+  countsAs: z.enum(countsAsKinds).optional(),
   friendIds: z.array(z.string()).describe("A promise's friends, or a reminder's or note's one friend"),
   unknownNames: z.array(z.string()).describe('Names that aren\'t exactly one of your friends: "Who is Lily?"'),
   pings: z.array(Ping).optional(),

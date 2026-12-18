@@ -41,13 +41,7 @@ export type CardForm =
 
 // A card as the app gets it: friends by id.
 export type Card =
-  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings" | "countsAs"> & {
-      // None on a promise for just you, as on the New promise sheet ("Me").
-      countsAs?: CountsAs;
-      pings: Ping[];
-      friendIds: string[];
-      unknownNames: string[];
-    })
+  | (Omit<Extract<CardForm, { kind: "promise" }>, "friends" | "pings"> & { pings: Ping[]; friendIds: string[]; unknownNames: string[] })
   | (Omit<Extract<CardForm, { kind: "reminder" }>, "friend" | "pings"> & { pings: Ping[]; friendId: string | null; unknownNames: string[] })
   | { kind: "note"; line: string; friendId: string | null; unknownNames: string[] };
 
@@ -158,6 +152,8 @@ interface Context {
   friends: { id: string; shortName: string }[];
   today: string;
   timeZone: string;
+  // The chat's open cards; a card's ref "1" is the first (tell.ts, checked).
+  cards: { kind: string }[];
 }
 
 // Your friends' ids for these names (friendFor: the same name, or one small slip from it), the names that are none
@@ -254,12 +250,12 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
     // A new card Nudge put nobody on is for the friends its words name ("Send Jeun a photo"); a change keeps the
-    // friends Nudge gave, so "Sam can't come" never puts Sam back from the title "Dinner with Noah and Sam".
-    const change = "ref" in card && card.ref !== null && card.ref !== undefined;
+    // friends Nudge gave, so "Sam can't come" never puts Sam back from the title "Dinner with Noah and Sam". A change
+    // is a ref to an open promise, as tell.ts keeps it: a reminder made a promise is a new card.
+    const change = "ref" in card && card.ref != null && context.cards[Number(card.ref) - 1]?.kind === "promise";
     const friendIds = ids.length === 0 && unknown.length === 0 && !change ? friendsInWords(what, context.friends, []).slice(0, FRIENDS_MAX) : ids;
-    const { countsAs, ...rest } = withoutNames(card);
-    const forYou = friendIds.length === 0 && unknown.length === 0;
-    return { ...rest, ...(forYou ? {} : { countsAs }), what, details, day, time, pings, needed: [...needed], friendIds, unknownNames: unknown };
+    // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
+    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds, unknownNames: unknown };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Emptied by the cut (fitted): the card asks for the words.

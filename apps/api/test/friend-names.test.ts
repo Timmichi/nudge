@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendFor, namedIn, spelledAs } from "../src/rules/friend-names.js";
+import { friendFor, mentionedIn, namedIn, spelledAs } from "../src/rules/friend-names.js";
 
 // Which friend a name means (specs/010-nudge-agent, "The AI calls"). Friends as in the evals (Noah, Jeun, Priya, Mom,
 // Ana), plus Ken to show short names.
@@ -66,5 +66,19 @@ describe("namedIn", () => {
     expect(namedIn("Call Sam", sams)).toEqual([]);
     expect(namedIn("Call Sam K. tonight", sams).map((f) => f.id)).toEqual(["a"]);
     expect(namedIn("Call Sam", [{ id: "a", shortName: "Sam" }, { id: "b", shortName: "sam" }])).toEqual([]);
+  });
+
+  // From /code-review of #590. Break: "Call Sam K." putting Sam on too, a friend in a script with no capitals (or saved
+  // in lowercase) never found, or "ideas for Noah and Sam" with two Noahs read as about Sam alone.
+  it("takes the longest name, finds names with no capitals, and tells a message about two friends from one", () => {
+    const sam = [{ id: "a", shortName: "Sam" }, { id: "b", shortName: "Sam K." }];
+    expect(namedIn("Call Sam K.", sam, true).map((f) => f.id)).toEqual(["b"]);
+    expect(namedIn("Call Sam, then Sam K.", sam, true).map((f) => f.id)).toEqual(["a", "b"]);
+    expect(namedIn("给李明打电话", [{ id: "l", shortName: "李明" }], true).map((f) => f.id)).toEqual(["l"]);
+    expect(namedIn("Call Ana", [{ id: "l", shortName: "李明" }], true)).toEqual([]);
+    expect(namedIn("Send jeun a photo", [{ id: "j", shortName: "jeun" }], true).map((f) => f.id)).toEqual(["j"]);
+    const noahs = [{ id: "a", shortName: "Noah" }, { id: "b", shortName: "Noah" }, { id: "s", shortName: "Sam" }];
+    expect(namedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["s"]);
+    expect(mentionedIn("ideas for Noah and Sam", noahs).map((f) => f.id)).toEqual(["a", "b", "s"]);
   });
 });

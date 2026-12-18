@@ -505,7 +505,6 @@
                       "type": "string"
                     },
                     "countsAs": {
-                      "description": "A promise's kind; none on a promise for just you",
                       "type": "string",
                       "enum": [
                         "text",
@@ -1109,7 +1108,6 @@
                       "type": "string"
                     },
                     "countsAs": {
-                      "description": "A promise's kind; none on a promise for just you",
                       "type": "string",
                       "enum": [
                         "text",

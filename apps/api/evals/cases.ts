@@ -420,9 +420,9 @@ const ideasAndDrafts: Case[] = [
     say: "ideas for Sam",
     check: (r) => [kindIs(r, "ideas"), r.ideas.length === 3 ? null : `${String(r.ideas.length)} ideas, not 3`, forWhoItSays(r, FRIENDS, "Sam")],
   }),
-  // Tim, 2026-12-18 (TestFlight): "What can I do" with no friend named. No idea is for a friend nobody named, one that
-  // names a friend is for them, and none is "Just you" with a Counts as. (A bare "What can I do" in a new chat reads as
-  // off topic; Tim's chat had more before it.)
+  // Tim, 2026-12-18 (TestFlight): "What can I do" with no friend named. No idea is for a friend nobody named, and one
+  // that names a friend is for them. (A bare "What can I do" in a new chat reads as off topic; Tim's chat had more
+  // before it.)
   chat({
     id: "ideas-no-friend",
     group: "Ideas and drafts",
