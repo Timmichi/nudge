@@ -27,7 +27,8 @@ struct HomeView: View {
     /// The chat with Nudge (spec 010): kept while the app runs, and on the phone until New chat or 3 AM.
     @State private var chat: ChatStore
     @State private var chatShown = false
-    /// The chat opened from the action bar: its box gets the keyboard. Opened by a send, it doesn't.
+    /// The chat opened from the action bar, or sent from the box on the keyboard: its box gets the keyboard. Opened by
+    /// itself (the consent card, the crisis screen), it doesn't.
     @State private var chatTyping = false
     /// Talking to Nudge (spec 010, "Speaking"): one microphone, for the chat's box and Today's.
     @State private var speaking: Speaking
@@ -133,6 +134,11 @@ struct HomeView: View {
                         chrome: chrome, speaking: speaking, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onSend: { text in
+                            // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
+                            guard !chatShown else { return }
+                            // The chat's box takes the keyboard over from the box it was sent from, so it never goes
+                            // down (Tim, 2026-12-18).
+                            chatTyping = true
                             chatShown = true
                             Task { await chat.send(text) }
                         },
@@ -203,10 +209,10 @@ struct HomeView: View {
                     }
                 }
                 .onChange(of: today.sheet?.id) { if let height = today.sheet?.height { sheetHeight = height } }
-                // Waits for any other sheet to close first.
+                // Waits for any other sheet, and the chat, to close first.
                 .nudgeSheet(
                     isPresented: Binding {
-                        checkIn.shown && today.sheet == nil && !addFriendShown
+                        checkIn.shown && today.sheet == nil && !addFriendShown && !chatShown
                     } set: {
                         if !$0 { checkIn.shown = false }
                     }, height: .fit
@@ -221,7 +227,12 @@ struct HomeView: View {
                             withAnimation(NudgeMotion.chrome(reduceMotion: reduceMotion)) { chrome.boxOpen = true }
                         })
                 }
-                .nudgeSheet(isPresented: $chatShown, height: .full) {
+                // The chat grows out of the box it was sent from, or the action bar's pill or orb, and shrinks back into
+                // the pill or orb (spec 010, "Opening and closing").
+                .nudgeGrowingPage(
+                    isPresented: $chatShown,
+                    from: chatShown && chrome.boxOpen ? chrome.boxFrame : chrome.barFrame
+                ) {
                     ChatSheet(
                         store: chat, speaking: speaking, friends: friends, photos: photos,
                         loadPlans: { [api, today] in
@@ -242,7 +253,20 @@ struct HomeView: View {
                 .onChange(of: chat.crisisShown) { _, shown in if shown { chatShown = true } }
                 // Only the action bar's reopen gives the chat the keyboard; any other opening doesn't (from
                 // /code-review: it rose over the consent card).
-                .onChange(of: chatShown) { _, shown in if !shown { chatTyping = false } }
+                .onChange(of: chatShown) { _, shown in
+                    guard !shown else { return }
+                    let sentFromBox = chatTyping && chrome.boxOpen
+                    chatTyping = false
+                    // The box it was sent from stayed open under the chat, words and all; the pill is back before
+                    // the chat shrinks into it.
+                    guard sentFromBox else { return }
+                    var quietly = Transaction()
+                    quietly.disablesAnimations = true
+                    withTransaction(quietly) {
+                        chrome.draft = ""
+                        chrome.boxOpen = false
+                    }
+                }
                 // The first real send asks once, in the chat (spec 010, decision 8), so it opens for it too.
                 .onChange(of: chat.waitingOnConsent != nil) { _, waiting in if waiting { chatShown = true } }
                 // The chat names your friends, words days by the server's today, and a saved card shows on Today,

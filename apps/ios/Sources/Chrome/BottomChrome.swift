@@ -14,7 +14,8 @@ struct BottomChrome: View {
     let remindersLeft: Int?
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
-    /// Send: the words go to the chat, which opens (spec 010).
+    /// Send: the words go to the chat, which grows out of the box (spec 010). The box stays open under the chat with the
+    /// words, keeping the keyboard until the chat's own box takes it; closing the chat empties and closes it.
     let onSend: (String) -> Void
     /// What isn't built yet says so (talking until F9's I4, reminders until F11).
     let onSoon: (String) -> Void
@@ -108,16 +109,14 @@ struct BottomChrome: View {
         onSoon(words)
     }
 
-    /// Send: the box closes empty and the chat opens with the words. Over 2,000 characters they stay in the box and a
-    /// line says so (spec 010, decision 9).
+    /// Send: the chat grows out of the box with the words; the box empties as the chat closes. Over 2,000 characters
+    /// they stay in the box and a line says so (spec 010, decision 9).
     private func send() {
         let text = chrome.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard ChatCalls.length(text) <= ChatCalls.longest else {
             return soon(ChatWords.tooLong(ChatCalls.length(text)))
         }
-        withAnimation(motion) { chrome.boxOpen = false }
-        chrome.draft = ""
         onSend(text)
     }
 
@@ -167,6 +166,11 @@ struct BottomChrome: View {
                 HStack(spacing: NudgeChrome.gap) {
                     ActionBar(onType: tapBar, onSpeak: speak)
                         .glassEffectID("entry", in: glass)
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .global)
+                        } action: {
+                            chrome.barFrame = $0
+                        }
                     RemindersButton(left: remindersLeft, open: chrome.trayOpen) {
                         withAnimation(motion) { chrome.trayOpen.toggle() }
                     }
@@ -191,6 +195,11 @@ struct BottomChrome: View {
             }
             Spacer(minLength: 0)
             ActionOrb(action: tapBar).glassEffectID("entry", in: glass)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    chrome.barFrame = $0
+                }
             SearchButton { withAnimation(motion) { chrome.searchOpen = true } }.glassEffectID("search", in: glass)
         }
     }
@@ -214,6 +223,11 @@ struct BottomChrome: View {
                 // opens can land before the field exists, so it's set again once the box is on screen.
                 .onAppear { typing = true }
             }
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            chrome.boxFrame = $0
         }
         // Putting the box away while talking, or while the mic starts, throws the recording away.
         .onDisappear { if let speaking { Task { await speaking.cancel(in: .today) } } }
