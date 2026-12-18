@@ -91,9 +91,10 @@ decision, with their own tests).
 
 ## Changing a card by hand
 
-Decided 2026-12-17 (board "Exploring · editing a chat card in place", last row). Every part of a promise card in the
-chat can be changed right there, and all of it happens at the bottom of the chat, where the keyboard lives. The card
-never changes size. It behaves like the New promise sheet (`specs/014-quick-promise`) wherever it can.
+Decided 2026-12-17 (board "Exploring · editing a chat card in place", last row). Every part of a promise card Nudge
+proposed in the chat, not saved yet, can be changed right there, and all of it happens at the bottom of the chat,
+where the keyboard lives. The card never changes size. It behaves like the New promise sheet
+(`specs/014-quick-promise`) wherever it can.
 
 - **The card.** Every part is a row of one height, filled or empty: the words, who, the day, the time, Counts as, the
   reminder (once `specs/012-reminders` I6 adds it to promises) and Details. Long words end in "…". An empty time reads
@@ -105,25 +106,28 @@ never changes size. It behaves like the New promise sheet (`specs/014-quick-prom
     not to Nudge.", and ×. Return keeps the words; in Details it adds a line, and the box grows up to 5 lines, over
     the chat. Anything you had half typed to Nudge comes back after.
   - The day, the time and who: the same bar with × and ✓, saying what it was ("Was Fri, Dec 18"), over a tray in
-    the keyboard's place and at its height: the day picker, the time wheel with "Remove the time", or the faces with
-    their line.
+    the keyboard's place and at its height (the last keyboard's, or 322 pt before one has shown): the day picker, the
+    time wheel with "Remove the time", or the faces with their line. The tray rises over the chat, which doesn't
+    reflow.
   - Counts as: iOS's menu, as on the sheet. Picking is the change.
-- **Keep or put back.** ✓, Return on the words, or a tap or drag on the chat above keeps the change; × puts the card
-  back as it was. Words left empty get their old words back. A change by hand glows like one by talking, with no
-  line in the chat.
+- **Keep or put back.** On the words and Details, ✓, Return on the words, or a tap or drag on the chat above keeps the
+  change. On a tray only ✓ keeps it, so a day tapped to see what's on it is never kept by mistake; × or a tap on the
+  chat puts it back. × always puts the card back as it was. Words left empty get their old words back. A change by
+  hand glows like one by talking, with no line in the chat; an earlier change's Undo then says "You changed that card
+  since. Change it on the card."
 - **Who** follows the sheet's rules: Me or friends, never both; at most 5 friends; with nobody picked the row asks
-  "Who's it for?" and Promise it waits. When the words still name a friend taken off, "Remove the name" offers to
-  take it out.
+  "Who's it for?" and Promise it waits. When the words still name a friend taken off, "Remove the name" under the
+  faces offers to take it out. Lines that would grow the card (the sheet's "Sounds like a gift") wait (Later).
 - **The day tray** opens on the week of the day picked: big days with who's already on each, swiped sideways for
   other weeks; under it what's already on the picked day, 3 lines then "Show all 5", or "Nothing on Sun 20 yet.".
   "Show month" raises the tray over the chat for the whole month; "Show week", ✓ or × brings it down.
 - **No jumping** (Tim: "Minimal jumping."). The tray is the keyboard's height, so going from typing to a picker
   moves nothing. The chat scrolls only when the part tapped would be hidden, and only by that much. "Show month"
   covers the chat without pushing it. Saving swaps only the button's row for the saved line. New messages add only
-  at the bottom, and while a part is open nothing is sent to Nudge.
+  at the bottom. While a part is open nothing is sent to Nudge, and Promise it waits until it's kept or put back.
 - **Helpful, not wordy.** When a promise card has no time, the app adds "Add a time?" after Nudge's line, a link that
-  opens the time tray. At most one offer, and none when every part is filled. A missing day stays Nudge's question
-  ("Which day do you want to call Noah?"). The offer is the app's, so the AI and the API don't change.
+  opens the time tray. At most one offer, and none when every part is filled; a missing part Nudge must have shows
+  Needed (item 6). The offer is the app's, so the AI and the API don't change.
 
 ## Keeping it safe (approved 2026-12-14)
 
@@ -312,6 +316,7 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   so they wait for its own PR and Tim's OK. Until then Send gives the Too long line.
 - The mic in the Text draft's Change it field: Tim approved the Text draft with "no mic in the field until F9", so it
   changes that piece and waits for its own PR and his OK.
+- "Sounds like a gift · Count it as Give" on a chat card: it would grow the card, so it waits for a place that doesn't.
 - Report on a Text draft, somewhere other than press and hold (that moves the cursor in its words).
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
