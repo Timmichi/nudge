@@ -94,8 +94,8 @@ decision, with their own tests).
   last 10 turns.
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a glass pill floats centred above the
   box and its chips: "Latest ⌄", or "2 new ⌄" when 2 messages came while you were up there. Tapping it scrolls
-  smoothly to the bottom and it fades; it hides again near the bottom. It floats, so nothing moves, and it hides
-  while a part of a card is being changed (Tim, 2026-12-17).
+  smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you to the newest. It
+  floats, so nothing moves, and it hides while a part of a card is being changed (Tim, 2026-12-17).
 
 ## Changing a card by hand
 
@@ -126,13 +126,16 @@ where the keyboard lives. The card never changes size. It behaves like the New p
 - **Who** follows the sheet's rules: Me or friends, never both; at most 5 friends; with nobody picked the row asks
   "Who's it for?" and Promise it waits. When the words still name a friend taken off, "Remove the name" under the
   faces offers to take it out. Lines that would grow the card (the sheet's "Sounds like a gift") wait (Later).
-- **The day tray** opens on the week of the day picked: big days with who's already on each, swiped sideways for
+- **The day tray** opens on the week of the day picked (today, picked, when the card has no day yet, as the time wheel
+  opens on 6 PM): big days with who's already on each, swiped sideways for
   other weeks; under it what's already on the picked day, 3 lines then "Show all 5", or "Nothing on Sun 20 yet.".
   "Show month" raises the tray over the chat for the whole month; "Show week", ✓ or × brings it down.
 - **No jumping** (Tim: "Minimal jumping."). The tray is the keyboard's height, so going from typing to a picker
   moves nothing. The chat scrolls only when the part tapped would be hidden, and only by that much. "Show month"
   covers the chat without pushing it. Saving swaps only the button's row for the saved line. New messages add only
-  at the bottom. While a part is open nothing is sent to Nudge, and Promise it waits until it's kept or put back.
+  at the bottom. While a part is open nothing is sent to Nudge, and Promise it waits until it's kept or put back;
+  while Nudge is answering, no part opens, so its answer can't change a card under your hands. A tray opened with
+  the keyboard down takes the keyboard's place all the same.
 - **Helpful, not wordy.** When a promise card has no time, the app adds "Add a time?" after Nudge's line, a link that
   opens the time tray. At most one offer, and none when every part is filled; a missing part Nudge must have shows
   Needed (item 6). The offer is the app's, so the AI and the API don't change.
