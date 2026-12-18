@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inTheHourAfter, reviewNote, stillOpenNote } from "../src/rules/notifications.js";
+import { checkInNote, inTheHourAfter, reviewNote, stillOpenNote } from "../src/rules/notifications.js";
 
 // Nudge's own notifications (specs/012-reminders, spec 9): when they're due and what they say.
 describe("inTheHourAfter", () => {
@@ -37,5 +37,16 @@ describe("the words", () => {
       { title: "Basketball with Sam is still open", body: "Answer by 3 AM", open: "today" },
       "And 1 more · answer by 3 AM",
     ]);
+  });
+
+  // Spec 9: "Check-in closes at 8:40 PM" with what's left ("Basketball with Sam and 2 more from Monday"). Break: the
+  // time in 24 hours, or the day as a date.
+  it("says when the check-in closes and what's left", () => {
+    const basketball = { text: "Basketball", friend: "Sam" };
+    expect(checkInNote("20:40", "2026-12-14", [basketball, basketball, basketball])).toEqual({
+      title: "Check-in closes at 8:40 PM",
+      body: "Basketball with Sam and 2 more from Monday",
+      open: "check_in",
+    });
   });
 });
