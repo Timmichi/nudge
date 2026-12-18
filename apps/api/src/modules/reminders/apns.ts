@@ -133,7 +133,9 @@ function post(
     request.on("data", (chunk: string) => {
       body += chunk;
     });
-    request.on("end", () => resolve({ status, body }));
+    request.on("end", () => {
+      resolve({ status, body });
+    });
     request.on("error", reject);
     request.end(payload);
   });

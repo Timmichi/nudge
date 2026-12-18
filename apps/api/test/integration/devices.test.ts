@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 const owners = async (token: string) =>
-  (await pool.query("select user_id as \"userId\", environment from devices where token = $1", [token])).rows;
+  (await pool.query<{ userId: string; environment: string }>("select user_id as \"userId\", environment from devices where token = $1", [token])).rows;
 
 describe("POST /v1/devices", () => {
   // Plan.md: upserted by token, so a phone signed in to another account since gets only that account's pings, and a
