@@ -111,6 +111,8 @@ enum ChatWords {
     static let couldntSave = "Couldn't save · Try again"
     static let changedSince = "That card changed again since. Undo its newest change first."
     static let changedByHand = "You changed that card since. Change it on the card."
+    /// The one offer after Nudge's line when its card has no time (spec 010, "Helpful, not wordy").
+    static let addATime = "Add a time?"
 
     /// The three a new chat offers, different each time, with your friends' names where it can (spec 010, item 11).
     static func suggestions(friends: [String]) -> [String] {

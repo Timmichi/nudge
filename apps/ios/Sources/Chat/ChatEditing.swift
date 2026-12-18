@@ -62,6 +62,52 @@ extension ChatStore {
         change { $0.time = time }
     }
 
+    /// Who's on the card while the who tray is open, by the New promise sheet's rules.
+    var who: WhoPick? {
+        guard edit?.part == .friends, let card = editedCard else { return nil }
+        return Self.who(card)
+    }
+
+    /// A face tapped on the who tray: added or taken off by the New promise sheet's rules (Me or friends, at most 5).
+    /// Nobody picked asks "Who's it for?" and Promise it waits. Picking anyone answers "Who is Lily?" too.
+    func tapFace(_ id: String) {
+        guard var who else { return }
+        let before = who
+        who.tap(id)
+        // A tap the rules refuse (Me while friends are on it, a sixth friend) changes nothing, "Who is Lily?" included.
+        guard who != before else { return }
+        change { card in
+            card.friendIds = who.friendIds
+            card.unknownNames = []
+            card.needed.removeAll { $0 == "friends" }
+            if who.choosing { card.needed.append("friends") }
+        }
+    }
+
+    /// The friends taken off whose names the words still say: "Remove the name" offers to take them out.
+    var namesLeftInWords: [String] {
+        guard let edit, edit.part == .friends, let card = editedCard else { return [] }
+        let removed = edit.before.friendIds.filter { !card.friendIds.contains($0) }.map(name)
+        return removed.filter { WhatField.namesFound(in: card.what, names: [$0]) }
+    }
+
+    /// "Remove the name": the friends taken off leave the words too.
+    func removeNamesFromWords() {
+        let names = namesLeftInWords
+        guard !names.isEmpty else { return }
+        change { $0.what = WhatField.removingNames(names, from: $0.what) }
+    }
+
+    /// Counts as picked from its menu: picking is the change, with no tray (spec 010, as on the New promise sheet).
+    func pick(countsAs kind: CountsAs, on id: UUID) {
+        guard edit == nil, !saving.contains(id), let before = openPromise(id), before.kindOfPromise != kind else {
+            return
+        }
+        var card = before
+        card.countsAs = kind.rawValue
+        handChanged(id, from: before, to: card)
+    }
+
     /// ✓, Return on the words, or (for the words and Details) a tap outside: the change stays on the card and glows.
     /// Words left empty get their old words back, as a promise needs words.
     func keepEdit() {
@@ -95,7 +141,28 @@ extension ChatStore {
         if edit.typed { keepEdit() } else { putBack() }
     }
 
+    /// The card whose missing time Nudge's line `lineId` offers to add ("Add a time?"), if any: the first card under the
+    /// line, while it's a promise not saved, with no time and nothing Nudge still needs. At most one offer, and none
+    /// when every part is filled.
+    func timeOffer(after lineId: UUID) -> UUID? {
+        guard let line = items.firstIndex(where: { $0.id == lineId }), case .nudge(_, true, _) = items[line].body,
+            items.indices.contains(line + 1), case .card(let card, nil) = items[line + 1].body,
+            card.kind == .promise, card.time == nil,
+            // Nudge is already asking for a part it must have: that shows Needed, and no second question.
+            card.needed.isEmpty, card.unknownNames.isEmpty
+        else { return nil }
+        return items[line + 1].id
+    }
+
     // MARK: Helpers
+
+    /// Who a card is for, as the New promise sheet's faces see it: its friends, Me for a promise just for you, or
+    /// nobody yet.
+    static func who(_ card: ProposedCard) -> WhoPick {
+        if !card.friendIds.isEmpty { return WhoPick(picked: card.friendIds) }
+        let nobody = card.needed.contains("friends") || !card.unknownNames.isEmpty
+        return WhoPick(picked: nobody ? [] : [WhoPick.me])
+    }
 
     private func openPromise(_ id: UUID) -> ProposedCard? {
         guard let item = items.first(where: { $0.id == id }), case .card(let card, nil) = item.body,
