@@ -69,6 +69,8 @@ struct ChatItem: Codable, Equatable, Identifiable, Sendable {
         /// The card's `actionId` before this message, which Undo puts back with the card, for Report.
         var beforeActionId: String?
         var undone = false
+        /// The card was changed by hand since: Undo says so instead. Optional, so chats kept before it still load.
+        var byHand: Bool?
     }
 
     enum Body: Codable, Equatable, Sendable {
@@ -108,6 +110,7 @@ enum ChatWords {
     static let tooMany = "That's 5 messages in a minute. Wait a minute, then send it again."
     static let couldntSave = "Couldn't save · Try again"
     static let changedSince = "That card changed again since. Undo its newest change first."
+    static let changedByHand = "You changed that card since. Change it on the card."
 
     /// The three a new chat offers, different each time, with your friends' names where it can (spec 010, item 11).
     static func suggestions(friends: [String]) -> [String] {
