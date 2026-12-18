@@ -71,6 +71,7 @@ const ask = (text: string, about: TellAsk["about"] = null): TellAsk => ({
   date: "2031-07-16",
   time: "15:00",
   timeZone: "America/New_York",
+  clock: NOW,
   pinned: null,
   turns: [],
   cards: [],

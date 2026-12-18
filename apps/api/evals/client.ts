@@ -77,9 +77,14 @@ export class Account {
     private readonly token: string,
     readonly id: string,
     private readonly pool: pg.Pool,
-    // The account's Nudge day: a Wednesday (evalDay).
-    readonly today: string,
+    // Pretend days, so its day is a Wednesday when it signs up (evalDay).
+    private readonly daysAhead: number,
   ) {}
+
+  // The account's Nudge day now, as the server reads it: past 3 AM in a long run it moves on, there too.
+  today(): string {
+    return new Date(Date.parse(`${nudgeToday(new Date())}T12:00:00Z`) + this.daysAhead * 86_400_000).toISOString().slice(0, 10);
+  }
 
   async call(method: string, path: string, body?: Body): Promise<{ status: number; json: Body }> {
     const response = await fetch(`${this.api}${path}`, {
@@ -149,7 +154,7 @@ export class Account {
   // A Text promise for a friend today, then Show up now's draft for it: the first one, or a change of `current`.
   async draft(friend: string, what: string, details: string, change?: { asked: string; current: string }): Promise<Draft> {
     const id = randomUUID();
-    await this.must("POST", "/v1/bubbles", { id, text: what, details, countsAs: "text", day: this.today, friendIds: [this.friend(friend)] });
+    await this.must("POST", "/v1/bubbles", { id, text: what, details, countsAs: "text", day: this.today(), friendIds: [this.friend(friend)] });
     const body = { actionId: randomUUID(), friendId: this.friend(friend), ...(change && { change: change.asked, current: change.current }) };
     let sent = await this.call("POST", `/v1/bubbles/${id}/draft`, body);
     if (sent.status === 409 && sent.json.error === "nudge_unavailable") {
@@ -189,7 +194,7 @@ export async function signUp(
 ): Promise<Account> {
   const { id, token } = await signIn();
   const day = evalDay(new Date());
-  const account = new Account(api, token, id, pool, day.today);
+  const account = new Account(api, token, id, pool, day.daysAhead);
   await account.must("PUT", "/v1/me", { timeZone: TIME_ZONE });
   // Pretend days, as staging's Next day sets them: the Mac's API reads them (APP_ENV=local), so its today is the same.
   const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);
