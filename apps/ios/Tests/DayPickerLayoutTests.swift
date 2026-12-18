@@ -36,8 +36,10 @@ import UIKit
     }
 
     /// Any day from today on can be picked, whatever day the card is on; earlier days can't (spec 010: the New promise
-    /// sheet's rules). Tim's case: today Fri Dec 18, the card on Sat Dec 26. Break: the first pickable day becoming the
-    /// card's day, or tomorrow, so the days between are faded.
+    /// sheet's rules), with today the server's. Example: today Fri Dec 18, the card on Sat Dec 26. Break: the first
+    /// pickable day becoming the card's day, or tomorrow, so the days between are faded. (In Tim's screenshot of
+    /// 2026-12-18 the days up to the 26th were faded because the app had been moved ahead to the 26th with "+7 days"
+    /// and "Next day": right for that today.)
     @Test func daysFromTodayOnCanBePicked() {
         #expect(!DayPicker.canPick("2026-12-17", today: Self.today))
         #expect(!DayPicker.canPick("2026-11-30", today: Self.today))
