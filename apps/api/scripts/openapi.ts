@@ -7,6 +7,7 @@ import type { BubbleStore } from "../src/modules/today/bubbles.js";
 import type { NoteStore } from "../src/modules/notes/lines.js";
 import type { ReminderStore } from "../src/modules/reminders/store.js";
 import type { ReminderAnswers } from "../src/modules/reminders/answers.js";
+import type { DeviceStore } from "../src/modules/reminders/devices.js";
 import type { UserStore } from "../src/modules/me/users.js";
 import type { NudgeMaker } from "../src/modules/nudges/night.js";
 import type { PretendDays } from "../src/modules/nudges/pretend-days.js";
@@ -40,7 +41,7 @@ const noNotes: NoteStore = {
   remember: () => Promise.reject(new Error("not used")),
   rememberAll: () => Promise.reject(new Error("not used")),
 };
-const noReminders = new Proxy({} as ReminderStore & ReminderAnswers, {
+const noReminders = new Proxy({} as ReminderStore & ReminderAnswers & DeviceStore, {
   get: (_store, key) => (key === "then" ? undefined : () => Promise.reject(new Error("not used"))),
 });
 
