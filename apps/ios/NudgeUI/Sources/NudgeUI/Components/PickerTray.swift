@@ -18,7 +18,8 @@ public struct PickerTray<Picker: View>: View {
     /// - Parameters:
     ///   - title: "Changing the day", "Changing the time", "Changing who it's for".
     ///   - detail: what's picked and what it was ("Sat, Dec 19 · was Fri, Dec 18", "Was 7:00 PM").
-    ///   - height: the keyboard's height: the least the picker's part takes.
+    ///   - height: the least the whole tray takes, bar included: the height of what it replaces (the chips, the box and
+    ///     the keyboard), so its top sits where the chips were and the chat doesn't move (from /code-review).
     ///   - cancel: ×: the part goes back as it was.
     ///   - keep: ✓: keeps what's picked.
     public init(
@@ -39,8 +40,8 @@ public struct PickerTray<Picker: View>: View {
             EditBar(title: title, detail: detail, cancel: cancel, keep: keep)
             picker
                 .padding(.horizontal, NudgeSheetSpace.side).padding(.top, NudgeSpace.m).padding(.bottom, NudgeSpace.xxl)
-                .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
         }
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .top)
         .clipShape(shape)
         .background(
             shape.fill(NudgeColor.softPage).shadow(color: NudgeColor.softShadow.opacity(0.6), radius: 10, y: -4)
