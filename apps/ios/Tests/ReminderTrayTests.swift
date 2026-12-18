@@ -51,6 +51,15 @@ import Testing
         #expect(server.requests.count == 1)
     }
 
+    // The question names a ping as the tray's row does: 1 AM on Tuesday is still Monday's Nudge day, so "1 AM". Break:
+    // the question comparing calendar days, asking about "tomorrow at 1 AM" while the row says "1 AM".
+    @Test func theQuestionNamesAPingAfterMidnightAsTheRowDoes() {
+        let late = ReminderItem.Ping(day: "2026-12-15", time: "01:00")
+        #expect(KeepReminderSheet.words(late, today: "2026-12-14") == "1 AM")
+        #expect(
+            KeepReminderSheet.words(.init(day: "2026-12-15", time: "09:00"), today: "2026-12-14") == "tomorrow at 9 AM")
+    }
+
     // Spec 4 and 5: a tick with nothing still to come leaves the tray at once with the Undo pill; Undo sends the same
     // action id back and it returns. Break: Undo going to the bubbles' route, or the row staying while it saves.
     @Test func tickThenUndo() async throws {

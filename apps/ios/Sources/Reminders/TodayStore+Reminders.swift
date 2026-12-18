@@ -27,7 +27,7 @@ extension TodayStore {
             return false
         }
         Task {
-            if pause > .zero { try? await Task.sleep(for: pause) }
+            if pause > .zero { try? await clock.sleep(for: pause) }
             await markDone(reminder)
         }
         return true
@@ -46,7 +46,8 @@ extension TodayStore {
 
     /// New day on "Still need it?" (spec 5): one ping that day at 9 AM, or No day yet, out of the tray to Coming up.
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
-        let today = board?.days.first?.date ?? NudgeDay.of(.now)
+        // Today's day, or the phone's if Today wasn't read since the day turned: never a day already gone.
+        let today = max(board?.days.first?.date ?? "", NudgeDay.of(.now))
         let day = choice.day(from: today)
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
@@ -65,7 +66,8 @@ extension TodayStore {
         } then: { [weak self] _ in
             self?.show(
                 .note("Deleted", detail: "In Settings → Recently deleted for 30 days"),
-                undo: Undo(bubbleId: reminder.id, changeId: reminder.id, reminder: .delete))
+                // The pill's own id: deleting it again after an Undo gets a new pill with its full 6 s.
+                undo: Undo(bubbleId: reminder.id, changeId: UUID().uuidString, reminder: .delete))
         }
     }
 
