@@ -365,7 +365,7 @@ function tellRequest(ask: TellAsk, masked: string[]): MessageCreateParamsNonStre
 function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date): Told | null {
   const answer = form.answer;
   if ("cards" in answer) {
-    const cards = checkedCards(answer.cards, ask, (text) => putBack(text, kept), now);
+    const cards = checkedCards(answer.cards, ask, (text) => putBack(text, kept), now, [...kept.values()]);
     if (cards === null) return null;
     // A ref is kept only when it names a card the app sent, of the same kind, and for one card: the app replaces that
     // card with this one. A promise made a reminder is a new card (from /code-review).
@@ -386,7 +386,7 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
   if ("ideas" in answer) {
     // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts).
     const ideas = answer.ideas.map((idea) => {
-      const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), fitsTitle);
+      const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), fitsTitle, [...kept.values()]);
       return { ...idea, text: what, details };
     });
     if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
