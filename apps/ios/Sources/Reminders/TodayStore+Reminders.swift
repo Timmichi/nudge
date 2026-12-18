@@ -46,8 +46,7 @@ extension TodayStore {
 
     /// New day on "Still need it?" (spec 5): one ping that day at 9 AM, or No day yet, out of the tray to Coming up.
     func newDay(_ reminder: ReminderItem, _ choice: ReminderNewDay) async {
-        // Today's day, or the phone's if Today wasn't read since the day turned: never a day already gone.
-        let today = max(board?.days.first?.date ?? "", NudgeDay.of(.now))
+        let today = board?.days.first?.date ?? NudgeDay.of(.now)
         let day = choice.day(from: today)
         let actionId = UUID().uuidString
         let started = ContinuousClock.now
