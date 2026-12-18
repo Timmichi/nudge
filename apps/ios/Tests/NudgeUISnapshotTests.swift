@@ -93,19 +93,21 @@ struct NudgeUISnapshotTests {
         try await assertSnapshot(lines.frame(height: 200).background { NudgeChatPage() }, named: "chat-page", .light)
     }
 
-    /// The chat's promise cards (frames `Tell/review`, `Tell/one-thing`; spec 010, items 1 and 5): one with its words
-    /// and day lit after a change, one waiting on its day with Promise it off. Break: the AI tag leaving a card, a
-    /// needed part losing "Needed", or the lit rows losing their wash. (The wash's rounded corners on What are under the
-    /// 0.1% the check allows.)
+    /// The chat's promise cards (frames `Tell/review`, `Tell/one-thing`; spec 010, items 1 and 5, and "Changing a card by
+    /// hand"): one with everything filled and its day lit after a change; one with no time or details, its words being
+    /// changed. Break: the AI tag leaving a card, a needed part losing
+    /// "Needed", an empty time or details row leaving the card (it would change size), "Add a time" in strong ink, long
+    /// words wrapping to a second line, or the part being changed losing its pink.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
             ChatCardsStates([.promises]), named: "chat-cards-\(scheme == .dark ? "dark" : "light")", scheme)
     }
 
-    /// The chat's note card and saved cards (frame `Tell/news · note and reminder`; spec 010, item 6): a note line
-    /// with who it's tagged, and the one line a card becomes once saved. Break: the note losing "Goes in today's note",
-    /// or a saved card growing back to its fields.
+    /// A promise card waiting on its day while the day is picked (spec 010, item 6, and "Changing a card by hand"), the
+    /// chat's note card and saved cards (frame `Tell/news · note and reminder`): a note line with who it's tagged, and
+    /// the one line a card becomes once saved. Break: the waiting day losing "Needed" or its pink, the note losing
+    /// "Goes in today's note", or a saved card growing back to its fields.
     @Test(arguments: [ColorScheme.light, .dark])
     func chatNoteCards(_ scheme: ColorScheme) async throws {
         try await assertSnapshot(
