@@ -13,10 +13,15 @@ extension TodayStore {
     /// "Make it a promise" in a reminder's menu: the promise card with its words, its friend and its day; saving the
     /// promise marks the reminder done (specs/012-reminders, "Smaller rules").
     func makePromise(from reminder: ReminderItem, friend: FriendItem?) {
+        // Their friend not loaded yet: never a promise to yourself in their place.
+        if reminder.friendId != nil, friend == nil {
+            return show(.note("Couldn't open the promise", detail: "Your friends are still loading. Try again."))
+        }
         let with = friend.map {
             [PromiseItem.Friend(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open")]
         }
-        sheet = .card(.new(with ?? [], text: reminder.what, day: reminder.day, from: reminder))
+        // A promise's title is shorter than a reminder's: cut to fit, as the chat's cards are.
+        sheet = .card(.new(with ?? [], text: WhatField.fitted(reminder.what), day: reminder.day, from: reminder))
     }
 
     /// The promise made from it is saved: the reminder is done, quietly (the promise is what you'll see now).

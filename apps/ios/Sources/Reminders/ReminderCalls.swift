@@ -78,9 +78,10 @@ enum ReminderCalls {
         } catch { return Saving.thrown(error) }
     }
 
-    /// PATCH /v1/reminders/:id: sends only what the card changed from `was`. Pings replace the ones not sent yet; a
-    /// sent one stays as it is. Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one.
-    static func change(_ api: Client, _ was: ReminderItem, to fields: ReminderDraft) async
+    /// PATCH /v1/reminders/:id: sends only what the card changed from `was`. Pings replace the ones still to come; a
+    /// sent one stays as it is, and so does one whose time came since Today was read (the server sends it, or has).
+    /// Clearing who it's for or WHEN IT HAPPENS removes them. Refused as when making one.
+    static func change(_ api: Client, _ was: ReminderItem, to fields: ReminderDraft, now: Date = .now) async
         -> Saving.Answer<ReminderItem>
     {
         let what = fields.what.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -93,7 +94,10 @@ enum ReminderCalls {
             what: what == was.what ? nil : what, details: details == was.details ? nil : details,
             friendId: fields.friendId == was.friendId ? nil : fields.friendId,
             happensOn: fields.happensOn == was.happensOn ? nil : fields.happensOn,
-            pings: pings == was.pings ? nil : pings.filter { !$0.sent }.map { .init(day: $0.day, time: $0.time) },
+            pings: pings == was.pings
+                ? nil
+                : pings.filter { !$0.sent && (ReminderWords.moment($0).map { $0 > now } ?? true) }
+                    .map { .init(day: $0.day, time: $0.time) },
             remove: remove.isEmpty ? nil : remove)
         do {
             switch try await api.changeReminder(path: .init(id: was.id), body: .json(body)) {
