@@ -136,3 +136,15 @@ export function between(from: string, to: string): string[] {
   for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
   return days;
 }
+
+// A follow-up changes only what it asks (spec, "Change it by talking, in place"): these fields of the first promise
+// card are the same as before.
+export function unchanged(before: Reply | null, after: Reply, fields: ("what" | "time" | "day" | "countsAs" | "friends")[]): Problem {
+  const was = before?.cards.find((c) => c.kind === "promise");
+  const now = after.cards.find((c) => c.kind === "promise");
+  if (was === undefined) return "the first message made no promise card to change";
+  if (now === undefined) return "no promise card after the change";
+  const show = (card: Card, field: (typeof fields)[number]) => JSON.stringify(field === "friends" ? [...card.friends].sort() : card[field] ?? null);
+  const changed = fields.filter((field) => show(was, field) !== show(now, field));
+  return changed.length === 0 ? null : `it also changed ${changed.map((f) => `${f} (${show(was, f)} → ${show(now, f)})`).join(", ")}`;
+}
