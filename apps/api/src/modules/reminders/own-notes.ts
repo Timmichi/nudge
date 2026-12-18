@@ -3,8 +3,7 @@
 // opened the app in the last 3 days. Each is marked for its day before it's sent (at most once: a phone Apple didn't
 // take misses that day's). The real clock, never Next day's pretend days, as for pings.
 import type pg from "pg";
-import { todayFor } from "../../rules/day.js";
-import { inTheHourAfter, QUIET_AFTER_HOURS, reviewNote, stillOpenNote, type Named } from "../../rules/notifications.js";
+import { dueDay, QUIET_AFTER_HOURS, reviewNote, stillOpenNote, type Named } from "../../rules/notifications.js";
 import { localAt } from "../../rules/reminders.js";
 import { addDays } from "../../rules/today.js";
 import { todayRows } from "../checkin/settle.js";
@@ -76,16 +75,17 @@ export async function sendOwnNotes(pool: pg.Pool, apns: Apns, now: Date): Promis
     failed.push(...result.failed);
   };
   for (const person of people.rows) {
-    const today = todayFor(person, now).date;
-    const { time } = localAt(person.timeZone, now);
-    if (person.reviewOn && inTheHourAfter(person.reviewAt, time) && (await mark(pool, person, "review_sent_for", today))) {
+    const local = localAt(person.timeZone, now);
+    const reviewDay = person.reviewOn ? dueDay(person.reviewAt, local) : null;
+    if (reviewDay !== null && (await mark(pool, person, "review_sent_for", reviewDay))) {
       // None with nothing tomorrow (tasks S7).
-      const tomorrow = nonEmpty(await tomorrowOf(pool, person, today));
-      if (tomorrow !== null) await send(person, reviewNote(tomorrow), `review:${today}`);
+      const tomorrow = nonEmpty(await tomorrowOf(pool, person, reviewDay));
+      if (tomorrow !== null) await send(person, reviewNote(tomorrow), `review:${reviewDay}`);
     }
-    if (person.stillOpenOn && inTheHourAfter(person.stillOpenAt, time) && (await mark(pool, person, "still_open_sent_for", today))) {
-      const open = nonEmpty(await openTodayOf(pool, person, today));
-      if (open !== null) await send(person, stillOpenNote(open), `still-open:${today}`);
+    const openDay = person.stillOpenOn ? dueDay(person.stillOpenAt, local) : null;
+    if (openDay !== null && (await mark(pool, person, "still_open_sent_for", openDay))) {
+      const open = nonEmpty(await openTodayOf(pool, person, openDay));
+      if (open !== null) await send(person, stillOpenNote(open), `still-open:${openDay}`);
     }
   }
   return { sent, failed };

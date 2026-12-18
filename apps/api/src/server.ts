@@ -168,27 +168,31 @@ queue.jobs = await startJobs(
     }),
   async () => {
     if (push === null) return;
-    // A phone Apple didn't take is tried again in 5 minutes; the first reason is reported, once a run. Then Nudge's
-    // own notifications (the evening review, still open).
-    let result;
-    try {
-      const now = new Date();
-      const pings = await sendPings(pool, push, now);
-      const own = await sendOwnNotes(pool, push, now);
-      result = { sent: pings.sent, own: own.sent, failed: [...pings.failed, ...own.failed] };
-    } catch (error) {
-      // pg-boss keeps a failed job's error to itself: say so here. The next minute's run tries again.
-      app.log.error({ err: error }, "sending pings failed");
-      reportProblem("sending pings failed", error instanceof Error ? error.message : String(error));
-      throw error;
-    }
-    const { sent, own, failed } = result;
-    if (sent > 0 || own > 0) app.log.info({ sent, own }, "sent reminders' pings and Nudge's own notifications");
-    const [first] = failed;
-    if (first !== undefined) {
-      app.log.warn({ failed: failed.length, first }, "some notifications weren't taken by Apple");
-      reportProblem("some notifications weren't taken by Apple", `${String(failed.length)} failed, first: ${first}`);
-    }
+    // Pings, then Nudge's own notifications (the evening review, still open), each on its own, so one failing never
+    // stops the other (from /code-review). A phone Apple didn't take is reported once a run, with the first reason.
+    const now = new Date();
+    const run = async (what: string, send: () => Promise<{ sent: number; failed: string[] }>): Promise<Error | null> => {
+      let result;
+      try {
+        result = await send();
+      } catch (error) {
+        // pg-boss keeps a failed job's error to itself: say so here. The next minute's run tries again.
+        app.log.error({ err: error }, `sending ${what} failed`);
+        reportProblem(`sending ${what} failed`, error instanceof Error ? error.message : String(error));
+        return error instanceof Error ? error : new Error(String(error));
+      }
+      if (result.sent > 0) app.log.info({ sent: result.sent }, `sent ${what}`);
+      const [first] = result.failed;
+      if (first !== undefined) {
+        app.log.warn({ failed: result.failed.length, first }, `some ${what} weren't taken by Apple`);
+        reportProblem(`some ${what} weren't taken by Apple`, `${String(result.failed.length)} failed, first: ${first}`);
+      }
+      return null;
+    };
+    const pingsError = await run("pings", () => sendPings(pool, push, now));
+    const ownError = await run("Nudge's own notifications", () => sendOwnNotes(pool, push, now));
+    const error = pingsError ?? ownError;
+    if (error !== null) throw error;
   },
 );
 if (push === null) {

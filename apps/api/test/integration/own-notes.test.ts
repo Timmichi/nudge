@@ -85,6 +85,21 @@ describe("the evening review", () => {
   });
 });
 
+describe("a review after midnight", () => {
+  // From /code-review: set for 2:30 AM, its hour runs past 3 AM, when the Nudge day changes. It's Monday's review
+  // (Tuesday's promises) at 2:30 and still Monday's at 3:10. Break: the day taken from now, so 3:00 sends a second one
+  // for Wednesday.
+  it("goes once across 3 AM", async () => {
+    const { who, got } = await person();
+    await settings(who, { reviewAt: "02:30" });
+    await make(who, { text: "Gym", friendIds: [], day: "2026-12-15" });
+    await make(who, { text: "Swim", friendIds: [], day: "2026-12-16" });
+    await sendOwnNotes(pool, fake, at("2026-12-15T07:30:20Z"));
+    await sendOwnNotes(pool, fake, at("2026-12-15T08:10:20Z"));
+    expect(got().map((n) => n.title)).toEqual(["Tomorrow: Gym"]);
+  });
+});
+
 describe("still open at 6 PM", () => {
   // Spec 9: at 6 PM, one if something on Today is still open; acceptance: only then. Basketball with Sam today. Break:
   // sent with nothing open, or what's open not named.
