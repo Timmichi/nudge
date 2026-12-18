@@ -109,7 +109,8 @@ struct HomeView: View {
                                                     id: friend.id, shortName: friend.name, contactId: friend.contactId,
                                                     state: "open")
                                             ]))
-                                    })
+                                    },
+                                    onReminder: { friend in today.newReminder(onToday: false, friendId: friend.id) })
                             }
                         }
                         .safeAreaBar(edge: .top) {
@@ -144,6 +145,7 @@ struct HomeView: View {
                     .appFrame(
                         chrome: chrome, speaking: speaking, remindersLeft: nil,
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
+                        onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         onSend: { text in
                             // A second tap on Send while the chat grows over the box sends nothing (from /code-review).
                             guard !chatShown else { return }
