@@ -77,6 +77,8 @@ export class Account {
     private readonly token: string,
     readonly id: string,
     private readonly pool: pg.Pool,
+    // The account's Nudge day: a Wednesday (evalDay).
+    readonly today: string,
   ) {}
 
   async call(method: string, path: string, body?: Body): Promise<{ status: number; json: Body }> {
@@ -147,8 +149,7 @@ export class Account {
   // A Text promise for a friend today, then Show up now's draft for it: the first one, or a change of `current`.
   async draft(friend: string, what: string, details: string, change?: { asked: string; current: string }): Promise<Draft> {
     const id = randomUUID();
-    const day = nudgeToday(new Date());
-    await this.must("POST", "/v1/bubbles", { id, text: what, details, countsAs: "text", day, friendIds: [this.friend(friend)] });
+    await this.must("POST", "/v1/bubbles", { id, text: what, details, countsAs: "text", day: this.today, friendIds: [this.friend(friend)] });
     const body = { actionId: randomUUID(), friendId: this.friend(friend), ...(change && { change: change.asked, current: change.current }) };
     let sent = await this.call("POST", `/v1/bubbles/${id}/draft`, body);
     if (sent.status === 409 && sent.json.error === "nudge_unavailable") {
@@ -187,8 +188,12 @@ export async function signUp(
   friends: NewFriend[] = FRIENDS.map((firstName) => ({ firstName })),
 ): Promise<Account> {
   const { id, token } = await signIn();
-  const account = new Account(api, token, id, pool);
+  const day = evalDay(new Date());
+  const account = new Account(api, token, id, pool, day.today);
   await account.must("PUT", "/v1/me", { timeZone: TIME_ZONE });
+  // Pretend days, as staging's Next day sets them: the Mac's API reads them (APP_ENV=local), so its today is the same.
+  const set = await pool.query("update users set days_ahead = $1 where id = $2", [day.daysAhead, id]);
+  if (set.rowCount !== 1) throw new Error(`No user ${id} to set days ahead on.`);
   for (const friend of friends) await account.must("POST", "/v1/friends", { ...friend, rhythmDays: 14 });
   // By the name the app shows, read once all are in: "Sam K." when another friend is also Sam (shortNameOf).
   const list = (await account.must("GET", "/v1/friends")) as { groups: { friends: { id: string; shortName: string }[] }[] };
@@ -228,4 +233,14 @@ const joined = (names: string[]): string =>
 // The Nudge day in the evals' time zone: until 3 AM it is still yesterday.
 export function nudgeToday(now: Date): string {
   return new Date(now.getTime() - 3 * 3_600_000).toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+}
+
+// The day every eval runs on: the next Wednesday (today on a Wednesday), so an answer never depends on the real
+// weekday ("the day before" a Friday dinner had passed on a Friday, 2026-12-18). daysAhead: how far that is.
+export function evalDay(now: Date): { today: string; daysAhead: number } {
+  const real = nudgeToday(now);
+  const WEDNESDAY = 3;
+  const daysAhead = (WEDNESDAY - new Date(`${real}T12:00:00Z`).getUTCDay() + 7) % 7;
+  const today = new Date(Date.parse(`${real}T12:00:00Z`) + daysAhead * 86_400_000).toISOString().slice(0, 10);
+  return { today, daysAhead };
 }
