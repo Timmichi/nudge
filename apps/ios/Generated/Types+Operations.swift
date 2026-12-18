@@ -4542,6 +4542,26 @@ internal enum Operations {
                                 internal typealias friendsPayload = [Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayloadPayload]
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friends`.
                                 internal var friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/reminder`.
+                                internal struct reminderPayload: Codable, Hashable, Sendable {
+                                    /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/reminder/value1`.
+                                    internal var value1: Components.Schemas.Reminder
+                                    /// Creates a new `reminderPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - value1:
+                                    internal init(value1: Components.Schemas.Reminder) {
+                                        self.value1 = value1
+                                    }
+                                    internal init(from decoder: any Swift.Decoder) throws {
+                                        self.value1 = try .init(from: decoder)
+                                    }
+                                    internal func encode(to encoder: any Swift.Encoder) throws {
+                                        try self.value1.encode(to: encoder)
+                                    }
+                                }
+                                /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/reminder`.
+                                internal var reminder: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.reminderPayload?
                                 /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend`.
                                 internal struct friendPayload: Codable, Hashable, Sendable {
                                     /// - Remark: Generated from `#/paths/v1/today/GET/responses/200/content/json/daysPayload/bubblesPayload/friend/id`.
@@ -4641,6 +4661,7 @@ internal enum Operations {
                                 ///   - bonusStars:
                                 ///   - makesUpForBubbleId:
                                 ///   - friends:
+                                ///   - reminder:
                                 ///   - friend:
                                 ///   - writtenBy:
                                 ///   - rerollsLeft:
@@ -4667,6 +4688,7 @@ internal enum Operations {
                                     bonusStars: Swift.Int,
                                     makesUpForBubbleId: Swift.String? = nil,
                                     friends: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendsPayload,
+                                    reminder: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.reminderPayload? = nil,
                                     friend: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.friendPayload? = nil,
                                     writtenBy: Operations.getToday.Output.Ok.Body.jsonPayload.daysPayloadPayload.bubblesPayloadPayload.writtenByPayload? = nil,
                                     rerollsLeft: Swift.Int? = nil,
@@ -4693,6 +4715,7 @@ internal enum Operations {
                                     self.bonusStars = bonusStars
                                     self.makesUpForBubbleId = makesUpForBubbleId
                                     self.friends = friends
+                                    self.reminder = reminder
                                     self.friend = friend
                                     self.writtenBy = writtenBy
                                     self.rerollsLeft = rerollsLeft
@@ -4720,6 +4743,7 @@ internal enum Operations {
                                     case bonusStars
                                     case makesUpForBubbleId
                                     case friends
+                                    case reminder
                                     case friend
                                     case writtenBy
                                     case rerollsLeft
@@ -5233,7 +5257,7 @@ internal enum Operations {
     }
     /// Make a promise, for friends or for yourself
     ///
-    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. 400 past_day for a day before today; 404 when a friend isn't yours, or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
+    /// friendIds [] is a promise to yourself; at most 5 friends. A place only with help or meet_up. Each friend is promised today. Sending the same id again answers the promise already made (200), so a resend after a dropped connection makes one. Its reminder is made with it: reminder left out is on at the default pings, on false switches it off, pings replaces the default; with no ping still to come it starts off. 400 past_day for a day before today, bad_request for a ping not still to come; 404 when a friend isn't yours, or for a resend of a promise since deleted; 409 id_taken when the id is someone else's.
     ///
     /// - Remark: HTTP `POST /v1/bubbles`.
     /// - Remark: Generated from `#/paths//v1/bubbles/post(makePromise)`.
@@ -5282,6 +5306,56 @@ internal enum Operations {
                     internal var place: Swift.String?
                     /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/friendIds`.
                     internal var friendIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder`.
+                    internal struct reminderPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder/on`.
+                        internal var on: Swift.Bool?
+                        /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder/pingsPayload`.
+                        internal struct pingsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder/pingsPayload/day`.
+                            internal var day: Swift.String
+                            /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder/pingsPayload/time`.
+                            internal var time: Swift.String
+                            /// Creates a new `pingsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - day:
+                            ///   - time:
+                            internal init(
+                                day: Swift.String,
+                                time: Swift.String
+                            ) {
+                                self.day = day
+                                self.time = time
+                            }
+                            internal enum CodingKeys: String, CodingKey {
+                                case day
+                                case time
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder/pings`.
+                        internal typealias pingsPayload = [Operations.makePromise.Input.Body.jsonPayload.reminderPayload.pingsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder/pings`.
+                        internal var pings: Operations.makePromise.Input.Body.jsonPayload.reminderPayload.pingsPayload?
+                        /// Creates a new `reminderPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - on:
+                        ///   - pings:
+                        internal init(
+                            on: Swift.Bool? = nil,
+                            pings: Operations.makePromise.Input.Body.jsonPayload.reminderPayload.pingsPayload? = nil
+                        ) {
+                            self.on = on
+                            self.pings = pings
+                        }
+                        internal enum CodingKeys: String, CodingKey {
+                            case on
+                            case pings
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/json/reminder`.
+                    internal var reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload?
                     /// Creates a new `jsonPayload`.
                     ///
                     /// - Parameters:
@@ -5293,6 +5367,7 @@ internal enum Operations {
                     ///   - time:
                     ///   - place:
                     ///   - friendIds:
+                    ///   - reminder:
                     internal init(
                         id: Swift.String,
                         text: Swift.String,
@@ -5301,7 +5376,8 @@ internal enum Operations {
                         day: Swift.String,
                         time: Swift.String? = nil,
                         place: Swift.String? = nil,
-                        friendIds: [Swift.String]
+                        friendIds: [Swift.String],
+                        reminder: Operations.makePromise.Input.Body.jsonPayload.reminderPayload? = nil
                     ) {
                         self.id = id
                         self.text = text
@@ -5311,6 +5387,7 @@ internal enum Operations {
                         self.time = time
                         self.place = place
                         self.friendIds = friendIds
+                        self.reminder = reminder
                     }
                     internal enum CodingKeys: String, CodingKey {
                         case id
@@ -5321,6 +5398,7 @@ internal enum Operations {
                         case time
                         case place
                         case friendIds
+                        case reminder
                     }
                 }
                 /// - Remark: Generated from `#/paths/v1/bubbles/POST/requestBody/content/application\/json`.
@@ -18436,6 +18514,26 @@ internal enum Operations {
                             internal typealias friendsPayload = [Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayloadPayload]
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/friends`.
                             internal var friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/reminder`.
+                            internal struct reminderPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/reminder/value1`.
+                                internal var value1: Components.Schemas.Reminder
+                                /// Creates a new `reminderPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - value1:
+                                internal init(value1: Components.Schemas.Reminder) {
+                                    self.value1 = value1
+                                }
+                                internal init(from decoder: any Swift.Decoder) throws {
+                                    self.value1 = try .init(from: decoder)
+                                }
+                                internal func encode(to encoder: any Swift.Encoder) throws {
+                                    try self.value1.encode(to: encoder)
+                                }
+                            }
+                            /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/reminder`.
+                            internal var reminder: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.reminderPayload?
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/deletedAt`.
                             internal var deletedAt: Foundation.Date
                             /// - Remark: Generated from `#/paths/v1/recently-deleted/GET/responses/200/content/json/promisesPayload/wipedOn`.
@@ -18461,6 +18559,7 @@ internal enum Operations {
                             ///   - bonusStars:
                             ///   - makesUpForBubbleId:
                             ///   - friends:
+                            ///   - reminder:
                             ///   - deletedAt:
                             ///   - wipedOn:
                             internal init(
@@ -18482,6 +18581,7 @@ internal enum Operations {
                                 bonusStars: Swift.Int,
                                 makesUpForBubbleId: Swift.String? = nil,
                                 friends: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.friendsPayload,
+                                reminder: Operations.getRecentlyDeleted.Output.Ok.Body.jsonPayload.promisesPayloadPayload.reminderPayload? = nil,
                                 deletedAt: Foundation.Date,
                                 wipedOn: Swift.String
                             ) {
@@ -18503,6 +18603,7 @@ internal enum Operations {
                                 self.bonusStars = bonusStars
                                 self.makesUpForBubbleId = makesUpForBubbleId
                                 self.friends = friends
+                                self.reminder = reminder
                                 self.deletedAt = deletedAt
                                 self.wipedOn = wipedOn
                             }
@@ -18525,6 +18626,7 @@ internal enum Operations {
                                 case bonusStars
                                 case makesUpForBubbleId
                                 case friends
+                                case reminder
                                 case deletedAt
                                 case wipedOn
                             }

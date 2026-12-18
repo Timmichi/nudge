@@ -5,6 +5,7 @@ import { titleFits } from "../../rules/title.js";
 import { wordsOf, type Now } from "../../rules/words.js";
 import { factsOf, type YourBubble } from "./read.js";
 import type { Stored } from "./star-events.js";
+import { ReminderShape } from "../reminders/shape.js";
 
 // One of your friends on a bubble ("Sam", or "Sam K." next to another Sam), with their own answer and the local date
 // it was done ("I went anyway" too). contactId is left out when they have none.
@@ -51,6 +52,9 @@ export const BubbleShape = z
     makesUpForBubbleId: z.string().nullable(),
     // Everyone it's for or with, in the order they were put on it; [] for a promise to yourself.
     friends: z.array(FriendOnShape),
+    // A promise's reminder, for the bell and the Remind me row (specs/012-reminders): on, and its pings. null on a
+    // nudge, and on a promise made before reminders (its row starts off).
+    reminder: ReminderShape.nullable(),
   })
   .meta({ id: "Bubble" });
 export type BubbleAnswer = z.infer<typeof BubbleShape>;
@@ -75,7 +79,7 @@ function liveStars(bubble: YourBubble, facts: PromiseFacts, today: string, parts
 // A bubble as every route answers it. With `today` (Today's own answer: the ledger's rows for today), its stars are
 // what it would still add now.
 export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleAnswer {
-  const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId } = bubble;
+  const { id, kind, nudgeType, text, details, countsAs, day, time, state, place, firstDay, makesUpForBubbleId, reminder } = bubble;
   const facts = factsOf(bubble);
   const live = today === undefined ? null : liveStars(bubble, facts, now.date, today);
   return {
@@ -100,5 +104,6 @@ export function present(bubble: YourBubble, now: Now, today?: Stored[]): BubbleA
       const { id: friendId, shortName, contactId } = friend;
       return [{ id: friendId, shortName, ...(contactId === null ? {} : { contactId }), state: answer, doneOn }];
     }),
+    reminder,
   };
 }
