@@ -1,4 +1,5 @@
-import { addDays } from "./today.js";
+import { localAt, momentOf, promiseMoment, type Ping } from "./reminders.js";
+import { addDays, dayNumber } from "./today.js";
 
 // The day a few words mean (specs/010-nudge-agent, "The AI calls"; Tim's answers of 2026-12-17 in evals.md). The model
 // copies the user's day words ("next Friday", "this weekend") and this code picks the date, so the same words give
@@ -44,8 +45,8 @@ function addMonths(day: string, months: number): string {
 // "Friday" and "this Friday" are the nearest one, today included; "next Friday" is the Friday of next week, weeks
 // starting on Monday, so said on a Wednesday it's 9 days away (question 4). "tonight" is today and "tomorrow night"
 // tomorrow (question 2); "this weekend" is Saturday, or today said on a weekend (question 3), and "next weekend" next
-// week's Saturday. "in 2 weeks" counts from today. A date is taken as written. Anything else is null: the card then
-// asks which day.
+// week's Saturday. "in 2 weeks" counts from today. A date is taken as written, if it's today or later and within ten
+// years (a wrong year copied is no day). Anything else is null: the card then asks which day.
 export function dayFor(said: string, today: string): string | null {
   // As people type them: "on Friday", "nxt fri", "this wknd", "Friday next week".
   const words = said
@@ -56,7 +57,7 @@ export function dayFor(said: string, today: string): string | null {
     .replace(/^nxt /, "next ")
     .replace(/\b(wknd|wkend|week-end)\b/, "weekend")
     .replace(/^([a-z]+) (?:of )?next week$/, "next $1");
-  if (isDay(words)) return words;
+  if (isDay(words)) return dayNumber(words) >= dayNumber(today) && dayNumber(words) - dayNumber(today) <= MOST_DAYS ? words : null;
   const part = "(?: (?:night|morning|afternoon|evening))?";
   if (new RegExp(`^(today|tonight|this (?:morning|afternoon|evening))$`).test(words)) return today;
   if (new RegExp(`^tomorrow${part}$`).test(words)) return addDays(today, 1);
@@ -96,23 +97,27 @@ export function dayFor(said: string, today: string): string | null {
   return later[2] === "month" ? addMonths(today, count) : addDays(today, count * (later[2] === "week" ? 7 : 1));
 }
 
-// A ping counted back from the plan's own time ("an hour before", "30 minutes before"): the day and time, or null
-// when the words aren't that or the plan has no time. Past midnight it's the day before.
-export function pingBefore(said: string, cardDay: string | null, cardTime: string | null): { day: string; time: string } | null {
+// A ping counted back from the plan's own time ("an hour before", "30 minutes before"), as a calendar ping in real
+// time: a plan at 1 AM on its Nudge day Friday is Saturday 1 AM, so 2 hours before is Friday 11 PM, and across a clock
+// change it's the real hours back (rules/reminders.ts). Once that has passed, the plan's own time, and once that has
+// passed too, none, as a promise made by hand (defaultPromisePings). Null when the words aren't that or the plan has no
+// day and time.
+export function pingBefore(said: string, cardDay: string | null, cardTime: string | null, timeZone: string, now: Date): Ping | null {
   const words = said.trim().toLowerCase().replace(/\s+/g, " ");
   const found = /^(an?|\d{1,3}|[a-z]+) (hour|hr|minute|min)s? before$/.exec(words);
   const count = found?.[1] === undefined ? undefined : countOf(found[1]);
   if (found === null || count === undefined || cardDay === null || cardTime === null) return null;
-  const [hours = 0, minutes = 0] = cardTime.split(":").map(Number);
-  const at = hours * 60 + minutes - count * (found[2]?.startsWith("h") === true ? 60 : 1);
-  const back = Math.floor(at / 1440);
-  const left = at - back * 1440;
-  const time = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-  return { day: addDays(cardDay, back), time };
+  if (!isDay(cardDay) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(cardTime)) return null;
+  const at = promiseMoment(cardDay, cardTime);
+  const atMoment = momentOf(timeZone, at).getTime();
+  const before = atMoment - count * (found[2]?.startsWith("h") === true ? 60 : 1) * 60_000;
+  if (before > now.getTime()) return localAt(timeZone, new Date(before));
+  return atMoment > now.getTime() ? at : null;
 }
 
 // A ping's day: the words for a day (dayFor), or a day counted from the card's own day ("the day before", "the night
-// before", "2 days before", "a week before", "that morning"), so a reminder for a plan lands where the plan is.
+// before", "2 days before", "a week before", "that morning"), so a reminder for a plan lands where the plan is. Counted
+// back past today it's today, as a reminder made by hand (defaultReminderPings). A card day that isn't one is null.
 export function pingDayFor(said: string, today: string, cardDay: string | null): string | null {
   const words = said.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:the|that) /, "");
   const sameDay = /^(same day|day|day of|morning|morning of|evening|afternoon)$/.test(words);
@@ -120,8 +125,9 @@ export function pingDayFor(said: string, today: string, cardDay: string | null):
   const before = /^(\d{1,2}|[a-z]+) (day|week)s? before$/.exec(words);
   const count = before?.[1] === undefined ? undefined : countOf(before[1]);
   if (!sameDay && !dayBefore && count === undefined) return dayFor(words, today);
-  if (cardDay === null) return null;
+  if (cardDay === null || !isDay(cardDay)) return null;
   if (sameDay) return cardDay;
-  if (dayBefore) return addDays(cardDay, -1);
-  return addDays(cardDay, -(count ?? 0) * (before?.[2] === "week" ? 7 : 1));
+  const back = dayBefore ? 1 : (count ?? 0) * (before?.[2] === "week" ? 7 : 1);
+  const day = addDays(cardDay, -back);
+  return dayNumber(day) < dayNumber(today) ? today : day;
 }

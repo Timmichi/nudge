@@ -40,6 +40,9 @@ describe("dayFor", () => {
     expect(dayFor("in four months", WED)).toBe("2027-04-16");
     expect(dayFor("in a month", "2027-01-31")).toBe("2027-02-28");
     expect(dayFor("2026-12-24", WED)).toBe("2026-12-24");
+    // From /code-review of #564: a written date that has passed (a wrong year copied) or is past ten years is no day,
+    // so the card asks instead of the promise being dropped.
+    expect(["2026-01-05", "0000-01-01", "9999-12-31"].map((w) => dayFor(w, WED))).toEqual([null, null, null]);
     expect(["sometime", "soon", "2026-02-30", "2031-07-32", ""].map((w) => dayFor(w, WED))).toEqual([null, null, null, null, null]);
     // From /code-review: a word that's an object's own property, or a count past ten years, is no day (never a crash).
     expect(["constructor", "in constructor days", "in 100000000 days", "in 9999 weeks"].map((w) => dayFor(w, WED))).toEqual([null, null, null, null]);
@@ -63,13 +66,43 @@ describe("dayFor", () => {
 });
 
 describe("pingBefore", () => {
+  const ZONE = "America/Los_Angeles";
+  // Wednesday Dec 16 2026, noon in Los Angeles.
+  const NOON = new Date("2026-12-16T20:00:00Z");
   // "Remind me an hour before" a dinner at 7 is 6 PM that day (evals.md, "Add a reminder"). Break: the model's own time
   // kept (it wrote 9 AM), or a time past midnight on the wrong day.
   it("counts a ping back from the plan's time", () => {
-    expect(pingBefore("an hour before", "2026-12-18", "19:00")).toEqual({ day: "2026-12-18", time: "18:00" });
-    expect(pingBefore("30 minutes before", "2026-12-18", "19:00")).toEqual({ day: "2026-12-18", time: "18:30" });
-    expect(pingBefore("2 hours before", "2026-12-18", "01:00")).toEqual({ day: "2026-12-17", time: "23:00" });
-    expect([pingBefore("an hour before", "2026-12-18", null), pingBefore("the day before", "2026-12-18", "19:00")]).toEqual([null, null]);
+    expect(pingBefore("an hour before", "2026-12-18", "19:00", ZONE, NOON)).toEqual({ day: "2026-12-18", time: "18:00" });
+    expect(pingBefore("30 minutes before", "2026-12-18", "19:00", ZONE, NOON)).toEqual({ day: "2026-12-18", time: "18:30" });
+    expect([pingBefore("an hour before", "2026-12-18", null, ZONE, NOON), pingBefore("the day before", "2026-12-18", "19:00", ZONE, NOON)]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  // From /code-review of #564. A plan at 1 AM on its Nudge day Friday is 1 AM Saturday on the calendar
+  // (rules/reminders.ts), so 2 hours before is Friday 11 PM. Break: Thursday 11 PM, a day early.
+  it("counts back from the plan's real moment, past midnight and across a clock change", () => {
+    expect(pingBefore("2 hours before", "2026-12-18", "01:00", ZONE, NOON)).toEqual({ day: "2026-12-18", time: "23:00" });
+    // The night the clocks go forward (Mar 14 2027, 2 AM skipped): an hour before 3:30 AM is 1:30 AM. Break: 2:30.
+    expect(pingBefore("an hour before", "2027-03-14", "03:30", ZONE, NOON)).toEqual({ day: "2027-03-14", time: "01:30" });
+  });
+
+  // From /code-review of #564: a ping whose moment has passed. As a promise made by hand (defaultPromisePings): at the
+  // plan's time if that's still to come, else none. Break: 6 PM returned at 6:40 PM, a ping that never rings.
+  it("never gives a ping that has passed", () => {
+    const at1840 = new Date("2026-12-17T02:40:00Z");
+    expect(pingBefore("an hour before", WED, "19:00", ZONE, at1840)).toEqual({ day: WED, time: "19:00" });
+    expect(pingBefore("an hour before", WED, "18:00", ZONE, at1840)).toBeNull();
+  });
+
+  // From /code-review of #564: a day or time that isn't one ("7pm", "Friday") is no ping, never a crash.
+  it("gives no ping for a day or time it can't read", () => {
+    expect([pingBefore("an hour before", "2026-12-18", "7pm", ZONE, NOON), pingBefore("an hour before", "Friday", "19:00", ZONE, NOON)]).toEqual([
+      null,
+      null,
+    ]);
+    expect(pingDayFor("the day before", WED, "Friday")).toBeNull();
   });
 });
 
@@ -88,5 +121,11 @@ describe("pingDayFor", () => {
       "2026-12-23",
       "2026-12-25",
     ]);
+  });
+
+  // From /code-review of #564: counted back past today, a ping is today, as a reminder made by hand is
+  // (defaultReminderPings: a week before, or today when that is sooner). Break: Dec 11, a ping that never rings.
+  it("counts back no further than today", () => {
+    expect(["a week before", "2 days before", "the day before"].map((w) => pingDayFor(w, WED, "2026-12-17"))).toEqual([WED, WED, WED]);
   });
 });
