@@ -30,18 +30,47 @@ enum ChatCalls {
     static let turnsSent = 10
     static let turnLongest = 2000
 
+    /// An open card sent with a message, so a change can name it: `ref` is its chat item's id.
+    struct OpenCard: Equatable, Sendable {
+        let ref: String
+        let card: ProposedCard
+    }
+
+    /// The most open cards sent (the latest; 10, so a chat's 3 ideas don't push out the card being changed), and the
+    /// route's limits on each, so a card edited by hand never makes the message a 400.
+    static let openCardsSent = 10
+    private typealias SentCard = Operations.tellNudge.Input.Body.jsonPayload.cardsPayloadPayload
+
+    private static func sentCard(_ open: OpenCard) -> SentCard {
+        let card = open.card
+        let details = String(card.details.prefix(utf16: 500))
+        return SentCard(
+            ref: open.ref, kind: card.kind == .reminder ? .reminder : .promise,
+            what: String(card.what.prefix(utf16: 200)),
+            details: details.isEmpty ? nil : details, day: card.kind == .promise ? card.day : nil,
+            time: card.kind == .promise ? card.time : nil, happensOn: card.kind == .reminder ? card.day : nil,
+            countsAs: card.kind == .promise ? SentCard.countsAsPayload(rawValue: card.countsAs) : nil,
+            friendIds: Array(card.friendIds.prefix(20)),
+            unknownNames: card.unknownNames.isEmpty
+                ? nil : card.unknownNames.prefix(20).map { String($0.prefix(utf16: 100)) },
+            pings: card.pings.prefix(20).map { .init(day: $0.day, time: $0.time) })
+    }
+
     /// POST /v1/agent/messages. The action id makes a resend answer what it answered, with no second AI call.
     /// `.failed`: Nudge couldn't be reached (503, offline) or too many at once (429, `too_many`).
-    static func tell(_ api: Client, actionId: String, text: String, spoken: Bool, turns: [Turn]) async
-        -> Saving.Answer<Answer>
-    {
+    static func tell(
+        _ api: Client, actionId: String, text: String, spoken: Bool, turns: [Turn], cards: [OpenCard] = []
+    ) async -> Saving.Answer<Answer> {
         let sent = turns.suffix(turnsSent).map {
             Operations.tellNudge.Input.Body.jsonPayload.turnsPayloadPayload(
                 from: $0.from == .you ? .you : .nudge, text: String($0.text.prefix(utf16: turnLongest)))
         }
         do {
             switch try await api.tellNudge(
-                body: .json(.init(actionId: actionId, text: text, spoken: spoken, turns: Array(sent))))
+                body: .json(
+                    .init(
+                        actionId: actionId, text: text, spoken: spoken, turns: Array(sent),
+                        cards: cards.isEmpty ? nil : cards.suffix(openCardsSent).map(sentCard))))
             {
             case .ok(let ok): return .saved(answer(try ok.body.json))
             case .badRequest: return .refused("bad_request")
@@ -84,7 +113,8 @@ enum ChatCalls {
             kind: kind, what: (kind == .note ? card.line : card.what) ?? "", details: card.details ?? "",
             day: kind == .reminder ? card.happensOn : card.day, time: card.time,
             countsAs: card.countsAs?.rawValue ?? "meet_up", friendIds: card.friendIds, unknownNames: card.unknownNames,
-            pings: (card.pings ?? []).map { .init(day: $0.day, time: $0.time) }, needed: card.needed ?? [])
+            pings: (card.pings ?? []).map { .init(day: $0.day, time: $0.time) }, needed: card.needed ?? [],
+            ref: card.ref)
     }
 
     /// POST /v1/agent/consent: Allow (true) or Not now (false).
