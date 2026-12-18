@@ -440,6 +440,21 @@ import Observation
         keep()
     }
 
+    #if DEBUG
+        /// `-sample-chat`: a chat with Nudge's "Dinner with Noah" card, two days from today, with no time, so the
+        /// journey test can change a card without the AI (the local API has no AI key).
+        func showSample() {
+            let card = ProposedCard(
+                kind: .promise, what: "Dinner with Noah", details: "", day: LocalDay.adding(2, to: today()), time: nil,
+                countsAs: "meet_up", friendIds: [], unknownNames: [], pings: [], needed: [])
+            items = [
+                ChatItem(body: .you(text: "Dinner with Noah", answered: true, change: nil)),
+                ChatItem(body: .nudge(line: "Here's a plan.", fromAI: true, turn: "Here's a plan.")),
+                ChatItem(body: .card(card, saved: nil)),
+            ]
+        }
+    #endif
+
     // MARK: Undo
 
     /// Undo on a change line: the card goes back to how it was before that message, while it isn't saved yet.

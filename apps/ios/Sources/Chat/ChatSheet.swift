@@ -36,6 +36,9 @@ struct ChatSheet: View {
     /// A card whose words were tapped with the keyboard down: shown from its top once the keyboard is up, so the
     /// words being changed aren't pushed out of sight.
     @State private var revealCard: UUID?
+    /// Nudge's lines that offered "Add a time?": once the time is added the link goes but keeps its space.
+    @State private var offered: Set<UUID> = []
+    @State private var latest = LatestRule()
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
@@ -55,8 +58,20 @@ struct ChatSheet: View {
                 }
                 .defaultScrollAnchor(.bottom)
                 .scrollDismissesKeyboard(.interactively)
-                .onChange(of: store.items.count) { scrollToEnd(scroll) }
-                .onChange(of: store.cooking) { scrollToEnd(scroll) }
+                .onScrollGeometryChange(for: [CGFloat].self) { geometry in
+                    [
+                        geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY,
+                        geometry.containerSize.height,
+                    ]
+                } action: { _, sizes in
+                    latest.scrolled(fromBottom: sizes[0], screen: sizes[1])
+                }
+                .onChange(of: store.items.count) { before, now in
+                    latest.arrived(store.items.suffix(max(0, now - before)).filter(\.isNudgeLine).count)
+                    if !latest.shown { scrollToEnd(scroll) }
+                    noteOffers()
+                }
+                .onChange(of: store.cooking) { if !latest.shown { scrollToEnd(scroll) } }
                 .onChange(of: store.waitingOnConsent == nil) { scrollToEnd(scroll) }
                 .onChange(of: bottomInset) {
                     guard let card = revealCard, bottomInset > Self.keyboardFloor else { return }
@@ -79,6 +94,13 @@ struct ChatSheet: View {
                             .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit() })
                             .accessibilityHidden(true)
                     }
+                }
+                // Back to the newest, floating just above the chips; hidden while a part is open.
+                .overlay(alignment: .bottom) {
+                    LatestPill(shown: latest.shown && store.edit == nil, newCount: latest.newCount) {
+                        scrollToEnd(scroll)
+                    }
+                    .padding(.bottom, NudgeSpace.s)
                 }
             }
             bottom
@@ -103,6 +125,7 @@ struct ChatSheet: View {
         .onAppear {
             store.startFreshIfNewDay()
             suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+            noteOffers()
             if startTyping && !gaveKeyboard {
                 gaveKeyboard = true
                 typing = true
@@ -225,7 +248,8 @@ struct ChatSheet: View {
                     NudgeSaid(line, fromAI: false)
                 }.buttonStyle(.plain)
             } else {
-                NudgeSaid(line, fromAI: fromAI).reportable(line, id: fromAI ? item.actionId : nil, report: report)
+                NudgeSaid(line, fromAI: fromAI, offer: offer(after: item.id)).reportable(
+                    line, id: fromAI ? item.actionId : nil, report: report)
             }
         case .card(let card, let saved):
             // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
@@ -331,6 +355,18 @@ struct ChatSheet: View {
         editing = false
     }
 
+    /// "Add a time?" after Nudge's line while its card has no time; once added, the link goes but keeps its space.
+    private func offer(after line: UUID) -> NudgeSaid.Offer? {
+        if let card = store.timeOffer(after: line) {
+            return .init(ChatWords.addATime) { startEdit(card, .time) }
+        }
+        return offered.contains(line) ? .init(ChatWords.addATime, done: true) {} : nil
+    }
+
+    private func noteOffers() {
+        for item in store.items where store.timeOffer(after: item.id) != nil { offered.insert(item.id) }
+    }
+
     /// The mic (spec 010, "Speaking"): the keyboard goes and the listening bar takes the box's place; after ✓ the words
     /// go in the box, to change or send.
     private func speak() {
@@ -377,6 +413,7 @@ struct ChatSheet: View {
     }
 
     private func scrollToEnd(_ scroll: ScrollViewProxy) {
+        latest.reset()
         withAnimation(NudgeMotion.settle) {
             if store.cooking {
                 scroll.scrollTo("cooking", anchor: .bottom)
