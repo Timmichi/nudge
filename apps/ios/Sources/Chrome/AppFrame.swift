@@ -10,13 +10,14 @@ extension View {
     ///   - speaking: the mic's listening; nil in the samples, where the mic does nothing.
     ///   - reopenChat: tapping the action bar opens today's chat instead of the box when it answers true.
     func appFrame(
-        chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, onPromise: @escaping () -> Void,
+        chrome: ChromeState, speaking: Speaking?, remindersLeft: Int?, tray: AnyView = AnyView(EmptyView()),
+        onPromise: @escaping () -> Void,
         onReminder: @escaping () -> Void = {}, onSend: @escaping (String) -> Void, onSoon: @escaping (String) -> Void,
         reopenChat: @escaping () -> Bool = { false }, @ViewBuilder drawer: () -> Drawer
     ) -> some View {
         modifier(
             AppFrame(
-                chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise,
+                chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, onPromise: onPromise,
                 onReminder: onReminder, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat, drawer: drawer()))
     }
 }
@@ -25,6 +26,7 @@ private struct AppFrame: ViewModifier {
     @Bindable var chrome: ChromeState
     let speaking: Speaking?
     let remindersLeft: Int?
+    let tray: AnyView
     let onPromise: () -> Void
     let onReminder: () -> Void
     let onSend: (String) -> Void
@@ -46,7 +48,7 @@ private struct AppFrame: ViewModifier {
             .overlay { outside }
             .overlay(alignment: .bottom) {
                 BottomChrome(
-                    chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, onPromise: onPromise,
+                    chrome: chrome, speaking: speaking, remindersLeft: remindersLeft, tray: tray, onPromise: onPromise,
                     onReminder: onReminder, onSend: onSend, onSoon: onSoon, reopenChat: reopenChat)
             }
             .environment(chrome)

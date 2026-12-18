@@ -24,8 +24,8 @@ final class ActionBoxJourneyTests: XCTestCase {
         attachScreenshot(named: "today-chips")
 
         // A chip closes the reminders tray (from /code-review on #501): what it opens never shows over the tray.
-        app.buttons["Reminders"].firstMatch.tap()
-        let tray = app.staticTexts["No reminders today"]
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reminders")).firstMatch.tap()
+        let tray = app.staticTexts["Nothing to remember today."]
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "The reminders button should open the tray")
         app.buttons["New note"].tap()
         XCTAssertTrue(tray.waitForNonExistence(timeout: 5), "A chip should close the reminders tray")

@@ -10,8 +10,10 @@ struct BottomChrome: View {
     @Bindable var chrome: ChromeState
     /// The mic's listening; nil in the samples, where the mic does nothing.
     let speaking: Speaking?
-    /// The reminders button's number; nil hides it (until F11).
+    /// The reminders button's number; nil hides it (until Today has loaded).
     let remindersLeft: Int?
+    /// Today's reminders tray, rising from the button.
+    let tray: AnyView
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
     /// "＋ Reminder": the reminder card.
@@ -130,13 +132,10 @@ struct BottomChrome: View {
     private var bottom: some View {
         VStack(spacing: NudgeChrome.gap) {
             if onToday && chrome.trayOpen {
-                // Until F11 there are no reminders to list.
-                ReminderTray(title: "No reminders today", detail: "Reminders are coming soon.") {
-                    withAnimation(motion) { chrome.trayOpen = false }
-                }
-                .glassEffectID("reminders", in: glass)
-                // Rises out of the button, bottom right, and folds back into it.
-                .transition(.scale(scale: 0.2, anchor: .bottomTrailing).combined(with: .opacity))
+                tray
+                    .glassEffectID("reminders", in: glass)
+                    // Rises out of the button, bottom right, and folds back into it.
+                    .transition(.scale(scale: 0.2, anchor: .bottomTrailing).combined(with: .opacity))
             }
             VStack(spacing: NudgeChrome.gap) {
                 if onToday {
