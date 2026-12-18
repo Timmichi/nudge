@@ -17,12 +17,16 @@ struct ReminderSheet: View {
     @State private var draft: ReminderDraft
     /// The server's default pings, shown until a ping is picked by hand; nil until read (or when it can't be).
     @State private var defaults: [ReminderItem.Ping]?
+    /// Reading the default: the ping rows wait for it, so a time added now can't drop the one the card shows.
+    @State private var reading = true
     @State private var page: Page?
     @State private var saving = false
     @State private var problem: String?
     /// A resend keeps the same id, so a retry never makes a second reminder; it changes once what's sent changes.
     @State private var actionId = UUID().uuidString
     @State private var sent: ReminderDraft?
+    /// The card as it opened: changed, a swipe down asks before losing the words.
+    private let opened: ReminderDraft
     @Environment(\.nudgeSheetExpanded) private var expanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -48,7 +52,8 @@ struct ReminderSheet: View {
         let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
         self.today = today
         startDay = day.flatMap { $0 > today ? $0 : nil } ?? today
-        _draft = State(initialValue: ReminderDraft(friendId: friendId))
+        opened = ReminderDraft(friendId: friendId)
+        _draft = State(initialValue: opened)
     }
 
     /// The pings as the card shows them: picked by hand, or the server's default.
@@ -67,8 +72,11 @@ struct ReminderSheet: View {
         .task(id: draft.happensOn) {
             guard draft.pings == nil else { return }
             defaults = nil
+            reading = true
             let read = await ReminderCalls.defaultPings(store.api, day: startDay, happensOn: draft.happensOn)
-            if !Task.isCancelled { defaults = read }
+            guard !Task.isCancelled else { return }
+            defaults = read
+            reading = false
         }
         .task { if friends.all.isEmpty { await friends.load() } }
     }
@@ -79,7 +87,8 @@ struct ReminderSheet: View {
             ReminderFields(
                 what: $draft.what, details: $draft.details, pings: pingWords,
                 happens: draft.happensOn.map(ReminderWords.happens),
-                who: who, changePing: { open(.ping($0)) }, addPing: { open(.ping(nil)) },
+                who: who, changePing: { if !reading { open(.ping($0)) } },
+                addPing: { if !reading { open(.ping(nil)) } },
                 changeHappens: { open(.happens) }, changeWho: { open(.who) })
         } footer: {
             if let problem {
@@ -91,6 +100,9 @@ struct ReminderSheet: View {
                 close()
             }
         }
+        // Saving, the card can't be closed: a failure would go unseen, or a late success close another sheet.
+        .disabled(saving)
+        .nudgeSheetStaysOpen(saving || draft != opened)
     }
 
     /// Each ping in words. Before the default is read, the card's day alone, so the row has its height from the start.
@@ -181,9 +193,13 @@ struct ReminderSheet: View {
         saving = true
         problem = nil
         var fields = draft
-        if fields.pings == nil { fields.pings = defaults }
-        if let sent, sent != fields { actionId = UUID().uuidString }
-        sent = fields
+        // The default, if read. On a later day not read yet, 9 AM that day: left out, the server would pick today.
+        if fields.pings == nil {
+            fields.pings = defaults ?? (startDay > today ? [.init(day: startDay, time: "09:00")] : nil)
+        }
+        // A new id only when you changed the card: a retry with the default filled in since is still the same reminder.
+        if let sent, sent != draft { actionId = UUID().uuidString }
+        sent = draft
         let made = await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
             [api = store.api, actionId, fields] in
             await ReminderCalls.make(api, actionId: actionId, fields)
@@ -193,6 +209,11 @@ struct ReminderSheet: View {
         case .saved(let reminder):
             close()
             await store.reminderMade(reminder)
+        case .refused(Saving.unreadable):
+            // An answer that couldn't be read may well have saved: Today, read again, shows which.
+            close()
+            await store.load()
+            if let afterSave = store.afterSave { Task { await afterSave() } }
         case .refused(let reason):
             problem = ReminderCalls.why(reason)
         case .failed:
