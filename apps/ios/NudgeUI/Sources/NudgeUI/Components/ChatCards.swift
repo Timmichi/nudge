@@ -140,12 +140,15 @@ public struct ChatPromiseFields: View {
                 }
                 row(.details) {
                     FieldRow(
-                        systemImage: "text.alignleft", value: details.isEmpty ? "Add details" : Self.oneLine(details),
-                        trailing: .link(details.isEmpty ? "Optional" : "Change"), oneLine: true, empty: details.isEmpty)
+                        systemImage: "text.alignleft", value: noDetails ? "Add details" : Self.oneLine(details),
+                        trailing: .link(noDetails ? "Optional" : "Change"), oneLine: true, empty: noDetails)
                 }
             }
         }
     }
+
+    /// Details that are only spaces or line breaks count as none (from /code-review).
+    private var noDetails: Bool { details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// Details as their row shows them: on one line, so the row ends in "…" when there's more.
     static func oneLine(_ details: String) -> String {
