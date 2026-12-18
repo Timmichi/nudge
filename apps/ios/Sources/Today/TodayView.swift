@@ -515,7 +515,9 @@ private struct BoardClip: Shape {
                 }
             }
             .appFrame(
-                chrome: chrome, speaking: nil, remindersLeft: nil, onPromise: {}, onSend: { _ in }, onSoon: { _ in },
+                chrome: chrome, speaking: nil, remindersLeft: 0,
+                tray: AnyView(ReminderTray(count: 0, add: {}, onClose: { chrome.trayOpen = false }) { EmptyView() }),
+                onPromise: {}, onSend: { _ in }, onSoon: { _ in },
                 drawer: { Drawer(name: "You", initials: nil, streak: 41, stars: 45) { chrome.drawerOpen = false } })
         }
 

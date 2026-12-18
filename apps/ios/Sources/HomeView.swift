@@ -143,7 +143,9 @@ struct HomeView: View {
                     .animation(NudgeMotion.settle, value: today.pill?.id)
                     .onChange(of: chrome.tab, initial: true) { today.tab = chrome.tab }
                     .appFrame(
-                        chrome: chrome, speaking: speaking, remindersLeft: nil,
+                        chrome: chrome, speaking: speaking, remindersLeft: today.board?.reminders.count,
+                        tray: AnyView(
+                            RemindersTray(store: today, photos: photos) { id in friends.all.first { $0.id == id } }),
                         onPromise: { today.newPromise(onToday: chrome.tab == .today) },
                         onReminder: { today.newReminder(onToday: chrome.tab == .today) },
                         onSend: { text in
