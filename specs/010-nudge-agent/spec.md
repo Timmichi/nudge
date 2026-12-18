@@ -204,7 +204,9 @@ way past, and each has a test.
    and the line says "Today's note is full."; nothing is ever cut. A promise card's What ≤ 40, as when you type a promise (Tim, 2026-12-16; this said 140), a reminder card's What ≤ 140, Details ≤ 500, a note card's
    line ≤ 280, each counted as its save counts it: over, it's cut at the last whole word that fits, and a What's full
    words go first in Details, so a long title still shows as a card (2026-12-17; an idea's text is held to 40 the same
-   way). A note's line or Details cut this way ends in "…", so you can see words are gone and edit it. A draft ≤ 500 (F6's limit),
+   way). A note's line or Details cut this way ends in "…", so you can see words are gone and edit it. A cut never ends inside
+   your phone number or email: it goes back to before it, so the log, which masks them whole, never keeps half of
+   one (2026-12-18). A draft ≤ 500 (F6's limit),
    Nudge's line ≤ 100: over → the whole answer is thrown away and you see "can't help". 5
    messages a minute. Three strikes: after 3 harmful messages in a Nudge day (the safety check's
    `harmful`, decision 3), the agent pauses for you until 3 AM. Cursing, off-topic, "can't help" (a refusal, a wrong

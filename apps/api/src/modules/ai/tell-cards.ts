@@ -73,33 +73,50 @@ const fitsReminder = (text: string): boolean => text.length <= REMINDER_WHAT_MAX
 const fitsNote = (text: string): boolean => text.length <= NOTE_LINE_MAX;
 const fitsDetails = (text: string): boolean => length(text) <= DETAILS_MAX;
 
-// Text that doesn't fit, cut at the last whole word that does, without a small word or a comma at its end; one word
-// that doesn't fit alone is cut between characters, never inside one (an emoji stays whole).
-export function cut(text: string, fits: (text: string) => boolean): string {
+// Whether the text ending at `end` cuts one of `whole` in two. Your phone numbers and emails are masked in the log
+// whole ("415 555 0132" is [phone 1]), so half of one would be kept unmasked.
+function splits(text: string, end: number, whole: string[]): boolean {
+  return whole.some((value) => {
+    for (let at = text.indexOf(value); at !== -1 && at < end; at = text.indexOf(value, at + 1)) {
+      if (at + value.length > end) return true;
+    }
+    return false;
+  });
+}
+
+// Text that doesn't fit, cut at the last whole word that does, without a small word or a comma at its end, and never
+// inside one of `whole` (your details); one word that doesn't fit alone is cut between characters, never inside one
+// (an emoji stays whole). The cut is always the start of the text.
+export function cut(text: string, fits: (text: string) => boolean, whole: string[]): string {
   if (fits(text)) return text;
   const words = text.split(" ");
   while (words.length > 1) {
     words.pop();
     while (words.length > 1 && TRAILING.has((words.at(-1) ?? "").toLowerCase().replace(/[,;:]$/, ""))) words.pop();
     const shorter = words.join(" ").replace(/[\s,;:–-]+$/, "");
-    if (shorter !== "" && fits(shorter)) return shorter;
+    if (shorter !== "" && fits(shorter) && !splits(text, shorter.length, whole)) return shorter;
   }
   const characters = [...graphemes.segment(text)].map((g) => g.segment);
-  while (characters.length > 0 && !fits(characters.join(""))) characters.pop();
+  while (characters.length > 0 && (!fits(characters.join("")) || splits(text, characters.join("").length, whole))) characters.pop();
   return characters.join("");
 }
 
 // Cut with "…" at the end, so you can see words are gone: for a note's line and Details, which keep no copy.
-const shortened = (text: string, fits: (text: string) => boolean): string =>
-  fits(text) ? text : `${cut(text, (t) => fits(`${t}…`))}…`;
+const shortened = (text: string, fits: (text: string) => boolean, whole: string[]): string =>
+  fits(text) ? text : `${cut(text, (t) => fits(`${t}…`), whole)}…`;
 
 // A What that doesn't fit, cut (Decision 9, from the Claude review of #563): its full words go first in Details, so
-// nothing the user said is lost, and Details is then held to its own limit.
-export function fitted(what: string, details: string, fits: (text: string) => boolean): { what: string; details: string } {
-  const short = cut(what, fits);
-  if (short === what) return { what, details: shortened(details, fitsDetails) };
+// nothing the user said is lost, and Details is then held to its own limit. `whole`: your details, never cut in two.
+export function fitted(
+  what: string,
+  details: string,
+  fits: (text: string) => boolean,
+  whole: string[],
+): { what: string; details: string } {
+  const short = cut(what, fits, whole);
+  if (short === what) return { what, details: shortened(details, fitsDetails, whole) };
   const full = details === "" ? what : `${what.replace(/[.!?]+$/, "")}. ${details}`;
-  return { what: short, details: shortened(full, fitsDetails) };
+  return { what: short, details: shortened(full, fitsDetails, whole) };
 }
 
 // A time as HH:MM from what the model wrote ("19:00", "7pm", "7:30 pm", "noon"); null for words that aren't a time
@@ -186,17 +203,18 @@ function pingsFrom(pings: PingForm[], card: { day: string | null; time: string |
   return read;
 }
 
-function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date): Card | null {
+function checkedCard(card: CardForm, context: Context, put: (text: string) => string, now: Date, whole: string[]): Card | null {
   if (card.kind === "note") {
     const { ids, unknown, spelled } = matched(card.friend === null ? [] : [card.friend], context.friends);
     // Spelled before put: a name in an email address you wrote ("june@x.com") stays as you wrote it, and the log's
     // masking still finds it (from /code-review).
-    const line = shortened(put(spelled(card.line)), fitsNote);
+    const line = shortened(put(spelled(card.line)), fitsNote, whole);
     if (length(line) < 1) return null;
     return { kind: "note", line, friendId: ids[0] ?? null, unknownNames: unknown };
   }
   const { ids, unknown, spelled } = matched(card.kind === "promise" ? card.friends : card.friend === null ? [] : [card.friend], context.friends);
-  const { what, details } = fitted(put(spelled(card.what)), put(spelled(card.details)), card.kind === "promise" ? fitsTitle : fitsReminder);
+  const fits = card.kind === "promise" ? fitsTitle : fitsReminder;
+  const { what, details } = fitted(put(spelled(card.what)), put(spelled(card.details)), fits, whole);
   if (card.pings.length > PINGS_MAX) return null;
   // The card's own day from the words for it: "next Friday" said on a Wednesday is 9 days away (rules/day-words.ts).
   // Words it can't read leave the day empty, so the card asks which day.
@@ -233,8 +251,15 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
 }
 
 // Every card checked, 1 to 5 of them; null when any fails.
-export function checkedCards(cards: CardForm[], context: Context, put: (text: string) => string, now: Date): Card[] | null {
+// `put` puts your phone numbers and emails back; `whole` lists them, so a cut never ends inside one.
+export function checkedCards(
+  cards: CardForm[],
+  context: Context,
+  put: (text: string) => string,
+  now: Date,
+  whole: string[],
+): Card[] | null {
   if (cards.length < 1 || cards.length > CARDS_MAX) return null;
-  const checked = cards.map((card) => checkedCard(card, context, put, now));
+  const checked = cards.map((card) => checkedCard(card, context, put, now, whole));
   return checked.every((card) => card !== null) ? (checked) : null;
 }

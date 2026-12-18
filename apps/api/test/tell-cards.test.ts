@@ -16,7 +16,7 @@ const context = {
   timeZone: "America/New_York",
 };
 const same = (text: string) => text;
-const check = (...cards: CardForm[]) => checkedCards(cards, context, same, NOW);
+const check = (...cards: CardForm[]) => checkedCards(cards, context, same, NOW, []);
 
 const promise: CardForm = {
   kind: "promise",
@@ -56,18 +56,18 @@ describe("checkedCards", () => {
     const JEUN = "6f1c1b7e-0000-4000-8000-000000000004";
     const friends = [{ id: JEUN, shortName: "Jeun" }, { id: NOAH, shortName: "Noah" }];
     const gym = { ...promise, what: "Go to the gym with June", details: "June's gym", friends: ["June", " "] };
-    const [card] = checkedCards([gym], { ...context, friends }, same, NOW) ?? [];
+    const [card] = checkedCards([gym], { ...context, friends }, same, NOW, []) ?? [];
     expect(card).toMatchObject({ what: "Go to the gym with Jeun", details: "Jeun's gym", friendIds: [JEUN], unknownNames: [] });
     // An email address you wrote keeps its spelling: the name is swapped before the address is put back, so the log's
     // masking still finds it. A longer saved name that goes over 40 is spelled as saved and then cut, its full words in
     // details (from /code-review of #563; it kept the model's misspelling).
     const email = { ...gym, what: "Email Jeun", details: "Write to [email 1]" };
     const putBack = (text: string) => text.replace("[email 1]", "june@x.com");
-    const [mailed] = checkedCards([email], { ...context, friends }, putBack, NOW) ?? [];
+    const [mailed] = checkedCards([email], { ...context, friends }, putBack, NOW, ["june@x.com"]) ?? [];
     expect(mailed).toMatchObject({ details: "Write to june@x.com" });
     const priya = [{ id: JEUN, shortName: "Priya" }];
     const full = { ...promise, what: `Call Pri ${"x".repeat(31)}`, friends: ["Pri"] };
-    const [long] = checkedCards([full], { ...context, friends: priya }, same, NOW) ?? [];
+    const [long] = checkedCards([full], { ...context, friends: priya }, same, NOW, []) ?? [];
     expect(long).toMatchObject({ what: "Call Priya", details: `Call Priya ${"x".repeat(31)}`, friendIds: [JEUN] });
   });
 
@@ -128,6 +128,23 @@ describe("checkedCards", () => {
     expect(noted?.kind === "note" ? noted.line.endsWith("word…") : false).toBe(true);
     const [hotel] = check({ ...reminder, what: `Book the hotel 🏨 ${"near the old town ".repeat(9)}` }) ?? [];
     expect((hotel?.kind === "reminder" ? hotel.what : "x".repeat(141)).length).toBeLessThanOrEqual(140);
+  });
+
+  // A cut never ends inside one of your phone numbers or emails: the log masks your details whole ("415 555 0132" is
+  // [phone 1]), so half of one would be kept unmasked. The cut goes back to before it, and Details keep it whole.
+  // Break: "Ring our new landlord back on 415 555" on the card and in the log.
+  it("never cuts a phone number or an email in two", () => {
+    const number = "415 555 0132";
+    const put = (text: string) => text.replace("[phone 1]", number);
+    const ring = { ...promise, what: "Ring our new landlord back on [phone 1]", details: "" };
+    expect(checkedCards([ring], context, put, NOW, [number])?.[0]).toMatchObject({
+      what: "Ring our new landlord back",
+      details: `Ring our new landlord back on ${number}`,
+    });
+    // 98 words, then "call 415 555 0132": over 500, and the cut fell after "415".
+    const long = { ...reminder, details: `${"word ".repeat(98)}call [phone 1]` };
+    const [cutDetails] = checkedCards([long], context, put, NOW, [number]) ?? [];
+    expect(cutDetails?.kind === "reminder" ? cutDetails.details : "").toBe(`${"word ".repeat(98)}call…`);
   });
 
   // Spec: "a promise's day is today or later; a reminder pings in the future", and a field the message didn't give is

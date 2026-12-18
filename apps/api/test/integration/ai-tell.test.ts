@@ -113,7 +113,8 @@ describe("tell", () => {
         ].map((c) => JSON.parse(JSON.stringify(c)) as unknown),
       },
     });
-    expect(JSON.stringify(anthropic.sent)).not.toContain("555");
+    // The number itself: "555" alone can be in a random friend id (a test that failed by chance on #588).
+    expect(JSON.stringify(anthropic.sent)).not.toContain("415 555");
     const rows = await logged(user.id);
     expect(rows.map((r) => [r.purpose, r.result, r.action_id])).toEqual([
       ["screen", "ok", actionId],
@@ -121,7 +122,7 @@ describe("tell", () => {
     ]);
     expect(rows[1]?.input_text).toBe("Dinner with Noah Fri 7, remind me at 6, call [phone 1]");
     // Kept words are masked both ways (decision 10): the answer's number is a marker too.
-    expect([rows[1]?.output_text?.includes("[phone 1]"), rows[1]?.output_text?.includes("555")]).toEqual([true, false]);
+    expect([rows[1]?.output_text?.includes("[phone 1]"), rows[1]?.output_text?.includes("415 555")]).toEqual([true, false]);
   });
 
   // Tim, 2026-12-16, on staging: "Can you make a promise to go to the gym with June on Friday?" (his friend is Jeun).
@@ -280,6 +281,17 @@ describe("tell", () => {
     const ideas = { line: "Three ideas.", answer: { kind: "ideas", ideas: [idea, { ...idea, text: "Bake her a cake" }, { ...idea, text: "Write her a card" }] } };
     const thought = await tell(fakeAnthropic(message(ideas)).ai, pool, user, ask("ideas for Priya"), randomUUID(), NOW);
     expect(thought).toMatchObject({ outcome: "answered", answer: { kind: "ideas", ideas: [{ text: "Send flowers to Priya's mom", details: flowers }, {}, {}] } });
+  });
+
+  // Decision 10, and the length cut (decision 9): a title cut where your phone number is never shows or logs half of
+  // it. Break: "415 555" kept unmasked in ai_calls.
+  it("keeps a cut title from logging part of your phone number", async () => {
+    const user = await newUser();
+    const ring = { ...dinner, what: "Ring our new landlord back on [phone 1]", details: "", friends: [] };
+    const told = await tell(fakeAnthropic(message(cards(ring))).ai, pool, user, ask("Ring our new landlord back on 415 555 0132"), randomUUID(), NOW);
+    expect(told).toMatchObject({ answer: { cards: [{ what: "Ring our new landlord back", details: "Ring our new landlord back on 415 555 0132" }] } });
+    const output = (await logged(user.id)).find((r) => r.purpose === "tell")?.output_text ?? "";
+    expect([output.includes("[phone 1]"), output.includes("415 555")]).toEqual([true, false]);
   });
 
   // Spec, "When Anthropic says no": a refusal or a wrong form is never shown; you see "can't help". Break: either passed
