@@ -1,8 +1,8 @@
 import NudgeUI
 import SwiftUI
 
-/// Settings → Recently deleted (no frame drawn yet; built from the Settings groups): friends, then promises, each with
-/// when it goes for good. Tapping one asks Restore or Delete now.
+/// Settings → Recently deleted (no frame drawn yet; built from the Settings groups): friends, promises, then
+/// reminders, each with when it goes for good. Tapping one asks Restore or Delete now.
 struct RecentlyDeletedView: View {
     let store: RecentlyDeletedStore
     @State private var chosen: DeletedThing?
@@ -50,12 +50,14 @@ struct RecentlyDeletedView: View {
                 NudgeButton("Try again", kind: .outlined) { Task { await store.load() } }.fixedSize()
             }
             .frame(maxWidth: .infinity)
-        case .loaded(let promises, let friends) where promises.isEmpty && friends.isEmpty:
-            Text("Nothing here. A friend or promise you delete waits here for 30 days.").font(NudgeFont.text)
+        case .loaded(let promises, let friends, let reminders)
+        where promises.isEmpty && friends.isEmpty && reminders.isEmpty:
+            Text("Nothing here. A friend, promise or reminder you delete waits here for 30 days.").font(NudgeFont.text)
                 .foregroundStyle(NudgeColor.inkSoft)
-        case .loaded(let promises, let friends):
+        case .loaded(let promises, let friends, let reminders):
             if !friends.isEmpty { group("Friends", friends) }
             if !promises.isEmpty { group("Promises", promises) }
+            if !reminders.isEmpty { group("Reminders", reminders) }
         }
     }
 
@@ -109,6 +111,9 @@ private struct RestoreSheet: View {
         case .promise:
             "Restore brings it back; if its day has passed, it comes back called off. Delete now removes it for good; "
                 + "your stars stay. It can't be undone."
+        case .reminder:
+            "Restore brings it back; pings that came while it was deleted won't come. Delete now removes it for good. "
+                + "It can't be undone."
         }
     }
 

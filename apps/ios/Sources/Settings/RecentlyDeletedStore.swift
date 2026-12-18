@@ -4,16 +4,16 @@ import Observation
 import OpenAPIRuntime
 import os
 
-/// A promise or a friend in Recently deleted, waiting 30 days to be deleted for good.
+/// A promise, a friend or a reminder in Recently deleted, waiting 30 days to be deleted for good.
 struct DeletedThing: Identifiable, Equatable {
     enum Kind: Equatable {
-        case promise, friend
+        case promise, friend, reminder
     }
 
     let kind: Kind
-    /// The promise's or the friend's id.
+    /// The promise's, the friend's or the reminder's id.
     let thingId: String
-    /// "Dinner with Noah", or the friend's whole name.
+    /// "Dinner with Noah", the friend's whole name, or the reminder's words.
     let title: String
     let deletedAt: Date
     /// The day it's deleted for good, "YYYY-MM-DD".
@@ -47,7 +47,7 @@ struct DeletedThing: Identifiable, Equatable {
 @MainActor @Observable final class RecentlyDeletedStore {
     enum State: Equatable {
         case loading
-        case loaded(promises: [DeletedThing], friends: [DeletedThing])
+        case loaded(promises: [DeletedThing], friends: [DeletedThing], reminders: [DeletedThing])
         case failed
     }
 
@@ -84,6 +84,11 @@ struct DeletedThing: Identifiable, Equatable {
                     return DeletedThing(
                         kind: .friend, thingId: friend.id, title: name, deletedAt: friend.deletedAt,
                         wipedOn: friend.wipedOn)
+                },
+                reminders: body.reminders.map { reminder in
+                    DeletedThing(
+                        kind: .reminder, thingId: reminder.id, title: reminder.what, deletedAt: reminder.deletedAt,
+                        wipedOn: reminder.wipedOn)
                 })
         } catch {
             guard !Task.isCancelled, read == readsStarted else { return }
@@ -101,6 +106,8 @@ struct DeletedThing: Identifiable, Equatable {
                 if case .ok = try await api.restorePromise(path: .init(id: thing.thingId)) { return true }
             case .friend:
                 if case .ok = try await api.restoreFriend(path: .init(id: thing.thingId)) { return true }
+            case .reminder:
+                if case .ok = try await api.restoreReminder(path: .init(id: thing.thingId)) { return true }
             }
             return false
         }
@@ -114,6 +121,8 @@ struct DeletedThing: Identifiable, Equatable {
                 if case .noContent = try await api.deletePromiseNow(path: .init(id: thing.thingId)) { return true }
             case .friend:
                 if case .noContent = try await api.deleteFriendNow(path: .init(id: thing.thingId)) { return true }
+            case .reminder:
+                if case .noContent = try await api.deleteReminderNow(path: .init(id: thing.thingId)) { return true }
             }
             return false
         }
@@ -125,9 +134,10 @@ struct DeletedThing: Identifiable, Equatable {
         do {
             if try await run() {
                 // Gone from here whatever the read after says, so a failed read can't leave it to be tapped again.
-                if case .loaded(let promises, let friends) = state {
+                if case .loaded(let promises, let friends, let reminders) = state {
                     state = .loaded(
-                        promises: promises.filter { $0.id != thing.id }, friends: friends.filter { $0.id != thing.id })
+                        promises: promises.filter { $0.id != thing.id }, friends: friends.filter { $0.id != thing.id },
+                        reminders: reminders.filter { $0.id != thing.id })
                     // A read already on its way may still hold it: only reads started from now on may show.
                     readShown = readsStarted
                 }
