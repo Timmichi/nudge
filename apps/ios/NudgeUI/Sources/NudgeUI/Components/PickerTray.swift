@@ -96,9 +96,9 @@ public struct PickerTrayStates: View {
     }
 
     private func tray(_ title: String, _ detail: String, @ViewBuilder _ picker: () -> some View) -> some View {
-        PickerTray(title: title, detail: detail, height: PickerTray<EmptyView>.keyboardHeight, cancel: {}, keep: {}) {
-            picker()
-        }
+        PickerTray(
+            title: title, detail: detail, height: PickerTray<EmptyView>.keyboardHeight, cancel: {}, keep: {},
+            picker: picker)
     }
 }
 
