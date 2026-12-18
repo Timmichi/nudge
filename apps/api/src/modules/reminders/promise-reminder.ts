@@ -13,6 +13,21 @@ export interface ReminderChoice {
 
 export const DEFAULT_CHOICE: ReminderChoice = { on: true, pings: null };
 
+// A reminder's WHAT holds 140 code points (the reminders_what check); a promise's title can be up to 160 (rules/title.ts).
+const WHAT_MAX_CODE_POINTS = 140;
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+// A promise's title as its reminder's WHAT: whole characters, up to what a WHAT holds. Only a title of many emoji is
+// longer; the ping reads the promise's own title.
+export function whatOf(title: string): string {
+  let what = "";
+  for (const { segment } of graphemes.segment(title)) {
+    if (Array.from(what + segment).length > WHAT_MAX_CODE_POINTS) break;
+    what += segment;
+  }
+  return what;
+}
+
 export interface PromiseReminder {
   pings: Ping[];
   on: boolean;
@@ -45,7 +60,7 @@ export async function savePromiseReminder(
     `insert into reminders (user_id, what, promise_id, switched_off_at, day, action_id)
      values ($1, $2, $3, $4, $5, gen_random_uuid())
      on conflict (promise_id) do nothing returning id`,
-    [userId, promise.text, promise.id, reminder.on ? null : now, reminderDay(null, reminder.pings)],
+    [userId, whatOf(promise.text), promise.id, reminder.on ? null : now, reminderDay(null, reminder.pings)],
   );
   const id = inserted.rows[0]?.id;
   if (id !== undefined) await addPings(db, id, reminder.pings);

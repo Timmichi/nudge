@@ -71,6 +71,17 @@ describe("POST /v1/bubbles makes the promise's reminder", () => {
     expect(refused.json()).toEqual({ error: "bad_request" });
   });
 
+  // A title can be 40 characters of up to 160 code points (rules/title.ts); a reminder's WHAT holds 140 (plan.md).
+  // 30 family emoji are 150 code points. Break: the title copied whole, so the database refuses it and the promise
+  // isn't saved (500).
+  it("saves a promise whose title is longer than a reminder's", async () => {
+    const a = await signedUp("America/New_York");
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    const made = await make(a, { text: family.repeat(30), friendIds: [], day: "2026-12-18" });
+    expect(made.statusCode).toBe(201);
+    expect(made.json<Bubble>().reminder).toMatchObject({ on: true });
+  });
+
   // Acceptance: "Retrying any call makes nothing twice: one reminder, one set of pings." Break: a resend of the
   // promise adding a second reminder or a second set of pings.
   it("makes one reminder for a resend", async () => {
