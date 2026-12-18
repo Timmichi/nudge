@@ -26,8 +26,11 @@ tap. Nothing is saved, sent or changed until you tap.
    the card already in the chat changes; no new copy is added. The changed part glows for a moment, and a one-line
    note under your words says what changed ("Moved to Sunday") with **Undo**, so the chat still shows how the card
    got there and any step can be taken back. A new card appears only for a new thing ("and remind me about Ana").
-   (Decided 2026-12-14, the way Claude's and ChatGPT's side documents edit in place.) Or tap a part of the card and
-   change it yourself, also in place (below, "Changing a card by hand").
+   (Decided 2026-12-14, the way Claude's and ChatGPT's side documents edit in place.) The app sends its open cards,
+   each with a hidden label (a ref), and a change comes back with the ref of the card it replaces, so a new title or a
+   friend taken off still lands on that card; with no ref, the app matches by kind, title and a person in common
+   (Tim, 2026-12-17). Or tap a part of the card and change it yourself, also in place (below, "Changing a card by
+   hand").
 6. **Nudge never guesses.** "Call Noah" → "When do you want to call Noah?"; the day shows as Needed and the buttons
    wait until you say or pick one.
 7. **Ask for ideas.** On a rhythm nudge (its sheet, or the top of "More ideas"): three ideas for that friend, each
@@ -207,7 +210,7 @@ way past, and each has a test.
     training, deleted by Anthropic within 30 days unless flagged by their safety systems.
 11. **Personal data.** Phone numbers and email addresses are stripped from everything sent (a pattern match). The
     agent gets friends' short names (for matching "Noah"), today's date and your time zone, the pinned card, the
-    open chat's turns, and for one friend only: their rhythm, the last 10 bubbles with them, and once Notes exist
+    open chat's turns and open cards (friends by short name), and for one friend only: their rhythm, the last 10 bubbles with them, and once Notes exist
     (F8), the lines tagged to them. Never surnames, birthdays, contact details, other friends' notes or ids.
 12. **Testing.** About 50 cases with promptfoo (section "Tests"), plus one attack scan before launch.
 
@@ -284,7 +287,7 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
   `blocked`; and `input_text` and `output_text`, cleared after 14 days (decision 10).
 
 **The API** (detail in `plan.md`): `POST /agent/messages` (text, spoken or typed, the pinned card or nudge, the
-open chat's turns) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
+open chat's turns, and its open cards with their refs, at most 10) → the answer above; `POST /agent/tidy`; `POST /agent/consent`. Saving uses the existing
 endpoints. F9 also brings the server's note store (the `note` table from section 6 and "add a line") so note cards and
 "Save as a note" work; the Notes tab itself is F8, next.
 

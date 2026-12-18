@@ -405,6 +405,10 @@
                         "note"
                       ]
                     },
+                    "ref": {
+                      "description": "The open card (a ref the app sent in cards) this one replaces",
+                      "type": "string"
+                    },
                     "what": {
                       "type": "string"
                     },
@@ -919,6 +923,10 @@
                         "reminder",
                         "note"
                       ]
+                    },
+                    "ref": {
+                      "description": "The open card (a ref the app sent in cards) this one replaces",
+                      "type": "string"
                     },
                     "what": {
                       "type": "string"
@@ -9754,6 +9762,103 @@
                       "required": [
                         "from",
                         "text"
+                      ]
+                    }
+                  },
+                  "cards": {
+                    "description": "The chat's open cards, not yet saved, each with the app's ref for it, so a change can name the card it replaces",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ref": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "promise",
+                            "reminder"
+                          ]
+                        },
+                        "what": {
+                          "type": "string"
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "day": {
+                          "type": "string",
+                          "maxLength": 10
+                        },
+                        "time": {
+                          "type": "string",
+                          "maxLength": 5
+                        },
+                        "happensOn": {
+                          "type": "string",
+                          "maxLength": 10
+                        },
+                        "countsAs": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "call",
+                            "think_of_them",
+                            "play",
+                            "give",
+                            "help",
+                            "meet_up"
+                          ]
+                        },
+                        "friendIds": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          }
+                        },
+                        "unknownNames": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "pings": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "maxLength": 10
+                              },
+                              "time": {
+                                "type": "string",
+                                "maxLength": 5
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "time"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "ref",
+                        "kind",
+                        "what",
+                        "friendIds",
+                        "pings"
                       ]
                     }
                   }

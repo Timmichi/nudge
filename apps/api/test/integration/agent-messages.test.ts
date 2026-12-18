@@ -31,7 +31,10 @@ const ai: Ai = {
       throw new Anthropic.APIConnectionError({ message: "down" });
     }
     if (request.max_tokens === SCREEN_MAX_TOKENS) return reply({ harmful: false, self_harm: false });
-    const dinner = { kind: "promise", what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", time: "19:00" };
+    // A change to the first open card the app sent, by its ref (none sent: a new card).
+    const read = JSON.parse((request.messages[0]?.content as { text: string }[])[0]?.text ?? "{}") as { cards?: { ref: string }[] };
+    const ref = read.cards?.[0]?.ref ?? null; // "1", the first card's place
+    const dinner = { kind: "promise", ref, what: "Dinner with Noah", details: "Call [phone 1]", day: "2031-08-15", time: "19:00" };
     const card = { ...dinner, friends: ["Noah"], countsAs: "meet_up", pings: [], needed: [] };
     return reply({ line: "Dinner with Noah tonight at 7 PM.", answer: { kind: "cards", cards: [card], offerNote: false } });
   },
@@ -145,6 +148,39 @@ describe("POST /v1/agent/messages", () => {
 
   // Decision 9: a message is at most 2,000 characters, and 5 a minute. Break: a longer message sent to the AI, or no
   // rate limit (the 6th answered).
+  // Card refs (Tim, 2026-12-17): the app sends its open cards, and a change comes back with the ref of the card it
+  // replaces. A number only in an open card's details comes back on a resend too. Break: the ref lost on the way out,
+  // a resend showing "[phone 1]", or more than 10 open cards taken.
+  it("takes the open cards and answers a change with the ref of the card it replaces", async () => {
+    const a = await consented();
+    const noah = await friend(a, "Noah");
+    const open = {
+      ref: "card-1",
+      kind: "promise",
+      what: "Dinner with Noah",
+      details: "Call 415 555 0132",
+      day: "2031-08-15",
+      time: "19:00",
+      countsAs: "meet_up",
+      friendIds: [noah],
+      pings: [],
+    };
+    const actionId = randomUUID();
+    const body = { actionId, text: "make it at Luigi's", cards: [open] };
+    const first = await tell(a, body);
+    expect(first.statusCode).toBe(200);
+    const want = { line: "Here's the updated plan.", answer: { cards: [{ ref: "card-1", details: "Call 415 555 0132", friendIds: [noah] }] } };
+    expect(first.json()).toMatchObject(want);
+    expect((await tell(a, body)).json()).toMatchObject(want);
+    expect((await tell(a, { text: "make it 8", cards: Array.from({ length: 11 }, (_, i) => ({ ...open, ref: `card-${String(i)}` })) })).statusCode).toBe(400);
+    // 10 open cards are taken: 3 ideas don't push out the card being changed (from /code-review).
+    expect((await tell(a, { text: "make it 8", cards: Array.from({ length: 10 }, (_, i) => ({ ...open, ref: `card-${String(i)}` })) })).statusCode).toBe(200);
+    // A reminder Nudge made with 12 pings, and details of 300 emoji (600 UTF-16 units), still go back (from /code-review).
+    const pings = Array.from({ length: 12 }, (_, i) => ({ day: "2031-08-16", time: `${String(8 + i).padStart(2, "0")}:00` }));
+    const busy = { ...open, details: "🎉".repeat(300), pings };
+    expect((await tell(a, { text: "make it 8", cards: [busy] })).statusCode).toBe(200);
+  });
+
   it("refuses over 2,000 characters and a 6th message in a minute", async () => {
     const c = await signedUp("America/New_York");
     expect((await tell(c, { text: "é".repeat(2001) })).statusCode).toBe(400);

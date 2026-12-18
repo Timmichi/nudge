@@ -7,7 +7,7 @@ import { localAt } from "../../rules/reminders.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
-import { tell, withYourDetails, type AboutFriend, type Told } from "../ai/tell.js";
+import { tell, withYourDetails, yourWords, type AboutFriend, type OpenCard, type Told } from "../ai/tell.js";
 import { tidyWords, type Tidied } from "../ai/tidy.js";
 import type { FriendStore, StoredFriend } from "../friends/friends.js";
 import type { UserStore } from "../me/users.js";
@@ -21,6 +21,8 @@ export interface AgentMessage {
   // A bubble of yours the message is about (an Ask Nudge pill on a nudge or promise).
   pinnedId?: string | undefined;
   turns: { from: "you" | "nudge"; text: string }[];
+  // The chat's open cards, each with the app's ref (left out by app builds from before refs).
+  cards?: OpenCard[] | undefined;
 }
 
 export type AgentAnswer = Told | { outcome: GateAnswer } | { outcome: "not_found" };
@@ -49,7 +51,7 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
   if (row.result === "crisis") return { outcome: "crisis" };
   if (row.output_text === null) return { outcome: "cannot_help" };
   const pinned = message.pinnedId === undefined ? null : await pinnedBubble(pool, userId, message.pinnedId);
-  const yours = [message.text, pinned ?? "", ...message.turns.map((t) => t.text)];
+  const yours = yourWords({ text: message.text, pinned, turns: message.turns, cards: message.cards ?? [] });
   return JSON.parse(withYourDetails(row.output_text, yours)) as Told;
 }
 
@@ -152,6 +154,7 @@ export function createAgent(
       timeZone: user.timeZone,
       pinned,
       turns: message.turns,
+      cards: message.cards ?? [],
       about: friend === null ? null : await aboutFriend(pool, userId, friend, today),
     };
     return tell(ai, pool, { id: userId, timeZone: user.timeZone }, ask, message.actionId, now);
