@@ -14,9 +14,11 @@ struct BottomChrome: View {
     let remindersLeft: Int?
     /// "＋ Promise": the new-promise card.
     let onPromise: () -> Void
+    /// "＋ Reminder": the reminder card.
+    let onReminder: () -> Void
     /// Send: the words go to the chat, which opens (spec 010).
     let onSend: (String) -> Void
-    /// What isn't built yet says so (talking until F9's I4, reminders until F11).
+    /// A short line in the pill: what isn't built yet (notes until F8), or why the words weren't sent.
     let onSoon: (String) -> Void
     /// Tapping the action bar: opens today's chat and answers true when it has anything in it (spec 010, "One running
     /// chat"); false opens the box.
@@ -242,7 +244,13 @@ struct BottomChrome: View {
                 }
                 onPromise()
             },
-            onReminder: { soon("Reminders are coming soon") },
+            onReminder: {
+                withAnimation(motion) {
+                    chrome.boxOpen = false
+                    chrome.trayOpen = false
+                }
+                onReminder()
+            },
             onNote: { soon("Notes are coming soon") }
         )
     }

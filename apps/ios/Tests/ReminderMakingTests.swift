@@ -4,7 +4,7 @@ import Testing
 @testable import Nudge
 
 /// Making a reminder by hand (specs/012-reminders, spec 1 and "Smaller rules"; frame `Sheet/new-reminder · for a
-/// friend`): the card's words for its pings, and what Save reminder sends.
+/// friend`): the card's words for its pings, what Save reminder sends, and the day a blank card starts on.
 @MainActor struct ReminderMakingTests {
     private let config = appConfig(apiBaseURL: "https://api.example.com")
 
@@ -44,6 +44,31 @@ import Testing
         _ = await ReminderCalls.make(api, actionId: UUID().uuidString, ReminderDraft(what: "Find a dentist", pings: []))
         let second = try #require(json(transport.bodies[1]))
         #expect((second["pings"] as? [Any])?.isEmpty == true)
+    }
+
+    // Spec, "Smaller rules": a blank reminder card starts on the day ＋ Promise would, the day Today's strip shows; from
+    // another tab, today (nil). Break: the reminder card always opening on today while you look at Thursday.
+    @Test func aBlankCardStartsOnTheStripsDay() async {
+        let days = ["2026-12-15", "2026-12-16", "2026-12-17"].map {
+            #"{"date":"\#($0)","name":"Day","bubbles":[],"friends":[],"done":0,"total":0}"#
+        }
+        let transport = FakeServer([
+            .json(.ok, #"{"hasFriends":true,"rerollsPaused":false,"days":[\#(days.joined(separator: ","))]}"#)
+        ])
+        let store = TodayStore(
+            api: APIClient.make(config: config, transport: transport, accessToken: { realToken }),
+            clock: ManualClock(), retryPause: .seconds(1))
+        await store.load()
+        store.shownDay = "2026-12-17"
+        store.newReminder(onToday: true)
+        #expect(startDay(store.sheet) == .some("2026-12-17"))
+        store.newReminder(onToday: false, friendId: "f1")
+        #expect(startDay(store.sheet) == .some(nil))
+    }
+
+    private func startDay(_ sheet: TodaySheet?) -> String?? {
+        if case .reminder(_, let day) = sheet { return .some(day) }
+        return nil
     }
 
     private func json(_ body: String) -> [String: Any]? {

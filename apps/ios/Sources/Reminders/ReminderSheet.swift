@@ -1,0 +1,202 @@
+import NudgeUI
+import SwiftUI
+
+/// The reminder card made by hand (spec F11a; frame `Sheet/new-reminder · for a friend`), from ＋ Reminder or a friend's
+/// menu: WHAT, DETAILS, REMIND ME with "+ Add another time", WHEN IT HAPPENS and who it's for, then Save reminder. It
+/// opens on the day ＋ Promise would and shows the server's default ping before saving; changing WHEN IT HAPPENS asks
+/// for the default again until a ping is picked by hand. Each row's picker slides in over the card, as on the promise
+/// card. Saved, the card closes and the pill says so; if it can't be saved it stays as you left it, with the reason.
+struct ReminderSheet: View {
+    let store: TodayStore
+    let photos: ContactPhotos
+    let friends: FriendsStore
+    let close: () -> Void
+    /// The server's today, and the day the card starts on.
+    private let today: String
+    private let startDay: String
+    @State private var draft: ReminderDraft
+    /// The server's default pings, shown until a ping is picked by hand; nil until read (or when it can't be).
+    @State private var defaults: [ReminderItem.Ping]?
+    @State private var page: Page?
+    @State private var saving = false
+    @State private var problem: String?
+    /// A resend keeps the same id, so a retry never makes a second reminder; it changes once what's sent changes.
+    @State private var actionId = UUID().uuidString
+    @State private var sent: ReminderDraft?
+    @Environment(\.nudgeSheetExpanded) private var expanded
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A picker over the card.
+    private enum Page: Equatable {
+        /// A ping by its place in the pings, or nil for "+ Add another time" (or picking one with No day yet).
+        case ping(Int?)
+        case happens
+        case who
+    }
+
+    /// - Parameters:
+    ///   - friendId: who it's for (a friend's menu); nil for Just me.
+    ///   - day: the day ＋ Promise would start on; nil for today.
+    init(
+        friendId: String?, day: String?, store: TodayStore, photos: ContactPhotos, friends: FriendsStore,
+        close: @escaping () -> Void
+    ) {
+        self.store = store
+        self.photos = photos
+        self.friends = friends
+        self.close = close
+        let today = store.board?.days.first?.date ?? NudgeDay.of(.now)
+        self.today = today
+        startDay = day.flatMap { $0 > today ? $0 : nil } ?? today
+        _draft = State(initialValue: ReminderDraft(friendId: friendId))
+    }
+
+    /// The pings as the card shows them: picked by hand, or the server's default.
+    private var pings: [ReminderItem.Ping] { draft.pings ?? defaults ?? [] }
+
+    var body: some View {
+        ZStack {
+            switch page {
+            case .ping(let index): pingPage(index).transition(.sheetPage(reduceMotion: reduceMotion))
+            case .happens: happensPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            case .who: whoPage.transition(.sheetPage(reduceMotion: reduceMotion))
+            case nil: card.transition(.sheetPageUnder(reduceMotion: reduceMotion))
+            }
+        }
+        // The server's default for the card's day, or a week before WHEN IT HAPPENS, until a ping is picked by hand.
+        .task(id: draft.happensOn) {
+            guard draft.pings == nil else { return }
+            defaults = nil
+            let read = await ReminderCalls.defaultPings(store.api, day: startDay, happensOn: draft.happensOn)
+            if !Task.isCancelled { defaults = read }
+        }
+        .task { if friends.all.isEmpty { await friends.load() } }
+    }
+
+    private var card: some View {
+        let who = self.who
+        return NudgeSheet(eyebrow: who.eyebrow) {
+            ReminderFields(
+                what: $draft.what, details: $draft.details, pings: pingWords,
+                happens: draft.happensOn.map(ReminderWords.happens),
+                who: who, changePing: { open(.ping($0)) }, addPing: { open(.ping(nil)) },
+                changeHappens: { open(.happens) }, changeWho: { open(.who) })
+        } footer: {
+            if let problem {
+                Text(problem).font(NudgeFont.textStrong).foregroundStyle(NudgeColor.danger)
+            }
+            ReminderCardButtons(place: .sheet, saving: saving, canSave: draft.canSave && !saving) {
+                Task { await save() }
+            } other: {
+                close()
+            }
+        }
+    }
+
+    /// Each ping in words. Before the default is read, the card's day alone, so the row has its height from the start.
+    private var pingWords: [String] {
+        if draft.pings == nil, defaults == nil {
+            return [ReminderWords.happens(startDay)]
+        }
+        return pings.map { ReminderWords.ping($0, today: today) }
+    }
+
+    private var who: ReminderFor {
+        guard let id = draft.friendId else { return .justMe }
+        let friend = friends.all.first { $0.id == id }
+        return .friend(
+            Bubble.Person(
+                name: friend?.fullName ?? "", shortName: friend?.name, photo: photos.photo(for: friend?.contactId)))
+    }
+
+    private var back: String {
+        let words = draft.what.trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.isEmpty ? "New reminder" : words
+    }
+
+    private func pingPage(_ index: Int?) -> some View {
+        let shown = index.flatMap { pings.indices.contains($0) ? pings[$0] : nil }
+        // A new one starts the day after the last, at 9 AM; with none, on the card's day.
+        let start =
+            shown ?? pings.last.map { .init(day: LocalDay.adding(1, to: $0.day), time: "09:00") }
+            ?? .init(day: startDay, time: "09:00")
+        let off: ReminderPingPage.Off? =
+            shown == nil ? nil : pings.count > 1 ? .remove : draft.happensOn == nil ? .noDayYet : nil
+        return ReminderPingPage(
+            start: start, today: today, plans: [:], back: back, off: off,
+            done: { picked in
+                var next = pings
+                switch (index.flatMap { pings.indices.contains($0) ? $0 : nil }, picked) {
+                case (let at?, let ping?): next[at] = ping
+                case (let at?, nil): next.remove(at: at)
+                case (nil, let ping?): next.append(ping)
+                case (nil, nil): break
+                }
+                draft.pings = Array(Set(next)).sorted { ($0.day, $0.time) < ($1.day, $1.time) }
+                shut()
+            }, close: shut)
+    }
+
+    private var happensPage: some View {
+        ReminderHappensPage(
+            start: draft.happensOn ?? pings.last?.day ?? startDay, today: today, plans: [:], back: back,
+            removable: draft.happensOn != nil,
+            done: { day in
+                draft.happensOn = day
+                // A day needs a ping: from No day yet, the server's default comes back.
+                if day != nil, draft.pings == [] { draft.pings = nil }
+                shut()
+            }, close: shut)
+    }
+
+    private var whoPage: some View {
+        let chosen = friends.all.filter { $0.id == draft.friendId }.map {
+            PromiseItem.Friend(id: $0.id, shortName: $0.name, contactId: $0.contactId, state: "open")
+        }
+        return FriendPicker(
+            friends: friends, photos: photos, chosen: chosen, locked: [], title: "Who is it for?", most: 1,
+            nobody: "Just me"
+        ) { picked in
+            draft.friendId = picked.first?.id
+            shut()
+        } cancel: {
+            shut()
+        }
+    }
+
+    /// Slides a page in, growing the sheet to full height in the same motion, as the promise card's Day page does.
+    private func open(_ next: Page) {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) {
+            expanded?.wrappedValue = true
+            page = next
+        }
+    }
+
+    private func shut() {
+        withAnimation(NudgeMotion.page(reduceMotion: reduceMotion)) { page = nil }
+    }
+
+    /// Makes the reminder. With the default not yet read, the server picks it (pings left out).
+    private func save() async {
+        saving = true
+        problem = nil
+        var fields = draft
+        if fields.pings == nil { fields.pings = defaults }
+        if let sent, sent != fields { actionId = UUID().uuidString }
+        sent = fields
+        let made = await Saving.send("Make reminder", pause: .milliseconds(700), clock: ContinuousClock()) {
+            [api = store.api, actionId, fields] in
+            await ReminderCalls.make(api, actionId: actionId, fields)
+        }
+        saving = false
+        switch made {
+        case .saved(let reminder):
+            close()
+            await store.reminderMade(reminder)
+        case .refused(let reason):
+            problem = ReminderCalls.why(reason)
+        case .failed:
+            problem = "Couldn't save · Try again"
+        }
+    }
+}
