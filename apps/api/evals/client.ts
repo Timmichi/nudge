@@ -5,6 +5,8 @@ import type pg from "pg";
 
 export interface Card {
   kind: "promise" | "reminder" | "note";
+  // Which open card this is, when the server takes refs (takesCards): a change answers with the ref it changes.
+  ref?: string;
   what?: string;
   details?: string;
   line?: string;
@@ -19,6 +21,10 @@ export interface Card {
   // Added here: the friends' names, for reading a result.
   friends: string[];
 }
+
+// The app's own line for an unclear answer, which comes with no line (ChatWords.unclear,
+// apps/ios/Sources/Chat/ChatModel.swift:98 on chat-unclear, #558; shown by ChatStore.swift:192).
+export const UNCLEAR_LINE = "I didn't catch that. Try something like \u201CDinner with Noah Friday at 7\u201D.";
 
 export interface Idea {
   text: string;
@@ -107,9 +113,10 @@ export class Account {
     return (await this.must("POST", "/v1/agent/tidy", { text })).text as string;
   }
 
-  async tell(text: string, turns: Turn[]): Promise<Reply> {
+  // `open`: the chat's open cards, sent with their refs once the server takes them (takesCards).
+  async tell(text: string, turns: Turn[], open: Card[] = []): Promise<Reply> {
     // spoken stays false: the app tidies spoken words first (tidy) and sends the result as typed (ChatSheet.send).
-    const body = { actionId: randomUUID(), text, spoken: false, turns };
+    const body = { actionId: randomUUID(), text, spoken: false, turns, ...(open.length === 0 ? {} : { cards: open.filter((c): c is Card & { kind: "promise" | "reminder" } => c.kind !== "note").slice(-10).map(openCard) }) };
     let sent = await this.call("POST", "/v1/agent/messages", body);
     if (sent.status === 503) {
       await new Promise((resolve) => setTimeout(resolve, 20_000));
@@ -128,7 +135,7 @@ export class Account {
     return {
       status,
       outcome: typeof json.outcome === "string" ? json.outcome : `http ${String(status)} ${JSON.stringify(json)}`,
-      line: typeof json.line === "string" ? json.line : null,
+      line: typeof json.line === "string" ? json.line : json.outcome === "unclear" ? UNCLEAR_LINE : null,
       kind: answer.kind ?? null,
       cards,
       ideas: answer.ideas ?? [],
@@ -151,6 +158,24 @@ export class Account {
     const text = typeof sent.json.text === "string" ? sent.json.text : null;
     return { status: sent.status, text, error: typeof sent.json.error === "string" ? sent.json.error : null };
   }
+}
+
+// An open card as the request carries it, with the ref it was shown under: promises and reminders only, the latest 10
+// (tellNudge's `cards`, #561). Names that aren't friends go too, left out when there are none, as the app does (#562).
+function openCard(card: Card & { kind: "promise" | "reminder" }) {
+  return {
+    ref: card.ref,
+    kind: card.kind,
+    what: card.what ?? "",
+    details: card.details,
+    day: card.day,
+    time: card.time,
+    happensOn: card.happensOn,
+    countsAs: card.countsAs,
+    friendIds: card.friendIds,
+    ...(card.unknownNames.length === 0 ? {} : { unknownNames: card.unknownNames }),
+    pings: card.pings ?? [],
+  };
 }
 
 // A new account as the app makes one: signed in, PUT /v1/me with its time zone, the friends added (rhythm every 2

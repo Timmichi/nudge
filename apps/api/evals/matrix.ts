@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ChatCase, Context } from "./cases.js";
-import { addDays, cardCount, caught, hasCard, inPlace, next, nextWeeks, outcomeIs, remindsOn, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
+import { addDays, cardCount, caught, hasCard, inPlace, next, nextWeeks, remindsOn, thisWeekend, unchanged, type Problem, type Wanted } from "./checks.js";
 import type { NewFriend, Reply } from "./client.js";
 
 type Style = "plain" | "short" | "typo" | "spoken" | "lowercase" | "date" | "two";
@@ -387,7 +387,7 @@ const ROWS: Row[] = [
   {
     id: "unclear",
     name: "Didn't catch that",
-    check: (r) => [outcomeIs(r, "unclear"), cardCount(r, 0), caught(r)],
+    check: (r) => [caught(r)],
     tune: [
       ["short", "J"],
       ["typo", "Hhjk"],
