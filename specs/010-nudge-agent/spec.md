@@ -17,7 +17,7 @@ tap. Nothing is saved, sent or changed until you tap.
 
 1. **Make a promise by talking.** "Dinner with Noah Friday at 7, remind me at 6" → Nudge says "Here's a plan for
    Noah." under a filled-in promise card (Noah · Dinner · Fri 7:00 PM · reminder 6:00 PM) → **Promise it**. Saved,
-   the card shrinks to one line.
+   the button's row becomes one line ("Promised · Dinner with Noah · Fri 7:00 PM") and the card keeps its size.
 2. **Make a reminder.** "Remind me to send Sam the photos on Sunday" → a reminder card (F11a) → **Remind me**.
 3. **Tell Nudge news.** "Noah is going to Indonesia in 4 months" → "Two things: a note, and a reminder." A note line
    tagged to Noah (**Add to notes**) and a reminder a week before he leaves (**Remind me**), each saved on its own.
@@ -26,7 +26,8 @@ tap. Nothing is saved, sent or changed until you tap.
    the card already in the chat changes; no new copy is added. The changed part glows for a moment, and a one-line
    note under your words says what changed ("Moved to Sunday") with **Undo**, so the chat still shows how the card
    got there and any step can be taken back. A new card appears only for a new thing ("and remind me about Ana").
-   (Decided 2026-12-14, the way Claude's and ChatGPT's side documents edit in place.)
+   (Decided 2026-12-14, the way Claude's and ChatGPT's side documents edit in place.) Or tap a part of the card and
+   change it yourself, also in place (below, "Changing a card by hand").
 6. **Nudge never guesses.** "Call Noah" → "When do you want to call Noah?"; the day shows as Needed and the buttons
    wait until you say or pick one.
 7. **Ask for ideas.** On a rhythm nudge (its sheet, or the top of "More ideas"): three ideas for that friend, each
@@ -83,6 +84,50 @@ decision, with their own tests).
   notes, come back). **New chat** clears it, and it starts fresh at the new day (3 AM). The chat itself is kept on the
   phone (the server keeps no chat history, only each call's words for 14 days, decision 10); the model gets the
   last 10 turns.
+- **Back to the newest:** scrolled up more than about a screen from the bottom, a glass pill floats centred above the
+  box and its chips: "Latest ⌄", or "2 new ⌄" when 2 messages came while you were up there. Tapping it scrolls
+  smoothly to the bottom and it fades; it hides again near the bottom. It floats, so nothing moves, and it hides
+  while a part of a card is being changed (Tim, 2026-12-17).
+
+## Changing a card by hand
+
+Decided 2026-12-17 (board "Exploring · editing a chat card in place", last row). Every part of a promise card Nudge
+proposed in the chat, not saved yet, can be changed right there, and all of it happens at the bottom of the chat,
+where the keyboard lives. The card never changes size. It behaves like the New promise sheet
+(`specs/014-quick-promise`) wherever it can.
+
+- **The card.** Every part is a row of one height, filled or empty: the words, who, the day, the time, Counts as, the
+  reminder (once `specs/012-reminders` I6 adds it to promises) and Details. Long words end in "…". An empty time reads
+  "Add a time" and empty details "Add details", in quiet ink with "Optional"; a part Nudge must have keeps "Needed",
+  and Promise it waits for it.
+- **Tap a part:** it turns pink on the card, which shows each change as you make it. One part is open at a time.
+  - The words and Details: the chat's box becomes the editor, with a maroon edge, ✓ in place of the mic or send, and
+    a bar where the ＋ chips sit: "Changing the words" ("Changing the details", "Adding details"), "Goes on the card,
+    not to Nudge.", and ×. Return keeps the words; in Details it adds a line, and the box grows up to 5 lines, over
+    the chat. Anything you had half typed to Nudge comes back after.
+  - The day, the time and who: the same bar with × and ✓, saying what it was ("Was Fri, Dec 18"), over a tray in
+    the keyboard's place and at its height (the last keyboard's, or 322 pt before one has shown): the day picker, the
+    time wheel with "Remove the time", or the faces with their line. The tray rises over the chat, which doesn't
+    reflow.
+  - Counts as: iOS's menu, as on the sheet. Picking is the change.
+- **Keep or put back.** On the words and Details, ✓, Return on the words, or a tap or drag on the chat above keeps the
+  change. On a tray only ✓ keeps it, so a day tapped to see what's on it is never kept by mistake; × or a tap on the
+  chat puts it back. × always puts the card back as it was. Words left empty get their old words back. A change by
+  hand glows like one by talking, with no line in the chat; an earlier change's Undo then says "You changed that card
+  since. Change it on the card."
+- **Who** follows the sheet's rules: Me or friends, never both; at most 5 friends; with nobody picked the row asks
+  "Who's it for?" and Promise it waits. When the words still name a friend taken off, "Remove the name" under the
+  faces offers to take it out. Lines that would grow the card (the sheet's "Sounds like a gift") wait (Later).
+- **The day tray** opens on the week of the day picked: big days with who's already on each, swiped sideways for
+  other weeks; under it what's already on the picked day, 3 lines then "Show all 5", or "Nothing on Sun 20 yet.".
+  "Show month" raises the tray over the chat for the whole month; "Show week", ✓ or × brings it down.
+- **No jumping** (Tim: "Minimal jumping."). The tray is the keyboard's height, so going from typing to a picker
+  moves nothing. The chat scrolls only when the part tapped would be hidden, and only by that much. "Show month"
+  covers the chat without pushing it. Saving swaps only the button's row for the saved line. New messages add only
+  at the bottom. While a part is open nothing is sent to Nudge, and Promise it waits until it's kept or put back.
+- **Helpful, not wordy.** When a promise card has no time, the app adds "Add a time?" after Nudge's line, a link that
+  opens the time tray. At most one offer, and none when every part is filled; a missing part Nudge must have shows
+  Needed (item 6). The offer is the app's, so the AI and the API don't change.
 
 ## Keeping it safe (approved 2026-12-14)
 
@@ -276,6 +321,7 @@ answer (`{ text, tidied }`), what Allow covers (above), and a promise card's Wha
   so they wait for its own PR and Tim's OK. Until then Send gives the Too long line.
 - The mic in the Text draft's Change it field: Tim approved the Text draft with "no mic in the field until F9", so it
   changes that piece and waits for its own PR and his OK.
+- "Sounds like a gift · Count it as Give" on a chat card: it would grow the card, so it waits for a place that doesn't.
 - Report on a Text draft, somewhere other than press and hold (that moves the cursor in its words).
 - A link from the chat to a short video showing everything Nudge can do (Tim 2026-12-14).
 - Notes written by other people (shared lists, imported messages): re-test injection before they ship.
