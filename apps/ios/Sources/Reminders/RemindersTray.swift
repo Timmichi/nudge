@@ -26,7 +26,7 @@ struct RemindersTray: View {
             ForEach(reminders) { reminder in
                 TrayRow(
                     reminder: reminder, today: today, friend: reminder.friendId.flatMap(friend), photos: photos,
-                    store: store
+                    store: store, closeTray: close
                 )
                 .transition(.opacity)
             }
@@ -39,13 +39,16 @@ struct RemindersTray: View {
     }
 }
 
-/// One row, with its swipes. A tick shows the sage check for a moment before the row leaves.
+/// One row, with its swipes. A tick shows the sage check for a moment before the row leaves. Tapped, its card opens
+/// to change it; held, its menu (Make it a promise, Done, Edit, Delete).
 private struct TrayRow: View {
     let reminder: ReminderItem
     let today: String
     let friend: FriendItem?
     let photos: ContactPhotos
     let store: TodayStore
+    /// The tray goes down before a card opens over Today, as for its +.
+    let closeTray: () -> Void
     @State private var ticked = false
     @State private var offset: CGFloat = 0
 
@@ -65,10 +68,25 @@ private struct TrayRow: View {
                     delete: { Task { await store.delete(reminder) } })
             }, done: ticked, tick: tick
         )
+        .contentShape(.rect)
+        .onTapGesture(perform: edit)
+        .contextMenu {
+            ReminderRowMenu(
+                makePromise: {
+                    closeTray()
+                    store.makePromise(from: reminder, friend: friend)
+                }, done: tick, edit: edit, delete: { Task { await store.delete(reminder) } })
+        }
         .offset(x: offset)
         // Alongside the tray's scrolling, so an up-and-down drag on a row still scrolls a long list.
         .simultaneousGesture(swipe)
+        .accessibilityAction(named: "Edit", edit)
         .accessibilityAction(named: "Delete") { Task { await store.delete(reminder) } }
+    }
+
+    private func edit() {
+        closeTray()
+        store.editReminder(reminder)
     }
 
     /// "For Sam", "Just me", or nothing while its friend isn't loaded (never "Just me" for a friend's reminder).

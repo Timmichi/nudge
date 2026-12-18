@@ -9,8 +9,9 @@ import SwiftUI
 struct PromiseSheet: View {
     enum Mode {
         /// A new promise, with these friends on it (none is just you), and its words if they're already known.
-        /// On `day` when given: the day Today's strip shows (Tim, 2026-12-15); else today.
-        case new([PromiseItem.Friend], text: String = "", day: String? = nil)
+        /// On `day` when given: the day Today's strip shows (Tim, 2026-12-15); else today. From a reminder's "Make it a
+        /// promise", that reminder, marked done once the promise is made (specs/012-reminders, "Smaller rules").
+        case new([PromiseItem.Friend], text: String = "", day: String? = nil, from: ReminderItem? = nil)
         case edit(PromiseItem)
 
         /// Tells one card from another, so opening another starts afresh.
@@ -91,7 +92,7 @@ struct PromiseSheet: View {
         let fields: PromiseCalls.Fields
         let people: [PromiseItem.Friend]
         switch mode {
-        case .new(let friends, let text, let day):
+        case .new(let friends, let text, let day, _):
             people = friends
             _whoPick = State(initialValue: WhoPick(picked: friends.map(\.id)))
             fields = .init(
@@ -708,6 +709,10 @@ struct PromiseSheet: View {
             await store.load()
             // A made promise shows in Coming up too.
             if let afterSave = store.afterSave { Task { await afterSave() } }
+            // Ticked only once the promise is surely made; an unreadable answer may not have made it.
+            if case .saved = answer, case .new(_, _, _, let reminder?) = mode {
+                await store.reminderBecamePromise(reminder)
+            }
         case .refused(let reason):
             // This try made nothing, but an earlier unanswered one still may have: keep what it sent.
             problem = InPlaceEdits.why(reason)
