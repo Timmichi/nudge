@@ -1,0 +1,52 @@
+import Foundation
+import Testing
+
+@testable import Nudge
+
+/// Making a reminder by hand (specs/012-reminders, spec 1 and "Smaller rules"; frame `Sheet/new-reminder · for a
+/// friend`): the card's words for its pings, and what Save reminder sends.
+@MainActor struct ReminderMakingTests {
+    private let config = appConfig(apiBaseURL: "https://api.example.com")
+
+    // The frame's pings: "Thu · 9 AM" in the week ahead, "Sat, Mar 21 · 9 AM" further out; today and tomorrow by name.
+    // Break: a date past next week shown as a bare weekday (which Thu?), or today's ping without its time.
+    @Test func pingWordsFollowTheFrame() {
+        let today = "2026-12-14"
+        #expect(ReminderWords.ping(.init(day: "2026-12-14", time: "18:00"), today: today) == "Today · 6 PM")
+        #expect(ReminderWords.ping(.init(day: "2026-12-15", time: "09:00"), today: today) == "Tomorrow · 9 AM")
+        #expect(ReminderWords.ping(.init(day: "2026-12-17", time: "09:00"), today: today) == "Thu · 9 AM")
+        #expect(ReminderWords.ping(.init(day: "2026-12-20", time: "09:30"), today: today) == "Sun · 9:30 AM")
+        #expect(ReminderWords.ping(.init(day: "2027-03-21", time: "09:00"), today: today) == "Sun, Mar 21 · 9 AM")
+        #expect(ReminderWords.happens("2027-03-28") == "Sun, Mar 28")
+    }
+
+    // Save reminder with the default ping not yet read leaves pings out, so the server picks it; No day yet sends an
+    // empty list; What is sent without the spaces around it and empty Details is left out. Break: sending `pings: []`
+    // for "the default", which makes a No day yet reminder that never pings.
+    @Test func saveSendsTheDefaultOrNoDayYet() async throws {
+        let reminder =
+            #"{"id":"r1","friendId":null,"what":"Gym","details":"","happensOn":null,"day":"2026-12-14","#
+            + #""pings":[{"day":"2026-12-14","time":"19:00","sent":false}],"promiseId":null,"on":true,"done":false}"#
+        let transport = FakeServer([.json(.created, reminder), .json(.created, reminder)])
+        let api = APIClient.make(config: config, transport: transport, accessToken: { realToken })
+
+        let made = await ReminderCalls.make(api, actionId: UUID().uuidString, ReminderDraft(what: "  Gym "))
+        guard case .saved(let item) = made else {
+            Issue.record("not saved: \(made)")
+            return
+        }
+        #expect(item.pings == [.init(day: "2026-12-14", time: "19:00")])
+        let first = try #require(json(transport.bodies[0]))
+        #expect(first["what"] as? String == "Gym")
+        #expect(first["pings"] == nil)
+        #expect(first["details"] == nil)
+
+        _ = await ReminderCalls.make(api, actionId: UUID().uuidString, ReminderDraft(what: "Find a dentist", pings: []))
+        let second = try #require(json(transport.bodies[1]))
+        #expect((second["pings"] as? [Any])?.isEmpty == true)
+    }
+
+    private func json(_ body: String) -> [String: Any]? {
+        try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
+    }
+}
