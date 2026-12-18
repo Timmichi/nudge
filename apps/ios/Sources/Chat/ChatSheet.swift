@@ -8,8 +8,11 @@ struct ChatSheet: View {
     @Bindable var store: ChatStore
     /// Talking to Nudge: the listening bar takes the box's place.
     let speaking: Speaking
-    /// Your friends' first names, for the suggestions.
-    let friendNames: [String]
+    /// Your friends, for the suggestions and the who tray.
+    let friends: FriendsStore
+    let photos: ContactPhotos
+    /// What's already on each day (Coming up and Today), for the day tray.
+    let loadPlans: () async -> [String: [PromiseItem]]
     /// Opened from the action bar: the box gets the keyboard, as the bare box would.
     var startTyping = false
     /// The keyboard is given once per opening: onAppear runs again when the crisis screen over the chat closes.
@@ -18,10 +21,21 @@ struct ChatSheet: View {
     let onPromise: () -> Void
     let close: () -> Void
     @FocusState private var typing: Bool
+    /// The box as a card's editor has its own focus, so switching from your message to the card's words keeps the
+    /// keyboard up.
+    @FocusState private var editing: Bool
     @State private var suggestions: [String] = []
-    /// The card whose day is being picked, and the day picked so far.
-    @State private var pickingDay: UUID?
-    @State private var pickedDay = ""
+    @State private var plans: [String: [PromiseItem]] = [:]
+    /// The chips and the box, and what's under them (the keyboard while it's up), as measured: a tray covers both.
+    @State private var boxHeight: CGFloat = 0
+    @State private var bottomInset: CGFloat = 0
+    /// The last keyboard's height, for a tray opened with the keyboard down (spec 010: 322 before one has shown).
+    @State private var lastKeyboard = PickerTray<EmptyView>.keyboardHeight
+    /// The keyboard's height when a tray took its place: kept as space, so the chat doesn't move as it goes down.
+    @State private var heldKeyboard: CGFloat?
+    /// A card whose words were tapped with the keyboard down: shown from its top once the keyboard is up, so the
+    /// words being changed aren't pushed out of sight.
+    @State private var revealCard: UUID?
     /// The mail open in iOS's mail sheet, and the feedback card it's for (nil for a Report).
     @State private var mail: SupportMail?
     @State private var mailFor: UUID?
@@ -44,7 +58,73 @@ struct ChatSheet: View {
                 .onChange(of: store.items.count) { scrollToEnd(scroll) }
                 .onChange(of: store.cooking) { scrollToEnd(scroll) }
                 .onChange(of: store.waitingOnConsent == nil) { scrollToEnd(scroll) }
+                .onChange(of: bottomInset) {
+                    guard let card = revealCard, bottomInset > Self.keyboardFloor else { return }
+                    revealCard = nil
+                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(card, anchor: .top) }
+                }
+                // A tray opened with the keyboard down takes the keyboard's space: the chat scrolls only as far as
+                // the card needs to stay in sight (spec 010, "No jumping").
+                .onChange(of: heldKeyboard) {
+                    guard let card = revealCard, heldKeyboard != nil else { return }
+                    revealCard = nil
+                    withAnimation(NudgeMotion.settle) { scroll.scrollTo(card) }
+                }
+                // While a part is open, a tap or drag on the chat leaves it: the words are kept, a tray's pick goes
+                // back (spec 010, "Keep or put back").
+                .overlay {
+                    if store.edit != nil {
+                        Color.clear.contentShape(Rectangle())
+                            .onTapGesture { leaveEdit() }
+                            .gesture(DragGesture(minimumDistance: 8).onChanged { _ in leaveEdit() })
+                            .accessibilityHidden(true)
+                    }
+                }
             }
+            bottom
+        }
+        // The tray rises over the chat from the bottom of the screen, so the chat never reflows under it.
+        .overlay(alignment: .bottom) { tray }
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.safeAreaInsets.bottom, initial: true) { _, inset in
+                    bottomInset = inset
+                    if inset > Self.keyboardFloor { lastKeyboard = inset }
+                }
+            }
+        }
+        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
+        .nudgeChatPage()
+        // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
+        .onDisappear {
+            Task { await speaking.cancel(in: .chat) }
+            store.leave()
+        }
+        .onAppear {
+            store.startFreshIfNewDay()
+            suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
+            if startTyping && !gaveKeyboard {
+                gaveKeyboard = true
+                typing = true
+            }
+        }
+        .task { plans = await loadPlans() }
+        .onChange(of: store.edit == nil) { _, closed in
+            guard closed else { return }
+            heldKeyboard = nil
+            revealCard = nil
+        }
+        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
+        .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }
+    }
+
+    /// Anything under this is the home bar, not a keyboard.
+    private static let keyboardFloor: CGFloat = 100
+
+    /// The ＋ chips and the box. While the words or Details are open, the box is their editor, growing over the chat;
+    /// while a tray is open they keep their place unseen, so nothing above moves.
+    private var bottom: some View {
+        VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: NudgeChrome.keyboardInset) {
                 MakeChips(
                     onSoftPage: true, onPromise: onPromise, onReminder: { store.say("Reminders are coming soon") },
@@ -60,28 +140,54 @@ struct ChatSheet: View {
                 }
             }
             .padding(NudgeChrome.keyboardInset)
-        }
-        // Frosted glass over the sky, like the app's frame; a full-height sheet alone is plain white (Tim, 2026-12-16).
-        .nudgeChatPage()
-        // Closing the chat while talking, or while the mic starts, throws the recording away. Today's is left alone.
-        .onDisappear { Task { await speaking.cancel(in: .chat) } }
-        .onAppear {
-            store.startFreshIfNewDay()
-            suggestions = ChatWords.suggestions(friends: friendNames)
-            if startTyping && !gaveKeyboard {
-                gaveKeyboard = true
-                typing = true
+            .opacity(store.edit == nil ? 1 : 0)
+            .allowsHitTesting(store.edit == nil)
+            .accessibilityHidden(store.edit != nil)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                boxHeight = $0
             }
+            .overlay(alignment: .bottom) { editor.padding(NudgeChrome.keyboardInset) }
+            // The keyboard's space, kept while a tray is in its place.
+            Color.clear.frame(height: max(0, (heldKeyboard ?? 0) - bottomInset))
         }
-        .fullScreenCover(isPresented: $store.crisisShown) { CrisisScreen { store.crisisShown = false } }
-        .supportMail($mail) { if let id = mailFor { store.feedbackSent(id) } }
-        .nudgeSheet(
-            isPresented: Binding {
-                pickingDay != nil
-            } set: {
-                if !$0 { pickingDay = nil }
-            }
-        ) { dayPicker }
+    }
+
+    /// The box as the card's editor, while its words or Details are open.
+    @ViewBuilder private var editor: some View {
+        if let edit = store.edit, edit.typed {
+            let details = edit.part == .details
+            ActionBox(
+                text: Binding {
+                    store.editWords
+                } set: {
+                    store.type($0)
+                }, listening: false, onSoftPage: true,
+                typing: $editing, onSpeak: {}, onSend: {}, tallest: 160,
+                editing: .init(
+                    title: details
+                        ? (edit.before.details.isEmpty ? "Adding details" : "Changing the details")
+                        : "Changing the words",
+                    placeholder: details ? "Anything to remember for it" : "What will you do?",
+                    returnKeeps: !details,
+                    canKeep: details
+                        ? store.editWords != edit.before.details
+                        : !store.editWords.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    cancel: store.putBack, keep: store.keepEdit))
+        }
+    }
+
+    /// The day, time or who tray, in the keyboard's place: the chips', the box's and the keyboard's height together.
+    @ViewBuilder private var tray: some View {
+        if let edit = store.edit, !edit.typed, let card = store.editedCard {
+            ChatCardTray(
+                store: store, edit: edit, card: card, plans: plans, friends: friends, photos: photos,
+                height: boxHeight + (heldKeyboard ?? lastKeyboard)
+            )
+            .ignoresSafeArea(.container, edges: .bottom)
+            .transition(.move(edge: .bottom))
+        }
     }
 
     private var header: some View {
@@ -92,8 +198,9 @@ struct ChatSheet: View {
             // Hidden while the consent card waits: a new chat would drop your waiting message (from /code-review).
             if !store.items.isEmpty, store.waitingOnConsent == nil {
                 Button("New chat") {
+                    store.leave()
                     store.newChat()
-                    suggestions = ChatWords.suggestions(friends: friendNames)
+                    suggestions = ChatWords.suggestions(friends: friends.all.map(\.firstName))
                 }
                 .font(NudgeFont.link).foregroundStyle(NudgeColor.inkSoft)
             }
@@ -120,10 +227,9 @@ struct ChatSheet: View {
             } else {
                 NudgeSaid(line, fromAI: fromAI).reportable(line, id: fromAI ? item.actionId : nil, report: report)
             }
-        case .card(let card, let saved?):
-            ChatCardSaved(saved).reportable(ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
-        case .card(let card, nil):
-            cardView(card, id: item.id).reportable(
+        case .card(let card, let saved):
+            // Saved, the card keeps its height: only its button's row becomes the saved line (spec 010, item 1).
+            cardView(card, id: item.id, saved: saved).reportable(
                 ChatWords.turn(card, name: store.name), id: item.actionId, report: report)
         case .suggestions(let list):
             SuggestionChips(list, pick: fill)
@@ -134,9 +240,10 @@ struct ChatSheet: View {
         }
     }
 
-    private func cardView(_ card: ProposedCard, id: UUID) -> some View {
+    private func cardView(_ card: ProposedCard, id: UUID, saved: String?) -> some View {
         let words = ChatCardWords(card, name: store.name, today: store.today())
-        return ChatCard(eyebrow: words.eyebrow) {
+        let open = store.edit?.cardId == id ? store.edit?.part : nil
+        return ChatCard(eyebrow: words.eyebrow, saved: saved) {
             switch card.kind {
             case .promise:
                 // No Remind me row yet: a promise's reminder comes with spec 012's I6, linked to the promise.
@@ -144,15 +251,9 @@ struct ChatSheet: View {
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
                     whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day,
                     time: card.time.map(PromiseItem.clock),
-                    countsAs: card.kindOfPromise, reminder: nil, changed: store.lit[id] ?? []
-                ) { part in
-                    if part == .day {
-                        pickedDay = card.day ?? store.today()
-                        pickingDay = id
-                    } else {
-                        typing = true
-                    }
-                }
+                    countsAs: card.kindOfPromise, reminder: nil, changed: store.lit[id] ?? [], editing: open,
+                    pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
+                ) { part in startEdit(id, part) }
             case .reminder:
                 VStack(alignment: .leading, spacing: NudgeSpace.s) {
                     NudgeField("What") { Text(card.what) }
@@ -168,7 +269,8 @@ struct ChatSheet: View {
             NudgeButton(words.button, systemImage: "checkmark", isLoading: store.saving.contains(id)) {
                 Task { await store.save(id, savedWords: words.saved) }
             }
-            .disabled(!card.ready)
+            // Waits while a part is open, until it's kept or put back.
+            .disabled(!card.ready || store.edit != nil)
             if let problem = store.problems[id] {
                 Text(problem).font(NudgeFont.rowStatus).foregroundStyle(NudgeColor.inkSoft)
             }
@@ -202,15 +304,31 @@ struct ChatSheet: View {
         self.mail = mail
     }
 
-    private var dayPicker: some View {
-        VStack(spacing: NudgeSpace.l) {
-            DayPicker(selection: $pickedDay, today: store.today(), plans: [:])
-            NudgeButton("Done") {
-                if let id = pickingDay { store.change(id, day: pickedDay) }
-                pickingDay = nil
-            }
+    /// Opens a part of a card to change by hand: the words and Details in the box (the keyboard stays up), the day,
+    /// time and who on a tray in the keyboard's place.
+    private func startEdit(_ id: UUID, _ part: ChatPromisePart) {
+        // While the mic listens, its bar is the only control: the card waits.
+        guard speaking.listeningIn != .chat else { return }
+        let keyboardUp = bottomInset > Self.keyboardFloor
+        withAnimation(NudgeMotion.settle) { store.startEditing(id, part) }
+        guard let edit = store.edit else { return }
+        if edit.typed {
+            if part == .what && !keyboardUp { revealCard = id }
+            editing = true
+        } else {
+            if !keyboardUp { revealCard = id }
+            heldKeyboard = keyboardUp ? bottomInset : lastKeyboard
+            typing = false
+            // A promise saved since the chat opened shows on its day.
+            if part == .day { Task { plans = await loadPlans() } }
+            editing = false
         }
-        .padding(NudgeSheetSpace.side)
+    }
+
+    /// A tap or drag on the chat while a part is open.
+    private func leaveEdit() {
+        withAnimation(NudgeMotion.settle) { store.leave() }
+        editing = false
     }
 
     /// The mic (spec 010, "Speaking"): the keyboard goes and the listening bar takes the box's place; after ✓ the words

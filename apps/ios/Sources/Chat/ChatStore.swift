@@ -440,19 +440,6 @@ import Observation
         keep()
     }
 
-    /// A day picked on the card's day row: the card changes in place, lit like a change from a message.
-    func change(_ id: UUID, day: String) {
-        guard let index = items.firstIndex(where: { $0.id == id }), case .card(var card, nil) = items[index].body,
-            card.day != day
-        else { return }
-        card.day = day
-        card.needed.removeAll { $0 == "day" }
-        card.saveId = UUID().uuidString
-        items[index].body = .card(card, saved: nil)
-        light(id, [.day])
-        keep()
-    }
-
     // MARK: Undo
 
     /// Undo on a change line: the card goes back to how it was before that message, while it isn't saved yet.

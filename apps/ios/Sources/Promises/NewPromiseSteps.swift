@@ -10,11 +10,13 @@ struct NewPromiseWho: View {
     let typed: String
     let people: [Person]
     let photos: ContactPhotos
+    /// False on a chat card's who tray, which has no title to type a name in: no face is ringed for Return.
+    var canType = true
     let onTap: (String) -> Void
 
     var body: some View {
         let shown = who.shown(people.map { (id: $0.id, name: $0.fullName) }, typed: typed)
-        let ringed = who.ringed(shown)
+        let ringed = canType ? who.ringed(shown) : nil
         VStack(alignment: .leading, spacing: NudgeSpace.m) {
             // Picking a face leaves the keyboard up (spec 014, point 4).
             FacePicker(faces: shown.map { face($0, ringed: ringed) }, onTap: onTap).keepsKeyboard()
@@ -47,6 +49,7 @@ struct NewPromiseWho: View {
     /// "Tap a face or type a name. Return picks Me." while choosing; then who sees it.
     private func line(ringed: String?) -> String {
         if who.choosing {
+            guard canType else { return "Tap a face." }
             guard let ringed else { return "Nobody by that name. Tap a face." }
             let name = ringed == WhoPick.me ? "Me" : people.first { $0.id == ringed }?.name ?? ""
             return "Tap a face or type a name. Return picks \(name)."
