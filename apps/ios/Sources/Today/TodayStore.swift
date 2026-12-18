@@ -42,11 +42,17 @@ import SwiftUI
 
     /// A change Undo can take back for 6 s (the server allows 10).
     struct Undo: Equatable {
+        /// What's changed: a bubble, or a reminder's (by its id).
         let bubbleId: String
+        /// The change's id, or a reminder answer's action id.
         let changeId: String
         /// The stars it earned, which Undo takes back (0 for a change that earned none).
         var stars = 0
+        /// A reminder's, and which: its answer (done, New day), or its delete.
+        var reminder: ReminderUndo?
     }
+
+    enum ReminderUndo: Equatable { case answer, delete }
 
     /// A moment to play over Today (spec F3 and F7): a bubble just done, with the stars it shows; then, once the keep
     /// is saved, its Kept your word bonus. Each has its own id, so the same one twice plays twice.
@@ -495,7 +501,7 @@ import SwiftUI
 
     /// Undo for a change started at `started`, unless the server would refuse it by now: it allows 10 s from the change
     /// itself, which one saved late on Try again is past.
-    private static func undo(
+    static func undo(
         _ bubbleId: String, _ changeId: String, stars: Int = 0, since started: ContinuousClock.Instant
     ) -> Undo? {
         started.duration(to: .now) < .seconds(10) - NudgeMotion.undoWindow
@@ -559,7 +565,13 @@ import SwiftUI
         starMoves += 1
         // The stars it earned go back at once, and come back if the undo can't be saved.
         await save("Undo", hiding: nil, bubble: change.bubbleId, stars: -change.stars) { [api] in
-            await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
+            switch change.reminder {
+            case .answer:
+                await ReminderCalls.undo(api, id: change.bubbleId, actionId: change.changeId).map { _ in Saving.Saved()
+                }
+            case .delete: await ReminderCalls.restore(api, id: change.bubbleId).map { _ in Saving.Saved() }
+            case nil: await PromiseCalls.undo(api, id: change.bubbleId, changeId: change.changeId)
+            }
         } then: { [weak self] _ in
             // Undone, a call-off's "Still want to?" or new day no longer applies.
             if let self, self.sheet?.promiseId == change.bubbleId { self.sheet = nil }
@@ -609,7 +621,7 @@ import SwiftUI
     /// `stars` moves the header's total at once, by this save's own amount, and back if it's refused or can't be
     /// saved (not for an answer that couldn't be read, which may well have saved); Try again moves it again.
     @discardableResult
-    private func save<Value: Sendable>(
+    func save<Value: Sendable>(
         _ name: String, hiding: String?, bubble: String? = nil, stars: Int = 0,
         _ attempt: @escaping @Sendable () async -> Saving.Answer<Value>, then: @escaping (Value) -> Void
     ) async -> Bool {
@@ -735,6 +747,8 @@ enum TodaySheet {
     case promiseDay(String)
     /// The reminder card, new: for a friend or Just me (nil), starting on `day` (nil for today).
     case reminder(friendId: String?, day: String?)
+    /// A reminder ticked with a ping still to come: "Keep your reminder for Fri 9 AM?".
+    case keepReminder(ReminderItem, ReminderItem.Ping)
 
     /// How tall: every sheet on Today is as tall as what's on it; a promise's, new or not, keeps the rest a swipe up
     /// away (frames Sheet/details · promise and Sheet/new-promise), Pick a new day fits its seven days (full height
@@ -745,7 +759,7 @@ enum TodaySheet {
     var promiseId: String? {
         switch self {
         case .card, .addTime, .nudge, .promiseDay, .showUp, .welcomeBack, .remember, .stillWantNudge, .stars, .streak,
-            .reminder:
+            .reminder, .keepReminder:
             nil
         case .cantMakeIt(let promise), .stillWant(let promise), .newDay(let promise, _): promise.id
         }
@@ -777,6 +791,7 @@ enum TodaySheet {
         case .remember(let ask): "remember-\(ask.bubbleId)"
         case .stillWantNudge(let asked): "still-nudge-\(asked.bubbleId)"
         case .reminder: "reminder-new"
+        case .keepReminder(let reminder, _): "keep-reminder-\(reminder.id)"
         }
     }
 }
@@ -790,6 +805,8 @@ extension TodayBoard {
                 date: day.date, name: day.name, open: day.open.filter { !ids.contains($0.id) }, faces: day.faces,
                 done: day.done, total: day.total)
         }
+        // A reminder ticked, moved or deleted leaves the tray the same way.
+        board.reminders = reminders.filter { !ids.contains($0.id) }
         return board
     }
 }
