@@ -5,6 +5,7 @@ import { fingerprint, readBubble, type YourBubble } from "./read.js";
 import { inTransaction } from "../../db.js";
 import { reread } from "./store.js";
 import { renewRhythms } from "../nudges/renew.js";
+import { silencePromiseReminder } from "../reminders/promise-reminder.js";
 
 export type CalledOff =
   | { status: "called_off"; bubble: YourBubble; changeId: string }
@@ -69,8 +70,13 @@ export function callOffStore(pool: pg.Pool): CallOffStore {
             [bubble.id, userId, row.friend?.id ?? null, state],
           );
         }
+        // Its reminder's pings go once nothing of it is open, kept here so Undo puts them back (specs/012-reminders).
+        const reminder = await silencePromiseReminder(db, userId, now, bubble.id);
         const after = await reread(db, userId, bubble.id);
-        const old = { rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })) };
+        const old = {
+          rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })),
+          ...(reminder === null ? {} : { reminder }),
+        };
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'cancelled', $3, $4, $5, $6) returning id`,

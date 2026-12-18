@@ -10,6 +10,7 @@ import { keepRows } from "../promises/done.js";
 import { addRows } from "../promises/store.js";
 import { readBubble } from "../promises/read.js";
 import { paidInAll, type Paid } from "../promises/star-events.js";
+import { doneWithPromise } from "../reminders/promise-reminder.js";
 import { renewRhythms } from "../nudges/renew.js";
 import type { Award } from "../../rules/stars.js";
 import { atStake, dayResult, streakOf, type Settled, type Streak } from "../../rules/streak.js";
@@ -338,6 +339,8 @@ export function checkInStore(pool: pg.Pool, { pretendDays = false } = {}): Check
           const keep = async (on: string) => {
             const { awards } = await keepRows(db, person.id, bubble, mine, on, today);
             paid.set(on, [...(paid.get(on) ?? []), ...awards]);
+            // Its reminder is done too once nothing is left to ping (specs/012-reminders).
+            await doneWithPromise(db, person.id, now, bubble.id);
           };
           const answer = (state: string) =>
             db.query(

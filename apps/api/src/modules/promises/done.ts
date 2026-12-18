@@ -9,6 +9,7 @@ import { reread } from "./store.js";
 import { paidInAll, payStars, weekParts, type Paid } from "./star-events.js";
 import { renewedAnswer, renewRhythms, type Floated, type RhythmBefore } from "../nudges/renew.js";
 import type { Award } from "../../rules/stars.js";
+import { doneWithPromise } from "../reminders/promise-reminder.js";
 
 type Renewed = ReturnType<typeof renewedAnswer>;
 
@@ -81,6 +82,8 @@ export function doneStore(pool: pg.Pool): DoneStore {
         const { awards, caughtUp, rhythm, floated } = await keepRows(db, userId, bubble, rows, today, today);
         const stars = paidInAll(awards);
         const renewed = renewedAnswer(floated);
+        // Its reminder is done too once nothing is left to ping (specs/012-reminders).
+        const reminderDone = await doneWithPromise(db, userId, now, bubble.id);
         const after = await reread(db, userId, bubble.id);
         const old = {
           rows: rows.map((r) => ({ friendId: r.friend?.id ?? null, state: r.state, doneOn: r.doneOn, starsEarned: null })),
@@ -89,7 +92,7 @@ export function doneStore(pool: pg.Pool): DoneStore {
         const change = await db.query<{ id: string }>(
           `insert into bubble_changes (user_id, bubble_id, kind, action_id, old, new, created_at)
            values ($1, $2, 'done', $3, $4, $5, $6) returning id`,
-          [userId, bubble.id, actionId, old, { doneOn: today, caughtUp, stars, renewed, after: fingerprint(after) }, now],
+          [userId, bubble.id, actionId, old, { doneOn: today, caughtUp, stars, renewed, after: fingerprint(after), reminderDone }, now],
         );
         const starTotal = await starTotalOf(db, userId);
         return { status: "done", bubble: after, stars, starTotal, changeId: insertedId(change.rows), ...renewed };
