@@ -8,6 +8,7 @@ import { fingerprint, isBubbleId, readBubble, type Db, type YourBubble } from ".
 import { placeAllowed, placeFits } from "./routes.js";
 import { inTransaction } from "../../db.js";
 import { addRows, allYourFriends, reread } from "./store.js";
+import { DEFAULT_CHOICE, promiseReminderOf, savePromiseReminder } from "../reminders/promise-reminder.js";
 
 // A change to a promise (PATCH /v1/bubbles/:id): only the fields given change; time or place null removes it.
 // (`| undefined`: a field left out of a request reads as undefined.)
@@ -242,6 +243,10 @@ export function changeStore(pool: pg.Pool): ChangeStore {
           userId,
           today,
         ]);
+        // Its reminder, on at the default, as for every promise (specs/012-reminders, spec 7).
+        const timing = { day: changes.day, time: changes.time ?? bubble.time };
+        const reminder = await promiseReminderOf(db, userId, now, timing, DEFAULT_CHOICE);
+        if (reminder !== null) await savePromiseReminder(db, userId, now, { id: bubble.id, text: changes.text ?? bubble.text }, reminder);
         const promised = await reread(db, userId, bubble.id);
         // Kept for Undo (specs/011-one-tap-promise): the nudge as it was, and each friend's rhythm as it stood, so a
         // catch-up since (which renews it) ends Undo; after it, the promise's fingerprint and last-changed time, so

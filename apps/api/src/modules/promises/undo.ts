@@ -69,6 +69,8 @@ async function unpromise(db: Db, userId: string, bubble: YourBubble, old: Before
       [bubble.id, userId, friendId, promisedOn],
     );
   }
+  // A nudge has no reminder: the promise's goes with it (promising it again makes a new one).
+  await db.query("delete from reminders where promise_id = $1 and user_id = $2", [bubble.id, userId]);
   return true;
 }
 

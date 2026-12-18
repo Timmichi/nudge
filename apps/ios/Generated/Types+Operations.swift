@@ -15703,7 +15703,7 @@ internal enum Operations {
     }
     /// Change a reminder
     ///
-    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted.
+    /// Only the fields sent change. pings replaces the pings not sent yet. remove empties friend (Just me) or happensOn; sending one and removing it at once is 400. Its day is worked out again: happensOn, or its last ping's day. 400 past_ping, no_ping as when making one; 404 when it or the friend isn't yours, or it's in Recently deleted. on switches a promise's Remind me row off (its pings are kept, none is sent) or back on (400 no_ping with no ping still to come); on a reminder made by hand it's 400 bad_request.
     ///
     /// - Remark: HTTP `PATCH /v1/reminders/{id}`.
     /// - Remark: Generated from `#/paths//v1/reminders/{id}/patch(changeReminder)`.
@@ -15774,6 +15774,8 @@ internal enum Operations {
                     internal typealias pingsPayload = [Operations.changeReminder.Input.Body.jsonPayload.pingsPayloadPayload]
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/pings`.
                     internal var pings: Operations.changeReminder.Input.Body.jsonPayload.pingsPayload?
+                    /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/on`.
+                    internal var on: Swift.Bool?
                     /// - Remark: Generated from `#/paths/v1/reminders/{id}/PATCH/requestBody/json/removePayload`.
                     internal enum removePayloadPayload: String, Codable, Hashable, Sendable, CaseIterable {
                         case friend = "friend"
@@ -15791,6 +15793,7 @@ internal enum Operations {
                     ///   - friendId:
                     ///   - happensOn:
                     ///   - pings:
+                    ///   - on:
                     ///   - remove:
                     internal init(
                         what: Swift.String? = nil,
@@ -15798,6 +15801,7 @@ internal enum Operations {
                         friendId: Swift.String? = nil,
                         happensOn: Swift.String? = nil,
                         pings: Operations.changeReminder.Input.Body.jsonPayload.pingsPayload? = nil,
+                        on: Swift.Bool? = nil,
                         remove: Operations.changeReminder.Input.Body.jsonPayload.removePayload? = nil
                     ) {
                         self.what = what
@@ -15805,6 +15809,7 @@ internal enum Operations {
                         self.friendId = friendId
                         self.happensOn = happensOn
                         self.pings = pings
+                        self.on = on
                         self.remove = remove
                     }
                     internal enum CodingKeys: String, CodingKey {
@@ -15813,6 +15818,7 @@ internal enum Operations {
                         case friendId
                         case happensOn
                         case pings
+                        case on
                         case remove
                     }
                 }
