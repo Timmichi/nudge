@@ -22,6 +22,8 @@ struct ReminderItem: Equatable, Sendable, Identifiable {
     let day: String?
     /// Soonest first.
     let pings: [Ping]
+    /// In the tray, from the 3rd day after its day: how many days late ("Still need it?"); nil before that.
+    var daysLate: Int?
 }
 
 /// What the reminder card sends to make a reminder (POST /v1/reminders).
@@ -69,6 +71,70 @@ enum ReminderCalls {
             case .created(let made): return .saved(item(try made.body.json))
             case .ok(let resent): return .saved(item(try resent.body.json))
             case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/reminders/:id/done: ticked, out of the tray, no more pings. Undo with the same `actionId`.
+    static func done(_ api: Client, id: String, actionId: String) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.reminderDone(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok): return .saved(item(try ok.body.json))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/reminders/:id/new-day: one ping on `day` at 9 AM, or No day yet (nil). Undo with the same `actionId`.
+    static func newDay(_ api: Client, id: String, actionId: String, day: String?) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.reminderNewDay(path: .init(id: id), body: .json(.init(actionId: actionId, day: day))) {
+            case .ok(let ok): return .saved(item(try ok.body.json))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/reminders/:id/undo: takes back the done or New day sent with `actionId`, within 10 s.
+    static func undo(_ api: Client, id: String, actionId: String) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.undoReminderAnswer(path: .init(id: id), body: .json(.init(actionId: actionId))) {
+            case .ok(let ok): return .saved(item(try ok.body.json))
+            case .badRequest(let no): return .refused((try? no.body.json.error.rawValue) ?? "bad_request")
+            case .conflict(let no): return .refused((try? no.body.json.error.rawValue) ?? "conflict")
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// DELETE /v1/reminders/:id: into Recently deleted for 30 days.
+    static func delete(_ api: Client, id: String) async -> Saving.Answer<Saving.Saved> {
+        do {
+            switch try await api.deleteReminder(path: .init(id: id)) {
+            case .noContent: return .saved(.init())
+            case .notFound: return .refused("not_found")
+            case .unauthorized: return .refused("unauthorized")
+            case .undocumented(let status, _): return Saving.undocumented(status)
+            }
+        } catch { return Saving.thrown(error) }
+    }
+
+    /// POST /v1/reminders/:id/restore: back from Recently deleted.
+    static func restore(_ api: Client, id: String) async -> Saving.Answer<ReminderItem> {
+        do {
+            switch try await api.restoreReminder(path: .init(id: id)) {
+            case .ok(let ok): return .saved(item(try ok.body.json))
             case .notFound: return .refused("not_found")
             case .unauthorized: return .refused("unauthorized")
             case .undocumented(let status, _): return Saving.undocumented(status)
