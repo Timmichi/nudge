@@ -130,6 +130,17 @@ describe("apns when things go wrong (from /code-review)", () => {
     const alert = (JSON.parse(sentBody) as { aps: { alert: { body: string } } }).aps.alert;
     expect([new TextEncoder().encode(sentBody).length <= 4096, alert.body.endsWith("🎉…")]).toEqual([true, true]);
   });
+
+  // Apple measures the JSON text: a line break or a quote is 2 bytes there. 2,000 of them is 2,000 bytes as text but
+  // 4,000 once sent. Break: cut by the text's own bytes, so the payload is over 4 KB and Apple answers 413.
+  it("cuts by the size Apple measures, with line breaks and quotes", async () => {
+    seen.length = 0;
+    const quoted = { ...note, title: '"'.repeat(140), body: '"\n'.repeat(1000) };
+    expect(await client.send({ token, environment: "sandbox" }, quoted, "q")).toEqual({ status: "sent" });
+    const sentBody = seen[0]?.body ?? "";
+    const alert = (JSON.parse(sentBody) as { aps: { alert: { body: string } } }).aps.alert;
+    expect([new TextEncoder().encode(sentBody).length <= 4096, alert.body.endsWith("…")]).toEqual([true, true]);
+  });
 });
 
 describe("apnsKeyFrom", () => {

@@ -52,17 +52,19 @@ export const APPLE_HOSTS: Record<Environment, string> = {
 // Apple wants a new token at most every 60 minutes and at least every 20; ours is renewed after 30.
 const TOKEN_MINUTES = 30;
 
-// Apple refuses a notification over 4 KB (413 PayloadTooLarge); a reminder's details can be 2,000 characters, up to
-// 8 KB. The title and body are cut to fit, never through a letter, well under it with the rest of the payload.
+// Apple refuses a notification over 4 KB of JSON (413 PayloadTooLarge); a reminder's details can be 2,000 characters,
+// up to 8 KB. The title and body are cut to fit, never through a letter, well under it with the rest of the payload.
+// Sizes are of the text as JSON, as Apple measures it: a line break or quote is 2 bytes there, a control character 6.
 const TITLE_BYTES = 500;
 const BODY_BYTES = 2500;
 const letters = new Intl.Segmenter();
+const encoder = new TextEncoder();
+const jsonBytes = (text: string): number => encoder.encode(JSON.stringify(text)).length;
 export function cutTo(text: string, bytes: number): string {
-  const encoder = new TextEncoder();
-  if (encoder.encode(text).length <= bytes) return text;
+  if (jsonBytes(text) <= bytes) return text;
   let kept = "";
   for (const { segment } of letters.segment(text)) {
-    if (encoder.encode(kept + segment + "…").length > bytes) break;
+    if (jsonBytes(kept + segment + "…") > bytes) break;
     kept += segment;
   }
   return `${kept.trimEnd()}…`;
