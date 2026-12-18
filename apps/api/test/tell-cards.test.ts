@@ -14,6 +14,8 @@ const context = {
   ],
   today: "2031-07-16",
   timeZone: "America/New_York",
+  // The chat's open cards: "1" is a promise.
+  cards: [{ kind: "promise" as const }],
 };
 const same = (text: string) => text;
 const check = (...cards: CardForm[]) => checkedCards(cards, context, same, NOW, []);
@@ -69,6 +71,31 @@ describe("checkedCards", () => {
     const full = { ...promise, what: `Call Pri ${"x".repeat(31)}`, friends: ["Pri"] };
     const [long] = checkedCards([full], { ...context, friends: priya }, same, NOW, []) ?? [];
     expect(long).toMatchObject({ what: "Call Priya", details: `Call Priya ${"x".repeat(31)}`, friendIds: [JEUN] });
+  });
+
+  // Tim, 2026-12-18: an idea "Send Jeun a photo" showed "Just you" and "Counts as Text"; a walk alone counted as a meet
+  // up. A new promise Nudge put nobody on is for the friend its words name, and a promise with nobody on it has no
+  // Counts as, as on the New promise sheet ("Me"). A name Nudge asks about keeps it: it's for that friend. Break: Jeun
+  // left off, a Just you promise with a kind, or the kind lost while Nudge asks "Who is Lily?".
+  // The kind Nudge chose stays on a card for just you, so a friend added later gets it; the app hides it (shownCountsAs),
+  // from /code-review of #590.
+  it("puts a friend named in the words on the card, and keeps the kind for a friend added later", () => {
+    expect(check({ ...promise, what: "Send Noah a photo", friends: [] })?.[0]).toMatchObject({ friendIds: [NOAH], countsAs: "meet_up" });
+    expect(check({ ...promise, what: "Write a thank-you card", countsAs: "give", friends: [] })?.[0]).toMatchObject({ friendIds: [], countsAs: "give" });
+    expect(check({ ...promise, what: "Dinner with Lily", friends: ["Lily"] })?.[0]).toMatchObject({ unknownNames: ["Lily"], countsAs: "meet_up" });
+    // Only where nobody else says who: a change keeps the friends the model gave ("Sam can't come" keeps the title
+    // "Dinner with Noah and Sam"; evals edit-removefriend), and a reminder or note keeps its one friend or none ("send
+    // Noah the plan" is your own errand; evals long-reminder).
+    const changed = { ...promise, what: "Dinner with Noah and Sam", friends: ["Noah"], ref: "1" } as CardForm;
+    expect(check(changed)?.[0]).toMatchObject({ friendIds: [NOAH] });
+    expect(check({ ...promise, what: "Dinner with Noah", friends: [], ref: "1" } as CardForm)?.[0]).toMatchObject({ friendIds: [] });
+    // A ref that names no open promise (none sent, or a reminder made a promise) makes a new card, so its words count.
+    expect(check({ ...promise, what: "Send Noah the photos", friends: [], ref: "2" } as CardForm)?.[0]).toMatchObject({ friendIds: [NOAH] });
+    const fromReminder = checkedCards([{ ...promise, what: "Send Noah the photos", friends: [], ref: "1" } as CardForm], { ...context, cards: [{ kind: "reminder" }] }, same, NOW, []);
+    expect(fromReminder?.[0]).toMatchObject({ friendIds: [NOAH] });
+    expect(check({ ...reminder, what: "Book the hotel and send Noah the plan" })?.[0]).toMatchObject({ friendId: null });
+    // Two friends called Sam: the words don't say which, so neither is picked.
+    expect(check({ ...promise, what: "Call Sam", friends: [] })?.[0]).toMatchObject({ friendIds: [] });
   });
 
   // Decision 9: 1 to 5 cards, and what the save routes refuse, so a card shown can always be saved. Over → the whole

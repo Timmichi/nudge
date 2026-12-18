@@ -11,7 +11,7 @@ import { logCall, MODEL, type AiUser, type CallResult, type Db } from "./calls.j
 import { mask, putBack } from "./contact-details.js";
 import { screened, screenRequest } from "./screen.js";
 import { askOnce, formatOf, parsed, sentAbout, type Ai, type RecentBubble } from "./nudges.js";
-import { checkedCards, fitted, fitsTitle, type Card, type Idea } from "./tell-cards.js";
+import { checkedCards, fitted, fitsTitle, friendsInWords, type Card, type Idea } from "./tell-cards.js";
 
 export interface TellAsk {
   // Your message, 1 to 2,000 characters (the route checks), and whether you spoke it (then tidied, maybe unpunctuated).
@@ -58,6 +58,8 @@ export interface OpenCard {
 export type ShownCard = Card & { ref?: string };
 
 export interface AboutFriend {
+  // Your friend's id, so the ideas for them are on their cards; never sent to the model.
+  id: string;
   shortName: string;
   rhythm: { days: number; dueOn: string } | null;
   recent: RecentBubble[];
@@ -387,10 +389,13 @@ function checked(form: Form, ask: TellAsk, kept: Map<string, string>, now: Date)
     return answered({ kind: "cards", cards: shown, offerNote: false });
   }
   if ("ideas" in answer) {
-    // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts).
-    const ideas = answer.ideas.map((idea) => {
+    // An idea becomes a promise's title, so it's fitted to 40 as a card's What is (tell-cards.ts). It's for the friend
+    // the message names and any friend its words name ("Send Jeun a photo"); with neither, for no one: nobody is
+    // picked for you (Tim, 2026-12-18).
+    const forFriend = ask.about === null ? [] : [ask.about.id];
+    const ideas = answer.ideas.map((idea): Idea => {
       const { what, details } = fitted(putBack(idea.text, kept), putBack(idea.details, kept), fitsTitle, [...kept.values()]);
-      return { ...idea, text: what, details };
+      return { ...idea, text: what, details, friendIds: [...forFriend, ...friendsInWords(what, ask.friends, forFriend)] };
     });
     if (ideas.length !== 3 || ideas.some((i) => !titleFits(i.text))) return null;
     return answered({ kind: "ideas", ideas });

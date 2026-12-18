@@ -7,7 +7,7 @@
 import { dayFor, pingBefore, pingDayFor } from "../../rules/day-words.js";
 import { allToCome, defaultReminderPings, type Ping } from "../../rules/reminders.js";
 import type { CountsAs } from "../../rules/stars.js";
-import { friendFor, spelledAs } from "../../rules/friend-names.js";
+import { friendFor, namedIn, spelledAs } from "../../rules/friend-names.js";
 import { titleFits } from "../../rules/title.js";
 
 // A day is the user's words for it ("next Friday", "the day before") or a date; a ping's time may be left out.
@@ -49,7 +49,14 @@ export interface Idea {
   text: string;
   details: string;
   countsAs: CountsAs;
+  // The friends it's for: named in its words, or the friend the message names (tell.ts).
+  friendIds: string[];
 }
+
+// Your friends named in a card's words ("Send Jeun a photo") that aren't on it yet (namedIn: saved names, whole words),
+// so the card is for the friend its words say (Tim, 2026-12-18: it said "Just you").
+export const friendsInWords = (words: string, friends: Context["friends"], on: string[]): string[] =>
+  namedIn(words, friends, true).map((f) => f.id).filter((id) => !on.includes(id));
 
 const CARDS_MAX = 5;
 const REMINDER_WHAT_MAX = 140;
@@ -145,6 +152,8 @@ interface Context {
   friends: { id: string; shortName: string }[];
   today: string;
   timeZone: string;
+  // The chat's open cards; a card's ref "1" is the first (tell.ts, checked).
+  cards: { kind: string }[];
 }
 
 // Your friends' ids for these names (friendFor: the same name, or one small slip from it), the names that are none
@@ -240,7 +249,13 @@ function checkedCard(card: CardForm, context: Context, put: (text: string) => st
     if (card.day !== null && day === null) needed.add("day");
     if (day === null ? !needed.has("day") : day < context.today) return null;
     if (card.friends.length > FRIENDS_MAX) return null;
-    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds: ids, unknownNames: unknown };
+    // A new card Nudge put nobody on is for the friends its words name ("Send Jeun a photo"); a change keeps the
+    // friends Nudge gave, so "Sam can't come" never puts Sam back from the title "Dinner with Noah and Sam". A change
+    // is a ref to an open promise, as tell.ts keeps it: a reminder made a promise is a new card.
+    const change = "ref" in card && card.ref != null && context.cards[Number(card.ref) - 1]?.kind === "promise";
+    const friendIds = ids.length === 0 && unknown.length === 0 && !change ? friendsInWords(what, context.friends, []).slice(0, FRIENDS_MAX) : ids;
+    // A card for just you keeps the kind Nudge chose, for a friend added later; the app doesn't show it.
+    return { ...withoutNames(card), what, details, day, time, pings, needed: [...needed], friendIds, unknownNames: unknown };
   }
   if (length(what) < 1 && card.what === "" && !card.needed.includes("what")) return null;
   // Emptied by the cut (fitted): the card asks for the words.

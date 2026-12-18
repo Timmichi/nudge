@@ -30,6 +30,9 @@ export interface Idea {
   text: string;
   details: string;
   countsAs: string;
+  friendIds?: string[];
+  // Added here: the friends' names, for reading a result.
+  friends: string[];
 }
 
 // What came back for one message: the HTTP status, Nudge's outcome and, when answered, its line and answer.
@@ -137,15 +140,16 @@ export class Account {
   }
 
   private read(status: number, json: Body, struck: boolean): Reply {
-    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Idea[]; words?: string };
+    const answer = (json.answer ?? {}) as { kind?: Reply["kind"]; cards?: Omit<Card, "friends">[]; ideas?: Omit<Idea, "friends">[]; words?: string };
     const cards = (answer.cards ?? []).map((card) => ({ ...card, friends: card.friendIds.map((id) => this.names.get(id) ?? id) }));
+    const ideas = (answer.ideas ?? []).map((idea) => ({ ...idea, friends: (idea.friendIds ?? []).map((id) => this.names.get(id) ?? id) }));
     return {
       status,
       outcome: typeof json.outcome === "string" ? json.outcome : `http ${String(status)} ${JSON.stringify(json)}`,
       line: typeof json.line === "string" ? json.line : json.outcome === "unclear" ? UNCLEAR_LINE : null,
       kind: answer.kind ?? null,
       cards,
-      ideas: answer.ideas ?? [],
+      ideas,
       words: answer.words ?? null,
       struck,
     };

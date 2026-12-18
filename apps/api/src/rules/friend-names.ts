@@ -81,3 +81,36 @@ export function spelledAs(text: string, said: string, friend: NamedFriend): stri
   // A function, so a "$" in the saved name is kept as written.
   return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu"), () => friend.shortName);
 }
+
+// The friends whose saved name is in the words as a whole name ("Send Jeun a photo", "Noah's", "Sam K."), in the order
+// of your friends, names two friends share included. A name inside a longer one is the longer one's ("Sam K." isn't
+// Sam). `asAName`: written as a name, with a capital letter, so a friend saved as "Mom" isn't in "Priya's mom" (for
+// the words Nudge writes; your own message may be all lower case). A name with no capitals ("李明"), or saved without
+// one ("jeun"), counts as written; one with no capitals is found inside other letters too, as Chinese, Japanese and
+// Thai have no spaces between words ("给李明打电话").
+export function mentionedIn<T extends NamedFriend>(text: string, friends: T[], asAName = false): T[] {
+  const asWritten = (found: string, saved: string): boolean => {
+    const first = (word: string) => word.charAt(0);
+    const caseless = (letter: string) => letter.toLowerCase() === letter.toUpperCase();
+    return /^\p{Lu}/u.test(found) || caseless(first(found)) || !/^\p{Lu}/u.test(saved);
+  };
+  const spans = friends.map((friend) => {
+    const name = friend.shortName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (name === "") return [];
+    const edge = /\p{L}/u.test(name) && !/[\p{Lu}\p{Ll}]/u.test(name) ? "" : "[\\p{L}\\p{N}]";
+    const found = new RegExp(edge === "" ? name : `(?<!${edge})${name}(?!${edge})`, "giu");
+    return [...text.matchAll(found)]
+      .filter((m) => !asAName || asWritten(m[0], friend.shortName.trim()))
+      .map((m) => ({ from: m.index, to: m.index + m[0].length }));
+  });
+  const inside = (span: { from: number; to: number }) =>
+    spans.flat().some((other) => other.from <= span.from && other.to >= span.to && other.to - other.from > span.to - span.from);
+  return friends.filter((_, i) => (spans[i] ?? []).some((span) => !inside(span)));
+}
+
+// The friends named in the words (mentionedIn), but no one by a name two friends share ("Sam" for two Sams), so no one
+// is picked for you.
+export function namedIn<T extends NamedFriend>(text: string, friends: T[], asAName = false): T[] {
+  const shared = (friend: T): boolean => friends.filter((f) => plain(f.shortName) === plain(friend.shortName)).length > 1;
+  return mentionedIn(text, friends, asAName).filter((friend) => !shared(friend));
+}

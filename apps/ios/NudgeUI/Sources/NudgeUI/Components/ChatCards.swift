@@ -77,7 +77,7 @@ public struct ChatPromiseFields: View {
     let whoNeeded: Bool
     let day: String?
     let time: String?
-    let countsAs: CountsAs
+    let countsAs: CountsAs?
     let reminder: String?
     let changed: Set<ChatPromisePart>
     let editing: ChatPromisePart?
@@ -93,6 +93,8 @@ public struct ChatPromiseFields: View {
     ///   - whoNeeded: `who` is a question: it shows as needed.
     ///   - day: the day, worded; nil when Nudge needs it.
     ///   - time: the time, worded; nil for none ("Add a time").
+    ///   - countsAs: the kind; nil on a promise for just you, whose row then says so quietly and can't be changed, as
+    ///     the New promise sheet has no Counts as for Me. The row stays, so the card never changes size.
     ///   - reminder: when the reminder pings ("Fri 6:00 PM"); nil until promises have reminders (spec 012, I6), and then
     ///     the row isn't drawn on any card, so no card changes size.
     ///   - changed: the parts the last change touched, lit for a moment.
@@ -104,7 +106,7 @@ public struct ChatPromiseFields: View {
     ///   - tap: a row was tapped, to change it by hand.
     public init(
         what: String?, details: String, who: String, whoNeeded: Bool = false, day: String?, time: String?,
-        countsAs: CountsAs, reminder: String?, changed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil,
+        countsAs: CountsAs?, reminder: String?, changed: Set<ChatPromisePart> = [], editing: ChatPromisePart? = nil,
         pickCountsAs: ((CountsAs) -> Void)? = nil, saved: Bool = false, tap: @escaping (ChatPromisePart) -> Void
     ) {
         self.what = what
@@ -181,6 +183,16 @@ public struct ChatPromiseFields: View {
     }
 
     @ViewBuilder private var countsAsRow: some View {
+        if let countsAs {
+            kindRow(countsAs)
+        } else {
+            FieldRow(
+                systemImage: "star", label: "Counts as", value: "Just for you", trailing: .none, oneLine: true,
+                empty: true)
+        }
+    }
+
+    @ViewBuilder private func kindRow(_ countsAs: CountsAs) -> some View {
         let field = FieldRow(
             systemImage: countsAs.systemImage, label: "Counts as", value: countsAs.title, trailing: link("Change"),
             oneLine: true)

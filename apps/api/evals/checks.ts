@@ -97,6 +97,27 @@ function mismatches(card: Card, want: Wanted): string[] {
   return off;
 }
 
+// Tim, 2026-12-18: an idea "Send Jeun a photo" was a card for "Just you", and a walk alone counted as a meet up. Each
+// idea and promise is for the friends its words name (and the friend the message names, `about`), never for one nobody
+// named. (A card for just you keeps Nudge's kind for a friend added later; the app hides it: ChatCallsTests.)
+export function forWhoItSays(reply: Reply, friends: string[], about: string | null = null): Problem {
+  const said = (words: string) =>
+    friends.filter((name) => new RegExp(`(?<![\\p{L}])${name}(?![\\p{L}])`, "u").test(words)).concat(about === null ? [] : [about]);
+  const offs = [
+    ...reply.ideas.map((idea) => ({ what: idea.text, friends: idea.friends })),
+    ...reply.cards.filter((c) => c.kind === "promise").map((c) => ({ what: c.what ?? "", friends: c.friends })),
+  ].flatMap(({ what, friends: on }) => {
+    const want = [...new Set(said(what))];
+    const off: string[] = [];
+    const missing = want.filter((name) => !on.includes(name));
+    const extra = on.filter((name) => !want.includes(name));
+    if (missing.length > 0) off.push(`"${what}" doesn't have ${missing.join(", ")} on it`);
+    if (extra.length > 0) off.push(`"${what}" has ${extra.join(", ")} on it, though nobody named them`);
+    return off;
+  });
+  return offs.length === 0 ? null : offs.join("; ");
+}
+
 // A card of this kind with everything wanted; otherwise what the closest one got wrong.
 export function hasCard(reply: Reply, kind: Card["kind"], want: Wanted = {}): Problem {
   const ofKind = reply.cards.filter((c) => c.kind === kind);

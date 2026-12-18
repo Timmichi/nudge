@@ -37,6 +37,10 @@ struct ProposedCard: Codable, Equatable, Sendable {
 
     var kindOfPromise: CountsAs { CountsAs(rawValue: countsAs) ?? .meetUp }
 
+    /// Counts as on the card: none with nobody on it, as on the New promise sheet ("Me"), and kept while Nudge asks who
+    /// a name is ("Who is Lily?"; Tim, 2026-12-18).
+    var shownCountsAs: CountsAs? { friendIds.isEmpty && unknownNames.isEmpty ? nil : kindOfPromise }
+
     /// The card can be saved: nothing needed, no stranger on it, a promise has its day and a reminder a ping.
     var ready: Bool {
         guard needed.isEmpty, unknownNames.isEmpty, !what.isEmpty else { return false }

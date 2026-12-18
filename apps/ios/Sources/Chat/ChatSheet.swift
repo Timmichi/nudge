@@ -275,7 +275,7 @@ struct ChatSheet: View {
                     what: card.what.isEmpty ? nil : card.what, details: card.details, who: words.who,
                     whoNeeded: !card.unknownNames.isEmpty || card.needed.contains("friends"), day: words.day,
                     time: card.time.map(PromiseItem.clock),
-                    countsAs: card.kindOfPromise, reminder: nil, changed: store.lit[id] ?? [], editing: open,
+                    countsAs: card.shownCountsAs, reminder: nil, changed: store.lit[id] ?? [], editing: open,
                     pickCountsAs: { store.pick(countsAs: $0, on: id) }, saved: saved != nil
                 ) { part in startEdit(id, part) }
             case .reminder:

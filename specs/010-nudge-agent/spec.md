@@ -117,7 +117,8 @@ where the keyboard lives. The card never changes size. It behaves like the New p
     the keyboard's place and at its height (the last keyboard's, or 322 pt before one has shown): the day picker, the
     time wheel with "Remove the time", or the faces with their line. The tray rises over the chat, which doesn't
     reflow.
-  - Counts as: iOS's menu, as on the sheet. Picking is the change.
+  - Counts as: iOS's menu, as on the sheet. Picking is the change. On a promise for just you its row says "Just for
+    you", quietly, and can't be changed, as the sheet has no Counts as for Me (Tim, 2026-12-18).
 - **Keep or put back.** On the words and Details, ✓, Return on the words, or a tap or drag on the chat above keeps the
   change. On a tray only ✓ keeps it, so a day tapped to see what's on it is never kept by mistake; × or a tap on the
   chat puts it back. × always puts the card back as it was. Words left empty get their old words back. A change by
@@ -272,6 +273,14 @@ All server-side, `claude-haiku-5-5`, structured output checked again with Zod, t
 
 - A promise card's fields are the hand-made card's (F4): what, details, day, time, friends, counts as, reminder.
   A reminder card's are F11a's. A note card is one line and its friend.
+- Who an idea or a new promise card is for, in code (Tim, 2026-12-18: "Send Jeun a photo" came for "Just you"): an
+  idea is for the friend the message names ("ideas for Sam") and any friend whose saved name its words write as a
+  name ("Send Jeun a photo", "Call Mom", never "Priya's mom"); a new promise card Nudge put nobody on, the same from
+  its words. A change keeps the friends Nudge gave ("Sam can't come" never puts Sam back from the title "Dinner with
+  Noah and Sam"), as does a ref to an open promise; a reminder made a promise is new. A reminder or note keeps its
+  own. Nobody named, nobody picked: the promise is for just you, and the app shows no Counts as (the kind Nudge chose
+  stays on the card for a friend added later). A name two friends share puts neither on it; a name inside a longer
+  one is the longer one's ("Sam K." isn't Sam).
 - Dates come back as dates the server checks (a promise's day is today or later; a reminder pings in the future). A
   ping or a reminder's day already past is left off, and a reminder left with no ping asks "When do you want the
   reminder?", so one past ping never costs the whole answer.

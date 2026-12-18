@@ -77,7 +77,19 @@ const AnswerShape = z
         kind: z.enum(["cards", "ideas", "feedback"]),
         cards: z.array(CardShape).optional(),
         offerNote: z.boolean().optional(),
-        ideas: z.array(z.object({ text: z.string(), details: z.string(), countsAs: z.enum(countsAsKinds) })).optional(),
+        ideas: z
+          .array(
+            z.object({
+              text: z.string(),
+              details: z.string(),
+              countsAs: z.enum(countsAsKinds),
+              friendIds: z
+                .array(z.string())
+                .optional()
+                .describe("The friends it's for: named in its words, or the one the message names; none for just you"),
+            }),
+          )
+          .optional(),
         words: z.string().optional(),
       })
       .optional(),

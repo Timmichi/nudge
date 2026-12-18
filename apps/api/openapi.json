@@ -587,6 +587,13 @@
                         "help",
                         "meet_up"
                       ]
+                    },
+                    "friendIds": {
+                      "description": "The friends it's for: named in its words, or the one the message names; none for just you",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -1183,6 +1190,13 @@
                         "help",
                         "meet_up"
                       ]
+                    },
+                    "friendIds": {
+                      "description": "The friends it's for: named in its words, or the one the message names; none for just you",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [

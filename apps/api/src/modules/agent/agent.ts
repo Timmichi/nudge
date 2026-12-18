@@ -5,6 +5,7 @@ import type pg from "pg";
 import { clockFor } from "../../rules/checkin.js";
 import { todayFor } from "../../rules/day.js";
 import { localAt } from "../../rules/reminders.js";
+import { mentionedIn } from "../../rules/friend-names.js";
 import { stretchOf } from "../../rules/rhythm.js";
 import type { CountsAs } from "../../rules/stars.js";
 import type { Ai, RecentBubble } from "../ai/nudges.js";
@@ -59,10 +60,8 @@ async function answered(pool: pg.Pool, userId: string, message: AgentMessage): P
 // The one friend whose short name is in the message as a whole name ("Noah", "Noah's", "Sam K."); null for none, or for
 // more than one.
 function named(friends: StoredFriend[], text: string): StoredFriend | null {
-  const found = friends.filter((f) => {
-    const name = f.shortName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`, "iu").test(text);
-  });
+  // Two friends with the name count as two, so "Noah and Sam" with two Noahs is about no one (from /code-review of #590).
+  const found = mentionedIn(text, friends);
   return found.length === 1 ? (found[0] ?? null) : null;
 }
 
@@ -79,6 +78,7 @@ async function aboutFriend(pool: pg.Pool, userId: string, friend: StoredFriend, 
   // The due day of the stretch running today, as the Friends tab shows it; none with rhythm None or on a break.
   const stretch = stretchOf(friend, today);
   return {
+    id: friend.id,
     shortName: friend.shortName,
     rhythm: friend.rhythmDays === null || stretch === null ? null : { days: friend.rhythmDays, dueOn: stretch.dueOn },
     recent: recent.rows.map((r): RecentBubble => ({ title: r.title, countsAs: r.counts_as, outcome: r.outcome })),
