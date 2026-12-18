@@ -2,10 +2,21 @@ import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { Unauthorized } from "../auth/plugin.js";
+import { Clock } from "../reminders/shape.js";
 import { canonicalTimeZone } from "./time-zone.js";
 import type { AppleSignIn } from "./apple.js";
 import type { AppleIdOf, DeleteSignIn } from "./supabase-admin.js";
 import type { Account, UserStore } from "./users.js";
+
+// Settings › Notifications (specs/012-reminders, spec 10): the evening review (8 PM) and the still-open one (6 PM),
+// each with its switch and time, and the check-in warning's switch. Times are HH:MM on your clock.
+const Notifications = z.object({
+  reviewOn: z.boolean(),
+  reviewAt: Clock,
+  stillOpenOn: z.boolean(),
+  stillOpenAt: Clock,
+  checkInWarningOn: z.boolean(),
+});
 
 export const Me = z.object({
   id: z.string(),
@@ -14,17 +25,21 @@ export const Me = z.object({
   agentConsent: z.boolean(),
   // Nudge paused for you until then (decision 9); left out when it never was.
   agentPausedUntil: z.iso.datetime().optional(),
+  notifications: Notifications,
 });
-const present = ({ id, timeZone, agentConsent, agentPausedUntil }: Account): z.infer<typeof Me> => ({
+const present = ({ id, timeZone, agentConsent, agentPausedUntil, notifications }: Account): z.infer<typeof Me> => ({
   id,
   timeZone,
   agentConsent,
+  notifications,
   ...(agentPausedUntil === null ? {} : { agentPausedUntil: agentPausedUntil.toISOString() }),
 });
 const NotFound = z.object({ error: z.literal("not_found") });
 // bad_time_zone: a name that isn't a real time zone; bad_request: a body that isn't { timeZone: "…" } at all.
 const BadRequest = z.object({ error: z.enum(["bad_time_zone", "bad_request"]) });
 const SaveMe = z.object({ timeZone: z.string().min(1).max(64) });
+// Only the settings sent change.
+const ChangeMe = z.object({ notifications: Notifications.partial() });
 const TryAgain = z.object({ error: z.literal("try_again") });
 // apple_code_needed: no code sent; apple_code_refused: Apple said no to it (expired or already used): confirm again.
 const DeleteRefused = z.object({ error: z.enum(["bad_request", "apple_code_needed", "apple_code_refused"]) });
@@ -45,7 +60,7 @@ export interface AccountDeletion {
 
 // Your account (spec F1). PUT makes it the first time and updates your time zone after that; GET reads it;
 // DELETE removes it with everything of yours, your Supabase sign-in and Nudge's place in your Apple ID.
-export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
+export function meRoutes(users: UserStore, deletion: AccountDeletion | null, clock: () => Date) {
   return (app: FastifyInstance): void => {
     const routes = app.withTypeProvider<ZodTypeProvider>();
     routes.get(
@@ -72,6 +87,7 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
         schema: {
           operationId: "putMe",
           summary: "Make your account, or update its time zone",
+          description: "Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).",
           security: [{ bearerAuth: [] }],
           body: SaveMe,
           response: { 200: Me, 400: BadRequest, 401: Unauthorized },
@@ -80,7 +96,26 @@ export function meRoutes(users: UserStore, deletion: AccountDeletion | null) {
       async (request, reply) => {
         const timeZone = canonicalTimeZone(request.body.timeZone);
         if (timeZone === null) return reply.code(400).send({ error: "bad_time_zone" });
-        return present(await users.saveTimeZone(request.userId, timeZone));
+        return present(await users.saveTimeZone(request.userId, timeZone, clock()));
+      },
+    );
+
+    routes.patch(
+      "/v1/me",
+      {
+        schema: {
+          operationId: "patchMe",
+          summary: "Change your notification settings",
+          description: "Changes only the settings sent. 404 until the first PUT /v1/me makes your account.",
+          security: [{ bearerAuth: [] }],
+          body: ChangeMe,
+          response: { 200: Me, 400: BadRequest, 401: Unauthorized, 404: NotFound },
+        },
+      },
+      async (request, reply) => {
+        const account = await users.saveNotifications(request.userId, request.body.notifications);
+        if (account === null) return reply.code(404).send({ error: "not_found" });
+        return present(account);
       },
     );
 

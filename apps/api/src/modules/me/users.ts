@@ -1,5 +1,24 @@
 import type pg from "pg";
 
+// Settings › Notifications (specs/012-reminders, spec 9 and 10): the evening review and the still-open one, each with
+// its switch and time (HH:MM), and the check-in warning's switch.
+export interface Notifications {
+  reviewOn: boolean;
+  reviewAt: string;
+  stillOpenOn: boolean;
+  stillOpenAt: string;
+  checkInWarningOn: boolean;
+}
+
+// A new account's, as the table's defaults (migration 0019).
+export const DEFAULT_NOTIFICATIONS: Notifications = {
+  reviewOn: true,
+  reviewAt: "20:00",
+  stillOpenOn: true,
+  stillOpenAt: "18:00",
+  checkInWarningOn: true,
+};
+
 export interface Account {
   id: string;
   timeZone: string;
@@ -10,14 +29,18 @@ export interface Account {
   agentConsent: boolean;
   // Nudge paused for you until then (3 harmful messages in a Nudge day, decision 9); null when it never was.
   agentPausedUntil: Date | null;
+  notifications: Notifications;
 }
 
 // Your account row. Only these routes read or write it, and always by your own id: no query here takes an id
 // from the request body or the URL, so one account can never reach another's row.
 export interface UserStore {
   find(id: string): Promise<Account | null>;
-  // Makes the account the first time, updates its time zone after that.
-  saveTimeZone(id: string, timeZone: string): Promise<Account>;
+  // Makes the account the first time, updates its time zone after that. `now` is when the app last opened: Nudge's
+  // review and still-open notifications go quiet 72 hours after it (specs/012-reminders, spec 9).
+  saveTimeZone(id: string, timeZone: string, now: Date): Promise<Account>;
+  // Changes only the settings given; null when you have no account yet.
+  saveNotifications(id: string, changes: { [K in keyof Notifications]?: Notifications[K] | undefined }): Promise<Account | null>;
   // Deletes your account row and, through ON DELETE CASCADE, every row of yours. Deleting an account that's
   // already gone is fine.
   remove(id: string): Promise<void>;
@@ -28,22 +51,34 @@ export interface UserStore {
 // pretendDays: staging and the Mac read days_ahead; production never does, so a value there could never move its days.
 export function createUserStore(pool: pg.Pool, { pretendDays = false } = {}): UserStore {
   const columns = `id, time_zone as "timeZone", ${pretendDays ? "days_ahead" : "0"} as "daysAhead",
-    agent_consent_at is not null as "agentConsent", agent_paused_until as "agentPausedUntil"`;
+    agent_consent_at is not null as "agentConsent", agent_paused_until as "agentPausedUntil",
+    json_build_object('reviewOn', review_on, 'reviewAt', to_char(review_at, 'HH24:MI'), 'stillOpenOn', still_open_on,
+      'stillOpenAt', to_char(still_open_at, 'HH24:MI'), 'checkInWarningOn', check_in_warning_on) as notifications`;
   return {
     async find(id) {
       const result = await pool.query<Account>(`select ${columns} from users where id = $1`, [id]);
       return result.rows[0] ?? null;
     },
-    async saveTimeZone(id, timeZone) {
+    async saveTimeZone(id, timeZone, now) {
       const result = await pool.query<Account>(
-        `insert into users (id, time_zone) values ($1, $2)
-         on conflict (id) do update set time_zone = excluded.time_zone
+        `insert into users (id, time_zone, opened_at) values ($1, $2, $3)
+         on conflict (id) do update set time_zone = excluded.time_zone, opened_at = excluded.opened_at
          returning ${columns}`,
-        [id, timeZone],
+        [id, timeZone, now],
       );
       const row = result.rows[0];
       if (row === undefined) throw new Error("saving the account returned no row");
       return row;
+    },
+    async saveNotifications(id, c) {
+      const result = await pool.query<Account>(
+        `update users set review_on = coalesce($2, review_on), review_at = coalesce($3::time, review_at),
+           still_open_on = coalesce($4, still_open_on), still_open_at = coalesce($5::time, still_open_at),
+           check_in_warning_on = coalesce($6, check_in_warning_on)
+         where id = $1 returning ${columns}`,
+        [id, c.reviewOn ?? null, c.reviewAt ?? null, c.stillOpenOn ?? null, c.stillOpenAt ?? null, c.checkInWarningOn ?? null],
+      );
+      return result.rows[0] ?? null;
     },
     async remove(id) {
       await pool.query("delete from users where id = $1", [id]);

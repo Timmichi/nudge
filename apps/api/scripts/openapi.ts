@@ -18,6 +18,7 @@ import type { Agent } from "../src/modules/agent/agent.js";
 const noUsers: UserStore = {
   find: () => Promise.reject(new Error("not used")),
   saveTimeZone: () => Promise.reject(new Error("not used")),
+  saveNotifications: () => Promise.reject(new Error("not used")),
   remove: () => Promise.reject(new Error("not used")),
   saveConsent: () => Promise.reject(new Error("not used")),
 };

@@ -157,7 +157,7 @@ export function buildApp(config: AppConfig, options: FastifyServerOptions = {}):
   app.register(
     requireSession(createTokenVerifier(config.auth), (signedIn) => {
       answerBadRequests(signedIn);
-      meRoutes(config.users, config.deletion)(signedIn);
+      meRoutes(config.users, config.deletion, config.now)(signedIn);
       friendsRoutes(config.friends, config.users, config.now)(signedIn);
       todayRoutes(config.bubbles, config.users, config.now, config.checkIns, config.reminders)(signedIn);
       promiseRoutes(config.bubbles, config.users, config.now)(signedIn);

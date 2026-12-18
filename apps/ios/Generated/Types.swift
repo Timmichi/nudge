@@ -20,7 +20,16 @@ internal protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/get(getMe)`.
     func getMe(_ input: Operations.getMe.Input) async throws -> Operations.getMe.Output
+    /// Change your notification settings
+    ///
+    /// Changes only the settings sent. 404 until the first PUT /v1/me makes your account.
+    ///
+    /// - Remark: HTTP `PATCH /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)`.
+    func patchMe(_ input: Operations.patchMe.Input) async throws -> Operations.patchMe.Output
     /// Make your account, or update its time zone
+    ///
+    /// Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
@@ -442,7 +451,24 @@ extension APIProtocol {
     internal func getMe(headers: Operations.getMe.Input.Headers = .init()) async throws -> Operations.getMe.Output {
         try await getMe(Operations.getMe.Input(headers: headers))
     }
+    /// Change your notification settings
+    ///
+    /// Changes only the settings sent. 404 until the first PUT /v1/me makes your account.
+    ///
+    /// - Remark: HTTP `PATCH /v1/me`.
+    /// - Remark: Generated from `#/paths//v1/me/patch(patchMe)`.
+    internal func patchMe(
+        headers: Operations.patchMe.Input.Headers = .init(),
+        body: Operations.patchMe.Input.Body
+    ) async throws -> Operations.patchMe.Output {
+        try await patchMe(Operations.patchMe.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// Make your account, or update its time zone
+    ///
+    /// Sent on every open: it also notes when the app last opened (Nudge's own notifications go quiet after 3 days without one).
     ///
     /// - Remark: HTTP `PUT /v1/me`.
     /// - Remark: Generated from `#/paths//v1/me/put(putMe)`.
