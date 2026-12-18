@@ -1,0 +1,255 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type {
+  Apns,
+  Environment,
+  Note,
+  Sent,
+} from "../../src/modules/reminders/apns.js";
+import { sendPings } from "../../src/modules/reminders/pings.js";
+import { testAccounts, type TestAccounts } from "../support/accounts.js";
+import { promiseHelpers, type Signed } from "../support/promises.js";
+
+// The each-minute job that sends reminders' pings (specs/012-reminders, plan.md "API"; tasks S6), on the real database
+// with a fake APNs and a fake clock. Mon Dec 14 2026, 10 AM in New York (15:00 UTC).
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 4,
+});
+let accounts: TestAccounts;
+const { call, signedUp, make } = promiseHelpers(() => accounts);
+
+beforeAll(async () => {
+  accounts = await testAccounts(pool);
+  accounts.clock.now = new Date("2026-12-14T15:00:00Z");
+});
+afterAll(async () => {
+  await accounts.app.close();
+  await pool.end();
+});
+
+// Apple, faked: what it was sent, and what it answers by token (sent unless told).
+interface Pushed {
+  token: string;
+  note: Note;
+  collapseId: string;
+}
+let pushed: Pushed[] = [];
+const answers = new Map<string, Sent>();
+const fake: Apns = {
+  async send(
+    device: { token: string; environment: Environment },
+    note: Note,
+    collapseId: string,
+  ) {
+    // A moment's wait, as a real request has, so two runs at once overlap.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    pushed.push({ token: device.token, note, collapseId });
+    return answers.get(device.token) ?? { status: "sent" };
+  },
+  close() {},
+};
+beforeEach(async () => {
+  // Every test starts with no ping waiting from another test's account, all of whose pings were due on the same day.
+  await pool.query(
+    "update reminder_pings set sent_at = coalesce(sent_at, now())",
+  );
+  pushed = [];
+  answers.clear();
+});
+
+const at = (iso: string) => new Date(iso);
+const run = (now: Date) => sendPings(pool, fake, now);
+let tokens = 0;
+const phone = async (who: Signed): Promise<string> => {
+  tokens += 1;
+  const token = tokens.toString(16).padStart(64, "0");
+  expect(
+    (await call(who, "POST", "/v1/devices", { token, environment: "sandbox" }))
+      .statusCode,
+  ).toBe(204);
+  return token;
+};
+const remind = async (
+  who: Signed,
+  body: Record<string, unknown>,
+): Promise<{ id: string }> => {
+  const made = await call(who, "POST", "/v1/reminders", {
+    actionId: randomUUID(),
+    what: "Pick up Sam's jersey",
+    ...body,
+  });
+  expect(made.statusCode).toBe(201);
+  return made.json<{ id: string }>();
+};
+const sentOf = async (id: string) =>
+  (
+    await pool.query<{ sent: boolean }>(
+      "select sent_at is not null as sent from reminder_pings where reminder_id = $1",
+      [id],
+    )
+  ).rows;
+
+describe("sending pings", () => {
+  // Spec 3: at its time your phone shows it, once (acceptance: "Each ping arrives once, at its time in your current
+  // time zone"). 11 AM in New York is 16:00 UTC. Break: the moment read in UTC (sent at 11:00 UTC, 6 AM there), sent
+  // before its time, or not marked (sent every minute).
+  it("sends a due ping once, at its time where you are", async () => {
+    const a = await signedUp("America/New_York");
+    const token = await phone(a);
+    const jersey = await remind(a, {
+      pings: [{ day: "2026-12-14", time: "11:00" }],
+    });
+    expect((await run(at("2026-12-14T15:59:30Z"))).sent).toBe(0);
+    expect(await run(at("2026-12-14T16:00:20Z"))).toEqual({
+      sent: 1,
+      failed: [],
+    });
+    await run(at("2026-12-14T16:01:20Z"));
+    await run(at("2026-12-14T16:10:20Z"));
+    expect(pushed.map((p) => [p.token, p.note])).toEqual([
+      [token, { title: "Pick up Sam's jersey", body: "", open: "tray" }],
+    ]);
+    expect(await sentOf(jersey.id)).toEqual([{ sent: true }]);
+  });
+
+  // Plan.md: at least once. The server stops after Apple took it and before it's marked: 5 minutes on it's sent again
+  // with the same collapse-id, so the phone replaces the first. Break: a claimed ping never tried again (lost), tried
+  // again at once (two runs fighting), or with a new collapse-id (shown twice).
+  it("sends again after a crash between send and mark, with the same collapse-id", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    await remind(a, { pings: [{ day: "2026-12-14", time: "11:00" }] });
+    const crashing: Apns = {
+      ...fake,
+      send: async (...args) => {
+        await fake.send(...args);
+        throw new Error("the server stopped");
+      },
+    };
+    await expect(
+      sendPings(pool, crashing, at("2026-12-14T16:00:20Z")),
+    ).rejects.toThrow("the server stopped");
+    expect((await run(at("2026-12-14T16:04:20Z"))).sent).toBe(0);
+    expect((await run(at("2026-12-14T16:05:20Z"))).sent).toBe(1);
+    expect(pushed.map((p) => p.collapseId)).toEqual([
+      pushed[0]?.collapseId,
+      pushed[0]?.collapseId,
+    ]);
+  });
+
+  // Acceptance: one notification per ping. Two runs at the same moment (a slow one and the next) take it once. Break:
+  // a claimed ping taken again before its 5 minutes are up.
+  it("sends once when two runs go at once", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    await remind(a, { pings: [{ day: "2026-12-14", time: "11:00" }] });
+    const [first, second] = await Promise.all([
+      run(at("2026-12-14T16:00:20Z")),
+      run(at("2026-12-14T16:00:20Z")),
+    ]);
+    expect([first.sent + second.sent, pushed.length]).toEqual([1, 1]);
+  });
+
+  // Acceptance: "A done, deleted, switched-off or No day yet reminder never pings; a called-off promise's reminder
+  // never pings". Break: the claim missing any of those checks.
+  it("never sends a done, deleted, switched-off or called-off one", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    const ping = { pings: [{ day: "2026-12-14", time: "11:00" }] };
+    const done = await remind(a, ping);
+    await call(a, "POST", `/v1/reminders/${done.id}/done`, {
+      actionId: randomUUID(),
+    });
+    const deleted = await remind(a, ping);
+    await call(a, "DELETE", `/v1/reminders/${deleted.id}`);
+    const off = (
+      await make(a, {
+        friendIds: [],
+        day: "2026-12-16",
+        time: "19:00",
+        reminder: ping,
+      })
+    ).json<{ id: string; reminder: { id: string } }>();
+    await call(a, "PATCH", `/v1/reminders/${off.reminder.id}`, { on: false });
+    const calledOff = (
+      await make(a, {
+        friendIds: [],
+        day: "2026-12-16",
+        time: "19:00",
+        reminder: ping,
+      })
+    ).json<{ id: string }>();
+    await call(a, "POST", `/v1/bubbles/${calledOff.id}/call-off`, {
+      actionId: randomUUID(),
+    });
+    await run(at("2026-12-14T16:00:20Z"));
+    expect(pushed).toEqual([]);
+  });
+
+  // Plan.md: over an hour late (the server was down), it isn't sent; it's in the tray. Break: the late check missing,
+  // so a morning's pings all arrive at once after an outage.
+  it("doesn't send one over an hour late", async () => {
+    const a = await signedUp("America/New_York");
+    await phone(a);
+    await remind(a, { pings: [{ day: "2026-12-14", time: "11:00" }] });
+    await run(at("2026-12-14T17:00:20Z"));
+    expect(pushed).toEqual([]);
+  });
+
+  // Plan.md: a token Apple calls gone (410) is deleted; the ping still counts as sent (no phone is left to take it).
+  // A phone Apple failed on is tried again 5 minutes on. Break: a gone token kept (tried for ever), or a failure marked
+  // sent (that ping lost).
+  it("deletes a gone token, and tries a failed phone again", async () => {
+    const a = await signedUp("America/New_York");
+    const gone = await phone(a);
+    answers.set(gone, { status: "gone" });
+    const first = await remind(a, {
+      pings: [{ day: "2026-12-14", time: "11:00" }],
+    });
+    await run(at("2026-12-14T16:00:20Z"));
+    const devices = await pool.query("select 1 from devices where token = $1", [
+      gone,
+    ]);
+    expect([devices.rowCount, await sentOf(first.id)]).toEqual([
+      0,
+      [{ sent: true }],
+    ]);
+
+    const b = await signedUp("America/New_York");
+    const down = await phone(b);
+    answers.set(down, {
+      status: "failed",
+      detail: "APNs answered 503 ServiceUnavailable",
+    });
+    await remind(b, { pings: [{ day: "2026-12-14", time: "12:00" }] });
+    expect(await run(at("2026-12-14T17:00:20Z"))).toEqual({
+      sent: 0,
+      failed: ["APNs answered 503 ServiceUnavailable"],
+    });
+    answers.delete(down);
+    expect((await run(at("2026-12-14T17:05:20Z"))).sent).toBe(1);
+  });
+
+  // Acceptance: "a device token sends only its owner's pings". A's phone signed in to B since: A's pings go nowhere,
+  // B's go to it. Break: devices looked up by anything but the ping's owner.
+  it("sends to the phone's owner only", async () => {
+    const a = await signedUp("America/New_York");
+    const b = await signedUp("America/New_York");
+    const token = await phone(a);
+    await call(b, "POST", "/v1/devices", { token, environment: "sandbox" });
+    await remind(a, {
+      what: "A's",
+      pings: [{ day: "2026-12-14", time: "11:00" }],
+    });
+    await remind(b, {
+      what: "B's",
+      pings: [{ day: "2026-12-14", time: "11:00" }],
+    });
+    await run(at("2026-12-14T16:00:20Z"));
+    expect(pushed.map((p) => [p.token, p.note.title])).toEqual([
+      [token, "B's"],
+    ]);
+  });
+});
