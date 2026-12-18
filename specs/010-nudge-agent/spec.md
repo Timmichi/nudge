@@ -92,6 +92,13 @@ decision, with their own tests).
   notes, come back). **New chat** clears it, and it starts fresh at the new day (3 AM). The chat itself is kept on the
   phone (the server keeps no chat history, only each call's words for 14 days, decision 10); the model gets the
   last 10 turns.
+- **Opening and closing** (Tim, 2026-12-18: "a smooth transition opening up from the small one to the big one"):
+  the chat grows out of what you opened it from, in one motion. Sent from the box, the box stays where it is with
+  your words and the keyboard stays up; the chat grows up from it, and its own box, in the same place, takes the
+  keyboard over. Opened from the pill on Today or the orb on the other tabs, it grows out of that. Done, or a drag
+  down from its top, shrinks it back into the pill or orb as the keyboard goes down. With Reduce Motion it fades in
+  and out. The one-time OK before Nudge uses AI (decision 8) puts the keyboard away, so your words and the card
+  both show.
 - **Back to the newest:** scrolled up more than about a screen from the bottom, a glass pill floats centred above the
   box and its chips: "Latest ⌄", or "2 new ⌄" when 2 messages came while you were up there. Tapping it scrolls
   smoothly to the bottom and it fades; it hides again near the bottom. Sending a message takes you to the newest. It
