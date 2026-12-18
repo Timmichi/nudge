@@ -51,7 +51,7 @@ struct DayPage: View {
 
     /// A tap selects the day and shows what's on it; the promise's own day again takes the button away.
     private func pick(_ picked: String) {
-        guard picked >= today else { return }
+        guard DayPicker.canPick(picked, today: today) else { return }
         waiting = picked == day ? nil : picked
     }
 

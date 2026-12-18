@@ -100,6 +100,10 @@ public struct DayPicker: View {
     /// The lines shown under the days before "Show all".
     static let firstLines = 3
 
+    /// Whether `day` can be picked: today and any day after it, never an earlier one (the server's `today`, never the
+    /// card's day).
+    public static func canPick(_ day: String, today: String) -> Bool { day >= today }
+
     /// - Parameters:
     ///   - selection: the day picked ("2026-12-19").
     ///   - today: the server's today.
@@ -152,7 +156,9 @@ public struct DayPicker: View {
             ForEach(Array(LocalDay.monthGrid(month).enumerated()), id: \.offset) { _, row in
                 HStack(spacing: 0) {
                     ForEach(Array(row.enumerated()), id: \.offset) { _, day in
-                        if let day { cell(day) } else { Color.clear.frame(maxWidth: .infinity, minHeight: 52) }
+                        // A blank day is exactly a day's height: left free to grow, it took the height the chat's
+                        // tray offered and spread the weeks down the screen (Tim, 2026-12-18).
+                        if let day { cell(day) } else { Color.clear.frame(height: 52).frame(maxWidth: .infinity) }
                     }
                 }
             }
@@ -187,11 +193,14 @@ public struct DayPicker: View {
     }
 
     private var header: some View {
-        HStack {
+        // No gaps beside the 44-point arrows, so "December 2026" keeps one line next to "Show week" (Tim,
+        // 2026-12-18: it wrapped onto two).
+        HStack(spacing: 0) {
             Text(LocalDay.words(folded ? week : month, .dateTime.month(.wide).year()))
                 .font(NudgeFont.display(20, relativeTo: .title3)).foregroundStyle(NudgeColor.ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
                 .contentTransition(.opacity)
-            Spacer()
+            Spacer(minLength: NudgeSpace.s)
             if folded {
                 link("Show month", systemImage: "chevron.down") {
                     month = LocalDay.startOfMonth(week)
@@ -231,7 +240,7 @@ public struct DayPicker: View {
 
     private func cell(_ day: String, height: CGFloat = 52) -> some View {
         let picked = day == selection
-        let past = day < today
+        let past = !Self.canPick(day, today: today)
         let onDay = plans[day] ?? []
         return Button {
             selection = day
