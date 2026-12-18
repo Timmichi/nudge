@@ -84,6 +84,10 @@ decision, with their own tests).
   notes, come back). **New chat** clears it, and it starts fresh at the new day (3 AM). The chat itself is kept on the
   phone (the server keeps no chat history, only each call's words for 14 days, decision 10); the model gets the
   last 10 turns.
+- **Back to the newest:** scrolled up more than about a screen from the bottom, a glass pill floats centred above the
+  box and its chips: "Latest ⌄", or "2 new ⌄" when 2 messages came while you were up there. Tapping it scrolls
+  smoothly to the bottom and it fades; it hides again near the bottom. It floats, so nothing moves, and it hides
+  while a part of a card is being changed (Tim, 2026-12-17).
 
 ## Changing a card by hand
 
